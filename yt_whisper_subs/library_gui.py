@@ -225,7 +225,8 @@ class LibraryWindow(
         Example: called once by `LibraryWindow.__init__()`.
         """
 
-        self.setWindowTitle(i18n.tr(WINDOW_TITLE, version=yt_whisper_subs.__version__))
+        version = yt_whisper_subs.__version__
+        self.setWindowTitle(i18n.tr(WINDOW_TITLE, version=version))
         self.resize(1480, 900)
         self.setMinimumSize(1050, 650)
         self.setStyleSheet(library_theme.STYLE)
@@ -279,10 +280,14 @@ class LibraryWindow(
         queue_status = QtWidgets.QLabel()
         check_status = QtWidgets.QLabel()
         check_status.setObjectName("statLabel")
-        self.statusBar().addPermanentWidget(queue_status)
-        self.statusBar().addPermanentWidget(metadata_status)
-        self.statusBar().addPermanentWidget(check_status)
-        self.statusBar().showMessage(i18n.tr('Ready'))
+        version_status = QtWidgets.QLabel(f"v{version}")
+        version_status.setObjectName("statLabel")
+        status_bar = self.statusBar()
+        status_bar.addPermanentWidget(queue_status)
+        status_bar.addPermanentWidget(metadata_status)
+        status_bar.addPermanentWidget(check_status)
+        status_bar.addPermanentWidget(version_status)
+        status_bar.showMessage(i18n.tr('Ready'))
         return LibraryUi(header, catalog, metadata_status, queue_status, check_status, trace)
 
     def _build_sidebar(self) -> tuple[QtWidgets.QFrame, QtWidgets.QListWidget]:

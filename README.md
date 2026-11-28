@@ -882,9 +882,9 @@ The library contains:
 - aggregated, dismissible new-video balloons for pinned channels, with a full
   scrollable list and configurable grouping, dismissal, and visibility.
 
-The native title bar includes the current application version. That value comes
-directly from `yt_whisper_subs.__version__`, the single source used by the GUI;
-it is not duplicated in the window code.
+The current application version appears in the title bar and at the far right
+of the status bar, where it stays visible during activity messages. Both use
+`yt_whisper_subs.__version__`.
 
 ### Interface Languages
 
