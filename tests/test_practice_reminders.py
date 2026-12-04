@@ -375,11 +375,14 @@ class ReminderTests(unittest.TestCase):
         self.assertFalse(self.balloon._videos.isVisible())
         self.assertEqual(self.db.setting("practice_snooze_until", "0"), "0")
 
-    def test_activity_calendar_navigation_and_reported_effort(self) -> None:
-        """Inspect actual saved day counts through native navigation; e.g. an inactive selected day reads zero."""
+    def test_activity_calendar_updates_week_and_outline(self) -> None:
+        """Browse a calendar week across months and move the outline onto a zero-answer day."""
 
-        self._answer(self.now - 2 * 86400, count=3)
-        self._answer(self.now - 86400, count=2, direction=practice.Direction.EN_NL)
+        monday = date(2026, 10, 26)
+        thursday = datetime(2026, 10, 29, 12)
+        sunday = datetime(2026, 11, 1, 12)
+        self._answer(thursday.timestamp(), count=3)
+        self._answer(sunday.timestamp(), count=2, direction=practice.Direction.EN_NL)
         panel = library_practice_activity.ActivityPanel(self.db)
         self.addCleanup(panel.close)
         panel.setAttribute(QtCore.Qt.WidgetAttribute.WA_DontShowOnScreen)
@@ -390,15 +393,29 @@ class ReminderTests(unittest.TestCase):
         self.assertEqual(read.call_count, 1)
         panel.show()
         self.app.processEvents()
-        selected = datetime.fromtimestamp(self.now - 2 * 86400).date()
-        panel._calendar.setSelectedDate(QtCore.QDate(selected.year, selected.month, selected.day))
-        self.assertIn("3 answers", panel._details.text())
+        panel._calendar.setSelectedDate(QtCore.QDate(2026, 11, 1))
+        self.assertIn("2 answers", panel._details.text())
+        self.assertIn("Selected week · 5 answers · 2/7 active days", panel._totals.text())
+        self.assertEqual([row.day for row in panel._chart._days], [monday + timedelta(days=idx) for idx in range(7)])
+        self.assertEqual([row.answers for row in panel._chart._days], [0, 0, 0, 3, 0, 0, 2])
+
+        panel._calendar.setSelectedDate(QtCore.QDate(2026, 10, 28))
+        self.assertIn("No answers", panel._details.text())
+        self.assertIn("Selected day: Wednesday 28 October 2026", panel._chart.accessibleDescription())
+        image = panel._chart.grab().toImage()
+        scale = image.devicePixelRatio()
+        outlined = [idx for idx, (rect, _) in enumerate(panel._chart._hits)
+                    if image.pixelColor(round(rect.center().x() * scale), round(rect.top() * scale)).name() == "#ffd166"]
+        self.assertEqual(outlined, [2])
+
         panel._calendar.showPreviousMonth()
         self.assertIn("0 answers", panel._month.text())
+        panel.refresh()
+        self.assertEqual(panel._chart._selected, date(2026, 10, 28))
         panel._select_today()
-        self.assertEqual(panel._calendar.selectedDate().day(), date.today().day)
+        self.assertEqual(panel._calendar.selectedDate().toPython(), date.today())
+        self.assertEqual(panel._chart._days[date.today().weekday()].day, date.today())
         self.assertIn("No answers", panel._details.text())
-        self.assertEqual(len(panel._chart._days), 7)
 
 
 if __name__ == "__main__":

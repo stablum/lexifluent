@@ -1097,9 +1097,9 @@ how many days it has been. With no recorded answers, it invites your first
 practice without inventing an inactivity start date. The **last 7 days** chart
 shows questions answered, including zero days, with weekday/date labels and
 separate colors for vocabulary Dutch → English, vocabulary English → Dutch, verbs,
-sentence translations, dictation and comprehension. Reading/listening comprehension
-remain separately inspectable in the selected-day details. It ends today rather
-than starting on Monday. The balloon and Activity page share the same counts.
+sentence translations, dictation and comprehension. The balloon's chart covers
+the seven days ending today. Reading and listening comprehension counts appear
+separately in the Activity calendar's selected-day details.
 
 Under **Library → Settings → Daily practice reminder**, enable/disable reminders
 independently of pinned-channel notifications and set **Snooze for** from **1–72
@@ -2871,10 +2871,12 @@ Activity or in the practice reminder for the day's answer counts and its
 accuracy among graded answers. The daily checked-answer charts also include
 the corresponding accuracy or comprehension score on hover. Each calendar
 tile shows that day's answer count; stronger teal indicates more answers.
-Select a date by mouse or keyboard to see questions answered, distinct words,
-both vocabulary direction counts, verb and sentence submissions (including both
+Select a date by mouse or keyboard to show its Monday–Sunday week and weekly
+totals. A yellow outline marks the selected day in the chart, including days
+with zero answers. The details list questions answered, distinct words, both
+vocabulary direction counts, verb and sentence submissions (including both
 sentence directions), and valid-answer accuracy. Browse earlier months with the
-native calendar controls or use **Today** to return. Empty days remain visible.
+native calendar controls or use **Today** to return to the current week.
 The page scrolls on smaller screens and refreshes its local date after midnight.
 Open it from **Tracking → Activity** in Practice, **Practice activity…** in the
 tray, or **Activity & calendar** in the reminder. All paths select the Activity

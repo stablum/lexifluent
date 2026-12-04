@@ -18,6 +18,9 @@ from yt_whisper_subs import practice_activity
 from yt_whisper_subs import word_order
 
 
+_SELECTION_COLOR = "#ffd166"
+
+
 def _mode_counts(row: practice_activity.Day) -> str:
     """Itemize verb forms and the ordering modes in the calendar and reminder details."""
 
@@ -25,6 +28,30 @@ def _mode_counts(row: practice_activity.Day) -> str:
                    for mode, count in ((i18n.tr('Verb forms'), row.verb_forms),
                                        (word_order.Variant.WORDS.label, row.word_order),
                                        (word_order.Variant.PHRASES.label, row.phrase_order)) if count)
+
+
+def _day_tooltip(row: practice_activity.Day) -> str:
+    """Detail the underlying counts on hover; e.g. list both comprehension modes for one bar."""
+
+    hint = i18n.tr(
+        '{day:%A, %d %B %Y}\n{answers} answers · {words} words · {verb_lemmas} verbs\nNL → EN: '
+        '{nl_en} · EN → NL: {en_nl} · Verbs: {verbs}\nSentences EN → NL: {sentence_en_nl} · NL → '
+        'EN: {sentence_nl_en}\nListening: {listening}\nReading comprehension: {comprehension_read} '
+        '· Listening comprehension: {comprehension_listen}',
+        day=row.day,
+        answers=row.answers,
+        words=row.words,
+        verb_lemmas=row.verb_lemmas,
+        nl_en=row.nl_en,
+        en_nl=row.en_nl,
+        verbs=row.verbs + row.verb_forms,
+        sentence_en_nl=row.sentence_en_nl,
+        sentence_nl_en=row.sentence_nl_en,
+        listening=row.listening,
+        comprehension_read=row.comprehension_read,
+        comprehension_listen=row.comprehension_listen,
+    )
+    return hint + _mode_counts(row) + '\n' + labels.graded_accuracy(row.correct, row.graded)
 
 
 class ActivityChart(QtWidgets.QWidget):
@@ -35,18 +62,29 @@ class ActivityChart(QtWidgets.QWidget):
 
         super().__init__(parent)
         self._days: list[practice_activity.Day] = []
+        self._selected: date | None = None
+        self._title = i18n.tr('Answers · last 7 days')
         self._hits: list[tuple[QtCore.QRectF, str]] = []
         self.setMinimumHeight(180)
         self.setMouseTracking(True)
         self.setAccessibleName(i18n.tr('Practice activity over the last seven days, in questions answered'))
         self.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Expanding)
 
-    def set_days(self, days: list[practice_activity.Day]) -> None:
-        """Accept the shared zero-filled week; e.g. both surfaces show the same counts for Friday."""
+    def set_days(self, days: list[practice_activity.Day], *, selected: date | None = None) -> None:
+        """Set seven dated bars; e.g. the calendar outlines its selected day even when it has zero answers."""
 
         self._days = days
-        description = "; ".join(i18n.nt("{day}: {count} answer", "{day}: {count} answers", row.answers, day=i18n.date_text(row.day, "%A %d %B")) for row in days)
-        self.setAccessibleDescription(description)
+        self._selected = selected
+        if selected is None:
+            self._title = i18n.tr('Answers · last 7 days')
+            self.setAccessibleName(i18n.tr('Practice activity over the last seven days, in questions answered'))
+        else:
+            self._title = i18n.tr('Answers · selected week')
+            self.setAccessibleName(self._title)
+        description = [i18n.tr('Selected day: {day:%A %d %B %Y}', day=selected)] if selected is not None else []
+        description.extend(i18n.nt("{day}: {count} answer", "{day}: {count} answers", row.answers,
+                                   day=i18n.date_text(row.day, "%A %d %B")) for row in days)
+        self.setAccessibleDescription("; ".join(description))
         self.update()
 
     def paintEvent(self, _event) -> None:
@@ -56,7 +94,7 @@ class ActivityChart(QtWidgets.QWidget):
         painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
         painter.fillRect(self.rect(), QtGui.QColor("#1c212b"))
         painter.setPen(QtGui.QColor("#d9e3ef"))
-        painter.drawText(12, 23, i18n.tr('Answers · last 7 days'))
+        painter.drawText(12, 23, self._title)
         legend = (("NL → EN", "#66d9ef"), ("EN → NL", "#ffd166"), (i18n.tr('Verbs'), "#c4a1ff"),
                   (i18n.tr('Sentences'), "#ffac78"), (i18n.tr('Listening'), "#83e5af"), (i18n.tr('Comprehension'), "#f38cbb"))
         for idx, (text, color) in enumerate(legend):
@@ -65,7 +103,8 @@ class ActivityChart(QtWidgets.QWidget):
         self._hits = []
         if not self._days:
             return
-        plot = QtCore.QRectF(36, 80, max(1, self.width() - 50), max(1, self.height() - 130))
+        top = 96 if self._selected is not None else 80
+        plot = QtCore.QRectF(36, top, max(1, self.width() - 50), max(1, self.height() - top - 50))
         maximum = max(2, 2 * math.ceil(max(row.answers for row in self._days) / 2))
         for value in (0, maximum // 2, maximum):
             y = plot.bottom() - plot.height() * value / maximum
@@ -90,26 +129,14 @@ class ActivityChart(QtWidgets.QWidget):
             painter.setPen(QtGui.QColor("#aebed1"))
             painter.drawText(QtCore.QRectF(center - step / 2, plot.bottom() + 7, step, 40),
                              QtCore.Qt.AlignmentFlag.AlignCenter, i18n.date_text(row.day, '%a\n%d %b'))
-            hint = (i18n.tr(
-                '{day:%A, %d %B %Y}\n{answers} answers · {words} words · {verb_lemmas} verbs\nNL → EN: '
-                '{nl_en} · EN → NL: {en_nl} · Verbs: {verbs}\nSentences EN → NL: {sentence_en_nl} · NL → '
-                'EN: {sentence_nl_en}\nListening: {listening}\nReading comprehension: {comprehension_read} '
-                '· Listening comprehension: {comprehension_listen}',
-                day=row.day,
-                answers=row.answers,
-                words=row.words,
-                verb_lemmas=row.verb_lemmas,
-                nl_en=row.nl_en,
-                en_nl=row.en_nl,
-                verbs=row.verbs + row.verb_forms,
-                sentence_en_nl=row.sentence_en_nl,
-                sentence_nl_en=row.sentence_nl_en,
-                listening=row.listening,
-                comprehension_read=row.comprehension_read,
-                comprehension_listen=row.comprehension_listen,
-            ))
-            hint += _mode_counts(row) + '\n' + labels.graded_accuracy(row.correct, row.graded)
-            self._hits.append((QtCore.QRectF(center - step / 2, plot.top(), step, plot.height() + 45), hint))
+            slot = QtCore.QRectF(center - step / 2, plot.top(), step, plot.height() + 47)
+            if self._selected is not None:
+                # The answer count sits above the bar, so include it in the selection frame.
+                slot.adjust(0, -24, 0, 0)
+            if row.day == self._selected:
+                painter.setPen(QtGui.QPen(QtGui.QColor(_SELECTION_COLOR), 2))
+                painter.drawRoundedRect(slot.adjusted(3, 0, -3, 0), 5, 5)
+            self._hits.append((slot, _day_tooltip(row)))
 
     def mouseMoveEvent(self, event) -> None:
         """Reveal dates and direction counts on hover; e.g. inspect a small stacked bar."""
@@ -164,7 +191,7 @@ class ActivityCalendar(QtWidgets.QCalendarWidget):
         painter.setBrush(QtGui.QColor(tint))
         painter.drawRoundedRect(tile, 5, 5)
         if day == self.selectedDate() or stamp == self._today:
-            painter.setPen(QtGui.QPen(QtGui.QColor("#ffd166" if day == self.selectedDate() else "#66d9ef"), 2))
+            painter.setPen(QtGui.QPen(QtGui.QColor(_SELECTION_COLOR if day == self.selectedDate() else "#66d9ef"), 2))
             painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
             painter.drawRoundedRect(tile, 5, 5)
         painter.setPen(QtGui.QColor("#e8f0f8"))
@@ -229,7 +256,7 @@ class ActivityPanel(QtWidgets.QWidget):
         self._timer.start()
 
     def _refresh_day(self) -> None:
-        """Roll a visible week over at local midnight; e.g. leave Activity open through Friday night."""
+        """Update the calendar's latest date at midnight; e.g. leave Activity open through Friday night."""
 
         if self.isVisible() and self._data.today != date.today():
             self.refresh()
@@ -238,14 +265,21 @@ class ActivityPanel(QtWidgets.QWidget):
         """Read saved activity when opened or after an answer; e.g. no minute-by-minute full-history scan."""
 
         self._data = practice_activity.read(self._db)
+        self._calendar.set_activity(self._data)
+        self._show_day()
+        self._show_month()
+
+    def _show_week(self, week: list[practice_activity.Day], selected: date) -> None:
+        """Keep weekly totals and bars in sync; e.g. a November selection shows November's counts."""
+
+        self._chart.set_days(week, selected=selected)
         current, longest = self._data.streaks
-        week = self._data.week
         active = sum(row.answers > 0 for row in week)
         self._totals.setText(
             i18n.tr(
-                'This week · {sum} answers · {active}/7 active days · {current} day streak\nAll time · '
+                'Selected week · {sum} answers · {active}/7 active days\nAll time · '
                 '{answers} answers · {len} active days · {distinct_words} words · {distinct_verbs} verbs '
-                '· longest streak {longest} days',
+                '· current streak {current} days · longest streak {longest} days',
                 sum=sum((row.answers for row in week)),
                 active=active,
                 current=current,
@@ -255,17 +289,14 @@ class ActivityPanel(QtWidgets.QWidget):
                 distinct_verbs=self._data.distinct_verbs,
                 longest=longest,
             ))
-        self._chart.set_days(week)
-        self._calendar.set_activity(self._data)
-        self._show_day()
-        self._show_month()
 
     def _show_day(self) -> None:
         """Describe the selected date even when inactive; e.g. zero is effort information, not missing data."""
 
-        selected = self._calendar.selectedDate()
-        stamp = date(selected.year(), selected.month(), selected.day())
-        row = next((row for row in self._data.days if row.day == stamp), practice_activity.Day(day=stamp))
+        stamp = self._calendar.selectedDate().toPython()
+        week = self._data.calendar_week(stamp)
+        self._show_week(week, stamp)
+        row = week[stamp.weekday()]
         self._day.setText(i18n.date_text(stamp, '%A\n%d %B %Y'))
         if not row.answers:
             self._details.setText(i18n.tr('No answers on this day.'))

@@ -57,7 +57,7 @@ class Day(pd.BaseModel):
 
 
 class Activity(pd.BaseModel):
-    """Carry one consistent activity snapshot; e.g. reuse the same seven bars in a balloon and activity page."""
+    """Carry one activity snapshot for different date ranges; e.g. reminders use a rolling week."""
 
     today: date
     days: list[Day] = pd.Field(default_factory=list)
@@ -69,9 +69,19 @@ class Activity(pd.BaseModel):
     def week(self) -> list[Day]:
         """Return exactly seven local calendar days ending today; e.g. Thursday through Wednesday."""
 
+        return self._week_from(self.today - timedelta(days=6))
+
+    def calendar_week(self, day: date) -> list[Day]:
+        """Align the bars with a calendar row; e.g. a Sunday selection shows the preceding Monday through Sunday."""
+
+        return self._week_from(day - timedelta(days=day.weekday()))
+
+    def _week_from(self, start: date) -> list[Day]:
+        """Keep every slot in a seven-day range; e.g. fill a quiet Tuesday with zero answers."""
+
         saved = {row.day: row for row in self.days}
-        dates = [self.today - timedelta(days=offset) for offset in range(6, -1, -1)]
-        return [saved.get(day, Day(day=day)) for day in dates]
+        dates = (start + timedelta(days=offset) for offset in range(7))
+        return [saved.get(day) or Day(day=day) for day in dates]
 
     @property
     def answers(self) -> int:
