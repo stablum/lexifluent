@@ -3559,8 +3559,11 @@ corrections scroll, including in the other typed practice modes.
 **Listen again** (`Alt+P`) replays the cached recording; **Listen slowly**
 (`Alt+L`) uses separately synthesized slower speech without lowering its pitch.
 **Stop**, changing question, leaving the page or closing practice stops playback.
-Feedback highlights transcription mismatches with hover corrections, shows the
-spoken Dutch sentence in green, and provides its English translation below.
+Hover a highlighted transcription mistake to see the spoken Dutch word or
+phrase and its English meaning, regardless of the interface language. The full
+spoken sentence appears in green with its English translation below.
+Hover meanings reuse saved bilingual evidence. When a phrase has no saved
+equivalent, feedback looks it up in the background and caches it for review.
 Round options control the actual sentence count (1–50, default 10), maximum saved
 targets per sentence (1–3, default 2), life context and early practice. As with
 translation, the anchor is required and the writer chooses suitable companions.

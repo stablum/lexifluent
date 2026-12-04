@@ -15,16 +15,19 @@ from unittest import mock
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6 import QtCore
+from PySide6 import QtGui
 from PySide6 import QtTest
 from PySide6 import QtWidgets
 import shiboken6
 
 from tests import listening_fixtures as audio
 from tests import sentence_fixtures as fixtures
+from yt_whisper_subs import i18n
 from yt_whisper_subs import library_db
 from yt_whisper_subs import library_listening
 from yt_whisper_subs import library_practice
 from yt_whisper_subs import library_checks
+from yt_whisper_subs import listening_glosses
 from yt_whisper_subs import listening_voices
 from yt_whisper_subs import practice_activity
 from yt_whisper_subs import practice_tracks
@@ -126,7 +129,7 @@ class ListeningFlowTests(unittest.TestCase):
         self.assertTrue(self.dialog.rect().contains(action.mapTo(self.dialog, action.rect().bottomRight())))
         card._slow.click()
         self.assertEqual(practice_activity.read(self.db).answers, 0)
-        card.editor.setPlainText(fixtures.DUTCH.replace("slimste", "slimmere"))
+        card.editor.setPlainText(fixtures.DUTCH.replace("eventueel", "toch"))
         first = self.panel._run.row["id"]
         QtTest.QTest.keyClick(card.editor, QtCore.Qt.Key.Key_Return)
         self._wait(lambda: self.db.sentence_get(first)["outcome"] == "wrong")
@@ -136,7 +139,17 @@ class ListeningFlowTests(unittest.TestCase):
         card._details.setText("Long correction details. " * 300)
         self.app.processEvents()
         self.assertTrue(self.dialog.rect().contains(action.mapTo(self.dialog, action.rect().bottomRight())))
-        self.assertTrue(card.editor._marks)
+        selections = card.editor.extraSelections()
+        cursor = selections[0].cursor
+        cursor.setPosition(cursor.selectionStart() + 2)
+        point = card.editor.cursorRect(cursor).center()
+        viewport = card.editor.viewport()
+        event = QtGui.QHelpEvent(QtCore.QEvent.Type.ToolTip, point, viewport.mapToGlobal(point))
+        self.app.sendEvent(viewport, event)
+        tip = QtWidgets.QToolTip.text()
+        self.assertIn("eventueel", tip)
+        self.assertIn("possibly", tip)
+        self.assertNotIn("Write the words that were spoken", tip)
         self.assertEqual(len(card._player.calls), 2)
         self.dialog._nav._buttons.button(library_practice.Page.PROGRESS).click()
         self.assertIn("88.9%", self.dialog._overall._latest.text())
@@ -144,6 +157,36 @@ class ListeningFlowTests(unittest.TestCase):
         self.assertIn("1 submitted", self.dialog._listening_progress._totals.text())
         self.assertIn("0 submitted", self.dialog._sentence_progress._totals.text() or "0 submitted")
         self.assertEqual(practice_activity.read(self.db).week[-1].listening, 1)
+
+    def test_missing_word_and_phrase_glosses_are_cached_for_review(self) -> None:
+        """Explain two supporting corrections from a saved question without audit links or learner text."""
+
+        self.addCleanup(i18n.configure, i18n.language())
+        i18n.configure("it")
+        card = self.panel._view.card
+        row = self.panel._run.row
+        with self.db._connect() as conn:
+            conn.execute("UPDATE sentence_questions SET validation_json=json_remove(validation_json,'$.links') WHERE id=?",
+                         (row["question_id"],))
+        answer = fixtures.DUTCH.replace("buurman", "vriend").replace("naar de fietsen", "daarheen")
+        card.editor.setPlainText(answer)
+        self.panel._view.action.click()
+        self._wait(lambda: self.db.sentence_get(row["id"])["outcome"] == "wrong")
+        expected = {"buurman": "neighbour", "naar de fietsen": "to the bicycles"}
+        with mock.patch.object(listening_glosses.Translator, "_request") as request:
+            request.return_value = listening_glosses.Glosses(glosses=[
+                listening_glosses.Gloss(dutch=dutch, english=english) for dutch, english in expected.items()
+            ])
+            self.panel._jump(row["id"])
+            self._wait(lambda: card._gloss_task is None)
+            self.assertEqual(request.call_args.args[2], {"dutch": fixtures.DUTCH, "english": fixtures.ENGLISH,
+                                                          "spans": list(expected)})
+            self.panel._jump(row["id"])
+            request.assert_called_once()
+        self.assertEqual(self.db.listening_glosses(row["question_id"]), expected)
+        for mark in card.editor._marks:
+            self.assertEqual(mark.explanation, expected[mark.correction])
+        self.assertEqual(len(card.editor._marks), 2)
 
     def test_missing_audio_repairs_in_background_without_losing_the_draft(self) -> None:
         """Recover an active question after cache deletion; e.g. restoring speech never generates a replacement sentence."""

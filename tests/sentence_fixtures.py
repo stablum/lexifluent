@@ -70,7 +70,9 @@ class FakeSentenceProvider:
                                                features=features, explanation="A valid new form of the saved dictionary word."))
             draft = sentences.Draft(anchor_word_id=plan["anchor_word_id"], scene=plan["scene"], dutch=DUTCH, english=ENGLISH,
                                      words=uses, alternatives=[], explanation="Use the superlative, plural and conditional in this situation.")
-            verdict = sentences.Verdict(anchor_word_id=plan["anchor_word_id"], valid=self.approved, reason="Controlled independent approval")
+            links = [sentences.MeaningLink.model_validate(link) for link in MEANING_LINKS] if self.approved else []
+            verdict = sentences.Verdict(anchor_word_id=plan["anchor_word_id"], valid=self.approved,
+                                        reason="Controlled independent approval", links=links)
             result.append({"draft": draft.model_dump(), "verdict": verdict.model_dump()})
         return result
 

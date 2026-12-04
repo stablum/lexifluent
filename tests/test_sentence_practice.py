@@ -340,7 +340,7 @@ class SentenceTests(unittest.TestCase):
         result = sentence_generate.SentenceGenerator().generate(documents, opts.direction, [])
         for item in result:
             anchor = item["draft"]["anchor_word_id"]
-            self.assertEqual(item["verdict"], {"anchor_word_id": anchor, **decisions[f"q_{anchor}"]})
+            self.assertEqual(item["verdict"], {"anchor_word_id": anchor, **audited[f"q_{anchor}"]})
         audit = request.call_args_list[-1].args[1]
         schema = audit["text"]["format"]["schema"]
         self.assertEqual(set(schema["required"]), set(decisions))

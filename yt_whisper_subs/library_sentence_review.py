@@ -92,9 +92,10 @@ def tooltip_html(matching: list[Mark]) -> str:
     parts = []
     for group in groups.values():
         heading = html.escape(group["correction"])
-        notes = "<br>".join(html.escape(note) for note in group["notes"].values())
+        notes = "<br>".join(html.escape(note) for note in group["notes"].values() if note)
+        description = "<br><span style='font-size:12pt'>" + notes + "</span>" if notes else ""
         parts.append("<tr><td><span style='font-size:18pt;font-weight:600;color:#83e5af'>"
-                     + heading + "</span><br><span style='font-size:12pt'>" + notes + "</span></td></tr>")
+                     + heading + "</span>" + description + "</td></tr>")
     # QTextDocument supports table width and explicit breaks, but ignores a div's CSS max-width.
     return "<table width='440' cellspacing='0' cellpadding='0'>" + "<tr><td height='10'></td></tr>".join(parts) + "</table>"
 
@@ -199,6 +200,14 @@ class ReviewEdit(written.SentenceEdit):
             selection.format.setUnderlineColor(QtGui.QColor("#ff8b9e"))
             selections.append(selection)
         self.setExtraSelections(selections)
+
+    def refresh_hover(self) -> None:
+        """Refresh a tooltip under the pointer when its gloss arrives, e.g. while hovering a misheard phrase."""
+
+        global_pos = QtGui.QCursor.pos()
+        point = self.viewport().mapFromGlobal(global_pos)
+        if self.viewport().rect().contains(point):
+            self._hover(point, global_pos)
 
     def viewportEvent(self, event) -> bool:
         """Show correction text below the pointer; e.g. overlapping grammar and vocabulary evidence can share one tooltip."""

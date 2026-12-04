@@ -157,10 +157,11 @@ class AuditDecision(Decision):
                 raise ValueError(f"{language.capitalize()} details without a matched counterpart: {' '.join(missing)}.")
 
 
-class Verdict(Decision):
-    """Bind an audited decision to its local anchor; e.g. storage never relies on the model copying the right ID."""
+class Verdict(AuditDecision):
+    """Bind bilingual evidence to the local anchor, e.g. cache an approved link for a dictation hint."""
 
     anchor_word_id: int
+    links: list[MeaningLink] = pd.Field(default_factory=list)
 
 
 class FormResult(practice.Content):

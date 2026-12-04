@@ -192,7 +192,8 @@ class SentenceGenerator(learning.LearningGenerator):
                     decision.check(row)
                 except ValueError as exc:
                     valid, reason = False, str(exc)
-            verdict = sentences.Verdict(anchor_word_id=row.anchor_word_id, valid=valid, reason=reason)
+            links = decision.links if valid else []
+            verdict = sentences.Verdict(anchor_word_id=row.anchor_word_id, valid=valid, reason=reason, links=links)
             checked.append({"draft": row.model_dump(), "verdict": verdict.model_dump()})
         return checked
 

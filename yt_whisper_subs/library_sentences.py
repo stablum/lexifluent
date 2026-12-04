@@ -145,9 +145,13 @@ class SentenceCard(written.WritingCard):
                                             translation=grade["corrected_meaning"], explanation=grade["explanation"],
                                             errors=grade["errors"], targets=i18n.tr('Practised: ') + ";  ".join(targets),
                                             vocabulary=grade.get("vocabulary", []), summary=i18n.tr('Partial score: {score:.0%}', score=score)))
-        self.editor.annotate(grade, row["direction"])
-        if row["direction"] != sentences.Direction.LISTEN:
-            self._source.annotate(row)
+        self._annotate(row)
+
+    def _annotate(self, row: dict) -> None:
+        """Mark both sides of a translation, e.g. slimmere in the answer and cleverest in the source."""
+
+        self.editor.annotate(row["grade"], row["direction"])
+        self._source.annotate(row)
 
 
 class SentencePanel(library_queued_writing.QueuedWriting):

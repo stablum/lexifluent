@@ -15,7 +15,7 @@ from yt_whisper_subs import vocabulary_db
 
 
 PRESENTATION = """
-SELECT p.*,q.body_json,q.direction,q.anchor_word_id,q.scene,q.flagged_at,s.status,s.scheduler_json,s.options_json,v.viewed_at
+SELECT p.*,q.body_json,q.validation_json,q.direction,q.anchor_word_id,q.scene,q.flagged_at,s.status,s.scheduler_json,s.options_json,v.viewed_at
 FROM sentence_presentations p JOIN sentence_questions q ON q.id=p.question_id
 JOIN sentence_sessions s ON s.id=p.session_id
 LEFT JOIN sentence_feedback_views v ON v.presentation_id=p.id
@@ -130,6 +130,9 @@ class SentenceDbMixin(sentence_review_db.SentenceReviewDbMixin):
             return None
         result = dict(row)
         result["content"] = json.loads(result.pop("body_json"))
+        validation = result.pop("validation_json")
+        if result["direction"] == "listen_nl":
+            result["meaning_links"] = json.loads(validation).get("links", [])
         result["grade"] = json.loads(result["grade_json"]) if result["grade_json"] else None
         return result
 

@@ -1,4 +1,4 @@
-"""Relate listening recordings and replay events to the existing sentence history.
+"""Relate recordings, replay events and optional glosses to the existing sentence history.
 
 Example: replaying slowly adds an assistance event, never another submitted answer.
 """
@@ -34,6 +34,12 @@ CREATE TABLE IF NOT EXISTS listening_plays (
     cache_key TEXT NOT NULL REFERENCES listening_assets(cache_key)
 );
 CREATE INDEX IF NOT EXISTS idx_listening_plays ON listening_plays(presentation_id,played_at);
+CREATE TABLE IF NOT EXISTS listening_glosses (
+    question_id INTEGER NOT NULL REFERENCES sentence_questions(id),
+    dutch TEXT NOT NULL,
+    english TEXT NOT NULL,
+    PRIMARY KEY(question_id,dutch)
+);
 """
 
 
@@ -56,7 +62,20 @@ def upgrade(conn) -> None:
 
 
 class ListeningDbMixin:
-    """Keep audio provenance separate from answer grading; e.g. changing voices cannot rewrite learning history."""
+    """Keep auxiliary dictation data separate from grades, e.g. a gloss can arrive after feedback."""
+
+    def listening_glosses(self, question_id: int) -> dict[str, str]:
+        """Read previously explained spans, e.g. reuse the meaning of vergaderruimte on reopening."""
+
+        with self._connect() as conn:
+            return dict(conn.execute("SELECT dutch,english FROM listening_glosses WHERE question_id=?", (question_id,)))
+
+    def listening_save_glosses(self, question_id: int, glosses: dict[str, str]) -> None:
+        """Fill missing translations idempotently, e.g. two reviews can finish in either order."""
+
+        rows = [(question_id, dutch, english) for dutch, english in glosses.items()]
+        with self._connect() as conn:
+            conn.executemany("INSERT INTO listening_glosses VALUES(?,?,?) ON CONFLICT DO NOTHING", rows)
 
     def audio_asset(self, key: str) -> dict | None:
         """Share recordings independently from exercise type; e.g. comprehension narration can reuse a listening sentence's sound."""

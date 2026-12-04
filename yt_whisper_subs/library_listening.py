@@ -13,9 +13,11 @@ from yt_whisper_subs import i18n
 from yt_whisper_subs import library_sentences
 from yt_whisper_subs import library_workers
 from yt_whisper_subs import library_written_controls as written
+from yt_whisper_subs import listening_glosses
 from yt_whisper_subs import listening_tts
 from yt_whisper_subs import listening_voices
 from yt_whisper_subs import sentence_practice as sentences
+from yt_whisper_subs import verb_practice
 
 
 class WavePlayer(QtCore.QObject):
@@ -60,6 +62,7 @@ class ListeningCard(library_sentences.SentenceCard):
         self._player = player or WavePlayer(self)
         self._row = None
         self._task = None
+        self._gloss_task = None
         self._cache = audio_cache or (lambda: listening_tts.AudioCache(db))
         self._preset = listening_voices.read(db).selected
         self._speed = "normal"
@@ -210,11 +213,64 @@ class ListeningCard(library_sentences.SentenceCard):
         self._audio_note.setText(i18n.tr('Listen again if you need to.'))
 
     def feedback(self, row: dict) -> None:
-        """Reveal the transcript and English only in feedback; e.g. word mismatches retain the existing hover corrections."""
+        """Reveal the transcript and English only in feedback, e.g. hover a misheard phrase for its meaning."""
 
         super().feedback(row)
         self._source.setText(i18n.tr('The sentence you heard'))
         self._audio_note.setText(i18n.tr('Listen again while comparing your transcription.'))
+
+    def _annotate(self, row: dict, *, lookup: bool = True) -> None:
+        """Put English beneath each Dutch correction, e.g. a typo can show meeting room."""
+
+        grade = row["grade"]
+        errors = grade["errors"]
+        spoken = dict.fromkeys(error["correction"] for error in errors if error["evidence"] and error["source_forms"])
+        notes = {}
+        if spoken:
+            known = listening_glosses.known(row)
+            cached = self._db.listening_glosses(row["question_id"])
+            for span in spoken:
+                if span in cached:
+                    notes[span] = cached[span]
+                elif (key := verb_practice.normalized(span)) in known:
+                    notes[span] = known[key]
+            missing = [span for span in spoken if span not in notes]
+            if missing and lookup:
+                if self._gloss_task is None:
+                    self._fetch_glosses(row, missing)
+                notes.update(dict.fromkeys(missing, i18n.tr('Translating…')))
+        hover_errors = [dict(error, explanation=notes.get(error["correction"], "")) for error in errors]
+        self.editor.annotate(dict(grade, errors=hover_errors), row["direction"])
+
+    def _fetch_glosses(self, row: dict, spans: list[str]) -> None:
+        """Resolve missing meanings off-thread, e.g. a saved round can still reveal a supporting word."""
+
+        db, question_id = self._db, row["question_id"]
+
+        def fetch(_report) -> None:
+            """Cache a full validated batch, e.g. reopening an answer can use it offline."""
+
+            glosses = listening_glosses.Translator().translate(row["content"], spans)
+            db.listening_save_glosses(question_id, glosses)
+
+        task = library_workers.BackgroundTask(fetch)
+        self._gloss_task = task
+        task.signals.finished.connect(lambda _: self._glosses_done(row["id"]))
+        task.signals.failed.connect(lambda *_: self._glosses_done(row["id"]))
+        QtCore.QThreadPool.globalInstance().start(task)
+
+    def _glosses_done(self, presentation_id: int) -> None:
+        """Refresh only current feedback, e.g. a late gloss can't overwrite the next question's draft."""
+
+        if not shiboken6.isValid(self):
+            return
+        self._gloss_task = None
+        row = self._row
+        if self.isVisible() and row and row["outcome"] == "wrong":
+            shown = QtWidgets.QToolTip.isVisible()
+            self._annotate(row, lookup=row["id"] != presentation_id)
+            if shown:
+                self.editor.refresh_hover()
 
     def hideEvent(self, event) -> None:
         """Silence hidden questions; e.g. closing the practice dialog never leaves speech playing."""
