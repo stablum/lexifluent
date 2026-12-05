@@ -21,20 +21,29 @@ class Request(NamedTuple):
     token: str
     body: bytes
     content_type: str = "application/json"
+    extra_headers: tuple[tuple[str, str], ...] = ()
 
     def send(self, *, timeout: float, retries: int) -> dict:
         """Return a JSON object or surface a sanitized, provider-specific error."""
 
-        headers = {"Authorization": f"Bearer {self.token}", "Content-Type": self.content_type}
+        try:
+            data = json.loads(self.send_bytes(timeout=timeout, retries=retries))
+        except (UnicodeError, ValueError):
+            raise RuntimeError(f"{self.provider} returned invalid JSON.") from None
+        if not isinstance(data, dict):
+            raise RuntimeError(f"{self.provider} returned an invalid response.")
+        return data
+
+    def send_bytes(self, *, timeout: float, retries: int) -> bytes:
+        """Return response bytes, for example a WAV from a speech provider."""
+
+        headers = dict(self.extra_headers) | {"Authorization": f"Bearer {self.token}", "Content-Type": self.content_type}
         req = request.Request(self.url, data=self.body, headers=headers, method="POST")
         for attempt in range(retries + 1):
             retry_after = None
             try:
                 with request.urlopen(req, timeout=timeout) as response:
-                    data = json.load(response)
-                if not isinstance(data, dict):
-                    raise RuntimeError(f"{self.provider} returned an invalid response.")
-                return data
+                    return response.read()
             except error.HTTPError as exc:
                 body = exc.read(8_000).decode("utf-8", errors="replace").strip()
                 detail = self._redact(body or str(exc.reason))
@@ -47,8 +56,6 @@ class Request(NamedTuple):
                 status = self._redact(str(getattr(exc, "reason", exc)))
                 if attempt == retries:
                     raise RuntimeError(f"{self.provider} request failed: {status}") from None
-            except (UnicodeError, ValueError):
-                raise RuntimeError(f"{self.provider} returned invalid JSON.") from None
             delay = _delay(attempt, retry_after)
             print(f"{self.provider} request failed ({status}); retrying {attempt + 1}/{retries} in {delay:g}s...")
             time.sleep(delay)

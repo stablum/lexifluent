@@ -109,6 +109,9 @@ class Track(str, enum.Enum):
     def label_for(self, pair: language_pairs.LanguagePair, *, compact: bool = False) -> str:
         """Display the actual direction for a pair, including in practice history."""
 
+        if self == self.LISTENING and pair.learning != "nl":
+            label = i18n.tr('Dictation')
+            return label if compact else i18n.tr('Listening') + "\n" + label
         if pair != language_pairs.DEFAULT and self.direction in {practice.Direction.NL_EN, practice.Direction.EN_NL}:
             direction = practice.Direction(self.direction).label_for(pair)
             if compact:
@@ -144,7 +147,7 @@ def for_pair(pair: language_pairs.LanguagePair) -> tuple[Track, ...]:
 
     if pair == language_pairs.DEFAULT:
         return tuple(Track)
-    specialized = {Track.SOUND, Track.VERBS, Track.VERB_FORMS, Track.LISTENING, Track.LISTEN_COMPREHENSION}
+    specialized = {Track.VERBS, Track.VERB_FORMS}
     if pair.learning != "nl":
         specialized.add(Track.GRAMMAR)
     return tuple(track for track in Track if track not in specialized)

@@ -16,7 +16,7 @@ from yt_whisper_subs import listening_tts
 
 
 def phoneme_data() -> Path:
-    """Resolve the actual eSpeak data used by isolated Dutch speech and pronunciation checks."""
+    """Resolve the eSpeak data used by isolated speech and pronunciation checks."""
 
     # Windows eSpeak's C stat() can see uv's file symlinks as zero bytes. Resolving
     # the directory alone does not help: uv links each data file individually.
@@ -29,7 +29,7 @@ def main(manifest: str) -> None:
     document = json.loads(Path(manifest).read_text(encoding="utf-8"))
     speaker = voice.PiperVoice.load(document["model"], use_cuda=False, espeak_data_dir=phoneme_data())
     for idx, job in enumerate(document["jobs"], 1):
-        print(f"Preparing Dutch speech {idx}/{len(document['jobs'])}", flush=True)
+        print(f"Preparing Piper speech {idx}/{len(document['jobs'])}", flush=True)
         for speed, value in job["paths"].items():
             path = Path(value)
             path.parent.mkdir(parents=True, exist_ok=True)

@@ -192,8 +192,8 @@ class SentenceService:
             return row
         content = row["content"]
         if row["direction"] == "listen_nl":
-            report(i18n.tr('Checking your Dutch transcription…'))
-            grade = listening_grade.grade(row["answer_text"], content)
+            report(i18n.tr('Checking your transcription…'))
+            grade = listening_grade.grade(row["answer_text"], content, language=self._db.pair.learning)
             return self._db.sentence_grade(presentation_id, grade, {"model": "local_dictation_alignment", "reasoning": "none",
                                                                   "grade_version": listening_grade.VERSION})
         answer_key = "dutch" if row["direction"] == "en_nl" else "english"

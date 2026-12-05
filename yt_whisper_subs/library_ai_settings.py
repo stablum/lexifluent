@@ -82,7 +82,8 @@ class ProfilesDialog(QtWidgets.QDialog):
         self._list.clear()
         for profile in self._profiles.values():
             label = f"{profile.name} · {profile.spec.label}"
-            self._text.addItem(label, profile.id)
+            if profile.spec.text_model:
+                self._text.addItem(label, profile.id)
             if profile.spec.speech_model:
                 self._speech.addItem(label, profile.id)
             self._list.addItem(label)
@@ -178,7 +179,7 @@ class _ProfileDialog(QtWidgets.QDialog):
 
         provider = ai_profiles.Provider(self._provider.currentData())
         spec = ai_profiles.SPECS[provider]
-        self._model.setText("\n".join(filter(None, (spec.text_model, spec.speech_model))))
+        self._model.setText("\n".join(filter(None, (spec.text_model, spec.speech_model, spec.tts_model))))
         self._form.setRowVisible(self._account, provider == ai_profiles.Provider.CLOUDFLARE)
         reuse = self._previous is not None and self._previous.provider == provider
         self._key.setPlaceholderText(i18n.tr("Leave blank to keep the saved key") if reuse else "")

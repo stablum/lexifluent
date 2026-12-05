@@ -7,6 +7,7 @@ import re
 import textwrap
 import time
 
+from yt_whisper_subs import i18n
 from yt_whisper_subs import listening_tts
 from yt_whisper_subs import listening_voices
 
@@ -31,7 +32,7 @@ class Audio:
         self._db, self._speech = db, speech
 
     def _engine(self, preset):
-        """Use the same local speech strategies as dictation; e.g. Piper and the user's Zonos experiments remain available."""
+        """Use the same speech strategies as dictation, e.g. a selected Speechify narrator."""
 
         preset = preset or listening_voices.read(self._db).selected
         return self._speech or listening_voices.speech(self._db, preset.config)
@@ -55,7 +56,7 @@ class Audio:
             key = listening_tts.Recordings.key(profile, part['text'])
             asset = self._db.audio_asset(key)
             if asset is None or not self._db.listening_audio_valid(asset):
-                raise ValueError('De spraak is nog niet volledig voorbereid.')
+                raise ValueError(i18n.tr('The listening audio is still being prepared.'))
             result.append(dict(index=part['index'], paragraph=part['paragraph'], paths=self._db.listening_paths(key), **asset))
         return result
 

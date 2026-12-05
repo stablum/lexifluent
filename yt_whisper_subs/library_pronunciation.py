@@ -1,4 +1,4 @@
-"""Read visible Dutch practice text without blocking input or revealing answers."""
+"""Read visible learning-language text without blocking input or revealing answers."""
 
 from collections import deque
 
@@ -71,7 +71,7 @@ class RoundAudio(QtCore.QObject):
             task.signals.finished.connect(lambda _: self._complete(task, ''))
             task.signals.failed.connect(lambda message, _: self._complete(task, message))
             task.signals.cancelled.connect(lambda: self._complete(task, ''))
-            self.progress.emit(i18n.tr('Preparing Dutch speech…'))
+            self.progress.emit(i18n.tr('Preparing listening audio…'))
             QtCore.QThreadPool.globalInstance().start(task, 1)
         return False
 
@@ -115,7 +115,8 @@ class Controls(QtWidgets.QWidget):
         self._wake = QtCore.QTimer(self)
         self._wake.setSingleShot(True)
         self._wake.timeout.connect(self._repeat)
-        self._auto = QtWidgets.QCheckBox(i18n.tr('Auto-read Dutch'))
+        label = i18n.tr('Auto-read Dutch') if db.pair.learning == "nl" else i18n.tr('Auto-read')
+        self._auto = QtWidgets.QCheckBox(label)
         self._auto.setChecked(db.setting(SETTING, '0') == '1')
         self._auto.toggled.connect(self._toggle)
         self._listen = QtWidgets.QPushButton(i18n.tr('Read aloud'))
@@ -234,7 +235,7 @@ class Controls(QtWidgets.QWidget):
         self._reading = paragraphs
         self._stop.setEnabled(True)
         if self._round.busy:
-            self._status.setText(i18n.tr('Preparing Dutch speech…'))
+            self._status.setText(i18n.tr('Preparing listening audio…'))
             return
         task = library_workers.BackgroundTask(lambda _: self._audio.cached(paragraphs))
         self._task = task

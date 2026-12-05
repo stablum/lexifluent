@@ -14,14 +14,15 @@ from pathlib import Path
 
 
 @contextmanager
-def staged_path(target: Path) -> Iterator[Path]:
+def staged_path(target: Path, *, prefix: str | None = None) -> Iterator[Path]:
     """Keep a uniquely named staging file on the target's filesystem.
 
     Example: write or extract into `stage`, then `stage.replace(target)`.
     """
 
     target.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, name = tempfile.mkstemp(prefix=f"{target.stem}.staging-", suffix=target.suffix, dir=target.parent)
+    prefix = prefix if prefix is not None else f"{target.stem}.staging-"
+    descriptor, name = tempfile.mkstemp(prefix=prefix, suffix=target.suffix, dir=target.parent)
     os.close(descriptor)
     stage = Path(name)
     try:

@@ -12,6 +12,8 @@ from typing import Literal
 
 import pydantic as pd
 
+from yt_whisper_subs import language_pairs
+
 
 SETTING = "listening_voices"
 CATALOG = Path(__file__).with_name("zonos_catalog.json")
@@ -28,9 +30,12 @@ class Config(pd.BaseModel):
     """Validate audible settings with neutral defaults; e.g. changing a display name does not invalidate recorded speech."""
 
     model_config = pd.ConfigDict(extra="forbid")
-    engine: Literal["piper", "zonos"] = "piper"
+    engine: Literal["piper", "zonos", "speechify", "cartesia"] = "piper"
     voice: str = "Savannah"
     reference: str = ""
+    cloud_profile: str = ""
+    cloud_voice: str = ""
+    locale: str = ""
     controls: dict[str, float] = pd.Field(default_factory=dict)
     expression: float = pd.Field(default=1, ge=0, le=1)
     pace: float = pd.Field(default=1, ge=0.6, le=1.5)
@@ -69,10 +74,15 @@ class Config(pd.BaseModel):
         data["controls"] = self.steering()
         if self.engine == "piper":
             data = {key: data[key] for key in ("engine", "pace", "volume")}
-        elif self.reference:
-            path = Path(self.reference).expanduser()
-            with path.open("rb") as stream:
-                data["reference"] = hashlib.file_digest(stream, "sha256").hexdigest()
+        elif self.engine == "zonos":
+            for key in ("cloud_profile", "cloud_voice", "locale"):
+                data.pop(key)
+            if self.reference:
+                path = Path(self.reference).expanduser()
+                with path.open("rb") as stream:
+                    data["reference"] = hashlib.file_digest(stream, "sha256").hexdigest()
+        else:
+            data = {key: data[key] for key in ("engine", "cloud_profile", "cloud_voice", "locale", "pace", "volume")}
         text = json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
         return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
@@ -128,6 +138,15 @@ class Voices(pd.BaseModel):
         enabled = self.enabled
         return next((row for row in enabled if row.id == self.selected_id), enabled[0])
 
+    def dictation_presets(self) -> list[Preset]:
+        """Warm local comparisons together, e.g. a mixed set synthesizes only the selected voice."""
+
+        selected = self.selected
+        enabled = self.enabled
+        if any(row.config.engine not in {"piper", "zonos"} for row in enabled):
+            return [selected]
+        return [selected, *(row for row in enabled if row.id != selected.id)]
+
 
 def read(db) -> Voices:
     """Load the library's shared voice choices; e.g. new rounds and current-question comparisons see the same presets."""
@@ -149,10 +168,25 @@ def select(db, preset_id: str) -> None:
 def speech(db, cfg: Config):
     """Choose the synthesis strategy at the domain boundary; e.g. tests can still inject a deterministic speech provider."""
 
+    language = getattr(db, "pair", language_pairs.DEFAULT).learning
     if cfg.engine == "zonos":
         from yt_whisper_subs import zonos_speech
 
-        return zonos_speech.ZonosSpeech(cfg)
+        return zonos_speech.ZonosSpeech(cfg, language=language)
+    if cfg.engine != "piper":
+        from yt_whisper_subs import cloud_tts
+
+        return cloud_tts.Speech(cfg, language)
     from yt_whisper_subs import listening_tts
 
-    return listening_tts.PiperSpeech(db.path.parent / "practice-audio", config=cfg)
+    return listening_tts.PiperSpeech(db.path.parent / "practice-audio", config=cfg, language=language)
+
+
+def available(db) -> bool:
+    """Check selected synthesis without loading a model or reading the keyring, e.g. before preparing audio."""
+
+    try:
+        speech(db, read(db).selected.config)
+    except (ValueError, OSError):
+        return False
+    return True

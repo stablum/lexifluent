@@ -1,4 +1,4 @@
-"""Render verified Dutch speech locally and reuse content-addressed WAVs.
+"""Render verified speech locally and reuse content-addressed WAVs.
 
 Example: preparing a listening round writes both ordinary and slower speech before it becomes ready.
 """
@@ -14,11 +14,13 @@ import urllib.request
 import uuid
 import wave
 import contextlib
+import functools
 from contextvars import ContextVar
 from itertools import batched
 from pathlib import Path
 
 from yt_whisper_subs import i18n
+from yt_whisper_subs import language_pairs
 from yt_whisper_subs import task_cancel
 from yt_whisper_subs import cfg
 from yt_whisper_subs import proc
@@ -77,7 +79,7 @@ class _Lane:
                 self._changed.notify_all()
 
 
-_ENGINES = {name: _Lane() for name in ("piper", "zonos")}
+_ENGINES = {name: _Lane() for name in ("piper", "zonos", "speechify", "cartesia")}
 _WRITERS: dict[str, _Lane] = {}
 _WRITERS_LOCK = threading.Lock()
 
@@ -131,19 +133,38 @@ def duration(path: Path) -> float:
         return frames / stream.getframerate()
 
 
+@functools.cache
+def piper_catalog() -> dict:
+    """Read published asset hashes, e.g. for the stock Spanish Piper voice."""
+
+    path = Path(__file__).with_name("piper_catalog.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 class PiperSpeech:
     """Keep one CPU voice per preparation service without competing for Whisper's GPU; e.g. no sentence is sent to a speech API."""
 
     profile = PROFILE
     batch_size = 8
 
-    def __init__(self, root: Path, *, config=None) -> None:
+    def __init__(self, root: Path, *, config=None, language: str = "nl") -> None:
         """Store assets beside the catalog; e.g. a custom output root has its own durable speech cache."""
 
         self._root = root
         self._model = None
         self.config = config or listening_voices.Config()
-        self.profile = PROFILE if (self.config.pace, self.config.volume) == (1, 1) else PROFILE + ":" + self.config.identity()
+        self._voice, self._base, self._files, self.profile = VOICE, _BASE, _FILES, PROFILE
+        if language != "nl":
+            catalog = piper_catalog()
+            if (voice := catalog["voices"].get(language)) is None:
+                name = language_pairs.language_name(language, i18n.language())
+                raise ValueError(i18n.tr('No bundled Piper voice for {language}. Choose another engine in Configure voices.', language=name))
+            rev = catalog["revision"]
+            self._voice, self._files = voice["voice"], voice["files"]
+            self._base = f"https://huggingface.co/rhasspy/piper-voices/resolve/{rev}/{voice['directory']}"
+            self.profile = f"piper-{cfg.PIPER_VERSION}:{self._voice}:{rev}:1.0,1.3"
+        if (self.config.pace, self.config.volume) != (1, 1):
+            self.profile += ":" + self.config.identity()
 
     def _load(self, report) -> None:
         """Download only missing or corrupt pinned assets, then load offline; e.g. later app starts need no network for speech."""
@@ -151,26 +172,26 @@ class PiperSpeech:
         if self._model is not None:
             return
 
-        directory = self._root / "voices" / VOICE
+        directory = self._root / "voices" / self._voice
         directory.mkdir(parents=True, exist_ok=True)
-        for name, (algorithm, expected) in _FILES.items():
+        for name, (algorithm, expected) in self._files.items():
             target = directory / name
             if target.is_file() and digest(target, algorithm) == expected:
                 continue
             _checkpoint()
-            report(i18n.tr('Downloading verified Dutch speech voice (first use only)…'))
+            report(i18n.tr('Downloading verified Piper voice (first use only)…'))
             temp = target.with_name(name + f".{uuid.uuid4().hex}.part")
             try:
-                with urllib.request.urlopen(f"{_BASE}/{name}", timeout=60) as response, temp.open("wb") as output:
+                with urllib.request.urlopen(f"{self._base}/{name}", timeout=60) as response, temp.open("wb") as output:
                     while block := response.read(1024 * 1024):
                         _checkpoint()
                         output.write(block)
                 if digest(temp, algorithm) != expected:
-                    raise ValueError(f"Dutch voice integrity check failed: {name}")
+                    raise ValueError(f"Piper voice integrity check failed: {name}")
                 temp.replace(target)
             finally:
                 temp.unlink(missing_ok=True)
-        self._model = directory / f"{VOICE}.onnx"
+        self._model = directory / f"{self._voice}.onnx"
 
     def render(self, text: str, paths: dict[str, Path], report) -> None:
         """Serialize CPU synthesis and atomically publish each speed; e.g. cancelling slow speech never damages the normal recording."""
@@ -196,11 +217,11 @@ class PiperSpeech:
             if python.name.lower() == "pythonw.exe":
                 python = python.with_name("python.exe")
             boot = "import sys; sys.path.insert(0,sys.argv[1]); from yt_whisper_subs.listening_synth import main; main(sys.argv[2])"
-            report(i18n.tr('Preparing Dutch listening audio…'))
+            report(i18n.tr('Preparing listening audio…'))
             result = proc.run([python, "-c", boot, str(cfg.PROJECT_DIR), str(manifest.resolve())],
                               capture_stdout=True, stream_stdout=True, check=False, timeout=90)
             if result.returncode:
-                raise RuntimeError("Dutch speech synthesis failed: " + (result.stdout or "native worker exited")[-1400:])
+                raise RuntimeError("Piper speech synthesis failed: " + (result.stdout or "native worker exited")[-1400:])
         except subprocess.TimeoutExpired:
             raise TimeoutError("Piper speech synthesis timed out. Try Read aloud again.") from None
         finally:
@@ -220,9 +241,7 @@ class AudioCache:
         """Repair absent audio by content identity without regenerating text; e.g. two rounds reusing a sentence reuse its recordings."""
 
         if preset is None:
-            voices = listening_voices.read(self._db)
-            selected = voices.selected
-            presets = [selected, *(row for row in voices.enabled if row.id != selected.id)]
+            presets = listening_voices.read(self._db).dictation_presets()
         else:
             presets = [preset]
         for row in presets:
@@ -242,7 +261,7 @@ class AudioCache:
         """Require both speeds for every enabled preset; e.g. a new character warms existing text instead of spending generation tokens."""
 
         try:
-            profiles = {self.engine(row.config).profile for row in listening_voices.read(self._db).enabled}
+            profiles = {self.engine(row.config).profile for row in listening_voices.read(self._db).dictation_presets()}
             return all((audio := self._db.listening_audio(row['id'], profile)) and self._db.listening_audio_valid(audio)
                        for row in questions for profile in profiles)
         except (ValueError, OSError):

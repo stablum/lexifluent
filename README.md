@@ -238,10 +238,10 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Word order and Phrase and clause order | 10 questions each, configurable 1–30, with 2 extra blocks per question, configurable 0–4 |
 | Ready practice rounds | twelve generated destinations with two background workers and one bounded standby per mode. Grammar rounds are assembled locally on entry. |
 | Listening | Dutch dictation; 10 questions, configurable 1–50; the Dutch transcript and English meaning stay hidden until feedback |
-| Practice voice | one saved preset for dictation, listening comprehension, and read-aloud; **Voice** and **Configure voices…** in the Practice header; local Piper 1.7.0 by default and optional ZONOS3-Mini |
-| Optional Dutch pronunciation | **Read aloud** in text-based exercises; **Auto-read Dutch** is off initially and remembered across practice modes |
+| Practice voice | one saved preset per language pair for dictation, listening comprehension, and read-aloud. Choose local Piper or ZONOS3-Mini, or cloud-based Speechify or Cartesia. |
+| Optional pronunciation | **Read aloud** in text-based exercises. **Auto-read** is off initially and remembered across practice modes. |
 | Comprehension | Reading/listening comprehension (Leesbegrip/Luisterbegrip in Dutch UI); A1, A2, B1, B2 (default), or C1; 5 paragraphs, 5 four-choice and 3 open questions by default; learning content and feedback in Dutch |
-| Comprehension narration | local Piper/Zonos presets; normal and slow clips prepared in the background for the selected voice, live switching on the same passage; transcript and feedback concealed until all listening answers are submitted |
+| Comprehension narration | normal and slow clips for the selected local or cloud voice. Switch voices on the same passage and see the transcript and feedback after submitting all answers. |
 | Shared vocabulary learning | word quizzes, translation, verb word-choice corrections and evidenced open comprehension answers share meaning reviews; dictation has its own review schedule and can discover unassessed vocabulary |
 | Vocabulary accretion | independent background lane; up to 12 discoveries per batch; cached positive/negative analyses; positive proposals independently verified before publication |
 | OpenAI timeout | `900` seconds |
@@ -687,7 +687,7 @@ The script expects to run on Windows. It uses:
   live pipeline owners from crashed or reused process IDs
 - `pydantic`, `fsrs`, `numpy`, `polars`, and `rapidfuzz` for validated practice content,
   spaced review, word-edit sentence scores, and progress analytics in the native library
-- `piper-tts==1.7.0` for local Dutch listening speech
+- `piper-tts==1.7.0` for local listening speech
 - `Babel>=2.17,<3` for interface date/number formatting and gettext catalog maintenance
 - `keyring` for saving API keys in the operating system's credential store
 
@@ -906,12 +906,14 @@ API token with Workers AI access. You can save several accounts with the same
 provider, then select one profile for each role. Choose **Save** in Library
 Settings to apply the selections to new work.
 
-| Provider | Transcription | Translation, review, chapters, vocabulary, and practice |
-| --- | --- | --- |
-| OpenAI | — | GPT-6 Luna |
-| FreeModel | — | GPT-6 Luna |
-| Groq | Hosted Whisper Large v3 Turbo | Qwen 3.8 27B |
-| Cloudflare Workers AI | Hosted Whisper Large v3 Turbo | Gemma 4 26B A4B |
+| Provider | Transcription | Translation, review, chapters, vocabulary, and practice | Practice speech |
+| --- | --- | --- | --- |
+| OpenAI | — | GPT-6 Luna | — |
+| FreeModel | — | GPT-6 Luna | — |
+| Groq | Hosted Whisper Large v3 Turbo | Qwen 3.8 27B | — |
+| Cloudflare Workers AI | Hosted Whisper Large v3 Turbo | Gemma 4 26B A4B | — |
+| Speechify | — | — | Simba 3.5 |
+| Cartesia | — | — | Sonic 3.6 |
 
 Select **Local Whisper** to choose a model and CPU or NVIDIA CUDA. Select
 **OpenAI from environment** to use the usual `OPENAI_API_KEY` or `.env` file.
@@ -963,8 +965,10 @@ and Whisper task. Each opened catalog gets the same startup backup policy.
 
 Additional pairs support subtitles, bilingual chapters, clickable vocabulary,
 word quizzes, sentence translation, word and phrase ordering, reading
-comprehension, and practice history. The supplied Dutch verb and pronunciation
-curricula, dictation and narrated comprehension are available in Dutch–English.
+comprehension, and practice history. Sound quizzes, dictation, narrated
+comprehension, and read-aloud use the learning language with a compatible voice.
+Dictation feedback uses the pair's reference language. The supplied Dutch verb
+curricula are available in Dutch–English.
 The subtitle pipeline uses the selected Whisper language for transcription and
 OpenAI for non-English reference subtitles. Word capture and sentence ordering
 are tuned for text with spaces between words.
@@ -2768,17 +2772,19 @@ sidebar points to the mode that Full practice will resume. The marker
 advances with the sequence and disappears when the sequence ends. Submissions
 go through their usual grading, vocabulary review, activity and reminder rules.
 
-### Optional Dutch Pronunciation
+### Optional Pronunciation
 
-Choose **Read aloud** beside the practice menu to hear the current Dutch text.
-Turn on **Auto-read Dutch** once to hear it as you work through an exercise.
+Choose **Read aloud** beside the practice menu to hear the current text in the
+learning language. Turn on **Auto-read** (**Auto-read Dutch** for Dutch) to hear
+it as you work through an exercise.
 The preference is shared across word quizzes, verb exercises, sentence
-translation, and reading comprehension. For Dutch-to-English exercises it
-reads the Dutch prompt. For English-to-Dutch exercises it waits until the Dutch
+translation, and reading comprehension. When translating into your reference
+language, it reads the prompt. When translating into your learning language, it
+waits until the
 answer is shown in the feedback. Verb transformations read both the original
 sentence and the checked model answer. Verb forms reads the displayed answer
-after submission. English-to-Dutch sentence translation
-also reads the checked model answer. The green feedback sentence shows the
+after submission. Sentence translation into the learning language reads the
+checked model answer. The green feedback sentence shows the
 exact wording used for audio. When your individualized correction differs,
 it appears underneath with its own label.
 
@@ -2786,8 +2792,8 @@ Reading comprehension can read its current question or, with **Read passage
 aloud**, the entire passage. **Stop** interrupts playback. Moving to another
 question or practice mode cancels speech for the previous one. The library
 prepares and caches recordings with the selected **Voice** in the background
-for resumable and standby rounds, including passages and checked Dutch answers.
-With **Auto-read Dutch** on, an opened round finishes any missing audio before
+for resumable and standby rounds, including passages and checked answers.
+With **Auto-read** on, an opened round finishes any missing audio before
 showing its first question. This also applies when resuming a cold round or
 opening it with another voice. **Read aloud** and feedback play only cached
 audio. If a clip is missing, **Speech unavailable** appears and replay remains
@@ -2798,16 +2804,16 @@ supplies dictation and listening comprehension.
 ### Sound alike
 
 Under **Words → Sound alike**, listen to a word from your saved vocabulary and
-choose among three Dutch words. For example, you might hear *kaart* and choose
+choose among three words in the learning language. In Dutch, you might hear *kaart* and choose
 from *kaars*, *vaart* and *kaart*. **Replay word** repeats it in your selected
-practice voice. Once you answer, the correct Dutch word and its saved English
+practice voice. Once you answer, the correct word and its saved reference-language
 meaning appear together. The round uses the word quiz’s length and early-review
 controls, with its own saved settings. Its listening results have their own
 review dates and accuracy series. They count toward daily listening activity.
 
 The practice model proposes two real, similar-sounding words and independently
-reviews the three choices. A local Dutch pronunciation check rejects identical
-pronunciations and choices too far apart in sound. Background preparation
+reviews the three choices. Where eSpeak supports the learning language, a local
+pronunciation check rejects identical pronunciations and choices too far apart in sound. Background preparation
 caches approved choices and the selected voice’s target recordings.
 
 ### Adaptive Vocabulary Practice
@@ -3686,12 +3692,12 @@ once, including pending corrections; replaying a recording adds no answer credit
 python -m unittest tests.test_comprehension tests.test_library_comprehension -v
 ```
 
-### Dutch Listening Practice
+### Listening Practice
 
-Choose **Practice → Listening · Dutch dictation**. A prepared round opens directly
-on its first question and plays Dutch speech automatically. Type the complete
-sentence, then press Enter or **Submit & next**. The original Dutch sentence,
-saved-word clues and English meaning are concealed until feedback. Submission
+Choose **Practice → Dictation** (**Dutch dictation** for Dutch). A prepared round
+opens on its first question and plays speech in your learning language. Type the
+complete sentence, then press Enter or **Submit & next**. The spoken sentence,
+saved-word clues and reference translation are concealed until feedback. Submission
 uses the existing durable asynchronous correction queue: you can continue with
 the next question, return through the question rail, and review unseen feedback
 after finishing. Closing practice preserves unfinished drafts and queued work.
@@ -3701,9 +3707,9 @@ corrections scroll, including in the other typed practice modes.
 **Listen again** (`Alt+P`) replays the cached recording; **Listen slowly**
 (`Alt+L`) uses separately synthesized slower speech without lowering its pitch.
 **Stop**, changing question, leaving the page or closing practice stops playback.
-Hover a highlighted transcription mistake to see the spoken Dutch word or
-phrase and its English meaning, regardless of the interface language. The full
-spoken sentence appears in green with its English translation below.
+Hover a highlighted transcription mistake to see the spoken word or phrase
+and its meaning in the pair's reference language. The full spoken sentence
+appears in green with its translation below.
 Hover meanings reuse saved bilingual evidence. When a phrase has no saved
 equivalent, feedback looks it up in the background and caches it for review.
 Round options control the actual sentence count (1–50, default 10), maximum saved
@@ -3728,7 +3734,7 @@ work on application startup. Capitalization, sentence
 punctuation and extra whitespace are ignored. Spelling, missing/extra words and
 word order count; a synonym can be a good translation but is not the word spoken.
 Word-level edit similarity gives partial credit even when the complete sentence
-is wrong. The English meaning comes from the already audited bilingual pair.
+is wrong. The reference translation comes from the already audited bilingual pair.
 Saved-target credit measures transcription and updates dictation review dates.
 The local grader does not guess new dictionary entries for unknown misheard words. Failed
 dictations then enter the separate cached vocabulary-enrichment lane described
@@ -3738,9 +3744,10 @@ Vocabulary without meaning-review credit.
 
 The cached **Qwen3-TTS-12Hz-1.7B-VoiceDesign** checkpoint was investigated, but
 Dutch is absent from its [official supported language list](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign).
-The default engine is [Piper](https://github.com/OHF-Voice/piper1-gpl) with the
+The default engine is [Piper](https://github.com/OHF-Voice/piper1-gpl), with the
 [Dutch Netherlands Ronnie voice](https://huggingface.co/rhasspy/piper-voices/blob/main/nl/nl_NL/ronnie/medium/MODEL_CARD),
-trained for Dutch, with a CC0 dataset and 22,050 Hz mono output. Speech runs on the
+for Dutch and pinned voices for 26 other languages, including English, French,
+German, Italian, Polish, Portuguese, Spanish, and Mandarin. Speech runs on the
 CPU, leaving the GPU available for Whisper. Piper **1.7.0** is pinned and checked
 by the existing startup dependency probe. On Windows, uv may install individual
 dictionary files as symlinks; eSpeak's native file-size check can treat them as
@@ -3753,12 +3760,33 @@ loading the voice once per batch, so a native runtime error cannot terminate the
 library. Piper needs no reference recording. The additional Zonos engine supports
 local reference recordings; neither engine needs a speech server or cloud TTS request.
 
-The first listening preparation downloads about **63 MB** of voice weights plus
-configuration into `<output root>/library/practice-audio/voices/`. The upstream
+The first listening preparation downloads the chosen voice into the catalog's
+`library/practice-audio/voices/` directory, about **63 MB** for Dutch Ronnie. The upstream
 revision is pinned; the weights are checked against the published LFS SHA-256 and
 configuration/model card against their published Git blob identities. Later
 speech synthesis works offline. Sentence generation still needs the configured
 practice API whenever approved unused stock is insufficient.
+
+#### Cloud voice setup
+
+1. Add a named Speechify or Cartesia profile in **Library → Settings… →
+   Configure AI providers…** and save Library Settings. Accounts can be reused
+   across language pairs and their keys are stored in the system credential store.
+2. In **Practice → Configure voices…**, add a voice, select its cloud engine and
+   API profile, and paste the voice ID from the provider. The voice uses the
+   learning language by default. You can specify a supported locale such as
+   `es-MX` for Spanish. [Speechify voice and language guide](https://docs.speechify.ai/build/guides/text-to-speech/language-support) ·
+   [Cartesia voice library](https://docs.cartesia.ai/api-reference/voices/list)
+3. Preview a sentence in the learning language, save, then select that preset
+   from the Practice header's **Voice** menu. The active preset is saved per
+   language pair. If Piper has no bundled voice for the learning language,
+   uncheck its default preset and enable a compatible voice.
+
+Cloud synthesis sends the text to be spoken to the selected provider. You can
+keep Piper and Zonos available in the same menu. With both local and cloud
+choices enabled, dictation prepares only the selected preset and renders the
+other choices when selected. Both speeds are saved as WAVs and can replay
+from the cache without another request. Provider quotas follow the account's plan.
 
 #### Voice presets and expression
 
@@ -3789,7 +3817,7 @@ include speaker guidance, output headroom and a reproducible variation seed, plu
 **New variation**. Only controls supported by the pinned model bundle are exposed;
 it has no temporal steering-release metadata, so release/fade controls are omitted.
 
-**Preview** and **Preview slowly** audition a separate editable Dutch sample;
+**Preview** and **Preview slowly** audition a separate editable sample;
 they never reveal the hidden question or count as practice. Previews are cached
 by text and audible settings. You can keep adjusting settings during generation;
 a completed take plays only if it still matches the visible settings. **Save**
@@ -3797,12 +3825,10 @@ persists the set; **Cancel** discards unsaved preset edits. Closing the dialog s
 its audio and cancels its owned preparation. Optional local reference audio can
 replace a built-in speaker, enabling a Dutch reference voice without uploading it.
 Use a clean, single-speaker recording; FFmpeg must be available for decoding it.
-The **Reference speaker** dropdown labels the reference recording's language,
-not the exercise's spoken language. Listening sentences remain Dutch. The
-released speaker list has no Dutch-native reference preset: those identities
-can speak Dutch, but accent/clarity varies. The editor states this alongside
-the selector and points to a Dutch reference recording or **Piper · Dutch Ronnie**,
-which remains the Dutch-native default. Choosing a local reference recording
+The **Reference speaker** dropdown labels the reference recording's language.
+For a natural accent, choose a speaker or recording in the learning language.
+For Dutch, a local Dutch recording or **Piper · Dutch Ronnie** supplies a native
+voice. Choosing a local reference recording
 disables the built-in speaker selector until the reference field is cleared.
 Reference content is hashed, so replacing a file changes that preset's audio identity.
 
@@ -3845,17 +3871,19 @@ available from the managed Python:
 .\.venv\Scripts\python.exe -m yt_whisper_subs.zonos_install
 ```
 
-Both normal and slow WAVs for **every enabled preset** are prepared **before** a listening round is published
-as ready, including its single bounded background standby. Approved text survives
+Normal and slow WAVs for the selected voice are prepared before a listening round
+is published as ready, including its single bounded background standby. When all
+enabled presets use local engines, dictation also prepares the other enabled voices.
+Approved text survives
 speech-download or synthesis failures and is reused on retry. Recordings are
-content-addressed by exact Dutch text and all audible settings under
+content-addressed by exact spoken text and all audible settings under
 `<output root>/library/practice-audio/sentences/`; opaque filenames do not reveal
 the script. Files are atomically published and hash-checked before playback.
 Deleted or damaged audio is repaired in a background worker without losing the
 current draft or generating another sentence. An interactive retry prepares only
 the selected voice and current question, so an unrelated experimental voice cannot
-block playback. After saving voice configuration, the app still warms the current
-round's enabled voices in the background. Switching voice or question while a
+block playback. Saving voice configuration schedules preparation for the current
+round. Switching voice or question while a
 failed render finishes honours the latest playback request.
 Adding or adjusting voices warms the current round's existing sentences and the
 bounded standby round. It does not request replacement exercises. Renaming or

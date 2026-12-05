@@ -88,7 +88,7 @@ class PracticeService:
         policy = practice.ReviewPolicy()
         candidates = self._db.word_candidates(opts.direction.value)
         if opts.direction == practice.Direction.SOUND:
-            candidates = [row for row in candidates if sound_pairs.WORD.fullmatch(row["surface"])]
+            candidates = [row for row in candidates if sound_pairs.single_word(row["surface"])]
         if spare:
             candidates = self._db.practice_spare_candidates("practice", opts, candidates)
         if not candidates:

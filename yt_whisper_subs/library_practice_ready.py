@@ -14,6 +14,7 @@ from PySide6 import QtCore
 
 from yt_whisper_subs import language_pairs
 from yt_whisper_subs import library_workers
+from yt_whisper_subs import listening_voices
 from yt_whisper_subs import practice_ready
 from yt_whisper_subs import practice_sequence
 from yt_whisper_subs import practice_tracks
@@ -39,7 +40,7 @@ class PracticeReady(QtCore.QObject):
         self._rescan = False
         self._stopped = False
         self._active = True
-        speech_enabled = not self._custom and db.pair == language_pairs.DEFAULT
+        speech_enabled = not self._custom
         self._speech = pronunciation_stock.Stock(db) if speech is None and speech_enabled else speech
         self._speech_task = None
         self._speech_retry = 0.0
@@ -74,8 +75,12 @@ class PracticeReady(QtCore.QObject):
                            "word_order": (word_order.Options(), word_order_service.Service(self._db)),
                            'comprehension': (comprehension.Options(), comprehension_service.ComprehensionService(self._db))}
         requests = []
+        can_speak = self._custom or listening_voices.available(self._db)
         for track in practice_tracks.for_pair(self._db.pair):
             if track.kind not in self._modes:
+                continue
+            if not can_speak and track in {practice_tracks.Track.SOUND, practice_tracks.Track.LISTENING,
+                                            practice_tracks.Track.LISTEN_COMPREHENSION}:
                 continue
             defaults, engine = self._modes[track.kind]
             if self._custom and track.direction and track.direction != defaults.direction:
@@ -238,7 +243,8 @@ class PracticeReady(QtCore.QObject):
 
         if self._stopped or self._speech is None or self._speech_task or time.monotonic() < self._speech_retry:
             return
-        task = library_workers.BackgroundTask(lambda report: self._speech.warm(self._requests(), report))
+        task = library_workers.BackgroundTask(
+            lambda report: listening_voices.available(self._db) and self._speech.warm(self._requests(), report))
         self._speech_task = task
         task.signals.finished.connect(self._speech_finished)
         task.signals.failed.connect(self._speech_failed)

@@ -5,6 +5,7 @@ Example: a synonym is a translation alternative, but is not the word pronounced 
 
 import difflib
 import re
+import unicodedata
 
 from yt_whisper_subs import sentence_practice as sentences
 from yt_whisper_subs import verb_practice
@@ -13,17 +14,28 @@ from yt_whisper_subs import verb_practice
 VERSION = 1
 
 
-def _tokens(text: str) -> list[tuple[str, int, int]]:
+def _tokens(text: str, *, unspaced: bool = False) -> list[tuple[str, int, int]]:
     """Retain original character evidence beside normalized words; e.g. punctuation and case do not cause dictation failures."""
 
+    if unspaced:
+        # Keep vowel and tone marks with their base character while preserving original offsets.
+        spans = []
+        for idx, char in enumerate(text):
+            category = unicodedata.category(char)
+            if category.startswith("M") and spans and spans[-1][1] == idx:
+                spans[-1] = (spans[-1][0], idx + 1)
+            elif category[0] in "LN":
+                spans.append((idx, idx + 1))
+        return [(verb_practice.normalized(text[start:end]), start, end) for start, end in spans]
     return [(value, match.start(), match.end()) for match in re.finditer(r"\S+", text)
             if (value := verb_practice.normalized(match.group()))]
 
 
-def grade(answer: str, content: dict) -> sentences.Grade:
+def grade(answer: str, content: dict, *, language: str = "nl") -> sentences.Grade:
     """Give exact word-level credit and localized mismatches; e.g. one missed supporting word does not fail every saved target."""
 
-    expected, typed = _tokens(content["dutch"]), _tokens(answer)
+    unspaced = language in {"bo", "ja", "km", "lo", "my", "th", "yue", "zh"}
+    expected, typed = _tokens(content["dutch"], unspaced=unspaced), _tokens(answer, unspaced=unspaced)
     x, y = [row[0] for row in expected], [row[0] for row in typed]
     matcher = difflib.SequenceMatcher(a=x, b=y, autojunk=False)
     matched = {idx for a, _, size in matcher.get_matching_blocks() for idx in range(a, a + size)}
@@ -62,7 +74,7 @@ def grade(answer: str, content: dict) -> sentences.Grade:
                                   explanation="Compare your transcription with the spoken sentence, including every saved target.")]
     result = sentences.Grade(confident=True, correct=not errors, corrected=answer if not errors else content["dutch"],
                              corrected_meaning=content["english"], words=words, errors=errors, vocabulary=[],
-                             explanation="The Dutch text is the sentence you heard. The English below gives its meaning. "
+                             explanation="The transcript shows the sentence you heard. The translation below gives its meaning. "
                                          "Word credit here measures transcription, rather than a separate meaning test.")
     result.check(answer, content, "listen_nl")
     return result

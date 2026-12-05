@@ -13,7 +13,6 @@ from PySide6 import QtCore
 from PySide6 import QtWidgets
 
 from yt_whisper_subs import i18n
-from yt_whisper_subs import language_pairs
 from yt_whisper_subs import library_checks
 from yt_whisper_subs import library_practice_activity
 from yt_whisper_subs import library_practice_nav
@@ -92,7 +91,6 @@ class PracticeView(QtWidgets.QWidget):
 
         super().__init__(parent)
         self._db = service.db
-        self._speech_enabled = self._db.pair == language_pairs.DEFAULT
         tracks = practice_tracks.for_pair(self._db.pair)
         quiz_directions = [track.direction for track in tracks if track.kind == "practice"]
         self._quizzes = {direction: library_word_quiz.WordQuiz(self._db, direction, engine=engine) for direction in quiz_directions}
@@ -108,20 +106,19 @@ class PracticeView(QtWidgets.QWidget):
                         Page.WORD_ORDER: self._orders[word_order.Variant.WORDS],
                         Page.PHRASE_ORDER: self._orders[word_order.Variant.PHRASES],
                         Page.READ_COMPREHENSION: self._comprehension[read]}
-        self._listeners = ()
         if practice_tracks.Track.GRAMMAR in tracks:
             self._grammar = library_grammar.GrammarPanel(self._db)
             self._panels[Page.GRAMMAR] = self._grammar
             self._sentences[practice.Direction.EN_NL].grammar_requested.connect(self._open_grammar)
-        if self._speech_enabled:
+        if practice_tracks.Track.VERBS in tracks:
             self._verbs = library_verbs.VerbPanel(self._db)
-            self._listening = library_sentences.SentencePanel(self._db, direction=sentence_practice.Direction.LISTEN)
-            listen = comprehension.Direction.LISTEN
-            self._comprehension[listen] = library_comprehension.Panel(self._db, listen)
-            self._panels.update({Page.SOUND: self._quizzes[practice.Direction.SOUND],
-                                 Page.VERBS: self._verbs, Page.VERB_FORMS: library_verb_forms.FormPanel(self._db),
-                                 Page.LISTENING: self._listening, Page.LISTEN_COMPREHENSION: self._comprehension[listen]})
-            self._listeners = (self._listening._view.card, self._comprehension[listen]._view.source.audio)
+            self._panels.update({Page.VERBS: self._verbs, Page.VERB_FORMS: library_verb_forms.FormPanel(self._db)})
+        self._listening = library_sentences.SentencePanel(self._db, direction=sentence_practice.Direction.LISTEN)
+        listen = comprehension.Direction.LISTEN
+        self._comprehension[listen] = library_comprehension.Panel(self._db, listen)
+        self._panels.update({Page.SOUND: self._quizzes[practice.Direction.SOUND],
+                             Page.LISTENING: self._listening, Page.LISTEN_COMPREHENSION: self._comprehension[listen]})
+        self._listeners = (self._listening._view.card, self._comprehension[listen]._view.source.audio)
         self._tabs = QtWidgets.QTabWidget()
         self._pronunciation = library_pronunciation.Controls(self._db)
         self._pronunciation.playback_started.connect(self._heard)
@@ -130,11 +127,8 @@ class PracticeView(QtWidgets.QWidget):
         self._voice_bar.changed.connect(self._change_voice)
         self._voice_bar.configuring.connect(self._stop_audio)
         self._spoken = {page: (0, '') for page in self._panels
-                        if self._speech_enabled and page not in {Page.GRAMMAR, Page.LISTENING, Page.LISTEN_COMPREHENSION}}
-        if self._speech_enabled:
-            self._comprehension[read].passage_requested.connect(self._pronunciation.read)
-        self._voice_bar.setVisible(self._speech_enabled)
-        self._pronunciation.setVisible(self._speech_enabled)
+                        if page not in {Page.GRAMMAR, Page.LISTENING, Page.LISTEN_COMPREHENSION}}
+        self._comprehension[read].passage_requested.connect(self._pronunciation.read)
         self._sequence = library_practice_sequence.SequenceBar(self._db)
         self._sequence.requested.connect(self._show_sequence_track)
         for track in practice_tracks.Track:
@@ -205,16 +199,15 @@ class PracticeView(QtWidgets.QWidget):
                                         for direction in self._comprehension}
         self._progress_tabs = QtWidgets.QTabWidget()
         panels = [(self._overall, i18n.tr('Overall')), (self._progress, i18n.tr('Vocabulary'))]
-        if self._speech_enabled:
+        if Page.VERBS in self._panels:
             self._verb_progress = library_verb_progress.VerbProgress(self._db)
-            self._listening_progress = library_sentence_progress.SentenceProgress(self._db, listening=True)
             panels.append((self._verb_progress, i18n.tr('Verbs')))
+        self._listening_progress = library_sentence_progress.SentenceProgress(self._db, listening=True)
         panels.append((self._sentence_progress, i18n.tr('Sentences')))
         if Page.GRAMMAR in self._panels:
             self._grammar_progress = library_grammar.Progress(self._db)
             panels.append((self._grammar_progress, practice_tracks.Track.GRAMMAR.label))
-        if self._speech_enabled:
-            panels.append((self._listening_progress, i18n.tr('Listening')))
+        panels.append((self._listening_progress, i18n.tr('Listening')))
         panels.extend((panel, direction.label) for direction, panel in self._comprehension_progress.items())
         panels.extend((panel, variant.label) for variant, panel in self._order_progress.items())
         for panel, label in panels:
@@ -232,7 +225,7 @@ class PracticeView(QtWidgets.QWidget):
 
         self._pronunciation.stop()
         self._pronunciation.listening_question(idx == Page.SOUND)
-        self._voice_bar.setVisible(self._speech_enabled and idx in self._panels)
+        self._voice_bar.setVisible(idx in self._panels)
         self._pronunciation.setVisible(idx in self._spoken)
         ident, text = self._spoken.get(idx, (0, ''))
         self._pronunciation.prompt((idx, ident), text)

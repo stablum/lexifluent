@@ -43,7 +43,9 @@ def _pair_details(row: practice_activity.Day, pair: language_pairs.LanguagePair)
         i18n.tr('Words {direction}: {count}', direction=reverse, count=row.en_nl),
         i18n.tr('Sentences {direction}: {count}', direction=forward, count=row.sentence_nl_en),
         i18n.tr('Sentences {direction}: {count}', direction=reverse, count=row.sentence_en_nl),
+        i18n.tr('{mode}: {count}', mode=i18n.tr('Listening'), count=row.listening),
         i18n.tr('Reading comprehension: {count}', count=row.comprehension_read),
+        i18n.tr('{mode}: {count}', mode=i18n.tr('Listening comprehension'), count=row.comprehension_listen),
     ))
 
 

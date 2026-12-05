@@ -4,12 +4,14 @@ Example: listen, replay slowly if needed, type Dutch, then inspect Dutch correct
 """
 
 import json
+import sys
 
 from PySide6 import QtCore
 from PySide6 import QtWidgets
 import shiboken6
 
 from yt_whisper_subs import i18n
+from yt_whisper_subs import language_pairs
 from yt_whisper_subs import library_sentences
 from yt_whisper_subs import library_workers
 from yt_whisper_subs import library_written_controls as written
@@ -21,7 +23,7 @@ from yt_whisper_subs import verb_practice
 
 
 class WavePlayer(QtCore.QObject):
-    """Use Windows' asynchronous WAV player without a video window or extra media runtime; e.g. replay never blocks typing."""
+    """Play a cached WAV asynchronously, e.g. while the learner types a transcription."""
 
     finished = QtCore.Signal()
 
@@ -32,23 +34,47 @@ class WavePlayer(QtCore.QObject):
         self._timer = QtCore.QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.timeout.connect(self.finished)
+        self._effect = None
+        if sys.platform != "win32":
+            from PySide6 import QtMultimedia
+
+            self._effect = QtMultimedia.QSoundEffect(self)
+            self._effect.playingChanged.connect(self._playing_changed)
 
     def play(self, path, seconds: float) -> None:
         """Start an already validated recording; e.g. no TTS or subprocess runs on the UI thread."""
 
-        import winsound
+        if self._effect is not None:
+            self.stop()
+            self._effect.setSource(QtCore.QUrl.fromLocalFile(str(path.resolve())))
+            self._effect.play()
+            self._timer.start(round(seconds * 1000) + 1500)
+            return
 
+        import winsound
         winsound.PlaySound(str(path), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
         self._timer.start(round(seconds * 1000) + 100)
 
     def stop(self) -> None:
         """Release native playback on navigation; e.g. hidden listening questions never keep speaking over a word quiz."""
 
-        import winsound
+        if self._effect is not None:
+            self._timer.stop()
+            self._effect.stop()
+            return
 
         if self._timer.isActive():
+            import winsound
+
             winsound.PlaySound(None, 0)
             self._timer.stop()
+
+    def _playing_changed(self) -> None:
+        """Finish Qt playback at the actual end, e.g. after the sound device opens."""
+
+        if self._timer.isActive() and not self._effect.isPlaying():
+            self._timer.stop()
+            self.finished.emit()
 
 
 class ListeningCard(library_sentences.SentenceCard):
@@ -108,15 +134,19 @@ class ListeningCard(library_sentences.SentenceCard):
             self.shutdown()
         self._row = row
         self._preset = listening_voices.read(self._db).selected
-        self.editor.setPlaceholderText(i18n.tr('Type the Dutch sentence you hear…'))
-        self.editor.setAccessibleName(i18n.tr('Your Dutch transcription'))
+        pair = self._db.pair
+        self.editor.setPlaceholderText(i18n.tr('Type the sentence you hear…'))
+        self.editor.setAccessibleName(i18n.tr('Your transcription'))
+        scene = i18n.tr(sentences.SCENES[row['scene']])
+        direction = sentences.Direction.LISTEN.label_for(pair)
         self.show_question(written.Question(source=i18n.tr('Listen and type what you hear'),
-                                            hint=i18n.tr('Dutch dictation  ·  {value}', value=i18n.tr(sentences.SCENES[row['scene']])),
-                                            instruction=i18n.tr('Write the complete Dutch sentence. You can listen again or slow it down.'),
+                                            hint=f"{direction}  ·  {scene}",
+                                            instruction=i18n.tr('Write the complete sentence. You can listen again or slow it down.'),
                                             draft=row["answer_text"]))
         self._controls.show()
         self._audio_note.show()
-        self._audio_note.setText(i18n.tr('English meaning appears with the correction.'))
+        reference = language_pairs.language_name(pair.reference, i18n.language())
+        self._audio_note.setText(i18n.tr('The {language} translation appears with the correction.', language=reference))
         if changed and row["answer_text"] is None and row["outcome"] is None:
             QtCore.QTimer.singleShot(0, self, lambda: self._autoplay(row["id"]))
         elif changed:
@@ -250,7 +280,7 @@ class ListeningCard(library_sentences.SentenceCard):
         def fetch(_report) -> None:
             """Cache a full validated batch, e.g. reopening an answer can use it offline."""
 
-            glosses = listening_glosses.Translator().translate(row["content"], spans)
+            glosses = listening_glosses.Translator(pair=self._db.pair).translate(row["content"], spans)
             db.listening_save_glosses(question_id, glosses)
 
         task = library_workers.BackgroundTask(fetch)

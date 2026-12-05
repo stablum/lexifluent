@@ -47,7 +47,9 @@ class Direction(str, enum.Enum):
     def label_for(self, pair) -> str:
         """Display the translation direction for this catalog's language pair."""
 
-        return self.label if self == self.LISTEN else practice.Direction(self.value).label_for(pair)
+        if self == self.LISTEN:
+            return self.label if pair.learning == "nl" else i18n.tr('Dictation')
+        return practice.Direction(self.value).label_for(pair)
 
 
 class Options(pd.BaseModel):

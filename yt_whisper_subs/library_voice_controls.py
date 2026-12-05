@@ -8,7 +8,9 @@ import secrets
 from PySide6 import QtCore
 from PySide6 import QtWidgets
 
+from yt_whisper_subs import ai_profiles
 from yt_whisper_subs import i18n
+from yt_whisper_subs import language_pairs
 from yt_whisper_subs import listening_voices
 
 
@@ -81,13 +83,17 @@ class VoiceEditor(QtWidgets.QWidget):
 
     changed = QtCore.Signal()
 
-    def __init__(self) -> None:
-        """Group the complete catalogue into native pages; e.g. reference speaker identity stays separate from the Dutch exercise language."""
+    def __init__(self, language: str = "nl") -> None:
+        """Group settings by engine; e.g. French practice uses a French Piper voice by default."""
 
         super().__init__()
         self._engine = QtWidgets.QComboBox()
-        self._engine.addItem(i18n.tr('Piper · Dutch Ronnie'), "piper")
+        name = language_pairs.language_name(language, i18n.language())
+        self._engine.addItem(i18n.tr('Piper · Dutch Ronnie') if language == "nl" else f"Piper · {name}", "piper")
         self._engine.addItem("ZONOS3-Mini", "zonos")
+        for provider, spec in ai_profiles.SPECS.items():
+            if spec.tts_model:
+                self._engine.addItem(f"{spec.label} · {spec.tts_model}", provider.value)
         self._voice = QtWidgets.QComboBox()
         self._voice.setAccessibleName(i18n.tr('Reference speaker'))
         self._voice.setToolTip(i18n.tr('The listed language belongs to the reference recording. It does not change the exercise language.'))
@@ -122,17 +128,27 @@ class VoiceEditor(QtWidgets.QWidget):
         details = QtWidgets.QFormLayout(self._zonos)
         details.setContentsMargins(0, 0, 0, 0)
         details.addRow(i18n.tr('Reference speaker'), self._voice)
-        note = QtWidgets.QLabel(i18n.tr(
-            'Listening sentences are Dutch. Zonos has no built-in Dutch reference speaker; these '
-            'speakers can speak Dutch, but their accent may vary. Use a Dutch recording below as a '
-            'reference, or choose Piper · Dutch Ronnie.',
-        ))
+        note = QtWidgets.QLabel(i18n.tr('For a natural accent, choose a speaker or recording in the learning language.'))
         note.setWordWrap(True)
         note.setStyleSheet("color:#b8c7d9;")
         details.addRow(note)
         details.addRow(i18n.tr('Clone from recording'), ref_row)
         details.addRow(i18n.tr('Overall expression'), self._expression)
         form.addRow(self._zonos)
+        self._cloud = QtWidgets.QWidget()
+        cloud_form = QtWidgets.QFormLayout(self._cloud)
+        cloud_form.setContentsMargins(0, 0, 0, 0)
+        self._account = QtWidgets.QComboBox()
+        self._cloud_voice = QtWidgets.QLineEdit()
+        self._locale = QtWidgets.QLineEdit()
+        self._locale.setPlaceholderText(language)
+        cloud_form.addRow(i18n.tr('API profile'), self._account)
+        cloud_form.addRow(i18n.tr('Voice ID'), self._cloud_voice)
+        cloud_form.addRow(i18n.tr('Voice locale (optional)'), self._locale)
+        note = QtWidgets.QLabel(i18n.tr('Create an API profile in Library Settings. Find voice IDs in your provider’s voice library.'))
+        note.setWordWrap(True)
+        cloud_form.addRow(note)
+        form.addRow(self._cloud)
         form.addRow(i18n.tr('Speaking pace'), self._pace)
         form.addRow(i18n.tr('Playback volume'), self._volume)
         self._tabs = QtWidgets.QWidget()
@@ -164,14 +180,14 @@ class VoiceEditor(QtWidgets.QWidget):
         layout.addLayout(form)
         layout.addWidget(self._quick)
         layout.addWidget(self._tabs, 1)
-        self._engine.currentIndexChanged.connect(self._visibility)
+        self._engine.currentIndexChanged.connect(self._refresh_accounts)
         for widget in (self._engine, self._voice):
             widget.currentIndexChanged.connect(self.changed)
         self._reference.textChanged.connect(self.changed)
         self._reference.textChanged.connect(self._visibility)
         for widget in (self._pace, self._volume, self._seed, self._expression, *self._numbers.values()):
             widget.valueChanged.connect(self.changed)
-        self._visibility()
+        self._refresh_accounts()
 
     @staticmethod
     def _number(low, high, value, suffix="") -> QtWidgets.QDoubleSpinBox:
@@ -242,6 +258,20 @@ class VoiceEditor(QtWidgets.QWidget):
         self._tabs.setVisible(enabled)
         self._quick.setVisible(enabled)
 
+    def _refresh_accounts(self, *_args) -> None:
+        """Show accounts for the chosen engine, e.g. a Speechify key never appears for Cartesia."""
+
+        engine = self._engine.currentData()
+        spec = ai_profiles.SPECS.get(engine)
+        cloud = bool(spec and spec.tts_model)
+        self._cloud.setVisible(cloud)
+        self._account.clear()
+        if cloud:
+            self._account.addItem(i18n.tr('Choose an API profile'), "")
+            for account in ai_profiles.tts_profiles(ai_profiles.Provider(engine)):
+                self._account.addItem(account.name, account.id)
+        self._visibility()
+
     @staticmethod
     def _reset(rows) -> None:
         """Reset a cohesive group without touching other styles; e.g. neutralize pitch while retaining a conversational delivery."""
@@ -270,6 +300,13 @@ class VoiceEditor(QtWidgets.QWidget):
         """Restore a complete named preset; e.g. switching the editor never discards another voice's settings."""
 
         self._engine.setCurrentIndex(self._engine.findData(cfg.engine))
+        idx = self._account.findData(cfg.cloud_profile)
+        if idx < 0 and cfg.cloud_profile and self._account.count():
+            self._account.addItem(i18n.tr('Missing API profile'), cfg.cloud_profile)
+            idx = self._account.count() - 1
+        self._account.setCurrentIndex(max(0, idx))
+        self._cloud_voice.setText(cfg.cloud_voice)
+        self._locale.setText(cfg.locale)
         self._voice.setCurrentIndex(self._voice.findData(cfg.voice))
         self._reference.setText(cfg.reference)
         self._pace.setValue(cfg.pace * 100)
@@ -288,6 +325,8 @@ class VoiceEditor(QtWidgets.QWidget):
         values = {key: spin.value() for key, spin in self._numbers.items()}
         controls = {key: widget.value() for key, widget in self._strengths.items() if widget.value()}
         return listening_voices.Config(engine=self._engine.currentData(), voice=self._voice.currentData(),
+                                       cloud_profile=self._account.currentData() or "", cloud_voice=self._cloud_voice.text().strip(),
+                                       locale=self._locale.text().strip(),
                                        reference=self._reference.text().strip(), pace=self._pace.value() / 100,
                                        volume=self._volume.value() / 100, expression=self._expression.value() / 100,
                                        seed=self._seed.value(), controls=controls, **values)

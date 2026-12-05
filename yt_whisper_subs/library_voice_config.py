@@ -46,8 +46,11 @@ class VoiceDialog(QtWidgets.QDialog):
         self._name.setMaxLength(60)
         self._name.setPlaceholderText(i18n.tr('Preset name'))
         self._name.editingFinished.connect(self._rename)
-        self._editor = library_voice_controls.VoiceEditor()
-        self._sample = QtWidgets.QLineEdit('Morgen fietsen we naar de winkel, omdat de nieuwe fietspaden veel veiliger zijn.')
+        language = self._db.pair.learning
+        self._editor = library_voice_controls.VoiceEditor(language)
+        sample = 'Morgen fietsen we naar de winkel, omdat de nieuwe fietspaden veel veiliger zijn.' if language == "nl" else ""
+        self._sample = QtWidgets.QLineEdit(sample)
+        self._sample.setPlaceholderText(i18n.tr('Enter a sentence in the learning language…'))
         self._sample.setMaxLength(600)
         self._sample.setAccessibleName(i18n.tr('Voice preview sentence'))
         self._preview = QtWidgets.QPushButton(i18n.tr('▶ Preview'))
@@ -303,9 +306,11 @@ class VoiceDialog(QtWidgets.QDialog):
             voices = listening_voices.Voices(presets=self._presets, selected_id=current_id)
             voices.selected_id = voices.selected.id
             for row in voices.enabled:
-                listening_voices.speech(self._db, row.config)  # Validate local reference identity before committing.
+                engine = listening_voices.speech(self._db, row.config)
                 if row.config.engine == "zonos":
                     zonos_install.installation()
+                elif row.config.engine != "piper":
+                    engine.account()
             self._db.set_setting(listening_voices.SETTING, voices.model_dump_json())
         except (ValueError, OSError, RuntimeError) as exc:
             self._status.setText(str(exc))

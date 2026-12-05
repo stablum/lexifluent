@@ -23,6 +23,8 @@ class Provider(StrEnum):
     FREEMODEL = "freemodel"
     GROQ = "groq"
     CLOUDFLARE = "cloudflare"
+    SPEECHIFY = "speechify"
+    CARTESIA = "cartesia"
 
 
 class ProviderSpec(NamedTuple):
@@ -32,6 +34,7 @@ class ProviderSpec(NamedTuple):
     base_url: str
     text_model: str
     speech_model: str = ""
+    tts_model: str = ""
 
 
 SPECS = {
@@ -42,6 +45,8 @@ SPECS = {
         "Cloudflare Workers AI", "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai",
         "@cf/google/gemma-4-26b-a4b-it", "@cf/openai/whisper-large-v3-turbo",
     ),
+    Provider.SPEECHIFY: ProviderSpec("Speechify", "https://api.speechify.ai/v1", "", tts_model="simba-3.5"),
+    Provider.CARTESIA: ProviderSpec("Cartesia", "https://api.cartesia.ai", "", tts_model="sonic-3.6"),
 }
 
 
@@ -157,7 +162,8 @@ def load(store: _Store) -> Settings:
     data = json.loads(store.setting(_SETTING, "{}"))
     profiles = tuple(Profile(**(row | {"provider": Provider(row["provider"])})) for row in data.pop("profiles", ()))
     settings = Settings(profiles=profiles, **data)
-    settings.text
+    if (text := settings.text) and not text.spec.text_model:
+        raise ValueError("The selected profile does not support text generation.")
     if (speech := settings.speech) and not speech.spec.speech_model:
         raise ValueError("The selected profile does not support transcription.")
     if settings.local_model not in cfg.MODEL_CHOICES or settings.local_device not in {"cpu", "cuda"}:
@@ -220,3 +226,10 @@ def speech_profile(args: argparse.Namespace) -> Profile | None:
 
     settings = getattr(args, "_ai_settings", None)
     return settings.speech if settings is not None else None
+
+
+def tts_profiles(provider: Provider) -> tuple[Profile, ...]:
+    """List saved accounts for the specified synthesis engine."""
+
+    settings = _task_settings.get() or _library_settings
+    return tuple(profile for profile in settings.profiles if profile.provider == provider and profile.spec.tts_model)

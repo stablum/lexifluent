@@ -88,8 +88,8 @@ class QuestionGenerator(practice_ai.StructuredGenerator):
         rejected = {}
         if sound:
             options = {q["lookup_id"]: [q["answer"], *(d["text"] for d in q["distractors"])] for q in questions}
-            phones = sound_pairs.transcribe([word for choices in options.values() for word in choices])
-            document["dutch_pronunciations"] = phones
+            phones = sound_pairs.transcribe([word for choices in options.values() for word in choices], self.pair.learning)
+            document["learning_pronunciations"] = phones
             rejected = {key: reason for key, choices in options.items() if (reason := sound_pairs.rejection(choices, phones))}
         remaining = set(expected) - rejected.keys()
         checks = {}

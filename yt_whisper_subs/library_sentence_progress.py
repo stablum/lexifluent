@@ -58,7 +58,7 @@ class SentenceProgress(QtWidgets.QWidget):
         if listening:
             refresh.setText(i18n.tr('Refresh listening statistics'))
             note.setText(i18n.tr(
-                'Listening scores compare your transcription with the actual spoken Dutch script. '
+                'Listening scores compare your transcription with the actual spoken script. '
                 'Capitalization and sentence punctuation are ignored; spelling and word order count. '
                 'Partial score measures word edits. Saved-target results measure transcription, not a '
                 'separate meaning test. Replays and slow listens are recorded separately; only submitted '

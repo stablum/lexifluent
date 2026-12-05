@@ -68,7 +68,7 @@ class ProviderRequestTests(unittest.TestCase):
         schema = {"type": "object", "additionalProperties": False, "properties": {}, "required": []}
         payload = {"model": "default", "instructions": "Translate", "input": "Hallo.",
                    "text": {"format": {"type": "json_schema", "name": "cue", "schema": schema, "strict": True}}}
-        for provider in profiles.Provider:
+        for provider in (key for key, spec in profiles.SPECS.items() if spec.text_model):
             with self.subTest(provider=provider):
                 profile = _profile(provider)
                 settings = profiles.Settings((profile,), profile.id)

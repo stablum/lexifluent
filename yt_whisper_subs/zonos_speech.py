@@ -18,11 +18,13 @@ class ZonosSpeech:
 
     batch_size = 1
 
-    def __init__(self, config: listening_voices.Config) -> None:
+    def __init__(self, config: listening_voices.Config, *, language: str = "nl") -> None:
         """Bind reproducible settings to a voice identity; e.g. labels can change while audio is reused."""
 
         self.config = config
         self.profile = f"zonos3-mini:{zonos_install.REVISION}:{zonos_install.SOURCE}:" + config.identity()
+        if language != "nl":
+            self.profile += f":{language}"
 
     def _command(self, install: dict, text: str, output: Path, speed: str) -> list:
         """Translate friendly control strengths into calibrated native doses; e.g. the slow button retains the selected voice and emotion."""

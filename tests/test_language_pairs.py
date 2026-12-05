@@ -265,7 +265,9 @@ class LanguagePairTests(unittest.TestCase):
                 other._show_practice()
             tabs = other._practice._tabs
             self.assertIn("English → French", tabs.tabText(library_practice.Page.WORD_NL_EN))
-            self.assertFalse(tabs.isTabVisible(library_practice.Page.SOUND))
+            for page in (library_practice.Page.SOUND, library_practice.Page.LISTENING, library_practice.Page.LISTEN_COMPREHENSION):
+                self.assertTrue(tabs.isTabVisible(page))
+            self.assertFalse(tabs.isTabVisible(library_practice.Page.VERB_FORMS))
             other.pair_menu.aboutToShow.emit()
             other.pair_menu.actions()[0].trigger()
             self.assertEqual(original._ui.header.search.text(), "Dutch search")

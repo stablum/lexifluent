@@ -113,7 +113,7 @@ msgstr " · ongeveer {value}"
 msgid " · clip "
 msgstr " · fragment "
 
-#: yt_whisper_subs/library_voice_config.py:162
+#: yt_whisper_subs/library_voice_config.py:165
 msgid " · copy"
 msgstr " · kopie"
 
@@ -160,7 +160,7 @@ msgstr ""
 msgid "A correct guess gets a shorter review interval. Response speed does not affect grading."
 msgstr "Een goede gok krijgt een korter herhaalinterval. Antwoordsnelheid beïnvloedt de beoordeling niet."
 
-#: yt_whisper_subs/library_ai_settings.py:115
+#: yt_whisper_subs/library_ai_settings.py:116
 msgid "A profile with this name already exists."
 msgstr "Er bestaat al een profiel met deze naam."
 
@@ -168,9 +168,13 @@ msgstr "Er bestaat al een profiel met deze naam."
 msgid "AI providers"
 msgstr "AI-providers"
 
-#: yt_whisper_subs/library_ai_settings.py:166
+#: yt_whisper_subs/library_ai_settings.py:167
 msgid "API key"
 msgstr "API-sleutel"
+
+#: yt_whisper_subs/library_voice_controls.py:145
+msgid "API profile"
+msgstr "API-profiel"
 
 #: yt_whisper_subs/library_grammar.py:207 yt_whisper_subs/library_practice_progress.py:183
 #: yt_whisper_subs/library_practice_progress.py:189
@@ -187,7 +191,7 @@ msgstr "Nauwkeurigheid %"
 msgid "Actions for all videos matching the current filters"
 msgstr "Acties voor alle video's die aan de filters voldoen"
 
-#: yt_whisper_subs/library_practice.py:228
+#: yt_whisper_subs/library_practice.py:221
 msgid "Activity"
 msgstr "Activiteit"
 
@@ -195,7 +199,7 @@ msgstr "Activiteit"
 msgid "Activity && calendar"
 msgstr "Activiteit && kalender"
 
-#: yt_whisper_subs/library_practice_activity.py:267
+#: yt_whisper_subs/library_practice_activity.py:269
 msgid ""
 "Activity counts submitted answers, including mistakes and answers to later-reported questions. "
 "Opening a round or reporting before answering adds no activity. Accuracy excludes reported "
@@ -229,7 +233,7 @@ msgstr "Profiel toevoegen…"
 msgid "Add to sentence"
 msgstr "Toevoegen aan de zin"
 
-#: yt_whisper_subs/library_voice_config.py:75
+#: yt_whisper_subs/library_voice_config.py:78
 msgid "Add voice"
 msgstr "Stem toevoegen"
 
@@ -250,7 +254,7 @@ msgstr "Bijvoeglijke uitgangen"
 msgid "Adjust your round"
 msgstr "Pas je ronde aan"
 
-#: yt_whisper_subs/library_voice_controls.py:233
+#: yt_whisper_subs/library_voice_controls.py:249
 msgid "Advanced"
 msgstr "Geavanceerd"
 
@@ -330,11 +334,11 @@ msgstr "Antwoordtijd"
 msgid "Answers"
 msgstr "Antwoorden"
 
-#: yt_whisper_subs/library_practice_activity.py:87 yt_whisper_subs/library_practice_activity.py:100
+#: yt_whisper_subs/library_practice_activity.py:89 yt_whisper_subs/library_practice_activity.py:102
 msgid "Answers · last 7 days"
 msgstr "Antwoorden · laatste 7 dagen"
 
-#: yt_whisper_subs/library_practice_activity.py:103
+#: yt_whisper_subs/library_practice_activity.py:105
 msgid "Answers · selected week"
 msgstr "Antwoorden · geselecteerde week"
 
@@ -358,6 +362,10 @@ msgstr "Lidwoord"
 #: yt_whisper_subs/library_verb_progress.py:35
 msgid "Assessed"
 msgstr "Getoetst"
+
+#: yt_whisper_subs/library_pronunciation.py:118
+msgid "Auto-read"
+msgstr "Automatisch voorlezen"
 
 #: yt_whisper_subs/library_pronunciation.py:118
 msgid "Auto-read Dutch"
@@ -416,7 +424,7 @@ msgstr "Ervoor: {before}"
 msgid "Best available"
 msgstr "Beste beschikbaar"
 
-#: yt_whisper_subs/library_voice_controls.py:106
+#: yt_whisper_subs/library_voice_controls.py:112
 msgid "Browse…"
 msgstr "Bladeren…"
 
@@ -430,7 +438,7 @@ msgstr "HOOFDSTUKKEN"
 msgid "CHAPTERS  ·  {len}"
 msgstr "HOOFDSTUKKEN  ·  {len}"
 
-#: yt_whisper_subs/library_voice_controls.py:157
+#: yt_whisper_subs/library_voice_controls.py:173
 msgctxt "voice style"
 msgid "Calm"
 msgstr "Rustig"
@@ -443,7 +451,7 @@ msgstr "Annuleren"
 msgid "Cancel current operation"
 msgstr "Huidige bewerking annuleren"
 
-#: yt_whisper_subs/library_comprehension_view.py:168 yt_whisper_subs/library_word_order.py:59
+#: yt_whisper_subs/library_comprehension_view.py:167 yt_whisper_subs/library_word_order.py:59
 #: yt_whisper_subs/library_word_quiz.py:163
 msgid "Cancel preparation"
 msgstr "Voorbereiding annuleren"
@@ -509,7 +517,7 @@ msgstr "Controle voltooid · {count} download(s) in de wachtrij"
 msgid "Check every"
 msgstr "Controleren elke"
 
-#: yt_whisper_subs/library_voice_config.py:81
+#: yt_whisper_subs/library_voice_config.py:84
 msgid ""
 "Check every voice you want to hear. Each enabled preset gets its own button on the same sentence."
 " The first enabled voice plays automatically."
@@ -545,10 +553,6 @@ msgstr "Kanaal controleren op nieuwe video's…"
 msgid "Checking channels…"
 msgstr "Kanalen controleren…"
 
-#: yt_whisper_subs/sentence_service.py:195
-msgid "Checking your Dutch transcription…"
-msgstr "Je Nederlandse transcriptie controleren…"
-
 #: yt_whisper_subs/comprehension_service.py:223
 msgid "Checking your answer and the meanings of words used…"
 msgstr "Je antwoord en de betekenis van gebruikte woorden beoordelen…"
@@ -556,6 +560,10 @@ msgstr "Je antwoord en de betekenis van gebruikte woorden beoordelen…"
 #: yt_whisper_subs/verb_service.py:186
 msgid "Checking your sentence…"
 msgstr "Je zin controleren…"
+
+#: yt_whisper_subs/sentence_service.py:195
+msgid "Checking your transcription…"
+msgstr "Je transcriptie controleren…"
 
 #: yt_whisper_subs/sentence_service.py:203
 msgid "Checking your translation…"
@@ -578,6 +586,14 @@ msgstr "Kies een alinea zonder het transcript te tonen."
 msgid "Choose a smaller round"
 msgstr "Kies een kleinere ronde"
 
+#: yt_whisper_subs/library_voice_controls.py:270
+msgid "Choose an API profile"
+msgstr "Kies een API-profiel"
+
+#: yt_whisper_subs/cloud_tts.py:44
+msgid "Choose an API profile and enter a voice ID."
+msgstr "Kies een API-profiel en voer een stem-ID in."
+
 #: yt_whisper_subs/library_word_quiz.py:382
 msgid "Choose an answer"
 msgstr "Kies een antwoord"
@@ -586,7 +602,7 @@ msgstr "Kies een antwoord"
 msgid "Choose one answer."
 msgstr "Kies één antwoord."
 
-#: yt_whisper_subs/library_voice_controls.py:265
+#: yt_whisper_subs/library_voice_controls.py:295
 msgid "Choose voice reference"
 msgstr "Stemreferentie kiezen"
 
@@ -594,7 +610,7 @@ msgstr "Stemreferentie kiezen"
 msgid "Clear"
 msgstr "Wissen"
 
-#: yt_whisper_subs/library_voice_controls.py:157
+#: yt_whisper_subs/library_voice_controls.py:173
 msgctxt "voice style"
 msgid "Clear"
 msgstr "Helder"
@@ -629,7 +645,7 @@ msgstr "Klik opnieuw op de kaart of een antwoord"
 msgid "Clicks"
 msgstr "Klikken"
 
-#: yt_whisper_subs/library_voice_controls.py:133
+#: yt_whisper_subs/library_voice_controls.py:135
 msgid "Clone from recording"
 msgstr "Klonen uit opname"
 
@@ -643,7 +659,7 @@ msgstr ""
 "{MIN_PRACTICE_HOURS} uur stil. Herinneringen werken zolang de bibliotheek open is of in het "
 "systeemvak staat."
 
-#: yt_whisper_subs/library_ai_settings.py:165
+#: yt_whisper_subs/library_ai_settings.py:166
 msgid "Cloudflare account ID"
 msgstr "Cloudflare-account-ID"
 
@@ -691,7 +707,7 @@ msgstr "Samenstellingen"
 #: yt_whisper_subs/library_comprehension_progress.py:39
 #: yt_whisper_subs/library_comprehension_progress.py:40
 #: yt_whisper_subs/library_comprehension_progress.py:43
-#: yt_whisper_subs/library_practice_activity.py:120
+#: yt_whisper_subs/library_practice_activity.py:122
 msgid "Comprehension"
 msgstr "Begrip"
 
@@ -762,7 +778,7 @@ msgstr "Ronde voortzetten"
 msgid "Continue →"
 msgstr "Doorgaan →"
 
-#: yt_whisper_subs/library_voice_controls.py:157
+#: yt_whisper_subs/library_voice_controls.py:173
 msgctxt "voice style"
 msgid "Conversational"
 msgstr "Gesprek"
@@ -886,7 +902,7 @@ msgstr "YouTube-bibliotheek kon niet worden geopend"
 msgid "Could not open language pair"
 msgstr "Talenpaar kon niet worden geopend"
 
-#: yt_whisper_subs/library_listening.py:127 yt_whisper_subs/library_listening.py:162
+#: yt_whisper_subs/library_listening.py:157 yt_whisper_subs/library_listening.py:192
 #, python-brace-format
 msgid "Could not play audio: {exc}"
 msgstr "Audio afspelen mislukt: {exc}"
@@ -895,7 +911,7 @@ msgstr "Audio afspelen mislukt: {exc}"
 msgid "Could not play: "
 msgstr "Afspelen is niet gelukt: "
 
-#: yt_whisper_subs/library_listening.py:200
+#: yt_whisper_subs/library_listening.py:230
 msgid "Could not prepare audio. Click Listen again to retry. "
 msgstr "Audio voorbereiden mislukt. Klik op Opnieuw luisteren om opnieuw te proberen. "
 
@@ -926,6 +942,12 @@ msgstr "Starten met Windows kon niet worden gewijzigd"
 #: yt_whisper_subs/library_word_quiz.py:303
 msgid "Couldn't prepare this round"
 msgstr "Deze ronde kon niet worden voorbereid"
+
+#: yt_whisper_subs/library_voice_controls.py:148
+msgid "Create an API profile in Library Settings. Find voice IDs in your provider’s voice library."
+msgstr ""
+"Maak een API-profiel aan in de bibliotheekinstellingen. Stem-ID’s staan in de stemmenbibliotheek "
+"van je aanbieder."
 
 #: yt_whisper_subs/library_video_queue.py:98
 msgid "Creating bilingual chapters…"
@@ -980,6 +1002,10 @@ msgstr "Graad"
 #: yt_whisper_subs/comprehension.py:54
 msgid "Details"
 msgstr "Details"
+
+#: yt_whisper_subs/practice_tracks.py:113 yt_whisper_subs/sentence_practice.py:51
+msgid "Dictation"
+msgstr "Dictee"
 
 #: yt_whisper_subs/library_vocabulary.py:50
 msgid "Dictionary form"
@@ -1054,15 +1080,15 @@ msgstr "Gedownloade video's die klaar zijn om af te spelen"
 msgid "Downloading"
 msgstr "Downloaden"
 
-#: yt_whisper_subs/listening_tts.py:161
-msgid "Downloading verified Dutch speech voice (first use only)…"
-msgstr "Gecontroleerde Nederlandse stem downloaden (alleen de eerste keer)…"
+#: yt_whisper_subs/listening_tts.py:182
+msgid "Downloading verified Piper voice (first use only)…"
+msgstr "Geverifieerde Piper-stem downloaden (alleen bij het eerste gebruik)…"
 
 #: yt_whisper_subs/library_grammar.py:207
 msgid "Due now"
 msgstr "Nu aan de beurt"
 
-#: yt_whisper_subs/library_voice_config.py:75
+#: yt_whisper_subs/library_voice_config.py:78
 msgid "Duplicate"
 msgstr "Dupliceren"
 
@@ -1073,11 +1099,6 @@ msgstr "Duur"
 #: yt_whisper_subs/sentence_practice.py:45
 msgid "Dutch dictation"
 msgstr "Nederlands dictee"
-
-#: yt_whisper_subs/library_listening.py:114
-#, python-brace-format
-msgid "Dutch dictation  ·  {value}"
-msgstr "Nederlands dictee  ·  {value}"
 
 #: yt_whisper_subs/practice.py:32
 msgid "Dutch → English"
@@ -1121,13 +1142,13 @@ msgstr "Deze zinsronde beëindigen"
 msgid "End this verb round"
 msgstr "Deze werkwoordronde beëindigen"
 
-#: yt_whisper_subs/library_listening.py:119
-msgid "English meaning appears with the correction."
-msgstr "De Engelse betekenis verschijnt bij de correctie."
-
 #: yt_whisper_subs/practice.py:32
 msgid "English → Dutch"
 msgstr "Engels → Nederlands"
+
+#: yt_whisper_subs/library_voice_config.py:53
+msgid "Enter a sentence in the learning language…"
+msgstr "Voer een zin in de te leren taal in…"
 
 #: yt_whisper_subs/library_widgets.py:416
 msgid ""
@@ -1264,6 +1285,10 @@ msgstr "Naar zoekveld"
 msgid "Food and cafés"
 msgstr "Eten en cafés"
 
+#: yt_whisper_subs/library_voice_controls.py:131
+msgid "For a natural accent, choose a speaker or recording in the learning language."
+msgstr "Kies voor een natuurlijk accent een spreker of opname in de te leren taal."
+
 #: yt_whisper_subs/library_sentence_progress.py:39 yt_whisper_subs/library_verb_progress.py:35
 msgid "Form"
 msgstr "Vorm"
@@ -1363,7 +1388,7 @@ msgstr "Je volgende woord voorbereiden…"
 msgid "Graded"
 msgstr "Beoordeeld"
 
-#: yt_whisper_subs/library_practice_activity.py:32 yt_whisper_subs/library_practice_activity.py:124
+#: yt_whisper_subs/library_practice_activity.py:32 yt_whisper_subs/library_practice_activity.py:126
 #: yt_whisper_subs/practice_tracks.py:83
 msgid "Grammar practice"
 msgstr "Grammatica oefenen"
@@ -1388,7 +1413,7 @@ msgstr ""
 "Hogere resoluties worden pas geprobeerd na de voorkeursresolutie en de eerst lagere. Schakel dit "
 "uit om de voorkeur als maximum te gebruiken."
 
-#: yt_whisper_subs/library_voice_controls.py:223
+#: yt_whisper_subs/library_voice_controls.py:239
 msgid "Higher values follow the speaker reference more closely; 1 is the neutral model default."
 msgstr "Hogere waarden volgen de referentiestem sterker; 1 is de neutrale modelstandaard."
 
@@ -1471,7 +1496,7 @@ msgstr "Infinitief"
 msgid "Inspecting filtered downloads…"
 msgstr "Gefilterde downloads controleren…"
 
-#: yt_whisper_subs/library_voice_config.py:99
+#: yt_whisper_subs/library_voice_config.py:102
 msgid "Install / repair Zonos"
 msgstr "Zonos installeren / herstellen"
 
@@ -1487,7 +1512,7 @@ msgstr "Interfacetaal opgeslagen"
 msgid "Interrupted · ready to resume"
 msgstr "Onderbroken · klaar om te hervatten"
 
-#: yt_whisper_subs/library_ai_settings.py:117
+#: yt_whisper_subs/library_ai_settings.py:118
 msgid "Invalid AI profile"
 msgstr "Ongeldig AI-profiel"
 
@@ -1571,7 +1596,7 @@ msgstr "Laatst gezien"
 msgid "Latest score · {day} · {score}"
 msgstr "Laatste score · {day} · {score}"
 
-#: yt_whisper_subs/library_ai_settings.py:184
+#: yt_whisper_subs/library_ai_settings.py:185
 msgid "Leave blank to keep the saved key"
 msgstr "Laat leeg om de opgeslagen sleutel te behouden"
 
@@ -1584,7 +1609,7 @@ msgstr "Weglaten"
 msgid "Leave out “{block}”. {reason}"
 msgstr "Laat ‘{block}’ weg. {reason}"
 
-#: yt_whisper_subs/library_voice_controls.py:224
+#: yt_whisper_subs/library_voice_controls.py:240
 msgid "Leave this much output level below clipping. Higher values are quieter."
 msgstr "Houd deze reserve onder oversturing. Hogere waarden klinken zachter."
 
@@ -1617,27 +1642,27 @@ msgstr "Leefcontext"
 msgid "Life contexts"
 msgstr "Leefcontexten"
 
-#: yt_whisper_subs/library_listening.py:191 yt_whisper_subs/library_listening.py:213
+#: yt_whisper_subs/library_listening.py:221 yt_whisper_subs/library_listening.py:243
 msgid "Listen again if you need to."
 msgstr "Luister gerust nog eens."
 
-#: yt_whisper_subs/library_listening.py:220
+#: yt_whisper_subs/library_listening.py:250
 msgid "Listen again while comparing your transcription."
 msgstr "Luister opnieuw en vergelijk met je transcriptie."
 
-#: yt_whisper_subs/library_listening.py:70
+#: yt_whisper_subs/library_listening.py:96
 msgid "Listen again · Alt+P"
 msgstr "Opnieuw luisteren · Alt+P"
 
-#: yt_whisper_subs/library_listening.py:113
+#: yt_whisper_subs/library_listening.py:142
 msgid "Listen and type what you hear"
 msgstr "Luister en typ wat je hoort"
 
-#: yt_whisper_subs/library_listening.py:72
+#: yt_whisper_subs/library_listening.py:98
 msgid "Listen slowly · Alt+L"
 msgstr "Langzaam luisteren · Alt+L"
 
-#: yt_whisper_subs/library_comprehension_view.py:92
+#: yt_whisper_subs/library_comprehension_view.py:91
 msgid "Listen to the text"
 msgstr "Luister naar de tekst"
 
@@ -1645,8 +1670,9 @@ msgstr "Luister naar de tekst"
 msgid "Listen to the text and answer the questions."
 msgstr "Luister naar de tekst en beantwoord de vragen."
 
-#: yt_whisper_subs/library_practice.py:217 yt_whisper_subs/library_practice_activity.py:120
-#: yt_whisper_subs/library_sentences.py:205 yt_whisper_subs/practice_tracks.py:106
+#: yt_whisper_subs/library_practice.py:210 yt_whisper_subs/library_practice_activity.py:46
+#: yt_whisper_subs/library_practice_activity.py:122 yt_whisper_subs/library_sentences.py:205
+#: yt_whisper_subs/practice_tracks.py:106 yt_whisper_subs/practice_tracks.py:114
 msgid "Listening"
 msgstr "Luisteren"
 
@@ -1658,7 +1684,7 @@ msgstr ""
 "Luisteren\n"
 "Nederlands dictee"
 
-#: yt_whisper_subs/comprehension.py:28
+#: yt_whisper_subs/comprehension.py:28 yt_whisper_subs/library_practice_activity.py:48
 msgid "Listening comprehension"
 msgstr "Luisterbegrip"
 
@@ -1668,27 +1694,17 @@ msgstr "Opties voor luisterronde"
 
 #: yt_whisper_subs/library_sentence_progress.py:60
 msgid ""
-"Listening scores compare your transcription with the actual spoken Dutch script. Capitalization "
-"and sentence punctuation are ignored; spelling and word order count. Partial score measures word "
+"Listening scores compare your transcription with the actual spoken script. Capitalization and "
+"sentence punctuation are ignored; spelling and word order count. Partial score measures word "
 "edits. Saved-target results measure transcription, not a separate meaning test. Replays and slow "
 "listens are recorded separately; only submitted answers count as practice activity. "
 "Writing/translation totals stay separate."
 msgstr ""
-"Luisterscores vergelijken je transcriptie met de gesproken Nederlandse tekst. Hoofdletters en "
+"Luisterscores vergelijken je transcriptie met de gesproken tekst. Hoofdletters en "
 "zinsinterpunctie worden genegeerd; spelling en woordvolgorde tellen mee. De deelscore meet "
 "woordbewerkingen. Doelwoordscores meten transcriptie, geen aparte betekenistoets. Herhalingen en "
 "langzaam afspelen worden apart bijgehouden; alleen ingediende antwoorden tellen als "
 "oefenactiviteit. Schrijf- en vertaaltotalen blijven gescheiden."
-
-#: yt_whisper_subs/library_voice_controls.py:125
-msgid ""
-"Listening sentences are Dutch. Zonos has no built-in Dutch reference speaker; these speakers can "
-"speak Dutch, but their accent may vary. Use a Dutch recording below as a reference, or choose "
-"Piper · Dutch Ronnie."
-msgstr ""
-"Luisterzinnen zijn Nederlands. Zonos heeft geen ingebouwde Nederlandse referentiespreker; deze "
-"stemmen kunnen Nederlands spreken, maar hun accent kan verschillen. Gebruik hieronder een "
-"Nederlandse opname als referentie of kies Piper · Nederlandse Ronnie."
 
 #: yt_whisper_subs/pipeline_progress.py:113
 msgid "Live now"
@@ -1698,7 +1714,7 @@ msgstr "Nu live"
 msgid "Live output is retained while this panel is hidden."
 msgstr "Live-uitvoer blijft bewaard terwijl dit paneel verborgen is."
 
-#: yt_whisper_subs/library_voice_controls.py:157
+#: yt_whisper_subs/library_voice_controls.py:173
 msgctxt "voice style"
 msgid "Lively"
 msgstr "Levendig"
@@ -1812,6 +1828,10 @@ msgstr "Metadata: {ready:,} in wachtrij{deferred} · ≤1/min"
 msgid "Missing"
 msgstr "Ontbreekt"
 
+#: yt_whisper_subs/library_voice_controls.py:305
+msgid "Missing API profile"
+msgstr "API-profiel ontbreekt"
+
 #: yt_whisper_subs/library_word_order.py:293
 #, python-brace-format
 msgid "Missing blocks: {blocks}"
@@ -1832,7 +1852,7 @@ msgstr "Afwisselend"
 msgid "Model answer · Read aloud"
 msgstr "Modelantwoord · Voorlezen"
 
-#: yt_whisper_subs/library_ai_settings.py:164
+#: yt_whisper_subs/library_ai_settings.py:165
 msgid "Models"
 msgstr "Modellen"
 
@@ -1844,11 +1864,11 @@ msgstr "Wijs"
 msgid "More video filters"
 msgstr "Meer videofilters"
 
-#: yt_whisper_subs/library_voice_config.py:76
+#: yt_whisper_subs/library_voice_config.py:79
 msgid "Move down"
 msgstr "Omlaag"
 
-#: yt_whisper_subs/library_voice_config.py:76
+#: yt_whisper_subs/library_voice_config.py:79
 msgid "Move up"
 msgstr "Omhoog"
 
@@ -1881,12 +1901,12 @@ msgstr "Ontkenning"
 msgid "Negative sentence"
 msgstr "Ontkennende zin"
 
-#: yt_whisper_subs/library_voice_controls.py:157
+#: yt_whisper_subs/library_voice_controls.py:173
 msgctxt "voice style"
 msgid "Neutral"
 msgstr "Neutraal"
 
-#: yt_whisper_subs/library_voice_controls.py:39
+#: yt_whisper_subs/library_voice_controls.py:41
 msgid "Neutral  →  stronger"
 msgstr "Neutraal  →  sterker"
 
@@ -1911,7 +1931,7 @@ msgstr "Nieuwe zinsronde"
 msgid "New text"
 msgstr "Nieuwe tekst"
 
-#: yt_whisper_subs/library_voice_controls.py:219
+#: yt_whisper_subs/library_voice_controls.py:235
 msgid "New variation"
 msgstr "Nieuwe variatie"
 
@@ -1954,11 +1974,18 @@ msgstr "Volgende herhaling"
 msgid "No"
 msgstr "Nee"
 
-#: yt_whisper_subs/library_practice_activity.py:328
+#: yt_whisper_subs/library_practice_activity.py:330
 msgid "No answers on this day."
 msgstr "Geen antwoorden op deze dag."
 
-#: yt_whisper_subs/library_pronunciation.py:256
+#: yt_whisper_subs/listening_tts.py:161
+#, python-brace-format
+msgid "No bundled Piper voice for {language}. Choose another engine in Configure voices."
+msgstr ""
+"Er is geen meegeleverde Piper-stem voor {language}. Kies een andere engine via Stemmen "
+"configureren."
+
+#: yt_whisper_subs/library_pronunciation.py:257
 msgid "No cached recording is ready for this text."
 msgstr "Er is nog geen opname voor deze tekst beschikbaar."
 
@@ -2006,7 +2033,7 @@ msgstr "Nog geen woorden klaar"
 msgid "Not answered"
 msgstr "Nog niet beantwoord"
 
-#: yt_whisper_subs/library_practice_progress.py:264
+#: yt_whisper_subs/library_practice_progress.py:262
 msgid "Not graded"
 msgstr "Niet beoordeeld"
 
@@ -2082,7 +2109,7 @@ msgstr "Talenpaar openen"
 msgid "Open questions"
 msgstr "Open vragen"
 
-#: yt_whisper_subs/library_voice_config.py:101
+#: yt_whisper_subs/library_voice_config.py:104
 msgid "Open shared model folder"
 msgstr "Gedeelde modelmap openen"
 
@@ -2110,7 +2137,7 @@ msgstr "Opgeslagen woord openen in mpv…"
 msgid "Operation cancelled"
 msgstr "Bewerking geannuleerd"
 
-#: yt_whisper_subs/library_voice_controls.py:103
+#: yt_whisper_subs/library_voice_controls.py:109
 msgid "Optional local voice recording"
 msgstr "Optionele lokale stemopname"
 
@@ -2123,15 +2150,15 @@ msgstr "Woordvolgordescore: {score:.0%}"
 msgid "Other"
 msgstr "Overig"
 
-#: yt_whisper_subs/library_voice_controls.py:216
+#: yt_whisper_subs/library_voice_controls.py:232
 msgid "Output headroom"
 msgstr "Uitstuurreserve"
 
-#: yt_whisper_subs/library_practice.py:207 yt_whisper_subs/library_practice_progress.py:166
+#: yt_whisper_subs/library_practice.py:201 yt_whisper_subs/library_practice_progress.py:166
 msgid "Overall"
 msgstr "Totaal"
 
-#: yt_whisper_subs/library_voice_controls.py:134
+#: yt_whisper_subs/library_voice_controls.py:136
 msgid "Overall expression"
 msgstr "Totale expressie"
 
@@ -2189,7 +2216,7 @@ msgstr "Deelwoord"
 msgid "Partly understood"
 msgstr "Gedeeltelijk begrepen"
 
-#: yt_whisper_subs/library_practice.py:163
+#: yt_whisper_subs/library_practice.py:157
 msgid "Passages"
 msgstr "Teksten"
 
@@ -2281,7 +2308,7 @@ msgstr "Geplande nieuwe pogingen: {count}"
 msgid "Pipeline: active"
 msgstr "Verwerking: actief"
 
-#: yt_whisper_subs/library_voice_controls.py:89
+#: yt_whisper_subs/library_voice_controls.py:92
 msgid "Piper · Dutch Ronnie"
 msgstr "Piper · Nederlandse Ronnie"
 
@@ -2306,7 +2333,7 @@ msgstr "Afspeelfout: {message}"
 msgid "Playback failed"
 msgstr "Afspelen mislukt"
 
-#: yt_whisper_subs/library_voice_controls.py:137
+#: yt_whisper_subs/library_voice_controls.py:153
 msgid "Playback volume"
 msgstr "Afspeelvolume"
 
@@ -2315,11 +2342,11 @@ msgstr "Afspeelvolume"
 msgid "Playback · {message}"
 msgstr "Afspelen · {message}"
 
-#: yt_whisper_subs/library_voice_config.py:274
+#: yt_whisper_subs/library_voice_config.py:277
 msgid "Playing preview · practice questions and statistics are unchanged"
 msgstr "Voorbeeld afspelen · oefenvragen en statistieken blijven gelijk"
 
-#: yt_whisper_subs/library_listening.py:160
+#: yt_whisper_subs/library_listening.py:190
 msgid "Playing slowly…"
 msgstr "Langzaam afspelen…"
 
@@ -2328,7 +2355,7 @@ msgstr "Langzaam afspelen…"
 msgid "Playing {title}"
 msgstr "Afspelen: {title}"
 
-#: yt_whisper_subs/library_listening.py:160
+#: yt_whisper_subs/library_listening.py:190
 msgid "Playing…"
 msgstr "Afspelen…"
 
@@ -2344,11 +2371,11 @@ msgstr "Bezittelijke vormen"
 msgid "Practice"
 msgstr "Oefenen"
 
-#: yt_whisper_subs/library_practice_activity.py:187
+#: yt_whisper_subs/library_practice_activity.py:189
 msgid "Practice activity calendar, stronger teal means more answers"
 msgstr "Oefenkalender, sterker blauwgroen betekent meer antwoorden"
 
-#: yt_whisper_subs/library_practice_activity.py:91 yt_whisper_subs/library_practice_activity.py:101
+#: yt_whisper_subs/library_practice_activity.py:93 yt_whisper_subs/library_practice_activity.py:103
 msgid "Practice activity over the last seven days, in questions answered"
 msgstr "Oefenactiviteit van de laatste zeven dagen, in beantwoorde vragen"
 
@@ -2413,11 +2440,6 @@ msgstr "Nieuwe tekst voorbereiden"
 msgid "Preparing"
 msgstr "Voorbereiden"
 
-#: yt_whisper_subs/listening_tts.py:199
-msgid "Preparing Dutch listening audio…"
-msgstr "Nederlandse luisteraudio voorbereiden…"
-
-#: yt_whisper_subs/library_pronunciation.py:74 yt_whisper_subs/library_pronunciation.py:237
 #: yt_whisper_subs/library_word_order.py:227
 msgid "Preparing Dutch speech…"
 msgstr "Nederlandse spraak voorbereiden…"
@@ -2453,6 +2475,11 @@ msgstr "{len} werkwoordoefeningen voorbereiden en controleren…"
 msgid "Preparing correction…"
 msgstr "De beoordeling wordt voorbereid…"
 
+#: yt_whisper_subs/cloud_tts.py:65 yt_whisper_subs/library_pronunciation.py:74
+#: yt_whisper_subs/library_pronunciation.py:238 yt_whisper_subs/listening_tts.py:220
+msgid "Preparing listening audio…"
+msgstr "Luisteraudio voorbereiden…"
+
 #: yt_whisper_subs/library_word_order.py:169 yt_whisper_subs/word_order_service.py:77
 msgid "Preparing sentence builds…"
 msgstr "Zinsbouwoefeningen voorbereiden…"
@@ -2461,11 +2488,11 @@ msgstr "Zinsbouwoefeningen voorbereiden…"
 msgid "Preparing text…"
 msgstr "Tekst voorbereiden…"
 
-#: yt_whisper_subs/library_voice_config.py:252
+#: yt_whisper_subs/library_voice_config.py:255
 msgid "Preparing voice preview…"
 msgstr "Stemvoorbeeld voorbereiden…"
 
-#: yt_whisper_subs/listening_tts.py:230
+#: yt_whisper_subs/listening_tts.py:249
 msgid "Preparing voice: "
 msgstr "Stem voorbereiden: "
 
@@ -2483,7 +2510,7 @@ msgstr "Stem voorbereiden: {value}…"
 msgid "Preparing your round…"
 msgstr "Je ronde voorbereiden…"
 
-#: yt_whisper_subs/library_listening.py:179
+#: yt_whisper_subs/library_listening.py:209
 #, python-brace-format
 msgid "Preparing {name} for this sentence…"
 msgstr "{name} voor deze zin voorbereiden…"
@@ -2525,7 +2552,7 @@ msgstr "Tegenwoordige tijd"
 msgid "Preset name"
 msgstr "Naam voorinstelling"
 
-#: yt_whisper_subs/library_voice_config.py:110
+#: yt_whisper_subs/library_voice_config.py:113
 msgid "Preview sentence · separate from your hidden practice question"
 msgstr "Voorbeeldzin · los van je verborgen oefenvraag"
 
@@ -2537,19 +2564,19 @@ msgstr "Eerdere woordenschat"
 msgid "Previously removed"
 msgstr "Eerder verwijderd"
 
-#: yt_whisper_subs/library_ai_settings.py:162
+#: yt_whisper_subs/library_ai_settings.py:163
 msgid "Profile name"
 msgstr "Profielnaam"
 
-#: yt_whisper_subs/library_practice.py:227
+#: yt_whisper_subs/library_practice.py:220
 msgid "Progress"
 msgstr "Voortgang"
 
-#: yt_whisper_subs/library_ai_settings.py:163
+#: yt_whisper_subs/library_ai_settings.py:164
 msgid "Provider"
 msgstr "Provider"
 
-#: yt_whisper_subs/library_ai_settings.py:149
+#: yt_whisper_subs/library_ai_settings.py:150
 msgid "Provider profile"
 msgstr "Providerprofiel"
 
@@ -2616,7 +2643,7 @@ msgstr "In wachtrij · hierna"
 msgid "Quit"
 msgstr "Afsluiten"
 
-#: yt_whisper_subs/library_pronunciation.py:121 yt_whisper_subs/library_pronunciation.py:161
+#: yt_whisper_subs/library_pronunciation.py:122 yt_whisper_subs/library_pronunciation.py:162
 msgid "Read aloud"
 msgstr "Voorlezen"
 
@@ -2624,7 +2651,7 @@ msgstr "Voorlezen"
 msgid "Read or listen to a passage and answer the questions."
 msgstr "Lees of beluister een tekst en beantwoord de vragen."
 
-#: yt_whisper_subs/library_comprehension_view.py:44
+#: yt_whisper_subs/library_comprehension_view.py:43
 msgid "Read passage aloud"
 msgstr "Tekst voorlezen"
 
@@ -2636,12 +2663,12 @@ msgstr "Lezen"
 msgid "Reading comprehension"
 msgstr "Leesbegrip"
 
-#: yt_whisper_subs/library_practice_activity.py:46
+#: yt_whisper_subs/library_practice_activity.py:47
 #, python-brace-format
 msgid "Reading comprehension: {count}"
 msgstr "Leesbegrip: {count}"
 
-#: yt_whisper_subs/library_comprehension_view.py:39
+#: yt_whisper_subs/library_comprehension_view.py:38
 msgid "Reading passage"
 msgstr "Leestekst"
 
@@ -2684,7 +2711,7 @@ msgstr "Opgeslagen op"
 msgid "Reference language"
 msgstr "Referentietaal"
 
-#: yt_whisper_subs/library_voice_controls.py:92 yt_whisper_subs/library_voice_controls.py:124
+#: yt_whisper_subs/library_voice_controls.py:98 yt_whisper_subs/library_voice_controls.py:130
 msgid "Reference speaker"
 msgstr "Referentiespreker"
 
@@ -2725,7 +2752,7 @@ msgstr "Betrekkelijke bijzinnen"
 msgid "Remind me on days I haven't practiced"
 msgstr "Herinner me op dagen waarop ik niet heb geoefend"
 
-#: yt_whisper_subs/library_voice_config.py:75
+#: yt_whisper_subs/library_voice_config.py:78
 msgid "Remove"
 msgstr "Verwijderen"
 
@@ -2799,7 +2826,7 @@ msgstr "Download verwijderen…"
 msgid "Removing filtered downloads…"
 msgstr "Gefilterde downloads verwijderen…"
 
-#: yt_whisper_subs/library_voice_controls.py:159
+#: yt_whisper_subs/library_voice_controls.py:175
 msgid "Replace expression settings with this starting point; speaker identity stays the same."
 msgstr "Vervang de expressie-instellingen door dit uitgangspunt; de spreker blijft gelijk."
 
@@ -2815,7 +2842,7 @@ msgstr "Positie in de animatie"
 msgid "Replay processing"
 msgstr "Herhaling wordt verwerkt"
 
-#: yt_whisper_subs/library_pronunciation.py:161
+#: yt_whisper_subs/library_pronunciation.py:162
 msgid "Replay word"
 msgstr "Woord opnieuw afspelen"
 
@@ -2831,7 +2858,7 @@ msgstr "Oefening / correctie melden"
 msgid "Report question"
 msgstr "Vraag melden"
 
-#: yt_whisper_subs/library_comprehension.py:474 yt_whisper_subs/library_comprehension_view.py:167
+#: yt_whisper_subs/library_comprehension.py:474 yt_whisper_subs/library_comprehension_view.py:166
 msgid "Report text or question"
 msgstr "Tekst of vraag melden"
 
@@ -2844,11 +2871,11 @@ msgstr "Gemeld"
 msgid "Reset column layout"
 msgstr "Kolomindeling herstellen"
 
-#: yt_whisper_subs/library_voice_controls.py:47
+#: yt_whisper_subs/library_voice_controls.py:49
 msgid "Reset this control to neutral"
 msgstr "Deze instelling op neutraal zetten"
 
-#: yt_whisper_subs/library_voice_controls.py:204
+#: yt_whisper_subs/library_voice_controls.py:220
 msgid "Reset this group"
 msgstr "Deze groep herstellen"
 
@@ -2884,7 +2911,7 @@ msgstr "Huidige verwerking hervatten"
 msgid "Resume full practice"
 msgstr "Volledige oefensessie hervatten"
 
-#: yt_whisper_subs/library_comprehension_view.py:166 yt_whisper_subs/library_word_order.py:220
+#: yt_whisper_subs/library_comprehension_view.py:165 yt_whisper_subs/library_word_order.py:220
 msgid "Resume previous round"
 msgstr "Vorige ronde hervatten"
 
@@ -2921,7 +2948,7 @@ msgstr "Opnieuw proberen om {when}"
 msgid "Retry checking"
 msgstr "Opnieuw controleren"
 
-#: yt_whisper_subs/library_comprehension_view.py:165 yt_whisper_subs/library_queued_writing.py:217
+#: yt_whisper_subs/library_comprehension_view.py:164 yt_whisper_subs/library_queued_writing.py:217
 #: yt_whisper_subs/library_sentence_review.py:268
 msgid "Retry correction"
 msgstr "Beoordeling opnieuw proberen"
@@ -3035,7 +3062,7 @@ msgstr "Feedback over zin en woordenschat opslaan…"
 msgid "Saving sentence translation…"
 msgstr "Zinsvertaling opslaan…"
 
-#: yt_whisper_subs/library_voice_controls.py:118
+#: yt_whisper_subs/library_voice_controls.py:124
 msgid ""
 "Scale all expression sliders together. Try 25–50% if a strong mix cannot finish speaking. Pace "
 "and volume stay independent."
@@ -3089,12 +3116,12 @@ msgstr "Selecteer een video"
 msgid "Select a word and an occurrence to inspect its original sentence and meaning."
 msgstr "Selecteer een woord en een voorkomen om de oorspronkelijke zin en betekenis te bekijken."
 
-#: yt_whisper_subs/library_practice_activity.py:105
+#: yt_whisper_subs/library_practice_activity.py:107
 #, python-brace-format
 msgid "Selected day: {day:%A %d %B %Y}"
 msgstr "Geselecteerde dag: {day:%A %d %B %Y}"
 
-#: yt_whisper_subs/library_practice_activity.py:305
+#: yt_whisper_subs/library_practice_activity.py:307
 #, python-brace-format
 msgid ""
 "Selected week · {sum} answers · {active}/7 active days\n"
@@ -3117,10 +3144,10 @@ msgstr "Opties voor zinsronde"
 msgid "Sentence translations"
 msgstr "Zinnen vertalen"
 
-#: yt_whisper_subs/library_practice.py:161 yt_whisper_subs/library_practice.py:212
-#: yt_whisper_subs/library_practice_activity.py:120 yt_whisper_subs/library_sentence_progress.py:36
+#: yt_whisper_subs/library_practice.py:155 yt_whisper_subs/library_practice.py:206
+#: yt_whisper_subs/library_practice_activity.py:122 yt_whisper_subs/library_sentence_progress.py:36
 #: yt_whisper_subs/library_sentences.py:55 yt_whisper_subs/practice_tracks.py:92
-#: yt_whisper_subs/practice_tracks.py:116
+#: yt_whisper_subs/practice_tracks.py:119
 msgid "Sentences"
 msgstr "Zinnen"
 
@@ -3141,7 +3168,7 @@ msgstr "Scheidbaar voorvoegsel"
 msgid "Separable verbs"
 msgstr "Scheidbare werkwoorden"
 
-#: yt_whisper_subs/library_voice_config.py:271
+#: yt_whisper_subs/library_voice_config.py:274
 msgid "Settings changed. Preview again to hear the new version."
 msgstr "Instellingen gewijzigd. Speel opnieuw een voorbeeld af om de nieuwe versie te horen."
 
@@ -3256,11 +3283,11 @@ msgstr "Bron"
 msgid "Source: {url}"
 msgstr "Bron: {url}"
 
-#: yt_whisper_subs/library_voice_controls.py:136
+#: yt_whisper_subs/library_voice_controls.py:152
 msgid "Speaking pace"
 msgstr "Spreektempo"
 
-#: yt_whisper_subs/library_voice_controls.py:120
+#: yt_whisper_subs/library_voice_controls.py:126
 msgid "Speech engine"
 msgstr "Spraakengine"
 
@@ -3268,8 +3295,8 @@ msgstr "Spraakengine"
 msgid "Speech preparation paused."
 msgstr "Spraakvoorbereiding gepauzeerd."
 
-#: yt_whisper_subs/library_pronunciation.py:200 yt_whisper_subs/library_pronunciation.py:270
-#: yt_whisper_subs/library_pronunciation.py:284
+#: yt_whisper_subs/library_pronunciation.py:201 yt_whisper_subs/library_pronunciation.py:271
+#: yt_whisper_subs/library_pronunciation.py:285
 msgid "Speech unavailable"
 msgstr "Spraak niet beschikbaar"
 
@@ -3319,7 +3346,7 @@ msgstr "Alleen basiswerkwoorden"
 msgid "Starting download…"
 msgstr "Download starten…"
 
-#: yt_whisper_subs/library_voice_controls.py:156
+#: yt_whisper_subs/library_voice_controls.py:172
 msgid "Starting style"
 msgstr "Beginstijl"
 
@@ -3333,8 +3360,8 @@ msgstr "Mededeling"
 msgid "Status"
 msgstr "Status"
 
-#: yt_whisper_subs/library_comprehension_audio.py:44 yt_whisper_subs/library_listening.py:74
-#: yt_whisper_subs/library_pronunciation.py:124 yt_whisper_subs/library_voice_config.py:57
+#: yt_whisper_subs/library_comprehension_audio.py:44 yt_whisper_subs/library_listening.py:100
+#: yt_whisper_subs/library_pronunciation.py:125 yt_whisper_subs/library_voice_config.py:60
 msgid "Stop"
 msgstr "Stop"
 
@@ -3364,7 +3391,7 @@ msgstr "Verhaal"
 msgid "Structure"
 msgstr "Zinsbouw"
 
-#: yt_whisper_subs/library_voice_controls.py:226
+#: yt_whisper_subs/library_voice_controls.py:242
 msgid ""
 "Style strengths use the published model doses. Zero is neutral; individual ranges do not "
 "guarantee a safe combined mix. Lower Overall expression if speech becomes unclear or cannot "
@@ -3403,7 +3430,7 @@ msgstr "Aanvoegende wijzen · tegenwoordig en verleden"
 msgid "Submit & next →"
 msgstr "Indienen en verder →"
 
-#: yt_whisper_subs/library_comprehension_view.py:161
+#: yt_whisper_subs/library_comprehension_view.py:160
 msgid "Submit answer"
 msgstr "Antwoord indienen"
 
@@ -3452,9 +3479,13 @@ msgstr "Tekst gemeld"
 msgid "Text type"
 msgstr "Tekstsoort"
 
-#: yt_whisper_subs/library_voice_controls.py:93
+#: yt_whisper_subs/library_voice_controls.py:99
 msgid "The listed language belongs to the reference recording. It does not change the exercise language."
 msgstr "De vermelde taal hoort bij de referentieopname. De oefentaal verandert niet."
+
+#: yt_whisper_subs/comprehension_audio.py:59
+msgid "The listening audio is still being prepared."
+msgstr "De luisteraudio wordt nog voorbereid."
 
 #: yt_whisper_subs/library_word_order.py:291
 msgid "The replay uses the valid order closest to your submission."
@@ -3464,11 +3495,15 @@ msgstr "De animatie toont de juiste volgorde die het meest op jouw antwoord lijk
 msgid "The review was incomplete. Try again to recheck the saved draft."
 msgstr "De controle was onvolledig. Probeer opnieuw om de bewaarde tekst te laten controleren."
 
-#: yt_whisper_subs/library_voice_controls.py:115
+#: yt_whisper_subs/library_voice_controls.py:121
 msgid "The same variation number and settings reproduce the same take."
 msgstr "Hetzelfde variatienummer en dezelfde instellingen reproduceren dezelfde opname."
 
-#: yt_whisper_subs/library_listening.py:219
+#: yt_whisper_subs/cloud_tts.py:55
+msgid "The selected cloud API profile is missing. Update the voice in Configure voices."
+msgstr "Het geselecteerde cloud-API-profiel ontbreekt. Werk de stem bij via Stemmen configureren."
+
+#: yt_whisper_subs/library_listening.py:249
 msgid "The sentence you heard"
 msgstr "De zin die je hoorde"
 
@@ -3486,9 +3521,18 @@ msgstr ""
 msgid "The text has ended. You can listen again."
 msgstr "De tekst is afgelopen. Je kunt opnieuw luisteren."
 
-#: yt_whisper_subs/library_comprehension_view.py:47
+#: yt_whisper_subs/library_comprehension_view.py:46
 msgid "The text stays hidden until all answers are submitted."
 msgstr "De tekst blijft verborgen tot alle antwoorden zijn ingediend."
+
+#: yt_whisper_subs/cloud_tts.py:40
+msgid "The voice locale must match the learning language."
+msgstr "De landinstelling van de stem moet overeenkomen met de te leren taal."
+
+#: yt_whisper_subs/library_listening.py:149
+#, python-brace-format
+msgid "The {language} translation appears with the correction."
+msgstr "De vertaling in het {language} verschijnt bij de correctie."
 
 #: yt_whisper_subs/verb_service.py:75
 msgid "These filters have no valid Dutch forms. Change the round options."
@@ -3524,7 +3568,7 @@ msgstr "Titel"
 msgid "To revisit"
 msgstr "Opnieuw oefenen"
 
-#: yt_whisper_subs/library_practice_activity.py:253 yt_whisper_subs/library_practice_nav.py:103
+#: yt_whisper_subs/library_practice_activity.py:255 yt_whisper_subs/library_practice_nav.py:103
 msgid "Today"
 msgstr "Vandaag"
 
@@ -3548,7 +3592,7 @@ msgstr "Kanaal volgen"
 msgid "Track channel…"
 msgstr "Kanaal volgen…"
 
-#: yt_whisper_subs/library_practice.py:164
+#: yt_whisper_subs/library_practice.py:158
 msgid "Tracking"
 msgstr "Overzicht"
 
@@ -3577,7 +3621,7 @@ msgstr "Vertalen"
 msgid "Translating the original sentence…"
 msgstr "Oorspronkelijke zin vertalen…"
 
-#: yt_whisper_subs/library_listening.py:241 yt_whisper_subs/library_written_controls.py:108
+#: yt_whisper_subs/library_listening.py:271 yt_whisper_subs/library_written_controls.py:108
 msgid "Translating…"
 msgstr "Vertalen…"
 
@@ -3624,10 +3668,6 @@ msgstr "Soort"
 msgid "Type answers instead of choosing"
 msgstr "Typ je antwoord in plaats van te kiezen"
 
-#: yt_whisper_subs/library_listening.py:111
-msgid "Type the Dutch sentence you hear…"
-msgstr "Typ de Nederlandse zin die je hoort…"
-
 #: yt_whisper_subs/library_verb_forms.py:20
 msgid "Type the Dutch verb form…"
 msgstr "Typ de Nederlandse werkwoordsvorm…"
@@ -3644,6 +3684,10 @@ msgstr "Typ de juiste vorm van het bijvoeglijk naamwoord tussen haakjes."
 #: yt_whisper_subs/library_grammar.py:91 yt_whisper_subs/library_practice_controls.py:112
 msgid "Type the missing word or phrase"
 msgstr "Typ het ontbrekende woord of de ontbrekende woordgroep"
+
+#: yt_whisper_subs/library_listening.py:138
+msgid "Type the sentence you hear…"
+msgstr "Typ de zin die je hoort…"
 
 #: yt_whisper_subs/library_written_controls.py:153
 msgid "Type the transformed Dutch sentence…"
@@ -3673,7 +3717,7 @@ msgstr "Onbekeken"
 msgid "Upcoming"
 msgstr "Binnenkort"
 
-#: yt_whisper_subs/library_voice_controls.py:105
+#: yt_whisper_subs/library_voice_controls.py:111
 msgid ""
 "Use a short, clean recording of one speaker. Leave empty to use the selected built-in voice. "
 "Audio stays local."
@@ -3704,7 +3748,7 @@ msgstr ""
 msgid "Using previously checked choices while generation is unavailable."
 msgstr "Eerder gecontroleerde antwoordopties gebruiken terwijl genereren niet beschikbaar is."
 
-#: yt_whisper_subs/library_voice_controls.py:222
+#: yt_whisper_subs/library_voice_controls.py:238
 msgid "Variation number"
 msgstr "Variatienummer"
 
@@ -3750,8 +3794,8 @@ msgstr "Werkwoordspelling"
 msgid "Verb transformations"
 msgstr "Werkwoordtransformaties"
 
-#: yt_whisper_subs/library_practice.py:160 yt_whisper_subs/library_practice.py:211
-#: yt_whisper_subs/library_practice_activity.py:119 yt_whisper_subs/library_verb_controls.py:55
+#: yt_whisper_subs/library_practice.py:154 yt_whisper_subs/library_practice.py:204
+#: yt_whisper_subs/library_practice_activity.py:121 yt_whisper_subs/library_verb_controls.py:55
 #: yt_whisper_subs/library_verb_progress.py:36 yt_whisper_subs/library_verbs.py:25
 #: yt_whisper_subs/practice_tracks.py:92
 msgid "Verbs"
@@ -3806,7 +3850,7 @@ msgstr "Video's zonder lokale download, inclusief verwijderde video's"
 msgid "View"
 msgstr "Weergave"
 
-#: yt_whisper_subs/library_comprehension_view.py:41
+#: yt_whisper_subs/library_comprehension_view.py:40
 msgid "View transcript"
 msgstr "Transcript bekijken"
 
@@ -3814,7 +3858,7 @@ msgstr "Transcript bekijken"
 msgid "Views"
 msgstr "Weergaven"
 
-#: yt_whisper_subs/library_gui.py:261 yt_whisper_subs/library_practice.py:207
+#: yt_whisper_subs/library_gui.py:261 yt_whisper_subs/library_practice.py:201
 msgid "Vocabulary"
 msgstr "Woordenschat"
 
@@ -3826,11 +3870,19 @@ msgstr "Woordenschatcontrole: "
 msgid "Voice"
 msgstr "Stem"
 
-#: yt_whisper_subs/library_voice_controls.py:215
+#: yt_whisper_subs/library_voice_controls.py:146
+msgid "Voice ID"
+msgstr "Stem-ID"
+
+#: yt_whisper_subs/library_voice_controls.py:231
 msgid "Voice fidelity"
 msgstr "Stemgetrouwheid"
 
-#: yt_whisper_subs/library_voice_config.py:52
+#: yt_whisper_subs/library_voice_controls.py:147
+msgid "Voice locale (optional)"
+msgstr "Taalvariant van de stem (optioneel)"
+
+#: yt_whisper_subs/library_voice_config.py:55
 msgid "Voice preview sentence"
 msgstr "Voorbeeldzin voor stem"
 
@@ -3839,7 +3891,7 @@ msgstr "Voorbeeldzin voor stem"
 msgid "Voice ready: {value}. Choose Listen to play."
 msgstr "Stem klaar: {value}. Kies Luisteren om af te spelen."
 
-#: yt_whisper_subs/library_voice_config.py:72
+#: yt_whisper_subs/library_voice_config.py:75
 msgid "Voices available during practice"
 msgstr "Beschikbare stemmen bij het oefenen"
 
@@ -3892,7 +3944,7 @@ msgstr "Wat klopt er niet?"
 msgid "Which word did you hear?"
 msgstr "Welk woord heb je gehoord?"
 
-#: yt_whisper_subs/library_voice_controls.py:157
+#: yt_whisper_subs/library_voice_controls.py:173
 msgctxt "voice style"
 msgid "Whisper"
 msgstr "Fluisteren"
@@ -3936,7 +3988,7 @@ msgstr "Woord goed"
 msgid "Word order"
 msgstr "Woordvolgorde"
 
-#: yt_whisper_subs/practice_tracks.py:92 yt_whisper_subs/practice_tracks.py:116
+#: yt_whisper_subs/practice_tracks.py:92 yt_whisper_subs/practice_tracks.py:119
 msgid "Word quiz"
 msgstr "Woordquiz"
 
@@ -3957,12 +4009,12 @@ msgstr ""
 msgid "Word-order patterns"
 msgstr "Woordvolgorde per constructie"
 
-#: yt_whisper_subs/library_comprehension_progress.py:41 yt_whisper_subs/library_practice.py:159
+#: yt_whisper_subs/library_comprehension_progress.py:41 yt_whisper_subs/library_practice.py:153
 #: yt_whisper_subs/library_practice_progress.py:195 yt_whisper_subs/library_sentence_progress.py:37
 msgid "Words"
 msgstr "Woorden"
 
-#: yt_whisper_subs/library_practice_progress.py:252
+#: yt_whisper_subs/library_practice_progress.py:250
 msgid "Words explored"
 msgstr "Verkende woorden"
 
@@ -3975,9 +4027,9 @@ msgstr "Woorden {direction}: {count}"
 msgid "Work and study"
 msgstr "Werk en studie"
 
-#: yt_whisper_subs/library_listening.py:115
-msgid "Write the complete Dutch sentence. You can listen again or slow it down."
-msgstr "Schrijf de volledige Nederlandse zin. Je kunt opnieuw of langzamer luisteren."
+#: yt_whisper_subs/library_listening.py:144
+msgid "Write the complete sentence. You can listen again or slow it down."
+msgstr "Schrijf de volledige zin. Je kunt opnieuw of langzamer luisteren."
 
 #: yt_whisper_subs/library_comprehension_controls.py:129
 msgid "Write your answer…"
@@ -4022,10 +4074,6 @@ msgstr "YouTube-bibliotheek is nog actief"
 #, python-brace-format
 msgid "YouTube Library · yt-whisper-subs v{version}"
 msgstr "YouTube-bibliotheek · yt-whisper-subs v{version}"
-
-#: yt_whisper_subs/library_listening.py:112
-msgid "Your Dutch transcription"
-msgstr "Jouw Nederlandse transcriptie"
 
 #: yt_whisper_subs/library_verb_forms.py:21
 msgid "Your Dutch verb form"
@@ -4102,15 +4150,19 @@ msgstr "Jouw tekst"
 msgid "Your text is ready"
 msgstr "Je tekst staat klaar"
 
+#: yt_whisper_subs/library_listening.py:139
+msgid "Your transcription"
+msgstr "Je transcriptie"
+
 #: yt_whisper_subs/library_written_controls.py:154
 msgid "Your transformed Dutch sentence"
 msgstr "Jouw herschreven Nederlandse zin"
 
-#: yt_whisper_subs/library_voice_config.py:201
+#: yt_whisper_subs/library_voice_config.py:204
 msgid "ZONOS3-Mini installed · shared user cache · local CPU runtime"
 msgstr "ZONOS3-Mini geïnstalleerd · gedeelde gebruikerscache · lokale CPU-uitvoering"
 
-#: yt_whisper_subs/library_voice_config.py:153
+#: yt_whisper_subs/library_voice_config.py:156
 #, python-brace-format
 msgid "Zonos voice {len}"
 msgstr "Zonos-stem {len}"
@@ -4173,7 +4225,7 @@ msgstr "{answered} / {total} beantwoord"
 msgid "{answers} answers · {words} words"
 msgstr "{answers} antwoorden · {words} woorden"
 
-#: yt_whisper_subs/library_practice_activity.py:335
+#: yt_whisper_subs/library_practice_activity.py:337
 #, python-brace-format
 msgid ""
 "{answers} answers · {words} words · {verb_lemmas} verbs\n"
@@ -4222,7 +4274,7 @@ msgstr "{correct} goed · {wrong} opnieuw oefenen · {submitted} antwoorden"
 msgid "{correct} correct · {wrong} to revisit · {submitted} submitted"
 msgstr "{correct} goed · {wrong} opnieuw oefenen · {submitted} ingediend"
 
-#: yt_whisper_subs/library_practice_progress.py:237 yt_whisper_subs/library_sentence_progress.py:133
+#: yt_whisper_subs/library_practice_progress.py:235 yt_whisper_subs/library_sentence_progress.py:133
 #: yt_whisper_subs/library_verb_progress.py:116
 #, python-brace-format
 msgid "{correct}/{attempts} correct"
@@ -4276,7 +4328,7 @@ msgid_plural "{count} practice types"
 msgstr[0] "{count} oefentype"
 msgstr[1] "{count} oefentypen"
 
-#: yt_whisper_subs/library_practice_activity.py:362
+#: yt_whisper_subs/library_practice_activity.py:364
 #, python-brace-format
 msgid ""
 "{date:%B %Y}\n"
@@ -4285,7 +4337,7 @@ msgstr ""
 "{date:%B %Y}\n"
 "{sum} antwoorden · {len} actieve dagen"
 
-#: yt_whisper_subs/library_practice_activity.py:56
+#: yt_whisper_subs/library_practice_activity.py:58
 #, python-brace-format
 msgid ""
 "{day:%A, %d %B %Y}\n"
@@ -4302,7 +4354,7 @@ msgstr ""
 "Luisteren: {listening}\n"
 "Leesbegrip: {comprehension_read} · Luisterbegrip: {comprehension_listen}"
 
-#: yt_whisper_subs/library_practice_activity.py:106
+#: yt_whisper_subs/library_practice_activity.py:108
 #, python-brace-format
 msgid "{day}: {count} answer"
 msgid_plural "{day}: {count} answers"
@@ -4392,17 +4444,18 @@ msgstr "{len} gecontroleerde werkwoordoefeningen klaar"
 msgid "{mode} accuracy"
 msgstr "Score voor {mode}"
 
-#: yt_whisper_subs/library_practice_activity.py:28
+#: yt_whisper_subs/library_practice_activity.py:28 yt_whisper_subs/library_practice_activity.py:46
+#: yt_whisper_subs/library_practice_activity.py:48
 #, python-brace-format
 msgid "{mode}: {count}"
 msgstr "{mode}: {count}"
 
-#: yt_whisper_subs/library_voice_controls.py:95
+#: yt_whisper_subs/library_voice_controls.py:101
 #, python-brace-format
 msgid "{name} · {language} reference · {gender} · {style}"
 msgstr "{name} · referentie {language} · {gender} · {style}"
 
-#: yt_whisper_subs/library_voice_controls.py:39
+#: yt_whisper_subs/library_voice_controls.py:41
 #, python-brace-format
 msgid "{negative}  ←  neutral  →  {positive}"
 msgstr "{negative}  ←  neutraal  →  {positive}"
@@ -4420,7 +4473,12 @@ msgstr ""
 "{question_due} zinnen te herhalen · {word_due} woordvaardigheden te herhalen · {pending} wachtend"
 " op correctie"
 
-#: yt_whisper_subs/library_practice_progress.py:247
+#: yt_whisper_subs/cloud_tts.py:42
+#, python-brace-format
+msgid "{provider} does not support this learning language."
+msgstr "{provider} ondersteunt deze te leren taal niet."
+
+#: yt_whisper_subs/library_practice_progress.py:245
 #, python-brace-format
 msgid "{saved}/{total} current saved {language} words ({share:.1%})"
 msgstr "{saved}/{total} momenteel opgeslagen woorden in het {language} ({share:.1%})"
@@ -4493,7 +4551,7 @@ msgstr "{unseen} correcties te bekijken"
 msgid "{value:.1%} correct ({correct}/{graded} graded)"
 msgstr "{value:.1%} goed ({correct}/{graded} beoordeeld)"
 
-#: yt_whisper_subs/library_practice_activity.py:332
+#: yt_whisper_subs/library_practice_activity.py:334
 #, python-brace-format
 msgid "{value} not graded (pending or reported)"
 msgstr "{value} zonder beoordeling (in afwachting of gemeld)"
@@ -4527,7 +4585,7 @@ msgid_plural "{visible:,} of {count:,} videos"
 msgstr[0] "{visible:,} van {count:,} video"
 msgstr[1] "{visible:,} van {count:,} video's"
 
-#: yt_whisper_subs/library_practice_progress.py:245
+#: yt_whisper_subs/library_practice_progress.py:243
 #, python-brace-format
 msgid "{words} distinct words"
 msgstr "{words} unieke woorden"
@@ -4589,11 +4647,11 @@ msgstr "▶ Luisteren"
 msgid "▶ Pipeline resumed"
 msgstr "▶ Verwerking hervat"
 
-#: yt_whisper_subs/library_voice_config.py:53
+#: yt_whisper_subs/library_voice_config.py:56
 msgid "▶ Preview"
 msgstr "▶ Voorbeeld"
 
-#: yt_whisper_subs/library_voice_config.py:55
+#: yt_whisper_subs/library_voice_config.py:58
 msgid "▶ Preview slowly"
 msgstr "▶ Langzaam voorbeeld"
 
