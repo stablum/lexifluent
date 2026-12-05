@@ -18,6 +18,8 @@ dual-subtitle playback implementation. It is a PySide6 desktop application
 with YouTube Library, Practice, and Vocabulary tabs in one maximizable window.
 The [language pair selector](#language-pairs) switches the catalog and its exercises
 without restarting.
+The [AI provider settings](#ai-providers) also let the library use hosted
+Whisper without installing Torch or running local transcription.
 
 This README is intentionally extensive. It is meant both as user documentation
 and as a design handoff for future Codex sessions that need to modify the
@@ -216,6 +218,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Managed virtual environment | `.venv` beside the script |
 | Whisper language | `nl` |
 | Primary Whisper model | `turbo` |
+| Library AI providers | Local Whisper and OpenAI from the environment. Named profiles can switch the transcription and text providers independently. |
 | Whisper anti-loop decoding | previous-text conditioning off; word timestamps and hallucination silence skipping on |
 | Whisper gap recovery | one extra decode for up to 8 internal gaps of 8–30 seconds; only confident speech inside those gaps is inserted |
 | English translation provider | `openai` |
@@ -686,18 +689,20 @@ The script expects to run on Windows. It uses:
   spaced review, word-edit sentence scores, and progress analytics in the native library
 - `piper-tts==1.7.0` for local Dutch listening speech
 - `Babel>=2.17,<3` for interface date/number formatting and gettext catalog maintenance
+- `keyring` for saving API keys in the operating system's credential store
 
 Python dependencies are installed into `.venv` beside the script. This choice
 was made because the script is intended to be portable as a single project
 folder and should not depend on whichever Python packages happen to be installed
 globally.
 
-The `.pyw` library launcher bootstraps only `yt-dlp[default]`,
-`PySide6-Essentials`, `psutil`, Pydantic, FSRS, NumPy, Polars, RapidFuzz, Piper, and Babel, keeping a first GUI start much smaller than a Whisper/CUDA
-installation. If the user downloads a remote catalog entry, the library invokes
-`yt_whisper_subs.py --no-play`; that existing pipeline then installs or validates
-Whisper and Torch exactly as a direct CLI run would. The launcher checks Piper's
-pinned version even when invoked directly with the managed `python.exe` or `pythonw.exe`,
+The `.pyw` library launcher bootstraps `yt-dlp[default]`, `PySide6-Essentials`,
+`psutil`, Pydantic, FSRS, NumPy, Polars, RapidFuzz, Piper, Babel, and keyring.
+If the user downloads a remote catalog entry, the library invokes
+`yt_whisper_subs.py --no-play`. For local transcription the pipeline installs or
+validates Whisper and Torch. Hosted transcription uses yt-dlp and ffmpeg and
+skips the CUDA check. The launcher checks Piper's pinned version even when
+invoked directly with the managed `python.exe` or `pythonw.exe`,
 so an already importable speech package cannot bypass its version pin.
 
 The repository also includes a tracked `.python-version` file set to `3.14` so
@@ -892,6 +897,42 @@ The library contains:
 The current application version appears in the title bar and at the far right
 of the status bar, where it stays visible during activity messages. Both use
 `yt_whisper_subs.__version__`.
+
+### AI Providers
+
+Open **Library → Settings… → Configure AI providers…**. Add a profile with
+a name, provider, and API key. Cloudflare also needs your account ID and an
+API token with Workers AI access. You can save several accounts with the same
+provider, then select one profile for each role. Choose **Save** in Library
+Settings to apply the selections to new work.
+
+| Provider | Transcription | Translation, review, chapters, vocabulary, and practice |
+| --- | --- | --- |
+| OpenAI | — | GPT-6 Luna |
+| FreeModel | — | GPT-6 Luna |
+| Groq | Hosted Whisper Large v3 Turbo | Qwen 3.8 27B |
+| Cloudflare Workers AI | Hosted Whisper Large v3 Turbo | Gemma 4 26B A4B |
+
+Select **Local Whisper** to choose a model and CPU or NVIDIA CUDA. Select
+**OpenAI from environment** to use the usual `OPENAI_API_KEY` or `.env` file.
+Whisper's local audio verification is available with local transcription.
+With hosted Whisper, transcript review still checks the text and abstains
+from corrections that require audio confirmation.
+
+Hosted Whisper uploads extracted audio in overlapping clips and saves
+completed clips until the primary SRT is ready. A retry reuses completed
+clips for unchanged audio, model, and language. Provider limits and billing
+follow the selected account's plan. A provider error leaves the work
+retryable and keeps the selected provider.
+
+Profile names, provider choices, and active selections are shared across
+language pairs in the app-wide SQLite settings. API keys are held by the
+system credential store through `keyring`, such as Windows Credential Locker
+or Secret Service on Linux. Catalog backups contain references to the keys.
+After moving to another account or machine, edit the profile and re-enter
+its key in the local credential store. The desktop launcher currently targets
+Windows. Direct CLI invocations continue to use their CLI options and
+environment credentials.
 
 ### Language Pairs
 

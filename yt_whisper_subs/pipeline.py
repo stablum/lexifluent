@@ -9,6 +9,7 @@ import argparse
 from pathlib import Path
 from typing import NamedTuple
 
+from yt_whisper_subs import ai_profiles
 from yt_whisper_subs import chapters
 from yt_whisper_subs import cfg
 from yt_whisper_subs import language_pairs
@@ -24,6 +25,7 @@ from yt_whisper_subs import srt
 from yt_whisper_subs import subtitle_files
 from yt_whisper_subs import transcription_audio
 from yt_whisper_subs import transcription_review
+from yt_whisper_subs import whisper_cloud
 from yt_whisper_subs import whisper_local
 from yt_whisper_subs import youtube
 from yt_whisper_subs import yield_files
@@ -158,6 +160,7 @@ class PipelineRunner:
         self._log_path = log_path
         self._dirs = YieldDirs.from_output_root(out_dir)
         self._python_deps_ready = False
+        self._cloud = ai_profiles.speech_profile(args)
 
     def run(self) -> int:
         """Run the full pipeline with cheap-yield reuse as the first-class path.
@@ -215,7 +218,7 @@ class PipelineRunner:
         )
         if need_english_generation:
             run_yields.chapters.invalidate()
-        need_whisper = need_primary_generation or (
+        need_whisper = (need_primary_generation and self._cloud is None) or (
             need_english_generation and not opts.uses_openai_english_translation(self._args)
         )
 
@@ -230,7 +233,9 @@ class PipelineRunner:
             print()
             print("Subtitle file already exists. Use --force to regenerate.")
 
-        audio_probe = transcription_audio.Probe(run_yields.video, self._paths, self._args, audio=run_yields.audio)
+        audio_probe = None
+        if self._cloud is None:
+            audio_probe = transcription_audio.Probe(run_yields.video, self._paths, self._args, audio=run_yields.audio)
         review = transcription_review.TranscriptionReview(run_yields.primary, self._args, audio_probe)
         if review_requested and not need_primary_generation:
             review.begin()
@@ -270,7 +275,10 @@ class PipelineRunner:
         Example: `self._ensure_python_deps()` before Whisper or yt-dlp.
         """
 
-        proc.ensure_python_deps(self._paths, self._args)
+        if self._cloud:
+            proc.refresh_yt_dlp(self._paths)
+        else:
+            proc.ensure_python_deps(self._paths, self._args)
         self._python_deps_ready = True
 
     def _resolve_video(self) -> tuple[str | None, Path]:
@@ -439,16 +447,17 @@ class PipelineRunner:
         progress.emit(progress.Stage.EXTRACTING, 1.0, "Audio ready")
 
         print()
-        print("Running Whisper...")
+        backend = f"hosted Whisper on {self._cloud.spec.label}" if self._cloud else "local Whisper"
+        print(f"Running {backend}...")
         progress.emit(progress.Stage.TRANSCRIBING, 0.0)
         run_yields.primary.invalidate()
-        whisper_local.run_whisper(
-            run_yields.audio,
-            run_yields.primary.sidecar,
-            self._dirs.subs,
-            self._paths,
-            self._args,
-        )
+        checkpoint = run_yields.primary.archive.with_suffix(".srt.cloud-asr.json")
+        if self._cloud:
+            whisper_cloud.transcribe(run_yields.audio, run_yields.primary.sidecar, checkpoint, self._args)
+        else:
+            whisper_local.run_whisper(
+                run_yields.audio, run_yields.primary.sidecar, self._dirs.subs, self._paths, self._args,
+            )
         run_yields.primary.accept_sidecar_replacement()
         run_yields.primary.finalize(self._args, is_english=False, label="primary")
         if self._args.task == "transcribe" and self._args.transcription_review:
@@ -456,6 +465,7 @@ class PipelineRunner:
         else:
             transcription_review.pending_path(run_yields.primary.archive).unlink(missing_ok=True)
             run_yields.primary.complete()
+        checkpoint.unlink(missing_ok=True)
         progress.emit(progress.Stage.TRANSCRIBING, 1.0, "Speech-to-text complete")
 
     def _generate_english_subs(self, run_yields: RunYields, *, regenerate: bool = False) -> None:

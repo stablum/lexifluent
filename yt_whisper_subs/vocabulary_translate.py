@@ -9,6 +9,7 @@ import argparse
 import hashlib
 import json
 
+from yt_whisper_subs import ai_profiles
 from yt_whisper_subs import cfg
 from yt_whisper_subs import openai_client
 from yt_whisper_subs import vocabulary as words
@@ -26,8 +27,15 @@ class WordTranslator:
         self._args = argparse.Namespace(**vars(args or argparse.Namespace()))
         self._args.openai_timeout = 30.0
         self._args.openai_max_retries = 0
-        self.model = getattr(self._args, "openai_translation_model", cfg.DEFAULT_OPENAI_TRANSLATION_MODEL)
         self.reasoning = getattr(self._args, "openai_reasoning_effort", cfg.DEFAULT_OPENAI_TRANSLATION_REASONING)
+
+    @property
+    def model(self) -> str:
+        """Use the active provider's model in new contextual lookup cache identities."""
+
+        if profile := ai_profiles.text_profile(self._args):
+            return profile.spec.text_model
+        return getattr(self._args, "openai_translation_model", cfg.DEFAULT_OPENAI_TRANSLATION_MODEL)
 
     def cache_identity(self, ctx: words.Context) -> words.LookupIdentity:
         """Cache a linguistic occurrence, never just spelling; e.g. distinguish two senses of `bank`."""

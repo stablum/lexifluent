@@ -52,7 +52,8 @@ def parse_args() -> argparse.Namespace:
         "--language",
         help=f"Whisper language code, or 'auto' to let Whisper detect it. Default: {language_pairs.DEFAULT.learning}.",
     )
-    parser.add_argument("--model", choices=cfg.MODEL_CHOICES, default="turbo")
+    parser.add_argument("--model", choices=cfg.MODEL_CHOICES, default=cfg.DEFAULT_WHISPER_MODEL)
+    parser.add_argument("--library-ai", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument(
         "--reference-language",
         help="Translate the subtitles into this language code (for example fr). Use with a fixed --language.",
@@ -167,7 +168,7 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     parser.add_argument("--task", choices=("transcribe", "translate"), default="transcribe")
-    parser.add_argument("--device", choices=("cuda", "cpu"), default="cuda")
+    parser.add_argument("--device", choices=("cuda", "cpu"), default=cfg.DEFAULT_WHISPER_DEVICE)
     parser.add_argument(
         "--audio-format",
         choices=cfg.AUDIO_FORMAT_CHOICES,

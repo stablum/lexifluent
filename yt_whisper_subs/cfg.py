@@ -21,6 +21,8 @@ MODEL_CHOICES = (
 DEFAULT_OUTPUT_DIR = Path.home() / "Videos" / "yt-whisper-subs"
 OUTPUT_SCRATCH_DIR_NAME = ".tmp"
 DEFAULT_OPENAI_ENV_FILE = PROJECT_DIR / ".env"
+DEFAULT_WHISPER_MODEL = "turbo"
+DEFAULT_WHISPER_DEVICE = "cuda"
 DEFAULT_OPENAI_TRANSLATION_MODEL = "gpt-6-luna"
 DEFAULT_OPENAI_TRANSLATION_REASONING = "medium"
 DEFAULT_TRANSCRIPTION_REVIEW = True
@@ -73,10 +75,10 @@ AUDIO_FORMAT_CHOICES = ("opus", "m4a", "mp3")
 MEDIA_SUFFIXES = (".mkv", ".mp4", ".webm")
 YT_DLP_PYTHON_PACKAGE = "yt-dlp[default]"
 YT_DLP_JS_RUNTIMES = ("deno", "node")
-LIBRARY_REQUIRED_MODULES = ("PySide6", "psutil", "pydantic", "fsrs", "polars", "numpy", "rapidfuzz", "piper", "babel")
+LIBRARY_REQUIRED_MODULES = ("PySide6", "psutil", "pydantic", "fsrs", "polars", "numpy", "rapidfuzz", "piper", "babel", "keyring")
 PIPER_VERSION = "1.7.0"  # Tested speech runtime; its native worker resolves uv-linked dictionary files.
 LIBRARY_PYTHON_PACKAGES = ("PySide6-Essentials", "psutil", "pydantic>=2.12,<3", "fsrs==6.3.1", "polars>=1.30,<2", "numpy>=2,<3",
-                           "rapidfuzz>=3.14,<4", f"piper-tts=={PIPER_VERSION}", "Babel>=2.17,<3")
+                           "rapidfuzz>=3.14,<4", f"piper-tts=={PIPER_VERSION}", "Babel>=2.17,<3", "keyring>=25,<26")
 
 
 def output_scratch_dir(out_dir: Path) -> Path:

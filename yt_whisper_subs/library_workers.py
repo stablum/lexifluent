@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 from PySide6 import QtCore
 
+from yt_whisper_subs import ai_profiles
 from yt_whisper_subs import task_cancel
 
 if TYPE_CHECKING:
@@ -107,7 +108,7 @@ class BackgroundTask(QtCore.QRunnable):
             self.signals.progress.emit(message)
 
         try:
-            with task_cancel.activate(self._control):
+            with task_cancel.activate(self._control), ai_profiles.snapshot():
                 self._control.checkpoint()
                 result = self._fn(report)
                 self._control.checkpoint()

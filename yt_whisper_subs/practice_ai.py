@@ -10,6 +10,7 @@ import json
 
 import pydantic as pd
 
+from yt_whisper_subs import ai_profiles
 from yt_whisper_subs import cfg
 from yt_whisper_subs import language_pairs
 from yt_whisper_subs import openai_client
@@ -28,8 +29,15 @@ class StructuredGenerator:
         self.pair = pair
         self._args.openai_timeout = 90.0
         self._args.openai_max_retries = 0
-        self.model = getattr(self._args, "openai_practice_model", cfg.DEFAULT_PRACTICE_MODEL)
         self.reasoning = getattr(self._args, "openai_practice_reasoning", cfg.DEFAULT_PRACTICE_REASONING)
+
+    @property
+    def model(self) -> str:
+        """Attribute new exercises to the model that will actually generate them."""
+
+        if profile := ai_profiles.text_profile(self._args):
+            return profile.spec.text_model
+        return getattr(self._args, "openai_practice_model", cfg.DEFAULT_PRACTICE_MODEL)
 
     def _request[T: pd.BaseModel](self, model: type[T], prompt: str, document: dict, *, timeout: float | None = None) -> T:
         """Validate a complete strict-schema result; e.g. refusal or truncated JSON never becomes a grade."""

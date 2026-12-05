@@ -6,24 +6,13 @@ Example: `openai_client.responses_api_request(args, payload)`.
 from __future__ import annotations
 
 import argparse
-import http.client
 import json
 import os
-import time
 from pathlib import Path
-from urllib import error as urlerror
-from urllib import request as urlrequest
 
+from yt_whisper_subs import ai_http
+from yt_whisper_subs import ai_profiles
 from yt_whisper_subs import cfg
-
-TRANSIENT_HTTP_STATUS_CODES = {408, 409, 425, 429, 500, 502, 503, 504}
-TRANSIENT_NETWORK_ERRORS = (
-    urlerror.URLError,
-    http.client.HTTPException,
-    ConnectionError,
-    TimeoutError,
-    OSError,
-)
 
 
 def strip_env_quotes(value: str) -> str:
@@ -83,83 +72,96 @@ def api_key(args: argparse.Namespace) -> str:
     return key
 
 
-def retry_after_seconds(exc: urlerror.HTTPError) -> float | None:
-    """Parse HTTP Retry-After seconds for transient OpenAI responses.
-
-    Example: `retry_after_seconds(http_error)`.
-    """
-
-    retry_after = exc.headers.get("Retry-After")
-    if not retry_after:
-        return None
-    try:
-        seconds = float(retry_after)
-    except ValueError:
-        return None
-    if seconds < 0:
-        return None
-    return seconds
-
-
-def retry_delay(attempt: int, retry_after: float | None = None) -> float:
-    """Choose exponential backoff unless the server supplies Retry-After.
-
-    Example: `retry_delay(2)`.
-    """
-
-    if retry_after is not None:
-        return retry_after
-    return cfg.DEFAULT_OPENAI_RETRY_INITIAL_DELAY * (2 ** max(0, attempt - 1))
-
-
 def responses_api_request(args: argparse.Namespace, payload: dict[str, object]) -> dict[str, object]:
-    """Call the Responses API with retry handling for transient failures.
+    """Send one structured inference request through the selected text provider."""
 
-    Example: `responses_api_request(args, payload)`.
-    """
+    profile = ai_profiles.text_profile(args)
+    if profile is None:
+        root = ai_profiles.SPECS[ai_profiles.Provider.OPENAI].base_url
+        return _request(args, f"{root}/responses", "OpenAI", api_key(args), payload)
+    payload = payload | {"model": profile.spec.text_model}
+    root = profile.api_root()
+    if profile.provider in {ai_profiles.Provider.OPENAI, ai_profiles.Provider.FREEMODEL}:
+        return _request(args, f"{root}/responses", profile.spec.label, profile.api_key(), payload)
+    return _chat_request(args, profile, payload)
+
+
+def _request(args: argparse.Namespace, url: str, label: str, key: str, payload: dict) -> dict:
+    """Send JSON with the timeout and retry budget owned by the caller."""
 
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-    max_retries = max(0, int(getattr(args, "openai_max_retries", cfg.DEFAULT_OPENAI_MAX_RETRIES)))
-    total_attempts = max_retries + 1
+    return ai_http.Request(url, label, key, body).send(
+        timeout=getattr(args, "openai_timeout", cfg.DEFAULT_OPENAI_TIMEOUT),
+        retries=max(0, int(getattr(args, "openai_max_retries", cfg.DEFAULT_OPENAI_MAX_RETRIES))),
+    )
 
-    for attempt in range(1, total_attempts + 1):
-        request = urlrequest.Request(
-            "https://api.openai.com/v1/responses",
-            data=body,
-            headers={
-                "Authorization": f"Bearer {api_key(args)}",
-                "Content-Type": "application/json",
-            },
-            method="POST",
-        )
 
-        try:
-            with urlrequest.urlopen(
-                request,
-                timeout=getattr(args, "openai_timeout", cfg.DEFAULT_OPENAI_TIMEOUT),
-            ) as response:
-                return json.loads(response.read().decode("utf-8"))
-        except urlerror.HTTPError as exc:
-            details = exc.read().decode("utf-8", errors="replace").strip()
-            details = details[:2000] if details else exc.reason
-            if exc.code not in TRANSIENT_HTTP_STATUS_CODES or attempt >= total_attempts:
-                raise RuntimeError(f"OpenAI request failed with HTTP {exc.code}: {details}") from exc
-            delay = retry_delay(attempt, retry_after_seconds(exc))
-            print(
-                f"OpenAI request failed with HTTP {exc.code}; retrying "
-                f"{attempt}/{max_retries} in {delay:g}s..."
-            )
-            time.sleep(delay)
-        except TRANSIENT_NETWORK_ERRORS as exc:
-            if attempt >= total_attempts:
-                reason = getattr(exc, "reason", exc)
-                raise RuntimeError(f"OpenAI request failed: {reason}") from exc
-            delay = retry_delay(attempt)
-            reason = getattr(exc, "reason", exc)
-            print(f"OpenAI request failed: {reason}; retrying {attempt}/{max_retries} in {delay:g}s...")
-            time.sleep(delay)
+def _chat_request(args: argparse.Namespace, profile: ai_profiles.Profile, payload: dict) -> dict:
+    """Translate the app's prompt and schema to Groq or Workers AI Chat Completions."""
 
-    raise RuntimeError("OpenAI request failed after retries.")
+    messages = []
+    if instructions := payload.get("instructions"):
+        messages.append({"role": "system", "content": instructions})
+    messages.append({"role": "user", "content": payload["input"]})
+    body = {"model": payload["model"], "messages": messages}
+    fmt = payload.get("text", {}).get("format")
+    root = profile.api_root()
+    if profile.provider == ai_profiles.Provider.CLOUDFLARE:
+        root += "/v1"
+        if fmt:
+            body["response_format"] = {"type": fmt["type"], "json_schema": fmt["schema"]}
+    else:
+        if fmt:
+            schema = {k: v for k, v in fmt.items() if k != "type"}
+            if schema.get("strict") and not _strict_objects(schema["schema"]):
+                # Groq requires closed objects with every property required in strict mode.
+                # Keep the original schema for best-effort decoding and validate it in the caller.
+                schema["strict"] = False
+            body["response_format"] = {
+                "type": fmt["type"], "json_schema": schema,
+            }
+        if effort := payload.get("reasoning", {}).get("effort"):
+            body["reasoning_effort"] = effort
+    data = _request(args, f"{root}/chat/completions", profile.spec.label, profile.api_key(), body)
+    return _chat_result(data, profile.spec.label)
+
+
+def _strict_objects(schema: dict) -> bool:
+    """Check Groq's closed-object rules through nested models and references."""
+
+    pending = [schema]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, dict):
+            if node.get("type") == "object" and (
+                node.get("additionalProperties") is not False
+                or set(node.get("required", ())) != set(node.get("properties", ()))
+            ):
+                return False
+            pending.extend(node.values())
+        elif isinstance(node, list):
+            pending.extend(node)
+    return True
+
+
+def _chat_result(data: dict, label: str) -> dict:
+    """Normalize Chat Completions output and usage for existing response validators."""
+
+    try:
+        choice = data["choices"][0]
+        text = choice["message"]["content"]
+    except (KeyError, TypeError, IndexError):
+        raise RuntimeError(f"{label} did not return a completion.") from None
+    if choice.get("finish_reason") in {"length", "content_filter"} or not isinstance(text, str) or not text.strip():
+        raise RuntimeError(f"{label} did not return complete text ({choice.get('finish_reason')}).")
+    usage = data.get("usage") or {}
+    return {"output_text": text, "usage": {
+        "input_tokens": usage.get("prompt_tokens"),
+        "output_tokens": usage.get("completion_tokens"),
+        "total_tokens": usage.get("total_tokens"),
+        "output_tokens_details": usage.get("completion_tokens_details"),
+    }}
+
 
 
 def response_output_text(data: dict[str, object]) -> str:

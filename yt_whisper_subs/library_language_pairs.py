@@ -10,6 +10,7 @@ from PySide6 import QtCore
 from PySide6 import QtWidgets
 from babel import Locale
 
+from yt_whisper_subs import ai_profiles
 from yt_whisper_subs import i18n
 from yt_whisper_subs import language_pairs
 from yt_whisper_subs import library_backup
@@ -33,6 +34,7 @@ class Sessions(QtCore.QObject):
         self._pipeline_lane = threading.Lock()
         self._app_settings = library_db.LibraryDb(registry.base / "library" / "catalog.sqlite3")
         self._app_settings.initialize()
+        ai_profiles.use_library_settings(ai_profiles.load(self._app_settings))
 
     @property
     def settings(self):

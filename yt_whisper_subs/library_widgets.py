@@ -12,10 +12,12 @@ from PySide6 import QtCore
 from PySide6 import QtGui
 from PySide6 import QtWidgets
 
+from yt_whisper_subs import ai_profiles
 from yt_whisper_subs import i18n
 from yt_whisper_subs import chapters
 from yt_whisper_subs import cfg
 from yt_whisper_subs import download_prefs
+from yt_whisper_subs import library_ai_settings
 from yt_whisper_subs import library_model
 from yt_whisper_subs import library_notifications
 from yt_whisper_subs import library_practice_reminders
@@ -45,6 +47,7 @@ class SettingsValues(NamedTuple):
     playback: playback.PlaybackPrefs = playback.PlaybackPrefs.defaults()
     practice_reminders: library_practice_reminders.ReminderPrefs = library_practice_reminders.ReminderPrefs()
     ui_language: str = "en"
+    ai: ai_profiles.Settings = ai_profiles.Settings()
 
 
 class SmartFilterBar(QtWidgets.QFrame):
@@ -458,6 +461,8 @@ class SettingsDialog(QtWidgets.QDialog):
     def __init__(self, values: SettingsValues, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
         self._playback = values.playback
+        self._ai = values.ai
+        self._ai_keys: dict[str, str] = {}
         self.setWindowTitle(i18n.tr('Library settings'))
         self.setMinimumWidth(460)
         layout = QtWidgets.QVBoxLayout(self)
@@ -472,6 +477,9 @@ class SettingsDialog(QtWidgets.QDialog):
         self._language.setCurrentIndex(self._language.findData(i18n.normalize(values.ui_language)))
         self._language.setToolTip(i18n.tr("Restart the library to apply the interface language. Exercise languages follow the selected pair."))
         form.addRow(i18n.tr("Interface language"), self._language)
+        providers = QtWidgets.QPushButton(i18n.tr("Configure AI providers…"))
+        providers.clicked.connect(self._edit_ai)
+        form.addRow(providers)
         self._hours = QtWidgets.QDoubleSpinBox()
         self._hours.setRange(0.25, 168)
         self._hours.setDecimals(2)
@@ -583,6 +591,20 @@ class SettingsDialog(QtWidgets.QDialog):
         layout.addWidget(buttons)
         self.resize(640, min(740, self.screen().availableGeometry().height() - 80))
 
+    def _edit_ai(self) -> None:
+        """Keep profile edits in this Settings dialog until the final Save."""
+
+        dialog = library_ai_settings.ProfilesDialog(self._ai, self._ai_keys, self)
+        if dialog.exec() == QtWidgets.QDialog.DialogCode.Accepted:
+            self._ai, self._ai_keys = dialog.values()
+
+    def save_ai(self, db) -> None:
+        """Save changed provider profiles and then release the pending key inputs."""
+
+        if self._ai != ai_profiles.load(db):
+            ai_profiles.save(db, self._ai, self._ai_keys)
+        self._ai_keys.clear()
+
     def values(self) -> SettingsValues:
         """Return all edited settings as one compositional value.
 
@@ -606,4 +628,5 @@ class SettingsDialog(QtWidgets.QDialog):
             playback=self._playback._replace(seek_seconds=self._seek.value()),
             practice_reminders=self._practice_reminders.values(),
             ui_language=self._language.currentData(),
+            ai=self._ai,
         )

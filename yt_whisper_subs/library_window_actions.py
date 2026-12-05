@@ -5,10 +5,13 @@ Example: `LibraryWindow` mixes these slots into its native Qt shell.
 
 from __future__ import annotations
 
+import sqlite3
+
 from PySide6 import QtCore
 from PySide6 import QtGui
 from PySide6 import QtWidgets
 
+from yt_whisper_subs import ai_profiles
 from yt_whisper_subs import i18n
 from yt_whisper_subs import cfg
 from yt_whisper_subs import library_artifacts
@@ -107,6 +110,7 @@ class WindowActionsMixin:
             playback=self._service.playback_prefs(),
             practice_reminders=library_practice_reminders.ReminderPrefs.load(self._service.db),
             ui_language=self._app_db.setting("ui_language", "en"),
+            ai=ai_profiles.load(self._app_db),
         )
         dialog = library_widgets.SettingsDialog(current, self)
         if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
@@ -124,6 +128,12 @@ class WindowActionsMixin:
                 str(exc),
             )
             return
+        try:
+            dialog.save_ai(self._app_db)
+        except (OSError, RuntimeError, sqlite3.Error) as exc:
+            QtWidgets.QMessageBox.warning(self, i18n.tr("Could not save AI profiles"), str(exc))
+            return
+        ai_profiles.use_library_settings(values.ai)
         self._service.db.set_setting("check_hours", values.check_hours)
         self._app_db.set_setting("ui_language", values.ui_language)
         self._service.db.set_setting("cookies_from_browser", values.cookies_from_browser)
@@ -152,6 +162,8 @@ class WindowActionsMixin:
             self._ui.trace.append_message(i18n.tr('Retention · Removed {pruned:,} dated remote-only video(s)', pruned=pruned))
             self.refresh()
         self._schedule_next()
+        if values.ai.text != current.ai.text:
+            self.practice_changed.emit()
         if values.ui_language != current.ui_language:
             QtWidgets.QMessageBox.information(
                 self, i18n.tr("Interface language saved"),

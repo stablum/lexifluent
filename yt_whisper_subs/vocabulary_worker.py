@@ -17,6 +17,7 @@ import psutil
 
 from yt_whisper_subs import library_db
 from yt_whisper_subs import vocabulary as words
+from yt_whisper_subs import ai_profiles
 from yt_whisper_subs import vocabulary_translate
 from yt_whisper_subs import vocabulary_accretion_worker
 
@@ -109,7 +110,9 @@ class VocabularyService:
         try:
             self._db.accretion_seed()
             while not self._stop.is_set():
-                if not self._auditor.step():
+                with ai_profiles.snapshot():
+                    worked = self._auditor.step()
+                if not worked:
                     self._stop.wait(2)
         except Exception as exc:
             print(f"Vocabulary enrichment: {exc}")
@@ -147,7 +150,8 @@ class VocabularyService:
             try:
                 row = self._db.claim_word_lookup(self._owner)
                 if row:
-                    self._resolve(row)
+                    with ai_profiles.snapshot():
+                        self._resolve(row)
                 self._publish_finished()
             except Exception as exc:
                 print(f"Vocabulary background lookup: {exc}")

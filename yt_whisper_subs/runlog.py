@@ -140,7 +140,7 @@ def redacted_args(args: argparse.Namespace) -> dict[str, object]:
     """
 
     values = vars(args).copy()
-    return {key: values[key] for key in sorted(values)}
+    return {key: values[key] for key in sorted(values) if not key.startswith("_")}
 
 
 def print_run_header(args: argparse.Namespace, out_dir: Path, log_path: Path) -> None:
