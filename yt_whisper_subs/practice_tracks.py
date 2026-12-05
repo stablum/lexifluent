@@ -6,6 +6,7 @@ Example: English-to-Dutch sentences and Dutch-to-English sentences keep separate
 import enum
 
 from yt_whisper_subs import i18n
+from yt_whisper_subs import language_pairs
 from yt_whisper_subs import practice
 from yt_whisper_subs import sentence_practice
 from yt_whisper_subs import comprehension
@@ -102,6 +103,17 @@ class Track(str, enum.Enum):
             return i18n.tr('Reading') if self == self.READ_COMPREHENSION else i18n.tr('Listening')
         return self.direction.label
 
+    def label_for(self, pair: language_pairs.LanguagePair, *, compact: bool = False) -> str:
+        """Display the actual direction for a pair, including in practice history."""
+
+        if pair != language_pairs.DEFAULT and self.direction in {practice.Direction.NL_EN, practice.Direction.EN_NL}:
+            direction = practice.Direction(self.direction).label_for(pair)
+            if compact:
+                return direction
+            title = i18n.tr("Word quiz") if self.kind == "practice" else i18n.tr("Sentences")
+            return f"{title}\n{direction}"
+        return self.button_label if compact else self.label
+
     @property
     def settings_key(self) -> str:
         """Persist each destination's own round options; e.g. changing writing length does not change reading length."""
@@ -122,3 +134,12 @@ class Track(str, enum.Enum):
 
 # Domain kinds are shared by relational stock and generation ownership.
 QUESTION_KINDS = ('practice', 'verb', 'sentence', 'word_order')
+
+
+def for_pair(pair: language_pairs.LanguagePair) -> tuple[Track, ...]:
+    """Share practice availability across navigation, the guided sequence and standby work."""
+
+    if pair == language_pairs.DEFAULT:
+        return tuple(Track)
+    specialized = {Track.SOUND, Track.VERBS, Track.VERB_FORMS, Track.LISTENING, Track.LISTEN_COMPREHENSION}
+    return tuple(track for track in Track if track not in specialized)

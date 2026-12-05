@@ -29,7 +29,7 @@ class PracticeService:
         """Allow a deterministic provider in tests; e.g. exercise the entire round without network."""
 
         self._db = db
-        self._provider = generator or practice_generate.QuestionGenerator()
+        self._provider = generator or practice_generate.QuestionGenerator(pair=db.pair)
         self.audio = audio or pronunciation.Audio(db)
 
     @practice_ready.serialized("practice", practice_generate.PROMPT_VERSION, materialize="prepare_media")
@@ -43,7 +43,7 @@ class PracticeService:
         if background:
             candidates = self._db.practice_spare_candidates("practice", opts, candidates)
         if not candidates:
-            raise practice_round.NothingToPractice("no_words", i18n.tr('Capture Dutch words in mpv and let their translations finish first.'))
+            raise practice_round.NothingToPractice("no_words", i18n.tr('Capture words from the subtitles in mpv and let their translations finish first.'))
         generation = {"model": self._provider.model, "reasoning": self._provider.reasoning,
                       "prompt_version": practice_generate.PROMPT_VERSION, "direction": opts.direction.value}
         reserved = self._db.practice_reserved("practice", opts) if background else set()

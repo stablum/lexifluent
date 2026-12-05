@@ -105,19 +105,19 @@ class SentenceProgress(QtWidgets.QWidget):
         self._charts(data["daily"])
         self._answer_table(data["answers"])
         self._word_table(data["terms"])
-        self._tabs.fill("Forms", [[i18n.tr(sentences.FORMS[row["feature"]]), sentences.Direction(row["direction"]).label,
+        self._tabs.fill("Forms", [[i18n.tr(sentences.FORMS[row["feature"]]), sentences.Direction(row["direction"]).label_for(self._db.pair),
                                     row["attempts"], row["correct"], row["failures"],
                                     round(row["correct"] / row["attempts"] * 100, 1) if row["attempts"] else None]
                                    for row in data["forms"]])
-        self._tabs.fill("Life contexts", [[i18n.tr(sentences.SCENES[row["scene"]]), sentences.Direction(row["direction"]).label,
+        self._tabs.fill("Life contexts", [[i18n.tr(sentences.SCENES[row["scene"]]), sentences.Direction(row["direction"]).label_for(self._db.pair),
                                            row["attempts"], row["correct"], round(row["correct"] / row["attempts"] * 100, 1),
                                            round(row["partial_score"] * 100, 1)]
                                           for row in data["scenes"]])
         self._tabs.fill("Mistakes", [[(i18n.date_text(datetime.fromtimestamp(row['answered_at']), '%d %b %Y %H:%M'), row["answered_at"]),
-                                      sentences.Direction(row["direction"]).label, i18n.tr(sentences.SCENES[row["scene"]]), labels.term(row["kind"]),
+                                      sentences.Direction(row["direction"]).label_for(self._db.pair), i18n.tr(sentences.SCENES[row["scene"]]), labels.term(row["kind"]),
                                       row["answer_text"], row["corrected"], row["explanation"]] for row in data["errors"]])
         self._tabs.fill("Rounds", [[(i18n.date_text(datetime.fromtimestamp(row['created_at']), '%d %b %Y %H:%M'), row["created_at"]),
-                                    sentences.Direction(row["direction"]).label, labels.term(row["status"]), row["planned"], row["submitted"],
+                                    sentences.Direction(row["direction"]).label_for(self._db.pair), labels.term(row["status"]), row["planned"], row["submitted"],
                                     row["correct"], row["wrong"],
                                     round(row["partial_score"] * 100, 1) if row["partial_score"] is not None else None]
                                    for row in data["rounds"]])
@@ -135,14 +135,14 @@ class SentenceProgress(QtWidgets.QWidget):
                 correct=row['correct'],
                 attempts=row['attempts'],
             )) for row in rows]
-            accuracy_series.append({"label": direction.label, "color": color, "points": points})
+            accuracy_series.append({"label": direction.label_for(self._db.pair), "color": color, "points": points})
             points = [(row["day"], row["partial_score"] * 100,
                        i18n.nt('{count} checked sentence', '{count} checked sentences', row['attempts']))
                       for row in rows]
-            partial_series.append({"label": direction.label, "color": color, "points": points})
+            partial_series.append({"label": direction.label_for(self._db.pair), "color": color, "points": points})
             points = [(row["day"], row["attempts"], labels.graded_accuracy(row["correct"], row["attempts"]))
                       for row in rows]
-            activity_series.append({"label": direction.label, "color": color, "points": points})
+            activity_series.append({"label": direction.label_for(self._db.pair), "color": color, "points": points})
         self._accuracy.set_series(accuracy_series)
         self._partial.set_series(partial_series)
         self._activity.set_series(activity_series)
@@ -152,7 +152,7 @@ class SentenceProgress(QtWidgets.QWidget):
 
         rows = sorted(rows, key=lambda row: row["answered_at"], reverse=True)
         self._tabs.fill("Sentences", [[(i18n.date_text(datetime.fromtimestamp(row['answered_at']), '%d %b %Y %H:%M'), row["answered_at"]),
-                                       sentences.Direction(row["direction"]).label, i18n.tr(sentences.SCENES[row["scene"]]),
+                                       sentences.Direction(row["direction"]).label_for(self._db.pair), i18n.tr(sentences.SCENES[row["scene"]]),
                                        round(row["partial_score"] * 100, 1), i18n.tr('Yes') if row["outcome"] == "correct" else i18n.tr('No'),
                                        row["answer_text"], row["corrected"]] for row in rows])
 
@@ -163,6 +163,6 @@ class SentenceProgress(QtWidgets.QWidget):
         for row in rows:
             due = (i18n.date_text(datetime.fromtimestamp(row['due_at']), '%d %b %Y %H:%M'), row["due_at"]) if row["due_at"] else None
             accuracy = round(row["correct"] / row["attempts"] * 100, 1) if row["attempts"] else None
-            cells.append([row["word"], row["meaning"], sentences.Direction(row["direction"]).label, row["shown"], row["attempts"],
+            cells.append([row["word"], row["meaning"], sentences.Direction(row["direction"]).label_for(self._db.pair), row["shown"], row["attempts"],
                           row["correct"], row["meaning_correct"], row["target_used"], row["form_attempts"], row["form_failures"], accuracy, due])
         self._tabs.fill("Words", cells)

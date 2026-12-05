@@ -10,13 +10,10 @@ import sys
 
 from PySide6 import QtWidgets
 
-from yt_whisper_subs import library_gui
 from yt_whisper_subs import i18n
+from yt_whisper_subs import language_pairs
+from yt_whisper_subs import library_language_pairs
 from yt_whisper_subs import library_locale
-from yt_whisper_subs import library_backup
-from yt_whisper_subs import library_service
-from yt_whisper_subs import library_practice_ready
-from yt_whisper_subs import library_checks
 from yt_whisper_subs import pipeline
 from yt_whisper_subs import output_lock
 from yt_whisper_subs import proc
@@ -47,24 +44,18 @@ def main(argv: list[str] | None = None) -> int:
     proc.configure_stdio()
     args = parse_args(argv)
     out_dir = pipeline.resolve_output_dir(args.out_dir)
+    if language_pairs.LanguagePair.at_root(out_dir) != language_pairs.DEFAULT:
+        out_dir = out_dir.parent.parent
     qt_app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv[:1])
     qt_app.setApplicationName("yt-whisper-subs YouTube Library")
     qt_app.setOrganizationName("yt-whisper-subs")
     qt_app.setQuitOnLastWindowClosed(False)
     try:
         with output_lock.OutputLock(out_dir, "library"):
-            service = library_service.LibraryService(out_dir, proc.venv_paths())
-            library_locale.install(qt_app, service.db.setting("ui_language", "en"))
-            window = library_gui.LibraryWindow(service)
-            backup = library_backup.StartupBackup(service.db.path, qt_app)
-            backup.message.connect(window._ui.trace.append_message)
-            qt_app.aboutToQuit.connect(backup.stop)
-            for checks in library_checks.Checks.for_catalog(service.db):
-                checks.resume()
-            preparation = library_practice_ready.PracticeReady(service.db, qt_app)
-            window.practice_changed.connect(preparation.check)
-            window.voice_changed.connect(preparation.voice_changed)
-            qt_app.aboutToQuit.connect(preparation.stop)
+            registry = language_pairs.Registry(out_dir)
+            sessions = library_language_pairs.Sessions(registry, proc.venv_paths(), qt_app)
+            library_locale.install(qt_app, sessions.settings.setting("ui_language", "en"))
+            window = sessions.window(registry.active)
             start_in_tray = args.start_hidden and QtWidgets.QSystemTrayIcon.isSystemTrayAvailable()
             if not start_in_tray:
                 window.show()

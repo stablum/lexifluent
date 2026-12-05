@@ -139,10 +139,11 @@ class TrayNotifications(QtCore.QObject):
         self._timer.setSingleShot(True)
         self._timer.timeout.connect(self._show_pending)
         self._stopped = False
+        self._active = True
         self._practicing = practicing
         self._practice = library_practice_reminders.PracticeReminders(db)
         self._reminder: library_practice_reminders.Reminder | None = None
-        self._balloon = library_balloon.TrayBalloon(tray.parent())
+        self._balloon = library_balloon.TrayBalloon(tray.parent(), pair=db.pair)
         self._balloon.dismissed.connect(self._dismiss)
         self._balloon.hidden.connect(self._clear_displayed)
         self._balloon.videos_expired.connect(self._expire_videos)
@@ -195,7 +196,7 @@ class TrayNotifications(QtCore.QObject):
     def check_practice(self) -> None:
         """Refresh practice when due or answered; e.g. append it to a visible video list."""
 
-        if not self._stopped and self._sync_practice():
+        if self._active and not self._stopped and self._sync_practice():
             self._render()
 
     @QtCore.Slot()
@@ -217,6 +218,19 @@ class TrayNotifications(QtCore.QObject):
         self._reminder = None
         self._balloon.hide()
 
+    def set_active(self, active: bool) -> None:
+        """Keep pending discoveries with their pair while its tray is hidden."""
+
+        self._active = active
+        if active:
+            self._practice_timer.start()
+            if self._pending and not self._timer.isActive():
+                self._show_pending()
+        else:
+            self._practice_timer.stop()
+            self._reminder = None
+            self._balloon.hide()
+
     def _retain_pinned(self) -> None:
         """Recheck membership before delivery; e.g. exclude channels unpinned during the delay."""
 
@@ -230,7 +244,7 @@ class TrayNotifications(QtCore.QObject):
     def _show_pending(self) -> None:
         """Deliver the finished video batch together with any reminder that is due."""
 
-        if self._stopped:
+        if self._stopped or not self._active:
             return
         self._timer.stop()
         self._retain_pinned()
@@ -256,7 +270,7 @@ class TrayNotifications(QtCore.QObject):
         """Show ready content only; e.g. snoozing cannot release a batch still collecting."""
 
         videos = () if self._timer.isActive() else self._pending.values()
-        if videos or self._reminder is not None:
+        if self._active and (videos or self._reminder is not None):
             self._balloon.present(videos, self._reminder, self._tray.geometry(), self._prefs.duration_seconds)
         else:
             self._balloon.hide()
@@ -279,7 +293,7 @@ class TrayNotifications(QtCore.QObject):
         """Consume displayed content on hide; e.g. keep a video batch still in its grouping window."""
 
         self._reminder = None
-        if not self._timer.isActive():
+        if self._active and not self._timer.isActive():
             self._pending.clear()
 
     def _open_video(self, video_id: str) -> None:

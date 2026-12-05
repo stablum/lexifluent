@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from yt_whisper_subs import cfg
+from yt_whisper_subs import language_pairs
 from yt_whisper_subs import library_types as types
 from yt_whisper_subs import library_job_db
 from yt_whisper_subs import library_media_db
@@ -92,6 +93,7 @@ class LibraryDb(
 
     def __init__(self, path: Path) -> None:
         self.path = path
+        self.pair = language_pairs.LanguagePair.at_root(path.parent.parent)
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
@@ -102,6 +104,7 @@ class LibraryDb(
 
         conn = sqlite3.connect(self.path, timeout=30)
         conn.row_factory = sqlite3.Row
+        conn.create_function("learning_language", 0, lambda: self.pair.learning, deterministic=True)
         conn.execute("PRAGMA foreign_keys = ON")
         try:
             yield conn

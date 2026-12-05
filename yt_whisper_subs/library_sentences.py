@@ -9,6 +9,7 @@ from PySide6 import QtCore
 from PySide6 import QtWidgets
 
 from yt_whisper_subs import i18n
+from yt_whisper_subs import language_pairs
 from yt_whisper_subs import library_written
 from yt_whisper_subs import library_written_controls as written
 from yt_whisper_subs import library_sentence_review
@@ -104,10 +105,11 @@ class SentenceOptions(QtWidgets.QWidget):
 class SentenceCard(written.WritingCard):
     """Keep translated answers hidden until grading; e.g. practised forms appear alongside the correction afterward."""
 
-    def __init__(self) -> None:
+    def __init__(self, pair: language_pairs.LanguagePair = language_pairs.DEFAULT) -> None:
         """Use an evidence-aware answer editor; e.g. graded words reveal their local correction on hover."""
 
         super().__init__(editor=library_sentence_review.ReviewEdit(), source=library_sentence_review.SourceLabel())
+        self._pair = pair
         self._source.setAttribute(QtCore.Qt.WidgetAttribute.WA_TransparentForMouseEvents, False)
         self._source.continued.connect(self.request_continue)
 
@@ -115,12 +117,14 @@ class SentenceCard(written.WritingCard):
         """Hide both the model answer and saved-word clues; e.g. Dutch-to-English practice cannot reveal English help first."""
 
         direction = practice.Direction(row["direction"])
-        target = i18n.tr('Dutch') if direction == practice.Direction.EN_NL else i18n.tr('English')
-        source_key = "english" if direction == practice.Direction.EN_NL else "dutch"
+        reverse = direction == practice.Direction.EN_NL
+        code = self._pair.learning if reverse else self._pair.reference
+        target = language_pairs.language_name(code, i18n.language())
+        source_key = "english" if reverse else "dutch"
         self.editor.setPlaceholderText(i18n.tr('Type the complete {target} translation…', target=target))
         self.editor.setAccessibleName(i18n.tr('Your complete {target} translation', target=target))
         self.show_question(written.Question(source=row["content"][source_key],
-                                            hint=f"{direction.label}  ·  {i18n.tr(sentences.SCENES[row['scene']])}",
+                                            hint=f"{direction.label_for(self._pair)}  ·  {i18n.tr(sentences.SCENES[row['scene']])}",
                                             instruction=i18n.tr('Translate the whole sentence into {target}.', target=target), draft=row["answer_text"]))
 
     def dutch_speech(self, row: dict) -> str:
@@ -169,10 +173,11 @@ class SentencePanel(library_queued_writing.QueuedWriting):
 
             card = library_listening.ListeningCard(db, audio_cache=lambda: self._engine.audio)
         else:
-            card = SentenceCard()
+            card = SentenceCard(db.pair)
         view = written.WritingView(SentenceOptions(saved, direction), card)
         mode = library_written.Mode(key="sentence", settings_key=track.settings_key,
-                                    label=i18n.tr('Listening') if direction == sentences.Direction.LISTEN else i18n.tr('Sentence translations'), tab_name=track.label.replace("\n", " · "),
+                                    label=i18n.tr('Listening') if direction == sentences.Direction.LISTEN else i18n.tr('Sentence translations'),
+                                    tab_name=track.label_for(db.pair).replace("\n", " · "),
                                     intro=i18n.tr('Use your saved vocabulary to understand and write natural sentences in everyday situations.'),
                                     view=view, ops=library_written.SessionOps.for_db(db, "sentence", direction.value))
         super().__init__(db, mode, track=track, engine=engine or sentence_service.SentenceService(db))

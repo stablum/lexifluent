@@ -92,7 +92,7 @@ class SequenceBar(QtWidgets.QWidget):
         """Resume a saved mode, including a round completed immediately before closing."""
 
         if not self._cursor or not self._cursor.track:
-            self._cursor = Cursor()
+            self._cursor = Cursor(order=practice_tracks.for_pair(self._db.pair))
         self._following = True
         if self._cursor.round_reviewed(self._db):
             self._step()
@@ -158,7 +158,7 @@ class SequenceBar(QtWidgets.QWidget):
             recovered = not self._following and self._cursor.round_reviewed(self._db)
             resume = self._cursor.track_at_offset(int(recovered))
             number = self._cursor.completed + self._cursor.skipped + 1 + int(recovered and resume is not None)
-            mode = (resume or track).label.replace('\n', ' · ')
+            mode = (resume or track).label_for(self._db.pair).replace('\n', ' · ')
             self._status.setText(i18n.tr('Full practice {number}/{total} · {mode}', number=number, total=len(self._cursor.order), mode=mode))
         elif self._cursor:
             self._status.setText(i18n.tr('Full practice finished · {completed} completed · {skipped} skipped',

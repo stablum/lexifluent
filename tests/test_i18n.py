@@ -167,6 +167,7 @@ class WidgetTests(unittest.TestCase):
         dialog.return_value.values.return_value = library_widgets.SettingsValues(4, "", True, False, 50, "", ui_language="it")
         window = mock.Mock()
         window._service.db = self.db
+        window._app_db, window._app_root = self.db, self.db.path.parent
         window._service.apply_retention.return_value = 0
         library_gui.LibraryWindow._edit_settings(window)
         reopened = library_db.LibraryDb(self.db.path)

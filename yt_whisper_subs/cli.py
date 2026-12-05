@@ -9,6 +9,7 @@ import argparse
 import math
 
 from yt_whisper_subs import cfg
+from yt_whisper_subs import language_pairs
 from yt_whisper_subs import download_prefs
 from yt_whisper_subs import opts
 
@@ -52,6 +53,10 @@ def parse_args() -> argparse.Namespace:
         help="Whisper language code, or 'auto' to let Whisper detect it. Default: nl.",
     )
     parser.add_argument("--model", choices=cfg.MODEL_CHOICES, default="turbo")
+    parser.add_argument(
+        "--reference-language",
+        help="Translate the subtitles into this language code (for example fr). Use with a fixed --language.",
+    )
     parser.add_argument(
         "--transcription-review", action=argparse.BooleanOptionalAction, default=cfg.DEFAULT_TRANSCRIPTION_REVIEW,
         help="Conservatively fix isolated sound-alike words, punctuation and capitalization with OpenAI. Default: on.",
@@ -412,6 +417,16 @@ def parse_args() -> argparse.Namespace:
     )
 
     args = parser.parse_args()
+    if args.reference_language:
+        try:
+            pair = language_pairs.LanguagePair.parse(f"{args.language}-{args.reference_language}")
+        except ValueError as exc:
+            parser.error(str(exc))
+        args.language, args.reference_language = pair
+        if args.task != "transcribe":
+            parser.error("--reference-language requires --task transcribe")
+        if args.english_translation_provider == "whisper" and pair.reference != "en":
+            parser.error("Whisper audio translation only supports English output")
     explicit_sources = [value for value in (args.source, args.url, args.video_file) if value]
     if len(explicit_sources) != 1:
         parser.error("provide exactly one source: positional SOURCE, --url, or --video-file")

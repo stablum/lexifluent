@@ -90,7 +90,7 @@ JOIN vocab_words w ON w.id=l.word_id
 # One eligibility query is shared by word recognition and whole-sentence production.
 READY_LOOKUPS = f"""
 FROM vocab_lookups l JOIN vocab_words w ON w.id=l.word_id JOIN ({OCCURRENCES}) e ON e.lookup_id=l.id
-WHERE w.language='nl' AND l.state='ready' AND l.ambiguous=0 AND TRIM(l.meaning)<>''
+WHERE w.language=learning_language() AND l.state='ready' AND l.ambiguous=0 AND TRIM(l.meaning)<>''
 """
 READY_WORDS = f"""
 WITH ready AS (

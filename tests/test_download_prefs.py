@@ -186,6 +186,7 @@ class NativePrefsTests(unittest.TestCase):
             service = library_service.LibraryService(root, paths)
             window = mock.Mock()
             window._service = service
+            window._app_db, window._app_root = service.db, service.out_dir
             library_gui.LibraryWindow._edit_settings(window)
             self.assertEqual(service.video_prefs(), values.download)
             restarted = library_service.LibraryService(root, paths)

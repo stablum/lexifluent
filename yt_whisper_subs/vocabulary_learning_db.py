@@ -86,27 +86,27 @@ class LearningDbMixin:
                                  (enrichment_id, ordinal, fix.typed, " … ".join(fix.dutch), " … ".join(fix.english), fix.note)).lastrowid
             for role in ("intended", "confused"):
                 lexeme = getattr(fix, role)
-                if lexeme is None or not self._word_allowed(conn, "nl", lexeme.lemma):
+                if lexeme is None or not self._word_allowed(conn, self.pair.learning, lexeme.lemma):
                     continue
                 lookup_id = self._learning_lookup(conn, fix, role, capture)
                 conn.execute("INSERT INTO vocab_error_words VALUES(?,?,?)", (error, role, lookup_id))
                 self._word_observe(conn, kind, row, lookup_id, False)
                 self._accretion_compound(conn, lookup_id)
 
-    @staticmethod
-    def _learning_lookup(conn, fix, role: str, capture) -> int:
+    def _learning_lookup(self, conn, fix, role: str, capture) -> int:
         """Reuse an existing dictionary identity while retaining the new context; e.g. a captured veilige and corrected veilig share one word."""
 
         row, document, provenance = capture.row, capture.context, capture.provenance
         lexeme = getattr(fix, role)
         norm = vocabulary.normalized(lexeme.lemma)
         existing = conn.execute("SELECT w.id FROM vocab_words w LEFT JOIN vocab_lookups l ON l.word_id=w.id "
-                                "WHERE w.language='nl' AND (w.normalized=? OR l.lemma_norm=?) "
-                                "ORDER BY w.normalized=? DESC,w.id LIMIT 1", (norm, norm, norm)).fetchone()
+                                "WHERE w.language=? AND (w.normalized=? OR l.lemma_norm=?) "
+                                "ORDER BY w.normalized=? DESC,w.id LIMIT 1", (self.pair.learning, norm, norm, norm)).fetchone()
         if existing:
             word_id = existing[0]
         else:
-            word_id = conn.execute("INSERT INTO vocab_words(language,normalized) VALUES('nl',?)", (norm,)).lastrowid
+            word_id = conn.execute("INSERT INTO vocab_words(language,normalized) VALUES(?,?)",
+                                   (self.pair.learning, norm)).lastrowid
         sentence = document["dutch"]
         form = fix.dutch[0]
         if role == "confused" and document["direction"] in {"en_nl", "listen_nl"}:
@@ -114,7 +114,8 @@ class LearningDbMixin:
         elif role == "confused":
             sentence = form = lexeme.lemma
         start = sentence.casefold().find(form.casefold())
-        context = {"language": "nl", "target_language": "en", "word": lexeme.lemma, "sentence": sentence,
+        context = {"language": self.pair.learning, "target_language": self.pair.reference,
+                   "word": lexeme.lemma, "sentence": sentence,
                    "span": [start, start + len(form)] if start >= 0 else None, "before": "", "after": "",
                    "english": document["english"] if role == "intended" else lexeme.meaning}
         key = f"learning:{document['origin']}:{word_id}:{row['id']}:{provenance['model']}:{role}:{lexeme.meaning}"
@@ -139,7 +140,7 @@ class LearningDbMixin:
         row = getattr(self, f"{kind}_get")(presentation_id)
         if row is None or row["outcome"] not in {"correct", "wrong"}:
             raise ValueError("Only a valid graded attempt can add vocabulary")
-        provider = provider or vocabulary_learning.LearningGenerator()
+        provider = provider or vocabulary_learning.LearningGenerator(pair=self.pair)
         corrections = provider.extract(vocabulary_learning.document(kind, row))
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")

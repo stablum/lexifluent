@@ -98,7 +98,7 @@ class WindowActionsMixin:
                 str(int(cfg.DEFAULT_LIBRARY_MINIMIZE_TO_TRAY)),
             )
             in {"1", "True", "true"},
-            windows_startup.is_enabled(self._service.out_dir),
+            windows_startup.is_enabled(self._app_root),
             recent,
             self._service.db.setting("channel_published_after", ""),
             self._service.video_prefs(),
@@ -106,7 +106,7 @@ class WindowActionsMixin:
             library_notifications.NotificationPrefs.load(self._service.db),
             playback=self._service.playback_prefs(),
             practice_reminders=library_practice_reminders.ReminderPrefs.load(self._service.db),
-            ui_language=self._service.db.setting("ui_language", "en"),
+            ui_language=self._app_db.setting("ui_language", "en"),
         )
         dialog = library_widgets.SettingsDialog(current, self)
         if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
@@ -116,7 +116,7 @@ class WindowActionsMixin:
             values.cookies_from_browser.strip() != current.cookies_from_browser.strip()
         )
         try:
-            windows_startup.set_enabled(values.start_with_windows, self._service.out_dir)
+            windows_startup.set_enabled(values.start_with_windows, self._app_root)
         except (OSError, RuntimeError) as exc:
             QtWidgets.QMessageBox.warning(
                 self,
@@ -125,7 +125,7 @@ class WindowActionsMixin:
             )
             return
         self._service.db.set_setting("check_hours", values.check_hours)
-        self._service.db.set_setting("ui_language", values.ui_language)
+        self._app_db.set_setting("ui_language", values.ui_language)
         self._service.db.set_setting("cookies_from_browser", values.cookies_from_browser)
         self._service.db.set_setting("minimize_to_tray", int(values.minimize_to_tray))
         self._service.db.set_setting("channel_recent_limit", values.channel_recent_limit)

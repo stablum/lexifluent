@@ -67,6 +67,7 @@ class Context(NamedTuple):
     before: str
     after: str
     english: str
+    target_language: str = "en"
 
     @property
     def surface(self) -> str:
@@ -78,7 +79,7 @@ class Context(NamedTuple):
         """Serialize only linguistic context; e.g. exclude the video's private path."""
 
         return {
-            "language": self.language, "target_language": "en", "word": self.surface,
+            "language": self.language, "target_language": self.target_language, "word": self.surface,
             "sentence": self.cue.text, "span": [self.token.start, self.token.end],
             "before": self.before, "after": self.after, "english": self.english,
         }

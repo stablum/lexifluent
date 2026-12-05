@@ -17,6 +17,7 @@ from types import TracebackType
 from yt_whisper_subs import cfg
 from yt_whisper_subs import chapters
 from yt_whisper_subs import download_prefs
+from yt_whisper_subs import language_pairs
 from yt_whisper_subs import library_db
 from yt_whisper_subs import library_types as types
 from yt_whisper_subs import pipeline_progress as progress
@@ -41,6 +42,7 @@ class PipelineDownloader:
         self._out_dir = out_dir
         self._cookies = cookies
         self._prefs = prefs
+        self._pair = language_pairs.LanguagePair.at_root(out_dir)
 
     def with_settings(self, cookies: str | None, prefs: download_prefs.VideoPrefs) -> PipelineDownloader:
         """Apply cookies and resolution policy to subsequent downloads.
@@ -124,6 +126,8 @@ class PipelineDownloader:
         Example: `_run(record, cmd, "Download", report)` keeps one protocol.
         """
 
+        if self._pair != language_pairs.DEFAULT:
+            cmd += ["--language", self._pair.learning, "--reference-language", self._pair.reference]
         work_dir = cfg.output_scratch_dir(self._out_dir)
         work_dir.mkdir(parents=True, exist_ok=True)
         child_kwargs = proc.isolated_process_kwargs(cwd=work_dir)

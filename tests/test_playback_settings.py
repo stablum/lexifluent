@@ -71,6 +71,7 @@ class PlaybackSettingsTests(unittest.TestCase):
         control.setValue(2.75)
         values = dialog.values()
         window = mock.Mock(_service=self._service)
+        window._app_db, window._app_root = self._service.db, self._root
         with (
             mock.patch("yt_whisper_subs.library_window_actions.windows_startup.is_enabled", return_value=False),
             mock.patch("yt_whisper_subs.library_window_actions.windows_startup.set_enabled"),

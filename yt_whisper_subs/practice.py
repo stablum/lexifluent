@@ -12,6 +12,7 @@ import fsrs
 import pydantic as pd
 
 from yt_whisper_subs import i18n
+from yt_whisper_subs import language_pairs
 from yt_whisper_subs import vocabulary
 
 
@@ -29,6 +30,13 @@ class Direction(enum.StrEnum):
         if self == self.SOUND:
             return i18n.tr('Sound alike')
         return i18n.tr('Dutch → English') if self == self.NL_EN else i18n.tr('English → Dutch')
+
+    def label_for(self, pair: language_pairs.LanguagePair) -> str:
+        """Show translation direction using the pair's languages."""
+
+        if pair == language_pairs.DEFAULT or self == self.SOUND:
+            return self.label
+        return pair.direction(self == self.EN_NL, i18n.language())
 
 
 class Content(pd.BaseModel):

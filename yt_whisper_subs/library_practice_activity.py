@@ -13,6 +13,7 @@ from PySide6 import QtGui
 from PySide6 import QtWidgets
 
 from yt_whisper_subs import i18n
+from yt_whisper_subs import language_pairs
 from yt_whisper_subs import library_practice_labels as labels
 from yt_whisper_subs import practice_activity
 from yt_whisper_subs import word_order
@@ -30,9 +31,27 @@ def _mode_counts(row: practice_activity.Day) -> str:
                                        (word_order.Variant.PHRASES.label, row.phrase_order)) if count)
 
 
-def _day_tooltip(row: practice_activity.Day) -> str:
+def _pair_details(row: practice_activity.Day, pair: language_pairs.LanguagePair) -> str:
+    """Use the pair's languages for the modes shown in its activity panel."""
+
+    forward = pair.direction(locale=i18n.language())
+    reverse = pair.direction(reverse=True, locale=i18n.language())
+    return "\n".join((
+        i18n.tr('{answers} answers · {words} words', answers=row.answers, words=row.words),
+        i18n.tr('Words {direction}: {count}', direction=forward, count=row.nl_en),
+        i18n.tr('Words {direction}: {count}', direction=reverse, count=row.en_nl),
+        i18n.tr('Sentences {direction}: {count}', direction=forward, count=row.sentence_nl_en),
+        i18n.tr('Sentences {direction}: {count}', direction=reverse, count=row.sentence_en_nl),
+        i18n.tr('Reading comprehension: {count}', count=row.comprehension_read),
+    ))
+
+
+def _day_tooltip(row: practice_activity.Day, pair: language_pairs.LanguagePair) -> str:
     """Detail the underlying counts on hover; e.g. list both comprehension modes for one bar."""
 
+    if pair != language_pairs.DEFAULT:
+        day = i18n.date_text(row.day, '%A, %d %B %Y')
+        return f"{day}\n{_pair_details(row, pair)}{_mode_counts(row)}\n{labels.graded_accuracy(row.correct, row.graded)}"
     hint = i18n.tr(
         '{day:%A, %d %B %Y}\n{answers} answers · {words} words · {verb_lemmas} verbs\nNL → EN: '
         '{nl_en} · EN → NL: {en_nl} · Verbs: {verbs}\nSentences EN → NL: {sentence_en_nl} · NL → '
@@ -57,10 +76,11 @@ def _day_tooltip(row: practice_activity.Day) -> str:
 class ActivityChart(QtWidgets.QWidget):
     """Keep seven explicit days and a meaningful zero baseline; e.g. reuse identical bars in the reminder."""
 
-    def __init__(self, parent=None) -> None:
+    def __init__(self, parent=None, *, pair: language_pairs.LanguagePair = language_pairs.DEFAULT) -> None:
         """Plot answers by direction with readable weekday labels; e.g. inactive Tuesday still occupies a bar slot."""
 
         super().__init__(parent)
+        self.pair = pair
         self._days: list[practice_activity.Day] = []
         self._selected: date | None = None
         self._title = i18n.tr('Answers · last 7 days')
@@ -136,7 +156,7 @@ class ActivityChart(QtWidgets.QWidget):
             if row.day == self._selected:
                 painter.setPen(QtGui.QPen(QtGui.QColor(_SELECTION_COLOR), 2))
                 painter.drawRoundedRect(slot.adjusted(3, 0, -3, 0), 5, 5)
-            self._hits.append((slot, _day_tooltip(row)))
+            self._hits.append((slot, _day_tooltip(row, self.pair)))
 
     def mouseMoveEvent(self, event) -> None:
         """Reveal dates and direction counts on hover; e.g. inspect a small stacked bar."""
@@ -217,7 +237,7 @@ class ActivityPanel(QtWidgets.QWidget):
         self._totals = QtWidgets.QLabel()
         self._totals.setWordWrap(True)
         self._totals.setObjectName("practiceStats")
-        self._chart = ActivityChart()
+        self._chart = ActivityChart(pair=db.pair)
         self._calendar = ActivityCalendar()
         self._month = QtWidgets.QLabel()
         self._day = QtWidgets.QLabel()
@@ -300,6 +320,11 @@ class ActivityPanel(QtWidgets.QWidget):
         self._day.setText(i18n.date_text(stamp, '%A\n%d %B %Y'))
         if not row.answers:
             self._details.setText(i18n.tr('No answers on this day.'))
+            return
+        if self._db.pair != language_pairs.DEFAULT:
+            accuracy = labels.graded_accuracy(row.correct, row.graded)
+            pending = i18n.tr('{value} not graded (pending or reported)', value=row.answers - row.graded)
+            self._details.setText(f"{_pair_details(row, self._db.pair)}{_mode_counts(row)}\n\n{accuracy}\n{pending}")
             return
         details = i18n.tr(
             '{answers} answers · {words} words · {verb_lemmas} verbs\n\nWords Dutch → English: {nl_en}\n'

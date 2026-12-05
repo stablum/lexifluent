@@ -315,7 +315,7 @@ class WordQuiz(QtWidgets.QWidget):
         direction = practice.Direction(row["direction"])
         self._status.setText(i18n.tr(
             '{label}    ·    {ordinal} / {planned}    ·    {correct} correct',
-            label=direction.label,
+            label=direction.label_for(self._db.pair),
             ordinal=row['ordinal'],
             planned=summary['planned'],
             correct=summary['correct'],

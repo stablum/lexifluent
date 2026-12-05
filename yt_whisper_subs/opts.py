@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 
 from yt_whisper_subs import cfg
+from yt_whisper_subs import language_pairs
 
 
 def looks_like_url(value: str) -> bool:
@@ -29,6 +30,19 @@ def is_dutch_language(language: str | None) -> bool:
     if not language:
         return False
     return language.casefold() in {"nl", "dutch", "nederlands"}
+
+
+def reference_language(args: argparse.Namespace) -> str:
+    """Resolve the translation target, including the default English subtitle."""
+
+    return getattr(args, "reference_language", None) or "en"
+
+
+def language_pair(args: argparse.Namespace) -> language_pairs.LanguagePair:
+    """Provide subtitle prompt roles, including the default Dutch–English policy."""
+
+    learning = getattr(args, "language", "nl")
+    return language_pairs.LanguagePair("nl" if is_dutch_language(learning) else learning, reference_language(args))
 
 
 def english_model(args: argparse.Namespace) -> str:

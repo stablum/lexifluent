@@ -14,6 +14,8 @@ from pathlib import Path
 from typing import NamedTuple
 
 from yt_whisper_subs import cfg
+from yt_whisper_subs import language_pairs
+from yt_whisper_subs import opts
 from yt_whisper_subs import openai_client
 from yt_whisper_subs import pipeline_progress as progress
 from yt_whisper_subs import srt
@@ -114,6 +116,8 @@ class TranslationCheckpoint(NamedTuple):
             "chunk_cues": chunk_size,
             "context_cues": context_cues,
         }
+        if (pair := opts.language_pair(args)) != language_pairs.DEFAULT:
+            metadata["languages"] = pair.key
         return cls(path=openai_translation_checkpoint_path(english_srt_path), metadata=metadata)
 
     def load(self) -> list[str | None] | None:
@@ -308,6 +312,7 @@ class OpenAISrtTranslator:
                 chunk_label=chunk_label,
                 previous_context=previous_context,
                 next_context=next_context,
+                pair=opts.language_pair(self._args),
             ),
         )
         response = openai_client.responses_api_request(self._args, payload)
@@ -362,6 +367,7 @@ class OpenAISrtTranslator:
                 validation_errors=parse_result.errors,
                 previous_context=previous_context,
                 next_context=next_context,
+                pair=opts.language_pair(self._args),
             ),
         )
         response = openai_client.responses_api_request(self._args, payload)
@@ -389,6 +395,7 @@ def openai_translation_prompt(
     chunk_label: str | None = None,
     previous_context: str = "",
     next_context: str = "",
+    pair: language_pairs.LanguagePair = language_pairs.DEFAULT,
 ) -> str:
     """Build the main cue-translation prompt with local context only as context.
 
@@ -412,21 +419,19 @@ def openai_translation_prompt(
         context_note += "\n"
 
     return (
-        "Translate Dutch subtitle cue texts into natural, concise English.\n"
+        f"Translate subtitle cues from language {pair.learning} into natural, concise language {pair.reference}.\n"
         f"{chunk_note}"
         "Preserve meaning, names, institutions, speaker intent, and political terms. "
-        "Avoid literal Dutch phrasing when natural English is clearer.\n"
+        "Prefer idiomatic phrasing when it preserves the source meaning.\n"
         "The source is a JSON array of cue objects. The array order is deliberately shuffled and is "
         "not narrative order; use the index values only. Each source index is the required output index. "
         "For each output item, translate only the text field of the source cue with the same index. "
         "Do not pull text from neighboring cues into the current cue, even when a sentence continues "
         "across cue boundaries. If a source cue is a fragment or starts/ends with ellipses, return a "
-        "matching English fragment rather than completing it with adjacent cue text. It is better to "
-        "return an incomplete English fragment than to borrow words or facts from another index.\n\n"
-        f"{translation_review.FRAGMENT_RULES}\n\n"
+        "matching fragment rather than completing it with adjacent cue text. It is better to "
+        "return an incomplete fragment than to borrow words or facts from another index.\n\n"
+        f"{translation_review.fragment_rules(pair)}\n\n"
         f"{context_note}"
-        "Example alignment rule: if index 7 says \"Waar geen betaald parkeren is.\", translate index 7 "
-        "as a fragment such as \"Where there is no paid parking.\", not as part of index 6.\n"
         "Return JSON only with this shape: {\"translations\":[{\"index\":1,\"text\":\"...\"}]}.\n"
         f"Translate exactly {cue_count} cues, indexes 1 through {cue_count}. "
         "Do not merge, split, omit, add cues, or output timestamps. Keep text subtitle-length. "
@@ -446,6 +451,7 @@ def openai_translation_repair_prompt(
     validation_errors: list[str],
     previous_context: str = "",
     next_context: str = "",
+    pair: language_pairs.LanguagePair = language_pairs.DEFAULT,
 ) -> str:
     """Build a narrowed repair prompt for missing translations only.
 
@@ -473,15 +479,15 @@ def openai_translation_repair_prompt(
         error_note += "\n"
 
     return (
-        "Repair an incomplete Dutch-to-English SRT translation.\n"
+        f"Repair an incomplete SRT translation from language {pair.learning} into {pair.reference}.\n"
         f"{chunk_note}"
         f"{error_note}"
         f"{context_note}"
-        "Translate only the SOURCE CUES JSON below into natural, concise English.\n"
+        "Translate only the SOURCE CUES JSON below into natural, concise phrasing.\n"
         "The source JSON array order may be shuffled; use only the index values. "
         "Each source index is local to this repair request and is the required output index. "
         "Translate only the text field of the source cue with the same index. Do not use neighboring "
-        "cue text to complete fragments. Return incomplete English fragments when the source cue is incomplete.\n"
+        "cue text to complete fragments. Return incomplete fragments when the source cue is incomplete.\n"
         "Return JSON only with this shape: {\"translations\":[{\"index\":1,\"text\":\"...\"}]}.\n"
         f"Return exactly {cue_count} translations, indexes 1 through {cue_count}. "
         "Do not merge, split, omit, add cues, or output timestamps. Keep text subtitle-length. "

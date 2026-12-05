@@ -29,7 +29,7 @@ class ComprehensionService:
         """Inject deterministic linguistic/audio providers in tests; e.g. native integration runs offline."""
 
         self._db = db
-        self._provider = provider or comprehension_generate.Generator()
+        self._provider = provider or comprehension_generate.Generator(pair=db.pair)
         self.audio = comprehension_audio.Audio(db, speech)
 
     @property
@@ -178,7 +178,7 @@ class ComprehensionService:
                         "JOIN comprehension_sessions s ON s.id=p.session_id WHERE s.direction=? AND p.outcome IN ('correct','wrong') GROUP BY skill", (opts.direction.value,))]
         document = dict(options=json.loads(opts.content_key()), words=words, weak_skills=skills,
                         recent_titles=self._db.comprehension_recent(), previous_rejection=reason)
-        report(i18n.tr('Preparing a Dutch text with exactly the requested questions…'))
+        report(i18n.tr('Preparing a passage with exactly the requested questions…'))
         try:
             passage = self._provider.generate(document)
         except pd.ValidationError as exc:

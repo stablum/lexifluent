@@ -32,6 +32,8 @@ class AccretionDbMixin:
     def _accretion_compound(self, conn, lookup_id: int) -> None:
         """Schedule a dictionary sense once across capture and practice; e.g. inflected compounds share morphology."""
 
+        if self.pair.learning != "nl":
+            return
         row = conn.execute("SELECT l.*,w.language FROM vocab_lookups l JOIN vocab_words w ON w.id=l.word_id WHERE l.id=?",
                            (lookup_id,)).fetchone()
         if row["language"] != "nl" or row["state"] != "ready" or row["ambiguous"] or not row["lemma"]:
@@ -228,7 +230,8 @@ class AccretionDbMixin:
             self._word_replay(conn, row[0], direction)
         for lookup_id in added:
             self._accretion_compound(conn, lookup_id)
-        self._accretion_cache_splits(conn, document, result)
+        if self.pair.learning == "nl":
+            self._accretion_cache_splits(conn, document, result)
 
     def _accretion_import(self, conn, capture: learning.Capture, result: accretion.Analysis) -> list[int]:
         """Add genuine concepts without duplicating direct target assessments; e.g. a missed quiz target already has its failure."""
@@ -237,7 +240,7 @@ class AccretionDbMixin:
         for fix in result.vocabulary:
             for role in ("intended", "confused"):
                 word = getattr(fix, role)
-                if word is None or not self._word_allowed(conn, "nl", word.lemma):
+                if word is None or not self._word_allowed(conn, self.pair.learning, word.lemma):
                     continue
                 lookup_id = self._learning_lookup(conn, fix, role, capture)
                 # Dictation can discover a dictionary entry without testing its English meaning.

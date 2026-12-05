@@ -470,7 +470,7 @@ class SettingsDialog(QtWidgets.QDialog):
         for code, name in i18n.LANGUAGES.items():
             self._language.addItem(name, code)
         self._language.setCurrentIndex(self._language.findData(i18n.normalize(values.ui_language)))
-        self._language.setToolTip(i18n.tr("Restart the library to apply the interface language. Exercises stay in Dutch."))
+        self._language.setToolTip(i18n.tr("Restart the library to apply the interface language. Exercise languages follow the selected pair."))
         form.addRow(i18n.tr("Interface language"), self._language)
         self._hours = QtWidgets.QDoubleSpinBox()
         self._hours.setRange(0.25, 168)

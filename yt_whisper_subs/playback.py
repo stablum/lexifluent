@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from yt_whisper_subs import cfg
+from yt_whisper_subs import language_pairs
 from yt_whisper_subs import mpv_ipc
 from yt_whisper_subs import playback_progress as progress
 from yt_whisper_subs import proc
@@ -355,15 +356,15 @@ def dual_subtitle_playback_paths(
     return [srt_paths[0], secondary_ass, *srt_paths[2:]]
 
 
-def sidecar_subtitles(video_path: Path) -> list[Path]:
-    """Discover subtitle sidecars in the same English-first playback order.
+def sidecar_subtitles(video_path: Path, reference: str = "en") -> list[Path]:
+    """Discover subtitle sidecars in reference-first playback order.
 
     Example: `sidecar_subtitles(Path("abc.mkv"))`.
     """
 
-    english = video_path.with_name(f"{video_path.stem}.en.srt")
+    translated = language_pairs.subtitle_path(video_path, reference)
     primary = video_path.with_suffix(".srt")
-    return [path for path in (english, primary) if srt.file_is_usable(path)]
+    return [path for path in (translated, primary) if srt.file_is_usable(path)]
 
 
 def play_video(

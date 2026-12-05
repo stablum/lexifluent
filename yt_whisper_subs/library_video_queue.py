@@ -84,6 +84,10 @@ class VideoQueueMixin:
             else:
                 self._pipeline_timer.stop()
             return
+        if self._pipeline_lane is not None and not self._pipeline_lane.acquire(blocking=False):
+            # Other pairs can check channels concurrently, but Whisper shares the GPU.
+            self._pipeline_timer.start(1_000)
+            return
         self._pipeline_timer.stop()
         job = next(iter(self._video_queue.values()))
         self._active_video_id = job.video_id
@@ -121,6 +125,8 @@ class VideoQueueMixin:
 
         active = self._active_progress
         video_id = self._active_video_id or (active.video_id if active else None)
+        if self._active_video_id is not None and self._pipeline_lane is not None:
+            self._pipeline_lane.release()
         self._active_video_id = None
         if video_id:
             self._finish_video_playback(video_id, succeeded=succeeded)

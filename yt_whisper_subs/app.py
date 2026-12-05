@@ -8,6 +8,7 @@ from __future__ import annotations
 import sys
 
 from yt_whisper_subs import cli
+from yt_whisper_subs import language_pairs
 from yt_whisper_subs import pipeline
 from yt_whisper_subs import pipeline_progress as progress
 from yt_whisper_subs import proc
@@ -24,6 +25,16 @@ def main() -> int:
     args = cli.parse_args()
     paths = proc.venv_paths()
     out_dir = pipeline.resolve_output_dir(args.out_dir)
+    if args.reference_language:
+        pair = language_pairs.LanguagePair(args.language, args.reference_language)
+        if out_dir.parent.name == "language-pairs":
+            if language_pairs.LanguagePair.at_root(out_dir) != pair:
+                print("error: the requested language pair does not match the output directory", file=sys.stderr)
+                return 1
+        else:
+            out_dir = pair.root(out_dir)
+    elif out_dir.parent.name == "language-pairs":
+        args.language, args.reference_language = language_pairs.LanguagePair.at_root(out_dir)
     log_path = runlog.resolve_log_path(args, out_dir)
 
     with runlog.RunLogger(log_path):

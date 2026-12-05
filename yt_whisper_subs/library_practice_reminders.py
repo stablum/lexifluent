@@ -15,6 +15,7 @@ from PySide6 import QtCore
 from PySide6 import QtWidgets
 
 from yt_whisper_subs import i18n
+from yt_whisper_subs import language_pairs
 
 if TYPE_CHECKING:
     from yt_whisper_subs import library_db
@@ -101,7 +102,7 @@ class PracticeNotice(QtWidgets.QWidget):
     requested = QtCore.Signal()
     snoozed = QtCore.Signal()
 
-    def __init__(self) -> None:
+    def __init__(self, *, pair: language_pairs.LanguagePair = language_pairs.DEFAULT) -> None:
         """Load the chart only when a reminder is actually shown; e.g. keep ordinary library startup lean."""
 
         from yt_whisper_subs import library_practice_activity
@@ -111,7 +112,7 @@ class PracticeNotice(QtWidgets.QWidget):
         self._heading.setObjectName("notificationHeading")
         self._message = QtWidgets.QLabel()
         self._message.setWordWrap(True)
-        self._chart = library_practice_activity.ActivityChart()
+        self._chart = library_practice_activity.ActivityChart(pair=pair)
         for widget in (self._heading, self._message, self._chart):
             widget.setCursor(QtCore.Qt.CursorShape.PointingHandCursor)
             widget.installEventFilter(self)

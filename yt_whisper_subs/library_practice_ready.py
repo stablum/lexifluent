@@ -12,6 +12,7 @@ import time
 
 from PySide6 import QtCore
 
+from yt_whisper_subs import language_pairs
 from yt_whisper_subs import library_workers
 from yt_whisper_subs import practice_ready
 from yt_whisper_subs import practice_tracks
@@ -36,7 +37,9 @@ class PracticeReady(QtCore.QObject):
         self._scan = None
         self._rescan = False
         self._stopped = False
-        self._speech = pronunciation_stock.Stock(db) if speech is None and not self._custom else speech
+        self._active = True
+        speech_enabled = not self._custom and db.pair == language_pairs.DEFAULT
+        self._speech = pronunciation_stock.Stock(db) if speech is None and speech_enabled else speech
         self._speech_task = None
         self._speech_retry = 0.0
         self._verb_index = None
@@ -70,7 +73,7 @@ class PracticeReady(QtCore.QObject):
                            "word_order": (word_order.Options(), word_order_service.Service(self._db)),
                            'comprehension': (comprehension.Options(), comprehension_service.ComprehensionService(self._db))}
         requests = []
-        for track in practice_tracks.Track:
+        for track in practice_tracks.for_pair(self._db.pair):
             if track.kind not in self._modes:
                 continue
             defaults, engine = self._modes[track.kind]
@@ -156,7 +159,7 @@ class PracticeReady(QtCore.QObject):
     def check(self) -> None:
         """Queue readiness without touching the catalog on the UI thread; e.g. answering a quiz can repaint while WAVs are checked."""
 
-        if self._stopped:
+        if self._stopped or not self._active:
             return
         self._check_verb_index()
         self._check_speech()
@@ -184,7 +187,8 @@ class PracticeReady(QtCore.QObject):
     def _check_verb_index(self) -> None:
         """Index saved verbs independently of the round-generation slots."""
 
-        if self._verb_index or (self._custom and "verb" not in self._modes):
+        if (self._verb_index or self._db.pair != language_pairs.DEFAULT
+                or (self._custom and "verb" not in self._modes)):
             return
 
         def index(report):
@@ -257,7 +261,7 @@ class PracticeReady(QtCore.QObject):
         """Dispatch only while capacity remains; e.g. a queued candidate cannot start after shutdown."""
 
         track, opts, engine = request
-        if self._stopped or track in self._tasks or len(self._tasks) >= self._pool.maxThreadCount():
+        if self._stopped or not self._active or track in self._tasks or len(self._tasks) >= self._pool.maxThreadCount():
             return
         task = library_workers.BackgroundTask(functools.partial(self._prepare_track, track, opts, engine))
         self._tasks[track] = task
@@ -288,6 +292,13 @@ class PracticeReady(QtCore.QObject):
         self.changed.emit()
         if not self._stopped:
             QtCore.QTimer.singleShot(0, self, self.check)
+
+    def set_active(self, active: bool) -> None:
+        """Prepare new standby rounds only for the pair currently in use."""
+
+        self._active = active
+        if active:
+            self.check()
 
     def stop(self) -> None:
         """Cancel owned work cooperatively without blocking exit; e.g. already cached approvals remain available after restart."""

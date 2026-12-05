@@ -9,6 +9,7 @@ from PySide6 import QtCore
 from PySide6 import QtWidgets
 
 from yt_whisper_subs import i18n
+from yt_whisper_subs import language_pairs
 from yt_whisper_subs import comprehension as comp
 from yt_whisper_subs import library_comprehension_audio
 from yt_whisper_subs import library_comprehension_controls
@@ -35,7 +36,7 @@ class PassagePane(QtWidgets.QWidget):
         self.audio = library_comprehension_audio.Narration(db, audio)
         self.browser = QtWidgets.QTextBrowser()
         self.browser.setOpenExternalLinks(False)
-        self.browser.setAccessibleName(i18n.tr('Dutch text'))
+        self.browser.setAccessibleName(i18n.tr('Reading passage'))
         self.browser.setStyleSheet('font-size:15pt;padding:10px;background:#1b202a;border:1px solid #384356;border-radius:8px;')
         self.reveal = QtWidgets.QPushButton(i18n.tr('View transcript'))
         self.reveal.setAutoDefault(False)
@@ -81,7 +82,7 @@ class PassagePane(QtWidgets.QWidget):
         self._allowed = summary['submitted'] == summary['planned']
         listen = self._direction == comp.Direction.LISTEN
         self.audio.setVisible(listen)
-        self._read.setVisible(not listen)
+        self._read.setVisible(not listen and self._db.pair == language_pairs.DEFAULT)
         if listen:
             self.audio.load(session)
         self.reveal.setVisible(listen and not self._revealed)

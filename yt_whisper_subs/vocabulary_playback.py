@@ -23,12 +23,16 @@ if TYPE_CHECKING:
 class WordCapture:
     """Bind each player to one immutable video source; e.g. never use GUI selection state."""
 
-    def __init__(self, service: vocabulary_worker.VocabularyService, source: words.Source, language: str = "nl") -> None:
+    def __init__(
+        self, service: vocabulary_worker.VocabularyService, source: words.Source, language: str = "nl", *,
+        reference: str = "en",
+    ) -> None:
         """Give this player's events a unique replay identity; e.g. two simultaneous videos."""
 
         self._service = service
         self._source = source
         self._language = language
+        self._reference = reference
         self._nonce = uuid.uuid4().hex
         self._tracks: list[words.Transcript] = []
         self._document: dict = {}
@@ -47,7 +51,9 @@ class WordCapture:
         tracks = []
         self._tracks = []
         for idx, (original, actual) in enumerate(zip(srts, loaded)):
-            language = "en" if original.stem.endswith(".en") else self._language
+            translated = (original.stem.endswith(f".{self._reference}")
+                          and original.stem != Path(self._source.path).stem)
+            language = self._reference if translated else self._language
             transcript = words.Transcript.load(original, language)
             self._tracks.append(transcript)
             cues = transcript.payload()
@@ -89,8 +95,9 @@ class WordCapture:
             if any(type(value) is not int or not 0 < value < 1_000_000_000 for value in indices):
                 raise ValueError("invalid word selection indices")
             transcript = self._tracks[data["track"] - 1]
-            english = next((track for track in self._tracks if track.language == "en"), None)
-            ctx = transcript.context(data["cue"] - 1, data["token"] - 1, english)
+            hint = next((track for track in self._tracks if track.language == self._reference), None)
+            ctx = transcript.context(data["cue"] - 1, data["token"] - 1, hint)
+            ctx = ctx._replace(target_language=self._reference)
             position = data["position"]
             if type(position) not in {float, int} or not math.isfinite(position) or position < 0:
                 raise ValueError("invalid playback position")

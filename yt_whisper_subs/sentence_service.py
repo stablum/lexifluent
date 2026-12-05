@@ -30,7 +30,7 @@ class SentenceService:
         """Allow an offline provider for deterministic tests; e.g. no user catalog is needed for verification."""
 
         self._db = db
-        self._provider = provider or sentence_generate.SentenceGenerator()
+        self._provider = provider or sentence_generate.SentenceGenerator(pair=db.pair)
         self.audio = listening_tts.AudioCache(db, speech)
 
     @practice_ready.serialized("sentence", sentence_generate.PROMPT_VERSION, materialize="prepare_media")
@@ -41,7 +41,7 @@ class SentenceService:
         vocab = self._db.word_candidates(opts.direction.value)
         rows = self._db.practice_spare_candidates("sentence", opts, vocab) if background else vocab
         if not rows:
-            raise practice_round.NothingToPractice("no_words", i18n.tr('Save and translate some Dutch vocabulary words before sentence practice.'))
+            raise practice_round.NothingToPractice("no_words", i18n.tr('Save and translate some vocabulary words before sentence practice.'))
         generation = {"direction": opts.direction.value, "model": self._provider.model,
                       "reasoning": self._provider.reasoning, "prompt_version": sentence_generate.PROMPT_VERSION}
         selector = sentence_select.Selector(policy)
@@ -205,7 +205,7 @@ class SentenceService:
             for item in content["words"]:
                 forms = [sentences.FormResult(feature=key,
                                               correct=None if row["direction"] == "nl_en" and key == "adjective_ending" else True,
-                                              explanation="Approved translation; Dutch-only endings are not tested in English.")
+                                              explanation="Approved translation. Features absent in the answer language are unassessable.")
                          for key in item["features"]]
                 form_correct = True if any(value.correct for value in forms) else None
                 words.append(sentences.WordResult(word_id=item["word_id"], meaning_correct=True, target_used=True, form_correct=form_correct,

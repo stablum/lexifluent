@@ -120,9 +120,11 @@ class LibraryWindow(
     practice_changed = QtCore.Signal()
     voice_changed = QtCore.Signal()
 
-    def __init__(self, service: library_service.LibraryService) -> None:
+    def __init__(self, service: library_service.LibraryService, *, app_settings=None, pipeline_lane=None) -> None:
         super().__init__()
         self._service = service
+        self._pipeline_lane = pipeline_lane
+        self._app_db, self._app_root = app_settings or (service.db, service.out_dir)
         self._pool = QtCore.QThreadPool(self)
         self._pool.setMaxThreadCount(1)
         self._playback_pool = QtCore.QThreadPool(self)
@@ -266,7 +268,16 @@ class LibraryWindow(
         layout = QtWidgets.QVBoxLayout(shell)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
-        layout.addWidget(self._workspace_tabs)
+        workspace_header = QtWidgets.QHBoxLayout()
+        workspace_header.addWidget(self._workspace_tabs)
+        workspace_header.addStretch()
+        self._pair_button = QtWidgets.QToolButton()
+        self._pair_button.setAccessibleName(i18n.tr("Language pair"))
+        self._pair_button.setToolTip(i18n.tr("Language to learn · reference language"))
+        self._pair_button.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
+        self._pair_button.hide()
+        workspace_header.addWidget(self._pair_button)
+        layout.addLayout(workspace_header)
         layout.addWidget(self._workspaces, 1)
         self.setCentralWidget(shell)
 
@@ -289,6 +300,21 @@ class LibraryWindow(
         status_bar.addPermanentWidget(version_status)
         status_bar.showMessage(i18n.tr('Ready'))
         return LibraryUi(header, catalog, metadata_status, queue_status, check_status, trace)
+
+    def set_pair_menu(self, build) -> None:
+        """Place the pair selector beside the workspace tabs, including in Practice."""
+
+        self.pair_menu = QtWidgets.QMenu(self._pair_button)
+        self.pair_menu.aboutToShow.connect(build)
+        self._pair_button.setMenu(self.pair_menu)
+        self._pair_button.setText(self._service.db.pair.label(i18n.language()))
+        self._pair_button.show()
+
+    def _set_pair_foreground(self, active: bool) -> None:
+        """Give the selected pair the tray icon and popup notifications."""
+
+        self._tray.setVisible(active and QtWidgets.QSystemTrayIcon.isSystemTrayAvailable())
+        self._notifications.set_active(active)
 
     def _build_sidebar(self) -> tuple[QtWidgets.QFrame, QtWidgets.QListWidget]:
         """Create the library filters and channel-subscription list.

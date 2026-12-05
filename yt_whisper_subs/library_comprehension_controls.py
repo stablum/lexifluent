@@ -126,7 +126,7 @@ class Card(written.WritingCard):
         self.choices.selected.connect(self.chosen)
         self.layout().insertWidget(4, self.choices)
         self._source.setStyleSheet('font-size:20pt;font-weight:600;color:#ffd166;padding:8px 0;')
-        self.editor.setPlaceholderText(i18n.tr('Write your answer in Dutch…'))
+        self.editor.setPlaceholderText(i18n.tr('Write your answer…'))
         self.editor.setAccessibleName(i18n.tr('Your open answer'))
 
     def idle(self, title, message) -> None:
@@ -141,7 +141,7 @@ class Card(written.WritingCard):
 
         q = row['content']
         self.show_question(written.Question(source=q['prompt'], hint=i18n.tr(comp.SKILLS[q['skill']]),
-                           instruction=i18n.tr('Choose one answer.') if q['kind'] == 'mc' else i18n.tr('Answer the question in Dutch. You may use your own wording.'),
+                           instruction=i18n.tr('Choose one answer.') if q['kind'] == 'mc' else i18n.tr('Answer in the language of the passage. You may use your own wording.'),
                            draft=row['answer_text']))
         if q['kind'] == 'mc':
             self.editor.hide()

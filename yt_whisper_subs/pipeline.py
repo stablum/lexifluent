@@ -11,6 +11,7 @@ from typing import NamedTuple
 
 from yt_whisper_subs import chapters
 from yt_whisper_subs import cfg
+from yt_whisper_subs import language_pairs
 from yt_whisper_subs import media
 from yt_whisper_subs import openai_chapters
 from yt_whisper_subs import openai_translate
@@ -120,8 +121,8 @@ class RunYields(NamedTuple):
         print(f"SRT:   {self.primary.sidecar}")
         print(f"Archive SRT: {self.primary.archive}")
         if self.make_english:
-            print(f"English SRT: {self.english.sidecar}")
-            print(f"English Archive SRT: {self.english.archive}")
+            print(f"Reference SRT: {self.english.sidecar}")
+            print(f"Reference Archive SRT: {self.english.archive}")
         if self.make_chapters or self.chapters.ready():
             print(f"Chapters: {self.chapters.archive}")
 
@@ -139,8 +140,8 @@ class RunYields(NamedTuple):
         print(f"Subs:  {self.primary.sidecar}")
         print(f"Archive Subs: {self.primary.archive}")
         if self.make_english:
-            print(f"English Subs: {self.english.sidecar}")
-            print(f"English Archive Subs: {self.english.archive}")
+            print(f"Reference Subs: {self.english.sidecar}")
+            print(f"Reference Archive Subs: {self.english.archive}")
         if self.chapters.ready():
             print(f"Chapters: {self.chapters.archive}")
 
@@ -340,22 +341,21 @@ class PipelineRunner:
         Example: `run_yields = self._build_yields(video, "abc123")`.
         """
 
-        video_base = source_video_id or video_path.stem
+        subtitle_base = language_pairs.subtitle_base(self._dirs.video.parent, video_path)
+        video_base = source_video_id or subtitle_base.stem
         primary_pair = subtitle_files.SubtitlePair(
-            sidecar=video_path.with_suffix(".srt"),
+            sidecar=subtitle_base.with_suffix(".srt"),
             archive=self._dirs.subs / f"{video_base}.srt",
         )
-        make_english = (
-            self._args.english_for_dutch
-            and self._args.task == "transcribe"
-            and opts.is_dutch_language(self._args.language)
-        )
+        has_reference = bool(getattr(self._args, "reference_language", None)) or opts.is_dutch_language(self._args.language)
+        make_english = self._args.english_for_dutch and self._args.task == "transcribe" and has_reference
         self._args.compact_primary_for_openai_translation = (
             make_english and opts.uses_openai_english_translation(self._args)
         )
+        reference = opts.reference_language(self._args)
         english_pair = subtitle_files.SubtitlePair(
-            sidecar=video_path.with_name(f"{video_base}.en.srt"),
-            archive=self._dirs.subs / f"{video_base}.en.srt",
+            sidecar=language_pairs.subtitle_path(subtitle_base.with_stem(video_base), reference),
+            archive=language_pairs.subtitle_path(self._dirs.subs / f"{video_base}.mkv", reference),
         )
         audio_path = self._dirs.audio / f"{video_base}.{self._args.audio_format}"
         chapter_files = chapters.ChapterFiles.in_directory(self._dirs.chapters, video_base)
@@ -377,7 +377,7 @@ class PipelineRunner:
 
         run_yields.primary.hydrate("primary", self._args, is_english=False, force=self._args.force)
         if run_yields.make_english:
-            run_yields.english.hydrate("English", self._args, is_english=True, force=self._args.force)
+            run_yields.english.hydrate(opts.reference_language(self._args), self._args, is_english=True, force=self._args.force)
 
         if transcription_review.pending_path(run_yields.primary.archive).exists():
             return  # Pending review owns exact text spans; defer further normalization.
@@ -391,7 +391,7 @@ class PipelineRunner:
             run_yields.english.align_timings_to(
                 run_yields.primary.sidecar,
                 self._args,
-                label="English",
+                label=opts.reference_language(self._args),
                 force=self._args.force,
             )
 
@@ -471,7 +471,7 @@ class PipelineRunner:
             and not self._force_english(run_yields)
         ):
             print()
-            print("English subtitle file already exists. Use --force-english or --force to regenerate.")
+            print("Reference subtitle file already exists. Use --force-english or --force to regenerate.")
             return
 
         if opts.uses_openai_english_translation(self._args):
@@ -487,10 +487,10 @@ class PipelineRunner:
 
         run_yields.english.invalidate()
         if not srt.file_is_usable(run_yields.primary.sidecar):
-            raise RuntimeError("primary subtitles are required before OpenAI English translation can run.")
+            raise RuntimeError("primary subtitles are required before OpenAI translation can run.")
 
         print()
-        print("Generating English subtitles from indexed primary cue text with OpenAI...")
+        print(f"Generating {opts.reference_language(self._args)} subtitles from indexed primary cue text with OpenAI...")
         progress.emit(progress.Stage.TRANSLATING, 0.0, "Preparing translation")
         openai_translate.translate_srt_with_openai(
             run_yields.primary.sidecar,
@@ -501,7 +501,7 @@ class PipelineRunner:
         run_yields.english.align_timings_to(
             run_yields.primary.sidecar,
             self._args,
-            label="English",
+            label=opts.reference_language(self._args),
             force=False,
         )
         run_yields.english.complete()
@@ -514,7 +514,7 @@ class PipelineRunner:
         """
 
         print()
-        print("Generating English subtitles from Dutch audio...")
+        print(f"Generating English subtitles from {self._args.language} audio...")
         run_yields.english.invalidate()
         progress.emit(progress.Stage.TRANSLATING, 0.0, "Preparing speech translation")
         media.extract_audio(run_yields.video, run_yields.audio, self._args.audio_format, self._args.force)
@@ -617,7 +617,9 @@ class PipelineRunner:
             identity = known.meta.identity
             source = vocabulary.Source(f"youtube:{identity.video_id}", identity.video_id, identity.title,
                                        identity.url, str(run_yields.video.resolve()))
-        capture = vocabulary_playback.WordCapture(service, source, self._args.language)
+        capture = vocabulary_playback.WordCapture(
+            service, source, self._args.language, reference=opts.reference_language(self._args),
+        )
         try:
             service.resume()
             playback.play_video(

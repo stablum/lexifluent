@@ -22,7 +22,7 @@ class Service:
         """Accept a fixture provider so a full round can be tested without network calls."""
 
         self._db = db
-        self._provider = provider or word_order_generate.Generator()
+        self._provider = provider or word_order_generate.Generator(pair=db.pair)
 
     @practice_ready.serialized("word_order", word_order_generate.VERSION)
     def start(self, opts: word_order.Options, report, *, cached_first=True, background=False) -> str:
@@ -32,7 +32,7 @@ class Service:
         selector = word_select.Selector(review)
         rows = self._db.word_candidates(practice.Direction.EN_NL.value)
         if not rows:
-            raise practice_round.NothingToPractice("no_words", i18n.tr('Save some Dutch words with translations first.'))
+            raise practice_round.NothingToPractice("no_words", i18n.tr('Save some words with translations first.'))
         if background:
             rows = self._db.practice_spare_candidates("word_order", opts, rows)
         policy = practice_ready.question_policy(self)
@@ -49,7 +49,7 @@ class Service:
 
             return selector.select(pool, opts.model_copy(update={"count": count}), time.time(), cached_first=True)
 
-        patterns = _Patterns(opts.variant, self._db.word_order_results(opts.variant))
+        patterns = _Patterns(opts.variant, self._db.word_order_results(opts.variant), dutch=self._db.pair.learning == "nl")
         build = practice_round.Build(opts=opts, report=report, cached_first=cached_first, background=background)
         plan = practice_round.Plan(candidates=rows, initial=choose(rows, opts.count), select=choose,
                                    key=operator.itemgetter("word_id"),
@@ -73,7 +73,7 @@ class Service:
             batch = build.take(pending[offset:offset + 4])
             if not batch:
                 break
-            build.report(i18n.tr('Preparing Dutch sentence builds…'))
+            build.report(i18n.tr('Preparing sentence builds…'))
             try:
                 ready.update(self._audit_batch(batch, build.opts, stock, patterns, policy))
             except ValueError as exc:
@@ -130,12 +130,14 @@ def _by_word(items: list, expected: list[dict]) -> dict:
 class _Patterns:
     """Favor troublesome Dutch structures while avoiding repetitive rounds."""
 
-    def __init__(self, variant: word_order.Variant, history: list[dict]) -> None:
+    def __init__(self, variant: word_order.Variant, history: list[dict], *, dutch: bool = True) -> None:
         """Use the shared smoothed error weighting for constructions, e.g. missed verb clusters recur."""
 
         attempts = Counter(row["pattern"] for row in history)
         failures = Counter(row["pattern"] for row in history if row["outcome"] == "wrong")
         self._labels = variant.patterns
+        if not dutch and variant == word_order.Variant.WORDS:
+            self._labels = ("subordinate", "relative")
         self._weights = word_select.error_weight([attempts[key] for key in self._labels], [failures[key] for key in self._labels])
         self._chosen = Counter()
 

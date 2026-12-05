@@ -183,6 +183,7 @@ class DetailPanelTests(unittest.TestCase):
         window = mock.Mock()
         window._service.out_dir = root
         window._service.db = db
+        window._app_db, window._app_root = db, root
         window._service.apply_retention.return_value = 0
 
         library_gui.LibraryWindow._edit_settings(window)
@@ -215,6 +216,7 @@ class DetailPanelTests(unittest.TestCase):
         window = mock.Mock()
         window._service.out_dir = Path("D:/Videos")
         window._service.db = db
+        window._app_db, window._app_root = db, window._service.out_dir
         window._service.apply_retention.return_value = 0
 
         library_gui.LibraryWindow._edit_settings(window)

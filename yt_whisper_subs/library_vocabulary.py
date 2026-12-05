@@ -13,6 +13,7 @@ from PySide6 import QtGui
 from PySide6 import QtWidgets
 
 from yt_whisper_subs import i18n
+from yt_whisper_subs import language_pairs
 from yt_whisper_subs import library_service
 from yt_whisper_subs import openai_chapters
 
@@ -219,6 +220,7 @@ class VocabularyView(QtWidgets.QWidget):
             self._detail.clear()
             return
         ctx = json.loads(row["context_json"])
+        reference = language_pairs.language_name(self._service.db.pair.reference, i18n.language())
         lines = [f"{row['surface']} → {row['meaning'] or i18n.tr('Translation pending')}",
                  i18n.tr('Dictionary form: {value} · {value2}', value=row['lemma'] or '—', value2=row['lemma_meaning'] or '—'),
                  f"{row['part_of_speech'] or ''} · {row['note'] or ''}",
@@ -234,7 +236,8 @@ class VocabularyView(QtWidgets.QWidget):
         if row["origin"] == "click":
             lines.extend(["", i18n.tr('Before: {before}', before=ctx['before']), i18n.tr('After: {after}', after=ctx['after']),
                           i18n.tr(
-                              'English subtitle: {value}',
+                              '{language} subtitle: {value}',
+                              language=reference,
                               value=ctx['english'] or '—',
                           ), "", i18n.tr(
                               'Source: {url}',
@@ -248,7 +251,7 @@ class VocabularyView(QtWidgets.QWidget):
         else:
             lines.extend(["", i18n.tr('{title} · {role} concept', title=row['title'], role=row['role']),
                           i18n.tr('You selected or typed: {value}', value=row['typed'] or '(omitted)'), i18n.tr('Correction: {correction}', correction=row['correction']),
-                          i18n.tr('English: {value}', value=ctx['english'] or '—')])
+                          i18n.tr('{language}: {value}', language=reference, value=ctx['english'] or '—')])
         if row["ambiguous"]:
             lines.append(i18n.tr('Meaning is ambiguous in this context.'))
         if row["error"]:

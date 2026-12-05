@@ -16,6 +16,7 @@ from yt_whisper_subs import chapters
 from yt_whisper_subs import cfg
 from yt_whisper_subs import download_prefs
 from yt_whisper_subs import library_artifacts
+from yt_whisper_subs import language_pairs
 from yt_whisper_subs import library_channel_service
 from yt_whisper_subs import library_db
 from yt_whisper_subs import library_feed
@@ -72,12 +73,15 @@ class LibraryService(
         *,
         feed: library_feed.YtDlpFeed | None = None,
         downloader: library_pipeline.PipelineDownloader | None = None,
+        pair: language_pairs.LanguagePair | None = None,
     ) -> None:
         self.out_dir = out_dir.resolve()
         self.paths = paths
         self.video_dir = self.out_dir / "videos"
         self.metadata_dir = self.out_dir / "metadata"
         self.db = library_db.LibraryDb(self.out_dir / "library" / "catalog.sqlite3")
+        if pair is not None and pair != self.db.pair:
+            raise ValueError(f"Catalog location does not match language pair {pair.key}")
         self.db.initialize()
         cookies = self.cookies_from_browser()
         self._feed = feed or library_feed.YtDlpFeed(paths["python"], cookies)
@@ -537,7 +541,7 @@ class LibraryService(
         if not record or not record.local or not record.local.path.exists():
             raise RuntimeError("download this video before playing it")
         proc.require_command("mpv")
-        srts = playback.sidecar_subtitles(record.local.path)
+        srts = playback.sidecar_subtitles(record.local.path, self.db.pair.reference)
 
         def save(update: playback_progress.Update) -> None:
             """Persist and publish one paced observation from mpv's IPC thread.
@@ -559,6 +563,7 @@ class LibraryService(
                 self.vocabulary,
                 vocabulary.Source(f"youtube:{video_id}", video_id, record.meta.identity.title,
                                   record.meta.identity.url, str(record.local.path.resolve())),
+                self.db.pair.learning, reference=self.db.pair.reference,
             ),
         )
         playback.play_video(
@@ -596,9 +601,13 @@ class LibraryService(
         if not path.is_file():
             raise RuntimeError("This video file was removed. Use Open source to find the original video.")
         source = vocabulary.Source(event["source_key"], video_id, event["title"], event["url"], str(path))
-        capture = vocabulary_playback.WordCapture(self.vocabulary, source, event["language"])
+        capture = vocabulary_playback.WordCapture(
+            self.vocabulary, source, self.db.pair.learning, reference=self.db.pair.reference,
+        )
         session = playback.PlaybackSession(start_seconds=start, control=self._playback, words=capture)
-        playback.play_video(path, playback.sidecar_subtitles(path), self.playback_prefs(), session)
+        subtitle_base = language_pairs.subtitle_base(self.out_dir, path)
+        srts = playback.sidecar_subtitles(subtitle_base, self.db.pair.reference)
+        playback.play_video(path, srts, self.playback_prefs(), session)
 
     def seek(self, video_id: str, seconds: float) -> bool:
         """Seek the matching library-owned mpv process when it is active.

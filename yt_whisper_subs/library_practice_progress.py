@@ -14,6 +14,7 @@ from PySide6 import QtWidgets
 
 from yt_whisper_subs import library_practice_labels as labels
 from yt_whisper_subs import i18n
+from yt_whisper_subs import language_pairs
 from yt_whisper_subs import practice
 from yt_whisper_subs import practice_score
 from yt_whisper_subs import practice_stats
@@ -151,7 +152,7 @@ class OverallProgress(QtWidgets.QWidget):
             modes = i18n.nt('{count} practice type', '{count} practice types', len(day.modes))
             details = [f"{answers} · {modes}"]
             for mode in day.modes:
-                label = mode.track.label.replace("\n", " · ")
+                label = mode.track.label_for(self._db.pair).replace("\n", " · ")
                 percent = i18n.number(mode.score, '.1%')
                 count = i18n.nt('{count} graded answer', '{count} graded answers', mode.answers)
                 details.append(f"{label} · {percent} · {count}")
@@ -231,18 +232,21 @@ class ProgressPanel(QtWidgets.QWidget):
         series = []
         for direction, tint in ((practice.Direction.NL_EN, "#66d9ef"), (practice.Direction.EN_NL, "#ffd166"),
                                 (practice.Direction.SOUND, "#ac9dff")):
+            if direction == practice.Direction.SOUND and self._db.pair != language_pairs.DEFAULT:
+                continue
             points = [(row["day"], row["accuracy"] * 100, i18n.tr('{correct}/{attempts} correct', correct=row['correct'], attempts=row['attempts']))
                       for row in data["daily"] if row["direction"] == direction.value and row["accuracy"] is not None]
-            series.append({"label": direction.label, "color": tint, "points": points})
+            series.append({"label": direction.label_for(self._db.pair), "color": tint, "points": points})
         self._accuracy.set_series(series)
         points = []
         saved_total = data["saved_total"]
+        learning = language_pairs.language_name(self._db.pair.learning, i18n.language())
         for row in data["coverage"]:
             hint = i18n.tr('{words} distinct words', words=row['words'])
             if saved_total:
                 hint += '\n' + i18n.tr(
-                    '{saved}/{total} current saved Dutch words ({share:.1%})',
-                    saved=row['saved_words'], total=saved_total, share=row['saved_words'] / saved_total,
+                    '{saved}/{total} current saved {language} words ({share:.1%})',
+                    saved=row['saved_words'], total=saved_total, language=learning, share=row['saved_words'] / saved_total,
                 )
             points.append((row["day"], row["words"], hint))
         self._coverage.set_series([{"label": i18n.tr('Words explored'), "color": "#9ae78f", "points": points}])
@@ -258,7 +262,7 @@ class ProgressPanel(QtWidgets.QWidget):
             accuracy = i18n.number(row['accuracy'], '.0%') if row["accuracy"] is not None else "—"
             elapsed = f"{row['median_ms'] / 1000:.1f}s" if row["median_ms"] is not None else "—"
             due = i18n.date_text(datetime.fromtimestamp(row['due_at']), '%d %b %H:%M') if row["due_at"] else i18n.tr('Not graded')
-            values = [row["word"], practice.Direction(row["direction"]).label, row["shown"], row["correct"],
+            values = [row["word"], practice.Direction(row["direction"]).label_for(self._db.pair), row["shown"], row["correct"],
                       row["wrong"], accuracy, elapsed, due]
             keys = [row["word"].casefold(), row["direction"], row["shown"], row["correct"], row["wrong"],
                     row["accuracy"] if row["accuracy"] is not None else -1,
@@ -277,7 +281,7 @@ class ProgressPanel(QtWidgets.QWidget):
             attempts = row["correct"] + row["wrong"]
             accuracy = i18n.number(row['correct'] / attempts, '.0%') if attempts else "—"
             values = [i18n.date_text(datetime.fromtimestamp(row['created_at']), '%d %b %Y %H:%M'),
-                      practice.Direction(row["direction"]).label, row["shown"], row["correct"], row["wrong"],
+                      practice.Direction(row["direction"]).label_for(self._db.pair), row["shown"], row["correct"], row["wrong"],
                       accuracy, f"{row['answer_ms'] / 1000:.1f}s", labels.term(row["status"]).capitalize()]
             keys = [row["created_at"], row["direction"], row["shown"], row["correct"], row["wrong"],
                     row["correct"] / attempts if attempts else -1, row["answer_ms"], labels.term(row["status"])]

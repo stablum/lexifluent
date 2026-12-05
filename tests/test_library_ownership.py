@@ -204,9 +204,15 @@ class LibraryOwnershipTests(unittest.TestCase):
         Example: the first instance's catalog is never opened by the duplicate.
         """
 
-        with output_lock.OutputLock(self.root, "library"), mock.patch.object(library_app.proc, "configure_stdio"), mock.patch.object(library_app.QtWidgets.QApplication, "instance", return_value=mock.Mock()), mock.patch.object(library_app.QtWidgets.QMessageBox, "information") as message, mock.patch.object(library_app.library_service, "LibraryService") as service:
+        with (
+            output_lock.OutputLock(self.root, "library"),
+            mock.patch.object(library_app.proc, "configure_stdio"),
+            mock.patch.object(library_app.QtWidgets.QApplication, "instance", return_value=mock.Mock()),
+            mock.patch.object(library_app.QtWidgets.QMessageBox, "information") as message,
+            mock.patch.object(library_app.library_language_pairs, "Sessions") as sessions,
+        ):
             self.assertEqual(library_app.main(["--out-dir", str(self.root)]), 0)
-        service.assert_not_called()
+        sessions.assert_not_called()
         message.assert_called_once()
 
     def test_service_does_not_recover_while_an_orphan_child_still_writes(self) -> None:

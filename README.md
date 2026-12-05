@@ -5,7 +5,7 @@ for YouTube videos and local video files. The implementation lives in the
 `yt_whisper_subs/` package. It downloads a lossy compressed video when given a
 URL, extracts a small lossy audio track, runs local OpenAI Whisper to create
 primary language subtitles, conservatively checks their words, punctuation and
-capitalization with Luna, optionally translates Dutch subtitles to English
+capitalization with Luna, optionally translates subtitles into a reference language
 with the OpenAI Responses API, can create bilingual topic chapters from the
 finished timestamped transcript, and optionally launches `mpv` with dual
 subtitles and chapter navigation.
@@ -16,6 +16,8 @@ metadata, tracks channel uploads, optionally runs the existing subtitle
 pipeline for new videos, and opens downloaded entries through the same `mpv`
 dual-subtitle playback implementation. It is a PySide6 desktop application
 with YouTube Library, Practice, and Vocabulary tabs in one maximizable window.
+The [language pair selector](#language-pairs) switches the catalog and its exercises
+without restarting.
 
 This README is intentionally extensive. It is meant both as user documentation
 and as a design handoff for future Codex sessions that need to modify the
@@ -201,7 +203,8 @@ The companion library is optimized for a second workflow:
 
 ## Important Defaults
 
-These defaults live in `cfg.py` and the feature modules or preference types that own them:
+These defaults describe the original Dutch–English language pair. Operational
+defaults live in `cfg.py` and the feature modules or preference types that own them.
 
 | Area | Default |
 | --- | --- |
@@ -886,6 +889,40 @@ The current application version appears in the title bar and at the far right
 of the status bar, where it stays visible during activity messages. Both use
 `yt_whisper_subs.__version__`.
 
+### Language Pairs
+
+Open the **language pair selector** beside the desktop tabs and choose
+**Add language pair…**. Pick the language you want to learn and the reference
+language you already understand. For example, **Spanish · French** transcribes
+Spanish videos and produces French subtitles and vocabulary meanings. Word
+quizzes and sentence translations work in both directions inside that pair.
+Choose another pair from the same menu at any time. The app remembers the last
+selection and keeps each opened pair's position when you switch back.
+
+Each pair owns its channel subscriptions, downloaded files, subtitle and chapter
+yields, download queue, watch history, vocabulary and review schedule, practice
+rounds, drafts, and activity. You can track the same channel in two pairs and
+set different download and notification preferences. Work already started keeps
+its original pair. Opened pairs continue their channel checks during the session
+and share one video-processing slot. The selected pair owns the tray and new
+standby practice preparation.
+Other pairs load when you select them.
+
+The existing Dutch–English data stays at the original output root. Other pairs
+have independent SQLite catalogs and media under
+`<output root>/language-pairs/<learning>-<reference>/`. The app stores the pair
+list and last selection in `<output root>/library/language-pairs.json`. This layout
+also isolates cached subtitle and chapter files when the same video appears in
+multiple pairs. Each opened catalog gets the same startup backup policy.
+
+Additional pairs support subtitles, bilingual chapters, clickable vocabulary,
+word quizzes, sentence translation, word and phrase ordering, reading
+comprehension, and practice history. The supplied Dutch verb and pronunciation
+curricula, dictation and narrated comprehension are available in Dutch–English.
+The subtitle pipeline uses the selected Whisper language for transcription and
+OpenAI for non-English reference subtitles. Word capture and sentence ordering
+are tuned for text with spaces between words.
+
 ### Interface Languages
 
 Version **0.6.10** adds **English**, **Nederlands**, **Français**, and **Italiano**
@@ -893,8 +930,8 @@ under **Library → Settings → Interface language**. English is the initial de
 Language names always appear in their own language so the selector remains
 recognizable. Save the preference, then quit and reopen the library to apply it;
 closing to the tray alone does not restart it. The restart notice appears only
-when the saved language changes. The preference belongs to the output root's
-catalog, alongside other library settings.
+when the saved language changes. The interface setting and Windows startup
+preference apply across pairs. Exercise languages follow the selected pair.
 
 The interface choice covers library menus, filters, table headings, dialogs,
 notifications, vocabulary tools, practice navigation, exercise controls,
@@ -3769,7 +3806,14 @@ Exactly one source must be provided.
 | --- | --- | --- |
 | `--out-dir DIR` | `~/Videos/yt-whisper-subs` | Root for media, subtitles, chapters, metadata, logs, and library state. |
 | `--language LANGUAGE` | `nl` | Whisper language code, or `auto`. |
+| `--reference-language CODE` | Automatic English for Dutch | Set a reference language for an explicit `--language`. OpenAI translates subtitle text. Whisper audio translation supports English output. |
 | `--task transcribe|translate` | `transcribe` | Primary Whisper task. |
+
+For example, `python yt_whisper_subs.py VIDEO_URL --language es --reference-language fr --chapters`
+uses the Spanish–French catalog under `language-pairs/es-fr`. Add the same pair
+from the desktop selector to open that catalog. When an input video is outside
+the managed media directory, additional pairs place its sidecars in their own
+`local-subtitles` directory.
 
 ### Whisper And CUDA
 

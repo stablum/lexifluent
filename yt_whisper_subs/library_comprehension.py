@@ -70,7 +70,7 @@ class Panel(QtWidgets.QWidget):
         layout = QtWidgets.QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self._view)
-        self._view.card.idle(self._direction.label, i18n.tr('Read or listen to a Dutch text and answer the questions.'))
+        self._view.card.idle(self._direction.label, i18n.tr('Read or listen to a passage and answer the questions.'))
         for widget in (self._view.action, self._view.resume, self._view.flag, self._view.retry,
                        self._view.cancel, self._view.rail, self._view.bar):
             widget.hide()

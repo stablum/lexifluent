@@ -13,6 +13,7 @@ from PySide6 import QtGui
 from PySide6 import QtWidgets
 
 from yt_whisper_subs import i18n
+from yt_whisper_subs import language_pairs
 from yt_whisper_subs import library_practice_reminders as reminders
 from yt_whisper_subs import library_theme
 from yt_whisper_subs import library_types as types
@@ -43,12 +44,13 @@ class TrayBalloon(QtWidgets.QDialog):
     practice_snoozed = QtCore.Signal()
     settings_requested = QtCore.Signal()
 
-    def __init__(self, parent: QtWidgets.QWidget) -> None:
+    def __init__(self, parent: QtWidgets.QWidget, *, pair: language_pairs.LanguagePair = language_pairs.DEFAULT) -> None:
         """Build the common heading and close control; e.g. Escape follows the same dismissal path."""
 
         flags = QtCore.Qt.WindowType.Tool | QtCore.Qt.WindowType.FramelessWindowHint
         flags |= QtCore.Qt.WindowType.WindowStaysOnTopHint
         super().__init__(parent, flags)
+        self._pair = pair
         self.setObjectName("trayBalloon")
         self.setAttribute(QtCore.Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setStyleSheet(library_theme.STYLE)
@@ -169,7 +171,7 @@ class TrayBalloon(QtWidgets.QDialog):
             self._close.setToolTip(i18n.tr('Dismiss notification (Escape)'))
             return
         if self._practice is None:
-            self._practice = reminders.PracticeNotice()
+            self._practice = reminders.PracticeNotice(pair=self._pair)
             self._practice.snoozed.connect(self.practice_snoozed)
             self._practice.requested.connect(lambda: self.practice_requested.emit(False))
             self._root.insertWidget(2, self._practice, 1)

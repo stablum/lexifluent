@@ -26,7 +26,7 @@ class Worker:
             return attached
         try:
             args = argparse.Namespace(openai_practice_model=jobs[0]["model"], openai_practice_reasoning=jobs[0]["reasoning"])
-            generator = self._generator or accretion.Generator(args)
+            generator = self._generator or accretion.Generator(args, pair=self._db.pair)
             if jobs[0]["proposal"] is None:
                 proposals = generator.analyse(jobs)
                 if len(proposals) != len(jobs) or {item.id for item in proposals} != {row["id"] for row in jobs}:
