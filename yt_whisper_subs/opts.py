@@ -6,6 +6,7 @@ Example: `opts.should_compact_subtitles(args, is_english=False)`.
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 
 from yt_whisper_subs import cfg
 from yt_whisper_subs import language_pairs
@@ -43,6 +44,33 @@ def language_pair(args: argparse.Namespace) -> language_pairs.LanguagePair:
 
     learning = getattr(args, "language", "nl")
     return language_pairs.LanguagePair("nl" if is_dutch_language(learning) else learning, reference_language(args))
+
+
+def output_root(args: argparse.Namespace, base: Path) -> Path:
+    """Route CLI yields by language and task, for example Spanish into its own cache."""
+
+    managed = language_pairs.LanguagePair.nested_at_root(base)
+    requested = language_pair(args) if args.reference_language else None
+    if managed is not None:
+        if requested is None:
+            raise ValueError(f"Use --language {managed.learning} --reference-language {managed.reference} "
+                             "with this language pair's output directory")
+        if requested != managed:
+            raise ValueError(f"The requested language pair does not match the output directory ({managed.key})")
+        return base
+
+    standalone = args.task == "translate" or (requested is None and not is_dutch_language(args.language))
+    run_name = f"{args.language.casefold()}-{args.task}" if standalone else None
+    if base.name.casefold() == language_pairs.STANDALONE_DIR:
+        raise ValueError(f"Use the base output directory: {base.parent}")
+    if language_pairs.standalone_at_root(base):
+        if base.name.casefold() != run_name:
+            raise ValueError(f"The language and task do not match this standalone output directory; "
+                             f"use the base output directory: {base.parent.parent}")
+        return base
+    if run_name is not None:
+        return base / language_pairs.STANDALONE_DIR / run_name
+    return requested.root(base) if requested is not None else base
 
 
 def english_model(args: argparse.Namespace) -> str:

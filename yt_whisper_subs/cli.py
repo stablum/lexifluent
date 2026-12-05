@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import re
 
 from yt_whisper_subs import cfg
 from yt_whisper_subs import language_pairs
@@ -49,8 +50,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--language",
-        default="nl",
-        help="Whisper language code, or 'auto' to let Whisper detect it. Default: nl.",
+        help=f"Whisper language code, or 'auto' to let Whisper detect it. Default: {language_pairs.DEFAULT.learning}.",
     )
     parser.add_argument("--model", choices=cfg.MODEL_CHOICES, default="turbo")
     parser.add_argument(
@@ -417,9 +417,15 @@ def parse_args() -> argparse.Namespace:
     )
 
     args = parser.parse_args()
-    if args.reference_language:
+    if args.language is not None:
+        args.language = args.language.strip()
+        if not re.fullmatch(r"[a-z]+(?:[ -][a-z]+)*", args.language, flags=re.IGNORECASE | re.ASCII):
+            parser.error("--language must be a Whisper language code, language name, or auto")
+    if args.reference_language is not None:
+        if args.language is None:
+            parser.error("--reference-language requires an explicit --language")
         try:
-            pair = language_pairs.LanguagePair.parse(f"{args.language}-{args.reference_language}")
+            pair = language_pairs.LanguagePair.parse(f"{args.language}-{args.reference_language.strip()}")
         except ValueError as exc:
             parser.error(str(exc))
         args.language, args.reference_language = pair
@@ -427,6 +433,10 @@ def parse_args() -> argparse.Namespace:
             parser.error("--reference-language requires --task transcribe")
         if args.english_translation_provider == "whisper" and pair.reference != "en":
             parser.error("Whisper audio translation only supports English output")
+    elif args.language is None or opts.is_dutch_language(args.language):
+        args.language = language_pairs.DEFAULT.learning
+    elif args.language.casefold() == "auto":
+        args.language = "auto"
     explicit_sources = [value for value in (args.source, args.url, args.video_file) if value]
     if len(explicit_sources) != 1:
         parser.error("provide exactly one source: positional SOURCE, --url, or --video-file")

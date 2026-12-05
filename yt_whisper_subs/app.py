@@ -8,7 +8,7 @@ from __future__ import annotations
 import sys
 
 from yt_whisper_subs import cli
-from yt_whisper_subs import language_pairs
+from yt_whisper_subs import opts
 from yt_whisper_subs import pipeline
 from yt_whisper_subs import pipeline_progress as progress
 from yt_whisper_subs import proc
@@ -23,27 +23,18 @@ def main() -> int:
 
     proc.configure_stdio()
     args = cli.parse_args()
-    paths = proc.venv_paths()
-    out_dir = pipeline.resolve_output_dir(args.out_dir)
-    managed_pair = language_pairs.LanguagePair.at_root(out_dir)
-    if args.reference_language:
-        pair = language_pairs.LanguagePair(args.language, args.reference_language)
-        if managed_pair != language_pairs.DEFAULT:
-            if managed_pair != pair:
-                print("error: the requested language pair does not match the output directory", file=sys.stderr)
-                return 1
-        else:
-            out_dir = pair.root(out_dir)
-    elif managed_pair != language_pairs.DEFAULT:
-        print(f"error: use --language {managed_pair.learning} --reference-language {managed_pair.reference} "
-              "with this language pair's output directory", file=sys.stderr)
+    try:
+        base = pipeline.resolve_output_dir(args.out_dir)
+        out_dir = opts.output_root(args, base)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
         return 1
     log_path = runlog.resolve_log_path(args, out_dir)
 
     with runlog.RunLogger(log_path):
         runlog.print_run_header(args, out_dir, log_path)
         try:
-            return pipeline.run_pipeline(args, paths, out_dir, log_path)
+            return pipeline.run_pipeline(args, proc.venv_paths(), out_dir, log_path)
         except Exception as exc:
             progress.emit_failure(exc)
             print(f"error: {exc}", file=sys.stderr)

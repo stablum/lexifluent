@@ -913,7 +913,8 @@ have independent SQLite catalogs and media under
 `<output root>/language-pairs/<learning>-<reference>/`. The app stores the pair
 list and last selection in `<output root>/library/language-pairs.json`. This layout
 also isolates cached subtitle and chapter files when the same video appears in
-multiple pairs. Each opened catalog gets the same startup backup policy.
+multiple pairs. Standalone CLI runs use a separate cache keyed by source language
+and Whisper task. Each opened catalog gets the same startup backup policy.
 
 Additional pairs support subtitles, bilingual chapters, clickable vocabulary,
 word quizzes, sentence translation, word and phrase ordering, reading
@@ -3804,17 +3805,24 @@ Exactly one source must be provided.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `--out-dir DIR` | `~/Videos/yt-whisper-subs` | Root for media, subtitles, chapters, metadata, logs, and library state. |
+| `--out-dir DIR` | `~/Videos/yt-whisper-subs` | Base for media, subtitles, chapters, metadata, logs, and library state. You can also pass a matching catalog or standalone run directory directly. |
 | `--language LANGUAGE` | `nl` | Whisper language code, or `auto`. |
 | `--reference-language CODE` | Automatic English for Dutch | Set a reference language for an explicit `--language`. OpenAI translates subtitle text. Whisper audio translation supports English output. |
 | `--task transcribe|translate` | `transcribe` | Primary Whisper task. |
 
 For example, `python yt_whisper_subs.py VIDEO_URL --language es --reference-language fr --chapters`
 uses the Spanish–French catalog under `language-pairs/es-fr`. Add the same pair
-from the desktop selector to open that catalog. Keep both language flags when
-passing a pair's output directory directly to the CLI. When an input video is outside
-the managed media directory, additional pairs place its sidecars in their own
-`local-subtitles` directory.
+from the desktop selector to open that catalog. To pass an additional pair's
+directory directly, supply both language flags with matching codes. The
+Dutch–English catalog uses the base directory.
+
+Non-Dutch transcriptions without a reference language and all primary Whisper
+translations use `standalone/<language>-<task>/` under the base directory.
+For example, `--language es` uses `standalone/es-transcribe/`, and
+`--language auto --task translate` uses `standalone/auto-translate/`. When
+passing a standalone run directory directly, use matching language and task
+options. Additional pairs and standalone runs keep the sidecars for external
+input videos in their own `local-subtitles` directory.
 
 ### Whisper And CUDA
 

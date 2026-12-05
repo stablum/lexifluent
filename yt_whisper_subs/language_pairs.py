@@ -19,6 +19,8 @@ lt lv mg mi mk ml mn mr ms mt my ne nl nn no oc pa pl ps pt ro ru sa sd
 si sk sl sn so sq sr su sv sw ta te tg th tk tl tr tt uk ur uz vi yi yo yue zh
 """.split())
 _CODE = re.compile(r"[a-z]{2,3}", re.ASCII)
+_PAIR_DIR = "language-pairs"
+STANDALONE_DIR = "standalone"
 
 
 class LanguagePair(NamedTuple):
@@ -45,18 +47,26 @@ class LanguagePair(NamedTuple):
     def root(self, base: Path) -> Path:
         """Keep the original Dutch–English catalog at its existing location."""
 
-        return base if self == DEFAULT else base / "language-pairs" / self.key
+        return base if self == DEFAULT else base / _PAIR_DIR / self.key
+
+    @classmethod
+    def nested_at_root(cls, root: Path) -> LanguagePair | None:
+        """Validate reserved catalog paths, for example `language-pairs/fr-de`."""
+
+        if root.name.casefold() == _PAIR_DIR:
+            raise ValueError(f"Choose the base output directory or a catalog under {root}")
+        if root.parent.name.casefold() != _PAIR_DIR:
+            return None
+        pair = cls.parse(root.name)
+        if pair == DEFAULT:
+            raise ValueError(f"The Dutch–English catalog uses the base output directory: {root.parent.parent}")
+        return pair
 
     @classmethod
     def at_root(cls, root: Path) -> LanguagePair:
-        """Recognize app-managed output roots when running a CLI child."""
+        """Resolve the language owner of a catalog, including the original base directory."""
 
-        if root.parent.name == "language-pairs":
-            try:
-                return cls.parse(root.name)
-            except ValueError:
-                pass
-        return DEFAULT
+        return cls.nested_at_root(root) or DEFAULT
 
     def label(self, locale: str = "en") -> str:
         """Display a learner-first label, for example French · German reference."""
@@ -87,10 +97,18 @@ def subtitle_path(video: Path, reference: str) -> Path:
     return video.with_name(f"{video.stem}.{reference}.srt")
 
 
-def subtitle_base(root: Path, video: Path) -> Path:
-    """Keep external local-file subtitles inside a non-default pair's output root."""
+def standalone_at_root(root: Path) -> bool:
+    """Recognize a standalone run root, for example `standalone/es-transcribe`."""
 
-    if LanguagePair.at_root(root) == DEFAULT or video.parent == root / "videos":
+    return root.parent.name.casefold() == STANDALONE_DIR
+
+
+def subtitle_base(root: Path, video: Path) -> Path:
+    """Isolate sidecars for external videos, for example a clip shared by two pairs."""
+
+    if video.parent == root / "videos":
+        return video
+    if not standalone_at_root(root) and LanguagePair.at_root(root) == DEFAULT:
         return video
     identity = hashlib.sha256(str(video.resolve()).encode()).hexdigest()[:16]
     return root / "local-subtitles" / f"{video.stem}-{identity}{video.suffix}"

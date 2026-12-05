@@ -43,14 +43,17 @@ def main(argv: list[str] | None = None) -> int:
 
     proc.configure_stdio()
     args = parse_args(argv)
-    out_dir = pipeline.resolve_output_dir(args.out_dir)
-    if language_pairs.LanguagePair.at_root(out_dir) != language_pairs.DEFAULT:
-        out_dir = out_dir.parent.parent
     qt_app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv[:1])
     qt_app.setApplicationName("yt-whisper-subs YouTube Library")
     qt_app.setOrganizationName("yt-whisper-subs")
     qt_app.setQuitOnLastWindowClosed(False)
     try:
+        out_dir = pipeline.resolve_output_dir(args.out_dir)
+        if out_dir.name.casefold() == language_pairs.STANDALONE_DIR:
+            out_dir = out_dir.parent
+        elif (language_pairs.standalone_at_root(out_dir)
+              or language_pairs.LanguagePair.nested_at_root(out_dir) is not None):
+            out_dir = out_dir.parent.parent
         with output_lock.OutputLock(out_dir, "library"):
             registry = language_pairs.Registry(out_dir)
             sessions = library_language_pairs.Sessions(registry, proc.venv_paths(), qt_app)

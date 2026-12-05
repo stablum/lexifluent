@@ -1,11 +1,13 @@
 """Verify catalog isolation and switching with a non-English reference language."""
 
 import argparse
+import io
 import json
 import sys
 import tempfile
 import time
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -16,6 +18,7 @@ from yt_whisper_subs import app, language_pairs, library_artifacts, library_db, 
 from yt_whisper_subs import library_pipeline, library_practice, library_practice_ready, library_types
 from yt_whisper_subs import openai_translate, pipeline, playback, practice, practice_service, practice_stats
 from yt_whisper_subs import vocabulary, vocabulary_playback, vocabulary_translate, vocabulary_worker
+from yt_whisper_subs import yield_files
 
 
 _PAIR = language_pairs.LanguagePair.parse("en-fr")
@@ -123,23 +126,113 @@ class LanguagePairTests(unittest.TestCase):
             self.assertIn("language en into natural, concise language fr", prompt)
 
     def test_cli_validates_the_pair_before_accessing_its_output_root(self) -> None:
-        """Stop the CLI from routing another language into a managed pair's yields."""
+        """Reject missing flags and invalid catalog paths before creating any yields."""
+
+        es_fr = ["--language", "es", "--reference-language", "fr"]
+        cases = (
+            ("language-pairs/en-fr", [], "Use --language en --reference-language fr"),
+            ("language-pairs/en-fr", es_fr, "does not match the output directory"),
+            ("language-pairs/en-fr", ["--language", "en"], "Use --language en --reference-language fr"),
+            ("language-pairs/sp-fr", es_fr, "Invalid language pair: sp-fr"),
+            ("language-pairs/nl-en", es_fr, "Dutch–English catalog uses the base output directory"),
+            ("language-pairs", es_fr, "Choose the base output directory"),
+            ("standalone/es-transcribe", ["--language", "en"], "do not match this standalone output directory"),
+            ("standalone/es-transcribe", ["--language", "es", "--task", "translate"],
+             "do not match this standalone output directory"),
+        )
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(app.proc, "configure_stdio"),
+            mock.patch.object(app.pipeline, "run_pipeline") as run,
+        ):
+            base = Path(tmp)
+            for path, flags, error in cases:
+                root = base / path
+                argv = ["yt_whisper_subs.py", "sample.mkv", "--out-dir", str(root), *flags]
+                with self.subTest(path=path, flags=flags), mock.patch.object(sys, "argv", argv):
+                    with redirect_stderr(io.StringIO()) as stderr:
+                        self.assertEqual(app.main(), 1)
+                    self.assertIn(error, stderr.getvalue())
+
+            argv = ["yt_whisper_subs.py", "sample.mkv", "--out-dir", str(base / "language-pairs/nl-fr"),
+                    "--reference-language", "fr"]
+            with mock.patch.object(sys, "argv", argv), redirect_stderr(io.StringIO()) as stderr:
+                with self.assertRaises(SystemExit) as exc:
+                    app.main()
+                self.assertEqual(exc.exception.code, 2)
+            self.assertIn("requires an explicit --language", stderr.getvalue())
+            run.assert_not_called()
+            self.assertEqual(list(base.iterdir()), [])
+
+    def test_cli_routes_catalog_and_standalone_runs_to_matching_roots(self) -> None:
+        """Keep Dutch defaults and matching GUI jobs usable alongside separate Whisper tasks."""
+
+        es_fr = ["--language=es", "--reference-language=fr"]
+        cases = (
+            (".", [], "."),
+            (".", ["--language", "Dutch"], "."),
+            (".", ["--language", "nl", "--reference-language", "en"], "."),
+            (".", es_fr, "language-pairs/es-fr"),
+            ("language-pairs/es-fr", es_fr, "language-pairs/es-fr"),
+            ("language-pairs/nl-fr", ["--language", "nl", "--reference-language", "fr"], "language-pairs/nl-fr"),
+            (".", ["--language", "es"], "standalone/es-transcribe"),
+            (".", ["--language", "auto"], "standalone/auto-transcribe"),
+            (".", ["--task", "translate"], "standalone/nl-translate"),
+            ("standalone/es-transcribe", ["--language", "es"], "standalone/es-transcribe"),
+        )
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(app.proc, "configure_stdio"),
+            mock.patch.object(app.pipeline, "run_pipeline", return_value=0) as run,
+            redirect_stdout(io.StringIO()),
+        ):
+            base = Path(tmp).resolve()
+            for path, flags, expected in cases:
+                argv = ["yt_whisper_subs.py", "sample.mkv", "--out-dir", str(base / path), *flags]
+                with self.subTest(path=path, flags=flags), mock.patch.object(sys, "argv", argv):
+                    self.assertEqual(app.main(), 0)
+                    self.assertEqual(run.call_args.args[2], base / expected)
+
+    def test_standalone_run_keeps_catalog_subtitles_out_of_its_cache(self) -> None:
+        """Generate Spanish for the same local video and leave the Dutch archive and sidecar intact."""
 
         with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
-            root = _PAIR.root(base)
-            argv = ["yt_whisper_subs.py", "sample.mkv", "--out-dir", str(root)]
+            base = Path(tmp).resolve()
+            video = base / "videos" / "sample.mkv"
+            video.parent.mkdir()
+            video.touch()
+            dutch = _SRT.format(line="Dit is een Nederlandse zin.")
+            dutch_archive = base / "subtitles" / "sample.srt"
+            dutch_archive.parent.mkdir()
+            dutch_archive.write_text(dutch, encoding="utf-8")
+            video.with_suffix(".srt").write_text(dutch, encoding="utf-8")
+            spanish = _SRT.format(line="Esta es una frase en español.")
+            argv = ["yt_whisper_subs.py", str(video), "--out-dir", str(base), "--language", "es",
+                    "--no-play", "--no-transcription-review", "--no-compact-subs", "--subtitle-gap-extension", "0"]
+
+            def transcribe(_audio, target, *_args):
+                """Stand in for Whisper while exercising real subtitle publication."""
+
+                yield_files.atomic_write(target, spanish)
+
             with (
-                mock.patch.object(app.proc, "configure_stdio"),
-                mock.patch.object(app.pipeline, "run_pipeline") as run,
-                mock.patch.object(sys, "stderr"),
                 mock.patch.object(sys, "argv", argv),
+                mock.patch.object(app.proc, "configure_stdio"),
+                mock.patch.object(pipeline.PipelineRunner, "_ensure_whisper_ready"),
+                mock.patch.object(pipeline.media, "extract_audio"),
+                mock.patch.object(pipeline.whisper_local, "run_whisper", side_effect=transcribe) as whisper,
+                redirect_stdout(io.StringIO()),
             ):
-                self.assertEqual(app.main(), 1)
-                argv.extend(["--language", "es", "--reference-language", "fr"])
-                self.assertEqual(app.main(), 1)
-            run.assert_not_called()
-            self.assertFalse(root.exists())
+                self.assertEqual(app.main(), 0)
+                self.assertEqual(app.main(), 0)
+            whisper.assert_called_once()
+            sidecar = whisper.call_args.args[1]
+            root = base / "standalone" / "es-transcribe"
+            self.assertEqual(sidecar.parent, root / "local-subtitles")
+            self.assertEqual(sidecar.read_text(encoding="utf-8"), spanish)
+            self.assertEqual((root / "subtitles" / sidecar.name).read_text(encoding="utf-8"), spanish)
+            self.assertEqual(video.with_suffix(".srt").read_text(encoding="utf-8"), dutch)
+            self.assertEqual(dutch_archive.read_text(encoding="utf-8"), dutch)
 
     def test_native_pair_menu_retains_windows_and_restores_selection(self) -> None:
         """Switch via a native action while keeping the existing window's search state."""
