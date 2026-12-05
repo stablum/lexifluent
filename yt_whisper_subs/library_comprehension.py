@@ -27,6 +27,7 @@ class Run(pd.BaseModel):
     elapsed: int = 0
     closed: bool = False
     restoring: bool = False
+    fresh: bool = False
     phase: str = 'idle'
 
 
@@ -34,6 +35,7 @@ class Panel(QtWidgets.QWidget):
     """Bind one modality to the same audited-passage strategy; e.g. reading and listening maintain separate resumable sessions."""
 
     activity_changed = QtCore.Signal()
+    round_prepared = QtCore.Signal(str)
     round_reviewed = QtCore.Signal()
     speech_changed = QtCore.Signal(int, str)
     passage_requested = QtCore.Signal(list)
@@ -81,15 +83,17 @@ class Panel(QtWidgets.QWidget):
 
         return self._run.session
 
-    def enter_sequence(self) -> None:
-        """Start cached text from an earlier summary once its corrections have been viewed."""
+    def enter_sequence(self, round_id: str | None) -> None:
+        """Use a fresh passage or resume the sequence's exact passage and position."""
 
-        if self.isVisible() and self._run.phase == 'summary':
-            summary = self._db.comprehension_summary(self._run.session)
-            if not summary['unseen'] and summary['graded'] + summary['invalid'] >= summary['submitted']:
-                self._new(cached=True)
-                return
-        self.activate()
+        if not self.isVisible() or self._task:
+            return
+        if round_id is None:
+            self._new(cached=False, fresh=True)
+        else:
+            if self._run.session != round_id:
+                self._run.session, self._run.row, self._run.phase = round_id, None, 'ready'
+            self.activate()
 
     def activate(self) -> None:
         """Open the first question automatically and restore the last review position; e.g. no Start round click is needed."""
@@ -102,6 +106,8 @@ class Panel(QtWidgets.QWidget):
             return
         if self._run.phase == 'summary':
             self._outline()
+            return
+        if self._run.fresh and self._run.phase == 'error':
             return
         if not self._run.session:
             self._run.session = self._db.comprehension_resume(self._direction.value)
@@ -127,11 +133,12 @@ class Panel(QtWidgets.QWidget):
         self._jump(row['id']) if row else self._summary()
         self._checks.resume(self._engine)
 
-    def _new(self, *, cached=False) -> None:
+    def _new(self, *, cached: bool = False, fresh: bool = False) -> None:
         """Prepare privately in a worker and replace only after success; e.g. a reviewer outage leaves the previous session and draft intact."""
 
         if self._task or self._run.closed:
             return
+        self._run.fresh = self._run.fresh or fresh
         self._save_draft()
         try:
             opts = self._view.options.options()
@@ -154,12 +161,13 @@ class Panel(QtWidgets.QWidget):
         self._view.options.setEnabled(False)
         self._view.bar.setRange(0, 0)
         self._view.bar.show()
+        fresh = self._run.fresh
 
         def prepare(report):
             """Show quality failures separately from transport or audio failures."""
 
             try:
-                return self._engine.start(opts, report, cached_first=cached)
+                return self._engine.start(opts, report, cached_first=cached and not fresh, fresh=fresh)
             except (comp.DraftRejected, comp.AuditIncomplete) as err:
                 return err
 
@@ -188,6 +196,8 @@ class Panel(QtWidgets.QWidget):
                        i18n.tr('The text and questions did not pass the independent review. Try again for a new draft.'))
             return
         self._run.session, self._run.phase = result, 'ready'
+        self._run.fresh = False
+        self.round_prepared.emit(result)
         if self.isVisible():
             self._resume()
         else:
@@ -221,7 +231,7 @@ class Panel(QtWidgets.QWidget):
         self._view.rail.hide()
         self._view.flag.hide()
         self._view.retry.hide()
-        self._view.resume.setVisible(bool(self._run.session))
+        self._view.resume.setVisible(bool(self._run.session) and not self._run.fresh)
         self._view.action.setText(i18n.tr('Try again'))
         self._view.action.setEnabled(True)
         self._view.action.show()

@@ -133,6 +133,13 @@ class ReadyDbMixin:
                                    and all(item[key] == value for key, value in policy.items()) for item in rows)
             return row["id"] if healthy else None
 
+    def practice_round_stopped(self, track: practice_tracks.Track, round_id: str) -> bool:
+        """Recognize a retired guided round, e.g. one replaced during standalone practice."""
+
+        with self._connect() as conn:
+            row = conn.execute(f"SELECT status FROM {track.kind}_sessions WHERE id=?", (round_id,)).fetchone()
+            return row is None or row["status"] == "stopped"
+
     def practice_session_matches(self, kind: str, session_id: str, opts) -> bool:
         """Check whether an active round covers the request, e.g. a saved ten-question round does not cover six."""
 

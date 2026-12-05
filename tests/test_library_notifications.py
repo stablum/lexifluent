@@ -31,6 +31,7 @@ from yt_whisper_subs import library_practice_reminders as reminders  # noqa: E40
 from yt_whisper_subs import library_practice
 from yt_whisper_subs import practice_service  # noqa: E402
 from yt_whisper_subs import practice_stats
+from yt_whisper_subs import practice_tracks
 from yt_whisper_subs import library_service  # noqa: E402
 from yt_whisper_subs import library_types as types  # noqa: E402
 from yt_whisper_subs import library_views as views  # noqa: E402
@@ -499,7 +500,7 @@ class TrayNotificationTests(unittest.TestCase):
         self.assertIs(view.window(), self._window)
         self.assertFalse(balloon.isVisible())
         self.assertEqual(view._tabs.currentIndex(), library_practice.Page.WORD_EN_NL)
-        self.assertIn('2/11', view._sequence._status.text())
+        self.assertIn(f'2/{len(practice_tracks.for_pair(db.pair))}', view._sequence._status.text())
         self.assertIsNone(db.practice_last_answer(time.time()))
 
     def test_vocabulary_tab_can_open_before_practice_and_keep_its_selection(self) -> None:

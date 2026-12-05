@@ -459,13 +459,63 @@ class PracticeViewTests(unittest.TestCase):
                     self.assertEqual(bar.current, track)
                     bar._skip.click()
                 else:
-                    self.dialog._panels[library_practice.Page.for_track(track)].round_reviewed.emit()
+                    panel = self.dialog._panels[page]
+                    panel.round_prepared.emit(f'round-{idx}')
+                    panel.round_reviewed.emit()
             self.app.processEvents()
         self.assertIsNone(bar.current)
         self.assertIn(f'{len(tracks) - 1} completed · 1 skipped', bar._status.text())
         self.assertFalse(any('Full practice resumes here' in button.accessibleDescription()
                              for button in self.dialog._nav._buttons.buttons()))
         self.assertEqual(practice_stats.snapshot(self.db)['totals']['attempts'], 0)
+
+    def test_full_practice_starts_full_round_and_reuses_unanswered_questions(self) -> None:
+        """Replace a partial quiz, e.g. two unused prompts and one new prompt make a blank three-question round."""
+
+        self.quiz._controls.count.setValue(3)
+        self.dialog.show_page(False)
+        self._wait_ready()
+        previous = self.quiz.round_id
+        current = self.quiz._current
+        self.quiz._answers._buttons[current['correct_idx']].click()
+        bar = self.dialog._sequence
+        calls = len(self.engine._provider.calls)
+        bar._start.click()
+        self._wait_ready()
+        guided = self.quiz.round_id
+        self.assertNotEqual(guided, previous)
+        self.assertEqual(bar.round_id, guided)
+        self.assertEqual(self.quiz._current['ordinal'], 1)
+        self.assertEqual(self.db.practice_summary(guided)['planned'], 3)
+        with self.db._connect() as conn:
+            query = 'SELECT question_id FROM practice_presentations WHERE session_id=? AND outcome IS NULL'
+            old_questions = {row[0] for row in conn.execute(query, (previous,))}
+            new_questions = {row[0] for row in conn.execute(query, (guided,))}
+        self.assertEqual(len(new_questions), 3)
+        self.assertEqual(len(old_questions), 2)
+        self.assertLessEqual(old_questions, new_questions)
+        self.assertEqual([len(rows) for rows, _ in self.engine._provider.calls[calls:]], [1])
+        self.assertEqual(self.db.practice_summary(previous)['correct'], 1)
+        self.assertEqual(practice_activity.read(self.db).answers, 1)
+
+        with mock.patch.object(self.dialog._quizzes[practice.Direction.EN_NL], 'enter_sequence'):
+            bar._skip.click()
+            self.assertEqual(bar.current, practice_tracks.Track.WORD_EN_NL)
+            bar._restart.click()
+            self._wait_ready()
+        restarted = self.quiz.round_id
+        self.assertNotEqual(restarted, guided)
+        self.assertEqual(bar.current, practice_tracks.Track.WORD_NL_EN)
+        self.assertIn('1/13', bar._status.text())
+        self.assertEqual(self.db.practice_summary(restarted)['planned'], 3)
+
+        # Closing before the first answer must still resume this exact replacement.
+        self._close()
+        self.dialog = self._dialog()
+        self.dialog._sequence._start.click()
+        self._wait_ready()
+        self.assertEqual(self.quiz.round_id, restarted)
+        self.assertEqual(practice_activity.read(self.db).answers, 1)
 
     def test_closing_during_generation_cancels_without_a_partial_round(self) -> None:
         """A delayed provider must not hold the window open or invent exposures; e.g. close during an API call."""

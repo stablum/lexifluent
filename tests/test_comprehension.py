@@ -108,6 +108,24 @@ class ComprehensionTests(unittest.TestCase):
         self.assertNotEqual(before.questions[0].prompt, after.questions[0].prompt)
         self.assertIn('verraadt', self.db.comprehension_passage(1)['error'])
 
+    def test_fresh_comprehension_reuses_only_an_unopened_round_at_requested_size(self):
+        """Start a clean passage with the chosen mix while keeping a partial answer and using prepared stock."""
+
+        previous = self._start()
+        row = self._open(previous)
+        self.db.comprehension_submit(row['id'], row['content']['correct_idx'], 12)
+        opts = self.opts.model_copy(update={'mc': 1, 'open': 1})
+        prepared = self.engine.start(opts, lambda _: None, background=True)
+        with mock.patch.object(self.provider, 'generate', side_effect=AssertionError('Unexpected regeneration')):
+            fresh = self.engine.start(opts, lambda _: None, fresh=True)
+            self.assertEqual(self.engine.start(opts, lambda _: None, fresh=True), fresh)
+        self.assertEqual(fresh, prepared)
+        rows = self.db.comprehension_history(fresh)
+        self.assertEqual([r['kind'] for r in rows], ['mc', 'open'])
+        self.assertTrue(all(r['answer_text'] is None for r in rows))
+        self.assertEqual(self.db.comprehension_session(previous)['status'], 'stopped')
+        self.assertEqual(practice_activity.read(self.db).answers, 1)
+
     def test_incomplete_audit_retains_generated_text_for_retry(self):
         """A missing reviewer result cannot trigger a paid rewrite or silently approve a question."""
 

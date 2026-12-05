@@ -64,8 +64,9 @@ class _Run(pd.BaseModel):
     pending: bool = True
     closed: bool = False
     operation: str = ""
+    restart_after_grade: bool = False
+    fresh: bool = False
     empty: str = ""
-    at_end: bool = False
 
 
 
@@ -73,6 +74,7 @@ class WrittenPanel(QtWidgets.QWidget):
     """Coordinate round preparation and typed input, with immediate feedback for verb forms."""
 
     activity_changed = QtCore.Signal()
+    round_prepared = QtCore.Signal(str)
     round_reviewed = QtCore.Signal()
     speech_changed = QtCore.Signal(int, str)
 
@@ -112,12 +114,18 @@ class WrittenPanel(QtWidgets.QWidget):
 
         return self._run.session
 
-    def enter_sequence(self) -> None:
-        """Reuse an open round or start a cached one from an earlier summary."""
+    def enter_sequence(self, round_id: str | None) -> None:
+        """Prepare a full round or reopen its saved position, e.g. resume a typed draft."""
 
-        if self._active and self._run.at_end and self._run.row is None and not self._task:
-            self._prepare(cached_first=True)
+        if not self._active:
+            return
+        if self._task:
+            self._run.restart_after_grade = round_id is None and self._run.operation == "grade"
+        elif round_id is None:
+            self._prepare(cached_first=True, fresh=True)
         else:
+            if self._run.session != round_id:
+                self._run.session, self._run.row, self._run.pending = round_id, None, True
             self.activate()
 
     def activate(self) -> None:
@@ -156,18 +164,19 @@ class WrittenPanel(QtWidgets.QWidget):
         self._view.action.setDefault(False)
         self._view.action.show()
 
-    def _prepare(self, *, cached_first: bool = False, early: bool = False) -> None:
+    def _prepare(self, *, cached_first: bool = False, early: bool = False, fresh: bool = False) -> None:
         """Prepare checked content off the GUI thread; e.g. generation failure preserves an earlier round."""
 
         if self._task or self._run.closed:
             return
+        self._run.fresh = self._run.fresh or fresh
+        cached_first = cached_first or self._run.fresh
         opts = self._view.options.options()
         self._db.set_setting(self._mode.settings_key, opts.model_dump_json())
         if early:
             opts = opts.model_copy(update={"include_early": True})
         self._run.pending = False
         self._run.empty = ""
-        self._run.at_end = False
         self._idle(i18n.tr('Preparing {value}…', value=self._mode.label.lower()),
                    i18n.tr('Preparing and checking your exercises.'), i18n.tr('Preparing…'))
 
@@ -212,11 +221,13 @@ class WrittenPanel(QtWidgets.QWidget):
         self._task = None
         if isinstance(result, practice_round.NothingToPractice):
             self._run.empty = result.reason
-            self._run.session = self._mode.ops.active()
+            self._run.session = None if self._run.fresh else self._mode.ops.active()
             action = i18n.tr('Resume round') if self._run.session else (i18n.tr('Practice early') if result.reason == "not_due" else i18n.tr('Try again'))
             self._idle(i18n.tr('All caught up') if result.reason == "not_due" else i18n.tr('Adjust your round'), str(result), action)
             return
         self._run.session = result
+        self._run.fresh = False
+        self.round_prepared.emit(result)
         self._run.pending = True
         self._idle(i18n.tr('Your round is ready'), i18n.tr('Return to {tab_name} to continue.', tab_name=self._mode.tab_name), i18n.tr('Continue round'))
         self.activate()
@@ -322,6 +333,9 @@ class WrittenPanel(QtWidgets.QWidget):
             self._view.action.setFocus()
         self.speech_changed.emit(row['id'], self._view.card.dutch_speech(row))
         self.activity_changed.emit()
+        if self._run.restart_after_grade:
+            self._run.restart_after_grade = False
+            self._prepare(cached_first=True, fresh=True)
 
     def _action(self) -> None:
         """Route the primary action from saved state; e.g. a retry grades the same immutable sentence."""
@@ -345,6 +359,10 @@ class WrittenPanel(QtWidgets.QWidget):
             return
         self._task = None
         if self._run.operation == "grade" and self._run.row:
+            if self._run.restart_after_grade:
+                self._run.restart_after_grade = False
+                self._prepare(cached_first=True, fresh=True)
+                return
             self._view.card.message(i18n.tr('Could not check your answer. Your first attempt is saved.\n{message}', message=message))
             self._view.action.setText(i18n.tr('Retry checking'))
             self._view.action.setEnabled(True)
@@ -354,7 +372,7 @@ class WrittenPanel(QtWidgets.QWidget):
             self._view.cancel.hide()
             self._view.bar.hide()
         else:
-            self._run.session = self._mode.ops.active()
+            self._run.session = None if self._run.fresh else self._mode.ops.active()
             self._idle(i18n.tr('Could not prepare this round'), message, i18n.tr('Resume round') if self._run.session else i18n.tr('Try again'))
 
     def _cancelled(self) -> None:
@@ -409,7 +427,6 @@ class WrittenPanel(QtWidgets.QWidget):
             'Another {key} round',
             key=self._mode.key,
         ))
-        self._run.at_end = True
         if complete:
             self.round_reviewed.emit()
 

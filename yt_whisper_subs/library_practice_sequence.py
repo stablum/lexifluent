@@ -69,15 +69,17 @@ class SequenceBar(QtWidgets.QWidget):
         self._status.setWordWrap(True)
         self._start = QtWidgets.QPushButton()
         self._start.setObjectName('primaryButton')
+        self._restart = QtWidgets.QPushButton(i18n.tr('Restart full practice'))
         self._skip = QtWidgets.QPushButton(i18n.tr('Skip mode'))
         self._pause = QtWidgets.QPushButton(i18n.tr('Pause full practice'))
         self._start.clicked.connect(self.start)
+        self._restart.clicked.connect(self.restart)
         self._skip.clicked.connect(lambda: self._step(skipped=True))
         self._pause.clicked.connect(self.pause)
         layout = QtWidgets.QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self._status, 1)
-        for button in (self._start, self._skip, self._pause):
+        for button in (self._start, self._restart, self._skip, self._pause):
             button.setAutoDefault(False)
             layout.addWidget(button)
         self.refresh_position()
@@ -88,16 +90,31 @@ class SequenceBar(QtWidgets.QWidget):
 
         return self._cursor.track if self._following and self._cursor else None
 
+    @property
+    def round_id(self) -> str | None:
+        """Identify the round this visit owns, e.g. resume the same question after pausing."""
+
+        return self._cursor.round_id if self.current else None
+
     def start(self) -> None:
         """Resume a saved mode, including a round completed immediately before closing."""
 
         if not self._cursor or not self._cursor.track:
-            self._cursor = Cursor(order=practice_tracks.for_pair(self._db.pair))
+            self.restart()
+            return
         self._following = True
+        if self._cursor.round_id and self._db.practice_round_stopped(self._cursor.track, self._cursor.round_id):
+            self._cursor.round_id = None
         if self._cursor.round_reviewed(self._db):
             self._step()
         else:
             self._publish()
+
+    def restart(self) -> None:
+        """Start at the first mode with no round attached, e.g. replace a half-finished run."""
+
+        self._cursor = Cursor(order=practice_tracks.for_pair(self._db.pair))
+        self._publish()
 
     def pause(self) -> None:
         """Let the learner switch tabs and return to the same sequence position later."""
@@ -107,17 +124,17 @@ class SequenceBar(QtWidgets.QWidget):
             self.refresh_position()
             self.position_changed.emit()
 
-    def bind(self, track, round_id: str | None) -> None:
-        """Remember the real round behind a submission so reopening avoids an extra round."""
+    def bind(self, track, round_id: str) -> None:
+        """Checkpoint a prepared round before its first answer, e.g. pause and resume question one."""
 
-        if self.current == track and round_id and self._cursor.round_id != round_id:
+        if self.current == track and self._cursor.round_id != round_id:
             self._cursor.round_id = round_id
             self._save()
 
     def reviewed(self, track) -> None:
         """Advance only when feedback for the active mode has been reviewed."""
 
-        if self.current == track:
+        if self.current == track and self.round_id:
             self._step()
 
     def _step(self, *, skipped=False) -> None:
@@ -151,6 +168,7 @@ class SequenceBar(QtWidgets.QWidget):
         track = self._cursor.track if self._cursor else None
         self._start.setText(i18n.tr('Resume full practice') if track else i18n.tr('Full practice'))
         self._start.setVisible(not self._following)
+        self._restart.setVisible(track is not None)
         self._skip.setVisible(self._following)
         self._pause.setVisible(self._following)
         resume = track

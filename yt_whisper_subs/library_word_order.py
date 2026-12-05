@@ -18,6 +18,7 @@ class Panel(QtWidgets.QWidget):
     """Keep a draft and its feedback tied to a visible question, e.g. tab changes cannot submit it."""
 
     activity_changed = QtCore.Signal()
+    round_prepared = QtCore.Signal(str)
     round_reviewed = QtCore.Signal()
     speech_changed = QtCore.Signal(int, str)
     def __init__(self, db, *, variant=word_order.Variant.WORDS, engine=None) -> None:
@@ -31,6 +32,7 @@ class Panel(QtWidgets.QWidget):
         self._engine = engine or word_order_service.Service(db)
         self._round, self._row, self._task = None, None, None
         self._started, self._finished, self._closed = 0.0, False, False
+        self._fresh = False
         self.before_question = None
         self._counter = QtWidgets.QLabel()
         self._options = self._round_options()
@@ -135,7 +137,7 @@ class Panel(QtWidgets.QWidget):
     def activate(self) -> None:
         """Open the saved round or take prepared stock as soon as the mode becomes visible."""
 
-        if self._closed or self._task or self._finished or not self.isVisible():
+        if self._closed or self._task or self._finished or self._fresh or not self.isVisible():
             return
         self._round = self._round or self._db.word_order_resume(self._variant)
         if self._round:
@@ -143,19 +145,23 @@ class Panel(QtWidgets.QWidget):
         else:
             self._new()
 
-    def enter_sequence(self) -> None:
-        """Start fresh after an earlier completed round when entering Full Practice."""
+    def enter_sequence(self, round_id: str | None) -> None:
+        """Prepare new blocks or resume the guided round's saved board."""
 
-        if self._finished:
-            self._new()
+        if not self.isVisible() or self._task:
+            return
+        if round_id is None:
+            self._new(fresh=True)
         else:
+            self._round, self._finished = round_id, False
             self.activate()
 
-    def _new(self) -> None:
+    def _new(self, *, fresh: bool = False) -> None:
         """Load a matching spare through the normal worker without replacing a saved round on failure."""
 
         if self._closed or self._task:
             return
+        self._fresh = self._fresh or fresh
         opts = word_order.Options(count=self._count.value(), extras=self._extras.value(),
                                  include_early=self._early.isChecked(), variant=self._variant)
         self._db.set_setting(self._key, opts.model_dump_json())
@@ -179,6 +185,8 @@ class Panel(QtWidgets.QWidget):
         if self._closed:
             return
         self._round, self._finished = session_id, False
+        self._fresh = False
+        self.round_prepared.emit(session_id)
         self._options.setEnabled(True)
         self._cancel.hide()
         if self.isVisible():
@@ -208,7 +216,7 @@ class Panel(QtWidgets.QWidget):
     def _restore_action(self) -> None:
         """Offer previous work after failed or cancelled preparation."""
 
-        if self._round and not self._finished:
+        if self._round and not self._finished and not self._fresh:
             self._next.setText(i18n.tr('Resume previous round'))
             self._next.show()
 

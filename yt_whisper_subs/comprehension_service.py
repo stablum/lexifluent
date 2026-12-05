@@ -66,7 +66,7 @@ class ComprehensionService:
                 return session
         return None
 
-    def start(self, opts: comp.Options, report, *, cached_first=True, background=False) -> str:
+    def start(self, opts: comp.Options, report, *, cached_first=True, background=False, fresh=False) -> str:
         """Prepare exactly the requested two question counts under shared ownership; e.g. a failed narrator never purchases a replacement passage."""
 
         track = 'comprehension:' + opts.direction.value
@@ -75,10 +75,11 @@ class ComprehensionService:
                 self.prepare_media(session['passage_id'], opts, progress)
                 return session['id']
             active = self._db.comprehension_active(opts.direction.value)
-            if active and cached_first and not background:
+            if active and not background and (cached_first or fresh):
                 session = self._db.comprehension_session(active)
-                self.prepare_media(session['passage_id'], opts, progress)
-                return active
+                if not fresh or self._unopened_match(session, opts):
+                    self.prepare_media(session['passage_id'], opts, progress)
+                    return active
             if ready := self._db.comprehension_ready(opts, self.policy):
                 self.prepare_media(ready['passage_id'], opts, progress)
                 return ready['id'] if background else self._db.comprehension_use_ready(ready['id'], opts)
@@ -88,6 +89,14 @@ class ComprehensionService:
             passage_id = self._db.comprehension_session(session)['passage_id']
             self.prepare_media(passage_id, opts, progress)
             return session if background else self._db.comprehension_use_ready(session, opts)
+
+    def _unopened_match(self, session: dict, opts: comp.Options) -> bool:
+        """Reuse matching untouched stock on guided entry, e.g. after pausing during preparation."""
+
+        if session['shown_at'] is not None or not self._untouched_match(session['id'], opts):
+            return False
+        passage = self._db.comprehension_passage(session['passage_id'])
+        return passage['flagged_at'] is None and all(passage[key] == value for key, value in self.policy.items())
 
     def _reserve(self, opts, report) -> str:
         """Reserve audited text before releasing shared pool ownership; e.g. concurrent reading/listening fills cannot claim the same unfinished draft."""

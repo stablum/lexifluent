@@ -8,6 +8,7 @@ from pathlib import Path
 from yt_whisper_subs import grammar_practice as grammar
 from yt_whisper_subs import library_db
 from yt_whisper_subs import practice_activity
+from yt_whisper_subs import practice_round
 from yt_whisper_subs import practice_score
 from yt_whisper_subs import practice_tracks
 
@@ -67,3 +68,22 @@ class GrammarPracticeTests(unittest.TestCase):
         self.db.initialize()
         resumed = self.db.grammar_current(self.db.grammar_active(target.topic))
         self.assertEqual((resumed["id"], resumed["draft_text"]), (next_gap["id"], "o"))
+
+    def test_full_size_grammar_round_preserves_partial_attempt_until_full_replacement(self) -> None:
+        """A missing eligible gap leaves the original session intact until enough practice is available."""
+
+        with self.db._connect() as conn:
+            conn.execute("UPDATE grammar_questions SET flagged_at=? WHERE id NOT IN "
+                         "(SELECT id FROM grammar_questions ORDER BY id LIMIT 2)", (time.time(),))
+        opts = grammar.Options(count=2)
+        previous = self.db.grammar_start(opts)
+        row = self.db.grammar_current(previous)
+        self.db.grammar_submit(row["id"], row["answer"], 900)
+        with self.assertRaisesRegex(practice_round.NothingToPractice, 'Only 1 grammar'):
+            self.db.grammar_start(opts, require_full=True)
+        self.assertEqual(self.db.grammar_active(), previous)
+        fresh = self.db.grammar_start(opts.model_copy(update={"include_early": True}), require_full=True)
+        self.assertNotEqual(fresh, previous)
+        self.assertEqual(self.db.grammar_summary(fresh)["planned"], 2)
+        self.assertEqual(self.db.grammar_summary(fresh)["submitted"], 0)
+        self.assertEqual(practice_activity.read(self.db).answers, 1)

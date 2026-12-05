@@ -2694,18 +2694,26 @@ the order shown in Practice:
 12. Reading comprehension
 13. Listening comprehension
 
-An existing full-practice run finishes in the order it started. Each new run
-uses the order above. Each mode uses its own settings and resumes an open round or takes a prepared
-round when available. Continue past the final feedback to move on. Modes with
-queued corrections give you time to review them before the handoff. If a mode
+Each new run uses the order above and opens a blank round with the configured
+number of questions when you reach each mode. **Restart full practice** returns
+to the first mode and starts a new run. When replacing a partial round, the app
+uses ready rounds or reuses eligible unanswered questions from checked stock,
+preparing only the questions it still needs. Reading and listening comprehension
+use a complete passage with the configured mix of questions. If there are too
+few eligible questions, adjust the round options or skip that mode. Earlier
+submissions still count toward activity, statistics and review, and pending
+corrections can finish.
+
+Continue past the final feedback to move on. Modes with queued corrections give
+you time to review them before the handoff. If a mode
 has nothing due, is waiting on preparation or simply needs a break, **Skip mode**
 moves forward and keeps its draft and submitted answers. The header shows your
 place in the sequence and its final counts of completed and skipped modes.
 
 **Pause full practice**, selecting another tab, or closing the window saves the
 sequence position. **Resume full practice** and **Practice now** return you to
-that position. A blue chevron on the left of the sidebar points to the mode
-that Full practice will resume, even when another page is selected. The marker
+that position and keep the round you opened in that run. A blue chevron in the
+sidebar points to the mode that Full practice will resume. The marker
 advances with the sequence and disappears when the sequence ends. Submissions
 go through their usual grading, vocabulary review, activity and reminder rules.
 

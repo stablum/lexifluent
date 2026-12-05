@@ -370,7 +370,7 @@ class SentenceFlowTests(unittest.TestCase):
         self.assertEqual(practice_activity.read(self.db).answers, 1)
 
     def test_new_round_keeps_previous_corrections_and_new_draft_independent(self) -> None:
-        """Correct previously submitted work after round replacement; e.g. its delayed response cannot overwrite the next round's editor."""
+        """Correct earlier submissions after guided replacement, e.g. late feedback leaves the new draft intact."""
 
         entered, release = threading.Event(), threading.Event()
         self.addCleanup(release.set)
@@ -389,8 +389,11 @@ class SentenceFlowTests(unittest.TestCase):
         previous = self.panel._run.session
         self._answer(fixtures.DUTCH.replace("slimste", "slimmere"))
         self._wait(entered.is_set)
-        self.panel._prepare(cached_first=True)
+        self.panel.enter_sequence(None)
         self._wait(lambda: self.panel._run.session != previous and self.panel._run.row is not None)
+        self.assertEqual(self.panel._run.row["ordinal"], 1)
+        new_round = self.db.sentence_summary(self.panel.round_id)
+        self.assertEqual((new_round["planned"], new_round["submitted"]), (2, 0))
         current = self.panel._run.row["id"]
         self.panel._view.card.editor.setPlainText("Mijn nieuwe concept")
         release.set()

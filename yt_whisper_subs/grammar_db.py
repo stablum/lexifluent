@@ -5,7 +5,9 @@ import time
 import uuid
 
 from yt_whisper_subs import grammar_practice as grammar
+from yt_whisper_subs import i18n
 from yt_whisper_subs import practice
+from yt_whisper_subs import practice_round
 
 
 SCHEMA = """
@@ -98,7 +100,7 @@ class GrammarDbMixin:
             "ORDER BY p.answered_at DESC,p.id DESC LIMIT 60")
         return [{"question_id": row["question_id"], "grade": json.loads(row["grade_json"])} for row in rows]
 
-    def grammar_start(self, opts: grammar.Options, *, focus: grammar.Target | None = None) -> str | None:
+    def grammar_start(self, opts: grammar.Options, *, focus: grammar.Target | None = None, require_full: bool = False) -> str | None:
         """Publish a complete plan before replacing the old round in the same scope."""
 
         if self.pair.learning != "nl":
@@ -119,6 +121,10 @@ class GrammarDbMixin:
             questions = grammar.plan([dict(row) for row in rows], opts, self._grammar_mistakes(conn), now=now, focus=focus)
             if not questions:
                 return None
+            if require_full and len(questions) < opts.count:
+                message = i18n.tr('Only {count} grammar exercises are ready. Choose a smaller round or enable early review.',
+                                  count=len(questions))
+                raise practice_round.NothingToPractice("not_enough", message)
             conn.execute("UPDATE grammar_sessions SET status='stopped',finished_at=? WHERE topic=? AND status='active'",
                          (now, opts.topic))
             session = uuid.uuid4().hex

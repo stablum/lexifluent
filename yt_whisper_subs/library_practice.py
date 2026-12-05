@@ -145,7 +145,8 @@ class PracticeView(QtWidgets.QWidget):
                 idx = self._tabs.addTab(QtWidgets.QWidget(), "")
                 self._tabs.setTabVisible(idx, False)
                 continue
-            panel.activity_changed.connect(partial(self._record_activity, track))
+            panel.activity_changed.connect(self._record_activity)
+            panel.round_prepared.connect(partial(self._sequence.bind, track))
             panel.round_reviewed.connect(partial(self._sequence.reviewed, track))
             panel.round_reviewed.connect(self._schedule_nav_refresh)
             if page in self._spoken:
@@ -242,7 +243,10 @@ class PracticeView(QtWidgets.QWidget):
             self._db.set_setting("practice_last_track", track.value)
             if idx in self._spoken:
                 self._pronunciation.bind_round(track, self._panels[idx].round_id)
-            self._panels[idx].activate()
+            if guided == track:
+                self._enter_sequence_track()
+            else:
+                self._panels[idx].activate()
         elif idx == Page.PROGRESS:
             self._open_progress()
         else:
@@ -320,10 +324,9 @@ class PracticeView(QtWidgets.QWidget):
             pass
         return practice_tracks.Track.WORD_NL_EN
 
-    def _record_activity(self, track: practice_tracks.Track) -> None:
-        """Checkpoint the guided mode alongside the normal answer notification."""
+    def _record_activity(self) -> None:
+        """Refresh activity after an answer or grade, e.g. update the Today marker."""
 
-        self._sequence.bind(track, self._panels[Page.for_track(track)].round_id)
         self._schedule_nav_refresh()
         self.activity_changed.emit()
 
@@ -349,8 +352,11 @@ class PracticeView(QtWidgets.QWidget):
     def _show_sequence_track(self, track: practice_tracks.Track) -> None:
         """Select the same practice page used by manual navigation before opening the mode."""
 
-        self._tabs.setCurrentIndex(Page.for_track(track))
-        QtCore.QTimer.singleShot(0, self, self._enter_sequence_track)
+        page = Page.for_track(track)
+        if self._tabs.currentIndex() == page:
+            self._enter_sequence_track()
+        else:
+            self._tabs.setCurrentIndex(page)
 
     def _enter_sequence_track(self) -> None:
         """Only start the guided mode if it is still visible, e.g. a later tab selection paused it."""
@@ -358,7 +364,7 @@ class PracticeView(QtWidgets.QWidget):
         if (track := self._sequence.current) is not None and self.isVisible():
             page = Page.for_track(track)
             if self._tabs.currentIndex() == page:
-                self._panels[page].enter_sequence()
+                self._panels[page].enter_sequence(self._sequence.round_id)
 
     def showEvent(self, event) -> None:
         """Refresh the returned page; e.g. Activity includes answers saved while browsing the Library."""
@@ -373,7 +379,7 @@ class PracticeView(QtWidgets.QWidget):
         elif idx in self._spoken:
             track = list(practice_tracks.Track)[idx]
             self._pronunciation.bind_round(track, self._panels[idx].round_id)
-        QtCore.QTimer.singleShot(0, self, self._enter_sequence_track)
+        self._enter_sequence_track()
 
     def hideEvent(self, event) -> None:
         """Stop playback when leaving Practice or minimizing the main window."""

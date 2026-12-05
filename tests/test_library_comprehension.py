@@ -145,7 +145,7 @@ class ComprehensionFlowTests(unittest.TestCase):
         self.db.comprehension_open(first['id'])
         self.db.comprehension_submit(first['id'], first['content']['correct_idx'], 1000)
         panel = self._panel(direction=direction, mc=2, open=2, prefetch=False)
-        panel.enter_sequence()
+        panel.enter_sequence(previous)
         view = panel._view
         control = view.options
         self.assertEqual(panel.round_id, previous)

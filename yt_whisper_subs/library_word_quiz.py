@@ -25,6 +25,7 @@ class WordQuiz(QtWidgets.QWidget):
     """Own one direction's view and lifecycle; e.g. independent preparation cannot overwrite the other direction's current answer."""
 
     activity_changed = QtCore.Signal()
+    round_prepared = QtCore.Signal(str)
     round_reviewed = QtCore.Signal()
     speech_changed = QtCore.Signal(int, str)
 
@@ -40,7 +41,7 @@ class WordQuiz(QtWidgets.QWidget):
         self.before_question = None
         self._started = 0.0
         self._autostart_pending = True
-        self._at_end = False
+        self._fresh = False
         self._closed = False
         self._arrange()
         self._controls.restore(db.setting(self._track.settings_key, db.setting("practice_options", "")))
@@ -53,12 +54,16 @@ class WordQuiz(QtWidgets.QWidget):
 
         return self._session
 
-    def enter_sequence(self) -> None:
-        """Start a fresh cached round when returning to a result screen from earlier practice."""
+    def enter_sequence(self, round_id: str | None) -> None:
+        """Open a full round on first entry, e.g. leave a partial standalone quiz in history."""
 
-        if self._at_end and self._practicing:
-            self._prepare(cached_first=True)
+        if not self._practicing or self._task:
+            return
+        if round_id is None:
+            self._prepare(cached_first=True, fresh=True)
         else:
+            if self._session != round_id:
+                self._session, self._current, self._autostart_pending = round_id, None, True
             self.activate()
 
     def activate(self) -> None:
@@ -224,18 +229,19 @@ class WordQuiz(QtWidgets.QWidget):
         else:
             self._prepare(cached_first=True)
 
-    def _prepare(self, *, cached_first: bool = False, early: bool = False) -> None:
+    def _prepare(self, *, cached_first: bool = False, early: bool = False, fresh: bool = False) -> None:
         """Prepare automatically without freezing the question surface; e.g. the first open reuses approved choices."""
 
         if self._task or self._closed:
             return
+        self._fresh = self._fresh or fresh
+        cached_first = cached_first or self._fresh
         opts = self._controls.options()
         self._db.set_setting(self._track.settings_key, opts.model_dump_json())
         if early:
             opts = opts.model_copy(update={"include_early": True})
         self._autostart_pending = False
         self._empty = None
-        self._at_end = False
         self._idle(i18n.tr('Preparing your round…'), '', i18n.tr('Preparing…'))
         self._controls.setEnabled(False)
         self._bar.setRange(0, 0)
@@ -273,13 +279,15 @@ class WordQuiz(QtWidgets.QWidget):
         self._task = None
         if isinstance(result, practice_round.NothingToPractice):
             self._empty = result
-            self._session = self._db.practice_active(self._direction.value)
+            self._session = None if self._fresh else self._db.practice_active(self._direction.value)
             titles = {"not_due": i18n.tr("You're all caught up"), "no_words": i18n.tr('No words ready yet'),
                       "not_enough": i18n.tr('Choose a smaller round'), "no_questions": i18n.tr('Could not prepare this round')}
             action = i18n.tr('Practice early') if result.reason == "not_due" else i18n.tr('Try again')
             self._idle(titles[result.reason], str(result), i18n.tr('Resume round') if self._session else action)
             return
         self._session = result
+        self._fresh = False
+        self.round_prepared.emit(result)
         self._autostart_pending = True
         self._idle(i18n.tr('Your round is ready'), i18n.tr('Return to Word quiz to continue.'), i18n.tr('Continue round'))
         self._ensure_round()
@@ -289,7 +297,7 @@ class WordQuiz(QtWidgets.QWidget):
         """Offer an inline recovery while retaining the previous round; e.g. retry a failed generation request."""
 
         if not self._closed:
-            self._session = self._db.practice_active(self._direction.value)
+            self._session = None if self._fresh else self._db.practice_active(self._direction.value)
             self._idle(i18n.tr("Couldn't prepare this round"), message, i18n.tr('Resume round') if self._session else i18n.tr('Try again'))
 
     @QtCore.Slot()
@@ -297,7 +305,7 @@ class WordQuiz(QtWidgets.QWidget):
         """Leave a cancelled preparation paused rather than immediately restarting; e.g. keep a prior round resumable."""
 
         if not self._closed:
-            self._session = self._db.practice_active(self._direction.value)
+            self._session = None if self._fresh else self._db.practice_active(self._direction.value)
             self._idle(i18n.tr('Practice paused'), i18n.tr('Your progress is saved.'), i18n.tr('Resume round') if self._session else i18n.tr('Try again'))
 
     def _advance(self, *, guard: bool = False) -> None:
@@ -520,7 +528,6 @@ class WordQuiz(QtWidgets.QWidget):
         if result["invalid"]:
             counts += i18n.tr(' · {invalid} reported', invalid=result['invalid'])
         self._idle(i18n.tr('Round complete') if complete else i18n.tr('Round saved'), counts, i18n.tr('Another round'))
-        self._at_end = True
         if complete:
             self.round_reviewed.emit()
 

@@ -145,24 +145,29 @@ class GrammarPanel(library_written.WrittenPanel):
         if self._focus and self._focus.topic != opts.topic:
             self._focus = None
         self._run.row = None
-        self._run.at_end = False
+        self._run.fresh = False
         self._run.pending = True
         self.activate()
 
-    def _prepare(self, *, cached_first: bool = False, early: bool = False) -> None:
+    def _prepare(self, *, cached_first: bool = False, early: bool = False, fresh: bool = False) -> None:
         """Build a bounded local round, or let the learner opt into early review."""
 
         if not self._active:
             return
+        self._run.fresh = self._run.fresh or fresh
         self._view.options.menu.close()
         opts = self._view.options.options()
         self._db.set_setting(self._mode.settings_key, opts.model_dump_json())
         if early:
             opts = opts.model_copy(update={"include_early": True})
-        self._run.pending = self._run.at_end = False
+        self._run.pending = False
         self._run.empty = ""
+        self._run.operation = "prepare"
         try:
-            session = self._db.grammar_start(opts, focus=self._focus)
+            session = self._db.grammar_start(opts, focus=self._focus, require_full=self._run.fresh)
+        except practice_round.NothingToPractice as empty:
+            self._prepared(empty)
+            return
         except (ValueError, sqlite3.Error) as exc:
             self._failed(str(exc), "")
             return

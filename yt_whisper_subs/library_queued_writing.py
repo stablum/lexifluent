@@ -38,6 +38,12 @@ class QueuedWriting(library_written.WrittenPanel):
         self._draft_timer.setInterval(300)
         self._draft_timer.timeout.connect(self._save_draft)
 
+    def enter_sequence(self, round_id: str | None) -> None:
+        """Use the sequence's own round before seeking older unread writing feedback."""
+
+        self._opening = False
+        super().enter_sequence(round_id)
+
     def activate(self) -> None:
         """Resume the visited question or its unfinished draft; e.g. returning from Progress does not jump away from an earlier answer."""
 
@@ -308,8 +314,7 @@ class QueuedWriting(library_written.WrittenPanel):
         self._view.action.setEnabled(not pending or failed or bool(unseen))
         self._view.options.set_active(self._mode.ops.active() == self._run.session)
         self._refresh()
-        self._run.at_end = not pending and not unseen
-        if self._run.at_end and complete:
+        if not pending and not unseen and complete:
             self.round_reviewed.emit()
 
     def _finish(self) -> None:
