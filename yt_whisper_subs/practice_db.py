@@ -12,7 +12,21 @@ import uuid
 from yt_whisper_subs import vocabulary_db
 
 
-SCHEMA = """
+_RECALL_COLUMNS = {
+    "practice_sessions": {
+        "typed": "INTEGER NOT NULL DEFAULT 0 CHECK(typed=0 OR (typed=1 AND direction='en_nl'))",
+    },
+    "practice_presentations": {
+        "answer_text": "TEXT CHECK(answer_text IS NULL OR LENGTH(TRIM(answer_text)) BETWEEN 1 AND 2000)",
+        "draft_text": "TEXT NOT NULL DEFAULT '' CHECK(LENGTH(draft_text)<=2000)",
+    },
+}
+
+# Add the same constraints to new and existing catalogs.
+_SESSION_RECALL, _PRESENTATION_RECALL = (
+    ",\n    ".join(f"{name} {decl}" for name, decl in columns.items()) for columns in _RECALL_COLUMNS.values()
+)
+SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS practice_questions (
     id INTEGER PRIMARY KEY,
     lookup_id INTEGER NOT NULL REFERENCES vocab_lookups(id),
@@ -34,7 +48,8 @@ CREATE TABLE IF NOT EXISTS practice_sessions (
     created_at REAL NOT NULL,
     finished_at REAL,
     status TEXT NOT NULL CHECK(status IN ('active','completed','stopped')),
-    scheduler_json TEXT NOT NULL
+    scheduler_json TEXT NOT NULL,
+    {_SESSION_RECALL}
 );
 CREATE TABLE IF NOT EXISTS practice_presentations (
     id INTEGER PRIMARY KEY,
@@ -46,6 +61,7 @@ CREATE TABLE IF NOT EXISTS practice_presentations (
     shown_at REAL,
     answered_at REAL,
     selected_idx INTEGER CHECK(selected_idx BETWEEN 0 AND 2),
+    {_PRESENTATION_RECALL},
     elapsed_ms INTEGER CHECK(elapsed_ms >= 0),
     unsure INTEGER CHECK(unsure IN (0,1)),
     outcome TEXT CHECK(outcome IN ('correct','wrong','skipped','invalid')),
@@ -59,8 +75,6 @@ CREATE TABLE IF NOT EXISTS practice_presentations (
 );
 CREATE INDEX IF NOT EXISTS idx_practice_presentations_question ON practice_presentations(question_id);
 CREATE INDEX IF NOT EXISTS idx_practice_presentations_date ON practice_presentations(shown_at);
-CREATE INDEX IF NOT EXISTS idx_practice_answers ON practice_presentations(answered_at)
-    WHERE answered_at IS NOT NULL AND selected_idx IS NOT NULL;
 CREATE TABLE IF NOT EXISTS practice_states (
     word_id INTEGER NOT NULL REFERENCES vocab_words(id),
     direction TEXT NOT NULL CHECK(direction IN ('nl_en','en_nl','sound_nl')),
@@ -71,18 +85,18 @@ CREATE TABLE IF NOT EXISTS practice_states (
 """
 
 PRESENTATION = """
-SELECT p.*,q.body_json,q.lookup_id,l.word_id,l.context_json,s.direction,s.status,s.scheduler_json,s.requested_count
+SELECT p.*,q.body_json,q.lookup_id,l.word_id,l.context_json,s.direction,s.status,s.scheduler_json,s.requested_count,s.typed
 FROM practice_presentations p JOIN practice_questions q ON q.id=p.question_id
 JOIN vocab_lookups l ON l.id=q.lookup_id JOIN practice_sessions s ON s.id=p.session_id
 """
 
-# The track keys match practice_tracks.Track; each answer column is the durable submission evidence.
+# The track keys match practice_tracks.Track; answer expressions require durable submission evidence.
 _DAY_SOURCES = (
-    ('practice', "'practice:' || s.direction", 'selected_idx'),
-    ('verb', "CASE s.variant WHEN 'forms' THEN 'verb:forms' ELSE 'verb' END", 'answer_text'),
-    ('sentence', "'sentence:' || s.direction", 'answer_text'),
-    ('word_order', "CASE s.variant WHEN 'phrases' THEN 'word_order:phrases' ELSE 'word_order' END", 'answer_json'),
-    ('comprehension', "'comprehension:' || s.direction", 'answer_text'),
+    ('practice', "'practice:' || s.direction", 'COALESCE(p.answer_text,p.selected_idx)'),
+    ('verb', "CASE s.variant WHEN 'forms' THEN 'verb:forms' ELSE 'verb' END", 'p.answer_text'),
+    ('sentence', "'sentence:' || s.direction", 'p.answer_text'),
+    ('word_order', "CASE s.variant WHEN 'phrases' THEN 'word_order:phrases' ELSE 'word_order' END", 'p.answer_json'),
+    ('comprehension', "'comprehension:' || s.direction", 'p.answer_text'),
 )
 
 # Reuse the grading evidence exposed by each exercise's own progress page.
@@ -91,6 +105,21 @@ _PARTIAL = {
     'word_order': ("json_extract(p.grade_json,'$.partial')", "NULL"),
     'comprehension': ("p.score", "NULL"),
 }
+
+
+def upgrade(conn) -> None:
+    """Keep earlier choice rounds intact while adding typed submissions and drafts."""
+
+    conn.execute("BEGIN IMMEDIATE")
+    for table, columns in _RECALL_COLUMNS.items():
+        existing = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+        for column, decl in columns.items():
+            if column not in existing:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
+    conn.execute("DROP INDEX IF EXISTS idx_practice_answers")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_practice_submissions ON practice_presentations(answered_at) "
+                 "WHERE answered_at IS NOT NULL AND COALESCE(answer_text,selected_idx) IS NOT NULL")
+    conn.commit()
 
 class PracticeDbMixin:
     """Keep immutable question/answer evidence alongside a rebuildable scheduling cache."""
@@ -106,7 +135,7 @@ class PracticeDbMixin:
 
         with self._connect() as conn:
             row = conn.execute("SELECT MAX(stamp) FROM (SELECT (SELECT answered_at FROM practice_presentations "
-                               "WHERE answered_at IS NOT NULL AND selected_idx IS NOT NULL AND answered_at<=? "
+                               "WHERE answered_at IS NOT NULL AND COALESCE(answer_text,selected_idx) IS NOT NULL AND answered_at<=? "
                                "ORDER BY answered_at DESC LIMIT 1) AS stamp UNION ALL "
                                "SELECT (SELECT answered_at FROM verb_presentations WHERE answered_at IS NOT NULL "
                                "AND answer_text IS NOT NULL AND answered_at<=? ORDER BY answered_at DESC LIMIT 1) UNION ALL "
@@ -123,10 +152,10 @@ class PracticeDbMixin:
         """Read real answer events in a bounded interval; e.g. seven days for a reminder's chart."""
 
         with self._connect() as conn:
-            rows = conn.execute("SELECT p.answered_at,p.selected_idx,NULL AS answer_text,p.outcome,s.direction,l.word_id,NULL AS word_ids_json "
+            rows = conn.execute("SELECT p.answered_at,p.selected_idx,p.answer_text,p.outcome,s.direction,l.word_id,NULL AS word_ids_json "
                                 "FROM practice_presentations p JOIN practice_sessions s ON s.id=p.session_id "
                                 "JOIN practice_questions q ON q.id=p.question_id JOIN vocab_lookups l ON l.id=q.lookup_id "
-                                "WHERE p.answered_at IS NOT NULL AND p.selected_idx IS NOT NULL "
+                                "WHERE p.answered_at IS NOT NULL AND COALESCE(p.answer_text,p.selected_idx) IS NOT NULL "
                                 "AND p.answered_at>=? AND p.answered_at<=? UNION ALL "
                                 "SELECT p.answered_at,NULL,p.answer_text,p.outcome,"
                                 "CASE s.variant WHEN 'forms' THEN 'verb_forms' ELSE 'verbs' END,t.verb_id,NULL "
@@ -157,12 +186,12 @@ class PracticeDbMixin:
         events = '\nUNION ALL\n'.join(f"""
             SELECT {track} AS track, 0 AS completed
             FROM {kind}_presentations p JOIN {kind}_sessions s ON s.id=p.session_id
-            WHERE p.answered_at BETWEEN :since AND :until AND p.{answer} IS NOT NULL
+            WHERE p.answered_at BETWEEN :since AND :until AND {answer} IS NOT NULL
             UNION ALL
             SELECT {track}, 1 FROM {kind}_sessions s
             WHERE s.finished_at BETWEEN :since AND :until AND s.status='completed'
               AND EXISTS(SELECT 1 FROM {kind}_presentations p
-                         WHERE p.session_id=s.id AND p.{answer} IS NOT NULL)
+                         WHERE p.session_id=s.id AND {answer} IS NOT NULL)
         """ for kind, track, answer in _DAY_SOURCES)
         with self._connect() as conn:
             rows = conn.execute(f"SELECT track, SUM(completed) FROM ({events}) GROUP BY track",
@@ -176,10 +205,10 @@ class PracticeDbMixin:
         for kind, track, answer in _DAY_SOURCES:
             partial, corrected = _PARTIAL.get(kind, ("NULL", "NULL"))
             queries.append(f"""
-                SELECT p.answered_at, {track} AS track, p.outcome, p.{answer} AS answer,
+                SELECT p.answered_at, {track} AS track, p.outcome, {answer} AS answer,
                        {partial} AS partial, {corrected} AS corrected
                 FROM {kind}_presentations p JOIN {kind}_sessions s ON s.id=p.session_id
-                WHERE p.answered_at <= :until AND p.{answer} IS NOT NULL
+                WHERE p.answered_at <= :until AND {answer} IS NOT NULL
                   AND p.outcome IN ('correct', 'wrong')
             """)
         with self._connect() as conn:
@@ -220,9 +249,10 @@ class PracticeDbMixin:
             conn.execute("UPDATE practice_sessions SET status='stopped',finished_at=? WHERE status='active' AND direction=?",
                          (time.time(), opts["direction"]))
             self._practice_consume_stock(conn, "practice", opts["direction"])
-            conn.execute("INSERT INTO practice_sessions VALUES(?,?,?,?,?,?,?,?)",
+            conn.execute("INSERT INTO practice_sessions "
+                         "(id,direction,requested_count,include_early,created_at,status,scheduler_json,typed) VALUES(?,?,?,?,?,?,?,?)",
                          (session_id, opts["direction"], opts["count"], int(opts["include_early"]),
-                          time.time(), None, "active", scheduler_json))
+                          time.time(), "active", scheduler_json, int(opts.get("typed", False))))
             for idx, row in enumerate(questions, 1):
                 conn.execute("INSERT INTO practice_presentations "
                              "(session_id,question_id,ordinal,choices_json,correct_idx) VALUES(?,?,?,?,?)",
@@ -294,12 +324,24 @@ class PracticeDbMixin:
                      "AND NOT EXISTS(SELECT 1 FROM practice_presentations p "
                      "WHERE p.session_id=practice_sessions.id AND p.outcome IS NULL)", (time.time(),))
 
-    def practice_answer(self, presentation_id: int, choice: int, unsure: bool, elapsed_ms: int) -> dict:
+    def practice_save_draft(self, presentation_id: int, text: str) -> None:
+        """Restore unfinished typed recall, e.g. switching modes cannot overwrite a submitted answer."""
+
+        with self._connect() as conn:
+            conn.execute("UPDATE practice_presentations SET draft_text=? WHERE id=? AND shown_at IS NOT NULL AND outcome IS NULL "
+                         "AND session_id IN (SELECT id FROM practice_sessions WHERE typed=1 AND status='active')",
+                         (text, presentation_id))
+
+    def practice_answer(self, presentation_id: int, choice: int | str, unsure: bool, elapsed_ms: int) -> dict:
         """Commit one answer and its FSRS state together; e.g. duplicate button signals are idempotent."""
 
         from yt_whisper_subs import practice
 
-        if type(choice) is not int or choice not in range(3) or type(elapsed_ms) is not int or elapsed_ms < 0:
+        typed = isinstance(choice, str)
+        if typed:
+            choice = choice.strip()
+        valid = 1 <= len(choice) <= 2000 if typed else type(choice) is int and choice in range(3)
+        if not valid or type(elapsed_ms) is not int or elapsed_ms < 0:
             raise ValueError("Invalid practice answer")
         now = time.time()
         with self._connect() as conn:
@@ -307,21 +349,26 @@ class PracticeDbMixin:
             row = conn.execute(PRESENTATION + " WHERE p.id=?", (presentation_id,)).fetchone()
             if row is None or row["shown_at"] is None:
                 raise ValueError("This question has not been presented")
+            if bool(row["typed"]) != typed:
+                raise ValueError("This answer does not match the round format")
             if row["outcome"] is not None:
                 return self._practice_row(row)
             if row["status"] != "active":
                 raise ValueError("This practice round has ended")
             state = conn.execute("SELECT card_json FROM practice_states WHERE word_id=? AND direction=?",
                                  (row["word_id"], row["direction"])).fetchone()
-            correct = choice == row["correct_idx"]
+            answer_text = choice if typed else None
+            selected_idx = None if typed else choice
+            correct = (practice.recall_key(choice) == practice.recall_key(json.loads(row["body_json"])["answer"])
+                       if typed else selected_idx == row["correct_idx"])
             card_id = practice.ReviewPolicy.word_card_id(row["word_id"], row["direction"])
             card_json = state[0] if state else practice.ReviewPolicy.new_card(card_id, now)
             result = practice.ReviewPolicy(row["scheduler_json"]).answer(
                 card_json, correct=correct, unsure=bool(unsure), now=now, elapsed_ms=elapsed_ms)
             self._practice_state(conn, row, result)
-            conn.execute("UPDATE practice_presentations SET answered_at=?,selected_idx=?,elapsed_ms=?,unsure=?,"
+            conn.execute("UPDATE practice_presentations SET answered_at=?,selected_idx=?,answer_text=?,draft_text='',elapsed_ms=?,unsure=?,"
                          "outcome=?,rating=?,recall=?,due_at=?,before_json=?,after_json=?,log_json=? WHERE id=?",
-                         (now, choice, elapsed_ms, int(unsure), "correct" if correct else "wrong", result["rating"],
+                         (now, selected_idx, answer_text, elapsed_ms, int(unsure), "correct" if correct else "wrong", result["rating"],
                           result["recall"], result["due_at"], result["before_json"], result["after_json"],
                           result["log_json"], presentation_id))
             self._practice_complete(conn)

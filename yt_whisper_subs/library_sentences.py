@@ -8,8 +8,10 @@ from __future__ import annotations
 from PySide6 import QtCore
 from PySide6 import QtWidgets
 
+from yt_whisper_subs import grammar_retry
 from yt_whisper_subs import i18n
 from yt_whisper_subs import language_pairs
+from yt_whisper_subs import library_grammar_retry
 from yt_whisper_subs import library_written
 from yt_whisper_subs import library_written_controls as written
 from yt_whisper_subs import library_sentence_review
@@ -27,8 +29,9 @@ class SentenceOptions(QtWidgets.QWidget):
     restart_requested = QtCore.Signal()
     finish_requested = QtCore.Signal()
     editing = QtCore.Signal(bool)
+    grammar_requested = QtCore.Signal()
 
-    def __init__(self, saved: str, direction: sentences.Direction) -> None:
+    def __init__(self, saved: str, direction: sentences.Direction, *, grammar: bool = False) -> None:
         """Restore next-round preferences; e.g. English-to-Dutch writing is the default direction."""
 
         super().__init__()
@@ -71,6 +74,8 @@ class SentenceOptions(QtWidgets.QWidget):
         self.menu.addSeparator()
         ending = i18n.tr('End this listening round') if self._direction == sentences.Direction.LISTEN else i18n.tr('End this sentence round')
         self._finish = self.menu.addAction(ending, self.finish_requested)
+        if grammar:
+            self.menu.addAction(i18n.tr('Practise grammar mistakes…'), self.grammar_requested.emit)
         self.menu.aboutToShow.connect(lambda: self.editing.emit(True))
         self.menu.aboutToHide.connect(lambda: self.editing.emit(False))
         button = QtWidgets.QToolButton()
@@ -105,17 +110,35 @@ class SentenceOptions(QtWidgets.QWidget):
 class SentenceCard(written.WritingCard):
     """Keep translated answers hidden until grading; e.g. practised forms appear alongside the correction afterward."""
 
-    def __init__(self, pair: language_pairs.LanguagePair = language_pairs.DEFAULT) -> None:
+    grammar_requested = QtCore.Signal()
+
+    def __init__(self, pair: language_pairs.LanguagePair = language_pairs.DEFAULT, *, grammar: bool = False) -> None:
         """Use an evidence-aware answer editor; e.g. graded words reveal their local correction on hover."""
 
         super().__init__(editor=library_sentence_review.ReviewEdit(), source=library_sentence_review.SourceLabel())
         self._pair = pair
         self._source.setAttribute(QtCore.Qt.WidgetAttribute.WA_TransparentForMouseEvents, False)
         self._source.continued.connect(self.request_continue)
+        self._grammar = None
+        if grammar:
+            self._grammar = QtWidgets.QPushButton(i18n.tr('Practise this grammar…'))
+            self._grammar.setAutoDefault(False)
+            self._grammar.clicked.connect(self.grammar_requested.emit)
+            self.layout().insertWidget(self.layout().count() - 1, self._grammar, 0, QtCore.Qt.AlignmentFlag.AlignLeft)
+            self._grammar.hide()
+
+    def idle(self, title: str, message: str) -> None:
+        """Clear the feedback retry when there is no current exercise."""
+
+        super().idle(title, message)
+        if self._grammar:
+            self._grammar.hide()
 
     def present(self, row: dict) -> None:
         """Hide both the model answer and saved-word clues; e.g. Dutch-to-English practice cannot reveal English help first."""
 
+        if self._grammar:
+            self._grammar.hide()
         direction = practice.Direction(row["direction"])
         reverse = direction == practice.Direction.EN_NL
         code = self._pair.learning if reverse else self._pair.reference
@@ -150,6 +173,8 @@ class SentenceCard(written.WritingCard):
                                             errors=grade["errors"], targets=i18n.tr('Practised: ') + ";  ".join(targets),
                                             vocabulary=grade.get("vocabulary", []), summary=i18n.tr('Partial score: {score:.0%}', score=score)))
         self._annotate(row)
+        if self._grammar:
+            self._grammar.setVisible(bool(grammar_retry.topics(grade)))
 
     def _annotate(self, row: dict) -> None:
         """Mark both sides of a translation, e.g. slimmere in the answer and cleverest in the source."""
@@ -168,16 +193,32 @@ class SentencePanel(library_queued_writing.QueuedWriting):
         direction = sentences.Direction(direction)
         track = practice_tracks.Track.for_options("sentence", sentences.Options(direction=direction))
         saved = db.setting(track.settings_key, db.setting("sentence_options", ""))
+        grammar = direction == sentences.Direction.EN_NL and db.pair.learning == "nl"
         if direction == sentences.Direction.LISTEN:
             from yt_whisper_subs import library_listening
 
             card = library_listening.ListeningCard(db, audio_cache=lambda: self._engine.audio)
         else:
-            card = SentenceCard(db.pair)
-        view = written.WritingView(SentenceOptions(saved, direction), card)
+            card = SentenceCard(db.pair, grammar=grammar)
+        options = SentenceOptions(saved, direction, grammar=grammar)
+        view = written.WritingView(options, card)
         mode = library_written.Mode(key="sentence", settings_key=track.settings_key,
                                     label=i18n.tr('Listening') if direction == sentences.Direction.LISTEN else i18n.tr('Sentence translations'),
                                     tab_name=track.label_for(db.pair).replace("\n", " · "),
                                     intro=i18n.tr('Use your saved vocabulary to understand and write natural sentences in everyday situations.'),
                                     view=view, ops=library_written.SessionOps.for_db(db, "sentence", direction.value))
         super().__init__(db, mode, track=track, engine=engine or sentence_service.SentenceService(db))
+        if grammar:
+            options.grammar_requested.connect(self._open_grammar_retry)
+            card.grammar_requested.connect(self._retry_correction)
+
+    def _open_grammar_retry(self, source_id: int | None = None) -> None:
+        """Open an optional grammar drill without changing the saved sentence position."""
+
+        library_grammar_retry.RetryDialog(self._db, self, source_id).open()
+
+    def _retry_correction(self) -> None:
+        """Start with the selected correction's topic, e.g. repeat the article pattern in a fresh sentence."""
+
+        if self._run.row:
+            self._open_grammar_retry(self._run.row["id"])

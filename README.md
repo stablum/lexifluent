@@ -226,7 +226,9 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Verb forms | infinitive, subject and indicative tense; 10 exercises, configurable 1–50; checked forms graded locally |
 | Verb sources | saved Dutch vocabulary plus 36 starter verbs; captured verbs receive extra priority |
 | Verb sentence meanings | Show English / Alt+E reveals the source; feedback includes corrected-sentence English |
+| Reverse word quiz | Three choices by default, with optional typed recall for the same saved words and review schedule |
 | Sentence translations | Both directions, English → Dutch by default. Round size 1–50 (default 10). Maximum 1–3 saved targets per sentence (default 2). |
+| Dutch grammar retries | Three locally checked gaps based on Dutch translation corrections for definite articles, adjective endings, or fixed prepositions |
 | Sentence generation, audit and correction | same dedicated `gpt-6-luna` / `medium` practice model; varied life contexts and word forms |
 | Word order and Phrase and clause order | 10 questions each, configurable 1–30, with 2 extra blocks per question, configurable 0–4 |
 | Ready practice rounds | twelve independent destinations, with two background workers and one bounded standby per mode |
@@ -2749,7 +2751,7 @@ caches approved choices and the selected voice’s target recordings.
 ### Adaptive Vocabulary Practice
 
 Choose the **Practice** tab (`Ctrl+Shift+R`), then choose **Word quiz** for the
-three-choice vocabulary exercise.
+saved-vocabulary exercise.
 The navigation exposes both Word quiz directions, Dutch verb transformations, Verb forms,
 Sound alike, both Sentences directions, Word order, Phrase and clause order,
 Dutch dictation, Leesbegrip and Luisterbegrip as **twelve buttons in the Practice
@@ -2765,7 +2767,8 @@ Hover over a mode to read its status.
 Each page remains one click away; tray shortcuts and native page
 navigation select the same grouped controls.
 Question content scrolls independently while the main Next and Report actions
-stay available at the bottom; the word quiz keeps a stable block of three choices.
+stay available at the bottom. By default the word quiz keeps a stable block of
+three choices.
 It opens directly on your saved question, or automatically prepares the
 first question using your saved settings. No **Start round** or **Resume round**
 click is required. **Word quiz** is a learning exercise with feedback, rather
@@ -2774,7 +2777,16 @@ button. Use **Round options** to choose a length of **1–50 distinct terms**
 (default 10), and optional early review. **New round** applies those settings;
 it replaces an unfinished round while retaining its answer history. Occasional
 setup and **End this round** live in that popover instead of the question path.
-Each question offers three large buttons; `1`, `2`, and `3` select answers. The
+In **English → Dutch**, turn on **Type answers instead of choosing** in **Round
+options**, then choose **New round**. This option is also available for other
+language pairs in the direction that asks for a word in your learning language.
+Type the saved form that fills the subtitle gap and press Enter or **Check answer**.
+The app checks the form locally, ignoring capitalization and extra whitespace
+while keeping spelling and accents significant. The typed draft resumes with the
+round, and the answer uses the same vocabulary schedule and activity history
+as the multiple-choice quiz. The selected format applies to the whole round.
+
+In multiple-choice rounds, `1`, `2`, and `3` select the three answer buttons. The
 original Dutch sentence anchors the intended sense. The tested word stands out
 in **bold amber** with a subtle background, including repeated occurrences and
 the captured inflection when the quiz uses its dictionary form. In the reverse
@@ -3284,6 +3296,17 @@ lexical evidence without regrading. Repeated evidence is highlighted at each
 whole-word occurrence. Missing text remains explained in the feedback rather than
 falsely marking a valid word; genuinely global errors need no fabricated source
 span. Source highlights and hover translations remain hidden on fresh questions.
+
+When a Dutch translation correction identifies a definite article, adjective
+ending, or fixed preposition mistake, choose **Practise this grammar…** beside
+the feedback. To revisit recent mistakes, choose **Practise grammar mistakes…**
+in **Sentence round options** on the page for translating into Dutch. The drill
+prioritizes the open correction and recurring topics across distinct questions.
+Type the missing form to check each of three examples locally and see a short
+Dutch explanation. Previously answered examples rotate across visits. Closing
+the drill returns to the same sentence, and its answers carry no translation or
+vocabulary review credit.
+
 Valid synonyms and natural alternative phrasing are accepted. In English → Dutch,
 using a different valid Dutch synonym earns sentence credit but does not certify
 recall of the saved lexeme; that word stays eligible for vocabulary review.

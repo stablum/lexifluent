@@ -41,7 +41,7 @@ SELECT 'practice' AS origin,p.id AS event_id,l.word_id,q.lookup_id,s.direction,p
        json_extract(q.body_json,'$.surface') AS word
 FROM practice_presentations p JOIN practice_questions q ON q.id=p.question_id
 JOIN practice_sessions s ON s.id=p.session_id JOIN vocab_lookups l ON l.id=q.lookup_id
-WHERE p.selected_idx IS NOT NULL
+WHERE COALESCE(p.answer_text,p.selected_idx) IS NOT NULL
 UNION ALL
 SELECT CASE WHEN r.sentence_id IS NULL THEN 'verb' ELSE 'sentence' END,
        r.id,r.word_id,r.lookup_id,r.direction,

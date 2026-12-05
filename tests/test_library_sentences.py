@@ -23,6 +23,7 @@ from tests import listening_fixtures
 from tests import practice_fixtures
 from tests import sentence_fixtures as fixtures
 from yt_whisper_subs import library_db
+from yt_whisper_subs import library_grammar_retry
 from yt_whisper_subs import library_listening
 from yt_whisper_subs import library_practice
 from yt_whisper_subs import library_pronunciation
@@ -31,6 +32,7 @@ from yt_whisper_subs import practice
 from yt_whisper_subs import practice_activity
 from yt_whisper_subs import practice_service
 from yt_whisper_subs import pronunciation
+from yt_whisper_subs import sentence_practice
 from yt_whisper_subs import sentence_service
 from yt_whisper_subs import sentence_stats
 
@@ -170,6 +172,47 @@ class SentenceFlowTests(unittest.TestCase):
         self.assertEqual(self.panel._run.row["id"], second)
         self.assertEqual(card.editor.toPlainText(), "Mijn onvoltooide vertaling")
         self.assertEqual(practice_activity.read(self.db).answers, 1)
+
+    def test_dutch_correction_opens_a_grammar_retry_and_rotates_the_answered_gap(self) -> None:
+        """Check the article retry from real sentence feedback and return to the same saved correction."""
+
+        self._open()
+        self._wait(lambda: self.panel._run.row is not None)
+        first = self.panel._run.row["id"]
+        real_grade = self.provider.grade
+
+        def grade(document):
+            """Record a supporting-word article error without failing the saved vocabulary."""
+
+            correction = sentence_practice.Error(kind="article", word_ids=[], evidence="Het", correction="De",
+                                                 explanation="Buurman is a de-word.", source_forms=[])
+            return real_grade(document).model_copy(update={"correct": False, "corrected": fixtures.DUTCH,
+                                                           "errors": [correction]})
+
+        with mock.patch.object(self.provider, "grade", side_effect=grade):
+            self._answer("Het" + fixtures.DUTCH[2:])
+            self._wait(lambda: self.db.sentence_get(first)["outcome"] == "wrong")
+        self.panel._jump(first)
+        self.panel._view.card._grammar.click()
+        drill = self.panel.findChild(library_grammar_retry.RetryDialog)
+        self.assertTrue(drill.isVisible())
+        self.assertIn("____", drill._prompt.text())
+        first_gap = drill._prompt.text()
+        QtTest.QTest.keyClicks(drill._edit, "de")
+        QtTest.QTest.keyClick(drill._edit, QtCore.Qt.Key.Key_Return)
+        self.assertIn("Correct", drill._feedback.text())
+        self.assertEqual(self.db.grammar_retry_inputs()[1].keys(), {first_gap})
+        drill.reject()
+        self.assertEqual(self.panel._run.row["id"], first)
+        self.assertEqual(practice_activity.read(self.db).answers, 1)
+        action = next(a for a in self.panel._view.options.menu.actions() if a.text() == "Practise grammar mistakes…")
+        action.trigger()
+        drills = self.panel.findChildren(library_grammar_retry.RetryDialog)
+        next_drill = next(dialog for dialog in drills if dialog.isVisible())
+        self.assertNotEqual(next_drill._prompt.text(), first_gap)
+        next_drill.reject()
+        self.db.sentence_flag(first)
+        self.assertEqual(self.db.grammar_retry_inputs()[0], [])
 
     def test_both_directions_reach_main_progress_and_activity(self) -> None:
         """Integrate writing and comprehension into normal analytics; e.g. a typed sentence counts once despite three saved targets."""

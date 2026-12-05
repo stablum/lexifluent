@@ -67,7 +67,7 @@ class WordQuiz(QtWidgets.QWidget):
         if not self._practicing:
             return
         question = self._current is not None and self._current["outcome"] is None
-        self._answers.shortcuts(question and not self._controls.menu.isVisible())
+        self._answers.shortcuts(question and not self._current["typed"] and not self._controls.menu.isVisible())
         self._next.setDefault(self._next.isEnabled())
         self._ensure_round()
 
@@ -112,6 +112,9 @@ class WordQuiz(QtWidgets.QWidget):
         self._unsure.setToolTip(i18n.tr('A correct guess gets a shorter review interval. Response speed does not affect grading.'))
         self._answers = controls.AnswerButtons()
         self._answers.selected.connect(self._answer)
+        self._recall = controls.RecallEdit()
+        self._recall.textEdited.connect(self._save_recall)
+        self._recall.submitted.connect(self._continue)
         self._result = QtWidgets.QLabel()
         self._result.setObjectName("practiceResult")
         self._result.setWordWrap(True)
@@ -142,7 +145,7 @@ class WordQuiz(QtWidgets.QWidget):
         body = QtWidgets.QVBoxLayout(self._surface)
         body.setContentsMargins(0, 12, 0, 0)
         body.setSpacing(12)
-        for widget in (self._prompt, self._context, self._unsure, self._answers, feedback):
+        for widget in (self._prompt, self._context, self._unsure, self._answers, self._recall, feedback):
             body.addWidget(widget)
         body.addStretch()
         self._next = controls.ContinueButton()
@@ -187,7 +190,8 @@ class WordQuiz(QtWidgets.QWidget):
         self._result.clear()
         self._result.setStyleSheet("")
         self._details.setChecked(False)
-        for widget in (self._bar, self._flag, self._cancel, self._unsure, self._answers, self._details, self._explanation):
+        for widget in (self._bar, self._flag, self._cancel, self._unsure, self._answers, self._recall,
+                       self._details, self._explanation):
             widget.hide()
         self._status.setText(i18n.tr('Your answers are saved as you go.'))
         self._hint.setText("")
@@ -232,7 +236,7 @@ class WordQuiz(QtWidgets.QWidget):
         self._autostart_pending = False
         self._empty = None
         self._at_end = False
-        self._idle(i18n.tr('Preparing your round…'), i18n.tr('Getting the choices ready.'), i18n.tr('Preparing…'))
+        self._idle(i18n.tr('Preparing your round…'), '', i18n.tr('Preparing…'))
         self._controls.setEnabled(False)
         self._bar.setRange(0, 0)
         self._bar.show()
@@ -337,21 +341,49 @@ class WordQuiz(QtWidgets.QWidget):
         self._explanation.hide()
         self._unsure.setChecked(False)
         self._unsure.show()
-        self._answers.present(row["choices"], guard=guard)
-        self._answers.setEnabled(not listening)
+        self._present_answer(row, listening, guard)
         self._controls.setEnabled(True)
         self._controls.set_active(True)
-        self._next.setText(i18n.tr('Choose an answer'))
-        self._next.setEnabled(False)
         self._next.setDefault(False)
         self._next.show()
         self._cancel.hide()
         self._flag.setEnabled(True)
         self._flag.show()
-        self._hint.setText(i18n.tr('1 / 2 / 3 to answer · Close anytime to pause'))
         self._started = time.monotonic()
         text = row["content"]["surface"] if self._direction != practice.Direction.EN_NL else ''
         self.speech_changed.emit(row["id"], text)
+
+    def _present_answer(self, row: dict, listening: bool, guard: bool) -> None:
+        """Display only the frozen round format, e.g. restore typed input with no visible choices."""
+
+        self._recall.setVisible(bool(row["typed"]))
+        if row["typed"]:
+            self._answers.shortcuts(False)
+            self._answers.hide()
+            self._recall.setReadOnly(False)
+            self._recall.setText(row["draft_text"])
+            self._recall.setFocus()
+            self._next.setText(i18n.tr('Check answer'))
+            self._next.setEnabled(bool(self._recall.text().strip()))
+            self._hint.setText(i18n.tr('Enter to check · Close anytime to pause'))
+        else:
+            self._answers.present(row["choices"], guard=guard)
+            self._answers.setEnabled(not listening)
+            self._next.setText(i18n.tr('Choose an answer'))
+            self._next.setEnabled(False)
+            self._hint.setText(i18n.tr('1 / 2 / 3 to answer · Close anytime to pause'))
+
+    def _save_recall(self, text: str) -> None:
+        """Persist only active drafts, e.g. a choice button never creates a typed answer."""
+
+        row = self._current
+        if not row or not row["typed"] or row["outcome"] is not None:
+            return
+        self._next.setEnabled(bool(text.strip()))
+        try:
+            self._db.practice_save_draft(row["id"], text)
+        except sqlite3.Error as exc:
+            self._result.setText(i18n.tr('Could not save your answer: {exc}', exc=exc))
 
     def heard(self, ident: int) -> None:
         """Enable choices only once the audible prompt for this presentation starts."""
@@ -359,8 +391,8 @@ class WordQuiz(QtWidgets.QWidget):
         if self._current and self._current["id"] == ident and self._current["outcome"] is None:
             self._answers.setEnabled(True)
 
-    def _answer(self, idx: int) -> None:
-        """Save the first click and use later clicks to continue; e.g. feedback clicks cannot record another answer."""
+    def _answer(self, choice: int | str) -> None:
+        """Save the first attempt and use later clicks to continue, e.g. duplicate signals cannot reschedule a word."""
 
         if not self._current or not self._practicing:
             return
@@ -369,8 +401,12 @@ class WordQuiz(QtWidgets.QWidget):
             return
         try:
             elapsed = max(0, round((time.monotonic() - self._started) * 1000))
-            with self._answers.checking(idx):
-                row = self._db.practice_answer(self._current["id"], idx, self._unsure.isChecked(), elapsed)
+            args = self._current["id"], choice, self._unsure.isChecked(), elapsed
+            if isinstance(choice, str):
+                row = self._db.practice_answer(*args)
+            else:
+                with self._answers.checking(choice):
+                    row = self._db.practice_answer(*args)
         except (ValueError, OSError, sqlite3.Error) as exc:
             self._result.setText(i18n.tr('Could not save your answer: {exc}', exc=exc))
             return
@@ -378,7 +414,17 @@ class WordQuiz(QtWidgets.QWidget):
         if row["outcome"] == "invalid":
             self._report()
             return
-        self._answers.reveal(row["correct_idx"], idx)
+        self._feedback(row)
+
+    def _feedback(self, row: dict) -> None:
+        """Reveal the saved form and review date, e.g. explain a distractor only when it was actually chosen."""
+
+        selected = row["selected_idx"]
+        if row["typed"]:
+            self._recall.setText(row["answer_text"])
+            self._recall.setReadOnly(True)
+        else:
+            self._answers.reveal(row["correct_idx"], selected)
         self._unsure.hide()
         verdict = i18n.tr('Correct') if row["outcome"] == "correct" else i18n.tr('Not quite')
         answer = row["content"]["answer"]
@@ -386,8 +432,8 @@ class WordQuiz(QtWidgets.QWidget):
         self._result.setText(f"{verdict} · {answer}{gloss}")
         self._result.setStyleSheet("color: #9ae7b4;" if row["outcome"] == "correct" else "color: #ffd166;")
         explanation = row["content"]["explanation"]
-        if row["outcome"] == "wrong":
-            explanation += "\n" + row["choices"][idx]["explanation"]
+        if row["outcome"] == "wrong" and selected is not None:
+            explanation += "\n" + row["choices"][selected]["explanation"]
         due = i18n.date_text(datetime.fromtimestamp(row['due_at']), '%d %b, %H:%M')
         self._explanation.setText(i18n.tr('{explanation}\nNext review: {due}', explanation=explanation, due=due))
         self._details.show()
@@ -413,7 +459,10 @@ class WordQuiz(QtWidgets.QWidget):
 
         if self._task or not self._practicing:
             return
-        if self._current:
+        if self._current and self._current["typed"] and self._current["outcome"] is None:
+            if self._recall.text().strip() and not self._controls.menu.isVisible():
+                self._answer(self._recall.text())
+        elif self._current:
             self._surface.request_continue()
         elif self._session:
             self._advance()
@@ -425,7 +474,7 @@ class WordQuiz(QtWidgets.QWidget):
         """Suspend answer/continue keys during native editing; e.g. typing 12 changes length instead of answering."""
 
         question = self._current is not None and self._current["outcome"] is None
-        self._answers.shortcuts(question and not editing)
+        self._answers.shortcuts(question and not self._current["typed"] and not editing)
         self._next.setDefault(not editing and self._next.isEnabled())
         if not editing and self._autostart_pending:
             QtCore.QTimer.singleShot(0, self, self.activate)
@@ -441,6 +490,7 @@ class WordQuiz(QtWidgets.QWidget):
             self._result.setStyleSheet("color: #c4d5e9;")
             self._answers.shortcuts(False)
             self._answers.hide()
+            self._recall.hide()
             self.speech_changed.emit(0, '')
             self._flag.setEnabled(False)
             self._unsure.hide()

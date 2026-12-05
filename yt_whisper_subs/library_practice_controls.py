@@ -100,6 +100,31 @@ class ContinueButton(PracticeButton):
             super().keyReleaseEvent(event)
 
 
+class RecallEdit(QtWidgets.QLineEdit):
+    """Submit a short gap with a fresh Enter, e.g. a held key cannot skip feedback."""
+
+    submitted = QtCore.Signal()
+
+    def __init__(self) -> None:
+        """Use the same input affordance for a vocabulary gap and a grammar retry."""
+
+        super().__init__()
+        prompt = i18n.tr('Type the missing word or phrase')
+        self.setPlaceholderText(prompt)
+        self.setAccessibleName(prompt)
+        self.setMaxLength(2000)
+
+    def keyPressEvent(self, event: QtGui.QKeyEvent) -> None:
+        """Consume Enter here so a dialog default cannot submit the same gap twice."""
+
+        if event.key() in (QtCore.Qt.Key.Key_Return, QtCore.Qt.Key.Key_Enter):
+            if not event.isAutoRepeat() and not self.isReadOnly():
+                self.submitted.emit()
+            event.accept()
+        else:
+            super().keyPressEvent(event)
+
+
 class RoundControls(QtWidgets.QWidget):
     """Keep occasional setup outside the question path; e.g. adjust the next round in a native popover."""
 
@@ -117,6 +142,7 @@ class RoundControls(QtWidgets.QWidget):
         self.count.setValue(10)
         self.count.setSuffix("")
         self.early = QtWidgets.QCheckBox(i18n.tr('Include words not due yet'))
+        self.typed = None
         apply = QtWidgets.QPushButton(i18n.tr('New round'))
         apply.setAutoDefault(False)
         apply.setObjectName("primaryButton")
@@ -129,6 +155,9 @@ class RoundControls(QtWidgets.QWidget):
         form = QtWidgets.QFormLayout(panel)
         form.addRow(i18n.tr('Round length'), self.count)
         form.addRow(self.early)
+        if direction == practice.Direction.EN_NL:
+            self.typed = QtWidgets.QCheckBox(i18n.tr('Type answers instead of choosing'))
+            form.addRow(self.typed)
         form.addRow(note)
         form.addRow(apply)
         self.menu = QtWidgets.QMenu(self)
@@ -164,8 +193,9 @@ class RoundControls(QtWidgets.QWidget):
     def options(self) -> practice.RoundOptions:
         """Validate the native controls as one value; e.g. a twelve-term reverse round."""
 
-        return practice.RoundOptions(direction=self._direction,
-                                     count=self.count.value(), include_early=self.early.isChecked())
+        typed = self.typed is not None and self.typed.isChecked()
+        return practice.RoundOptions(direction=self._direction, count=self.count.value(),
+                                     include_early=self.early.isChecked(), typed=typed)
 
     def restore(self, document: str) -> None:
         """Restore saved defaults independently of a resumable round; e.g. retain its original direction and choices."""
@@ -176,6 +206,8 @@ class RoundControls(QtWidgets.QWidget):
             return
         self.count.setValue(opts.count)
         self.early.setChecked(opts.include_early)
+        if self.typed is not None:
+            self.typed.setChecked(opts.typed)
 
 
 class AnswerButtons(QtWidgets.QWidget):

@@ -147,7 +147,10 @@ class ReadyDbMixin:
         """Read the frozen options regardless of the relational shape of the session table."""
 
         if kind == "practice":
-            return {"direction": row["direction"], "count": row["requested_count"], "include_early": bool(row["include_early"])}
+            options = {"direction": row["direction"], "count": row["requested_count"], "include_early": bool(row["include_early"])}
+            if row["typed"]:
+                options["typed"] = True
+            return options
         return json.loads(row["options_json"])
 
     @staticmethod

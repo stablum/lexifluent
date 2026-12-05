@@ -52,6 +52,9 @@ class AccretionDbMixin:
         if row["outcome"] != "wrong" or row["direction"] == "sound_nl":
             return
         if kind == "quiz":
+            # Free text can be a typo or valid synonym; it has no checked distractor evidence.
+            if row["selected_idx"] is None:
+                return
             content = json.loads(row["body_json"])
             selected = json.loads(row["choices_json"])[row["selected_idx"]]
             target = conn.execute("SELECT * FROM vocab_lookups WHERE id=?", (row["lookup_id"],)).fetchone()
@@ -77,7 +80,8 @@ class AccretionDbMixin:
             conn.execute("BEGIN IMMEDIATE")
             for row in conn.execute(f"SELECT DISTINCT lookup_id FROM ({schema.LIVE_LOOKUPS})").fetchall():
                 self._accretion_compound(conn, row[0])
-            rows = conn.execute(practice_db.PRESENTATION + " WHERE p.outcome='wrong' AND s.direction<>'sound_nl' AND NOT EXISTS("
+            rows = conn.execute(practice_db.PRESENTATION + " WHERE p.outcome='wrong' AND s.direction<>'sound_nl' "
+                                "AND p.selected_idx IS NOT NULL AND NOT EXISTS("
                                 "SELECT 1 FROM vocab_audit_sources a WHERE a.practice_id=p.id)").fetchall()
             for row in rows:
                 self._accretion_mistake(conn, "quiz", dict(row))

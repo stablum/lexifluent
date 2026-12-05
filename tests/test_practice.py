@@ -118,6 +118,36 @@ class PracticeTests(unittest.TestCase):
             self.assertEqual(conn.execute("PRAGMA foreign_key_check").fetchall(), [])
             self.assertEqual(conn.execute("PRAGMA quick_check").fetchone()[0], "ok")
 
+    def test_typed_recall_uses_ready_stock_and_records_only_submitted_text(self) -> None:
+        """Resume a typed draft without credit, then grade it exactly once through the shared review."""
+
+        opts = practice.RoundOptions(direction=practice.Direction.EN_NL, count=2, typed=True)
+        self.service.start(opts, lambda _: None, background=True)
+        self.generator.available = False
+        session = self.service.start(opts, lambda _: None)
+        first = self.db.practice_current(session)
+        self.assertTrue(first["typed"])
+        self.assertTrue(self.db.practice_session_matches("practice", session, opts))
+        with self.assertRaises(ValueError):
+            self.db.practice_answer(first["id"], first["correct_idx"], False, 1200)
+        self.db.practice_save_draft(first["id"], "draft")
+        self.assertEqual(self.db.practice_current(session)["draft_text"], "draft")
+        self.assertIsNone(self.db.practice_last_answer(time.time()))
+        expected = first["content"]["answer"].upper()
+        result = self.db.practice_answer(first["id"], f"  {expected}  ", False, 1200)
+        self.assertEqual((result["answer_text"], result["selected_idx"], result["outcome"]), (expected, None, "correct"))
+        self.assertEqual(result, self.db.practice_answer(first["id"], "later answer", True, 9000))
+        second = self.db.practice_current(session)
+        wrong = self.db.practice_answer(second["id"], "onjuiste vorm", False, 1500)
+        self.assertEqual(wrong["outcome"], "wrong")
+        self.assertEqual(self.db.practice_day_states(0, time.time()), {"practice:en_nl": 1})
+        self.assertEqual(len(self.db.practice_activity_rows(0, time.time())), 2)
+        self.assertEqual(len(self.db.practice_score_rows(time.time())), 2)
+        self.assertEqual(practice_stats.snapshot(self.db)["totals"]["attempts"], 2)
+        self.db.practice_flag(first["id"])
+        words = {row["word_id"]: row for row in self.db.word_candidates(opts.direction)}
+        self.assertEqual((words[first["word_id"]]["attempts"], words[second["word_id"]]["failures"]), (0, 1))
+
     def test_quiz_shows_one_gloss_per_option_and_keeps_the_full_feedback(self) -> None:
         """Reuse approved gloss lists without revealing their punctuation or losing the displayed evidence."""
 

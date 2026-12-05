@@ -134,6 +134,34 @@ class PracticeFlowTests(unittest.TestCase):
         data = practice_stats.snapshot(self.db)
         self.assertEqual((data["totals"]["attempts"], data["totals"]["shown"]), (1, 2))
 
+    def test_reverse_round_option_replaces_choices_with_resumable_typed_recall(self) -> None:
+        """Exercise the native setup toggle, hidden choices, draft persistence, and Enter grading."""
+
+        opts = practice.RoundOptions(direction=practice.Direction.EN_NL, count=2)
+        self.engine.start(opts, lambda _: None)
+        self._open(activity=True)
+        self.quiz = self.dialog._quizzes[practice.Direction.EN_NL]
+        self.dialog._tabs.setCurrentIndex(library_practice.Page.WORD_EN_NL)
+        self._ready()
+        self.assertTrue(self.quiz._answers.isVisible())
+        self.quiz._controls.count.setValue(2)
+        self.quiz._controls.typed.setChecked(True)
+        self.quiz._controls._restart()
+        self._wait(lambda: self.quiz._current is not None and self.quiz._current["typed"])
+        first = self.quiz._current
+        self.assertFalse(self.quiz._answers.isVisible())
+        self.assertIn("____", self.quiz._context.text())
+        QtTest.QTest.keyClicks(self.quiz._recall, first["content"]["answer"])
+        self.assertEqual(self.db.practice_current(first["session_id"])["draft_text"], first["content"]["answer"])
+        QtTest.QTest.keyClick(self.quiz._recall, QtCore.Qt.Key.Key_Return)
+        self.assertEqual(self.quiz._current["outcome"], "correct")
+        self.assertTrue(self.quiz._recall.isReadOnly())
+        self.assertFalse(self.quiz._answers.isVisible())
+        self._gesture_gap()
+        QtTest.QTest.keyClick(self.quiz._next, QtCore.Qt.Key.Key_Return)
+        self.assertNotEqual(self.quiz._current["id"], first["id"])
+        self.assertEqual(self.quiz._recall.text(), "")
+
     def test_choice_paints_before_save_and_can_retry_after_a_failure(self) -> None:
         """Observe the blue cue before SQLite runs and confirm a failed save leaves the choice retryable."""
 

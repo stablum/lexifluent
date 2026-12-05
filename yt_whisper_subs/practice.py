@@ -115,6 +115,21 @@ class RoundOptions(Content):
     direction: Direction
     count: int = pd.Field(ge=1, le=50)
     include_early: bool = False
+    typed: bool = pd.Field(default=False, exclude_if=lambda typed: not typed)
+
+    @pd.model_validator(mode="after")
+    def _check_format(self) -> RoundOptions:
+        """Restrict typed recall to production, e.g. keep Sound alike on its listening choices."""
+
+        if self.typed and self.direction != Direction.EN_NL:
+            raise ValueError("Typed recall requires the reverse word quiz")
+        return self
+
+
+def recall_key(text: str) -> str:
+    """Allow case and spacing variations in a gap, e.g. ' Liep ' matches 'liep'."""
+
+    return vocabulary.normalized(" ".join(text.split()))
 
 
 class ReviewPolicy:
