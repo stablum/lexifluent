@@ -208,7 +208,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 
 | Area | Default |
 | --- | --- |
-| Library/practice interface language | English; English, Dutch, French and Italian selectable in Library Settings; applied on restart |
+| Library/practice interface language | English by default. Dutch, French, Italian, German and Spanish are also available in Library Settings. Changes apply on restart. |
 | Output root | `~/Videos/yt-whisper-subs` |
 | Pipeline scratch directory | `.tmp` under the configured output root |
 | Managed virtual environment | `.venv` beside the script |
@@ -926,8 +926,9 @@ are tuned for text with spaces between words.
 
 ### Interface Languages
 
-Version **0.6.10** adds **English**, **Nederlands**, **Français**, and **Italiano**
-under **Library → Settings → Interface language**. English is the initial default.
+Choose **English**, **Nederlands**, **Français**, **Italiano**, **Deutsch**, or
+**Español** under **Library → Settings → Interface language**. English is the
+default. German and Spanish are available from version **0.7.3**.
 Language names always appear in their own language so the selector remains
 recognizable. Save the preference, then quit and reopen the library to apply it;
 closing to the tray alone does not restart it. The restart notice appears only
@@ -954,7 +955,7 @@ exercise, translation, narration, or subtitle.
 
 Translations use Python's standard [gettext catalogs](https://docs.python.org/3/library/gettext.html):
 English source messages in code, a shared `yt_whisper_subs/locales/ui.pot`, and
-editable UTF-8 `locales/{nl,fr,it}/LC_MESSAGES/ui.po` files with shipped compiled
+editable UTF-8 `locales/{nl,fr,it,de,es}/LC_MESSAGES/ui.po` files with shipped compiled
 `ui.mo` catalogs. Babel supplies catalog validation/compilation and locale
 formatting; Qt supplies [native control translations](https://doc.qt.io/qt-6/localization.html).
 No translation API or runtime internet access is needed. Missing messages or
@@ -984,7 +985,7 @@ The update command reports missing/fuzzy entries and rejects changed placeholder
 names, conversions or format specifications. `--check` also verifies that the
 shipped compiled catalogs match their editable sources. The regression tests
 render every catalog message, exercise language-specific plurals and separators,
-construct the actual settings/practice widgets in all four languages, check
+construct the actual settings/practice widgets in all six languages, check
 native Save captions and stable exercise identities, and persist a language
 through the real Settings save path without restarting in-flight work.
 

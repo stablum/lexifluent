@@ -90,6 +90,12 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(i18n.number(1234.5, ",.1f"), "1.234,5")
         i18n.configure("nl")
         self.assertEqual(i18n.nt(singular, plural, 0), "0 video's")
+        for code, one, many in (("de-DE", "1 Video", "1.000 Videos"),
+                                ("es-ES", "1 vídeo", "1.000 vídeos")):
+            with self.subTest(language=code):
+                i18n.configure(code)
+                self.assertEqual(i18n.nt(singular, plural, 1), one)
+                self.assertEqual(i18n.nt(singular, plural, 1000), many)
 
 
 class WidgetTests(unittest.TestCase):
@@ -113,12 +119,15 @@ class WidgetTests(unittest.TestCase):
         self.addCleanup(library_locale.install, self.app, "en")
 
     def test_settings_and_practice_navigation_in_all_languages(self) -> None:
-        """Include the newly added comprehension pages; e.g. French UI retains Dutch content and stable track IDs."""
+        """Check localized navigation and native captions; e.g. Spanish UI retains stable exercise IDs."""
 
         expected = {"en": ("Library settings", "Reading comprehension", "Save"),
                     "nl": ("Bibliotheekinstellingen", "Leesbegrip", "Opslaan"),
                     "fr": ("Paramètres de la bibliothèque", "Compréhension écrite", "Enregistrer"),
-                    "it": ("Impostazioni della raccolta", "Comprensione scritta", "Salva")}
+                    "it": ("Impostazioni della raccolta", "Comprensione scritta", "Salva"),
+                    "de": ("Bibliothekseinstellungen", "Leseverstehen", "Speichern"),
+                    "es": ("Ajustes de la biblioteca", "Comprensión lectora", "Guardar")}
+        self.assertEqual(expected.keys(), i18n.LANGUAGES.keys())
         values = library_widgets.SettingsValues(4, "", True, False, 50, "")
         engine = practice_service.PracticeService(self.db, practice_fixtures.FakeGenerator())
         for code, (heading, comprehension_label, save) in expected.items():
@@ -129,7 +138,8 @@ class WidgetTests(unittest.TestCase):
                 selector = settings.findChild(QtWidgets.QComboBox, "uiLanguage")
                 self.assertEqual(selector.currentData(), code)
                 self.assertEqual(settings.values().ui_language, code)
-                self.assertEqual([selector.itemText(idx) for idx in range(4)], list(i18n.LANGUAGES.values()))
+                choices = {selector.itemData(idx): selector.itemText(idx) for idx in range(selector.count())}
+                self.assertEqual(choices, i18n.LANGUAGES)
                 buttons = settings.findChild(QtWidgets.QDialogButtonBox)
                 caption = buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Save).text().replace("&", "")
                 self.assertEqual(caption, save)

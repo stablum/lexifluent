@@ -11,7 +11,14 @@ import string
 from datetime import date, datetime
 from pathlib import Path
 
-LANGUAGES = {"en": "English", "nl": "Nederlands", "fr": "Français", "it": "Italiano"}
+LANGUAGES = {
+    "en": "English",
+    "nl": "Nederlands",
+    "fr": "Français",
+    "it": "Italiano",
+    "de": "Deutsch",
+    "es": "Español",
+}
 LOCALE_DIR = Path(__file__).with_name("locales")
 _language = "en"
 _catalog: gettext.NullTranslations = gettext.NullTranslations()
