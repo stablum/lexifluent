@@ -262,27 +262,33 @@ class StartupBackupTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
+            runtime = library_app.library_language_pairs
             service = mock.Mock()
             service.db.path = root / "library" / "catalog.sqlite3"
-            service.db.setting.return_value = "it"
+            db = runtime.library_db.LibraryDb(service.db.path)
+            db.initialize()
+            db.set_setting("ui_language", "it")
             for hidden in (False, True):
                 with (
                     self.subTest(hidden=hidden),
                     mock.patch.object(library_app.proc, "configure_stdio"),
                     mock.patch.object(library_app.proc, "venv_paths", return_value={}),
-                    mock.patch.object(library_app.library_service, "LibraryService", return_value=service),
-                    mock.patch.object(library_app.library_gui, "LibraryWindow") as window,
+                    mock.patch.object(runtime.library_service, "LibraryService", return_value=service),
+                    mock.patch.object(runtime.library_gui, "LibraryWindow") as window,
                     mock.patch.object(library_app.library_locale, "install") as locale,
-                    mock.patch.object(library_app.library_backup, "StartupBackup") as start,
-                    mock.patch.object(library_app.library_checks, "Checks"),
-                    mock.patch.object(library_app.library_practice_ready, "PracticeReady"),
+                    mock.patch.object(runtime.library_backup, "StartupBackup") as start,
+                    mock.patch.object(runtime.library_checks, "Checks"),
+                    mock.patch.object(runtime.library_practice_ready, "PracticeReady"),
                     mock.patch.object(QtWidgets.QSystemTrayIcon, "isSystemTrayAvailable", return_value=True),
                     mock.patch.object(self._app, "exec", return_value=0),
                 ):
                     args = ["--out-dir", str(root)] + (["--start-hidden"] if hidden else [])
                     self.assertEqual(library_app.main(args), 0)
                     locale.assert_called_once_with(self._app, "it")
-                    start.assert_called_once_with(service.db.path, self._app)
+                    start.assert_called_once()
+                    catalog, owner = start.call_args.args
+                    self.assertEqual(catalog, service.db.path)
+                    self.assertIs(owner.parent(), self._app)
                     start.return_value.message.connect.assert_called_once_with(
                         window.return_value._ui.trace.append_message,
                     )

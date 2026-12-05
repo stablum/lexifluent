@@ -12,7 +12,7 @@ from unittest import mock
 from PySide6 import QtWidgets
 
 from tests import practice_fixtures
-from yt_whisper_subs import language_pairs, library_artifacts, library_db, library_language_pairs
+from yt_whisper_subs import app, language_pairs, library_artifacts, library_db, library_language_pairs
 from yt_whisper_subs import library_pipeline, library_practice, library_practice_ready, library_types
 from yt_whisper_subs import openai_translate, pipeline, playback, practice, practice_service, practice_stats
 from yt_whisper_subs import vocabulary, vocabulary_playback, vocabulary_translate, vocabulary_worker
@@ -121,6 +121,25 @@ class LanguagePairTests(unittest.TestCase):
             self.assertEqual(saved["english"], "Un mince volume.")
             prompt = openai_translate.openai_translation_prompt("[]", 1, pair=_PAIR)
             self.assertIn("language en into natural, concise language fr", prompt)
+
+    def test_cli_validates_the_pair_before_accessing_its_output_root(self) -> None:
+        """Stop the CLI from routing another language into a managed pair's yields."""
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root = _PAIR.root(base)
+            argv = ["yt_whisper_subs.py", "sample.mkv", "--out-dir", str(root)]
+            with (
+                mock.patch.object(app.proc, "configure_stdio"),
+                mock.patch.object(app.pipeline, "run_pipeline") as run,
+                mock.patch.object(sys, "stderr"),
+                mock.patch.object(sys, "argv", argv),
+            ):
+                self.assertEqual(app.main(), 1)
+                argv.extend(["--language", "es", "--reference-language", "fr"])
+                self.assertEqual(app.main(), 1)
+            run.assert_not_called()
+            self.assertFalse(root.exists())
 
     def test_native_pair_menu_retains_windows_and_restores_selection(self) -> None:
         """Switch via a native action while keeping the existing window's search state."""

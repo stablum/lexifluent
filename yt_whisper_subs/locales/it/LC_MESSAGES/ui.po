@@ -1456,7 +1456,7 @@ msgstr "Livello linguistico"
 msgid "Language pair"
 msgstr "Coppia di lingue"
 
-#: yt_whisper_subs/library_language_pairs.py:135
+#: yt_whisper_subs/library_language_pairs.py:136
 msgid "Language to learn"
 msgstr "Lingua da imparare"
 
@@ -1964,7 +1964,7 @@ msgstr "Apri raccolta"
 msgid "Open on YouTube"
 msgstr "Apri su YouTube"
 
-#: yt_whisper_subs/library_language_pairs.py:129
+#: yt_whisper_subs/library_language_pairs.py:130
 msgid "Open pair"
 msgstr "Apri la coppia"
 
@@ -2547,7 +2547,7 @@ msgstr "Cronologia recente"
 msgid "Recorded at"
 msgstr "Registrato il"
 
-#: yt_whisper_subs/library_language_pairs.py:136
+#: yt_whisper_subs/library_language_pairs.py:137
 msgid "Reference language"
 msgstr "Lingua di riferimento"
 

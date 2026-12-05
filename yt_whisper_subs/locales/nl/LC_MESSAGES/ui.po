@@ -1452,7 +1452,7 @@ msgstr "Taalniveau"
 msgid "Language pair"
 msgstr "Talenpaar"
 
-#: yt_whisper_subs/library_language_pairs.py:135
+#: yt_whisper_subs/library_language_pairs.py:136
 msgid "Language to learn"
 msgstr "Te leren taal"
 
@@ -1960,7 +1960,7 @@ msgstr "Bibliotheek openen"
 msgid "Open on YouTube"
 msgstr "Openen op YouTube"
 
-#: yt_whisper_subs/library_language_pairs.py:129
+#: yt_whisper_subs/library_language_pairs.py:130
 msgid "Open pair"
 msgstr "Talenpaar openen"
 
@@ -2543,7 +2543,7 @@ msgstr "Recente geschiedenis"
 msgid "Recorded at"
 msgstr "Opgeslagen op"
 
-#: yt_whisper_subs/library_language_pairs.py:136
+#: yt_whisper_subs/library_language_pairs.py:137
 msgid "Reference language"
 msgstr "Referentietaal"
 

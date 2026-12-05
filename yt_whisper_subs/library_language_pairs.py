@@ -120,6 +120,7 @@ class PairDialog(QtWidgets.QDialog):
         names = Locale.parse(i18n.language()).languages
         refs = {code for code in names if code.isascii() and code.isalpha() and 2 <= len(code) <= 3}
         refs.difference_update({"mul", "und", "zxx"})
+        refs.add(reference)
         self._learning = self._languages(language_pairs.SPEECH_CODES, "es" if reference != "es" else "en")
         self._reference = self._languages(refs | language_pairs.SPEECH_CODES, reference)
         buttons = QtWidgets.QDialogButtonBox(

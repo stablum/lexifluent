@@ -3811,7 +3811,8 @@ Exactly one source must be provided.
 
 For example, `python yt_whisper_subs.py VIDEO_URL --language es --reference-language fr --chapters`
 uses the Spanish–French catalog under `language-pairs/es-fr`. Add the same pair
-from the desktop selector to open that catalog. When an input video is outside
+from the desktop selector to open that catalog. Keep both language flags when
+passing a pair's output directory directly to the CLI. When an input video is outside
 the managed media directory, additional pairs place its sidecars in their own
 `local-subtitles` directory.
 

@@ -25,16 +25,19 @@ def main() -> int:
     args = cli.parse_args()
     paths = proc.venv_paths()
     out_dir = pipeline.resolve_output_dir(args.out_dir)
+    managed_pair = language_pairs.LanguagePair.at_root(out_dir)
     if args.reference_language:
         pair = language_pairs.LanguagePair(args.language, args.reference_language)
-        if out_dir.parent.name == "language-pairs":
-            if language_pairs.LanguagePair.at_root(out_dir) != pair:
+        if managed_pair != language_pairs.DEFAULT:
+            if managed_pair != pair:
                 print("error: the requested language pair does not match the output directory", file=sys.stderr)
                 return 1
         else:
             out_dir = pair.root(out_dir)
-    elif out_dir.parent.name == "language-pairs":
-        args.language, args.reference_language = language_pairs.LanguagePair.at_root(out_dir)
+    elif managed_pair != language_pairs.DEFAULT:
+        print(f"error: use --language {managed_pair.learning} --reference-language {managed_pair.reference} "
+              "with this language pair's output directory", file=sys.stderr)
+        return 1
     log_path = runlog.resolve_log_path(args, out_dir)
 
     with runlog.RunLogger(log_path):
