@@ -232,6 +232,20 @@ class PracticeDbMixin:
                                 "GROUP BY q.id ORDER BY uses,q.id DESC", params)
             return [dict(row) for row in rows]
 
+    def practice_refill_rows(self, direction: str) -> list[dict]:
+        """Find the quiz being replaced, including its unanswered current question and answered word IDs."""
+
+        with self._connect() as conn:
+            rows = conn.execute("""
+                SELECT q.*, l.word_id, p.outcome, COALESCE(p.answer_text,p.selected_idx) IS NOT NULL AS submitted
+                FROM practice_presentations p JOIN practice_sessions s ON s.id=p.session_id
+                JOIN practice_questions q ON q.id=p.question_id JOIN vocab_lookups l ON l.id=q.lookup_id
+                WHERE s.direction=? AND s.status='active'
+                  AND EXISTS(SELECT 1 FROM practice_presentations v WHERE v.session_id=s.id AND v.shown_at IS NOT NULL)
+                ORDER BY p.ordinal
+            """, (direction,))
+            return [dict(row) for row in rows]
+
     def practice_cache(self, item: dict) -> dict:
         """Persist only approved content and its provenance; e.g. preserve the independent review verdict."""
 

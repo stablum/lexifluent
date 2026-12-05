@@ -243,9 +243,7 @@ class PracticeView(QtWidgets.QWidget):
             self._db.set_setting("practice_last_track", track.value)
             if idx in self._spoken:
                 self._pronunciation.bind_round(track, self._panels[idx].round_id)
-            if guided == track:
-                self._enter_sequence_track()
-            else:
+            if not self._enter_sequence_track(track):
                 self._panels[idx].activate()
         elif idx == Page.PROGRESS:
             self._open_progress()
@@ -354,17 +352,18 @@ class PracticeView(QtWidgets.QWidget):
 
         page = Page.for_track(track)
         if self._tabs.currentIndex() == page:
-            self._enter_sequence_track()
+            self._enter_sequence_track(track)
         else:
             self._tabs.setCurrentIndex(page)
 
-    def _enter_sequence_track(self) -> None:
-        """Only start the guided mode if it is still visible, e.g. a later tab selection paused it."""
+    def _enter_sequence_track(self, track: practice_tracks.Track) -> bool:
+        """Apply the current run's reset to any pending mode the learner opens."""
 
-        if (track := self._sequence.current) is not None and self.isVisible():
-            page = Page.for_track(track)
-            if self._tabs.currentIndex() == page:
-                self._panels[page].enter_sequence(self._sequence.round_id)
+        if not self._sequence.pending(track):
+            return False
+        if self.isVisible():
+            self._panels[Page.for_track(track)].enter_sequence(self._sequence.round_for(track))
+        return True
 
     def showEvent(self, event) -> None:
         """Refresh the returned page; e.g. Activity includes answers saved while browsing the Library."""
@@ -379,7 +378,8 @@ class PracticeView(QtWidgets.QWidget):
         elif idx in self._spoken:
             track = list(practice_tracks.Track)[idx]
             self._pronunciation.bind_round(track, self._panels[idx].round_id)
-        self._enter_sequence_track()
+        if idx in self._panels:
+            self._enter_sequence_track(list(practice_tracks.Track)[idx])
 
     def hideEvent(self, event) -> None:
         """Stop playback when leaving Practice or minimizing the main window."""

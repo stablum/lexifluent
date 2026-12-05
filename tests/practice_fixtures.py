@@ -41,7 +41,7 @@ def seed(db, terms=TERMS) -> None:
         cue = vocabulary.Cue(1000, 5000, sentence, [token])
         ctx = vocabulary.Context("nl", cue, token, "", "", "")
         source = vocabulary.Source("video", "video", "Dutch practice", "https://youtu.be/video", "video.mkv")
-        selection = vocabulary.Selection(source, ctx, 2, time.time() + idx, f"word:{idx}")
+        selection = vocabulary.Selection(source, ctx, 2, time.time() + idx, f"word:{idx}:{surface}")
         row = db.save_word(selection, translator.cache_identity(ctx))
         db.claim_word_lookup("fixture")
         result = vocabulary.Meaning(meaning, surface, meaning, "term", "", "", False)
@@ -72,7 +72,7 @@ class FakeGenerator:
               "winkel": ("markt", "kantoor"), "slim": ("slank", "voorzichtig")}
         results = []
         for row in rows:
-            choices = (en if direction == practice.Direction.NL_EN else nl)[row["surface"]]
+            choices = (en if direction == practice.Direction.NL_EN else nl).get(row["surface"], ("radio", "telefoon"))
             distractors = [{"text": text, "explanation": f"{text} has a different meaning in this context.",
                             "kind": "near_meaning"} for text in choices]
             results.append({"draft": {"lookup_id": row["lookup_id"], "distractors": distractors,

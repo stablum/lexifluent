@@ -2694,15 +2694,17 @@ the order shown in Practice:
 12. Reading comprehension
 13. Listening comprehension
 
-Each new run uses the order above and opens a blank round with the configured
-number of questions when you reach each mode. **Restart full practice** returns
-to the first mode and starts a new run. When replacing a partial round, the app
-uses ready rounds or reuses eligible unanswered questions from checked stock,
-preparing only the questions it still needs. Reading and listening comprehension
-use a complete passage with the configured mix of questions. If there are too
-few eligible questions, adjust the round options or skip that mode. Earlier
-submissions still count toward activity, statistics and review, and pending
-corrections can finish.
+**Restart full practice** returns to the first mode and schedules fresh rounds
+for every mode you open in the new run, including modes you open directly from
+the sidebar. Each round starts at question one with its configured length. For
+example, if you submitted five answers in a 15-question English → Dutch Word
+quiz, the restarted quiz carries over its ten eligible unanswered prompts and
+fills five slots with fresh prompts for other words. It uses unseen, checked
+prompts when available and generates any still missing. Earlier submissions
+still count toward activity, statistics and review, and pending corrections
+can finish. Reading and listening comprehension use a complete passage with the
+configured mix of questions. If there are too few eligible questions, adjust
+the round options or skip that mode.
 
 Continue past the final feedback to move on. Modes with queued corrections give
 you time to review them before the handoff. If a mode

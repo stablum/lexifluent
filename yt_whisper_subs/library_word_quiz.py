@@ -60,7 +60,7 @@ class WordQuiz(QtWidgets.QWidget):
         if not self._practicing or self._task:
             return
         if round_id is None:
-            self._prepare(cached_first=True, fresh=True)
+            self._prepare(fresh=True)
         else:
             if self._session != round_id:
                 self._session, self._current, self._autostart_pending = round_id, None, True
@@ -235,7 +235,7 @@ class WordQuiz(QtWidgets.QWidget):
         if self._task or self._closed:
             return
         self._fresh = self._fresh or fresh
-        cached_first = cached_first or self._fresh
+        refill = self._fresh
         opts = self._controls.options()
         self._db.set_setting(self._track.settings_key, opts.model_dump_json())
         if early:
@@ -255,6 +255,8 @@ class WordQuiz(QtWidgets.QWidget):
             """Return normal empty states as data; e.g. all caught up is not a network failure."""
 
             try:
+                if refill:
+                    return self._engine.refill(opts, report)
                 return self._engine.start(opts, report, cached_first=cached_first)
             except practice_round.NothingToPractice as empty:
                 return empty
@@ -311,7 +313,7 @@ class WordQuiz(QtWidgets.QWidget):
     def _advance(self, *, guard: bool = False) -> None:
         """Timestamp exactly one visible next question; e.g. answer and continuation are separate gestures."""
 
-        if not self._session or not self._practicing:
+        if self._task or not self._session or not self._practicing:
             return
         if self.before_question and not self.before_question(self._session, lambda: self._advance(guard=guard)):
             self._autostart_pending = self._current is None

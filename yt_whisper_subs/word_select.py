@@ -14,6 +14,12 @@ from yt_whisper_subs import practice
 CANDIDATES_PER_SLOT = 5
 
 
+def eligible(row: dict, now: float, include_early: bool) -> bool:
+    """Keep the same review gate for a new selection and a carried-over prompt."""
+
+    return include_early or not row["card_json"] or row["due_at"] <= now
+
+
 def error_weight(attempts, failures):
     """Share Beta-smoothed difficulty w=1+6(f+1)/(n+3); e.g. word and verb selection react consistently to lexical failures."""
 
@@ -57,7 +63,7 @@ class Selector:
     def select(self, rows: list[dict], opts, now: float, *, cached_first: bool = False) -> list[dict]:
         """Balance due and new words, optionally using eligible checked stock before generating more."""
 
-        rows = [row for row in rows if not row["card_json"] or row["due_at"] <= now or opts.include_early]
+        rows = [row for row in rows if eligible(row, now, opts.include_early)]
         if not rows:
             return []
         weights = self.weights(rows, now)

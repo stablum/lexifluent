@@ -11,12 +11,14 @@ import random
 import re
 import time
 from collections.abc import Callable
+from collections.abc import Sequence
 
 from yt_whisper_subs import i18n
 from yt_whisper_subs import practice_round
 from yt_whisper_subs import practice
 from yt_whisper_subs import practice_generate
 from yt_whisper_subs import practice_ready
+from yt_whisper_subs import practice_tracks
 from yt_whisper_subs import word_select
 from yt_whisper_subs import pronunciation
 from yt_whisper_subs import sound_pairs
@@ -36,17 +38,38 @@ class PracticeService:
     def start(self, opts: practice.RoundOptions, report: Callable[[str], None], *, cached_first: bool = False, background: bool = False) -> str:
         """Generate bounded batches before committing a round; e.g. cancel safely while preparing choices."""
 
+        build = practice_round.Build(opts=opts, report=report, cached_first=cached_first, background=background)
+        return self._build(build)
+
+    def refill(self, opts: practice.RoundOptions, report: Callable[[str], None]) -> str:
+        """Reuse unanswered prompts first, e.g. carry ten forward and fill five slots with other words."""
+
+        track = practice_tracks.Track.for_options("practice", opts)
+        with practice_ready.preparing(self._db, track.value, report) as progress:
+            previous = self._db.practice_refill_rows(opts.direction.value)
+            if previous:
+                build = practice_round.Build(opts=opts, report=progress, cached_first=True)
+                return self._build(build, previous)
+        return self.start(opts, report, cached_first=True)
+
+    def _build(self, build: practice_round.Build, previous: Sequence[dict] = ()) -> str:
+        """Fill a round with checked choices, e.g. a replacement keeps approved unanswered prompts."""
+
+        opts = build.opts
         policy = practice.ReviewPolicy()
         candidates = self._db.word_candidates(opts.direction.value)
         if opts.direction == practice.Direction.SOUND:
             candidates = [row for row in candidates if sound_pairs.WORD.fullmatch(row["surface"])]
-        if background:
+        if build.background:
             candidates = self._db.practice_spare_candidates("practice", opts, candidates)
         if not candidates:
             raise practice_round.NothingToPractice("no_words", i18n.tr('Capture words from the subtitles in mpv and let their translations finish first.'))
-        generation = {"model": self._provider.model, "reasoning": self._provider.reasoning,
-                      "prompt_version": practice_generate.PROMPT_VERSION, "direction": opts.direction.value}
-        reserved = self._db.practice_reserved("practice", opts) if background else set()
+        generation = {**practice_ready.question_policy(self), "direction": opts.direction.value}
+        answered = {row["word_id"] for row in previous if row["submitted"]}
+        candidates = [row for row in candidates if row["word_id"] not in answered]
+        seed = self._carryover(previous, candidates, opts, generation) if previous else {}
+        candidates = [row for row in candidates if row["lookup_id"] not in seed]
+        reserved = self._db.practice_reserved("practice", opts) if build.background else set()
         unused = self._db.practice_unused("practice", generation, reserved=reserved)
         for row in candidates:
             row["unused"] = row["lookup_id"] in unused
@@ -58,24 +81,54 @@ class PracticeService:
             resized = opts.model_copy(update={"count": count})
             return selector.select(rows, resized, time.time(), cached_first=True)
 
-        selected = select(candidates, opts.count)
-        if not selected:
+        selected = select(candidates, opts.count - len(seed))
+        if not (seed or selected):
             raise practice_round.NothingToPractice("not_due", i18n.tr('No terms are due yet. Try the other direction, capture more words, or enable early review.'))
-        build = practice_round.Build(opts=opts, report=report, cached_first=cached_first, background=background)
+
+        def load(rows, job):
+            """Use unseen checked variants for top-ups, e.g. generate a new prompt when the cached one was already played."""
+
+            return self._ensure_content(rows, job, reserved, unseen=bool(previous))
+
         plan = practice_round.Plan(candidates=candidates, initial=selected, key=operator.itemgetter("lookup_id"),
-                                   select=select, load=lambda rows, job: self._ensure_content(rows, job, reserved))
-        checked = build.fill(plan)
+                                   select=select, load=load, seed=seed)
+        return self._publish(build.fill(plan), build, policy)
+
+    def _publish(self, checked: list[dict], build: practice_round.Build, policy: practice.ReviewPolicy) -> str:
+        """Shuffle choices and prepare media before publishing a complete plan."""
+
+        opts = build.opts
         questions = []
         for question in checked:
             choices = self._choices(question)
             random.shuffle(choices)
             correct_idx = next(idx for idx, choice in enumerate(choices) if choice["kind"] == "correct")
             questions.append({"id": question["id"], "choices": choices, "correct_idx": correct_idx})
-        self.prepare_media(opts, checked, report)
-        report(i18n.tr('Ready · {len} distinct terms', len=len(questions)))
-        if background:
+        self.prepare_media(opts, checked, build.report)
+        build.report(i18n.tr('Ready · {len} distinct terms', len=len(questions)))
+        if build.background:
             return self._db.practice_stage("practice", opts, questions)
         return self._db.practice_create(opts.model_dump(mode="json"), questions, policy.document())
+
+    def _carryover(self, previous, candidates, opts: practice.RoundOptions, generation: dict) -> dict:
+        """Keep unanswered questions that still qualify under today's vocabulary, settings and checking policy."""
+
+        now = time.time()
+        eligible = {row["lookup_id"] for row in candidates if word_select.eligible(row, now, opts.include_early)}
+        seed = {}
+        for row in previous:
+            lookup_id = row["lookup_id"]
+            if (lookup_id not in eligible or row["outcome"] is not None or row["flagged_at"] is not None
+                    or any(row[key] != value for key, value in generation.items())):
+                continue
+            try:
+                self._choices(row)
+            except ValueError:
+                continue
+            seed[lookup_id] = row
+            if len(seed) == opts.count:
+                break
+        return seed
 
     def prepare_media(self, opts, questions: list[dict], report) -> None:
         """Publish listening rounds only after the selected voice has recorded each target."""
@@ -92,17 +145,16 @@ class PracticeService:
                    *content["distractors"]]
         return practice.display_choices(choices)
 
-    def _ensure_content(self, selected: list[dict], build: practice_round.Build, reserved: set[int]) -> dict:
+    def _ensure_content(self, selected: list[dict], build: practice_round.Build, reserved: set[int], *, unseen: bool = False) -> dict:
         """Maintain a small approved variant pool; e.g. cached questions remain available during API outages."""
 
         cached, pending = {}, []
         direction = build.opts.direction
-        policy = {"model": self._provider.model, "reasoning": self._provider.reasoning,
-                  "prompt_version": practice_generate.PROMPT_VERSION}
+        policy = practice_ready.question_policy(self)
         for row in selected:
             variants = []
             for item in self._db.practice_cached(row["lookup_id"], direction.value, policy):
-                if item["id"] in reserved:
+                if item["id"] in reserved or (unseen and item["uses"]):
                     continue
                 try:
                     self._choices(item)

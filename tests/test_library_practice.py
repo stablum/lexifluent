@@ -517,6 +517,61 @@ class PracticeViewTests(unittest.TestCase):
         self.assertEqual(self.quiz.round_id, restarted)
         self.assertEqual(practice_activity.read(self.db).answers, 1)
 
+    def test_restart_full_practice_refills_reverse_quiz_opened_from_sidebar(self) -> None:
+        """Restart fifteen questions from zero with ten carried over and five newly generated for other words."""
+
+        extra = {
+            "tafel": "table", "stoel": "chair", "kast": "cupboard", "bed": "bed",
+            "raam": "window", "deur": "door", "muur": "wall", "vloer": "floor",
+            "kamer": "room", "tuin": "garden", "dak": "roof", "trap": "stairs",
+            "plein": "square", "straat": "street", "brug": "bridge", "kerk": "church",
+        }
+        practice_fixtures.seed(self.db, [(word, meaning, f"Daar zie ik een {word}.") for word, meaning in extra.items()])
+        direction = practice.Direction.EN_NL
+        page = library_practice.Page.WORD_EN_NL
+        self.quiz = self.dialog._quizzes[direction]
+        self.quiz._controls.count.setValue(15)
+        self.quiz._controls.early.setChecked(True)
+        self.dialog._nav._buttons.button(page).click()
+        self._wait_ready()
+        previous = self.quiz.round_id
+        answered = set()
+        for _ in range(5):
+            row = self.db.practice_current(previous)
+            self.db.practice_answer(row["id"], row["correct_idx"], False, 120)
+            answered.add(row["word_id"])
+        self.quiz._advance()
+        self.assertEqual(self.quiz._current["ordinal"], 6)
+        old_rows = self.db.practice_refill_rows(direction.value)
+        unanswered = {row["id"] for row in old_rows if not row["submitted"]}
+
+        bar = self.dialog._sequence
+        with mock.patch.object(self.dialog._quizzes[practice.Direction.NL_EN], "enter_sequence"):
+            bar._start.click()
+            bar._restart.click()
+        calls = len(self.engine._provider.calls)
+        self.dialog._nav._buttons.button(page).click()
+        self._wait_ready()
+        replacement = self.quiz.round_id
+        self.assertNotEqual(replacement, previous)
+        self.assertEqual(self.quiz._current["ordinal"], 1)
+        new_rows = self.db.practice_refill_rows(direction.value)
+        self.assertEqual(len(new_rows), 15)
+        self.assertTrue(all(not row["submitted"] for row in new_rows))
+        self.assertEqual({row["id"] for row in new_rows} & {row["id"] for row in old_rows}, unanswered)
+        self.assertTrue(answered.isdisjoint(row["word_id"] for row in new_rows))
+        self.assertEqual([len(rows) for rows, _ in self.engine._provider.calls[calls:]], [5])
+        self.assertEqual(self.db.practice_summary(previous)["correct"], 5)
+        self.assertEqual(practice_activity.read(self.db).answers, 5)
+
+        self._close()
+        self.dialog = self._dialog()
+        self.quiz = self.dialog._quizzes[direction]
+        self.dialog._nav._buttons.button(page).click()
+        self._wait_ready()
+        self.assertEqual(self.quiz.round_id, replacement)
+        self.assertEqual(self.quiz._current["ordinal"], 1)
+
     def test_closing_during_generation_cancels_without_a_partial_round(self) -> None:
         """A delayed provider must not hold the window open or invent exposures; e.g. close during an API call."""
 
