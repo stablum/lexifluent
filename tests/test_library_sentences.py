@@ -23,7 +23,6 @@ from tests import listening_fixtures
 from tests import practice_fixtures
 from tests import sentence_fixtures as fixtures
 from yt_whisper_subs import library_db
-from yt_whisper_subs import library_grammar_retry
 from yt_whisper_subs import library_listening
 from yt_whisper_subs import library_practice
 from yt_whisper_subs import library_pronunciation
@@ -173,8 +172,8 @@ class SentenceFlowTests(unittest.TestCase):
         self.assertEqual(card.editor.toPlainText(), "Mijn onvoltooide vertaling")
         self.assertEqual(practice_activity.read(self.db).answers, 1)
 
-    def test_dutch_correction_opens_a_grammar_retry_and_rotates_the_answered_gap(self) -> None:
-        """Check the article retry from real sentence feedback and return to the same saved correction."""
+    def test_dutch_correction_opens_the_grammar_mode_without_replacing_a_mixed_round(self) -> None:
+        """Open an article round from real feedback, grade it, and restore the mixed draft."""
 
         self._open()
         self._wait(lambda: self.panel._run.row is not None)
@@ -192,27 +191,33 @@ class SentenceFlowTests(unittest.TestCase):
         with mock.patch.object(self.provider, "grade", side_effect=grade):
             self._answer("Het" + fixtures.DUTCH[2:])
             self._wait(lambda: self.db.sentence_get(first)["outcome"] == "wrong")
+        self.dialog._tabs.setCurrentIndex(library_practice.Page.GRAMMAR)
+        grammar = self.dialog._grammar
+        mixed = grammar.round_id
+        card = grammar._view.card
+        card.editor.setPlainText("mixed draft")
+        self.dialog._tabs.setCurrentIndex(library_practice.Page.SENTENCE_EN_NL)
         self.panel._jump(first)
         self.panel._view.card._grammar.click()
-        drill = self.panel.findChild(library_grammar_retry.RetryDialog)
-        self.assertTrue(drill.isVisible())
-        self.assertIn("____", drill._prompt.text())
-        first_gap = drill._prompt.text()
-        QtTest.QTest.keyClicks(drill._edit, "de")
-        QtTest.QTest.keyClick(drill._edit, QtCore.Qt.Key.Key_Return)
-        self.assertIn("Correct", drill._feedback.text())
-        self.assertEqual(self.db.grammar_retry_inputs()[1].keys(), {first_gap})
-        drill.reject()
+        self.assertEqual(self.dialog._tabs.currentIndex(), library_practice.Page.GRAMMAR)
+        gap = grammar._run.row
+        self.assertEqual(gap["topic"], "article")
+        self.assertNotEqual(grammar.round_id, mixed)
+        self.assertIn("____", card._source.text())
+        card.editor.setPlainText(gap["answer"])
+        QtTest.QTest.keyClick(card.editor, QtCore.Qt.Key.Key_Return)
+        self.assertIn("Correct", card._verdict.text())
+        self.assertIn("Next review", card._details.text())
         self.assertEqual(self.panel._run.row["id"], first)
-        self.assertEqual(practice_activity.read(self.db).answers, 1)
-        action = next(a for a in self.panel._view.options.menu.actions() if a.text() == "Practise grammar mistakes…")
-        action.trigger()
-        drills = self.panel.findChildren(library_grammar_retry.RetryDialog)
-        next_drill = next(dialog for dialog in drills if dialog.isVisible())
-        self.assertNotEqual(next_drill._prompt.text(), first_gap)
-        next_drill.reject()
-        self.db.sentence_flag(first)
-        self.assertEqual(self.db.grammar_retry_inputs()[0], [])
+        self.assertEqual(practice_activity.read(self.db).answers, 2)
+        self.dialog._tabs.setCurrentIndex(library_practice.Page.PROGRESS)
+        self.dialog._progress_tabs.setCurrentWidget(self.dialog._grammar_progress)
+        self.assertEqual(self.dialog._grammar_progress._table.tables["Grammar"].rowCount(), 3)
+        self.dialog._tabs.setCurrentIndex(library_practice.Page.GRAMMAR)
+        grammar._view.options.select("")
+        grammar._view.options.resume_requested.emit()
+        self.assertEqual(grammar.round_id, mixed)
+        self.assertEqual(card.editor.toPlainText(), "mixed draft")
 
     def test_both_directions_reach_main_progress_and_activity(self) -> None:
         """Integrate writing and comprehension into normal analytics; e.g. a typed sentence counts once despite three saved targets."""

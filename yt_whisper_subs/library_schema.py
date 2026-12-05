@@ -22,6 +22,7 @@ from yt_whisper_subs import vocabulary_accretion_schema
 from yt_whisper_subs import vocabulary_cleanup
 from yt_whisper_subs import comprehension_schema
 from yt_whisper_subs import word_order_db
+from yt_whisper_subs import grammar_db
 
 
 _SCHEMA = f"""
@@ -103,6 +104,7 @@ CREATE TABLE IF NOT EXISTS video_history (
 {vocabulary_cleanup.SCHEMA}
 {comprehension_schema.SCHEMA}
 {word_order_db.SCHEMA}
+{grammar_db.SCHEMA}
 
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
@@ -222,3 +224,5 @@ class SchemaDbMixin:
                 conn.execute("INSERT INTO settings VALUES(?, '1')", (key,))
             self._word_sync(conn, affected)
             self._practice_check_rounds(conn)
+            if self.pair.learning == "nl":
+                grammar_db.seed(conn)

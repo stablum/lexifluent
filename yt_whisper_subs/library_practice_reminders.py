@@ -192,7 +192,7 @@ class PracticeReminders:
             deadline = 0
         if math.isfinite(deadline) and now < deadline:
             return None
-        if not self._db.practice_has_candidates() and not self._db.verb_has_history():
+        if not (self._db.practice_has_candidates() or self._db.verb_has_history() or self._db.grammar_has_history()):
             return None
         key = (today, last, self._prefs)
         if self._cache_key != key:

@@ -97,6 +97,7 @@ _DAY_SOURCES = (
     ('sentence', "'sentence:' || s.direction", 'p.answer_text'),
     ('word_order', "CASE s.variant WHEN 'phrases' THEN 'word_order:phrases' ELSE 'word_order' END", 'p.answer_json'),
     ('comprehension', "'comprehension:' || s.direction", 'p.answer_text'),
+    ('grammar', "'grammar'", 'p.answer_text'),
 )
 
 # Reuse the grading evidence exposed by each exercise's own progress page.
@@ -144,8 +145,10 @@ class PracticeDbMixin:
                                "SELECT (SELECT answered_at FROM comprehension_presentations WHERE answer_text IS NOT NULL "
                                "AND answered_at<=? ORDER BY answered_at DESC LIMIT 1) UNION ALL "
                                "SELECT (SELECT answered_at FROM word_order_presentations WHERE answer_json IS NOT NULL "
-                               "AND answered_at<=? ORDER BY answered_at DESC LIMIT 1))",
-                               (until, until, until, until, until)).fetchone()
+                               "AND answered_at<=? ORDER BY answered_at DESC LIMIT 1) UNION ALL "
+                               "SELECT (SELECT answered_at FROM grammar_presentations WHERE answered_at<=? "
+                               "ORDER BY answered_at DESC LIMIT 1))",
+                               (until,) * 6).fetchone()
         return row[0]
 
     def practice_activity_rows(self, since: float, until: float) -> list[dict]:
@@ -176,8 +179,10 @@ class PracticeDbMixin:
                                 "CASE q.variant WHEN 'phrases' THEN 'phrase_order' ELSE 'word_order' END,l.word_id,NULL "
                                 "FROM word_order_presentations p JOIN word_order_questions q ON q.id=p.question_id "
                                 "JOIN vocab_lookups l ON l.id=q.lookup_id WHERE p.answer_json IS NOT NULL "
-                                "AND p.answered_at>=? AND p.answered_at<=? ORDER BY answered_at",
-                                (since, until, since, until, since, until, since, until, since, until))
+                                "AND p.answered_at>=? AND p.answered_at<=? UNION ALL "
+                                "SELECT p.answered_at,NULL,p.answer_text,p.outcome,'grammar',0,'[]' "
+                                "FROM grammar_presentations p WHERE p.answered_at BETWEEN ? AND ? ORDER BY answered_at",
+                                (since, until) * 6)
             return [dict(row) for row in rows]
 
     def practice_day_states(self, since: float, until: float) -> dict[str, int]:

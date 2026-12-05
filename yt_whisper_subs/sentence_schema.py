@@ -119,8 +119,4 @@ CREATE TABLE IF NOT EXISTS sentence_question_states (
     due_at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_sentence_due ON sentence_question_states(due_at);
-CREATE TABLE IF NOT EXISTS grammar_retries (
-    prompt TEXT PRIMARY KEY,
-    last_at REAL NOT NULL
-);
 """

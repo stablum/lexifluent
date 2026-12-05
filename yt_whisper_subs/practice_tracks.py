@@ -26,6 +26,7 @@ class Track(str, enum.Enum):
     SENTENCE_EN_NL = "sentence:en_nl"
     WORD_ORDER = "word_order"
     PHRASE_ORDER = "word_order:phrases"
+    GRAMMAR = "grammar"
     LISTENING = "sentence:listen_nl"
     READ_COMPREHENSION = "comprehension:read"
     LISTEN_COMPREHENSION = "comprehension:listen"
@@ -78,6 +79,8 @@ class Track(str, enum.Enum):
 
         if self == self.SOUND:
             return i18n.tr('Sound alike\nListen and choose')
+        if self == self.GRAMMAR:
+            return i18n.tr('Grammar practice')
         if self.variant:
             return self.variant.label
         if self == self.LISTENING:
@@ -97,7 +100,7 @@ class Track(str, enum.Enum):
             return self.label
         if self == self.VERBS:
             return i18n.tr('Verb transformations')
-        if self == self.VERB_FORMS:
+        if self in {self.VERB_FORMS, self.GRAMMAR}:
             return self.label
         if self.kind == 'comprehension':
             return i18n.tr('Reading') if self == self.READ_COMPREHENSION else i18n.tr('Listening')
@@ -142,4 +145,6 @@ def for_pair(pair: language_pairs.LanguagePair) -> tuple[Track, ...]:
     if pair == language_pairs.DEFAULT:
         return tuple(Track)
     specialized = {Track.SOUND, Track.VERBS, Track.VERB_FORMS, Track.LISTENING, Track.LISTEN_COMPREHENSION}
+    if pair.learning != "nl":
+        specialized.add(Track.GRAMMAR)
     return tuple(track for track in Track if track not in specialized)

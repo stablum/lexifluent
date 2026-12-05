@@ -141,7 +141,7 @@ class PracticeViewTests(unittest.TestCase):
         self.assertEqual([self.dialog._tabs.tabText(idx) for idx in range(self.dialog._tabs.count())],
                          ["Word quiz\nDutch → English", "Word quiz\nEnglish → Dutch", "Sound alike\nListen and choose",
                           "Verbs\nDutch transformations", "Verb forms", "Sentences\nDutch → English", "Sentences\nEnglish → Dutch", "Word order",
-                          "Phrase and clause order",
+                          "Phrase and clause order", "Grammar practice",
                           "Listening\nDutch dictation",
                           'Reading comprehension\nText and questions', 'Listening comprehension\nText and questions', "Progress", "Activity"])
         self.assertFalse(self.dialog._tabs.tabBar().isVisible())
@@ -423,13 +423,13 @@ class PracticeViewTests(unittest.TestCase):
         nav = self.dialog._nav._buttons
         self.assertEqual(nav.button(library_practice.Page.WORD_EN_NL).accessibleDescription(), 'Completed today')
         self.assertIn('Full practice resumes here', nav.button(library_practice.Page.SOUND).accessibleDescription())
-        self.assertIn('3/12', self.dialog._sequence._status.text())
+        self.assertIn('3/13', self.dialog._sequence._status.text())
         sound = self.dialog._quizzes[practice.Direction.SOUND]
         with mock.patch.object(sound, 'activate'), mock.patch.object(sound, 'enter_sequence'):
             self.dialog.show_page(sequence=True)
             self.app.processEvents()
         self.assertEqual(self.dialog._tabs.currentIndex(), library_practice.Page.SOUND)
-        self.assertIn('3/12', self.dialog._sequence._status.text())
+        self.assertIn('3/13', self.dialog._sequence._status.text())
         self.assertEqual(practice_stats.snapshot(self.db)['totals']['attempts'], 2)
 
     def test_full_practice_survives_navigation_and_visits_every_mode_in_order(self) -> None:

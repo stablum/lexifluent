@@ -12,27 +12,6 @@ import time
 class SentenceReviewDbMixin:
     """Commit learning with its diagnostic evidence; e.g. a partial grade cannot change vocabulary due dates."""
 
-    def grammar_retry_inputs(self, source_id: int | None = None) -> tuple[list[dict], dict[str, float]]:
-        """Read recent usable Dutch corrections and the last use of each gap, e.g. rotate after a retry."""
-
-        with self._connect() as conn:
-            rows = conn.execute(
-                "SELECT p.id,p.question_id,p.grade_json FROM sentence_presentations p "
-                "JOIN sentence_questions q ON q.id=p.question_id WHERE p.outcome='wrong' "
-                "AND p.grade_json IS NOT NULL AND q.direction='en_nl' AND q.flagged_at IS NULL "
-                "ORDER BY (p.id IS ?) DESC,p.answered_at DESC,p.id DESC LIMIT 60", (source_id,))
-            mistakes = [{"id": row["id"], "question_id": row["question_id"], "grade": json.loads(row["grade_json"])}
-                        for row in rows]
-            seen = dict(conn.execute("SELECT prompt,last_at FROM grammar_retries"))
-            return mistakes, seen
-
-    def grammar_retry_seen(self, prompt: str) -> None:
-        """Rotate submitted gaps across visits without adding a second translation grade."""
-
-        with self._connect() as conn:
-            conn.execute("INSERT INTO grammar_retries VALUES(?,?) ON CONFLICT(prompt) DO UPDATE SET last_at=excluded.last_at",
-                         (prompt, time.time()))
-
     @staticmethod
     def _sentence_complete(conn) -> None:
         """Complete fully resolved sessions, including reports; e.g. closing final feedback leaves no unfinished round."""

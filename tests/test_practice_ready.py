@@ -470,7 +470,7 @@ class ReadyTests(unittest.TestCase):
         ready = library_practice_ready.PracticeReady(db)
         self.addCleanup(self._stop, ready)
         requests = ready._requests()
-        self.assertEqual({track for track, _, _ in requests}, set(practice_tracks.Track))
+        self.assertEqual({track for track, _, _ in requests}, set(practice_tracks.Track) - {practice_tracks.Track.GRAMMAR})
         self.assertTrue(all(opts.count > 0 for _, opts, _ in requests))
 
     def test_schema_upgrade_preserves_answers_and_selected_direction(self) -> None:

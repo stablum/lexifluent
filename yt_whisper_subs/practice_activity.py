@@ -46,6 +46,7 @@ class Day(pd.BaseModel):
     verbs: int = 0
     verb_forms: int = 0
     verb_lemmas: int = 0
+    grammar: int = 0
     sentences: int = 0
     sentence_nl_en: int = 0
     word_order: int = 0
@@ -131,6 +132,7 @@ def from_rows(rows: list[dict], *, now: datetime | None = None) -> Activity:
             "verbs": row["direction"] == "verbs",
             "verb_forms": row["direction"] == "verb_forms",
             "verb": verb,
+            "grammar": row["direction"] == "grammar",
             "sentences": row["direction"] in {"sentence_en_nl", "sentence_nl_en", "word_order", "phrase_order"},
             "word_order": row["direction"] == "word_order",
             "phrase_order": row["direction"] == "phrase_order",
@@ -147,6 +149,7 @@ def from_rows(rows: list[dict], *, now: datetime | None = None) -> Activity:
         pl.col("word_ids").explode(empty_as_null=True).drop_nulls().n_unique().alias("words"),
         pl.col("word_id").filter(pl.col("verb")).n_unique().alias("verb_lemmas"),
         pl.col("nl_en").sum(), pl.col("en_nl").sum(), pl.col("verbs").sum(), pl.col("verb_forms").sum(),
+        pl.col("grammar").sum(),
         pl.col("sentences").sum(), pl.col("sentence_nl_en").sum(), pl.col("sentence_en_nl").sum(),
         pl.col("word_order").sum(), pl.col("phrase_order").sum(),
         pl.col("listening").sum(),

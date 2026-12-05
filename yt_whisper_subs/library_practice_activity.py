@@ -28,7 +28,8 @@ def _mode_counts(row: practice_activity.Day) -> str:
     return ''.join('\n' + i18n.tr('{mode}: {count}', mode=mode, count=count)
                    for mode, count in ((i18n.tr('Verb forms'), row.verb_forms),
                                        (word_order.Variant.WORDS.label, row.word_order),
-                                       (word_order.Variant.PHRASES.label, row.phrase_order)) if count)
+                                       (word_order.Variant.PHRASES.label, row.phrase_order),
+                                       (i18n.tr('Grammar practice'), row.grammar)) if count)
 
 
 def _pair_details(row: practice_activity.Day, pair: language_pairs.LanguagePair) -> str:
@@ -117,13 +118,17 @@ class ActivityChart(QtWidgets.QWidget):
         painter.drawText(12, 23, self._title)
         legend = (("NL → EN", "#66d9ef"), ("EN → NL", "#ffd166"), (i18n.tr('Verbs'), "#c4a1ff"),
                   (i18n.tr('Sentences'), "#ffac78"), (i18n.tr('Listening'), "#83e5af"), (i18n.tr('Comprehension'), "#f38cbb"))
+        grammar_color = "#9cbbff"
+        dutch = self.pair.learning == "nl"
+        if dutch:
+            legend += ((i18n.tr('Grammar practice'), grammar_color),)
         for idx, (text, color) in enumerate(legend):
             painter.setPen(QtGui.QColor(color))
             painter.drawText(12 + idx % 3 * 145, 44 + idx // 3 * 18, text)
         self._hits = []
         if not self._days:
             return
-        top = 96 if self._selected is not None else 80
+        top = (96 if self._selected is not None else 80) + 18 * dutch
         plot = QtCore.QRectF(36, top, max(1, self.width() - 50), max(1, self.height() - top - 50))
         maximum = max(2, 2 * math.ceil(max(row.answers for row in self._days) / 2))
         for value in (0, maximum // 2, maximum):
@@ -138,7 +143,8 @@ class ActivityChart(QtWidgets.QWidget):
             center = plot.left() + step * (idx + 0.5)
             baseline = plot.bottom()
             for count, color in ((row.nl_en, "#66d9ef"), (row.en_nl, "#ffd166"),
-                                 (row.verbs + row.verb_forms, "#c4a1ff"), (row.sentences, "#ffac78"), (row.listening, "#83e5af"),
+                                 (row.verbs + row.verb_forms, "#c4a1ff"), (row.sentences, "#ffac78"),
+                                 (row.grammar, grammar_color), (row.listening, "#83e5af"),
                                  (row.comprehension_read + row.comprehension_listen, '#f38cbb')):
                 height = plot.height() * count / maximum
                 painter.fillRect(QtCore.QRectF(center - width / 2, baseline - height, width, height), QtGui.QColor(color))

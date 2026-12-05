@@ -32,6 +32,7 @@ from yt_whisper_subs import practice_ready
 from yt_whisper_subs import practice_stock
 from yt_whisper_subs import word_reviews
 from yt_whisper_subs import word_order_db
+from yt_whisper_subs import grammar_db
 from yt_whisper_subs import vocabulary_accretion_db
 
 
@@ -68,6 +69,7 @@ class SnapshotResult(NamedTuple):
 
 
 class LibraryDb(
+    grammar_db.GrammarDbMixin,
     word_order_db.WordOrderDbMixin,
     comprehension_db.ComprehensionDbMixin,
     vocabulary_accretion_db.AccretionDbMixin,

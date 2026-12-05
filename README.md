@@ -200,6 +200,8 @@ The companion library is optimized for a second workflow:
 23. Practise **Leesbegrip** and **Luisterbegrip** with Dutch stories,
     fictional news or reflective texts, independently checked nuanced choices,
     and open answers with partial comprehension credit and Dutch corrections.
+24. Practise **Dutch grammar** with locally checked gaps and spaced review for
+    definite articles, adjective endings, and fixed prepositions.
 
 ## Important Defaults
 
@@ -228,10 +230,10 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Verb sentence meanings | Show English / Alt+E reveals the source; feedback includes corrected-sentence English |
 | Reverse word quiz | Three choices by default, with optional typed recall for the same saved words and review schedule |
 | Sentence translations | Both directions, English → Dutch by default. Round size 1–50 (default 10). Maximum 1–3 saved targets per sentence (default 2). |
-| Dutch grammar retries | Three locally checked gaps based on Dutch translation corrections for definite articles, adjective endings, or fixed prepositions |
+| Dutch grammar practice | Mixed or focused rounds with up to 8 gaps by default (configurable 1–20), local feedback and independent spaced review |
 | Sentence generation, audit and correction | same dedicated `gpt-6-luna` / `medium` practice model; varied life contexts and word forms |
 | Word order and Phrase and clause order | 10 questions each, configurable 1–30, with 2 extra blocks per question, configurable 0–4 |
-| Ready practice rounds | twelve independent destinations, with two background workers and one bounded standby per mode |
+| Ready practice rounds | twelve generated destinations with two background workers and one bounded standby per mode. Grammar rounds are assembled locally on entry. |
 | Listening | Dutch dictation; 10 questions, configurable 1–50; the Dutch transcript and English meaning stay hidden until feedback |
 | Practice voice | one saved preset for dictation, listening comprehension, and read-aloud; **Voice** and **Configure voices…** in the Practice header; local Piper 1.7.0 by default and optional ZONOS3-Mini |
 | Optional Dutch pronunciation | **Read aloud** in text-based exercises; **Auto-read Dutch** is off initially and remembered across practice modes |
@@ -296,9 +298,9 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Notification grouping delay | `30` seconds after channel discovery; adjustable from `0` to `3,600` |
 | New-video list timeout | `20` seconds, paused while hovering; `0` keeps the list visible until dismissed |
 | Notification visibility | visible and hidden library windows by default; optional hidden/minimized only |
-| Daily practice reminders | enabled once eligible Dutch vocabulary exists or a verb round has been started; quiet for at least 24 hours after any submitted answer and throughout its local calendar day |
+| Daily practice reminders | enabled once eligible Dutch vocabulary exists or a verb or grammar round has been started; quiet for at least 24 hours after any submitted answer and throughout its local calendar day |
 | Practice reminder snooze | `4` hours; configurable from `1` to `72` hours; persisted across restarts |
-| Practice activity amount | submitted vocabulary, verb, translation, dictation and comprehension answers, including mistakes and pending corrections; seven-day bars and monthly calendar |
+| Practice activity amount | submitted vocabulary, verb, translation, grammar, dictation and comprehension answers, including mistakes and pending corrections; seven-day bars and monthly calendar |
 | Library column layout | resizable, reorderable, and remembered across launches |
 | Library inspector layout | vertically resizable and remembered across launches |
 | Library execution queue | visible FIFO for video pipelines; one heavy-work lane |
@@ -1105,13 +1107,13 @@ so Windows notification-center history and Focus Assist do not manage them.
 
 ### Daily Practice Reminder
 
-Once you have eligible saved Dutch words or have started a verb round, the tray
+Once you have eligible saved Dutch words or have started a verb or grammar round, the tray
 balloon shows **Time for practice** to remind
 you when you have not submitted a practice answer for at least **24 hours** and
 have not answered on the current local calendar day. A late session at **23:55**
 keeps the reminder quiet until at least **23:55 the following day**, including
 after an app restart; midnight does not reset practice credit. Vocabulary,
-typed verb, translation, dictation and comprehension submissions share this rule. The activity calendar and streaks still
+typed verb, translation, grammar, dictation and comprehension submissions share this rule. The activity calendar and streaks still
 use the actual local answer dates. The reminder checks shortly after startup
 and once per minute while the library is open or
 in the system tray, including after waking from sleep. Opening Practice alone
@@ -2687,9 +2689,10 @@ the order shown in Practice:
 7. Sentence translation, English → Dutch
 8. Word order
 9. Phrase and clause order
-10. Dutch dictation
-11. Reading comprehension
-12. Listening comprehension
+10. Grammar practice
+11. Dutch dictation
+12. Reading comprehension
+13. Listening comprehension
 
 An existing full-practice run finishes in the order it started. Each new run
 uses the order above. Each mode uses its own settings and resumes an open round or takes a prepared
@@ -2754,7 +2757,7 @@ Choose the **Practice** tab (`Ctrl+Shift+R`), then choose **Word quiz** for the
 saved-vocabulary exercise.
 The navigation exposes both Word quiz directions, Dutch verb transformations, Verb forms,
 Sound alike, both Sentences directions, Word order, Phrase and clause order,
-Dutch dictation, Leesbegrip and Luisterbegrip as **twelve buttons in the Practice
+Grammar practice, Dutch dictation, Leesbegrip and Luisterbegrip as **thirteen buttons in the Practice
 sidebar**, alongside the separate **Tracking** group for Progress and Activity.
 The **Today** column shows a grey ring before the first submission, a half-filled
 amber ring once you submit an answer, one green check after your first completed
@@ -2889,7 +2892,7 @@ Word quiz page is visible before recording its first presentation. The round
 page scrolls for long context/explanations and smaller windows.
 
 **Tracking → Progress → Overall** charts the **Daily practice score** on a 0–100%
-scale using saved graded answers from all twelve practice types. Overall is the
+scale using saved graded answers from all available practice types. Overall is the
 default view when you first open Progress. Each answer
 earns full credit when correct, zero for a binary mistake, or the type's usual
 partial credit for sentence translation, dictation, ordering, and comprehension.
@@ -3299,13 +3302,7 @@ span. Source highlights and hover translations remain hidden on fresh questions.
 
 When a Dutch translation correction identifies a definite article, adjective
 ending, or fixed preposition mistake, choose **Practise this grammar…** beside
-the feedback. To revisit recent mistakes, choose **Practise grammar mistakes…**
-in **Sentence round options** on the page for translating into Dutch. The drill
-prioritizes the open correction and recurring topics across distinct questions.
-Type the missing form to check each of three examples locally and see a short
-Dutch explanation. Previously answered examples rotate across visits. Closing
-the drill returns to the same sentence, and its answers carry no translation or
-vocabulary review credit.
+the feedback to open the corresponding topic in [Grammar practice](#dutch-grammar-practice).
 
 Valid synonyms and natural alternative phrasing are accepted. In English → Dutch,
 using a different valid Dutch synonym earns sentence credit but does not certify
@@ -3449,6 +3446,28 @@ that completion retains those counts and separates the gloss from its explanatio
 Windows named-pipe access must be available
 to both test processes. The transport uses overlapped reads/writes so replies
 and seeks remain responsive even while a paused player emits no events.
+
+### Dutch Grammar Practice
+
+Open **Practice → Sentences → Grammar practice** in a Dutch learning catalog.
+You can start with the built-in exercises before saving vocabulary or submitting
+a translation. **Round options** lets you mix topics or focus on definite
+articles, adjective endings, or fixed prepositions. Set a maximum of 1–20 gaps.
+The round can be shorter when fewer gaps are eligible. Choose **Resume round**
+after selecting a topic to return to its saved prompt and draft, or **New round**
+to replace that topic's round. Mixed and focused rounds can be paused separately.
+
+Type the missing form and press Enter. Feedback shows the completed Dutch
+sentence, a brief explanation and the gap's next FSRS review date. The selector
+rotates examples, favors due reviews and uses recurring mistakes from recent
+Dutch translation corrections to prioritize topics and known expressions such
+as *wachten op*. The shortcut in sentence feedback opens that topic and starts
+with the matching expression when preparing a new round. Use **Practice early**
+when caught up, or opt into early reviews in the round settings.
+
+**Tracking → Progress → Grammar practice** shows answers, accuracy, new
+exercises and reviews due by topic. The mode also appears in **Full practice**,
+the daily completion markers, Overall progress, and the Activity calendar.
 
 ### Word Order and Phrase and Clause Order
 
@@ -4218,6 +4237,7 @@ High-level groups:
 | `yt_whisper_subs.library_practice_activity` | Shared weekly bar chart and a native calendar with selected-day details. |
 | `yt_whisper_subs.library_practice_controls` | Round-options popover, answer targets, and guarded mouse/keyboard continuation. |
 | `yt_whisper_subs.library_practice`, `library_word_quiz` | Top-level direction pages and independent, resumable word-quiz controllers. |
+| `yt_whisper_subs.grammar_practice`, `grammar_db`, `library_grammar` | Dutch gap selection, independent review cards, and native rounds and topic progress. |
 | `yt_whisper_subs.practice_tracks`, `practice_stock` | Shared destination identity and ordered relational standby plans without exposure or answer-history side effects. |
 | `yt_whisper_subs.library_practice_ready`, `practice_ready` | Two-slot background scheduler, per-direction leases, atomic standby consumption and bounded failure backoff. |
 | `yt_whisper_subs.practice_ai` | Shared strict Responses transport and dedicated practice model policy. |

@@ -289,6 +289,9 @@ class WrittenPanel(QtWidgets.QWidget):
             return
         self._run.row = saved
         self._view.card.editor.setReadOnly(True)
+        if saved["outcome"] is not None:
+            self._graded(saved)
+            return
         self.activity_changed.emit()
         self._view.card.message(i18n.tr('Checking…'))
         self._start_task(lambda report: self._engine.check(saved["id"], report), "grade", self._graded)

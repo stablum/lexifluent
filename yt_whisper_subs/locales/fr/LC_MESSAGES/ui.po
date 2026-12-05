@@ -161,7 +161,8 @@ msgstr ""
 msgid "A correct guess gets a shorter review interval. Response speed does not affect grading."
 msgstr "Une bonne réponse devinée sera révisée plus tôt. La vitesse n’affecte pas l’évaluation."
 
-#: yt_whisper_subs/library_practice_progress.py:183 yt_whisper_subs/library_practice_progress.py:189
+#: yt_whisper_subs/library_grammar.py:202 yt_whisper_subs/library_practice_progress.py:183
+#: yt_whisper_subs/library_practice_progress.py:189
 msgid "Accuracy"
 msgstr "Précision"
 
@@ -175,7 +176,7 @@ msgstr "Précision %"
 msgid "Actions for all videos matching the current filters"
 msgstr "Actions pour toutes les vidéos correspondant aux filtres"
 
-#: yt_whisper_subs/library_practice.py:217
+#: yt_whisper_subs/library_practice.py:226
 msgid "Activity"
 msgstr "Activité"
 
@@ -183,7 +184,7 @@ msgstr "Activité"
 msgid "Activity && calendar"
 msgstr "Activité et calendrier"
 
-#: yt_whisper_subs/library_practice_activity.py:261
+#: yt_whisper_subs/library_practice_activity.py:267
 msgid ""
 "Activity counts submitted answers, including mistakes and answers to later-reported questions. "
 "Opening a round or reporting before answering adds no activity. Accuracy excludes reported "
@@ -226,7 +227,7 @@ msgstr "Ajouté comme composant non évalué ; aucune erreur indépendante enreg
 msgid "Adding {title}…"
 msgstr "Ajout de {title}…"
 
-#: yt_whisper_subs/grammar_retry.py:21 yt_whisper_subs/sentence_practice.py:26
+#: yt_whisper_subs/grammar_practice.py:48 yt_whisper_subs/sentence_practice.py:26
 msgid "Adjective endings"
 msgstr "Terminaisons adjectivales"
 
@@ -288,7 +289,7 @@ msgstr "Une autre série"
 msgid "Another sentence round"
 msgstr "Une autre série de phrases"
 
-#: yt_whisper_subs/library_written.py:405
+#: yt_whisper_subs/library_written.py:408
 #, python-brace-format
 msgid "Another {key} round"
 msgstr "Une autre série : {key}"
@@ -309,16 +310,16 @@ msgstr "Réponse enregistrée. Les explications apparaîtront après l’envoi d
 msgid "Answer time"
 msgstr "Temps de réponse"
 
-#: yt_whisper_subs/library_comprehension_progress.py:39 yt_whisper_subs/library_order_progress.py:24
-#: yt_whisper_subs/library_sentence_progress.py:40
+#: yt_whisper_subs/library_comprehension_progress.py:39 yt_whisper_subs/library_grammar.py:202
+#: yt_whisper_subs/library_order_progress.py:24 yt_whisper_subs/library_sentence_progress.py:40
 msgid "Answers"
 msgstr "Réponses"
 
-#: yt_whisper_subs/library_practice_activity.py:86 yt_whisper_subs/library_practice_activity.py:99
+#: yt_whisper_subs/library_practice_activity.py:87 yt_whisper_subs/library_practice_activity.py:100
 msgid "Answers · last 7 days"
 msgstr "Réponses · 7 derniers jours"
 
-#: yt_whisper_subs/library_practice_activity.py:102
+#: yt_whisper_subs/library_practice_activity.py:103
 msgid "Answers · selected week"
 msgstr "Réponses · semaine sélectionnée"
 
@@ -440,7 +441,7 @@ msgstr "Annuler le traitement sélectionné en attente"
 msgid "Cancelled"
 msgstr "Annulé"
 
-#: yt_whisper_subs/library_word_quiz.py:508 yt_whisper_subs/library_written.py:386
+#: yt_whisper_subs/library_word_quiz.py:508 yt_whisper_subs/library_written.py:389
 msgid "Cancelling after the current request…"
 msgstr "Annulation après la requête en cours…"
 
@@ -479,8 +480,8 @@ msgstr "Erreur de chaîne : {message}"
 msgid "Channel · {message}"
 msgstr "Chaîne · {message}"
 
-#: yt_whisper_subs/library_grammar_retry.py:34 yt_whisper_subs/library_grammar_retry.py:79
-#: yt_whisper_subs/library_word_order.py:51 yt_whisper_subs/library_word_quiz.py:366
+#: yt_whisper_subs/library_grammar.py:127 yt_whisper_subs/library_word_order.py:51
+#: yt_whisper_subs/library_word_quiz.py:366
 msgid "Check answer"
 msgstr "Vérifier la réponse"
 
@@ -517,7 +518,7 @@ msgstr "Vérifier la forme verbale"
 msgid "Checking"
 msgstr "Vérification"
 
-#: yt_whisper_subs/library_written.py:360
+#: yt_whisper_subs/library_written.py:363
 msgid "Checking cancelled."
 msgstr "Vérification annulée."
 
@@ -550,7 +551,7 @@ msgstr "Vérification de votre traduction…"
 msgid "Checking {len} saved vocabulary verbs…"
 msgstr "Vérification de {len} verbes enregistrés…"
 
-#: yt_whisper_subs/library_written.py:293
+#: yt_whisper_subs/library_written.py:296
 msgid "Checking…"
 msgstr "Vérification…"
 
@@ -617,10 +618,6 @@ msgstr "Clics"
 msgid "Clone from recording"
 msgstr "Cloner depuis un enregistrement"
 
-#: yt_whisper_subs/library_grammar_retry.py:37
-msgid "Close"
-msgstr "Fermer"
-
 #: yt_whisper_subs/library_practice_reminders.py:73
 #, python-brace-format
 msgid ""
@@ -643,7 +640,7 @@ msgstr ""
 msgid "Comparatives"
 msgstr "Comparatifs"
 
-#: yt_whisper_subs/grammar_retry.py:53
+#: yt_whisper_subs/grammar_practice.py:93
 msgid "Complete the fixed expression with a preposition."
 msgstr "Complétez l’expression avec la préposition qui convient."
 
@@ -675,7 +672,7 @@ msgstr "Mots composés"
 #: yt_whisper_subs/library_comprehension_progress.py:39
 #: yt_whisper_subs/library_comprehension_progress.py:40
 #: yt_whisper_subs/library_comprehension_progress.py:43
-#: yt_whisper_subs/library_practice_activity.py:119
+#: yt_whisper_subs/library_practice_activity.py:120
 msgid "Comprehension"
 msgstr "Compréhension"
 
@@ -741,8 +738,8 @@ msgstr "Continuer"
 msgid "Continue round"
 msgstr "Continuer la série"
 
-#: yt_whisper_subs/library_grammar_retry.py:108 yt_whisper_subs/library_word_quiz.py:452
-#: yt_whisper_subs/library_written.py:315 yt_whisper_subs/library_written.py:373
+#: yt_whisper_subs/library_word_quiz.py:452 yt_whisper_subs/library_written.py:318
+#: yt_whisper_subs/library_written.py:376
 msgid "Continue →"
 msgstr "Continuer →"
 
@@ -767,14 +764,13 @@ msgstr "Propositions coordonnées"
 msgid "Copy all"
 msgstr "Tout copier"
 
-#: yt_whisper_subs/library_comprehension_progress.py:41 yt_whisper_subs/library_grammar_retry.py:104
-#: yt_whisper_subs/library_order_progress.py:24 yt_whisper_subs/library_order_progress.py:48
-#: yt_whisper_subs/library_practice_labels.py:12 yt_whisper_subs/library_practice_progress.py:183
-#: yt_whisper_subs/library_practice_progress.py:189 yt_whisper_subs/library_sentence_progress.py:39
-#: yt_whisper_subs/library_sentence_progress.py:40 yt_whisper_subs/library_sentence_progress.py:42
-#: yt_whisper_subs/library_verb_progress.py:35 yt_whisper_subs/library_verb_progress.py:36
-#: yt_whisper_subs/library_verb_progress.py:39 yt_whisper_subs/library_word_quiz.py:429
-#: yt_whisper_subs/library_written_controls.py:235
+#: yt_whisper_subs/library_comprehension_progress.py:41 yt_whisper_subs/library_order_progress.py:24
+#: yt_whisper_subs/library_order_progress.py:48 yt_whisper_subs/library_practice_labels.py:12
+#: yt_whisper_subs/library_practice_progress.py:183 yt_whisper_subs/library_practice_progress.py:189
+#: yt_whisper_subs/library_sentence_progress.py:39 yt_whisper_subs/library_sentence_progress.py:40
+#: yt_whisper_subs/library_sentence_progress.py:42 yt_whisper_subs/library_verb_progress.py:35
+#: yt_whisper_subs/library_verb_progress.py:36 yt_whisper_subs/library_verb_progress.py:39
+#: yt_whisper_subs/library_word_quiz.py:429 yt_whisper_subs/library_written_controls.py:235
 msgid "Correct"
 msgstr "Correct"
 
@@ -833,7 +829,7 @@ msgstr "Correction prête · Correct"
 msgid "Correction ready · To revisit"
 msgstr "Correction prête · À revoir"
 
-#: yt_whisper_subs/library_written.py:314
+#: yt_whisper_subs/library_written.py:317
 msgid "Correction saved · read it, then click Continue or press Enter"
 msgstr "Correction enregistrée · lisez-la puis cliquez sur Continuer ou appuyez sur Entrée"
 
@@ -850,7 +846,7 @@ msgstr "Vue de la correction"
 msgid "Correction: {correction}"
 msgstr "Correction : {correction}"
 
-#: yt_whisper_subs/library_written.py:345
+#: yt_whisper_subs/library_written.py:348
 #, python-brace-format
 msgid ""
 "Could not check your answer. Your first attempt is saved.\n"
@@ -862,11 +858,6 @@ msgstr ""
 #: yt_whisper_subs/library_window_support.py:266
 msgid "Could not initialize channel"
 msgstr "Impossible d’initialiser la chaîne"
-
-#: yt_whisper_subs/library_grammar_retry.py:51
-#, python-brace-format
-msgid "Could not load grammar practice: {exc}"
-msgstr "Impossible de charger l’exercice de grammaire : {exc}"
 
 #: yt_whisper_subs/library_app.py:73
 msgid "Could not open YouTube Library"
@@ -890,11 +881,11 @@ msgid "Could not prepare audio. Click Listen again to retry. "
 msgstr "Impossible de préparer l’audio. Cliquez sur Réécouter pour réessayer. "
 
 #: yt_whisper_subs/library_word_order.py:194 yt_whisper_subs/library_word_quiz.py:278
-#: yt_whisper_subs/library_written.py:355
+#: yt_whisper_subs/library_written.py:358
 msgid "Could not prepare this round"
 msgstr "Impossible de préparer cette série"
 
-#: yt_whisper_subs/library_grammar_retry.py:101 yt_whisper_subs/library_word_quiz.py:386
+#: yt_whisper_subs/library_grammar.py:189 yt_whisper_subs/library_word_quiz.py:386
 #: yt_whisper_subs/library_word_quiz.py:411
 #, python-brace-format
 msgid "Could not save your answer: {exc}"
@@ -955,7 +946,7 @@ msgstr "Score quotidien de pratique"
 msgid "Date"
 msgstr "Date"
 
-#: yt_whisper_subs/grammar_retry.py:20
+#: yt_whisper_subs/grammar_practice.py:47
 msgid "Definite articles"
 msgstr "Articles définis"
 
@@ -1012,10 +1003,6 @@ msgstr "Fermer la notification"
 msgid "Dismiss notification (Escape)"
 msgstr "Fermer la notification (Échap)"
 
-#: yt_whisper_subs/library_grammar_retry.py:108
-msgid "Done"
-msgstr "Terminer"
-
 #: yt_whisper_subs/library_widgets.py:304
 msgid "Double-click a chapter to jump to that moment"
 msgstr "Double-cliquez sur un chapitre pour y accéder"
@@ -1047,6 +1034,10 @@ msgstr "Téléchargement"
 #: yt_whisper_subs/listening_tts.py:161
 msgid "Downloading verified Dutch speech voice (first use only)…"
 msgstr "Téléchargement de la voix néerlandaise vérifiée (première utilisation seulement)…"
+
+#: yt_whisper_subs/library_grammar.py:202
+msgid "Due now"
+msgstr "À réviser maintenant"
 
 #: yt_whisper_subs/library_voice_config.py:75
 msgid "Duplicate"
@@ -1086,16 +1077,16 @@ msgstr "Propositions enchâssées et relatives"
 msgid "Enable automatic download"
 msgstr "Activer le téléchargement automatique"
 
-#: yt_whisper_subs/library_sentences.py:75
+#: yt_whisper_subs/library_sentences.py:73
 msgid "End this listening round"
 msgstr "Terminer cette série d’écoute"
 
-#: yt_whisper_subs/library_comprehension_controls.py:76
+#: yt_whisper_subs/library_comprehension_controls.py:76 yt_whisper_subs/library_grammar.py:56
 #: yt_whisper_subs/library_practice_controls.py:168
 msgid "End this round"
 msgstr "Terminer cette série"
 
-#: yt_whisper_subs/library_sentences.py:75
+#: yt_whisper_subs/library_sentences.py:73
 msgid "End this sentence round"
 msgstr "Terminer cette série de phrases"
 
@@ -1154,15 +1145,15 @@ msgstr "Toutes les vidéos de la bibliothèque ou de la chaîne actuelle"
 msgid "Everyday tenses"
 msgstr "Temps courants"
 
-#: yt_whisper_subs/library_written.py:309
+#: yt_whisper_subs/library_written.py:312
 msgid "Excluded from grading and adaptive review."
 msgstr "Exclu de l’évaluation et de la révision adaptative."
 
-#: yt_whisper_subs/library_written.py:370
+#: yt_whisper_subs/library_written.py:373
 msgid "Excluded from grading and adaptive review. Your submitted effort stays recorded."
 msgstr "Exclu de l’évaluation et de la révision adaptative. Votre effort envoyé reste enregistré."
 
-#: yt_whisper_subs/library_written.py:309 yt_whisper_subs/library_written.py:370
+#: yt_whisper_subs/library_written.py:312 yt_whisper_subs/library_written.py:373
 msgid "Exercise reported"
 msgstr "Exercice signalé"
 
@@ -1170,7 +1161,7 @@ msgstr "Exercice signalé"
 msgid "Exercise reported · excluded from learning statistics"
 msgstr "Exercice signalé · exclu des statistiques d’apprentissage"
 
-#: yt_whisper_subs/library_verb_controls.py:61
+#: yt_whisper_subs/library_grammar.py:47 yt_whisper_subs/library_verb_controls.py:61
 msgid "Exercises"
 msgstr "Exercices"
 
@@ -1214,7 +1205,11 @@ msgstr "Article de presse fictif"
 msgid "File: {path}"
 msgstr "Fichier : {path}"
 
-#: yt_whisper_subs/grammar_retry.py:51
+#: yt_whisper_subs/library_grammar.py:126
+msgid "Fill gaps in Dutch sentences and review recurring grammar mistakes."
+msgstr "Complétez des phrases en néerlandais et travaillez vos erreurs de grammaire récurrentes."
+
+#: yt_whisper_subs/grammar_practice.py:91
 msgid "Fill in the definite article."
 msgstr "Complétez avec l’article défini."
 
@@ -1226,10 +1221,11 @@ msgstr "Actions sur les vidéos filtrées"
 msgid "Finalizing"
 msgstr "Finalisation"
 
-#: yt_whisper_subs/grammar_retry.py:22
+#: yt_whisper_subs/grammar_practice.py:49
 msgid "Fixed prepositions"
 msgstr "Prépositions imposées"
 
+#: yt_whisper_subs/library_grammar.py:46 yt_whisper_subs/library_grammar.py:202
 #: yt_whisper_subs/library_verb_controls.py:55
 msgid "Focus"
 msgstr "Objectif"
@@ -1341,17 +1337,10 @@ msgstr "Préparation du prochain mot…"
 msgid "Graded"
 msgstr "Évalué"
 
-#: yt_whisper_subs/library_grammar_retry.py:21
+#: yt_whisper_subs/library_practice_activity.py:32 yt_whisper_subs/library_practice_activity.py:124
+#: yt_whisper_subs/practice_tracks.py:83
 msgid "Grammar practice"
 msgstr "Exercices de grammaire"
-
-#: yt_whisper_subs/library_grammar_retry.py:55
-msgid ""
-"Grammar practice appears after a Dutch translation correction identifies a definite article, "
-"adjective ending, or preposition mistake."
-msgstr ""
-"Ces exercices deviennent disponibles dès qu’une correction de traduction vers le néerlandais "
-"relève une erreur d’article défini, de terminaison d’adjectif ou de préposition."
 
 #: yt_whisper_subs/library_notifications.py:104
 msgid "Group arrivals for"
@@ -1417,12 +1406,12 @@ msgstr "Impératifs"
 msgid "In progress"
 msgstr "En cours"
 
-#: yt_whisper_subs/library_verb_controls.py:43
+#: yt_whisper_subs/library_grammar.py:42 yt_whisper_subs/library_verb_controls.py:43
 msgid "Include forms not due yet"
 msgstr "Inclure les formes qui ne sont pas encore à réviser"
 
 #: yt_whisper_subs/library_comprehension_controls.py:61
-#: yt_whisper_subs/library_practice_controls.py:144 yt_whisper_subs/library_sentences.py:52
+#: yt_whisper_subs/library_practice_controls.py:144 yt_whisper_subs/library_sentences.py:50
 #: yt_whisper_subs/library_word_order.py:89
 msgid "Include words not due yet"
 msgstr "Inclure les mots qui ne sont pas encore à réviser"
@@ -1578,7 +1567,7 @@ msgstr "Bibliothèque démarrée · dossier de sortie : {out_dir}"
 msgid "Library task failed"
 msgstr "Échec de la tâche de bibliothèque"
 
-#: yt_whisper_subs/library_sentences.py:56
+#: yt_whisper_subs/library_sentences.py:54
 msgid "Life context"
 msgstr "Contexte de vie"
 
@@ -1614,12 +1603,12 @@ msgstr "Écoutez le texte"
 msgid "Listen to the text and answer the questions."
 msgstr "Écoutez le texte et répondez aux questions."
 
-#: yt_whisper_subs/library_practice.py:206 yt_whisper_subs/library_practice_activity.py:119
-#: yt_whisper_subs/library_sentences.py:206 yt_whisper_subs/practice_tracks.py:103
+#: yt_whisper_subs/library_practice.py:215 yt_whisper_subs/library_practice_activity.py:120
+#: yt_whisper_subs/library_sentences.py:205 yt_whisper_subs/practice_tracks.py:106
 msgid "Listening"
 msgstr "Écoute"
 
-#: yt_whisper_subs/practice_tracks.py:84
+#: yt_whisper_subs/practice_tracks.py:87
 msgid ""
 "Listening\n"
 "Dutch dictation"
@@ -1631,7 +1620,7 @@ msgstr ""
 msgid "Listening comprehension"
 msgstr "Compréhension orale"
 
-#: yt_whisper_subs/library_sentences.py:85
+#: yt_whisper_subs/library_sentences.py:81
 msgid "Listening round options"
 msgstr "Options de la série d’écoute"
 
@@ -1707,7 +1696,7 @@ msgstr "Marquée comme vue le {format_timestamp}"
 msgid "Marked watched · {title}"
 msgstr "Marquée comme vue · {title}"
 
-#: yt_whisper_subs/library_sentences.py:57
+#: yt_whisper_subs/library_sentences.py:55
 msgid "Maximum saved words per sentence"
 msgstr "Nombre maximal de mots enregistrés par phrase"
 
@@ -1781,7 +1770,7 @@ msgstr "Blocs manquants : {blocks}"
 msgid "Mistakes"
 msgstr "Erreurs"
 
-#: yt_whisper_subs/comprehension.py:53
+#: yt_whisper_subs/comprehension.py:53 yt_whisper_subs/library_grammar.py:35
 msgid "Mixed"
 msgstr "Varié"
 
@@ -1843,15 +1832,20 @@ msgstr "Neutre"
 msgid "Neutral  →  stronger"
 msgstr "Neutre  →  plus fort"
 
-#: yt_whisper_subs/library_sentences.py:66
+#: yt_whisper_subs/library_grammar.py:203
+msgid "New exercises"
+msgstr "Nouveaux exercices"
+
+#: yt_whisper_subs/library_sentences.py:64
 msgid "New listening round"
 msgstr "Nouvelle série d’écoute"
 
-#: yt_whisper_subs/library_practice_controls.py:146 yt_whisper_subs/library_word_order.py:56
+#: yt_whisper_subs/library_grammar.py:55 yt_whisper_subs/library_practice_controls.py:146
+#: yt_whisper_subs/library_word_order.py:56
 msgid "New round"
 msgstr "Nouvelle série"
 
-#: yt_whisper_subs/library_sentences.py:63
+#: yt_whisper_subs/library_sentences.py:61
 msgid "New sentence round"
 msgstr "Nouvelle série de phrases"
 
@@ -1892,7 +1886,7 @@ msgstr "Question suivante"
 msgid "Next question →"
 msgstr "Question suivante →"
 
-#: yt_whisper_subs/library_comprehension_progress.py:41
+#: yt_whisper_subs/library_comprehension_progress.py:41 yt_whisper_subs/library_grammar.py:203
 #: yt_whisper_subs/library_practice_progress.py:183 yt_whisper_subs/library_sentence_progress.py:38
 msgid "Next review"
 msgstr "Prochaine révision"
@@ -1902,7 +1896,7 @@ msgstr "Prochaine révision"
 msgid "No"
 msgstr "Non"
 
-#: yt_whisper_subs/library_practice_activity.py:322
+#: yt_whisper_subs/library_practice_activity.py:328
 msgid "No answers on this day."
 msgstr "Aucune réponse ce jour-là."
 
@@ -1932,6 +1926,10 @@ msgstr "Sans date limite"
 msgid "No graded answers"
 msgstr "Aucune réponse évaluée"
 
+#: yt_whisper_subs/library_grammar.py:173
+msgid "No grammar exercises are due for this topic."
+msgstr "Aucun exercice de grammaire à réviser pour ce thème."
+
 #: yt_whisper_subs/library_removal_actions.py:72
 msgid "No removable downloads or generated files matched the captured filters."
 msgstr "Aucun téléchargement ou fichier généré supprimable ne correspond aux filtres capturés."
@@ -1954,7 +1952,7 @@ msgstr "Sans réponse"
 msgid "Not graded"
 msgstr "Non évalué"
 
-#: yt_whisper_subs/library_grammar_retry.py:104 yt_whisper_subs/library_word_quiz.py:429
+#: yt_whisper_subs/library_word_quiz.py:429
 msgid "Not quite"
 msgstr "Pas tout à fait"
 
@@ -2060,7 +2058,7 @@ msgstr "Autre"
 msgid "Output headroom"
 msgstr "Marge de sortie"
 
-#: yt_whisper_subs/library_practice.py:199 yt_whisper_subs/library_practice_progress.py:166
+#: yt_whisper_subs/library_practice.py:205 yt_whisper_subs/library_practice_progress.py:166
 msgid "Overall"
 msgstr "Vue d’ensemble"
 
@@ -2105,7 +2103,7 @@ msgstr ""
 "entièrement correctes. Les réponses en attente ou signalées sont exclues ; sens et forme des mots"
 " restent distincts."
 
-#: yt_whisper_subs/library_sentences.py:174
+#: yt_whisper_subs/library_sentences.py:170
 #, python-brace-format
 msgid "Partial score: {score:.0%}"
 msgstr "Score partiel : {score:.0%}"
@@ -2122,7 +2120,7 @@ msgstr "Participe"
 msgid "Partly understood"
 msgstr "Partiellement compris"
 
-#: yt_whisper_subs/library_practice.py:156
+#: yt_whisper_subs/library_practice.py:162
 msgid "Passages"
 msgstr "Textes"
 
@@ -2277,11 +2275,11 @@ msgstr "Possessifs"
 msgid "Practice"
 msgstr "Entraînement"
 
-#: yt_whisper_subs/library_practice_activity.py:181
+#: yt_whisper_subs/library_practice_activity.py:187
 msgid "Practice activity calendar, stronger teal means more answers"
 msgstr "Calendrier d’entraînement, un turquoise plus intense indique davantage de réponses"
 
-#: yt_whisper_subs/library_practice_activity.py:90 yt_whisper_subs/library_practice_activity.py:100
+#: yt_whisper_subs/library_practice_activity.py:91 yt_whisper_subs/library_practice_activity.py:101
 msgid "Practice activity over the last seven days, in questions answered"
 msgstr "Activité des sept derniers jours, en questions répondues"
 
@@ -2309,15 +2307,11 @@ msgstr "Voix d’entraînement"
 msgid "Practice…"
 msgstr "Entraînement…"
 
-#: yt_whisper_subs/library_sentences.py:78
-msgid "Practise grammar mistakes…"
-msgstr "Travailler ses points de grammaire…"
-
-#: yt_whisper_subs/library_sentences.py:124
+#: yt_whisper_subs/library_sentences.py:120
 msgid "Practise this grammar…"
 msgstr "S’exercer sur ce point de grammaire…"
 
-#: yt_whisper_subs/library_sentences.py:173
+#: yt_whisper_subs/library_sentences.py:169
 msgid "Practised: "
 msgstr "Travaillé : "
 
@@ -2325,7 +2319,7 @@ msgstr "Travaillé : "
 msgid "Preferred video resolution"
 msgstr "Résolution vidéo préférée"
 
-#: yt_whisper_subs/library_written.py:360
+#: yt_whisper_subs/library_written.py:363
 msgid "Preparation cancelled."
 msgstr "Préparation annulée."
 
@@ -2474,7 +2468,7 @@ msgstr "Vocabulaire précédent"
 msgid "Previously removed"
 msgstr "Supprimé auparavant"
 
-#: yt_whisper_subs/library_practice.py:216
+#: yt_whisper_subs/library_practice.py:225
 msgid "Progress"
 msgstr "Progression"
 
@@ -2549,7 +2543,7 @@ msgstr "Lisez ou écoutez un passage et répondez aux questions."
 msgid "Read passage aloud"
 msgstr "Lire le texte à voix haute"
 
-#: yt_whisper_subs/practice_tracks.py:103
+#: yt_whisper_subs/practice_tracks.py:106
 msgid "Reading"
 msgstr "Lecture"
 
@@ -2557,7 +2551,7 @@ msgstr "Lecture"
 msgid "Reading comprehension"
 msgstr "Compréhension écrite"
 
-#: yt_whisper_subs/library_practice_activity.py:45
+#: yt_whisper_subs/library_practice_activity.py:46
 #, python-brace-format
 msgid "Reading comprehension: {count}"
 msgstr "Compréhension écrite : {count}"
@@ -2801,9 +2795,9 @@ msgstr "Reprendre l’entraînement complet"
 msgid "Resume previous round"
 msgstr "Reprendre la série précédente"
 
-#: yt_whisper_subs/library_word_quiz.py:280 yt_whisper_subs/library_word_quiz.py:293
-#: yt_whisper_subs/library_word_quiz.py:301 yt_whisper_subs/library_written.py:216
-#: yt_whisper_subs/library_written.py:355
+#: yt_whisper_subs/library_grammar.py:54 yt_whisper_subs/library_word_quiz.py:280
+#: yt_whisper_subs/library_word_quiz.py:293 yt_whisper_subs/library_word_quiz.py:301
+#: yt_whisper_subs/library_written.py:216 yt_whisper_subs/library_written.py:358
 msgid "Resume round"
 msgstr "Reprendre la série"
 
@@ -2830,7 +2824,7 @@ msgstr "Relancer l’anglais · Alt+E"
 msgid "Retry at {when}"
 msgstr "Nouvel essai à {when}"
 
-#: yt_whisper_subs/library_written.py:262 yt_whisper_subs/library_written.py:346
+#: yt_whisper_subs/library_written.py:262 yt_whisper_subs/library_written.py:349
 msgid "Retry checking"
 msgstr "Relancer la vérification"
 
@@ -2885,7 +2879,7 @@ msgstr "Série terminée"
 msgid "Round length"
 msgstr "Longueur de la série"
 
-#: yt_whisper_subs/library_comprehension_controls.py:81
+#: yt_whisper_subs/library_comprehension_controls.py:81 yt_whisper_subs/library_grammar.py:61
 #: yt_whisper_subs/library_practice_controls.py:174 yt_whisper_subs/library_word_order.py:93
 msgid "Round options"
 msgstr "Options de la série"
@@ -2924,7 +2918,7 @@ msgstr "Clics enregistrés"
 msgid "Saved meaning"
 msgstr "Sens enregistré"
 
-#: yt_whisper_subs/library_sentences.py:60
+#: yt_whisper_subs/library_sentences.py:58
 msgid ""
 "Saved words appear in new forms and situations.\n"
 "Other words are included naturally."
@@ -3005,12 +2999,12 @@ msgstr "Sélectionnez une vidéo"
 msgid "Select a word and an occurrence to inspect its original sentence and meaning."
 msgstr "Sélectionnez un mot et une occurrence pour voir sa phrase d’origine et son sens."
 
-#: yt_whisper_subs/library_practice_activity.py:104
+#: yt_whisper_subs/library_practice_activity.py:105
 #, python-brace-format
 msgid "Selected day: {day:%A %d %B %Y}"
 msgstr "Jour sélectionné : {day:%A %d %B %Y}"
 
-#: yt_whisper_subs/library_practice_activity.py:299
+#: yt_whisper_subs/library_practice_activity.py:305
 #, python-brace-format
 msgid ""
 "Selected week · {sum} answers · {active}/7 active days\n"
@@ -3025,18 +3019,18 @@ msgstr ""
 msgid "Sentence question history"
 msgstr "Historique des questions de phrases"
 
-#: yt_whisper_subs/library_sentences.py:83
+#: yt_whisper_subs/library_sentences.py:79
 msgid "Sentence round options"
 msgstr "Options de la série de phrases"
 
-#: yt_whisper_subs/library_sentences.py:206
+#: yt_whisper_subs/library_sentences.py:205
 msgid "Sentence translations"
 msgstr "Traduction de phrases"
 
-#: yt_whisper_subs/library_practice.py:154 yt_whisper_subs/library_practice.py:204
-#: yt_whisper_subs/library_practice_activity.py:119 yt_whisper_subs/library_sentence_progress.py:36
-#: yt_whisper_subs/library_sentences.py:57 yt_whisper_subs/practice_tracks.py:89
-#: yt_whisper_subs/practice_tracks.py:113
+#: yt_whisper_subs/library_practice.py:160 yt_whisper_subs/library_practice.py:210
+#: yt_whisper_subs/library_practice_activity.py:120 yt_whisper_subs/library_sentence_progress.py:36
+#: yt_whisper_subs/library_sentences.py:55 yt_whisper_subs/practice_tracks.py:92
+#: yt_whisper_subs/practice_tracks.py:116
 msgid "Sentences"
 msgstr "Phrases"
 
@@ -3044,7 +3038,7 @@ msgstr "Phrases"
 msgid "Sentences checked per day"
 msgstr "Phrases vérifiées par jour"
 
-#: yt_whisper_subs/library_practice_activity.py:43 yt_whisper_subs/library_practice_activity.py:44
+#: yt_whisper_subs/library_practice_activity.py:44 yt_whisper_subs/library_practice_activity.py:45
 #, python-brace-format
 msgid "Sentences {direction}: {count}"
 msgstr "Phrases {direction} : {count}"
@@ -3155,7 +3149,7 @@ msgstr "Certaines corrections sont à relancer"
 msgid "Sound alike"
 msgstr "Mots proches à l’oreille"
 
-#: yt_whisper_subs/practice_tracks.py:80
+#: yt_whisper_subs/practice_tracks.py:81
 msgid ""
 "Sound alike\n"
 "Listen and choose"
@@ -3356,7 +3350,7 @@ msgstr "Mot cible utilisé"
 msgid "Tense"
 msgstr "Temps"
 
-#: yt_whisper_subs/practice_tracks.py:88
+#: yt_whisper_subs/practice_tracks.py:91
 msgid "Text and questions"
 msgstr "Texte et questions"
 
@@ -3442,7 +3436,7 @@ msgstr "Titre"
 msgid "To revisit"
 msgstr "À revoir"
 
-#: yt_whisper_subs/library_practice_activity.py:247 yt_whisper_subs/library_practice_nav.py:103
+#: yt_whisper_subs/library_practice_activity.py:253 yt_whisper_subs/library_practice_nav.py:103
 msgid "Today"
 msgstr "Aujourd’hui"
 
@@ -3466,7 +3460,7 @@ msgstr "Suivre une chaîne"
 msgid "Track channel…"
 msgstr "Suivre une chaîne…"
 
-#: yt_whisper_subs/library_practice.py:157
+#: yt_whisper_subs/library_practice.py:163
 msgid "Tracking"
 msgstr "Suivi"
 
@@ -3482,7 +3476,7 @@ msgstr "Transcription"
 msgid "Transcription word score"
 msgstr "Score lexical de transcription"
 
-#: yt_whisper_subs/library_sentences.py:151
+#: yt_whisper_subs/library_sentences.py:147
 #, python-brace-format
 msgid "Translate the whole sentence into {target}."
 msgstr "Traduisez toute la phrase en {target}."
@@ -3518,7 +3512,7 @@ msgstr "Voyages et itinéraires"
 
 #: yt_whisper_subs/library_comprehension.py:225 yt_whisper_subs/library_word_quiz.py:279
 #: yt_whisper_subs/library_word_quiz.py:293 yt_whisper_subs/library_word_quiz.py:301
-#: yt_whisper_subs/library_written.py:216 yt_whisper_subs/library_written.py:355
+#: yt_whisper_subs/library_written.py:216 yt_whisper_subs/library_written.py:358
 msgid "Try again"
 msgstr "Réessayer"
 
@@ -3546,16 +3540,16 @@ msgstr "Saisissez la phrase néerlandaise entendue…"
 msgid "Type the Dutch verb form…"
 msgstr "Saisissez la forme verbale néerlandaise…"
 
-#: yt_whisper_subs/library_sentences.py:147
+#: yt_whisper_subs/library_sentences.py:143
 #, python-brace-format
 msgid "Type the complete {target} translation…"
 msgstr "Saisissez la traduction complète en {target}…"
 
-#: yt_whisper_subs/grammar_retry.py:52
+#: yt_whisper_subs/grammar_practice.py:92
 msgid "Type the correct form of the adjective in parentheses."
 msgstr "Saisissez la forme correcte de l’adjectif entre parenthèses."
 
-#: yt_whisper_subs/library_practice_controls.py:112
+#: yt_whisper_subs/library_grammar.py:91 yt_whisper_subs/library_practice_controls.py:112
 msgid "Type the missing word or phrase"
 msgstr "Saisissez le mot ou le groupe de mots manquant"
 
@@ -3607,7 +3601,7 @@ msgstr ""
 msgid "Use these settings for a new round. Your answers so far stay saved."
 msgstr "Utiliser ces paramètres pour une nouvelle série. Vos réponses restent enregistrées."
 
-#: yt_whisper_subs/library_sentences.py:208
+#: yt_whisper_subs/library_sentences.py:207
 msgid "Use your saved vocabulary to understand and write natural sentences in everyday situations."
 msgstr ""
 "Utilisez votre vocabulaire enregistré pour comprendre et écrire des phrases naturelles dans des "
@@ -3621,7 +3615,7 @@ msgstr "Utilisation des choix déjà vérifiés pendant l’indisponibilité de 
 msgid "Variation number"
 msgstr "Numéro de variation"
 
-#: yt_whisper_subs/library_sentences.py:44
+#: yt_whisper_subs/library_sentences.py:42
 msgid "Varied everyday situations"
 msgstr "Situations quotidiennes variées"
 
@@ -3647,7 +3641,7 @@ msgid "Verb form"
 msgstr "Forme verbale"
 
 #: yt_whisper_subs/library_practice_activity.py:29 yt_whisper_subs/library_verb_progress.py:112
-#: yt_whisper_subs/practice_tracks.py:86
+#: yt_whisper_subs/practice_tracks.py:89
 msgid "Verb forms"
 msgstr "Formes verbales"
 
@@ -3659,18 +3653,18 @@ msgstr "Options de la série de verbes"
 msgid "Verb spelling"
 msgstr "Orthographe du verbe"
 
-#: yt_whisper_subs/library_verbs.py:25 yt_whisper_subs/practice_tracks.py:99
+#: yt_whisper_subs/library_verbs.py:25 yt_whisper_subs/practice_tracks.py:102
 msgid "Verb transformations"
 msgstr "Transformations verbales"
 
-#: yt_whisper_subs/library_practice.py:153 yt_whisper_subs/library_practice.py:203
-#: yt_whisper_subs/library_practice_activity.py:118 yt_whisper_subs/library_verb_controls.py:55
+#: yt_whisper_subs/library_practice.py:159 yt_whisper_subs/library_practice.py:209
+#: yt_whisper_subs/library_practice_activity.py:119 yt_whisper_subs/library_verb_controls.py:55
 #: yt_whisper_subs/library_verb_progress.py:36 yt_whisper_subs/library_verbs.py:25
-#: yt_whisper_subs/practice_tracks.py:89
+#: yt_whisper_subs/practice_tracks.py:92
 msgid "Verbs"
 msgstr "Verbes"
 
-#: yt_whisper_subs/practice_tracks.py:90
+#: yt_whisper_subs/practice_tracks.py:93
 msgid ""
 "Verbs\n"
 "Dutch transformations"
@@ -3727,7 +3721,7 @@ msgstr "Afficher la transcription"
 msgid "Views"
 msgstr "Vues"
 
-#: yt_whisper_subs/library_gui.py:261 yt_whisper_subs/library_practice.py:199
+#: yt_whisper_subs/library_gui.py:261 yt_whisper_subs/library_practice.py:205
 msgid "Vocabulary"
 msgstr "Vocabulaire"
 
@@ -3849,7 +3843,7 @@ msgstr "Mot correct"
 msgid "Word order"
 msgstr "Ordre des mots"
 
-#: yt_whisper_subs/practice_tracks.py:89 yt_whisper_subs/practice_tracks.py:113
+#: yt_whisper_subs/practice_tracks.py:92 yt_whisper_subs/practice_tracks.py:116
 msgid "Word quiz"
 msgstr "Quiz de vocabulaire"
 
@@ -3870,7 +3864,7 @@ msgstr ""
 msgid "Word-order patterns"
 msgstr "Structures syntaxiques"
 
-#: yt_whisper_subs/library_comprehension_progress.py:41 yt_whisper_subs/library_practice.py:152
+#: yt_whisper_subs/library_comprehension_progress.py:41 yt_whisper_subs/library_practice.py:158
 #: yt_whisper_subs/library_practice_progress.py:195 yt_whisper_subs/library_sentence_progress.py:37
 msgid "Words"
 msgstr "Mots"
@@ -3879,7 +3873,7 @@ msgstr "Mots"
 msgid "Words explored"
 msgstr "Mots explorés"
 
-#: yt_whisper_subs/library_practice_activity.py:41 yt_whisper_subs/library_practice_activity.py:42
+#: yt_whisper_subs/library_practice_activity.py:42 yt_whisper_subs/library_practice_activity.py:43
 #, python-brace-format
 msgid "Words {direction}: {count}"
 msgstr "Mots {direction} : {count}"
@@ -3956,7 +3950,7 @@ msgstr "Vos réponses sont enregistrées"
 msgid "Your answers are saved as you go."
 msgstr "Vos réponses sont enregistrées au fur et à mesure."
 
-#: yt_whisper_subs/library_sentences.py:148
+#: yt_whisper_subs/library_sentences.py:144
 #, python-brace-format
 msgid "Your complete {target} translation"
 msgstr "Votre traduction complète en {target}"
@@ -4032,6 +4026,10 @@ msgstr "de jarigen (troisième personne du pluriel)"
 msgid "de koning (third-person singular)"
 msgstr "de koning (troisième personne du singulier)"
 
+#: yt_whisper_subs/library_grammar.py:125
+msgid "grammar"
+msgstr "grammaire"
+
 #: yt_whisper_subs/library_written_controls.py:254
 msgid "missing text"
 msgstr "texte manquant"
@@ -4073,12 +4071,12 @@ msgstr "zij (ils/elles)"
 msgid "{answered} / {total} answered"
 msgstr "{answered} / {total} réponses"
 
-#: yt_whisper_subs/library_practice_activity.py:40
+#: yt_whisper_subs/library_practice_activity.py:41
 #, python-brace-format
 msgid "{answers} answers · {words} words"
 msgstr "{answers} réponses · {words} mots"
 
-#: yt_whisper_subs/library_practice_activity.py:329
+#: yt_whisper_subs/library_practice_activity.py:335
 #, python-brace-format
 msgid ""
 "{answers} answers · {words} words · {verb_lemmas} verbs\n"
@@ -4122,7 +4120,7 @@ msgstr "{correct} correctes · {wrong} à revoir"
 msgid "{correct} correct · {wrong} to revisit · {submitted} answers"
 msgstr "{correct} correctes · {wrong} à revoir · {submitted} réponses"
 
-#: yt_whisper_subs/library_written.py:398
+#: yt_whisper_subs/library_written.py:401
 #, python-brace-format
 msgid "{correct} correct · {wrong} to revisit · {submitted} submitted"
 msgstr "{correct} correctes · {wrong} à revoir · {submitted} envoyées"
@@ -4181,7 +4179,7 @@ msgid_plural "{count} practice types"
 msgstr[0] "{count} type d’exercice"
 msgstr[1] "{count} types d’exercices"
 
-#: yt_whisper_subs/library_practice_activity.py:356
+#: yt_whisper_subs/library_practice_activity.py:362
 #, python-brace-format
 msgid ""
 "{date:%B %Y}\n"
@@ -4190,7 +4188,7 @@ msgstr ""
 "{date:%B %Y}\n"
 "{sum} réponses · {len} jours actifs"
 
-#: yt_whisper_subs/library_practice_activity.py:55
+#: yt_whisper_subs/library_practice_activity.py:56
 #, python-brace-format
 msgid ""
 "{day:%A, %d %B %Y}\n"
@@ -4207,7 +4205,7 @@ msgstr ""
 "Écoute : {listening}\n"
 "Compréhension écrite : {comprehension_read} · orale : {comprehension_listen}"
 
-#: yt_whisper_subs/library_practice_activity.py:105
+#: yt_whisper_subs/library_practice_activity.py:106
 #, python-brace-format
 msgid "{day}: {count} answer"
 msgid_plural "{day}: {count} answers"
@@ -4223,7 +4221,7 @@ msgstr ""
 "{detail}\n"
 "Les heures sont affichées dans votre fuseau local."
 
-#: yt_whisper_subs/library_word_quiz.py:438
+#: yt_whisper_subs/library_grammar.py:109 yt_whisper_subs/library_word_quiz.py:438
 #, python-brace-format
 msgid ""
 "{explanation}\n"
@@ -4398,17 +4396,17 @@ msgstr "{unseen} corrections à consulter"
 msgid "{value:.1%} correct ({correct}/{graded} graded)"
 msgstr "{value:.1%} correctes ({correct}/{graded} évaluées)"
 
-#: yt_whisper_subs/library_practice_activity.py:326
+#: yt_whisper_subs/library_practice_activity.py:332
 #, python-brace-format
 msgid "{value} not graded (pending or reported)"
 msgstr "{value} sans note (en attente ou signalés)"
 
-#: yt_whisper_subs/library_written.py:399
+#: yt_whisper_subs/library_written.py:402
 #, python-brace-format
 msgid "{value} round complete"
 msgstr "Série {value} terminée"
 
-#: yt_whisper_subs/library_written.py:402
+#: yt_whisper_subs/library_written.py:405
 #, python-brace-format
 msgid "{value} round saved"
 msgstr "Série {value} enregistrée"

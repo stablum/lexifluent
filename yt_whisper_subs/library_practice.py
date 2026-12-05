@@ -28,6 +28,7 @@ from yt_whisper_subs import library_verb_forms
 from yt_whisper_subs import library_verbs
 from yt_whisper_subs import library_word_quiz
 from yt_whisper_subs import library_word_order
+from yt_whisper_subs import library_grammar
 from yt_whisper_subs import library_order_progress
 from yt_whisper_subs import practice
 from yt_whisper_subs import practice_activity
@@ -65,11 +66,12 @@ class Page(enum.IntEnum):
     SENTENCE_EN_NL = 6
     WORD_ORDER = 7
     PHRASE_ORDER = 8
-    LISTENING = 9
-    READ_COMPREHENSION = 10
-    LISTEN_COMPREHENSION = 11
-    PROGRESS = 12
-    ACTIVITY = 13
+    GRAMMAR = 9
+    LISTENING = 10
+    READ_COMPREHENSION = 11
+    LISTEN_COMPREHENSION = 12
+    PROGRESS = 13
+    ACTIVITY = 14
 
     @classmethod
     def for_track(cls, track: practice_tracks.Track) -> Page:
@@ -107,6 +109,10 @@ class PracticeView(QtWidgets.QWidget):
                         Page.PHRASE_ORDER: self._orders[word_order.Variant.PHRASES],
                         Page.READ_COMPREHENSION: self._comprehension[read]}
         self._listeners = ()
+        if practice_tracks.Track.GRAMMAR in tracks:
+            self._grammar = library_grammar.GrammarPanel(self._db)
+            self._panels[Page.GRAMMAR] = self._grammar
+            self._sentences[practice.Direction.EN_NL].grammar_requested.connect(self._open_grammar)
         if self._speech_enabled:
             self._verbs = library_verbs.VerbPanel(self._db)
             self._listening = library_sentences.SentencePanel(self._db, direction=sentence_practice.Direction.LISTEN)
@@ -124,7 +130,7 @@ class PracticeView(QtWidgets.QWidget):
         self._voice_bar.changed.connect(self._change_voice)
         self._voice_bar.configuring.connect(self._stop_audio)
         self._spoken = {page: (0, '') for page in self._panels
-                        if self._speech_enabled and page not in {Page.LISTENING, Page.LISTEN_COMPREHENSION}}
+                        if self._speech_enabled and page not in {Page.GRAMMAR, Page.LISTENING, Page.LISTEN_COMPREHENSION}}
         if self._speech_enabled:
             self._comprehension[read].passage_requested.connect(self._pronunciation.read)
         self._voice_bar.setVisible(self._speech_enabled)
@@ -152,7 +158,7 @@ class PracticeView(QtWidgets.QWidget):
             (i18n.tr('Words'), (Page.WORD_NL_EN, Page.WORD_EN_NL, Page.SOUND)),
             (i18n.tr('Verbs'), (Page.VERBS, Page.VERB_FORMS)),
             (i18n.tr('Sentences'), (Page.SENTENCE_NL_EN, Page.SENTENCE_EN_NL,
-                                    Page.WORD_ORDER, Page.PHRASE_ORDER, Page.LISTENING)),
+                                    Page.WORD_ORDER, Page.PHRASE_ORDER, Page.GRAMMAR, Page.LISTENING)),
             (i18n.tr('Passages'), (Page.READ_COMPREHENSION, Page.LISTEN_COMPREHENSION)),
             (i18n.tr('Tracking'), (Page.PROGRESS, Page.ACTIVITY)),
         )
@@ -202,6 +208,9 @@ class PracticeView(QtWidgets.QWidget):
             self._listening_progress = library_sentence_progress.SentenceProgress(self._db, listening=True)
             panels.append((self._verb_progress, i18n.tr('Verbs')))
         panels.append((self._sentence_progress, i18n.tr('Sentences')))
+        if Page.GRAMMAR in self._panels:
+            self._grammar_progress = library_grammar.Progress(self._db)
+            panels.append((self._grammar_progress, practice_tracks.Track.GRAMMAR.label))
         if self._speech_enabled:
             panels.append((self._listening_progress, i18n.tr('Listening')))
         panels.extend((panel, direction.label) for direction, panel in self._comprehension_progress.items())
@@ -253,6 +262,8 @@ class PracticeView(QtWidgets.QWidget):
             target = self._order_progress[track.variant]
         elif track == practice_tracks.Track.LISTENING:
             target = self._listening_progress
+        elif track == practice_tracks.Track.GRAMMAR:
+            target = self._grammar_progress
         else:
             if track.kind == "verb":
                 target = self._verb_progress
@@ -262,6 +273,12 @@ class PracticeView(QtWidgets.QWidget):
             target.refresh()
         else:
             self._progress_tabs.setCurrentWidget(target)
+
+    def _open_grammar(self, target) -> None:
+        """Open a correction's topic without discarding the translation or mixed grammar round."""
+
+        self._grammar.focus(target)
+        self._tabs.setCurrentIndex(Page.GRAMMAR)
 
     def _offer_pronunciation(self, page: Page, ident: int, text: str) -> None:
         """Keep playback on the visible page, e.g. background grading cannot interrupt another exercise."""
