@@ -44,14 +44,15 @@ class VerbService:
         return True
 
     @practice_ready.serialized("verb", verb_generate.PROMPT_VERSION)
-    def start(self, opts: verbs.Options, report, *, cached_first: bool = True, background: bool = False) -> str:
+    def start(self, opts: verbs.Options, report, *, cached_first: bool = True, background: bool = False, fresh: bool = False) -> str:
         """Build the whole approved round before replacing another; e.g. failures preserve existing practice."""
 
         policy = practice.ReviewPolicy()
         if opts.source != "starter":
             self._vocabulary.link_known()
         generation = practice_ready.question_policy(self)
-        reserved = self._db.practice_reserved("verb", opts) if background else set()
+        spare = background and not fresh
+        reserved = self._db.practice_reserved("verb", opts) if spare else set()
         unused = self._db.practice_unused("verb", generation, reserved=reserved)
         selector = verb_syllabus.Selector(policy)
         metrics = [] if opts.variant else verb_stats.metrics(self._db)
@@ -62,7 +63,7 @@ class VerbService:
             resized = opts.model_copy(update={"count": count})
             return selector.select(rows, metrics, resized, time.time(), cached_first=True)
 
-        candidates = self._candidates(opts, unused, background=background)
+        candidates = self._candidates(opts, unused, background=spare)
         selected = select(candidates, opts.count)
         while not background and opts.source != "starter" and len(selected) < opts.count:
             if not self._vocabulary.sync(report, batches=1):

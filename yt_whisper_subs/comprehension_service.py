@@ -38,14 +38,21 @@ class ComprehensionService:
 
         return dict(model=self._provider.model, reasoning=self._provider.reasoning, version=comprehension_generate.VERSION)
 
-    def needs(self, opts: comp.Options) -> bool:
+    def needs(self, opts: comp.Options, *, fresh: bool = False) -> bool:
         """Maintain one unopened spare after practice begins; e.g. unused paid passages are consumed before new ones are generated."""
 
-        if self._missing_resume_audio(opts):
+        if not fresh and self._missing_resume_audio(opts):
             return True
         if ready := self._db.comprehension_ready(opts, self.policy):
             return opts.direction == comp.Direction.LISTEN and not self.audio.ready(ready['passage_id'])
-        return not self._untouched_match(self._db.comprehension_active(opts.direction.value), opts)
+        active = self._db.comprehension_active(opts.direction.value)
+        if not fresh:
+            return not self._untouched_match(active, opts)
+        if active:
+            session = self._db.comprehension_session(active)
+            if self._unopened_match(session, opts):
+                return opts.direction == comp.Direction.LISTEN and not self.audio.ready(session['passage_id'])
+        return True
 
     def _untouched_match(self, session_id: str | None, opts: comp.Options) -> bool:
         """A fresh round covers matching settings only, e.g. eight old questions cannot fill a new four-question request."""
@@ -71,11 +78,11 @@ class ComprehensionService:
 
         track = 'comprehension:' + opts.direction.value
         with practice_ready.preparing(self._db, track, report) as progress:
-            if background and (session := self._missing_resume_audio(opts)):
+            if background and not fresh and (session := self._missing_resume_audio(opts)):
                 self.prepare_media(session['passage_id'], opts, progress)
                 return session['id']
             active = self._db.comprehension_active(opts.direction.value)
-            if active and not background and (cached_first or fresh):
+            if active and (fresh or (cached_first and not background)):
                 session = self._db.comprehension_session(active)
                 if not fresh or self._unopened_match(session, opts):
                     self.prepare_media(session['passage_id'], opts, progress)
@@ -83,7 +90,7 @@ class ComprehensionService:
             if ready := self._db.comprehension_ready(opts, self.policy):
                 self.prepare_media(ready['passage_id'], opts, progress)
                 return ready['id'] if background else self._db.comprehension_use_ready(ready['id'], opts)
-            if background and self._untouched_match(active, opts):
+            if background and not fresh and self._untouched_match(active, opts):
                 return active
             session = self._reserve(opts, progress)
             passage_id = self._db.comprehension_session(session)['passage_id']

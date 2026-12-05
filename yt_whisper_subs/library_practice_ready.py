@@ -15,6 +15,7 @@ from PySide6 import QtCore
 from yt_whisper_subs import language_pairs
 from yt_whisper_subs import library_workers
 from yt_whisper_subs import practice_ready
+from yt_whisper_subs import practice_sequence
 from yt_whisper_subs import practice_tracks
 from yt_whisper_subs import pronunciation_stock
 from yt_whisper_subs import task_cancel
@@ -97,15 +98,17 @@ class PracticeReady(QtCore.QObject):
         preferred = self._db.setting("practice_last_track", "")
         return sorted(requests, key=lambda request: request[0].value != preferred)
 
-    def _needed(self, track, opts, engine) -> bool:
+    def _needed(self, track, opts, engine, *, fresh: bool = False) -> bool:
         """Keep one spare once practice is underway; e.g. unopened paid rounds are consumed before another is prepared."""
 
         status = self._db.practice_prepare_status(track.value)
         if max(status["next_at"], status["lease_until"]) > time.time():
             return False
         if track.kind == 'comprehension':
-            return engine.needs(opts)
-        if track == practice_tracks.Track.LISTENING and engine.pending_dictation_audio():
+            return engine.needs(opts, fresh=fresh)
+        if fresh and track.kind == "practice" and (refill := engine.refill_needed(track, opts)) is not None:
+            return refill
+        if not fresh and track == practice_tracks.Track.LISTENING and engine.pending_dictation_audio():
             return True
         policy = practice_ready.question_policy(engine)
         stock = self._db.practice_stock(track, opts, policy)
@@ -117,6 +120,8 @@ class PracticeReady(QtCore.QObject):
             if track == practice_tracks.Track.LISTENING:
                 return not engine.audio.ready(self._db.listening_questions(session))
             return False
+        if fresh:
+            return True
         active = getattr(self._db, track.kind + "_active")
         scope = track.session_filter
         session = active(scope[1]) if scope else active()
@@ -127,11 +132,20 @@ class PracticeReady(QtCore.QObject):
                 return False
         return True
 
-    def _prepare_track(self, track, opts, engine, report) -> None:
-        """Generate only a missing bounded spare; e.g. failures retain approved question stock and their per-direction cooldown."""
+    def _prepare_track(self, track, opts, engine, fresh: bool, report) -> None:
+        """Fill the run's pending round or a regular spare, keeping each track's preparation lease."""
 
         report("Preparing " + track.label.replace("\n", " · "))
         try:
+            if fresh:
+                cursor = practice_sequence.Cursor.read(self._db)
+                if cursor is None or track not in cursor.remaining or cursor.round_for(self._db, track):
+                    return
+                if track.kind == "practice":
+                    engine.refill(opts, report, background=True)
+                else:
+                    engine.start(opts, report, cached_first=True, background=True, fresh=True)
+                return
             if track == practice_tracks.Track.LISTENING and engine.prepare_resumed_dictation(report):
                 return
             engine.start(opts, report, cached_first=True, background=True)
@@ -142,19 +156,24 @@ class PracticeReady(QtCore.QObject):
     def _pending(self, busy: frozenset = frozenset()):
         """Yield eligible requests in preferred order; e.g. an active listening check can inspect and hash cached recordings here."""
 
-        if not self._db.practice_has_candidates() and not self._db.verb_has_history():
+        cursor = practice_sequence.Cursor.read(self._db)
+        waiting = (track for track in cursor.remaining if not cursor.round_for(self._db, track)) if cursor else ()
+        pending = {track: idx for idx, track in enumerate(waiting)}
+        if not (pending or self._db.practice_has_candidates() or self._db.verb_has_history()):
             return
-        for track, opts, engine in self._requests():
+        requests = sorted(self._requests(), key=lambda request: pending.get(request[0], len(practice_tracks.Track)))
+        for track, opts, engine in requests:
             if control := task_cancel.current():
                 control.checkpoint()
-            if track not in busy and self._needed(track, opts, engine):
-                yield track, opts, engine
+            fresh = track in pending
+            if track not in busy and self._needed(track, opts, engine, fresh=fresh):
+                yield track, opts, engine, fresh
 
     def prepare(self, report) -> None:
         """Fill eligible destinations synchronously for deterministic checks; e.g. fake providers still exercise real leases and persistence."""
 
-        for track, opts, engine in self._pending():
-            self._prepare_track(track, opts, engine, report)
+        for request in self._pending():
+            self._prepare_track(*request, report)
 
     def check(self) -> None:
         """Queue readiness without touching the catalog on the UI thread; e.g. answering a quiz can repaint while WAVs are checked."""
@@ -260,10 +279,10 @@ class PracticeReady(QtCore.QObject):
     def _schedule(self, request) -> None:
         """Dispatch only while capacity remains; e.g. a queued candidate cannot start after shutdown."""
 
-        track, opts, engine = request
+        track = request[0]
         if self._stopped or not self._active or track in self._tasks or len(self._tasks) >= self._pool.maxThreadCount():
             return
-        task = library_workers.BackgroundTask(functools.partial(self._prepare_track, track, opts, engine))
+        task = library_workers.BackgroundTask(functools.partial(self._prepare_track, *request))
         self._tasks[track] = task
         for signal in (task.signals.finished, task.signals.failed, task.signals.cancelled):
             signal.connect(functools.partial(self._finished, track), QtCore.Qt.ConnectionType.QueuedConnection)

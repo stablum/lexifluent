@@ -28,7 +28,7 @@ from tests import verb_fixtures
 from yt_whisper_subs import library_db
 from yt_whisper_subs import library_listening
 from yt_whisper_subs import library_practice
-from yt_whisper_subs import library_practice_sequence
+from yt_whisper_subs import practice_sequence
 from yt_whisper_subs import library_pronunciation
 from yt_whisper_subs import library_theme
 from yt_whisper_subs import listening_tts
@@ -255,7 +255,7 @@ class VerbFlowTests(unittest.TestCase):
         self.assertIn("…", rail.item(1).text())
 
         session = self.panel._run.session
-        cursor = library_practice_sequence.Cursor(completed=3, round_id=session)
+        cursor = practice_sequence.Cursor(completed=3, rounds={practice_tracks.Track.VERBS: session})
         reviewed = []
         self.panel.round_reviewed.connect(lambda: reviewed.append(True))
         release.set()
@@ -265,7 +265,7 @@ class VerbFlowTests(unittest.TestCase):
         self.assertNotIn("•", rail.item(0).text())
         self.assertIn("→", card._details.text())
         self.assertIn(self.db.verb_get(first)["grade"]["corrected"], card._correction.text())
-        self.assertFalse(cursor.round_reviewed(self.db))
+        self.assertFalse(cursor.round_reviewed(self.db, practice_tracks.Track.VERBS))
         self.assertFalse(reviewed)
 
         for expected in (second, None):
@@ -275,7 +275,7 @@ class VerbFlowTests(unittest.TestCase):
             self.assertEqual(current["id"] if current else None, expected)
         self.assertEqual(card._source.text(), "Round reviewed")
         self.assertNotIn("•", rail.item(1).text())
-        self.assertTrue(cursor.round_reviewed(self.db))
+        self.assertTrue(cursor.round_reviewed(self.db, practice_tracks.Track.VERBS))
         self.assertEqual(reviewed, [True])
         self.assertEqual(practice_activity.read(self.db).week[-1].verbs, 2)
 

@@ -3,63 +3,12 @@
 Example: the reminder can resume Dutch dictation after the earlier modes were completed.
 """
 
-import pydantic as pd
 from PySide6 import QtCore
 from PySide6 import QtWidgets
 
 from yt_whisper_subs import i18n
+from yt_whisper_subs import practice_sequence
 from yt_whisper_subs import practice_tracks
-
-
-_TRACKS = tuple(practice_tracks.Track)
-_KEY = 'practice_sequence'
-
-
-class Cursor(pd.BaseModel):
-    """Track position and the rounds opened since the start of this run."""
-
-    completed: int = pd.Field(default=0, ge=0)
-    skipped: int = pd.Field(default=0, ge=0)
-    rounds: dict[practice_tracks.Track, str] = pd.Field(default_factory=dict)
-    order: tuple[practice_tracks.Track, ...] = _TRACKS
-
-    @property
-    def track(self) -> practice_tracks.Track | None:
-        """Follow the same order as the practice buttons, from vocabulary to comprehension."""
-
-        return self.track_at_offset(0)
-
-    def track_at_offset(self, offset: int) -> practice_tracks.Track | None:
-        """Look ahead from the cursor, e.g. show where a recovered completion will resume."""
-
-        idx = self.completed + self.skipped + offset
-        return self.order[idx] if idx < len(self.order) else None
-
-    def pending(self, track: practice_tracks.Track) -> bool:
-        """Include modes reachable from here, e.g. the reverse quiz opened directly in the sidebar."""
-
-        return track in self.order[self.completed + self.skipped:]
-
-    def round_reviewed(self, db, track: practice_tracks.Track) -> bool:
-        """Recover a reviewed round, e.g. finish a later mode in the sidebar before reaching it in order."""
-
-        round_id = self.rounds.get(track)
-        if not round_id or db.practice_round_stopped(track, round_id):
-            return False
-        if track.kind == 'sentence' or track == practice_tracks.Track.VERBS:
-            rows = db.written_history(track.kind, round_id)
-            return bool(rows) and all(r['outcome'] == 'invalid' or (r['outcome'] and r['viewed_at'] is not None) for r in rows)
-        summary = getattr(db, f'{track.kind}_summary')(round_id)
-        return (summary['planned'] > 0 and summary['planned'] == summary['correct'] + summary['wrong'] + summary['invalid']
-                and not summary.get('unseen'))
-
-    def reviewed_offset(self, db) -> int:
-        """Count consecutive reviewed modes, e.g. recover a handoff after closing the window."""
-
-        offset = 0
-        while (track := self.track_at_offset(offset)) is not None and self.round_reviewed(db, track):
-            offset += 1
-        return offset
 
 
 class SequenceBar(QtWidgets.QWidget):
@@ -73,10 +22,7 @@ class SequenceBar(QtWidgets.QWidget):
 
         super().__init__()
         self._db = db
-        try:
-            self._cursor = Cursor.model_validate_json(db.setting(_KEY, 'null'))
-        except ValueError:
-            self._cursor = None
+        self._cursor = practice_sequence.Cursor.read(db)
         self._following = False
         self._status = QtWidgets.QLabel()
         self._status.setWordWrap(True)
@@ -112,15 +58,12 @@ class SequenceBar(QtWidgets.QWidget):
     def pending(self, track: practice_tracks.Track) -> bool:
         """Apply the reset to pending modes reached through the sidebar as well as guided navigation."""
 
-        return self._cursor is not None and self._cursor.pending(track)
+        return self._cursor is not None and track in self._cursor.remaining
 
     def round_for(self, track: practice_tracks.Track) -> str | None:
         """Resume a round opened in this run unless it was subsequently stopped."""
 
-        round_id = self._cursor.rounds.get(track) if self._cursor else None
-        if round_id and not self._db.practice_round_stopped(track, round_id):
-            return round_id
-        return None
+        return self._cursor.round_for(self._db, track) if self._cursor else None
 
     def start(self) -> None:
         """Resume a saved mode, including a round completed immediately before closing."""
@@ -133,7 +76,7 @@ class SequenceBar(QtWidgets.QWidget):
     def restart(self) -> None:
         """Start at the first mode with no round attached, e.g. replace a half-finished run."""
 
-        self._cursor = Cursor(order=practice_tracks.for_pair(self._db.pair))
+        self._cursor = practice_sequence.Cursor(order=practice_tracks.for_pair(self._db.pair))
         self._publish()
 
     def pause(self) -> None:
@@ -149,7 +92,7 @@ class SequenceBar(QtWidgets.QWidget):
 
         if self.pending(track) and self._cursor.rounds.get(track) != round_id:
             self._cursor.rounds[track] = round_id
-            self._save()
+            self._cursor.save(self._db)
 
     def reviewed(self, track) -> None:
         """Advance only when feedback for the active mode has been reviewed."""
@@ -166,16 +109,11 @@ class SequenceBar(QtWidgets.QWidget):
         self._cursor.completed += int(not skipped)
         self._publish()
 
-    def _save(self) -> None:
-        """Keep the sequence cursor durable in the same catalog as its rounds."""
-
-        self._db.set_setting(_KEY, self._cursor.model_dump_json())
-
     def _publish(self) -> None:
         """Save a transition before requesting the next page, including when the final mode ends."""
 
         self._cursor.completed += self._cursor.reviewed_offset(self._db)
-        self._save()
+        self._cursor.save(self._db)
         self._following = self._cursor.track is not None
         self.refresh_position()
         self.position_changed.emit()

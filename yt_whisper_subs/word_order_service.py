@@ -25,7 +25,7 @@ class Service:
         self._provider = provider or word_order_generate.Generator(pair=db.pair)
 
     @practice_ready.serialized("word_order", word_order_generate.VERSION)
-    def start(self, opts: word_order.Options, report, *, cached_first=True, background=False) -> str:
+    def start(self, opts: word_order.Options, report, *, cached_first=True, background=False, fresh=False) -> str:
         """Use checked stock first, then generate only the missing distinct exercises."""
 
         review = practice.ReviewPolicy()
@@ -33,10 +33,11 @@ class Service:
         rows = self._db.word_candidates(practice.Direction.EN_NL.value)
         if not rows:
             raise practice_round.NothingToPractice("no_words", i18n.tr('Save some words with translations first.'))
-        if background:
+        spare = background and not fresh
+        if spare:
             rows = self._db.practice_spare_candidates("word_order", opts, rows)
         policy = practice_ready.question_policy(self)
-        reserved = self._db.practice_reserved("word_order", opts) if background else set()
+        reserved = self._db.practice_reserved("word_order", opts) if spare else set()
         stock = defaultdict(list)
         for q in self._db.word_order_stock(opts, policy):
             if q["id"] not in reserved:

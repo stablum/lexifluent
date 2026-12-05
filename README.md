@@ -2467,6 +2467,9 @@ can proceed while the quiz shows its result. Saved preferences apply per destina
 previous preferences supply first-use defaults. Default word rounds explicitly
 include their required ten-term length, so startup cannot fail before beginning
 preparation. Preparation uses the configured practice model and API credentials.
+Starting or restarting Full practice wakes these workers immediately and gives
+unopened modes of that run priority in sequence order. Grammar assembles its
+rounds locally when opened.
 
 An untouched ready round is consumed before anything else is prepared for that
 destination. Once you submit the first answer, background preparation can build
@@ -2476,13 +2479,14 @@ separate from active sessions and answer history: preparing one cannot stop your
 current round, expose questions, or count as practice. There is no growing queue
 of unused rounds. Restarting preserves checked stock and saved word-choice order.
 Starting the next round consumes its standby plan atomically with session creation.
-For both listening modes, missing recordings for the round you will resume are
-prepared before standby work, even if the standby already has its audio.
+For both listening modes, ordinary prefetch checks the recordings for the
+round you can resume first. A fresh Full practice round gives its own
+recordings priority.
 
 Question-based standby selection uses the same adaptive probabilities, due/new balance and
-filters as ordinary preparation. When enough other eligible targets exist,
-the current round's targets are excluded from the next plan, and questions already
-assigned to the active round cannot also be taken from cache into its spare.
+filters as ordinary preparation. A standalone spare prefers other eligible targets
+and excludes questions assigned to the active round. Full practice can reuse
+questions from the round it is preparing to replace.
 Shared word and grammar statistics continue to update as corrections arrive;
 the one-spare limit avoids a stale backlog of future rounds. Future-due skills
 wait unless early practice was explicitly enabled.
@@ -2694,13 +2698,17 @@ the order shown in Practice:
 12. Reading comprehension
 13. Listening comprehension
 
-**Restart full practice** returns to the first mode and schedules fresh rounds
-for every mode you open in the new run, including modes you open directly from
-the sidebar. Each round starts at question one with its configured length. For
+**Restart full practice** returns to the first mode and queues preparation for
+the rest of the run right away. You can practise the first round while the
+library prepares and caches later rounds and their listening audio in the
+background. Opening a mode directly from the sidebar uses the same prepared
+round. If preparation is still underway, that mode joins the existing work.
+Each round starts at question one with its configured length. For
 example, if you submitted five answers in a 15-question English → Dutch Word
-quiz, the restarted quiz carries over its ten eligible unanswered prompts and
+quiz, the background refill carries over its ten eligible unanswered prompts and
 fills five slots with fresh prompts for other words. It uses unseen, checked
-prompts when available and generates any still missing. Earlier submissions
+prompts when available and generates any still missing. The completed plan is
+cached with the source round's progress and the selected options. Earlier submissions
 still count toward activity, statistics and review, and pending corrections
 can finish. Reading and listening comprehension use a complete passage with the
 configured mix of questions. If there are too few eligible questions, adjust
@@ -4249,6 +4257,7 @@ High-level groups:
 | `yt_whisper_subs.library_practice`, `library_word_quiz` | Top-level direction pages and independent, resumable word-quiz controllers. |
 | `yt_whisper_subs.grammar_practice`, `grammar_db`, `library_grammar` | Dutch gap selection, independent review cards, and native rounds and topic progress. |
 | `yt_whisper_subs.practice_tracks`, `practice_stock` | Shared destination identity and ordered relational standby plans without exposure or answer-history side effects. |
+| `yt_whisper_subs.practice_sequence`, `library_practice_sequence` | Shared Full practice position, pending modes and guided navigation. |
 | `yt_whisper_subs.library_practice_ready`, `practice_ready` | Two-slot background scheduler, per-direction leases, atomic standby consumption and bounded failure backoff. |
 | `yt_whisper_subs.practice_ai` | Shared strict Responses transport and dedicated practice model policy. |
 | `yt_whisper_subs.verb_practice`, `verb_syllabus` | Typed transformation contracts, constrained Dutch syllabus and error-aware NumPy selection. |

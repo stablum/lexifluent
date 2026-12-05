@@ -59,23 +59,27 @@ class StockDbMixin:
         eligible = sum(not row["card_json"] or row["due_at"] <= now or opts.include_early for row in fresh)
         return fresh if eligible >= opts.count else rows
 
-    def practice_stage(self, kind: str, opts, questions: list[dict]) -> str:
+    def practice_stage(self, kind: str, opts, questions: list[dict], *, refill_key: str | None = None) -> str:
         """Stage complete checked content without sessions or exposures; e.g. pending sentence corrections can finish while the next round is ready."""
 
         track = practice_tracks.Track.for_options(kind, opts)
         direction = track.stock_key
         if len(questions) != opts.count or len({row["id"] for row in questions}) != opts.count:
             raise ValueError("A standby round needs its full requested number of distinct questions")
+        options = opts.model_dump(mode="json")
+        if refill_key is not None:
+            options["_refill"] = refill_key
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             conn.execute(f"DELETE FROM {kind}_stock WHERE direction=?", (direction,))
-            conn.execute(f"INSERT INTO {kind}_stock VALUES(?,?,?)", (direction, opts.model_dump_json(), time.time()))
+            conn.execute(f"INSERT INTO {kind}_stock VALUES(?,?,?)", (direction, json.dumps(options), time.time()))
             displays = [json.dumps({key: row[key] for key in ("choices", "correct_idx")} if kind == "practice" else {}) for row in questions]
             conn.executemany(f"INSERT INTO {kind}_stock_questions VALUES(?,?,?,?)",
                              [(direction, idx, row["id"], display) for idx, (row, display) in enumerate(zip(questions, displays), 1)])
         return track.value
 
-    def practice_stock(self, track: practice_tracks.Track, opts, policy: dict) -> list[dict]:
+    def practice_stock(self, track: practice_tracks.Track, opts, policy: dict, *,
+                       refill_key: str | None = None, allow_refills: bool = False) -> list[dict]:
         """Read matching, still-approved questions in stored order; e.g. a disputed question cannot remain playable in a ready round."""
 
         kind = track.kind
@@ -83,7 +87,11 @@ class StockDbMixin:
         scope = track.session_filter
         with self._connect() as conn:
             row = conn.execute(f"SELECT options_json FROM {kind}_stock WHERE direction=?", (direction,)).fetchone()
-            if row is None or json.loads(row[0]) != opts.model_dump(mode="json"):
+            if row is None:
+                return []
+            options = json.loads(row[0])
+            saved_refill = options.pop("_refill", None)
+            if options != opts.model_dump(mode="json") or (not allow_refills and saved_refill != refill_key):
                 return []
             # Verb mode is part of the grammar target key, while session and stock lookups are scoped by variant.
             fields = ",CASE t.structure WHEN 'forms' THEN 'forms' ELSE '' END AS variant" if kind == "verb" else ""

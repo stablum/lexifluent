@@ -26,6 +26,7 @@ from tests import verb_fixtures
 from yt_whisper_subs import practice_round
 from yt_whisper_subs import library_db
 from yt_whisper_subs import library_practice_ready
+from yt_whisper_subs import library_practice_sequence
 from yt_whisper_subs import listening_tts
 from yt_whisper_subs import practice
 from yt_whisper_subs import practice_tracks
@@ -125,6 +126,50 @@ class ReadyTests(unittest.TestCase):
                     self.assertEqual(shown["correct_idx"], before_correct)
                 with db._connect() as conn:
                     self.assertEqual(conn.execute(f"SELECT COUNT(*) FROM {kind}_questions").fetchone()[0], before)
+
+    def test_restart_prefetches_later_quiz_refill_before_opening_it(self) -> None:
+        """Use the restart wake to stage the exact reverse quiz while its old attempt stays active."""
+
+        db, provider, engine, opts, default_worker = self._case("practice")
+        default_worker.stop()
+        reverse = practice_tracks.Track.WORD_EN_NL
+        opts = opts.model_copy(update={"direction": reverse.direction, "count": 3})
+        db.set_setting(reverse.settings_key, opts.model_dump_json())
+        previous = engine.start(opts, lambda _: None)
+        first = db.practice_current(previous)
+        db.practice_answer(first["id"], first["correct_idx"], False, 120)
+        db.practice_current(previous)
+        old_rows = db.practice_refill_rows(reverse.direction.value)
+        unanswered = {row["id"] for row in old_rows if not row["submitted"]}
+        prior_calls = len(provider.calls)
+        worker = library_practice_ready.PracticeReady(db, modes={"practice": (opts, engine)})
+        self.addCleanup(self._stop, worker)
+        bar = library_practice_sequence.SequenceBar(db)
+        self.addCleanup(bar.close)
+        bar.position_changed.connect(worker.check)
+
+        bar.restart()
+        self.assertIsNotNone(worker._scan)
+        deadline = time.monotonic() + 10
+        while engine.refill_needed(reverse, opts):
+            QtTest.QTest.qWait(15)
+            self.assertLess(time.monotonic(), deadline, "The later mode never staged its refill")
+        worker.stop()
+        self.assertEqual(bar.current, practice_tracks.Track.WORD_NL_EN)
+        self.assertEqual(db.practice_active(reverse.direction.value), previous)
+        self.assertEqual(db.practice_summary(previous)["shown"], 2)
+        self.assertEqual([len(rows) for rows, _ in provider.calls[prior_calls:]], [1])
+
+        provider.available = False
+        replacement = engine.refill(opts, lambda _: None)
+        self.assertNotEqual(replacement, previous)
+        row = db.practice_current(replacement)
+        self.assertEqual(row["ordinal"], 1)
+        replacement_ids = {row["id"] for row in db.practice_refill_rows(reverse.direction.value)}
+        self.assertLessEqual(unanswered, replacement_ids)
+        self.assertNotIn(first["question_id"], replacement_ids)
+        self.assertEqual(practice_activity.read(db).answers, 1)
+        self.assertEqual(len(provider.calls), prior_calls + 1)
 
     def test_resize_consumes_checked_stock_despite_uncached_due_targets(self) -> None:
         """Exercise explicit resize for all quiz and writing directions, with cached listening audio."""
@@ -412,7 +457,7 @@ class ReadyTests(unittest.TestCase):
         ui_thread = threading.get_ident()
         scans, events = [], []
 
-        def blocked(*_args):
+        def blocked(*_args, **_kwargs):
             """Simulate waiting on audio files without involving a provider or touching the test clock."""
 
             scans.append(threading.get_ident())

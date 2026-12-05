@@ -85,7 +85,7 @@ class PracticeView(QtWidgets.QWidget):
 
     activity_changed = QtCore.Signal()
     voice_changed = QtCore.Signal()
-    audio_preparation_requested = QtCore.Signal()
+    preparation_requested = QtCore.Signal()
 
     def __init__(self, service, parent=None, *, engine=None) -> None:
         """Construct direct practice destinations with one native page state; e.g. each direction keeps its draft when another is selected."""
@@ -125,7 +125,7 @@ class PracticeView(QtWidgets.QWidget):
         self._tabs = QtWidgets.QTabWidget()
         self._pronunciation = library_pronunciation.Controls(self._db)
         self._pronunciation.playback_started.connect(self._heard)
-        self._pronunciation.round_opened.connect(self.audio_preparation_requested)
+        self._pronunciation.round_opened.connect(self.preparation_requested)
         self._voice_bar = library_practice_voices.VoiceBar(self._db)
         self._voice_bar.changed.connect(self._change_voice)
         self._voice_bar.configuring.connect(self._stop_audio)
@@ -171,6 +171,7 @@ class PracticeView(QtWidgets.QWidget):
         self._nav_timer.setTimerType(QtCore.Qt.TimerType.PreciseTimer)
         self._nav_timer.timeout.connect(self._refresh_nav)
         self._sequence.position_changed.connect(self._schedule_nav_refresh)
+        self._sequence.position_changed.connect(self.preparation_requested)
         # Corrections can arrive while Progress is open and the exercise page is inactive.
         for checks in library_checks.Checks.for_catalog(self._db):
             checks.changed.connect(self._schedule_nav_refresh)

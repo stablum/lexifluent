@@ -126,6 +126,24 @@ class ComprehensionTests(unittest.TestCase):
         self.assertEqual(self.db.comprehension_session(previous)['status'], 'stopped')
         self.assertEqual(practice_activity.read(self.db).answers, 1)
 
+    def test_fresh_preparation_stages_a_passage_while_an_old_draft_is_open(self):
+        """Make a later passage ready even when the previous round contains only an unsubmitted draft."""
+
+        previous = self._start()
+        row = self._open(previous, kind='open')
+        self.db.comprehension_save_draft(row['id'], 'Eerste concept', 100)
+        self.assertFalse(self.engine.needs(self.opts))
+        self.assertTrue(self.engine.needs(self.opts, fresh=True))
+        ready = self.engine.start(self.opts, lambda _: None, background=True, fresh=True)
+        self.assertNotEqual(ready, previous)
+        self.assertEqual(self.db.comprehension_session(ready)['status'], 'ready')
+        self.assertEqual(self.db.comprehension_active(self.opts.direction.value), previous)
+        self.assertFalse(self.engine.needs(self.opts, fresh=True))
+        with mock.patch.object(self.provider, 'generate', side_effect=AssertionError('Unexpected regeneration')):
+            self.assertEqual(self.engine.start(self.opts, lambda _: None, fresh=True), ready)
+        self.assertEqual(self.db.comprehension_draft(row['id'])['text'], 'Eerste concept')
+        self.assertEqual(practice_activity.read(self.db).answers, 0)
+
     def test_incomplete_audit_retains_generated_text_for_retry(self):
         """A missing reviewer result cannot trigger a paid rewrite or silently approve a question."""
 

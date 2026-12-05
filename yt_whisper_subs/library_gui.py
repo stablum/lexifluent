@@ -492,7 +492,7 @@ class LibraryWindow(
             self._workspaces.addWidget(self._practice)
             self._practice.activity_changed.connect(self._notifications.check_practice)
             self._practice.activity_changed.connect(self.practice_changed)
-            self._practice.audio_preparation_requested.connect(self.practice_changed)
+            self._practice.preparation_requested.connect(self.practice_changed)
             self._practice.voice_changed.connect(self.voice_changed)
             self._practice.show_page(activity, sequence=sequence)
         elif activity or sequence:

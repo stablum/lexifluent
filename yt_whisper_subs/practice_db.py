@@ -237,7 +237,8 @@ class PracticeDbMixin:
 
         with self._connect() as conn:
             rows = conn.execute("""
-                SELECT q.*, l.word_id, p.outcome, COALESCE(p.answer_text,p.selected_idx) IS NOT NULL AS submitted
+                SELECT q.*, s.id AS round_id, l.word_id, p.outcome,
+                       COALESCE(p.answer_text,p.selected_idx) IS NOT NULL AS submitted
                 FROM practice_presentations p JOIN practice_sessions s ON s.id=p.session_id
                 JOIN practice_questions q ON q.id=p.question_id JOIN vocab_lookups l ON l.id=q.lookup_id
                 WHERE s.direction=? AND s.status='active'

@@ -76,7 +76,7 @@ class Stock:
             review_id = self._db.word_order_resume(track.variant)
         texts = self._session_texts(track, (active_id, review_id))
         policy = practice_ready.question_policy(engine)
-        for row in self._db.practice_stock(track, opts, policy):
+        for row in self._db.practice_stock(track, opts, policy, allow_refills=True):
             texts.extend(_speech_texts(track, row['body_json']))
         return texts
 

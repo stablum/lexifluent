@@ -34,19 +34,20 @@ class SentenceService:
         self.audio = listening_tts.AudioCache(db, speech)
 
     @practice_ready.serialized("sentence", sentence_generate.PROMPT_VERSION, materialize="prepare_media")
-    def start(self, opts: sentences.Options, report, *, cached_first: bool = True, background: bool = False) -> str:
+    def start(self, opts: sentences.Options, report, *, cached_first: bool = True, background: bool = False, fresh: bool = False) -> str:
         """Prepare approved new sentences and due writing reviews before replacing a round; e.g. a provider outage preserves old progress."""
 
         policy, now = practice.ReviewPolicy(), time.time()
         vocab = self._db.word_candidates(opts.direction.value)
-        rows = self._db.practice_spare_candidates("sentence", opts, vocab) if background else vocab
+        spare = background and not fresh
+        rows = self._db.practice_spare_candidates("sentence", opts, vocab) if spare else vocab
         if not rows:
             raise practice_round.NothingToPractice("no_words", i18n.tr('Save and translate some vocabulary words before sentence practice.'))
         generation = {"direction": opts.direction.value, "model": self._provider.model,
                       "reasoning": self._provider.reasoning, "prompt_version": sentence_generate.PROMPT_VERSION}
         selector = sentence_select.Selector(policy)
         metrics = sentence_stats.metrics(self._db, opts.direction.value)
-        reserved = self._db.practice_reserved("sentence", opts) if background else set()
+        reserved = self._db.practice_reserved("sentence", opts) if spare else set()
         stock = {}
         for question in self._db.sentence_pool(opts, generation):
             if question["id"] not in reserved:
@@ -54,7 +55,7 @@ class SentenceService:
         for row in rows:
             row["unused"] = row["word_id"] in stock
         reviews = self._db.sentence_due(generation, now)
-        if background:
+        if spare:
             targets = {row["word_id"] for row in rows}
             reviews = [row for row in reviews if row["anchor_word_id"] in targets and row["id"] not in reserved]
         chosen, selected = selector.targets(rows, reviews, opts, now, cached_first=True)
