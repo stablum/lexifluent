@@ -6,6 +6,7 @@ import shutil
 import subprocess
 from typing import NamedTuple
 
+from tools import desktop
 from yt_whisper_subs import cfg
 from yt_whisper_subs import proc
 from yt_whisper_subs import yield_files
@@ -32,8 +33,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--piper", action=argparse.BooleanOptionalAction, help="Install or remove local Piper.")
     parser.add_argument("--whisper", choices=("none", "cpu", "cuda"), help="Choose the local Whisper runtime.")
+    parser.add_argument("--desktop", action=argparse.BooleanOptionalAction, default=False,
+                        help="Register the desktop app in the current user's application menu.")
     args = parser.parse_args(argv)
-    env = proc.venv_paths()["venv_dir"]
+    paths = proc.venv_paths()
+    env = paths["venv_dir"]
     path = env.with_name(f"{env.name.removeprefix('.')}.install-options.json")
     saved = Options(**json.loads(path.read_text(encoding="utf-8"))) if path.exists() else Options()
     options = Options(saved.piper if args.piper is None else args.piper, args.whisper or saved.whisper)
@@ -45,6 +49,9 @@ def main(argv: list[str] | None = None) -> int:
         return result.returncode
     yield_files.atomic_write(path, json.dumps(options._asdict(), indent=2) + "\n")
     print("Installed " + (", ".join(options.extras()) if options.extras() else "the base app for hosted inference") + ".")
+    if args.desktop:
+        desktop.register(paths)
+        print("Open yt-whisper-subs from your application menu.")
     missing = [exe for exe in ("ffmpeg", "ffprobe", "mpv") if not shutil.which(exe)]
     if not any(map(shutil.which, cfg.YT_DLP_JS_RUNTIMES)):
         missing.append("Deno or Node")

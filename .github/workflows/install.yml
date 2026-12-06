@@ -28,8 +28,18 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 libpulse0 libfontconfig1 libva-drm2 libva-x11-2
-      - name: Install the base app
-        run: uv sync --locked
+      - name: Run the Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./install.ps1
+          $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'yt-whisper-subs.lnk'
+          if (-not (Test-Path -LiteralPath $shortcut)) { throw "Shortcut missing: $shortcut" }
+      - name: Run the Linux installer
+        if: runner.os == 'Linux'
+        run: |
+          sh ./install.sh
+          test -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/yt-whisper-subs.desktop"
       - name: Check that local runtimes are absent
         run: uv run --no-sync python -c "from importlib.util import find_spec; assert not any(map(find_spec, ('piper', 'torch', 'whisper', 'huggingface_hub')))"
       - name: Check the CLI and desktop practice

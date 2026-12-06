@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from tools import desktop
 from tools import install
 from yt_whisper_subs import listening_tts
 from yt_whisper_subs import practice
@@ -33,6 +34,21 @@ class InstallationTests(unittest.TestCase):
             self.assertEqual(install.main(["--no-piper", "--whisper", "cuda"]), 1)
             self.assertEqual(run.call_args.args[0][-2:], ["--extra", "whisper-cuda"])
             self.assertEqual(json.loads(path.read_text(encoding="utf-8")), {"piper": True, "whisper": "cpu"})
+
+    def test_installer_registers_desktop_only_after_sync(self) -> None:
+        """Publish a shortcut after the interpreter exists, e.g. a failed sync leaves the menu alone."""
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(install.proc.os.environ, {
+            "UV_PROJECT_ENVIRONMENT": str(Path(tmp) / "venv"),
+        }), mock.patch.object(install.subprocess, "run") as run, mock.patch.object(desktop, "register") as register:
+            run.return_value = subprocess.CompletedProcess([], 1)
+            self.assertEqual(install.main(["--desktop"]), 1)
+            register.assert_not_called()
+            run.return_value = subprocess.CompletedProcess([], 0)
+            self.assertEqual(install.main(["--desktop", "--no-desktop"]), 0)
+            register.assert_not_called()
+            self.assertEqual(install.main(["--desktop"]), 0)
+            self.assertEqual(register.call_args.args[0]["venv_dir"], Path(tmp) / "venv")
 
     def test_missing_piper_runtime_does_not_download_voice_weights(self) -> None:
         """Show the install hint before network use, e.g. a default Piper preset in a hosted-only install."""

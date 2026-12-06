@@ -333,32 +333,58 @@ gap-extended unless `--subtitle-gap-extension 0` is used.
 
 ## Quick Start
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run
-these commands from a checkout or extracted source archive on Windows or Linux.
-uv installs the declared Python version and creates the project environment.
+Keep a checkout or extracted release archive in a permanent location and run
+the installer from that directory. Both installers use [uv](https://docs.astral.sh/uv/getting-started/installation/)
+to install Python and the locked base app. They can install uv into your
+user directory when it is missing.
 
-```sh
-uv run --no-project --python 3.14 python -m tools.install
-uv run --no-sync python yt_whisper_library.pyw
+### Windows
+
+Run this in PowerShell, then open **yt-whisper-subs** from the Start menu.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-The first command installs the base app for hosted inference. In **Library →
-Settings → Configure AI providers**, choose a hosted transcription and text
-provider. A cloud voice is selected separately in **Practice → Configure voices**.
+For video, add FFmpeg (including `ffprobe`), mpv, and Deno. You can install
+them with WinGet or run `scoop install ffmpeg mpv deno` if you use Scoop.
+The app uses the tools it finds on `PATH`.
 
-Install FFmpeg (including `ffprobe`) for video and transcription work, mpv for
-playback, and Deno for YouTube extraction. The installer reports tools missing
-from `PATH`. Windows users with Scoop can run `scoop install ffmpeg mpv deno`.
-On Debian or Ubuntu, use the system packages for media and Qt:
+```powershell
+winget install --exact --id Gyan.FFmpeg
+winget install --exact --id shinchiro.mpv
+winget install --exact --id DenoLand.Deno
+```
+
+### Linux and Debian WSL
+
+On Debian or Ubuntu, install the system packages for video, Qt and the
+desktop keyring. Run these commands inside Debian when using WSL and
+keep the project checkout inside the Linux home directory.
 
 ```sh
-sudo apt install ffmpeg mpv libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 \
+sudo apt update
+sudo apt install curl ffmpeg mpv gnome-keyring dbus-user-session \
+  libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 \
   libxcb-cursor0 libpulse0 libfontconfig1 libva-drm2 libva-x11-2
+sh ./install.sh
 ```
 
-Install [Deno](https://docs.deno.com/runtime/getting_started/installation/) for
-YouTube. For saving provider keys on Linux, use an unlocked Secret Service
-keyring in the desktop session, such as GNOME Keyring.
+For other Linux distributions, install the equivalent system packages through
+your package manager before running the installer. Install [Deno](https://docs.deno.com/runtime/getting_started/installation/)
+for YouTube in `~/.local/bin` or another directory on your desktop session's
+`PATH`. Open **yt-whisper-subs** from the application menu. You can also use
+`uv run --no-sync python yt_whisper_library.pyw` from the checkout. WSL needs
+WSLg for the desktop window and audio. When saving provider keys, unlock
+your Linux Secret Service keyring if prompted.
+
+### First launch and updates
+
+In **Library → Settings → Configure AI providers**, choose a hosted
+transcription and text provider. Choose a cloud voice in **Practice →
+Configure voices**. Run the same installer again after updating the checkout
+or moving it. Add `--piper`, `--whisper cpu`, or `--whisper cuda` to install
+local engines. Add `--no-desktop` to skip registering a menu entry.
 
 The window first opens the saved catalog, then scans local downloads in the
 background and refreshes the results. An overdue channel check and the
