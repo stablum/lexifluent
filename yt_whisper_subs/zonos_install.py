@@ -9,9 +9,11 @@ import hashlib
 import json
 import os
 import shutil
+import sys
 import urllib.request
 from pathlib import Path
 
+from yt_whisper_subs import cfg
 from yt_whisper_subs import proc
 
 
@@ -48,17 +50,6 @@ def installation() -> dict:
     return data
 
 
-def _tools(report) -> Path:
-    """Prepare optional build/download tools only during installation; e.g. ordinary Piper playback needs no compiler or HF client."""
-
-    python = proc.venv_paths()["python"]
-    scripts = python.parent
-    report("Preparing Zonos installation tools…")
-    proc.run(["uv", "pip", "install", "--python", python, "huggingface-hub>=0.36,<2", "cmake>=3.31", "ninja"],
-             capture_stdout=True, stream_stdout=True)
-    return scripts / ("cmake.exe" if os.name == "nt" else "cmake")
-
-
 def _source(report) -> Path:
     """Check out the official pinned runtime and submodules; e.g. builds use source matching the shipped control catalogue."""
 
@@ -82,6 +73,8 @@ def _build(cmake: Path, source: Path, report) -> Path:
         if not where.is_file():
             raise RuntimeError("Building Zonos needs Visual Studio C++ Build Tools and Rust. Install these tools, then retry.")
         args.extend(["-G", "Visual Studio 17 2022", "-A", "x64"])
+    else:
+        args.append("-DCMAKE_BUILD_TYPE=Release")
     if not shutil.which("cargo"):
         raise RuntimeError("Building Zonos needs Rust (cargo). Install Rust, then retry.")
     proc.run(args)
@@ -121,10 +114,25 @@ def _models(report) -> dict:
 
 
 def install(report) -> dict:
+    """Run the pinned build tools in an isolated environment, e.g. installing from the voice dialog."""
+
+    proc.require_command("uv")
+    report("Preparing Zonos installation tools…")
+    script = "from yt_whisper_subs.zonos_install import _install; _install()"
+    cmd = ["uv", "--directory", cfg.PROJECT_DIR, "run", "--locked", "--isolated",
+           "--only-group", "zonos-build", "python", "-u", "-c", script]
+    result = proc.run(cmd, check=False, capture_stdout=True, stream_stdout=True, silence_seconds=None)
+    if result.returncode:
+        raise RuntimeError(f"Zonos installation failed.\n{(result.stdout or '')[-2000:]}")
+    return installation()
+
+
+def _install() -> None:
     """Publish an installation record only after build and verification succeed; e.g. interrupted setup never masquerades as a usable engine."""
 
     root().mkdir(parents=True, exist_ok=True)
-    cmake = _tools(report)
+    report = print
+    cmake = Path(sys.executable).parent / ("cmake.exe" if os.name == "nt" else "cmake")
     source = _source(report)
     binary = _build(cmake, source, report)
     files = _models(report)
@@ -133,7 +141,6 @@ def install(report) -> dict:
     temp.write_text(json.dumps(data, indent=2), encoding="utf-8")
     temp.replace(root() / "install.json")
     report("ZONOS3-Mini installed in your shared user cache.")
-    return data
 
 
 if __name__ == "__main__":

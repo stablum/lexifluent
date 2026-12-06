@@ -1,7 +1,7 @@
 #!/usr/bin/env pythonw
-r"""Windows-native launcher for the managed YouTube library application.
+r"""Launch the installed native YouTube library application.
 
-Example: `python .\yt_whisper_library.pyw`.
+Example: `uv run --no-sync python yt_whisper_library.pyw`.
 """
 
 from __future__ import annotations

@@ -26,12 +26,10 @@ class LibraryBootstrapTests(unittest.TestCase):
     """
 
     @mock.patch("yt_whisper_subs.library_bootstrap.proc.configure_stdio")
-    @mock.patch("yt_whisper_subs.library_bootstrap.proc.ensure_library_deps")
     @mock.patch("yt_whisper_subs.library_bootstrap.proc.run")
     def test_relaunch_uses_interruptible_process_runner(
         self,
         run: mock.Mock,
-        _ensure: mock.Mock,
         _stdio: mock.Mock,
     ) -> None:
         """Wait through the polling runner instead of Windows' blocking wait.
@@ -55,12 +53,10 @@ class LibraryBootstrapTests(unittest.TestCase):
         })
 
     @mock.patch("yt_whisper_subs.library_bootstrap.proc.configure_stdio")
-    @mock.patch("yt_whisper_subs.library_bootstrap.proc.ensure_library_deps")
     @mock.patch("yt_whisper_subs.library_bootstrap.proc.run", side_effect=KeyboardInterrupt)
     def test_ctrl_c_returns_standard_exit_code(
         self,
         _run: mock.Mock,
-        _ensure: mock.Mock,
         _stdio: mock.Mock,
     ) -> None:
         """Convert an already-cleaned interrupt into conventional exit code 130.
@@ -85,23 +81,20 @@ class LibraryBootstrapTests(unittest.TestCase):
         self.assertTrue(library_app.parse_args(["--start-hidden"]).start_hidden)
         self.assertFalse(library_app.parse_args([]).start_hidden)
 
-    def test_managed_launch_validates_pinned_deps_before_entering_the_gui(self) -> None:
-        """Use the same version checks for a direct pythonw launch; e.g. importable Piper cannot bypass dependency repair."""
+    def test_managed_launch_opens_the_gui_without_an_installer(self) -> None:
+        """Use the active venv, e.g. a direct pythonw launch runs without invoking uv."""
 
         with tempfile.TemporaryDirectory() as tmp:
             paths = self._paths(Path(tmp))
-            order = []
             with (
-                mock.patch.object(sys, "executable", str(paths["python_gui"])),
+                mock.patch.object(sys, "prefix", str(paths["venv_dir"])),
                 mock.patch.object(proc, "venv_paths", return_value=paths),
                 mock.patch.object(proc, "configure_stdio"),
-                mock.patch.object(proc, "ensure_library_deps", side_effect=lambda *_: order.append("validate")) as ensure,
-                mock.patch.object(library_app, "main", side_effect=lambda _: order.append("gui") or 0),
+                mock.patch.object(library_app, "main", return_value=0) as gui,
                 mock.patch.object(proc, "run", side_effect=AssertionError("unneeded relaunch")),
             ):
                 self.assertEqual(library_bootstrap.main(), 0)
-            self.assertEqual(order, ["validate", "gui"])
-            ensure.assert_called_once()
+            gui.assert_called_once()
 
     @staticmethod
     def _paths(root: Path) -> dict[str, Path]:
@@ -113,9 +106,11 @@ class LibraryBootstrapTests(unittest.TestCase):
         managed = root / "managed"
         managed.mkdir()
         paths = {
+            "venv_dir": managed,
             "python": managed / "python.exe",
             "python_gui": managed / "pythonw.exe",
         }
+        paths["python"].touch()
         paths["python_gui"].touch()
         return paths
 
@@ -130,5 +125,5 @@ class LibraryBootstrapTests(unittest.TestCase):
         with mock.patch(
             "yt_whisper_subs.library_bootstrap.proc.venv_paths",
             return_value=paths,
-        ), mock.patch.object(sys, "executable", str(root / "outside" / "python.exe")):
+        ), mock.patch.object(sys, "prefix", str(root / "outside")):
             yield

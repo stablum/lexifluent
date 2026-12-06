@@ -4,6 +4,7 @@ Example: the same question can be heard with Piper and two differently styled Zo
 """
 
 import hashlib
+import importlib.util
 import json
 import uuid
 import functools
@@ -186,7 +187,10 @@ def available(db) -> bool:
     """Check selected synthesis without loading a model or reading the keyring, e.g. before preparing audio."""
 
     try:
-        speech(db, read(db).selected.config)
+        config = read(db).selected.config
+        if config.engine == "piper" and importlib.util.find_spec("piper") is None:
+            return False
+        speech(db, config)
     except (ValueError, OSError):
         return False
     return True

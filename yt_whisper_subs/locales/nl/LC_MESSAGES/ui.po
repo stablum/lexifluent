@@ -1080,7 +1080,7 @@ msgstr "Gedownloade video's die klaar zijn om af te spelen"
 msgid "Downloading"
 msgstr "Downloaden"
 
-#: yt_whisper_subs/listening_tts.py:182
+#: yt_whisper_subs/listening_tts.py:186
 msgid "Downloading verified Piper voice (first use only)…"
 msgstr "Geverifieerde Piper-stem downloaden (alleen bij het eerste gebruik)…"
 
@@ -1978,7 +1978,7 @@ msgstr "Nee"
 msgid "No answers on this day."
 msgstr "Geen antwoorden op deze dag."
 
-#: yt_whisper_subs/listening_tts.py:161
+#: yt_whisper_subs/listening_tts.py:163
 #, python-brace-format
 msgid "No bundled Piper voice for {language}. Choose another engine in Configure voices."
 msgstr ""
@@ -2308,6 +2308,10 @@ msgstr "Geplande nieuwe pogingen: {count}"
 msgid "Pipeline: active"
 msgstr "Verwerking: actief"
 
+#: yt_whisper_subs/listening_tts.py:177
+msgid "Piper is an optional engine. Install the Piper extra or choose a cloud voice."
+msgstr "Piper is optioneel. Installeer de Piper-uitbreiding of kies een cloudstem."
+
 #: yt_whisper_subs/library_voice_controls.py:92
 msgid "Piper · Dutch Ronnie"
 msgstr "Piper · Nederlandse Ronnie"
@@ -2476,7 +2480,7 @@ msgid "Preparing correction…"
 msgstr "De beoordeling wordt voorbereid…"
 
 #: yt_whisper_subs/cloud_tts.py:65 yt_whisper_subs/library_pronunciation.py:74
-#: yt_whisper_subs/library_pronunciation.py:238 yt_whisper_subs/listening_tts.py:220
+#: yt_whisper_subs/library_pronunciation.py:238 yt_whisper_subs/listening_tts.py:224
 msgid "Preparing listening audio…"
 msgstr "Luisteraudio voorbereiden…"
 
@@ -2492,7 +2496,7 @@ msgstr "Tekst voorbereiden…"
 msgid "Preparing voice preview…"
 msgstr "Stemvoorbeeld voorbereiden…"
 
-#: yt_whisper_subs/listening_tts.py:249
+#: yt_whisper_subs/listening_tts.py:253
 msgid "Preparing voice: "
 msgstr "Stem voorbereiden: "
 

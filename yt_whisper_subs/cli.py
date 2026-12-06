@@ -213,27 +213,9 @@ def parse_args() -> argparse.Namespace:
         help=f"Minimum seconds between yt-dlp progress updates. Default: {cfg.DEFAULT_DOWNLOAD_PROGRESS_DELTA:g}.",
     )
     parser.add_argument(
-        "--torch-index-url",
-        default=cfg.DEFAULT_TORCH_INDEX_URL,
-        help="PyTorch package index URL used when installing CUDA wheels.",
-    )
-    parser.add_argument(
         "--install-tools",
         action="store_true",
         help="Install/update ffmpeg and mpv via scoop when available.",
-    )
-    parser.add_argument(
-        "--install-python-deps",
-        action="store_true",
-        help="Create/update .venv beside this script with uv and install torch, yt-dlp, and openai-whisper.",
-    )
-    parser.add_argument(
-        "--python-version",
-        default=cfg.DEFAULT_PYTHON_VERSION,
-        help=(
-            "Python version for uv-managed .venv creation. "
-            f"Default: {cfg.DEFAULT_PYTHON_VERSION}."
-        ),
     )
     parser.add_argument("--no-play", action="store_true", help="Only create subtitles; do not open mpv.")
     parser.add_argument(

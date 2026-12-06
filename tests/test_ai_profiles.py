@@ -122,7 +122,7 @@ class ProviderRequestTests(unittest.TestCase):
             with mock.patch.object(pipeline.media, "extract_audio", side_effect=extract), \
                     mock.patch.object(pipeline.media, "probe_duration_ms", return_value=300_000), \
                     mock.patch.object(pipeline.proc, "run", side_effect=clip), \
-                    mock.patch.object(pipeline.proc, "ensure_python_deps") as deps, \
+                    mock.patch.object(pipeline.PipelineRunner, "_ensure_whisper_ready") as local, \
                     mock.patch.object(pipeline.proc, "check_cuda") as cuda, \
                     mock.patch.object(profiles.provider_credentials, "get", return_value="fake-test-key"), \
                     mock.patch.object(ai_http.Request, "send", autospec=True,
@@ -131,7 +131,7 @@ class ProviderRequestTests(unittest.TestCase):
                     pipeline.run_pipeline(args, {}, root, root / "ignored.log")
                 self.assertEqual(len(list((root / "subtitles").glob("*.cloud-asr.json"))), 1)
                 self.assertEqual(pipeline.run_pipeline(args, {}, root, root / "ignored.log"), 0)
-                deps.assert_not_called()
+                local.assert_not_called()
                 cuda.assert_not_called()
             self.assertEqual(send.call_count, 3)
             self.assertIn(b"synthetic upload", send.call_args.args[0].body)

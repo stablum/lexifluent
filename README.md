@@ -1,16 +1,16 @@
 # yt-whisper-subs
 
-`yt_whisper_subs.py` is the launcher for a Windows-oriented subtitle pipeline
-for YouTube videos and local video files. The implementation lives in the
+`yt_whisper_subs.py` launches a Windows and Linux subtitle pipeline for
+YouTube videos and local video files. The implementation lives in the
 `yt_whisper_subs/` package. It downloads a lossy compressed video when given a
-URL, extracts a small lossy audio track, runs local OpenAI Whisper to create
-primary language subtitles, conservatively checks their words, punctuation and
+URL, extracts a small lossy audio track, creates primary language subtitles
+with local or hosted Whisper, conservatively checks their words, punctuation and
 capitalization with Luna, optionally translates subtitles into a reference language
 with the OpenAI Responses API, can create bilingual topic chapters from the
 finished timestamped transcript, and optionally launches `mpv` with dual
 subtitles and chapter navigation.
 
-`yt_whisper_library.pyw` is the native Windows desktop companion. It presents
+`yt_whisper_library.pyw` is the native desktop companion. It presents
 downloaded and remote channel videos in a searchable library, persists YouTube
 metadata, tracks channel uploads, optionally runs the existing subtitle
 pipeline for new videos, and opens downloaded entries through the same `mpv`
@@ -255,7 +255,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Run logs | timestamped under `~/Videos/yt-whisper-subs/logs` |
 | Device | `cuda` |
 | Python version for uv venv | `3.14` |
-| Torch CUDA wheel index | `https://download.pytorch.org/whl/cu128` |
+| Local Whisper CUDA extra | PyTorch CUDA 13.0 wheels |
 | Downloaded video container | `mkv` |
 | Preferred video resolution | `1080p`; configurable in Library Settings and the CLI |
 | Resolution preference order | `1080p` → `720p` → higher than `1080p` → remaining lower resolutions |
@@ -333,17 +333,33 @@ gap-extended unless `--subtitle-gap-extension 0` is used.
 
 ## Quick Start
 
-Open the native desktop library by double-clicking `yt_whisper_library.pyw`, or
-run it from PowerShell:
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run
+these commands from a checkout or extracted source archive on Windows or Linux.
+uv installs the declared Python version and creates the project environment.
 
-```powershell
-python .\yt_whisper_library.pyw
+```sh
+uv run --no-project --python 3.14 python -m tools.install
+uv run --no-sync python yt_whisper_library.pyw
 ```
 
-The launcher creates or reuses `.venv`, installs `yt-dlp[default]` and
-`PySide6-Essentials`, `psutil`, and the practice dependencies (Pydantic, FSRS, NumPy,
-Polars, RapidFuzz, and Babel), plus the pinned Piper speech runtime when needed,
-and relaunches with `pythonw.exe`.
+The first command installs the base app for hosted inference. In **Library →
+Settings → Configure AI providers**, choose a hosted transcription and text
+provider. A cloud voice is selected separately in **Practice → Configure voices**.
+
+Install FFmpeg (including `ffprobe`) for video and transcription work, mpv for
+playback, and Deno for YouTube extraction. The installer reports tools missing
+from `PATH`. Windows users with Scoop can run `scoop install ffmpeg mpv deno`.
+On Debian or Ubuntu, use the system packages for media and Qt:
+
+```sh
+sudo apt install ffmpeg mpv libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 \
+  libxcb-cursor0 libpulse0 libfontconfig1 libva-drm2 libva-x11-2
+```
+
+Install [Deno](https://docs.deno.com/runtime/getting_started/installation/) for
+YouTube. For saving provider keys on Linux, use an unlocked Secret Service
+keyring in the desktop session, such as GNOME Keyring.
+
 The window first opens the saved catalog, then scans local downloads in the
 background and refreshes the results. An overdue channel check and the
 gently paced metadata queue then run in the background without freezing the
@@ -381,7 +397,7 @@ only that value. Manual launches still open the main window normally.
 Use the same non-default output root as the CLI:
 
 ```powershell
-python .\yt_whisper_library.pyw --out-dir "D:\Videos\yt-whisper-subs"
+uv run --no-sync python yt_whisper_library.pyw --out-dir "D:\Videos\yt-whisper-subs"
 ```
 
 The existing one-video CLI remains:
@@ -389,17 +405,18 @@ The existing one-video CLI remains:
 From the directory containing the script:
 
 ```powershell
-python .\yt_whisper_subs.py "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m yt_whisper_subs "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 or:
 
 ```powershell
-uv run .\yt_whisper_subs.py --url "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m yt_whisper_subs --url "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
-If the `.venv` beside the script is missing, the script uses `uv` to create it
-and install the Python dependencies it needs for Whisper and yt-dlp.
+For hosted transcription from the CLI, save a profile in Library Settings and
+pass `--library-ai`. For local transcription, install the matching Whisper
+extra and choose `--device cpu` or `--device cuda`.
 
 For transcription review, OpenAI translation, or chapters, create a `.env` file next to the script:
 
@@ -412,49 +429,49 @@ Do not commit `.env`.
 Run without opening `mpv`:
 
 ```powershell
-python .\yt_whisper_subs.py --no-play "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m yt_whisper_subs --no-play "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 Force a fresh download and fresh subtitle generation:
 
 ```powershell
-python .\yt_whisper_subs.py --force "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m yt_whisper_subs --force "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 Regenerate only the English subtitle yield from the existing Dutch SRT:
 
 ```powershell
-python .\yt_whisper_subs.py --force-english "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m yt_whisper_subs --force-english "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 Generate chapters while otherwise reusing existing yields:
 
 ```powershell
-python .\yt_whisper_subs.py --chapters "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m yt_whisper_subs --chapters "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 Regenerate only an existing chapter plan:
 
 ```powershell
-python .\yt_whisper_subs.py --force-chapters "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m yt_whisper_subs --force-chapters "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 Use local Whisper audio translation instead of OpenAI SRT translation:
 
 ```powershell
-python .\yt_whisper_subs.py --english-translation-provider whisper "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m yt_whisper_subs --english-translation-provider whisper "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 Use a local video file:
 
 ```powershell
-python .\yt_whisper_subs.py --video-file "C:\path\to\video.mkv"
+uv run --no-sync python -m yt_whisper_subs --video-file "C:\path\to\video.mkv"
 ```
 
 Pass browser cookies to yt-dlp:
 
 ```powershell
-python .\yt_whisper_subs.py --cookies-from-browser firefox "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m yt_whisper_subs --cookies-from-browser firefox "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 ## What The Script Produces
@@ -672,85 +689,42 @@ do not change unexpectedly; native-library downloads explicitly enable it.
 
 ## Dependency Management
 
-The script expects to run on Windows. It uses:
+`pyproject.toml` declares required packages and optional engines.
+`uv.lock` pins the Windows and Linux resolutions. The launcher uses the
+installed environment and leaves updates to the installer.
 
-- `uv`
-- Python 3.14 in a script-local `.venv`
-- `yt-dlp`
-- `yt-dlp-ejs` through yt-dlp's `default` package extra
-- `openai-whisper`
-- `torch`
-- `ffmpeg`
-- `mpv`
-- `PySide6-Essentials` for the native library GUI
-- `psutil` for pausing/resuming the owned pipeline process tree and distinguishing
-  live pipeline owners from crashed or reused process IDs
-- `pydantic`, `fsrs`, `numpy`, `polars`, and `rapidfuzz` for validated practice content,
-  spaced review, word-edit sentence scores, and progress analytics in the native library
-- `piper-tts==1.7.0` for local listening speech
-- `Babel>=2.17,<3` for interface date/number formatting and gettext catalog maintenance
-- `keyring` for saving API keys in the operating system's credential store
+| Choice | What is installed |
+| --- | --- |
+| Base | Python 3.14, the Qt desktop app and CLI dependencies, yt-dlp and its EJS solver, and access to hosted transcription, text, and speech providers. |
+| Piper | The Python voice engine and its CPU runtime. The app downloads and verifies the voice for your learning language on first use. |
+| Whisper CPU | Local Whisper and CPU-only PyTorch. Whisper downloads the selected model on first use. |
+| Whisper CUDA | Local Whisper and PyTorch's CUDA 13.0 build. Use a compatible NVIDIA GPU and driver. |
+| ZONOS3-Mini | A native optional engine installed from **Practice → Configure voices**. Installation uses isolated, locked build tools and stores the native engine and weights in the user cache. |
 
-Python dependencies are installed into `.venv` beside the script. This choice
-was made because the script is intended to be portable as a single project
-folder and should not depend on whichever Python packages happen to be installed
-globally.
+To add Piper and CPU Whisper, or replace CPU Whisper with the CUDA build:
 
-The `.pyw` library launcher bootstraps `yt-dlp[default]`, `PySide6-Essentials`,
-`psutil`, Pydantic, FSRS, NumPy, Polars, RapidFuzz, Piper, Babel, and keyring.
-If the user downloads a remote catalog entry, the library invokes
-`yt_whisper_subs.py --no-play`. For local transcription the pipeline installs or
-validates Whisper and Torch. Hosted transcription uses yt-dlp and ffmpeg and
-skips the CUDA check. The launcher checks Piper's pinned version even when
-invoked directly with the managed `python.exe` or `pythonw.exe`,
-so an already importable speech package cannot bypass its version pin.
-
-The repository also includes a tracked `.python-version` file set to `3.14` so
-local Python tooling and the script-managed environment share the same project
-default.
-
-The script creates or updates `.venv` when:
-
-- `--install-python-deps` is passed, or
-- the expected `.venv\Scripts\python.exe` is missing, or
-- the existing `.venv` uses a different Python major/minor version than
-  `--python-version`.
-
-It installs:
-
-```text
-wheel
-setuptools
-yt-dlp[default]
-openai-whisper
-torch
+```sh
+uv run --no-project --python 3.14 python -m tools.install --piper --whisper cpu
+uv run --no-project --python 3.14 python -m tools.install --whisper cuda
 ```
 
-When `--device cuda` is used, Torch is installed from the configured CUDA index:
+The installer saves the selected extras next to the environment in
+`venv.install-options.json`. Run the same command with no flags after updating
+the project to reinstall those choices from the new lockfile. Use `--no-piper`
+or `--whisper none` to remove those runtimes. Choose the corresponding backend
+in Library Settings. Installed engines and active providers are independent.
+Existing users should select the engines they want on their first run of the
+new installer.
 
-```text
-https://download.pytorch.org/whl/cu128
-```
+You can also use `uv sync --locked` directly and pass `--extra piper`,
+`--extra whisper-cpu`, or `--extra whisper-cuda` yourself. Pass the desired
+extras on each direct sync. Launch with `uv run --no-sync` to use the installed
+environment. The CPU and CUDA Whisper extras are mutually exclusive.
 
-The Torch install is forced to reinstall the `torch` package in CUDA mode. This
-matters because an existing CPU-only Torch wheel can otherwise satisfy the plain
-`torch` requirement and survive a normal upgrade, leaving PyTorch unable to see
-the NVIDIA GPU.
-
-The script does not install the OpenAI Python SDK. The OpenAI Responses API call
-uses the Python standard library (`urllib`). That was a deliberate dependency
-decision: the OpenAI translation path should not require adding and maintaining
-another Python package in the Whisper environment.
-
-`ffmpeg` and `mpv` are external executables. With `--install-tools`, the script
-attempts to install/update `uv`, `ffmpeg`, and `mpv` via Scoop. If Scoop is not
-available, install those tools manually.
-
-Because YouTube extraction changes frequently, the managed runtime checks for a
-new yt-dlp release at most once every seven days. Update failure is non-fatal
-when an older installation is already usable. The `default` package extra
-includes yt-dlp's EJS solver component; the script automatically enables Deno
-or Node from `PATH` (in that order) for YouTube's JavaScript challenges.
+FFmpeg, mpv, and the JavaScript runtime are system executables. The locked
+yt-dlp build is updated through new lockfiles. When usable, the app selects
+Deno or Node from `PATH` for YouTube's JavaScript challenges. Sound alike
+uses its independent language audit when Piper's local phonemizer is absent.
 
 ## Source Handling
 
@@ -839,7 +813,7 @@ and existing downloaded videos remain reusable at their original resolution.
 The CLI has the same preferences. For example, to cap new downloads at 720p:
 
 ```powershell
-python .\yt_whisper_subs.py --video-resolution 720 --no-allow-higher-resolution "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m yt_whisper_subs --video-resolution 720 --no-allow-higher-resolution "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 Use `--video-resolution 0` for best available quality. An explicit
@@ -932,8 +906,7 @@ language pairs in the app-wide SQLite settings. API keys are held by the
 system credential store through `keyring`, such as Windows Credential Locker
 or Secret Service on Linux. Catalog backups contain references to the keys.
 After moving to another account or machine, edit the profile and re-enter
-its key in the local credential store. The desktop launcher currently targets
-Windows. Direct CLI invocations continue to use their CLI options and
+its key in the local credential store. The desktop launcher supports Windows and Linux. Direct CLI invocations continue to use their CLI options and
 environment credentials.
 
 ### Language Pairs
@@ -1957,7 +1930,7 @@ Existing completed subtitles remain cached on ordinary runs. To review an
 existing video without downloading it or repeating the full transcription:
 
 ```powershell
-python .\yt_whisper_subs.py --force-transcription-review --no-play --chapters "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m yt_whisper_subs --force-transcription-review --no-play --chapters "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 This invalidates existing English and chapters, regenerating those requested
@@ -2114,7 +2087,7 @@ resets seen with large JSON responses.
 The exact default model and effort are configurable:
 
 ```powershell
-python .\yt_whisper_subs.py `
+uv run --no-sync python -m yt_whisper_subs `
   --openai-translation-model gpt-6-luna `
   --openai-reasoning-effort medium `
   "https://www.youtube.com/watch?v=VIDEO_ID"
@@ -2350,7 +2323,7 @@ including playback from vocabulary occurrences; reopen a video after saving.
 The CLI uses `--mpv-seek-seconds`, independently of the library's saved value:
 
 ```powershell
-python .\yt_whisper_subs.py --mpv-seek-seconds 2.5 --video-file "C:\path\to\video.mkv"
+uv run --no-sync python -m yt_whisper_subs --mpv-seek-seconds 2.5 --video-file "C:\path\to\video.mkv"
 ```
 
 Both controls accept finite values from `0.05` to `3600` seconds. The selected
@@ -2396,13 +2369,13 @@ track as native SRT preserves more of mpv's normal primary-subtitle behavior.
 Disable dual display and load subtitles as selectable tracks:
 
 ```powershell
-python .\yt_whisper_subs.py --no-dual-subs "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m yt_whisper_subs --no-dual-subs "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 Customize colors:
 
 ```powershell
-python .\yt_whisper_subs.py `
+uv run --no-sync python -m yt_whisper_subs `
   --dual-sub-primary-color "#FFE066" `
   --dual-sub-secondary-color "#66D9EF" `
   "https://www.youtube.com/watch?v=VIDEO_ID"
@@ -2411,7 +2384,7 @@ python .\yt_whisper_subs.py `
 Customize sizes:
 
 ```powershell
-python .\yt_whisper_subs.py `
+uv run --no-sync python -m yt_whisper_subs `
   --dual-sub-font-size 90 `
   --dual-sub-primary-font-size 54 `
   --dual-sub-secondary-font-size 90 `
@@ -3748,8 +3721,7 @@ The default engine is [Piper](https://github.com/OHF-Voice/piper1-gpl), with the
 [Dutch Netherlands Ronnie voice](https://huggingface.co/rhasspy/piper-voices/blob/main/nl/nl_NL/ronnie/medium/MODEL_CARD),
 for Dutch and pinned voices for 26 other languages, including English, French,
 German, Italian, Polish, Portuguese, Spanish, and Mandarin. Speech runs on the
-CPU, leaving the GPU available for Whisper. Piper **1.7.0** is pinned and checked
-by the existing startup dependency probe. On Windows, uv may install individual
+CPU, leaving the GPU available for Whisper. The Piper extra pins **1.7.0**. On Windows, uv may install individual
 dictionary files as symlinks; eSpeak's native file-size check can treat them as
 empty and report `Wrong version of espeak-ng-data ... got 0x0` even when the
 package and data versions match. The worker resolves `phondata` itself and uses
@@ -3962,9 +3934,6 @@ input videos in their own `local-subtitles` directory.
 | `--transcription-review` / `--no-transcription-review` | on | Conservative sound-alike word, punctuation and capitalization check on newly transcribed primary subtitles. |
 | `--force-transcription-review` | off | Check existing primary subtitles without repeating the full transcription and invalidate dependent English subtitles and chapters. Requires `transcribe` and enabled review. |
 | `--device cuda|cpu` | `cuda` | Whisper/PyTorch device. |
-| `--torch-index-url URL` | CUDA 12.8 PyTorch index | Torch install index when using CUDA. |
-| `--python-version VERSION` | `3.14` | Python version for the uv-managed `.venv`. |
-| `--install-python-deps` | off | Recreate/update Python dependencies even if `.venv` exists. |
 
 Whisper model choices:
 
@@ -4140,8 +4109,8 @@ long path and state argument lists through orchestration code:
 
 ### Script-Local `.venv`
 
-The script manages `.venv` beside itself with `uv`. This avoids global Python
-state and keeps the CUDA/Whisper stack isolated.
+The installer manages `.venv` beside the source checkout with `uv`. This avoids
+global Python state and keeps optional inference runtimes isolated.
 
 This was chosen because PyTorch, Whisper, and Python minor versions can be
 sensitive. A global Python update should not silently break the workflow.
@@ -4466,7 +4435,7 @@ When changing the project, useful verification commands are:
 python -m compileall .\yt_whisper_subs.py .\yt_whisper_subs .\tests
 python -m unittest discover -s tests
 python -m py_compile .\yt_whisper_subs.py
-python .\yt_whisper_subs.py --help
+uv run --no-sync python -m yt_whisper_subs --help
 python -m yt_whisper_subs --help
 python -m yt_whisper_subs.library_app --help
 ```
@@ -4610,7 +4579,7 @@ OPENAI_API_KEY=sk-...
 If using a custom env file:
 
 ```powershell
-python .\yt_whisper_subs.py --openai-env-file C:\path\to\.env <source>
+uv run --no-sync python -m yt_whisper_subs --openai-env-file C:\path\to\.env <source>
 ```
 
 ### OpenAI returns a model error
@@ -4619,7 +4588,7 @@ The default model is a script constant. If model availability changes for the
 account or API, pass another model:
 
 ```powershell
-python .\yt_whisper_subs.py --openai-translation-model MODEL <source>
+uv run --no-sync python -m yt_whisper_subs --openai-translation-model MODEL <source>
 ```
 
 or update `DEFAULT_OPENAI_TRANSLATION_MODEL`.
@@ -4643,13 +4612,13 @@ The script retries transient OpenAI network/server failures with exponential
 backoff. Increase retries for flaky connections:
 
 ```powershell
-python .\yt_whisper_subs.py --openai-max-retries 5 <source>
+uv run --no-sync python -m yt_whisper_subs --openai-max-retries 5 <source>
 ```
 
 If failures persist with longer videos, reduce the OpenAI chunk size:
 
 ```powershell
-python .\yt_whisper_subs.py --openai-translation-chunk-cues 60 <source>
+uv run --no-sync python -m yt_whisper_subs --openai-translation-chunk-cues 60 <source>
 ```
 
 If OpenAI returns fewer translations than requested for a chunk, the script
@@ -4681,9 +4650,8 @@ The script prints PyTorch CUDA visibility before Whisper. If CUDA is false:
 
 - confirm Windows can see the NVIDIA GPU with `nvidia-smi`,
 - update NVIDIA drivers if `nvidia-smi` is missing or cannot see the GPU,
-- rerun with `--install-python-deps` so the script reinstalls the CUDA Torch
-  wheel into `.venv`,
-- or use `--device cpu` for a slower run.
+- install the CUDA extra with `uv run --no-project --python 3.14 python -m tools.install --whisper cuda`,
+- or install the CPU extra and use `--device cpu`.
 
 Useful local check:
 
@@ -4691,8 +4659,8 @@ Useful local check:
 .\.venv\Scripts\python.exe -c "import torch; print(torch.__version__); print(torch.version.cuda); print(torch.cuda.is_available()); print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'no cuda')"
 ```
 
-Expected CUDA output has a Torch version ending in something like `+cu128`,
-prints a CUDA runtime version such as `12.8`, and reports `True` for
+Expected CUDA output has a Torch version ending in `+cu130`,
+prints CUDA runtime version `13.0`, and reports `True` for
 `torch.cuda.is_available()`.
 
 ### Whisper prints no transcript lines
@@ -4738,7 +4706,7 @@ The script defaults to:
 Increase it:
 
 ```powershell
-python .\yt_whisper_subs.py --download-progress-delta 5 <source>
+uv run --no-sync python -m yt_whisper_subs --download-progress-delta 5 <source>
 ```
 
 ### A repeated run plays the wrong video
@@ -4765,7 +4733,7 @@ Avoid `--force` if you do not want to redownload the URL video or rerun
 Whisper. Use `--force-english` instead:
 
 ```powershell
-python .\yt_whisper_subs.py --force-english "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m yt_whisper_subs --force-english "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 The script should reuse the video and primary subtitles, then regenerate
@@ -4777,7 +4745,7 @@ Select the downloaded row in the native library and click **Generate** in the
 chapter pane. From the CLI, request only the missing chapter yield with:
 
 ```powershell
-python .\yt_whisper_subs.py --chapters "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m yt_whisper_subs --chapters "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 If a plan already exists and should be replaced, use `--force-chapters` instead.
@@ -4838,7 +4806,7 @@ This repository is licensed under the GNU General Public License version 3. See
 - SRT parsing is intentionally pragmatic, not a full subtitle spec
   implementation.
 - Compaction heuristics are tuned for readability, not linguistic perfection.
-- The script is Windows-first. Some paths and executable names assume Windows.
+- Login startup registration is available on Windows.
 - `--force` is broad: for URL inputs it redownloads the video too.
 - Periodic channel checks require the native app process to be open or in the
   system tray; the optional current-user login setting starts it quietly, but

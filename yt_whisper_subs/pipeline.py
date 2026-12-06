@@ -159,7 +159,6 @@ class PipelineRunner:
         self._paths = paths
         self._log_path = log_path
         self._dirs = YieldDirs.from_output_root(out_dir)
-        self._python_deps_ready = False
         self._cloud = ai_profiles.speech_profile(args)
 
     def run(self) -> int:
@@ -222,8 +221,6 @@ class PipelineRunner:
             need_english_generation and not opts.uses_openai_english_translation(self._args)
         )
 
-        if self._args.install_python_deps and not self._python_deps_ready:
-            self._ensure_python_deps()
         if need_whisper:
             self._ensure_whisper_ready()
 
@@ -269,18 +266,6 @@ class PipelineRunner:
         if not self._args.no_play:
             proc.require_command("mpv")
 
-    def _ensure_python_deps(self) -> None:
-        """Create or validate the managed Python environment at most once.
-
-        Example: `self._ensure_python_deps()` before Whisper or yt-dlp.
-        """
-
-        if self._cloud:
-            proc.refresh_yt_dlp(self._paths)
-        else:
-            proc.ensure_python_deps(self._paths, self._args)
-        self._python_deps_ready = True
-
     def _resolve_video(self) -> tuple[str | None, Path]:
         """Resolve, reuse, or download the source video for this run.
 
@@ -307,7 +292,6 @@ class PipelineRunner:
             print(f"Found existing video yield: {video_path}")
             progress.emit(progress.Stage.DOWNLOADING, 1.0, "Using downloaded video")
         else:
-            self._ensure_python_deps()
             proc.require_command("ffmpeg")
             print()
             print("Downloading compressed lossy video stream...")
@@ -409,9 +393,6 @@ class PipelineRunner:
         Example: `self._reuse_ready_yields(run_yields)` avoids expensive generation.
         """
 
-        if self._args.install_python_deps and not self._python_deps_ready:
-            self._ensure_python_deps()
-
         print()
         print("All requested yields are already present; skipping yt-dlp, ffmpeg, CUDA, Whisper, and OpenAI.")
         self._delete_audio_if_requested(run_yields)
@@ -422,17 +403,16 @@ class PipelineRunner:
         Example: `self._ensure_whisper_ready()` before generation.
         """
 
-        if not self._python_deps_ready:
-            self._ensure_python_deps()
+        if not self._paths["whisper"].is_file():
+            raise RuntimeError(f"Local Whisper for {self._args.device.upper()} is not installed. "
+                               f"Run `uv run --no-project --python 3.14 python -m tools.install --whisper {self._args.device}` "
+                               "or choose hosted Whisper in Library Settings.")
         proc.require_command("ffmpeg")
-
-        print()
-        print("Checking PyTorch CUDA visibility...")
-        if self._args.device == "cuda" and not proc.check_cuda(self._paths):
-            raise RuntimeError(
-                "CUDA is not visible to PyTorch. Fix the NVIDIA driver/PyTorch CUDA install, "
-                "or re-run with --device cpu."
-            )
+        if self._args.device == "cuda":
+            print("Checking PyTorch CUDA visibility...")
+            if not proc.check_cuda(self._paths):
+                raise RuntimeError("CUDA is not visible to PyTorch. Check the NVIDIA driver and install the "
+                                   "Whisper CUDA option, or select CPU Whisper or hosted Whisper.")
 
     def _generate_primary_subs(self, run_yields: RunYields) -> None:
         """Generate the primary SRT from extracted audio and finalize its pair.

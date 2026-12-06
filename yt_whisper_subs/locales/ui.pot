@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: yt-whisper-subs VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-05 11:54+0100\n"
+"POT-Creation-Date: 2026-12-06 07:39+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1049,7 +1049,7 @@ msgstr ""
 msgid "Downloading"
 msgstr ""
 
-#: yt_whisper_subs/listening_tts.py:182
+#: yt_whisper_subs/listening_tts.py:186
 msgid "Downloading verified Piper voice (first use only)…"
 msgstr ""
 
@@ -1923,7 +1923,7 @@ msgstr ""
 msgid "No answers on this day."
 msgstr ""
 
-#: yt_whisper_subs/listening_tts.py:161
+#: yt_whisper_subs/listening_tts.py:163
 #, python-brace-format
 msgid "No bundled Piper voice for {language}. Choose another engine in Configure voices."
 msgstr ""
@@ -2240,6 +2240,10 @@ msgstr ""
 msgid "Pipeline: active"
 msgstr ""
 
+#: yt_whisper_subs/listening_tts.py:177
+msgid "Piper is an optional engine. Install the Piper extra or choose a cloud voice."
+msgstr ""
+
 #: yt_whisper_subs/library_voice_controls.py:92
 msgid "Piper · Dutch Ronnie"
 msgstr ""
@@ -2408,7 +2412,7 @@ msgid "Preparing correction…"
 msgstr ""
 
 #: yt_whisper_subs/cloud_tts.py:65 yt_whisper_subs/library_pronunciation.py:74
-#: yt_whisper_subs/library_pronunciation.py:238 yt_whisper_subs/listening_tts.py:220
+#: yt_whisper_subs/library_pronunciation.py:238 yt_whisper_subs/listening_tts.py:224
 msgid "Preparing listening audio…"
 msgstr ""
 
@@ -2424,7 +2428,7 @@ msgstr ""
 msgid "Preparing voice preview…"
 msgstr ""
 
-#: yt_whisper_subs/listening_tts.py:249
+#: yt_whisper_subs/listening_tts.py:253
 msgid "Preparing voice: "
 msgstr ""
 

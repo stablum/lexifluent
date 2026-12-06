@@ -504,7 +504,6 @@ class ReplayDurationTests(unittest.TestCase):
             latest.return_value = Path(tmp) / "videos" / "aaaaaaaaaaa.mkv"
             probe.side_effect = [50_000, 50_000]
             download.return_value = latest.return_value
-            runner._ensure_python_deps = mock.Mock()
 
             with self.assertRaisesRegex(RuntimeError, "shorter than expected"):
                 runner._resolve_video()

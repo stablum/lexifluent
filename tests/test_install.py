@@ -1,0 +1,62 @@
+"""Verify that installed engines are opt-in and cloud exercises run in the base environment."""
+
+import json
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from tools import install
+from yt_whisper_subs import listening_tts
+from yt_whisper_subs import practice
+from yt_whisper_subs import practice_generate
+from yt_whisper_subs import sound_pairs
+
+
+class InstallationTests(unittest.TestCase):
+    """Exercise upgrades and cloud fallback without downloading optional engines."""
+
+    def test_upgrades_keep_selected_extras_and_failed_sync_keeps_settings(self) -> None:
+        """Piper and CPU Whisper survive a repeat install, e.g. after pulling an updated lockfile."""
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(install.proc.os.environ, {
+            "UV_PROJECT_ENVIRONMENT": str(Path(tmp) / "venv"),
+        }), mock.patch.object(install.subprocess, "run") as run:
+            path = Path(tmp) / "venv.install-options.json"
+            run.return_value = subprocess.CompletedProcess([], 0)
+            self.assertEqual(install.main(["--piper", "--whisper", "cpu"]), 0)
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8")), {"piper": True, "whisper": "cpu"})
+            self.assertEqual(install.main([]), 0)
+            self.assertEqual(run.call_args.args[0][-4:], ["--extra", "piper", "--extra", "whisper-cpu"])
+            run.return_value = subprocess.CompletedProcess([], 1)
+            self.assertEqual(install.main(["--no-piper", "--whisper", "cuda"]), 1)
+            self.assertEqual(run.call_args.args[0][-2:], ["--extra", "whisper-cuda"])
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8")), {"piper": True, "whisper": "cpu"})
+
+    def test_missing_piper_runtime_does_not_download_voice_weights(self) -> None:
+        """Show the install hint before network use, e.g. a default Piper preset in a hosted-only install."""
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(listening_tts.importlib.util, "find_spec", return_value=None), \
+                mock.patch.object(listening_tts.urllib.request, "urlopen") as download:
+            engine = listening_tts.PiperSpeech(Path(tmp))
+            with self.assertRaisesRegex(RuntimeError, "Piper is an optional engine"):
+                engine.render("Hallo.", {"normal": Path(tmp) / "normal.wav"}, lambda _: None)
+            download.assert_not_called()
+
+    def test_sound_alike_uses_independent_audit_without_piper(self) -> None:
+        """Generate and independently audit an auditory question in the cloud-only install."""
+
+        row = dict(lookup_id=1, surface="kaart", meaning="card", context_json="{}", note="")
+        distractors = [dict(text=word, kind="other", explanation="Compare the last sound.") for word in ("kaars", "kaas")]
+        draft = dict(lookup_id=1, explanation="Listen to the last sound.", distractors=distractors)
+        verdict = dict(lookup_id=1, valid=True, reason="All three words sound different.")
+        responses = [{"output_text": json.dumps({"questions": [draft]})},
+                     {"output_text": json.dumps({"verdicts": [verdict]})}]
+        with mock.patch.object(sound_pairs.importlib.util, "find_spec", return_value=None), \
+                mock.patch.object(sound_pairs.proc, "run") as native, \
+                mock.patch("yt_whisper_subs.openai_client.responses_api_request", side_effect=responses) as request:
+            questions = practice_generate.QuestionGenerator().generate([row], practice.Direction.SOUND)
+        self.assertTrue(questions[0]["verdict"]["valid"])
+        self.assertEqual(request.call_count, 2)
+        native.assert_not_called()

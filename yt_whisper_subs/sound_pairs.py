@@ -1,6 +1,7 @@
 """Screen listening choices by learning-language pronunciation before publishing a quiz."""
 
 import json
+import importlib.util
 import re
 import sys
 import unicodedata
@@ -34,6 +35,8 @@ AUDIT = (
 def transcribe(words: list[str], language: str = "nl") -> dict[str, str]:
     """Run eSpeak in a bounded child process, e.g. one pronunciation lookup per distinct option in a batch."""
 
+    if importlib.util.find_spec("piper") is None:
+        return {}  # Cloud installs use the independent pronunciation audit.
     python = Path(sys.executable)
     if python.name.lower() == 'pythonw.exe':
         python = python.with_name('python.exe')

@@ -1080,7 +1080,7 @@ msgstr "Vídeos descargados listos para reproducir"
 msgid "Downloading"
 msgstr "Descargando"
 
-#: yt_whisper_subs/listening_tts.py:182
+#: yt_whisper_subs/listening_tts.py:186
 msgid "Downloading verified Piper voice (first use only)…"
 msgstr "Descargando la voz verificada de Piper (solo la primera vez)…"
 
@@ -1979,7 +1979,7 @@ msgstr "No"
 msgid "No answers on this day."
 msgstr "No hay respuestas ese día."
 
-#: yt_whisper_subs/listening_tts.py:161
+#: yt_whisper_subs/listening_tts.py:163
 #, python-brace-format
 msgid "No bundled Piper voice for {language}. Choose another engine in Configure voices."
 msgstr "No hay una voz de Piper incluida para {language}. Elige otro motor en Configurar voces."
@@ -2307,6 +2307,10 @@ msgstr "Reintentos de procesamiento programados: {count}"
 msgid "Pipeline: active"
 msgstr "Proceso: activo"
 
+#: yt_whisper_subs/listening_tts.py:177
+msgid "Piper is an optional engine. Install the Piper extra or choose a cloud voice."
+msgstr "Piper es opcional. Instala el extra de Piper o elige una voz en la nube."
+
 #: yt_whisper_subs/library_voice_controls.py:92
 msgid "Piper · Dutch Ronnie"
 msgstr "Piper · Dutch Ronnie"
@@ -2475,7 +2479,7 @@ msgid "Preparing correction…"
 msgstr "Preparando la corrección…"
 
 #: yt_whisper_subs/cloud_tts.py:65 yt_whisper_subs/library_pronunciation.py:74
-#: yt_whisper_subs/library_pronunciation.py:238 yt_whisper_subs/listening_tts.py:220
+#: yt_whisper_subs/library_pronunciation.py:238 yt_whisper_subs/listening_tts.py:224
 msgid "Preparing listening audio…"
 msgstr "Preparando el audio…"
 
@@ -2491,7 +2495,7 @@ msgstr "Preparando el texto…"
 msgid "Preparing voice preview…"
 msgstr "Preparando la muestra de voz…"
 
-#: yt_whisper_subs/listening_tts.py:249
+#: yt_whisper_subs/listening_tts.py:253
 msgid "Preparing voice: "
 msgstr "Preparando la voz: "
 

@@ -1,4 +1,4 @@
-"""Stdlib-only bootstrap that installs and enters the managed Qt runtime.
+"""Stdlib-only bootstrap that enters the installed Qt runtime.
 
 Example: `library_bootstrap.main()` is called by the `.pyw` launcher.
 """
@@ -8,7 +8,6 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from yt_whisper_subs import cfg
 from yt_whisper_subs import proc
 
 
@@ -20,11 +19,10 @@ def main() -> int:
 
     proc.configure_stdio()
     paths = proc.venv_paths()
-    current = Path(sys.executable).resolve()
-    managed_executables = {paths["python"].resolve(), paths["python_gui"].resolve()}
-    # Validate pinned versions even when launched directly with managed pythonw.
-    proc.ensure_library_deps(paths, cfg.DEFAULT_PYTHON_VERSION)
-    if current in managed_executables:
+    if not paths["python"].is_file():
+        print("Install yt-whisper-subs first with `uv sync --locked` from the project directory.", file=sys.stderr)
+        return 1
+    if Path(sys.prefix).resolve() == paths["venv_dir"].resolve():
         from yt_whisper_subs import library_app
 
         return library_app.main(sys.argv[1:])

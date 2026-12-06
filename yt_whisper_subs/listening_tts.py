@@ -15,6 +15,7 @@ import uuid
 import wave
 import contextlib
 import functools
+import importlib.util
 from contextvars import ContextVar
 from itertools import batched
 from pathlib import Path
@@ -29,7 +30,8 @@ from yt_whisper_subs import listening_voices
 
 VOICE = "nl_NL-ronnie-medium"
 REVISION = "e9ab671f2a0e50a701b34361136ba3e6a3a9eb0c"
-PROFILE = f"piper-{cfg.PIPER_VERSION}:{VOICE}:{REVISION}:1.0,1.3"
+PIPER_VERSION = "1.7.0"  # Cache namespace for recordings made by this Piper release.
+PROFILE = f"piper-{PIPER_VERSION}:{VOICE}:{REVISION}:1.0,1.3"
 _BASE = f"https://huggingface.co/rhasspy/piper-voices/resolve/{REVISION}/nl/nl_NL/ronnie/medium"
 # LFS SHA-256 for the network weights, and published Git blob IDs for the small files.
 _FILES = {f"{VOICE}.onnx": ("sha256", "c6b69203247c9ff9aaadf59ec51147fffb16bb2c2892eb92d5b75d2f9d096622"),
@@ -162,7 +164,7 @@ class PiperSpeech:
             rev = catalog["revision"]
             self._voice, self._files = voice["voice"], voice["files"]
             self._base = f"https://huggingface.co/rhasspy/piper-voices/resolve/{rev}/{voice['directory']}"
-            self.profile = f"piper-{cfg.PIPER_VERSION}:{self._voice}:{rev}:1.0,1.3"
+            self.profile = f"piper-{PIPER_VERSION}:{self._voice}:{rev}:1.0,1.3"
         if (self.config.pace, self.config.volume) != (1, 1):
             self.profile += ":" + self.config.identity()
 
@@ -171,6 +173,8 @@ class PiperSpeech:
 
         if self._model is not None:
             return
+        if importlib.util.find_spec("piper") is None:
+            raise RuntimeError(i18n.tr('Piper is an optional engine. Install the Piper extra or choose a cloud voice.'))
 
         directory = self._root / "voices" / self._voice
         directory.mkdir(parents=True, exist_ok=True)

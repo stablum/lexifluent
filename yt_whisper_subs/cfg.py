@@ -36,8 +36,6 @@ GPT_6_LUNA_REASONING_EFFORTS = ("none", "low", "medium", "high", "xhigh", "max")
 DEFAULT_OPENAI_TRANSLATION_CHUNK_CUES = 120
 DEFAULT_OPENAI_TRANSLATION_CONTEXT_CUES = 3
 DEFAULT_CHAPTER_MINUTES = 4.0
-DEFAULT_PYTHON_VERSION = "3.14"
-DEFAULT_TORCH_INDEX_URL = "https://download.pytorch.org/whl/cu128"
 DEFAULT_DUAL_SUB_PRIMARY_COLOR = "#FFE066"
 DEFAULT_DUAL_SUB_SECONDARY_COLOR = "#66D9EF"
 DEFAULT_DUAL_SUB_PRIMARY_POS = 100
@@ -70,15 +68,9 @@ DEFAULT_COMPACT_LINE_WIDTH = 50
 DEFAULT_SUBTITLE_GAP_EXTENSION = 5.0
 DEFAULT_COMPACT_SOFT_PERIODS = "english"
 DEFAULT_SUBPROCESS_SILENCE_SECONDS = 60.0
-DEFAULT_YT_DLP_UPDATE_DAYS = 7.0
 AUDIO_FORMAT_CHOICES = ("opus", "m4a", "mp3")
 MEDIA_SUFFIXES = (".mkv", ".mp4", ".webm")
-YT_DLP_PYTHON_PACKAGE = "yt-dlp[default]"
 YT_DLP_JS_RUNTIMES = ("deno", "node")
-LIBRARY_REQUIRED_MODULES = ("PySide6", "psutil", "pydantic", "fsrs", "polars", "numpy", "rapidfuzz", "piper", "babel", "keyring")
-PIPER_VERSION = "1.7.0"  # Tested speech runtime; its native worker resolves uv-linked dictionary files.
-LIBRARY_PYTHON_PACKAGES = ("PySide6-Essentials", "psutil", "pydantic>=2.12,<3", "fsrs==6.3.1", "polars>=1.30,<2", "numpy>=2,<3",
-                           "rapidfuzz>=3.14,<4", f"piper-tts=={PIPER_VERSION}", "Babel>=2.17,<3", "keyring>=25,<26")
 
 
 def output_scratch_dir(out_dir: Path) -> Path:
