@@ -1,10 +1,82 @@
 """Edit account profiles and choose inference providers in Library Settings."""
 
+import html
+
 from PySide6 import QtWidgets
 
 from yt_whisper_subs import ai_profiles
 from yt_whisper_subs import cfg
 from yt_whisper_subs import i18n
+
+
+# Allowances checked against these provider pages on 2026-12-07.
+_GUIDE = {
+    ai_profiles.Provider.OPENAI: (
+        i18n.mark("Uses OpenAI API billing. Eligible accounts that opt in to share API traffic can receive daily "
+                  "tokens with a positive API balance."),
+        "https://help.openai.com/en/articles/10306912-sharing-feedback-evaluation-and-fine-tuning-data-and-api-inputs-and-outputs-with-openai",
+    ),
+    ai_profiles.Provider.FREEMODEL: (
+        i18n.mark("Free includes 1 million tokens every 30 days. Verify through Telegram to create an API key. "
+                  "No card required."),
+        "https://freemodel.in/docs/free-plan",
+    ),
+    ai_profiles.Provider.GROQ: (
+        i18n.mark("No card required on Free. Published daily limits include up to 200,000 Qwen tokens and "
+                  "8 hours of Whisper audio. Shorter rate limits also apply."),
+        "https://console.groq.com/docs/rate-limits",
+    ),
+    ai_profiles.Provider.CLOUDFLARE: (
+        i18n.mark("No card required on Workers Free. Text and transcription share 10,000 Neurons each day. "
+                  "The allowance resets at 00:00 UTC. Use your account ID and a Workers AI API token."),
+        "https://developers.cloudflare.com/workers-ai/platform/pricing/",
+    ),
+    ai_profiles.Provider.SPEECHIFY: (
+        i18n.mark("No card required on Free. The monthly balance covers about 333,000 characters with Simba 3.5."),
+        "https://speechify.ai/pricing",
+    ),
+    ai_profiles.Provider.CARTESIA: (
+        i18n.mark("Free for personal use with 20,000 credits per month, about 27 minutes of Sonic 3.6. "
+                  "Commercial use requires a paid plan."),
+        "https://www.cartesia.ai/pricing",
+    ),
+}
+
+
+class _ProviderGuide(QtWidgets.QDialog):
+    """Compare supported jobs and provider plans without leaving an in-progress profile."""
+
+    def __init__(self, parent: QtWidgets.QWidget) -> None:
+        """Show provider details and links, e.g. open the current Groq rate limits."""
+
+        super().__init__(parent)
+        title = i18n.tr("Compare cloud providers")
+        self.setWindowTitle(title)
+        self.resize(625, 520)
+        browser = QtWidgets.QTextBrowser()
+        browser.setObjectName("providerGuide")
+        browser.setAccessibleName(title)
+        browser.setOpenExternalLinks(True)
+        browser.document().setDocumentMargin(10)
+        browser.document().setDefaultStyleSheet("a { color: #8fc7ff; }")
+        intro = i18n.tr("Select a provider name for current plan details. Each profile needs a key from its provider.")
+        note = i18n.tr("Use text-to-speech profiles in Practice → Configure voices.")
+        rows = [f"<p>{html.escape(intro)}</p>"]
+        for provider, spec in ai_profiles.SPECS.items():
+            description, url = _GUIDE[provider]
+            roles = ((i18n.tr("Translation, review, and practice"), spec.text_model),
+                     (i18n.tr("Transcription"), spec.speech_model),
+                     (i18n.tr("Text to speech"), spec.tts_model))
+            models = "<br>".join(html.escape(f"{role} ({model})") for role, model in roles if model)
+            rows.append(f'<p><b><a href="{html.escape(url)}">{html.escape(spec.label)}</a></b><br>'
+                        f'{models}<br>{html.escape(i18n.tr(description))}</p>')
+        rows.append(f"<p>{html.escape(note)}</p>")
+        browser.setHtml("".join(rows))
+        buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Close)
+        buttons.rejected.connect(self.reject)
+        layout = QtWidgets.QVBoxLayout(self)
+        layout.addWidget(browser)
+        layout.addWidget(buttons)
 
 
 class ProfilesDialog(QtWidgets.QDialog):
@@ -159,9 +231,18 @@ class _ProfileDialog(QtWidgets.QDialog):
         self._account = QtWidgets.QLineEdit(profile.account_id if profile else "")
         self._key = QtWidgets.QLineEdit()
         self._key.setEchoMode(QtWidgets.QLineEdit.EchoMode.Password)
+        guide = QtWidgets.QPushButton(i18n.tr("Compare providers…"))
+        guide.setAutoDefault(False)
+        guide.setToolTip(i18n.tr("See free allowances, billing, and API key requirements."))
+        guide.clicked.connect(_ProviderGuide(self).exec)
+        provider_row = QtWidgets.QHBoxLayout()
+        provider_row.addWidget(self._provider, 1)
+        provider_row.addWidget(guide)
+        provider_label = QtWidgets.QLabel(i18n.tr("Provider"))
+        provider_label.setBuddy(self._provider)
         self._form = QtWidgets.QFormLayout(self)
         self._form.addRow(i18n.tr("Profile name"), self._name)
-        self._form.addRow(i18n.tr("Provider"), self._provider)
+        self._form.addRow(provider_label, provider_row)
         self._form.addRow(i18n.tr("Models"), self._model)
         self._form.addRow(i18n.tr("Cloudflare account ID"), self._account)
         self._form.addRow(i18n.tr("API key"), self._key)

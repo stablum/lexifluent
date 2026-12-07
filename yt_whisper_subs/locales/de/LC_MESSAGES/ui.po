@@ -158,15 +158,15 @@ msgstr ""
 "Eine richtig geratene Antwort wird früher wiederholt. Das Antworttempo hat keinen Einfluss auf "
 "die Bewertung."
 
-#: yt_whisper_subs/library_ai_settings.py:116
+#: yt_whisper_subs/library_ai_settings.py:188
 msgid "A profile with this name already exists."
 msgstr "Ein Profil mit diesem Namen existiert bereits."
 
-#: yt_whisper_subs/library_ai_settings.py:17
+#: yt_whisper_subs/library_ai_settings.py:89
 msgid "AI providers"
 msgstr "KI-Anbieter"
 
-#: yt_whisper_subs/library_ai_settings.py:167
+#: yt_whisper_subs/library_ai_settings.py:248
 msgid "API key"
 msgstr "API-Schlüssel"
 
@@ -223,7 +223,7 @@ msgstr "Sprachpaar hinzufügen"
 msgid "Add language pair…"
 msgstr "Sprachpaar hinzufügen …"
 
-#: yt_whisper_subs/library_ai_settings.py:40
+#: yt_whisper_subs/library_ai_settings.py:112
 msgid "Add profile…"
 msgstr "Profil hinzufügen…"
 
@@ -657,7 +657,7 @@ msgstr ""
 "die Erinnerungen mindestens {MIN_PRACTICE_HOURS} Stunden. Sie erscheinen, solange die Bibliothek "
 "geöffnet ist oder im Infobereich läuft."
 
-#: yt_whisper_subs/library_ai_settings.py:166
+#: yt_whisper_subs/library_ai_settings.py:247
 msgid "Cloudflare account ID"
 msgstr "Cloudflare-Konto-ID"
 
@@ -672,6 +672,14 @@ msgstr ""
 #: yt_whisper_subs/sentence_practice.py:25
 msgid "Comparatives"
 msgstr "Komparative"
+
+#: yt_whisper_subs/library_ai_settings.py:53
+msgid "Compare cloud providers"
+msgstr "Cloud-Anbieter vergleichen"
+
+#: yt_whisper_subs/library_ai_settings.py:234
+msgid "Compare providers…"
+msgstr "Anbieter vergleichen…"
 
 #: yt_whisper_subs/grammar_practice.py:93
 msgid "Complete the fixed expression with a preposition."
@@ -1113,7 +1121,7 @@ msgstr ""
 "berücksichtigt, sofern verfügbar. Zeige auf einen Punkt, um die Übungstypen und die Anzahl der "
 "Antworten zu sehen."
 
-#: yt_whisper_subs/library_ai_settings.py:41
+#: yt_whisper_subs/library_ai_settings.py:113
 msgid "Edit profile…"
 msgstr "Profil bearbeiten…"
 
@@ -1327,6 +1335,23 @@ msgstr "Formeller Wunsch oder feste Wendung"
 msgid "Forms"
 msgstr "Formen"
 
+#: yt_whisper_subs/library_ai_settings.py:39
+msgid ""
+"Free for personal use with 20,000 credits per month, about 27 minutes of Sonic 3.6. Commercial "
+"use requires a paid plan."
+msgstr ""
+"Für den persönlichen Gebrauch kostenlos mit 20.000 Guthabeneinheiten pro Monat, entsprechend etwa"
+" 27 Minuten mit Sonic 3.6. Für die kommerzielle Nutzung ist ein kostenpflichtiger Tarif "
+"erforderlich."
+
+#: yt_whisper_subs/library_ai_settings.py:20
+msgid ""
+"Free includes 1 million tokens every 30 days. Verify through Telegram to create an API key. No "
+"card required."
+msgstr ""
+"Der kostenlose Tarif enthält 1 Million Tokens pro 30 Tage. Bestätige dein Konto per Telegram, um "
+"einen API-Schlüssel zu erstellen. Keine Karte erforderlich."
+
 #: yt_whisper_subs/library_comprehension_audio.py:44
 msgid "From the beginning"
 msgstr "Von Anfang an"
@@ -1433,7 +1458,7 @@ msgstr "Zuhause und Familie"
 msgid "Horizontal replay"
 msgstr "Horizontale Wiedergabe"
 
-#: yt_whisper_subs/library_ai_settings.py:55
+#: yt_whisper_subs/library_ai_settings.py:127
 msgid ""
 "Hosted Whisper uploads extracted audio. Text providers receive subtitle and practice text. The "
 "system credential store protects saved API keys."
@@ -1516,7 +1541,7 @@ msgstr "Oberflächensprache gespeichert"
 msgid "Interrupted · ready to resume"
 msgstr "Unterbrochen · kann fortgesetzt werden"
 
-#: yt_whisper_subs/library_ai_settings.py:118
+#: yt_whisper_subs/library_ai_settings.py:190
 msgid "Invalid AI profile"
 msgstr "Ungültiges KI-Profil"
 
@@ -1600,7 +1625,7 @@ msgstr "Zuletzt gesehen"
 msgid "Latest score · {day} · {score}"
 msgstr "Letztes Ergebnis · {day} · {score}"
 
-#: yt_whisper_subs/library_ai_settings.py:185
+#: yt_whisper_subs/library_ai_settings.py:266
 msgid "Leave blank to keep the saved key"
 msgstr "Leer lassen, um den gespeicherten Schlüssel zu behalten"
 
@@ -1723,15 +1748,15 @@ msgctxt "voice style"
 msgid "Lively"
 msgstr "Lebhaft"
 
-#: yt_whisper_subs/library_ai_settings.py:81
+#: yt_whisper_subs/library_ai_settings.py:153
 msgid "Local Whisper"
 msgstr "Lokales Whisper"
 
-#: yt_whisper_subs/library_ai_settings.py:33
+#: yt_whisper_subs/library_ai_settings.py:105
 msgid "Local Whisper device"
 msgstr "Rechengerät für lokales Whisper"
 
-#: yt_whisper_subs/library_ai_settings.py:32
+#: yt_whisper_subs/library_ai_settings.py:104
 msgid "Local Whisper model"
 msgstr "Lokales Whisper-Modell"
 
@@ -1858,7 +1883,7 @@ msgstr "Gemischt"
 msgid "Model answer · Read aloud"
 msgstr "Musterantwort · Vorlesen"
 
-#: yt_whisper_subs/library_ai_settings.py:165
+#: yt_whisper_subs/library_ai_settings.py:246
 msgid "Models"
 msgstr "Modelle"
 
@@ -1995,6 +2020,29 @@ msgstr ""
 msgid "No cached recording is ready for this text."
 msgstr "Für diesen Text liegt keine Aufnahme im Cache vor."
 
+#: yt_whisper_subs/library_ai_settings.py:25
+msgid ""
+"No card required on Free. Published daily limits include up to 200,000 Qwen tokens and 8 hours of"
+" Whisper audio. Shorter rate limits also apply."
+msgstr ""
+"Der kostenlose Tarif erfordert keine Karte. Die veröffentlichten Tageslimits umfassen bis zu "
+"200.000 Qwen-Tokens und 8 Stunden Whisper-Audio. Für kürzere Zeiträume gelten weitere Limits."
+
+#: yt_whisper_subs/library_ai_settings.py:35
+msgid "No card required on Free. The monthly balance covers about 333,000 characters with Simba 3.5."
+msgstr ""
+"Der kostenlose Tarif erfordert keine Karte. Das monatliche Guthaben reicht für etwa 333.000 "
+"Zeichen mit Simba 3.5."
+
+#: yt_whisper_subs/library_ai_settings.py:30
+msgid ""
+"No card required on Workers Free. Text and transcription share 10,000 Neurons each day. The "
+"allowance resets at 00:00 UTC. Use your account ID and a Workers AI API token."
+msgstr ""
+"Workers Free erfordert keine Karte. Text und Transkription teilen sich täglich 10.000 Neurons. "
+"Das Kontingent wird um 00:00 UTC zurückgesetzt. Verwende deine Konto-ID und ein Workers-AI-API-"
+"Token."
+
 #: yt_whisper_subs/library_window_support.py:83
 msgid "No channel check has completed yet."
 msgstr "Es wurde noch keine Kanalprüfung abgeschlossen."
@@ -2123,7 +2171,7 @@ msgstr "Gemeinsamen Modellordner öffnen"
 msgid "Open source"
 msgstr "Quelle öffnen"
 
-#: yt_whisper_subs/library_ai_settings.py:79
+#: yt_whisper_subs/library_ai_settings.py:151
 msgid "OpenAI from environment"
 msgstr "OpenAI aus der Umgebung"
 
@@ -2574,7 +2622,7 @@ msgstr "Bisheriger Wortschatz"
 msgid "Previously removed"
 msgstr "Früher entfernt"
 
-#: yt_whisper_subs/library_ai_settings.py:163
+#: yt_whisper_subs/library_ai_settings.py:244
 msgid "Profile name"
 msgstr "Profilname"
 
@@ -2582,15 +2630,15 @@ msgstr "Profilname"
 msgid "Progress"
 msgstr "Fortschritt"
 
-#: yt_whisper_subs/library_ai_settings.py:164
+#: yt_whisper_subs/library_ai_settings.py:241
 msgid "Provider"
 msgstr "Anbieter"
 
-#: yt_whisper_subs/library_ai_settings.py:150
+#: yt_whisper_subs/library_ai_settings.py:222
 msgid "Provider profile"
 msgstr "Anbieterprofil"
 
-#: yt_whisper_subs/library_ai_settings.py:61
+#: yt_whisper_subs/library_ai_settings.py:133
 msgid "Provider profiles"
 msgstr "Anbieterprofile"
 
@@ -2803,7 +2851,7 @@ msgstr "Gefilterte Downloads entfernen?"
 msgid "Remove filtered downloads…"
 msgstr "Gefilterte Downloads entfernen …"
 
-#: yt_whisper_subs/library_ai_settings.py:42
+#: yt_whisper_subs/library_ai_settings.py:114
 msgid "Remove profile"
 msgstr "Profil entfernen"
 
@@ -3107,6 +3155,10 @@ msgstr "Wörter, Bedeutungen oder Wörterbuchformen suchen …"
 msgid "Seconds to seek backward/forward with mpv's Left/Right arrows. Applies to newly opened players."
 msgstr "Sprungweite in Sekunden für die Links- und Rechtspfeiltaste in mpv. Gilt für neu geöffnete Player."
 
+#: yt_whisper_subs/library_ai_settings.py:236
+msgid "See free allowances, billing, and API key requirements."
+msgstr "Sieh dir kostenlose Kontingente, Abrechnung und Anforderungen an API-Schlüssel an."
+
 #: yt_whisper_subs/library_chapter_actions.py:53
 #, python-brace-format
 msgid "Seek → {timestamp} · {title}"
@@ -3115,6 +3167,12 @@ msgstr "Sprung → {timestamp} · {title}"
 #: yt_whisper_subs/library_widgets.py:223 yt_whisper_subs/library_widgets.py:256
 msgid "Select a downloaded video"
 msgstr "Wähle ein heruntergeladenes Video aus"
+
+#: yt_whisper_subs/library_ai_settings.py:62
+msgid "Select a provider name for current plan details. Each profile needs a key from its provider."
+msgstr ""
+"Wähle einen Anbieternamen für aktuelle Tarifdetails. Jedes Profil benötigt einen Schlüssel des "
+"jeweiligen Anbieters."
 
 #: yt_whisper_subs/library_gui.py:683 yt_whisper_subs/library_gui.py:704
 #: yt_whisper_subs/library_window_actions.py:406
@@ -3488,6 +3546,10 @@ msgstr "Text und Fragen"
 msgid "Text reported"
 msgstr "Text gemeldet"
 
+#: yt_whisper_subs/library_ai_settings.py:69
+msgid "Text to speech"
+msgstr "Sprachausgabe"
+
 #: yt_whisper_subs/library_comprehension_controls.py:52
 msgid "Text type"
 msgstr "Textsorte"
@@ -3613,7 +3675,8 @@ msgstr "Verlauf"
 msgid "Transcribed"
 msgstr "Transkribiert"
 
-#: yt_whisper_subs/library_ai_settings.py:31 yt_whisper_subs/library_practice_labels.py:27
+#: yt_whisper_subs/library_ai_settings.py:68 yt_whisper_subs/library_ai_settings.py:103
+#: yt_whisper_subs/library_practice_labels.py:27
 msgid "Transcription"
 msgstr "Transkription"
 
@@ -3651,7 +3714,7 @@ msgstr "Übersetzungsfehler: {error}"
 msgid "Translation pending"
 msgstr "Übersetzung ausstehend"
 
-#: yt_whisper_subs/library_ai_settings.py:34
+#: yt_whisper_subs/library_ai_settings.py:67 yt_whisper_subs/library_ai_settings.py:106
 msgid "Translation, review, and practice"
 msgstr "Übersetzung, Prüfung und Übungen"
 
@@ -3739,6 +3802,10 @@ msgstr ""
 "Verwende eine kurze, klare Aufnahme mit einer Stimme. Lass das Feld frei, um die ausgewählte "
 "eingebaute Stimme zu verwenden. Die Aufnahme bleibt auf diesem Gerät."
 
+#: yt_whisper_subs/library_ai_settings.py:63
+msgid "Use text-to-speech profiles in Practice → Configure voices."
+msgstr "Verwende Profile für Sprachausgabe unter Üben → Stimmen konfigurieren."
+
 #: yt_whisper_subs/library_verb_forms.py:29
 msgid ""
 "Use the verb form from a statement that starts with the given subject. Leave out the subject and "
@@ -3757,6 +3824,14 @@ msgid "Use your saved vocabulary to understand and write natural sentences in ev
 msgstr ""
 "Nutze deinen gespeicherten Wortschatz, um natürliche Sätze aus dem Alltag zu verstehen und zu "
 "schreiben."
+
+#: yt_whisper_subs/library_ai_settings.py:15
+msgid ""
+"Uses OpenAI API billing. Eligible accounts that opt in to share API traffic can receive daily "
+"tokens with a positive API balance."
+msgstr ""
+"Nutzt die Abrechnung der OpenAI-API. Berechtigte Konten, die der Weitergabe ihres API-Verkehrs "
+"zustimmen, können bei positivem API-Guthaben täglich Tokens erhalten."
 
 #: yt_whisper_subs/practice_service.py:219
 msgid "Using previously checked choices while generation is unavailable."

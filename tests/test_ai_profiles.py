@@ -9,11 +9,13 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from PySide6 import QtCore
 from PySide6 import QtWidgets
 
 from yt_whisper_subs import ai_http
 from yt_whisper_subs import ai_profiles as profiles
 from yt_whisper_subs import cli
+from yt_whisper_subs import i18n
 from yt_whisper_subs import library_ai_settings
 from yt_whisper_subs import library_db
 from yt_whisper_subs import openai_client
@@ -176,3 +178,41 @@ class ProfileDialogTests(unittest.TestCase):
         dialog._speech.setCurrentIndex(0)
         self.assertIsNone(dialog.values()[0].speech)
         self.assertTrue(dialog._model.isEnabled())
+
+    def test_compare_providers_opens_help_without_editing_profile(self):
+        """Browse all available plans while preserving a name and a draft key."""
+
+        app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+        dialog = library_ai_settings._ProfileDialog(None, None)
+        self.addCleanup(dialog.deleteLater)
+        dialog._name.setText("My profile")
+        dialog._key.setText("unsaved-test-key")
+        button = next(item for item in dialog.findChildren(QtWidgets.QPushButton)
+                      if item.text() == i18n.tr("Compare providers…"))
+        guide = dialog.findChild(library_ai_settings._ProviderGuide)
+        observed = []
+
+        def check_guide():
+            """Record the open comparison and close it without accepting the profile."""
+
+            if guide.isVisible():
+                browser = guide.findChild(QtWidgets.QTextBrowser)
+                observed.append((browser.toPlainText(), browser.toHtml()))
+            guide.reject()
+
+        timer = QtCore.QTimer(dialog)
+        timer.setSingleShot(True)
+        timer.timeout.connect(check_guide)
+        timer.start(0)
+        button.click()
+        timer.stop()
+        app.processEvents()
+        self.assertEqual(len(observed), 1)
+        text, document = observed[0]
+        for spec in profiles.SPECS.values():
+            for value in (spec.label, spec.text_model, spec.speech_model, spec.tts_model):
+                if value:
+                    self.assertIn(value, text)
+        self.assertEqual(document.count('href="https://'), len(profiles.SPECS))
+        self.assertEqual(dialog._name.text(), "My profile")
+        self.assertEqual(dialog._key.text(), "unsaved-test-key")

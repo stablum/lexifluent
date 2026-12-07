@@ -906,6 +906,10 @@ API token with Workers AI access. You can save several accounts with the same
 provider, then select one profile for each role. Choose **Save** in Library
 Settings to apply the selections to new work.
 
+In **Add profile…** or **Edit profile…**, choose **Compare providers…** beside
+the provider selector to see which jobs each API supports, free allowances,
+card and account requirements, and links to current plan details.
+
 | Provider | Transcription | Translation, review, chapters, vocabulary, and practice | Practice speech |
 | --- | --- | --- | --- |
 | OpenAI | — | GPT-6 Luna | — |

@@ -82,28 +82,35 @@ QTextEdit#detailDescription {
   background: transparent; color: #b4bdc9; border: 0; padding: 0;
   selection-background-color: #294467;
 }
-QMessageBox QTextEdit {
+QMessageBox QTextEdit, QTextBrowser#providerGuide {
   background: #1c2028; color: #d8dee8; border: 1px solid #363e4a;
   selection-background-color: #294467;
 }
 QTextEdit#detailDescription QScrollBar:vertical,
-QTextBrowser#notificationVideos QScrollBar:vertical {
+QTextBrowser#notificationVideos QScrollBar:vertical,
+QTextBrowser#providerGuide QScrollBar:vertical {
   background: #1b2028; width: 9px; margin: 0;
 }
 QTextEdit#detailDescription QScrollBar::handle:vertical,
-QTextBrowser#notificationVideos QScrollBar::handle:vertical {
+QTextBrowser#notificationVideos QScrollBar::handle:vertical,
+QTextBrowser#providerGuide QScrollBar::handle:vertical {
   background: #485567; border-radius: 4px; min-height: 28px;
 }
 QTextEdit#detailDescription QScrollBar::handle:vertical:hover,
-QTextBrowser#notificationVideos QScrollBar::handle:vertical:hover { background: #5e7188; }
+QTextBrowser#notificationVideos QScrollBar::handle:vertical:hover,
+QTextBrowser#providerGuide QScrollBar::handle:vertical:hover { background: #5e7188; }
 QTextEdit#detailDescription QScrollBar::add-line:vertical,
 QTextEdit#detailDescription QScrollBar::sub-line:vertical,
 QTextBrowser#notificationVideos QScrollBar::add-line:vertical,
-QTextBrowser#notificationVideos QScrollBar::sub-line:vertical { height: 0; }
+QTextBrowser#notificationVideos QScrollBar::sub-line:vertical,
+QTextBrowser#providerGuide QScrollBar::add-line:vertical,
+QTextBrowser#providerGuide QScrollBar::sub-line:vertical { height: 0; }
 QTextEdit#detailDescription QScrollBar::add-page:vertical,
 QTextEdit#detailDescription QScrollBar::sub-page:vertical,
 QTextBrowser#notificationVideos QScrollBar::add-page:vertical,
-QTextBrowser#notificationVideos QScrollBar::sub-page:vertical { background: transparent; }
+QTextBrowser#notificationVideos QScrollBar::sub-page:vertical,
+QTextBrowser#providerGuide QScrollBar::add-page:vertical,
+QTextBrowser#providerGuide QScrollBar::sub-page:vertical { background: transparent; }
 QSplitter#catalogSplitter::handle {
   background: #171a21; border-top: 1px solid #303844; border-bottom: 1px solid #303844;
 }
