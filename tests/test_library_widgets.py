@@ -28,6 +28,7 @@ from lexifluent import library_metadata_db  # noqa: E402
 from lexifluent import library_model  # noqa: E402
 from lexifluent import library_types as types  # noqa: E402
 from lexifluent import library_window_support  # noqa: E402
+from lexifluent import library_settings  # noqa: E402
 from lexifluent import library_widgets  # noqa: E402
 from lexifluent import library_workers  # noqa: E402
 from lexifluent import playback_progress  # noqa: E402
@@ -118,8 +119,8 @@ class DetailPanelTests(unittest.TestCase):
         Example: April 2026 is returned as `2026-04-01` after Save.
         """
 
-        values = library_widgets.SettingsValues(4, "firefox", True, False, 50, "2026-04-01")
-        dialog = library_widgets.SettingsDialog(values)
+        values = library_settings.SettingsValues(4, "firefox", True, False, 50, "2026-04-01")
+        dialog = library_settings.SettingsPage(values)
 
         self.assertEqual(dialog.values(), values)
 
@@ -151,15 +152,10 @@ class DetailPanelTests(unittest.TestCase):
 
     @mock.patch("lexifluent.library_window_actions.QtWidgets.QMessageBox.warning")
     @mock.patch("lexifluent.windows_startup._winreg", None)
-    @mock.patch("lexifluent.library_window_actions.library_widgets.SettingsDialog")
-    def test_library_settings_persist_without_windows_registry(
-        self, dialog_cls: mock.Mock, warning: mock.Mock,
-    ) -> None:
+    def test_library_settings_persist_without_windows_registry(self, warning: mock.Mock) -> None:
         """Save ordinary settings on Debian while Windows startup is unavailable."""
 
-        dialog = dialog_cls.return_value
-        dialog.exec.return_value = QtWidgets.QDialog.DialogCode.Accepted
-        dialog.values.return_value = library_widgets.SettingsValues(6, "", True, False, 50, "")
+        current = library_settings.SettingsValues(4, "", True, False, 50, "")
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             db = library_db.LibraryDb(root / "library" / "catalog.sqlite3")
@@ -169,7 +165,7 @@ class DetailPanelTests(unittest.TestCase):
             window._app_db, window._app_root = db, root
             window._service.apply_retention.return_value = 0
 
-            library_gui.LibraryWindow._edit_settings(window)
+            self.assertTrue(library_gui.LibraryWindow._save_settings(window, current._replace(check_hours=6), current))
 
             warning.assert_not_called()
             self.assertEqual(library_db.LibraryDb(db.path).setting("check_hours", ""), "6")
@@ -177,10 +173,8 @@ class DetailPanelTests(unittest.TestCase):
     @mock.patch("lexifluent.library_window_actions.windows_startup.supported", return_value=True)
     @mock.patch("lexifluent.library_window_actions.windows_startup.set_enabled")
     @mock.patch("lexifluent.library_window_actions.windows_startup.is_enabled")
-    @mock.patch("lexifluent.library_window_actions.library_widgets.SettingsDialog")
     def test_gui_settings_control_windows_login_start(
         self,
-        dialog_cls: mock.Mock,
         is_enabled: mock.Mock,
         set_enabled: mock.Mock,
         _supported: mock.Mock,
@@ -191,9 +185,7 @@ class DetailPanelTests(unittest.TestCase):
         """
 
         is_enabled.return_value = False
-        values = library_widgets.SettingsValues(4, "", True, True, 50, "")
-        dialog_cls.return_value.exec.return_value = QtWidgets.QDialog.DialogCode.Accepted
-        dialog_cls.return_value.values.return_value = values
+        values = library_settings.SettingsValues(4, "", True, True, 50, "")
         db = mock.Mock()
         db.setting.side_effect = lambda _key, default: default
         root = Path("D:/Videos")
@@ -203,30 +195,20 @@ class DetailPanelTests(unittest.TestCase):
         window._app_db, window._app_root = db, root
         window._service.apply_retention.return_value = 0
 
-        library_gui.LibraryWindow._edit_settings(window)
+        current = library_gui.LibraryWindow._load_settings(window)
+        self.assertTrue(library_gui.LibraryWindow._save_settings(window, values, current))
 
         is_enabled.assert_called_once_with(root)
         set_enabled.assert_called_once_with(True, root)
         db.set_setting.assert_any_call("check_hours", 4)
 
-    @mock.patch("lexifluent.library_window_actions.windows_startup.set_enabled")
-    @mock.patch("lexifluent.library_window_actions.windows_startup.is_enabled")
-    @mock.patch("lexifluent.library_window_actions.library_widgets.SettingsDialog")
-    def test_new_browser_cookies_release_deferred_metadata(
-        self,
-        dialog_cls: mock.Mock,
-        is_enabled: mock.Mock,
-        set_enabled: mock.Mock,
-    ) -> None:
+    def test_new_browser_cookies_release_deferred_metadata(self) -> None:
         """Retry cooled-down age-gated rows when usable credentials are supplied.
 
         Example: changing the cookie source from empty to Firefox retries now.
         """
 
-        is_enabled.return_value = False
-        values = library_widgets.SettingsValues(4, "firefox", True, False, 50, "")
-        dialog_cls.return_value.exec.return_value = QtWidgets.QDialog.DialogCode.Accepted
-        dialog_cls.return_value.values.return_value = values
+        current = library_settings.SettingsValues(4, "", True, False, 50, "")
         db = mock.Mock()
         db.setting.side_effect = lambda _key, default: default
         db.reset_metadata_attempts.return_value = 1
@@ -236,7 +218,7 @@ class DetailPanelTests(unittest.TestCase):
         window._app_db, window._app_root = db, window._service.out_dir
         window._service.apply_retention.return_value = 0
 
-        library_gui.LibraryWindow._edit_settings(window)
+        library_gui.LibraryWindow._save_settings(window, current._replace(cookies_from_browser="firefox"), current)
 
         db.reset_metadata_attempts.assert_called_once_with()
         window._schedule_metadata_backfill.assert_called_once_with(immediate=True)

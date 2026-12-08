@@ -23,7 +23,6 @@ from lexifluent import library_model  # noqa: E402
 from lexifluent import library_service  # noqa: E402
 from lexifluent import library_types as types  # noqa: E402
 from lexifluent import library_views as views  # noqa: E402
-from lexifluent import library_widgets  # noqa: E402
 from lexifluent import mpv_ipc  # noqa: E402
 from lexifluent import playback_progress as playback  # noqa: E402
 
@@ -141,29 +140,22 @@ class WatchedTests(unittest.TestCase):
         self.assertTrue(effective.completed)
         self.assertEqual(effective.position_seconds, 85)
 
-    def test_settings_control_saves_threshold_and_survives_restart(self) -> None:
+    @mock.patch("lexifluent.windows_startup.is_enabled", return_value=False)
+    def test_settings_control_saves_threshold_and_survives_restart(self, _startup) -> None:
         """Use real edited values and the production settings persistence action.
 
         Example: reopening the library retains a manually chosen 87.5 percent.
         """
 
-        values = library_widgets.SettingsValues(4, "", True, False, 50, "")
-        dialog = library_widgets.SettingsDialog(values)
-        self.addCleanup(dialog.close)
-        control = dialog.findChild(QtWidgets.QDoubleSpinBox, "watchedPercent")
+        self._window._show_settings()
+        page = self._window._workspaces.currentWidget()
+        control = page.findChild(QtWidgets.QDoubleSpinBox, "watchedPercent")
         self.assertEqual(control.value(), 95)
         self.assertEqual((control.minimum(), control.maximum()), (1, 100))
         control.setValue(87.5)
-        values = dialog.values()
-        self.assertEqual(values.watch.percent, 87.5)
-        with (
-            mock.patch("lexifluent.library_window_actions.windows_startup.is_enabled", return_value=False),
-            mock.patch("lexifluent.library_window_actions.windows_startup.set_enabled"),
-            mock.patch("lexifluent.library_window_actions.library_widgets.SettingsDialog") as dialog_cls,
-        ):
-            dialog_cls.return_value.exec.return_value = QtWidgets.QDialog.DialogCode.Accepted
-            dialog_cls.return_value.values.return_value = values
-            self._window._edit_settings()
+        self.assertEqual(page.values().watch.percent, 87.5)
+        buttons = page.findChild(QtWidgets.QDialogButtonBox)
+        buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Save).click()
         reopened = library_db.LibraryDb(self._db.path)
         reopened.initialize()
         self.assertEqual(reopened.watch_policy().percent, 87.5)

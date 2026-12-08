@@ -23,7 +23,7 @@ from lexifluent import download_prefs  # noqa: E402
 from lexifluent import library_gui  # noqa: E402
 from lexifluent import library_service  # noqa: E402
 from lexifluent import library_types as types  # noqa: E402
-from lexifluent import library_widgets  # noqa: E402
+from lexifluent import library_settings  # noqa: E402
 from lexifluent import youtube  # noqa: E402
 from tests import test_library as fixtures  # noqa: E402
 
@@ -149,8 +149,8 @@ class NativePrefsTests(unittest.TestCase):
         Example: selecting Best available makes the fallback checkbox irrelevant.
         """
 
-        values = library_widgets.SettingsValues(4, "", True, False, 50, "")
-        dialog = library_widgets.SettingsDialog(values)
+        values = library_settings.SettingsValues(4, "", True, False, 50, "")
+        dialog = library_settings.SettingsPage(values)
         self.addCleanup(dialog.close)
         resolution = dialog.findChild(QtWidgets.QComboBox, "videoResolution")
         higher = dialog.findChild(QtWidgets.QCheckBox, "allowHigherResolution")
@@ -164,22 +164,15 @@ class NativePrefsTests(unittest.TestCase):
         self.assertTrue(higher.isEnabled())
         self.assertFalse(higher.isChecked())
 
-    @mock.patch("lexifluent.library_window_actions.windows_startup.set_enabled")
-    @mock.patch("lexifluent.library_window_actions.windows_startup.is_enabled", return_value=False)
-    @mock.patch("lexifluent.library_window_actions.library_widgets.SettingsDialog")
-    def test_saved_settings_reach_reloaded_downloads(
-        self, dialog_cls: mock.Mock, _is_enabled: mock.Mock, _set_enabled: mock.Mock,
-    ) -> None:
+    def test_saved_settings_reach_reloaded_downloads(self) -> None:
         """Save via the window action and inspect the next real pipeline command.
 
         Example: a reopened library sends a durable 720p ceiling to the CLI.
         """
 
-        values = library_widgets.SettingsValues(
+        values = library_settings.SettingsValues(
             4, "", True, False, 50, "", download_prefs.VideoPrefs(720, False),
         )
-        dialog_cls.return_value.exec.return_value = QtWidgets.QDialog.DialogCode.Accepted
-        dialog_cls.return_value.values.return_value = values
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             paths = {"python": Path(sys.executable)}
@@ -187,7 +180,7 @@ class NativePrefsTests(unittest.TestCase):
             window = mock.Mock()
             window._service = service
             window._app_db, window._app_root = service.db, service.out_dir
-            library_gui.LibraryWindow._edit_settings(window)
+            library_gui.LibraryWindow._save_settings(window, values, values._replace(download=download_prefs.VideoPrefs()))
             self.assertEqual(service.video_prefs(), values.download)
             restarted = library_service.LibraryService(root, paths)
             self.assertEqual(restarted.video_prefs(), values.download)

@@ -156,7 +156,7 @@ class ProviderRequestTests(unittest.TestCase):
         self.assertEqual(whisper_cloud._cues(entries, 2_000, 2_000, 5_000), [srt.SubtitleCue(2_400, 3_200, "Hallo.")])
 
 
-class ProfileDialogTests(unittest.TestCase):
+class ProfileEditorTests(unittest.TestCase):
     """Keep the text and transcription choices independent in the native editor."""
 
     def test_selects_two_profiles_and_returns_to_local(self):
@@ -168,7 +168,8 @@ class ProfileDialogTests(unittest.TestCase):
         cloudflare = _profile(profiles.Provider.CLOUDFLARE, "Workers AI access")
         settings = profiles.Settings((luna, groq, cloudflare), speech_id=cloudflare.id,
                                      local_model="small", local_device="cpu")
-        dialog = library_ai_settings.ProfilesDialog(settings)
+        with mock.patch.object(profiles, "load", return_value=settings):
+            dialog = library_ai_settings.ProfilesPage(mock.Mock())
         self.addCleanup(dialog.deleteLater)
         self.assertEqual(dialog._speech.findData(luna.id), -1)
         self.assertTrue(dialog._form.isRowVisible(dialog._speech_model))

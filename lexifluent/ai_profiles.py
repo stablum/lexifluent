@@ -100,7 +100,7 @@ class Profile(NamedTuple):
         try:
             key = provider_credentials.get(self.credential)
         except RuntimeError as exc:
-            raise RuntimeError(f"{exc} Edit the {self.name!r} profile in Settings.") from None
+            raise RuntimeError(f"{exc} Edit the {self.name!r} profile in the AI providers tab.") from None
         if cache is not None:
             cache[self.credential] = key
         return key

@@ -3,7 +3,8 @@
 lexifluent is a Windows and Linux desktop app for learning languages with
 YouTube and local videos. It brings bilingual subtitles, saved vocabulary, and
 spaced practice together in the **YouTube Library**, **Practice**, and
-**Vocabulary** tabs. Launch it with `python -m lexifluent` or, on Windows,
+**Vocabulary** tabs. Use the **Settings** and **AI providers** tabs to configure
+the app. Launch it with `python -m lexifluent` or, on Windows,
 `lexifluent.pyw`. The [language pair selector](#language-pairs) switches
 catalogs and exercises without restarting.
 
@@ -366,7 +367,7 @@ for YouTube in `~/.local/bin` or another directory on your desktop session's
 WSLg for the desktop window and audio. When saving a provider token for the
 first time, Debian may ask you to create a default keyring. Choose a password
 for the local keyring in the system prompt. On later saves, unlock the
-keyring if prompted. If saving fails, the AI providers dialog keeps your
+keyring if prompted. If saving fails, the AI providers tab keeps your
 draft so you can retry.
 
 ### First launch and updates
@@ -400,7 +401,7 @@ before this launcher change, save **Start quietly in the system tray when I
 sign in** in Settings to refresh the registered command. The catalog and media
 are still in `~/Videos/yt-whisper-subs` by default.
 
-In **lexifluent → Configure AI providers…**, choose a hosted
+In the **AI providers** tab, choose a hosted
 transcription and text provider. Choose a cloud voice in **Practice →
 Configure voices**. Run the same installer again after updating the checkout
 or moving it. Add `--piper`, `--whisper cpu`, or `--whisper cuda` to install
@@ -433,7 +434,7 @@ restoring the window, recovering even when Windows hid it while Qt still
 considered it visible. **Start quietly in the system tray** remains controlled
 by the application's explicit startup flag.
 
-Choose **lexifluent → Settings**, enable **Start quietly in the system tray when I
+Open **Settings**, enable **Start quietly in the system tray when I
 sign in**, and click Save to start the library with the current Windows user.
 This writes one exact value under the current user's standard Windows Run key,
 needs no administrator rights, preserves the selected output root, and uses
@@ -459,7 +460,7 @@ or:
 uv run --no-sync python lexifluent_cli.py --url "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
-For hosted transcription from the CLI, save a profile in Settings and
+For hosted transcription from the CLI, save a profile in **AI providers** and
 pass `--library-ai`. For local transcription, install the matching Whisper
 extra and choose `--device cpu` or `--device cuda`.
 
@@ -756,8 +757,8 @@ uv run --no-project --python 3.14 python -m tools.install --whisper cuda
 The installer saves the selected extras next to the environment in
 `venv.install-options.json`. Run the same command with no flags after updating
 the project to reinstall those choices from the new lockfile. Use `--no-piper`
-or `--whisper none` to remove those runtimes. Choose the corresponding backend
-in Settings. Installed engines and active providers are independent.
+or `--whisper none` to remove those runtimes. Choose Local Whisper in
+**AI providers** and a local voice in **Practice → Configure voices**.
 An existing environment without an installation receipt is inspected for Piper
 and CPU or CUDA Whisper so those selections carry through the first update.
 
@@ -842,7 +843,7 @@ with unreported heights are a last resort after all known heights. The stages
 are checked before transport preferences on HLS retries. These are compressed
 source streams; the script does not resize or re-encode them.
 
-Under **lexifluent → Settings**, choose **Preferred video resolution** (360p through
+In **Settings**, choose **Preferred video resolution** (360p through
 4320p, or **Best available**) and **Allow higher resolution when preferred is
 unavailable**. The defaults are 1080p with higher-resolution fallback enabled.
 Choosing another preferred resolution substitutes that target and its next
@@ -893,7 +894,14 @@ and keeps its place when you switch, including the catalog filters, the open
 practice question, and the selected vocabulary occurrence. **Ctrl+Shift+R**
 opens Practice, **Ctrl+Shift+W** opens Vocabulary, and **Escape** returns to the
 catalog. Tray actions and reminders reuse the same window and preserve its
-maximized state. Practice and Vocabulary load on their first visit.
+maximized state. Practice, Vocabulary, Settings, and AI providers load on their
+first visit.
+
+Open **Settings** to configure the interface, downloads, playback, scheduling,
+and reminders. Open **AI providers** to manage profiles, active models, and
+Local Whisper. Both tabs keep drafts as you move between pages. **Save**
+applies the changes and **Cancel** restores saved values. The corresponding app
+menu actions open the same tabs.
 
 The library contains:
 
@@ -919,7 +927,7 @@ of the status bar, where it stays visible during activity messages. Both use
 
 ### AI Providers
 
-Open **lexifluent → Configure AI providers…**. In **Saved provider profiles**,
+Open the **AI providers** tab. In **Saved provider profiles**,
 add a profile with a name, provider, and API key. Cloudflare also
 needs your account ID and an API token with Workers AI access. You can save
 several accounts with the same provider. In **Active providers**, use the
@@ -1001,7 +1009,7 @@ are tuned for text with spaces between words.
 ### Interface Languages
 
 Choose **English**, **Nederlands**, **Français**, **Italiano**, **Deutsch**, or
-**Español** under **lexifluent → Settings → Interface language**. English is the
+**Español** under **Settings → Interface language**. English is the
 default. German and Spanish are available from version **0.7.3**.
 Language names always appear in their own language so the selector remains
 recognizable. Save the preference, then quit and reopen the library to apply it;
@@ -1169,9 +1177,9 @@ timer, and leaving gives you the full reading time again. A practice reminder
 stays visible in the balloon when the video list expires. Click a title to
 restore the library, clear search and smart-view filters, and select that video
 in **Pinned**. This does not start playback or a download. **Open library**
-opens the Pinned list, and **Settings…** opens the same library settings dialog.
+opens the Pinned list, and **Settings…** opens the **Settings** tab.
 
-Under **lexifluent → Settings → Pinned-channel notifications**, configure:
+Under **Settings → Pinned-channel notifications**, configure:
 
 - **Notify me about new videos** turns video alerts on or off. Turning it off
   clears the video list and its queued titles.
@@ -1226,7 +1234,7 @@ sentence translations, dictation and comprehension. The balloon's chart covers
 the seven days ending today. Reading and listening comprehension counts appear
 separately in the Activity calendar's selected-day details.
 
-Under **lexifluent → Settings → Daily practice reminder**, enable/disable reminders
+Under **Settings → Daily practice reminder**, enable/disable reminders
 independently of pinned-channel notifications and set **Snooze for** from **1–72
 hours**, default **4**. Disabling the reminder removes its section immediately.
 The reminder uses local SQLite history.
@@ -1440,7 +1448,7 @@ position and duration every five seconds. SQLite retains the furthest observed
 position, so rewinding or replaying a video never moves the bar backward.
 The bar and saved completion remain visible after the download and yields are removed.
 
-Under **lexifluent → Settings**, **Watched threshold** controls the percentage
+In **Settings**, **Watched threshold** controls the percentage
 required for automatic completion, from 1% to 100% in 0.1% steps. It defaults
 to 95% and is saved per library output root. Saving applies immediately to
 existing progress and active playback sessions. Lowering the threshold can
@@ -1574,7 +1582,7 @@ waiting entries as **Channel queued** and records when each really starts.
 Metadata hydration is low priority, schedules only one item at a time, and does
 not add its entire backlog to the queue.
 
-Configure both controls under **lexifluent → Settings**. **Recent history** is a
+Configure both controls in **Settings**. **Recent history** is a
 per-section count, so the default retains at most roughly 100 deduplicated
 remote entries per channel. **Published since** is optional; choose a date such
 as `2026-04-01` to discard older untouched remote listings. Saving a cutoff
@@ -1585,8 +1593,8 @@ A partial refresh never prunes. Any entry with download, watch, or deliberate
 removal history is exempt from both retention controls, even with no local file.
 Retention never deletes subtitle, chapter, or metadata files.
 
-The default interval is four hours and can be changed from **lexifluent →
-Settings**. The schedule is persisted in SQLite, so reopening the app performs
+The default interval is four hours and can be changed in **Settings**.
+The schedule is persisted in SQLite, so reopening the app performs
 an overdue check. Checks run only while the application process is open; closing
 the window keeps it in the system tray by default. Choose **lexifluent → Quit** to
 stop checks completely.
@@ -2381,7 +2389,7 @@ These two bindings override the corresponding user bindings only in this
 project's player processes. Other keys and persistent mpv configuration are
 unchanged.
 
-Set **lexifluent → Settings → mpv seek step** to change the library's step in
+Set **Settings → mpv seek step** to change the library's step in
 seconds. It is saved per output root and applies to newly opened players,
 including playback from vocabulary occurrences; reopen a video after saving.
 The CLI uses `--mpv-seek-seconds`, independently of the library's saved value:
@@ -3805,8 +3813,8 @@ practice API whenever approved unused stock is insufficient.
 
 #### Cloud voice setup
 
-1. Add a named Speechify or Cartesia profile in **lexifluent → Configure AI
-   providers…** and click **Save**. Accounts can be reused
+1. Add a named Speechify or Cartesia profile in **AI providers** and click
+   **Save**. Accounts can be reused
    across language pairs and their keys are stored in the system credential store.
 2. In **Practice → Configure voices…**, add a voice, select its cloud engine and
    API profile, and paste the voice ID from the provider. The voice uses the
@@ -4371,6 +4379,7 @@ High-level groups:
 | `lexifluent.library_progress` | Native pipeline and watched progress-bar rendering. |
 | `lexifluent.library_layout` | Default, persisted, and resettable table-column and video-inspector geometry. |
 | `lexifluent.library_widgets` | Native smart-filter shelf, dialogs, scroll-bounded bilingual chapter inspector, selected-video details, and activity trace. |
+| `lexifluent.library_settings` / `lexifluent.library_ai_settings` | Settings and AI providers tabs, including draft editing, provider profile management, and the cloud provider guide. |
 | `lexifluent.library_chapter_actions` | GUI chapter generation, live-player seeking, and timestamp-aware playback fallback. |
 | `lexifluent.library_window_actions`, `library_window_menus` | Selection, settings, download/repair actions, and translated menu/tray construction. |
 | `lexifluent.library_removal_actions` | Selected/filtered scope capture, shared exact-file confirmation, and cleanup worker dispatch. |

@@ -1,6 +1,6 @@
 """Own translated menu and tray actions separately from runtime scheduling.
 
-Example: Settings is available in either workspace and the tray can open Practice directly.
+Example: the menu opens the Settings tab and the tray can open Practice directly.
 """
 
 from PySide6 import QtCore
@@ -21,10 +21,8 @@ class MenusMixin:
         """
 
         app_menu = self.menuBar().addMenu(lexifluent.APP_NAME)
-        settings = app_menu.addAction(i18n.tr('Settings…'))
-        settings.triggered.connect(self._edit_settings)
-        providers = app_menu.addAction(i18n.tr("Configure AI providers…"))
-        providers.triggered.connect(self._edit_ai_providers)
+        app_menu.addAction(i18n.tr('Settings…'), self._show_settings)
+        app_menu.addAction(i18n.tr("Configure AI providers…"), self._show_ai_providers)
         app_menu.addSeparator()
         quit_action = app_menu.addAction(i18n.tr('Quit'))
         quit_action.triggered.connect(self._quit)

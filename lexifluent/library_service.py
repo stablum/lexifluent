@@ -114,7 +114,7 @@ class LibraryService(
     def reload_clients(self) -> None:
         """Apply saved cookies and resolution policy to subsequent operations.
 
-        Example: `service.reload_clients()` after the settings dialog.
+        Example: `service.reload_clients()` after saving from the Settings tab.
         """
 
         cookies = self.cookies_from_browser()

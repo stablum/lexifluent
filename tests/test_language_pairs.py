@@ -237,26 +237,12 @@ class LanguagePairTests(unittest.TestCase):
             self.assertEqual(dutch_archive.read_text(encoding="utf-8"), dutch)
 
     def test_ai_provider_saved_in_one_pair_is_used_in_another(self) -> None:
-        """Save once from the app menu and reuse the profile in a new pair and its worker."""
+        """Retry Save in the AI providers tab and refresh the same tab in another pair."""
 
         qt = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
         italian = language_pairs.LanguagePair.parse("it-en")
         profile = ai_profiles.Profile.edited("Workers AI", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-token")
         settings = ai_profiles.Settings((profile,), profile.id, profile.id)
-
-        opened = []
-
-        def click_save(dialog):
-            """Populate the transient profile and use the dialog's real Save button."""
-
-            opened.append(dialog)
-            if not dialog._profiles:
-                dialog._profiles[profile.id] = profile
-                dialog._keys[profile.credential] = "test-token"
-                dialog._populate(profile.id, profile.id)
-            buttons = dialog.findChild(QtWidgets.QDialogButtonBox)
-            buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Save).click()
-            return dialog.result()
 
         with (
             tempfile.TemporaryDirectory() as tmp,
@@ -266,25 +252,56 @@ class LanguagePairTests(unittest.TestCase):
             mock.patch.object(ai_profiles, "_library_settings", ai_profiles.Settings()),
             mock.patch.object(ai_profiles.provider_credentials, "put", side_effect=[RuntimeError("Locked"), None]) as put,
             mock.patch.object(QtWidgets.QMessageBox, "warning") as warn,
-            mock.patch.object(library_ai_settings.ProfilesDialog, "exec", click_save),
+            mock.patch.object(library_ai_settings._ProfileDialog, "exec", return_value=QtWidgets.QDialog.DialogCode.Accepted),
+            mock.patch.object(library_ai_settings._ProfileDialog, "values", return_value=(profile, "test-token")),
         ):
             base = Path(tmp).resolve()
             registry = language_pairs.Registry(base)
             sessions = library_language_pairs.Sessions(registry, {"python": Path(sys.executable)}, qt)
             original = sessions.window(registry.active)
+            default_pair = registry.active
             cleanup.callback(original._prepare_to_quit)
-            app_menu = original.menuBar().actions()[0].menu()
-            configure = next(action for action in app_menu.actions() if action.text() == "Configure AI providers…")
-            configure.trigger()
-            self.assertEqual(len(opened), 2)
-            self.assertIs(opened[0], opened[1])
-            warn.assert_called_once()
-            self.assertEqual(put.call_args_list, [mock.call(profile.credential, "test-token")] * 2)
-
+            cleanup.callback(original.hide)
             sessions._switch(italian)
             other = sessions.window(italian)
             cleanup.callback(other._prepare_to_quit)
             cleanup.callback(other.hide)
+            other_tabs = other._workspace_tabs
+            provider_tab = next(idx for idx in range(other_tabs.count()) if other_tabs.tabText(idx) == "AI providers")
+            other_tabs.setCurrentIndex(provider_tab)
+            other_page = other._workspaces.currentWidget()
+            self.assertEqual(other_page.values()[0], ai_profiles.Settings())
+            sessions._switch(default_pair)
+
+            app_menu = original.menuBar().actions()[0].menu()
+            configure = next(action for action in app_menu.actions() if action.text() == "Configure AI providers…")
+            configure.trigger()
+            page = original._workspaces.currentWidget()
+            self.assertIs(page.window(), original)
+            self.assertEqual(original._workspace_tabs.currentIndex(), provider_tab)
+            add = next(button for button in page.findChildren(QtWidgets.QPushButton) if button.text() == "Add profile…")
+            add.click()
+            page._text.setCurrentIndex(page._text.findData(profile.id))
+            page._speech.setCurrentIndex(page._speech.findData(profile.id))
+            buttons = page.findChild(QtWidgets.QDialogButtonBox)
+            save = buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Save)
+            save.click()
+            self.assertEqual(ai_profiles.load(original._app_db), ai_profiles.Settings())
+            self.assertEqual(page.values(), (settings, {profile.credential: "test-token"}))
+            original._workspace_tabs.setCurrentIndex(0)
+            original._workspace_tabs.setCurrentIndex(provider_tab)
+            self.assertIs(original._workspaces.currentWidget(), page)
+            save.click()
+            self.assertEqual(page.values(), (settings, {}))
+            warn.assert_called_once()
+            self.assertEqual(put.call_args_list, [mock.call(profile.credential, "test-token")] * 2)
+            page._speech.setCurrentIndex(0)
+            buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Cancel).click()
+            self.assertEqual(page.values()[0], settings)
+
+            sessions._switch(italian)
+            self.assertIs(other._workspaces.currentWidget(), other_page)
+            self.assertEqual(other_page.values()[0], settings)
             self.assertEqual(ai_profiles.load(other._app_db), settings)
             self.assertEqual(other._service.db.setting("ai_provider_profiles", ""), "")
             self.assertEqual(ai_profiles.text_profile(argparse.Namespace()), profile)

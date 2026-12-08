@@ -24,6 +24,7 @@ from lexifluent import library_notifications
 from lexifluent import library_progress
 from lexifluent import library_removal_actions
 from lexifluent import library_service
+from lexifluent import library_settings
 from lexifluent import library_theme
 from lexifluent import library_types as types
 from lexifluent import library_views as views
@@ -34,11 +35,13 @@ from lexifluent import library_widgets
 from lexifluent import library_workers
 from lexifluent import library_vocabulary
 from lexifluent import pipeline_progress as progress
+from lexifluent import windows_startup
 
 
-_LIBRARY_TAB, _PRACTICE_TAB, _VOCABULARY_TAB = range(3)
+_LIBRARY_TAB, _PRACTICE_TAB, _VOCABULARY_TAB, _SETTINGS_TAB, _AI_PROVIDERS_TAB = range(5)
 
 if TYPE_CHECKING:
+    from lexifluent import library_ai_settings
     from lexifluent import library_practice
 
 
@@ -165,6 +168,8 @@ class LibraryWindow(
         self._quitting = False
         self._vocabulary: library_vocabulary.VocabularyView | None = None
         self._practice: library_practice.PracticeView | None = None
+        self._settings: library_settings.SettingsPage | None = None
+        self._ai_providers: library_ai_settings.ProfilesPage | None = None
         self._ui = self._build_ui()
         self._layout_timer = QtCore.QTimer(self)
         self._layout_timer.setSingleShot(True)
@@ -182,7 +187,7 @@ class LibraryWindow(
             service.db, self._tray, practicing=self._practice_in_foreground,
         )
         self._notifications.video_requested.connect(self._notification_video)
-        self._notifications.settings_requested.connect(self._notification_settings)
+        self._notifications.settings_requested.connect(self._show_settings)
         self._notifications.practice_requested.connect(lambda activity: self._show_practice(activity, sequence=not activity))
         QtWidgets.QApplication.instance().aboutToQuit.connect(self._prepare_to_quit)
         self._connect_actions()
@@ -264,6 +269,8 @@ class LibraryWindow(
             idx = self._workspace_tabs.addTab(title)
             self._workspace_tabs.setTabToolTip(idx, shortcut)
             QtGui.QShortcut(QtGui.QKeySequence(shortcut), self, show)
+        self._workspace_tabs.addTab(i18n.tr("Settings"))
+        self._workspace_tabs.addTab(i18n.tr("AI providers"))
         self._workspace_tabs.currentChanged.connect(self._workspace_changed)
         shell = QtWidgets.QWidget()
         layout = QtWidgets.QVBoxLayout(shell)
@@ -329,6 +336,10 @@ class LibraryWindow(
 
         self._tray.setVisible(active and QtWidgets.QSystemTrayIcon.isSystemTrayAvailable())
         self._notifications.set_active(active)
+        if active and self._settings is not None:
+            self._settings.refresh_shared(
+                self._app_db.setting("ui_language", "en"), windows_startup.is_enabled(self._app_root),
+            )
 
     def _build_sidebar(self) -> tuple[QtWidgets.QFrame, QtWidgets.QListWidget]:
         """Create the library filters and channel-subscription list.
@@ -472,10 +483,50 @@ class LibraryWindow(
             self._workspaces.addWidget(self._vocabulary)
         self._select_workspace(_VOCABULARY_TAB, self._vocabulary)
 
+    def _show_settings(self) -> None:
+        """Open the catalog preferences from the tab, menu, or notification balloon."""
+
+        if self._settings is None:
+            page = library_settings.SettingsPage(self._load_settings(), self._workspaces)
+            page.save_requested.connect(self._apply_settings)
+            page.cancel_requested.connect(lambda: page.load(self._load_settings()))
+            self._settings = page
+            self._workspaces.addWidget(page)
+        self._select_workspace(_SETTINGS_TAB, self._settings)
+
+    def _apply_settings(self) -> None:
+        """Keep the editor on screen and confirm when the preferences have been saved."""
+
+        page = self._settings
+        assert page is not None
+        if self._save_settings(page.values(), page.saved_values):
+            page.load(self._load_settings())
+            self._settings_saved()
+
+    def _show_ai_providers(self) -> None:
+        """Open the shared provider configuration, building its editor on the first visit."""
+
+        if self._ai_providers is None:
+            from lexifluent import library_ai_settings
+
+            page = library_ai_settings.ProfilesPage(self._app_db, self._workspaces)
+            page.saved.connect(self._settings_saved)
+            page.text_changed.connect(self.practice_changed)
+            self._ai_providers = page
+            self._workspaces.addWidget(page)
+        self._select_workspace(_AI_PROVIDERS_TAB, self._ai_providers)
+
+    def _settings_saved(self) -> None:
+        """Acknowledge a successful save while leaving the tab available for further edits."""
+
+        self.statusBar().showMessage(i18n.tr("Settings saved"), 5000)
+
     def _workspace_changed(self, idx: int) -> None:
         """Route top tabs through the same entry points as their shortcuts and tray actions."""
 
-        show = (self._show_library, self._show_practice, self._show_vocabulary)[idx]
+        show = (
+            self._show_library, self._show_practice, self._show_vocabulary, self._show_settings, self._show_ai_providers,
+        )[idx]
         show()
 
     def _select_workspace(self, idx: int, page: QtWidgets.QWidget) -> None:

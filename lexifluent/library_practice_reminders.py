@@ -55,20 +55,18 @@ class ReminderPrefs(NamedTuple):
 class ReminderSettings(QtWidgets.QGroupBox):
     """Expose reminder enablement and snooze alongside existing notifications; e.g. choose six hours."""
 
-    def __init__(self, prefs: ReminderPrefs) -> None:
+    def __init__(self) -> None:
         """Keep dismissal semantics visible in the form; e.g. close and Escape also snooze."""
 
         super().__init__(i18n.tr('Daily practice reminder'))
         self.setObjectName("practiceReminderSettings")
         self._enabled = QtWidgets.QCheckBox(i18n.tr("Remind me on days I haven't practiced"))
         self._enabled.setObjectName("practiceReminderEnabled")
-        self._enabled.setChecked(prefs.enabled)
         self._hours = QtWidgets.QSpinBox()
         self._hours.setObjectName("practiceSnoozeHours")
         self._hours.setRange(*SNOOZE_HOURS)
         self._hours.setSuffix(" h")
-        self._hours.setValue(prefs.snooze_hours)
-        self._hours.setEnabled(prefs.enabled)
+        self._hours.setEnabled(False)
         self._enabled.toggled.connect(self._hours.setEnabled)
         note = QtWidgets.QLabel(i18n.tr(
             'Closing the balloon snoozes it. Submitted answers keep reminders quiet for at least '
@@ -82,6 +80,12 @@ class ReminderSettings(QtWidgets.QGroupBox):
         form.addRow(self._enabled)
         form.addRow(i18n.tr('Snooze for'), self._hours)
         form.addRow(note)
+
+    def load(self, prefs: ReminderPrefs) -> None:
+        """Restore the saved reminder controls, e.g. after Cancel in Settings."""
+
+        self._enabled.setChecked(prefs.enabled)
+        self._hours.setValue(prefs.snooze_hours)
 
     def values(self) -> ReminderPrefs:
         """Return the edited policy; e.g. Cancel leaves the persisted deadline and controls alone."""

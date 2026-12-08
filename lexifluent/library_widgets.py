@@ -6,7 +6,6 @@ Example: `AddChannelDialog(parent).values()` returns subscription input.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import NamedTuple
 
 from PySide6 import QtCore
 from PySide6 import QtGui
@@ -15,36 +14,10 @@ from PySide6 import QtWidgets
 from lexifluent import i18n
 from lexifluent import chapters
 from lexifluent import cfg
-from lexifluent import download_prefs
 from lexifluent import library_model
-from lexifluent import library_notifications
-from lexifluent import library_practice_reminders
 from lexifluent import library_types as types
 from lexifluent import library_views as views
 from lexifluent import openai_chapters
-from lexifluent import playback
-from lexifluent import playback_progress
-from lexifluent import windows_startup
-
-
-class SettingsValues(NamedTuple):
-    """Compose playback, download, and background policies for the settings dialog.
-
-    Example: `SettingsValues(4, "firefox", True, False, 50, "2026-04-01")`.
-    """
-
-    check_hours: float
-    cookies_from_browser: str
-    minimize_to_tray: bool
-    start_with_windows: bool
-    channel_recent_limit: int
-    channel_published_after: str
-    download: download_prefs.VideoPrefs = download_prefs.VideoPrefs()
-    watch: playback_progress.WatchPolicy = playback_progress.WatchPolicy()
-    notifications: library_notifications.NotificationPrefs = library_notifications.NotificationPrefs()
-    playback: playback.PlaybackPrefs = playback.PlaybackPrefs.defaults()
-    practice_reminders: library_practice_reminders.ReminderPrefs = library_practice_reminders.ReminderPrefs()
-    ui_language: str = "en"
 
 
 class SmartFilterBar(QtWidgets.QFrame):
@@ -447,163 +420,3 @@ class AddChannelDialog(QtWidgets.QDialog):
             self._url.setFocus()
             return
         self.accept()
-
-
-class SettingsDialog(QtWidgets.QDialog):
-    """Edit playback, downloads, scheduling, retention, browser, tray, and login preferences.
-
-    Example: `dialog.values()` supplies durable settings after acceptance.
-    """
-
-    def __init__(self, values: SettingsValues, parent: QtWidgets.QWidget | None = None) -> None:
-        super().__init__(parent)
-        self._playback = values.playback
-        self.setWindowTitle(i18n.tr('Settings'))
-        self.setMinimumWidth(460)
-        layout = QtWidgets.QVBoxLayout(self)
-        heading = QtWidgets.QLabel(i18n.tr('Settings'))
-        heading.setObjectName("dialogHeading")
-        form = QtWidgets.QFormLayout()
-        form.setRowWrapPolicy(QtWidgets.QFormLayout.RowWrapPolicy.WrapLongRows)
-        self._language = QtWidgets.QComboBox()
-        self._language.setObjectName("uiLanguage")
-        for code, name in i18n.LANGUAGES.items():
-            self._language.addItem(name, code)
-        self._language.setCurrentIndex(self._language.findData(i18n.normalize(values.ui_language)))
-        self._language.setToolTip(i18n.tr("Restart the library to apply the interface language. Exercise languages follow the selected pair."))
-        form.addRow(i18n.tr("Interface language"), self._language)
-        self._hours = QtWidgets.QDoubleSpinBox()
-        self._hours.setRange(0.25, 168)
-        self._hours.setDecimals(2)
-        self._hours.setSuffix(" h")
-        self._hours.setValue(values.check_hours)
-        self._watched = QtWidgets.QDoubleSpinBox()
-        self._watched.setObjectName("watchedPercent")
-        self._watched.setRange(1, 100)
-        self._watched.setDecimals(1)
-        self._watched.setSuffix(" %")
-        self._watched.setValue(values.watch.percent)
-        self._watched.setToolTip(
-            i18n.tr('Mark watched after more than this percentage is reached, or at the end of the video. Already watched entries keep their status.')
-        )
-        self._seek = QtWidgets.QDoubleSpinBox()
-        self._seek.setObjectName("mpvSeekSeconds")
-        self._seek.setRange(*cfg.MPV_SEEK_SECONDS_RANGE)
-        self._seek.setDecimals(2)
-        self._seek.setSingleStep(0.25)
-        self._seek.setSuffix(" s")
-        self._seek.setValue(values.playback.seek_seconds)
-        self._seek.setToolTip(
-            i18n.tr("Seconds to seek backward/forward with mpv's Left/Right arrows. Applies to newly opened players.")
-        )
-        self._cookies = QtWidgets.QComboBox()
-        self._cookies.setEditable(True)
-        self._cookies.addItems(["", "firefox", "chrome", "edge", "brave"])
-        self._cookies.setCurrentText(values.cookies_from_browser)
-        self._resolution = QtWidgets.QComboBox()
-        self._resolution.setObjectName("videoResolution")
-        for resolution in cfg.VIDEO_RESOLUTIONS:
-            label = f"{resolution}p" if resolution else i18n.tr('Best available')
-            self._resolution.addItem(label, resolution)
-        self._resolution.setCurrentIndex(self._resolution.findData(values.download.resolution))
-        self._higher = QtWidgets.QCheckBox(i18n.tr('Allow higher resolution when preferred is unavailable'))
-        self._higher.setObjectName("allowHigherResolution")
-        self._higher.setChecked(values.download.allow_higher)
-        self._higher.setEnabled(bool(values.download.resolution))
-        self._resolution.currentIndexChanged.connect(
-            lambda _idx: self._higher.setEnabled(bool(self._resolution.currentData()))
-        )
-        self._resolution.setToolTip(
-            i18n.tr('Try this resolution, the next lower option, higher resolutions, then remaining lower ones. Applies to future downloads; existing videos are reused.')
-        )
-        self._higher.setToolTip(
-            i18n.tr('Higher resolutions are tried only after the preferred resolution and next lower option. Turn off to keep the preferred resolution as a ceiling.')
-        )
-        self._recent = QtWidgets.QSpinBox()
-        self._recent.setRange(1, cfg.MAX_LIBRARY_CHANNEL_RECENT_LIMIT)
-        self._recent.setSuffix(i18n.tr(' per section'))
-        self._recent.setValue(values.channel_recent_limit)
-        self._cutoff = QtWidgets.QDateEdit()
-        self._cutoff.setCalendarPopup(True)
-        self._cutoff.setDisplayFormat("yyyy-MM-dd")
-        no_cutoff = QtCore.QDate(2005, 1, 1)
-        self._cutoff.setMinimumDate(no_cutoff)
-        self._cutoff.setMaximumDate(QtCore.QDate.currentDate())
-        self._cutoff.setSpecialValueText(i18n.tr('No cutoff'))
-        cutoff = QtCore.QDate.fromString(values.channel_published_after, "yyyy-MM-dd")
-        self._cutoff.setDate(cutoff if cutoff.isValid() else no_cutoff)
-        self._tray = QtWidgets.QCheckBox(i18n.tr('Keep checking when the window is closed'))
-        self._tray.setChecked(values.minimize_to_tray)
-        self._startup = QtWidgets.QCheckBox(i18n.tr('Start quietly in the system tray when I sign in'))
-        self._startup.setObjectName("startWithWindows")
-        self._startup.setChecked(values.start_with_windows)
-        self._startup.setEnabled(windows_startup.supported())
-        if not windows_startup.supported():
-            self._startup.setToolTip(i18n.tr('Available only on Windows'))
-        form.addRow(i18n.tr('Check every'), self._hours)
-        form.addRow(i18n.tr('Watched threshold'), self._watched)
-        form.addRow(i18n.tr('mpv seek step'), self._seek)
-        form.addRow(i18n.tr('Cookies from browser'), self._cookies)
-        form.addRow(i18n.tr('Preferred video resolution'), self._resolution)
-        form.addRow(i18n.tr('Resolution fallback'), self._higher)
-        form.addRow(i18n.tr('Recent history'), self._recent)
-        form.addRow(i18n.tr('Published since'), self._cutoff)
-        form.addRow(i18n.tr('Background'), self._tray)
-        form.addRow(i18n.tr('Windows'), self._startup)
-        self._notifications = library_notifications.NotificationSettings(values.notifications)
-        form.addRow(self._notifications)
-        self._practice_reminders = library_practice_reminders.ReminderSettings(values.practice_reminders)
-        form.addRow(self._practice_reminders)
-        note = QtWidgets.QLabel(
-            i18n.tr(
-                'Scheduled checks run while the app is open or living in the system tray. Start with '
-                'Windows is per-user and needs no administrator rights. Recent history applies '
-                'independently to Videos and Streams; Shorts are ignored. Older untouched remote entries '
-                'are removed; download, watch, and removal history are always preserved.',
-            )
-        )
-        note.setWordWrap(True)
-        note.setObjectName("settingsNote")
-        buttons = QtWidgets.QDialogButtonBox(
-            QtWidgets.QDialogButtonBox.StandardButton.Cancel | QtWidgets.QDialogButtonBox.StandardButton.Save
-        )
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        layout.addWidget(heading)
-        fields = QtWidgets.QWidget()
-        fields.setObjectName("settingsFields")
-        fields.setLayout(form)
-        scroll = QtWidgets.QScrollArea()
-        scroll.setObjectName("settingsScroll")
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
-        scroll.setWidget(fields)
-        layout.addWidget(scroll, 1)
-        layout.addWidget(note)
-        layout.addWidget(buttons)
-        self.resize(640, min(740, self.screen().availableGeometry().height() - 80))
-
-    def values(self) -> SettingsValues:
-        """Return all edited settings as one compositional value.
-
-        Example: `settings = dialog.values()` after Save.
-        """
-
-        cutoff = self._cutoff.date()
-        published_after = cutoff.toString("yyyy-MM-dd")
-        if cutoff == self._cutoff.minimumDate():
-            published_after = ""
-        return SettingsValues(
-            self._hours.value(),
-            self._cookies.currentText().strip(),
-            self._tray.isChecked(),
-            self._startup.isChecked(),
-            self._recent.value(),
-            published_after,
-            download_prefs.VideoPrefs(self._resolution.currentData(), self._higher.isChecked()),
-            playback_progress.WatchPolicy(self._watched.value()),
-            self._notifications.values(),
-            playback=self._playback._replace(seek_seconds=self._seek.value()),
-            practice_reminders=self._practice_reminders.values(),
-            ui_language=self._language.currentData(),
-        )

@@ -67,7 +67,7 @@ class NotificationSettings(QtWidgets.QGroupBox):
     Example: `controls.values()` returns the enabled state and both timer durations.
     """
 
-    def __init__(self, prefs: NotificationPrefs) -> None:
+    def __init__(self) -> None:
         """Expose enablement, aggregation, lifetime, and foreground suppression.
 
         Example: disabling the feature also disables its tuning controls.
@@ -78,12 +78,10 @@ class NotificationSettings(QtWidgets.QGroupBox):
         form = QtWidgets.QFormLayout(self)
         self._enabled = QtWidgets.QCheckBox(i18n.tr('Notify me about new videos'))
         self._enabled.setObjectName("notifyEnabled")
-        self._enabled.setChecked(prefs.enabled)
         self._delay = QtWidgets.QSpinBox()
         self._delay.setObjectName("notifyDelay")
         self._delay.setRange(0, 3600)
         self._delay.setSuffix(" s")
-        self._delay.setValue(prefs.delay_seconds)
         self._delay.setToolTip(
             i18n.tr('Collect completed checks for this long, then show one list. Each check always groups all its channels; 0 shows it immediately.')
         )
@@ -92,18 +90,24 @@ class NotificationSettings(QtWidgets.QGroupBox):
         self._duration.setRange(0, 600)
         self._duration.setSuffix(" s")
         self._duration.setSpecialValueText(i18n.tr('Until dismissed'))
-        self._duration.setValue(prefs.duration_seconds)
         self._duration.setToolTip(i18n.tr('Reading time pauses while the pointer is over the balloon.'))
         self._hidden = QtWidgets.QCheckBox(i18n.tr('Only while hidden or minimized'))
         self._hidden.setObjectName("notifyOnlyHidden")
-        self._hidden.setChecked(prefs.only_hidden)
         for control in (self._delay, self._duration, self._hidden):
-            control.setEnabled(prefs.enabled)
+            control.setEnabled(False)
             self._enabled.toggled.connect(control.setEnabled)
         form.addRow(self._enabled)
         form.addRow(i18n.tr('Group arrivals for'), self._delay)
         form.addRow(i18n.tr('Dismiss after'), self._duration)
         form.addRow(self._hidden)
+
+    def load(self, prefs: NotificationPrefs) -> None:
+        """Restore the saved notification draft, e.g. after Cancel in Settings."""
+
+        self._enabled.setChecked(prefs.enabled)
+        self._delay.setValue(prefs.delay_seconds)
+        self._duration.setValue(prefs.duration_seconds)
+        self._hidden.setChecked(prefs.only_hidden)
 
     def values(self) -> NotificationPrefs:
         """Return one cohesive value for saving and immediate runtime updates.

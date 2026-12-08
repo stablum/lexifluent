@@ -35,7 +35,6 @@ from lexifluent import practice_tracks
 from lexifluent import library_service  # noqa: E402
 from lexifluent import library_types as types  # noqa: E402
 from lexifluent import library_views as views  # noqa: E402
-from lexifluent import library_widgets  # noqa: E402
 from lexifluent import task_cancel  # noqa: E402
 
 
@@ -388,39 +387,53 @@ class TrayNotificationTests(unittest.TestCase):
         self.assertFalse(self._window._busy)
         self.assertFalse(self._notifier._balloon.isVisible())
 
-    def test_settings_save_reload_and_disabled_controls(self) -> None:
+    @mock.patch("lexifluent.windows_startup.is_enabled", return_value=False)
+    def test_settings_save_reload_and_disabled_controls(self, _startup) -> None:
         """Persist every tuning control and apply deactivation immediately.
 
         Example: reopening Settings retains a two-minute grouping delay.
         """
 
-        prefs = notifications.NotificationPrefs(False, 120, 0, True)
-        current = library_widgets.SettingsValues(4, "", True, False, 50, "", notifications=prefs)
-        current = current._replace(practice_reminders=reminders.ReminderPrefs(False, 6))
-        dialog = library_widgets.SettingsDialog(current, self._window)
-        self.assertEqual(dialog.values().notifications, prefs)
-        self.assertEqual(dialog.values().practice_reminders, current.practice_reminders)
-        self.assertFalse(dialog.findChild(QtWidgets.QSpinBox, "practiceSnoozeHours").isEnabled())
-        enabled = dialog.findChild(QtWidgets.QCheckBox, "notifyEnabled")
-        delay = dialog.findChild(QtWidgets.QSpinBox, "notifyDelay")
+        window = self._window
+        tabs = window._workspace_tabs
+        window.hide()
+        balloon = self._notifier._balloon
+        settings = next(button for button in balloon.findChildren(QtWidgets.QPushButton) if button.text() == "Settings…")
+        settings.click()
+        page = window._workspaces.currentWidget()
+        self.assertEqual(tabs.tabText(tabs.currentIndex()), "Settings")
+        self.assertIs(page.window(), window)
+        self.assertTrue(page.isVisible())
+        buttons = page.findChild(QtWidgets.QDialogButtonBox)
+        enabled = page.findChild(QtWidgets.QCheckBox, "notifyEnabled")
+        delay = page.findChild(QtWidgets.QSpinBox, "notifyDelay")
+        starting_delay = delay.value()
+        delay.setValue(starting_delay + 1)
+        tabs.setCurrentIndex(0)
+        app_menu = window.menuBar().actions()[0].menu()
+        next(action for action in app_menu.actions() if action.text() == "Settings…").trigger()
+        self.assertIs(window._workspaces.currentWidget(), page)
+        self.assertEqual(delay.value(), starting_delay + 1)
+        buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Cancel).click()
+        self.assertEqual(delay.value(), starting_delay)
+
+        delay.setValue(120)
+        page.findChild(QtWidgets.QSpinBox, "notifyDuration").setValue(0)
+        page.findChild(QtWidgets.QCheckBox, "notifyOnlyHidden").setChecked(True)
+        enabled.setChecked(False)
         self.assertFalse(delay.isEnabled())
-        enabled.setChecked(True)
-        self.assertTrue(delay.isEnabled())
-        delay.setValue(90)
-        self.assertEqual(dialog.values().notifications.delay_seconds, 90)
-        with (
-            mock.patch("lexifluent.library_window_actions.windows_startup.is_enabled", return_value=False),
-            mock.patch("lexifluent.library_window_actions.windows_startup.set_enabled"),
-            mock.patch("lexifluent.library_window_actions.library_widgets.SettingsDialog") as dialog_cls,
-            mock.patch.object(self._service, "reload_clients"),
-        ):
-            dialog_cls.return_value.exec.return_value = QtWidgets.QDialog.DialogCode.Accepted
-            dialog_cls.return_value.values.return_value = current
-            self._window._edit_settings()
+        page.findChild(QtWidgets.QSpinBox, "practiceSnoozeHours").setValue(6)
+        page.findChild(QtWidgets.QCheckBox, "practiceReminderEnabled").setChecked(False)
+        self.assertFalse(page.findChild(QtWidgets.QSpinBox, "practiceSnoozeHours").isEnabled())
+        with mock.patch.object(self._service, "reload_clients"):
+            buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Save).click()
+        self.assertIs(window._workspaces.currentWidget(), page)
+        prefs = notifications.NotificationPrefs(False, 120, 0, True)
+        practice_prefs = reminders.ReminderPrefs(False, 6)
         self.assertEqual(notifications.NotificationPrefs.load(self._service.db), prefs)
         self.assertEqual(self._notifier._prefs, prefs)
-        self.assertEqual(reminders.ReminderPrefs.load(self._service.db), current.practice_reminders)
-        self.assertEqual(self._notifier._practice._prefs, current.practice_reminders)
+        self.assertEqual(reminders.ReminderPrefs.load(self._service.db), practice_prefs)
+        self.assertEqual(self._notifier._practice._prefs, practice_prefs)
         self._service.db.set_setting("notify_delay_seconds", "broken")
         self._service.db.set_setting("notify_duration_seconds", "999999999")
         loaded = notifications.NotificationPrefs.load(self._service.db)

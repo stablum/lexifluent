@@ -26,7 +26,7 @@ _VALUE_NAME = "yt-whisper-subs YouTube Library"
 def supported() -> bool:
     """Report whether per-user Windows startup registration is available.
 
-    Example: the Settings dialog disables its checkbox on non-Windows hosts.
+    Example: the Settings tab disables its checkbox on non-Windows hosts.
     """
 
     return _winreg is not None

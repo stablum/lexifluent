@@ -24,7 +24,7 @@ from lexifluent import library_gui
 from lexifluent import library_locale
 from lexifluent import library_practice
 from lexifluent import library_voice_controls
-from lexifluent import library_widgets
+from lexifluent import library_settings
 from lexifluent import practice_service
 from lexifluent import practice_tracks
 
@@ -128,13 +128,13 @@ class WidgetTests(unittest.TestCase):
                     "de": ("Einstellungen", "Leseverstehen", "Speichern"),
                     "es": ("Ajustes", "Comprensión lectora", "Guardar")}
         self.assertEqual(expected.keys(), i18n.LANGUAGES.keys())
-        values = library_widgets.SettingsValues(4, "", True, False, 50, "")
+        values = library_settings.SettingsValues(4, "", True, False, 50, "")
         engine = practice_service.PracticeService(self.db, practice_fixtures.FakeGenerator())
         for code, (heading, comprehension_label, save) in expected.items():
             with self.subTest(language=code):
                 library_locale.install(self.app, code)
-                settings = library_widgets.SettingsDialog(values._replace(ui_language=code))
-                self.assertEqual(settings.windowTitle(), heading)
+                settings = library_settings.SettingsPage(values._replace(ui_language=code))
+                self.assertEqual(i18n.tr("Settings"), heading)
                 selector = settings.findChild(QtWidgets.QComboBox, "uiLanguage")
                 self.assertEqual(selector.currentData(), code)
                 self.assertEqual(settings.values().ui_language, code)
@@ -167,19 +167,15 @@ class WidgetTests(unittest.TestCase):
         editor.deleteLater()
 
     @mock.patch("lexifluent.library_window_actions.QtWidgets.QMessageBox.information")
-    @mock.patch("lexifluent.library_window_actions.windows_startup.set_enabled")
-    @mock.patch("lexifluent.library_window_actions.windows_startup.is_enabled", return_value=False)
-    @mock.patch("lexifluent.library_window_actions.library_widgets.SettingsDialog")
-    def test_saving_language_persists_without_restarting_work(self, dialog, _enabled, _startup, notice) -> None:
+    def test_saving_language_persists_without_restarting_work(self, notice) -> None:
         """Follow the real settings save path; e.g. Italian survives a fresh catalog connection while the running UI stays English."""
 
-        dialog.return_value.exec.return_value = QtWidgets.QDialog.DialogCode.Accepted
-        dialog.return_value.values.return_value = library_widgets.SettingsValues(4, "", True, False, 50, "", ui_language="it")
+        current = library_settings.SettingsValues(4, "", True, False, 50, "")
         window = mock.Mock()
         window._service.db = self.db
         window._app_db, window._app_root = self.db, self.db.path.parent
         window._service.apply_retention.return_value = 0
-        library_gui.LibraryWindow._edit_settings(window)
+        library_gui.LibraryWindow._save_settings(window, current._replace(ui_language="it"), current)
         reopened = library_db.LibraryDb(self.db.path)
         self.assertEqual(reopened.setting("ui_language", "en"), "it")
         self.assertEqual(i18n.language(), "en")

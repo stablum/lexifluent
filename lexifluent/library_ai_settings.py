@@ -1,12 +1,16 @@
-"""Edit account profiles and choose inference providers in Settings."""
+"""Edit account profiles and choose inference providers in the AI providers tab."""
 
 import html
+import sqlite3
 
+from PySide6 import QtCore
+from PySide6 import QtGui
 from PySide6 import QtWidgets
 
 from lexifluent import ai_profiles
 from lexifluent import cfg
 from lexifluent import i18n
+from lexifluent import library_settings
 
 
 # Allowances checked against these provider pages on 2026-12-07.
@@ -79,18 +83,18 @@ class _ProviderGuide(QtWidgets.QDialog):
         layout.addWidget(buttons)
 
 
-class ProfilesDialog(QtWidgets.QDialog):
-    """Stage per-role provider choices and credential edits in one dialog."""
+class ProfilesPage(QtWidgets.QWidget):
+    """Stage app-wide AI settings, for example assigning a profile to transcription."""
 
-    def __init__(self, settings: ai_profiles.Settings, parent=None) -> None:
-        """Create a cancellable editor for the app-wide profiles."""
+    saved = QtCore.Signal()
+    text_changed = QtCore.Signal()
+
+    def __init__(self, db, parent: QtWidgets.QWidget | None = None) -> None:
+        """Build a form whose pending account edits survive navigating to other tabs."""
 
         super().__init__(parent)
-        self.setWindowTitle(i18n.tr("AI providers"))
-        self.setMinimumWidth(530)
-        self._profiles = {profile.id: profile for profile in settings.profiles}
-        self._keys: dict[str, str] = {}
-        active = self._active_section(settings)
+        self._db = db
+        active = self._active_section()
         self._list = QtWidgets.QListWidget()
         self._list.setMinimumHeight(140)
         self._list.itemDoubleClicked.connect(lambda _item: self._edit_profile())
@@ -107,16 +111,18 @@ class ProfilesDialog(QtWidgets.QDialog):
         buttons = QtWidgets.QDialogButtonBox(
             QtWidgets.QDialogButtonBox.StandardButton.Save | QtWidgets.QDialogButtonBox.StandardButton.Cancel,
         )
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
+        buttons.accepted.connect(self._save)
+        buttons.rejected.connect(lambda: self._load(ai_profiles.load(self._db)))
         saved = QtWidgets.QGroupBox(i18n.tr("Saved provider profiles"))
         saved.setProperty("providerSection", True)
         saved_layout = QtWidgets.QVBoxLayout(saved)
         saved_layout.addWidget(self._list)
         saved_layout.addLayout(actions)
-        layout = QtWidgets.QVBoxLayout(self)
-        layout.addWidget(active)
-        layout.addWidget(saved, 1)
+        content = QtWidgets.QWidget()
+        sections = QtWidgets.QVBoxLayout(content)
+        sections.setContentsMargins(0, 0, 0, 0)
+        sections.addWidget(active)
+        sections.addWidget(saved, 1)
         scope = i18n.tr("Provider profiles and selections apply to all language pairs.")
         privacy = i18n.tr(
             "Hosted Whisper uploads extracted audio. Text providers receive subtitle and practice text. "
@@ -125,29 +131,81 @@ class ProfilesDialog(QtWidgets.QDialog):
         notice = QtWidgets.QLabel(f"{scope}\n{privacy}")
         notice.setWordWrap(True)
         notice.setObjectName("settingsNote")
-        layout.addWidget(notice)
+        sections.addWidget(notice)
+        scroll = QtWidgets.QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        scroll.setWidget(content)
+        layout = library_settings.page_layout(self)
+        layout.addWidget(scroll, 1)
         layout.addWidget(buttons)
+        self._load(ai_profiles.load(self._db))
         self._speech.currentIndexChanged.connect(self._sync_models)
         self._text.currentIndexChanged.connect(self._sync_models)
+
+    def _load(self, settings: ai_profiles.Settings) -> None:
+        """Restore the shared selection and clear draft keys, e.g. after Cancel."""
+
+        self._saved = settings
+        self._profiles = {profile.id: profile for profile in settings.profiles}
+        self._keys: dict[str, str] = {}
+        self._model.setCurrentText(settings.local_model)
+        self._device.setCurrentIndex(self._device.findData(settings.local_device))
         self._populate(settings.text_id, settings.speech_id)
 
-    def _active_section(self, settings: ai_profiles.Settings) -> QtWidgets.QGroupBox:
+    def showEvent(self, event: QtGui.QShowEvent) -> None:
+        """Refresh an idle form if profiles were saved in another language pair."""
+
+        super().showEvent(event)
+        if self.values()[0] == self._saved:
+            current = ai_profiles.load(self._db)
+            if current != self._saved:
+                self._load(current)
+
+    def _save(self) -> None:
+        """Publish the active settings and keep the draft available if saving fails."""
+
+        settings, keys = self.values()
+        current = ai_profiles.load(self._db)
+        if settings == self._saved:
+            if current != self._saved:
+                self._load(current)
+            return
+        title = i18n.tr("Could not save AI profiles")
+        if current != self._saved:
+            QtWidgets.QMessageBox.warning(self, title, i18n.tr(
+                "AI providers changed in another language pair. Choose Cancel to load the latest settings, "
+                "then make your changes again.",
+            ))
+            return
+        try:
+            ai_profiles.save(self._db, settings, keys)
+        except (OSError, RuntimeError, sqlite3.Error) as exc:
+            QtWidgets.QMessageBox.warning(self, title, str(exc))
+            return
+        self._keys.clear()
+        self._saved = settings
+        ai_profiles.use_library_settings(settings)
+        self.saved.emit()
+        if settings.text != current.text:
+            self.text_changed.emit()
+
+    def _active_section(self) -> QtWidgets.QGroupBox:
         """Build the role selectors and the settings for the active transcription method."""
 
         self._text = QtWidgets.QComboBox()
         self._speech = QtWidgets.QComboBox()
         self._model = QtWidgets.QComboBox()
         self._model.addItems(cfg.MODEL_CHOICES)
-        self._model.setCurrentText(settings.local_model)
         self._device = QtWidgets.QComboBox()
         self._device.addItem("NVIDIA CUDA", "cuda")
         self._device.addItem("CPU", "cpu")
-        self._device.setCurrentIndex(self._device.findData(settings.local_device))
         self._speech_model = QtWidgets.QLabel()
         self._text_model = QtWidgets.QLabel()
         active = QtWidgets.QGroupBox(i18n.tr("Active providers"))
         active.setProperty("providerSection", True)
         self._form = QtWidgets.QFormLayout(active)
+        self._form.setRowWrapPolicy(QtWidgets.QFormLayout.RowWrapPolicy.WrapLongRows)
         self._form.addRow(i18n.tr("Transcription"), self._speech)
         self._form.addRow(i18n.tr("Transcription model"), self._speech_model)
         self._form.addRow(i18n.tr("Local Whisper model"), self._model)

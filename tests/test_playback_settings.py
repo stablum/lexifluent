@@ -20,7 +20,7 @@ from PySide6 import QtWidgets  # noqa: E402
 from lexifluent import cfg  # noqa: E402
 from lexifluent import cli  # noqa: E402
 from lexifluent import library_service  # noqa: E402
-from lexifluent import library_widgets  # noqa: E402
+from lexifluent import library_settings  # noqa: E402
 from lexifluent import library_window_actions  # noqa: E402
 from lexifluent import playback  # noqa: E402
 
@@ -63,8 +63,8 @@ class PlaybackSettingsTests(unittest.TestCase):
     def test_edited_step_survives_restart_and_reaches_both_library_playback_paths(self) -> None:
         """Save a real control edit and inspect later launches; e.g. normal and vocabulary playback."""
 
-        values = library_widgets.SettingsValues(4, "", True, False, 50, "")
-        dialog = library_widgets.SettingsDialog(values)
+        current = library_settings.SettingsValues(4, "", True, False, 50, "")
+        dialog = library_settings.SettingsPage(current)
         self.addCleanup(dialog.close)
         control = dialog.findChild(QtWidgets.QDoubleSpinBox, "mpvSeekSeconds")
         self.assertEqual(control.value(), cfg.DEFAULT_MPV_SEEK_SECONDS)
@@ -72,18 +72,11 @@ class PlaybackSettingsTests(unittest.TestCase):
         values = dialog.values()
         window = mock.Mock(_service=self._service)
         window._app_db, window._app_root = self._service.db, self._root
-        with (
-            mock.patch("lexifluent.library_window_actions.windows_startup.is_enabled", return_value=False),
-            mock.patch("lexifluent.library_window_actions.windows_startup.set_enabled"),
-            mock.patch("lexifluent.library_window_actions.library_widgets.SettingsDialog") as dialog_cls,
-        ):
-            dialog_cls.return_value.exec.return_value = QtWidgets.QDialog.DialogCode.Accepted
-            dialog_cls.return_value.values.return_value = values
-            library_window_actions.WindowActionsMixin._edit_settings(window)
+        library_window_actions.WindowActionsMixin._save_settings(window, values, current)
         reopened = library_service.LibraryService(self._root, {"python": Path(sys.executable)})
         self.addCleanup(reopened.vocabulary.close)
         self.assertEqual(reopened.playback_prefs().seek_seconds, 2.75)
-        restored = library_widgets.SettingsDialog(values._replace(playback=reopened.playback_prefs()))
+        restored = library_settings.SettingsPage(values._replace(playback=reopened.playback_prefs()))
         self.addCleanup(restored.close)
         self.assertEqual(restored.findChild(QtWidgets.QDoubleSpinBox, "mpvSeekSeconds").value(), 2.75)
         reopened.video_dir.mkdir(exist_ok=True)

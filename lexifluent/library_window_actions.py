@@ -5,19 +5,16 @@ Example: `LibraryWindow` mixes these slots into its native Qt shell.
 
 from __future__ import annotations
 
-import sqlite3
-
 from PySide6 import QtCore
 from PySide6 import QtGui
 from PySide6 import QtWidgets
 
-from lexifluent import ai_profiles
 from lexifluent import i18n
 from lexifluent import cfg
-from lexifluent import library_ai_settings
 from lexifluent import library_artifacts
 from lexifluent import library_notifications
 from lexifluent import library_practice_reminders
+from lexifluent import library_settings
 from lexifluent import library_types as types
 from lexifluent import library_widgets
 from lexifluent import windows_startup
@@ -80,30 +77,8 @@ class WindowActionsMixin:
             else:
                 self._download_selected()
 
-    def _edit_ai_providers(self) -> None:
-        """Save the profiles shared by all language pairs, regardless of the active catalog."""
-
-        current = ai_profiles.load(self._app_db)
-        dialog = library_ai_settings.ProfilesDialog(current, self)
-        while dialog.exec() == QtWidgets.QDialog.DialogCode.Accepted:
-            settings, keys = dialog.values()
-            if settings == current:
-                return
-            try:
-                ai_profiles.save(self._app_db, settings, keys)
-            except (OSError, RuntimeError, sqlite3.Error) as exc:
-                QtWidgets.QMessageBox.warning(self, i18n.tr("Could not save AI profiles"), str(exc))
-                continue  # Keep the draft and pending keys available for another Save.
-            ai_profiles.use_library_settings(settings)
-            if settings.text != current.text:
-                self.practice_changed.emit()
-            return
-
-    def _edit_settings(self) -> None:
-        """Persist playback, scheduling, retention, browser, tray, and login settings.
-
-        Example: Library -> Settings invokes `_edit_settings()`.
-        """
+    def _load_settings(self) -> library_settings.SettingsValues:
+        """Read the selected catalog's saved preferences for the Settings tab."""
 
         raw_recent = self._service.db.setting(
             "channel_recent_limit",
@@ -113,7 +88,7 @@ class WindowActionsMixin:
             recent = int(raw_recent)
         except ValueError:
             recent = cfg.DEFAULT_LIBRARY_CHANNEL_RECENT_LIMIT
-        current = library_widgets.SettingsValues(
+        return library_settings.SettingsValues(
             float(self._service.db.setting("check_hours", str(cfg.DEFAULT_LIBRARY_CHECK_HOURS))),
             self._service.db.setting("cookies_from_browser", ""),
             self._service.db.setting(
@@ -131,21 +106,23 @@ class WindowActionsMixin:
             practice_reminders=library_practice_reminders.ReminderPrefs.load(self._service.db),
             ui_language=self._app_db.setting("ui_language", "en"),
         )
-        dialog = library_widgets.SettingsDialog(current, self)
-        if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
-            return
-        values = dialog.values()
-        if windows_startup.supported():
+
+    def _save_settings(self, values: library_settings.SettingsValues, current: library_settings.SettingsValues) -> bool:
+        """Apply changes from the Settings tab and update live scheduling and clients."""
+
+        if values.start_with_windows != current.start_with_windows and windows_startup.supported():
             try:
                 windows_startup.set_enabled(values.start_with_windows, self._app_root)
             except (OSError, RuntimeError) as exc:
                 QtWidgets.QMessageBox.warning(self, i18n.tr('Could not update Windows startup'), str(exc))
-                return
+                return False
+        language_changed = values.ui_language != current.ui_language
         cookies_changed = bool(values.cookies_from_browser.strip()) and (
             values.cookies_from_browser.strip() != current.cookies_from_browser.strip()
         )
         self._service.db.set_setting("check_hours", values.check_hours)
-        self._app_db.set_setting("ui_language", values.ui_language)
+        if language_changed:
+            self._app_db.set_setting("ui_language", values.ui_language)
         self._service.db.set_setting("cookies_from_browser", values.cookies_from_browser)
         self._service.db.set_setting("minimize_to_tray", int(values.minimize_to_tray))
         self._service.db.set_setting("channel_recent_limit", values.channel_recent_limit)
@@ -172,11 +149,12 @@ class WindowActionsMixin:
             self._ui.trace.append_message(i18n.tr('Retention · Removed {pruned:,} dated remote-only video(s)', pruned=pruned))
             self.refresh()
         self._schedule_next()
-        if values.ui_language != current.ui_language:
+        if language_changed:
             QtWidgets.QMessageBox.information(
                 self, i18n.tr("Interface language saved"),
                 i18n.tr("Restart the library to apply the interface language. Your progress and current work are saved."),
             )
+        return True
 
     @QtCore.Slot(str)
     def _notification_video(self, video_id: str) -> None:
@@ -191,16 +169,6 @@ class WindowActionsMixin:
         self.refresh()
         if video_id:
             self._restore_video_selection(video_id)
-
-    @QtCore.Slot()
-    def _notification_settings(self) -> None:
-        """Bring settings forward when requested from a tray balloon.
-
-        Example: Settings remains accessible while the library is hidden.
-        """
-
-        self._show_window()
-        self._edit_settings()
 
     def _open_selected_url(self) -> None:
         """Open the selected video's canonical YouTube page externally.
