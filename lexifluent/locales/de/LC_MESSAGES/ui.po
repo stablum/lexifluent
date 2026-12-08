@@ -12,7 +12,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.18.0\n"
+"Generated-By: Babel 2.19.0\n"
 
 #: lexifluent/library_queued_writing.py:312
 msgid ""
@@ -158,7 +158,7 @@ msgstr ""
 "Eine richtig geratene Antwort wird früher wiederholt. Das Antworttempo hat keinen Einfluss auf "
 "die Bewertung."
 
-#: lexifluent/library_ai_settings.py:188
+#: lexifluent/library_ai_settings.py:209
 msgid "A profile with this name already exists."
 msgstr "Ein Profil mit diesem Namen existiert bereits."
 
@@ -166,7 +166,7 @@ msgstr "Ein Profil mit diesem Namen existiert bereits."
 msgid "AI providers"
 msgstr "KI-Anbieter"
 
-#: lexifluent/library_ai_settings.py:248
+#: lexifluent/library_ai_settings.py:273
 msgid "API key"
 msgstr "API-Schlüssel"
 
@@ -188,6 +188,10 @@ msgstr "Trefferquote %"
 #: lexifluent/library_widgets.py:110
 msgid "Actions for all videos matching the current filters"
 msgstr "Aktionen für alle Videos, die den aktuellen Filtern entsprechen"
+
+#: lexifluent/library_ai_settings.py:146
+msgid "Active providers"
+msgstr "Aktive Anbieter"
 
 #: lexifluent/library_practice.py:221
 msgid "Activity"
@@ -223,7 +227,7 @@ msgstr "Sprachpaar hinzufügen"
 msgid "Add language pair…"
 msgstr "Sprachpaar hinzufügen …"
 
-#: lexifluent/library_ai_settings.py:112
+#: lexifluent/library_ai_settings.py:99
 msgid "Add profile…"
 msgstr "Profil hinzufügen…"
 
@@ -657,7 +661,7 @@ msgstr ""
 "die Erinnerungen mindestens {MIN_PRACTICE_HOURS} Stunden. Sie erscheinen, solange die Bibliothek "
 "geöffnet ist oder im Infobereich läuft."
 
-#: lexifluent/library_ai_settings.py:247
+#: lexifluent/library_ai_settings.py:272
 msgid "Cloudflare account ID"
 msgstr "Cloudflare-Konto-ID"
 
@@ -677,7 +681,7 @@ msgstr "Komparative"
 msgid "Compare cloud providers"
 msgstr "Cloud-Anbieter vergleichen"
 
-#: lexifluent/library_ai_settings.py:234
+#: lexifluent/library_ai_settings.py:257
 msgid "Compare providers…"
 msgstr "Anbieter vergleichen…"
 
@@ -1118,7 +1122,7 @@ msgstr ""
 "berücksichtigt, sofern verfügbar. Zeige auf einen Punkt, um die Übungstypen und die Anzahl der "
 "Antworten zu sehen."
 
-#: lexifluent/library_ai_settings.py:113
+#: lexifluent/library_ai_settings.py:100
 msgid "Edit profile…"
 msgstr "Profil bearbeiten…"
 
@@ -1455,7 +1459,7 @@ msgstr "Zuhause und Familie"
 msgid "Horizontal replay"
 msgstr "Horizontale Wiedergabe"
 
-#: lexifluent/library_ai_settings.py:127
+#: lexifluent/library_ai_settings.py:120
 msgid ""
 "Hosted Whisper uploads extracted audio. Text providers receive subtitle and practice text. The "
 "system credential store protects saved API keys."
@@ -1537,7 +1541,7 @@ msgstr "Oberflächensprache gespeichert"
 msgid "Interrupted · ready to resume"
 msgstr "Unterbrochen · kann fortgesetzt werden"
 
-#: lexifluent/library_ai_settings.py:190
+#: lexifluent/library_ai_settings.py:211
 msgid "Invalid AI profile"
 msgstr "Ungültiges KI-Profil"
 
@@ -1621,7 +1625,7 @@ msgstr "Zuletzt gesehen"
 msgid "Latest score · {day} · {score}"
 msgstr "Letztes Ergebnis · {day} · {score}"
 
-#: lexifluent/library_ai_settings.py:266
+#: lexifluent/library_ai_settings.py:294
 msgid "Leave blank to keep the saved key"
 msgstr "Leer lassen, um den gespeicherten Schlüssel zu behalten"
 
@@ -1732,15 +1736,15 @@ msgctxt "voice style"
 msgid "Lively"
 msgstr "Lebhaft"
 
-#: lexifluent/library_ai_settings.py:153
+#: lexifluent/library_ai_settings.py:174
 msgid "Local Whisper"
 msgstr "Lokales Whisper"
 
-#: lexifluent/library_ai_settings.py:105
+#: lexifluent/library_ai_settings.py:152
 msgid "Local Whisper device"
 msgstr "Rechengerät für lokales Whisper"
 
-#: lexifluent/library_ai_settings.py:104
+#: lexifluent/library_ai_settings.py:151
 msgid "Local Whisper model"
 msgstr "Lokales Whisper-Modell"
 
@@ -1866,10 +1870,6 @@ msgstr "Gemischt"
 #: lexifluent/library_written_controls.py:162
 msgid "Model answer · Read aloud"
 msgstr "Musterantwort · Vorlesen"
-
-#: lexifluent/library_ai_settings.py:246
-msgid "Models"
-msgstr "Modelle"
 
 #: lexifluent/library_practice_labels.py:21
 msgid "Mood"
@@ -2156,7 +2156,7 @@ msgstr "Gemeinsamen Modellordner öffnen"
 msgid "Open source"
 msgstr "Quelle öffnen"
 
-#: lexifluent/library_ai_settings.py:151
+#: lexifluent/library_ai_settings.py:172
 msgid "OpenAI from environment"
 msgstr "OpenAI aus der Umgebung"
 
@@ -2607,7 +2607,7 @@ msgstr "Bisheriger Wortschatz"
 msgid "Previously removed"
 msgstr "Früher entfernt"
 
-#: lexifluent/library_ai_settings.py:244
+#: lexifluent/library_ai_settings.py:267
 msgid "Profile name"
 msgstr "Profilname"
 
@@ -2615,17 +2615,13 @@ msgstr "Profilname"
 msgid "Progress"
 msgstr "Fortschritt"
 
-#: lexifluent/library_ai_settings.py:241
+#: lexifluent/library_ai_settings.py:264
 msgid "Provider"
 msgstr "Anbieter"
 
-#: lexifluent/library_ai_settings.py:222
+#: lexifluent/library_ai_settings.py:243
 msgid "Provider profile"
 msgstr "Anbieterprofil"
-
-#: lexifluent/library_ai_settings.py:133
-msgid "Provider profiles"
-msgstr "Anbieterprofile"
 
 #: lexifluent/library_model.py:224
 msgid "Published"
@@ -2836,7 +2832,7 @@ msgstr "Gefilterte Downloads entfernen?"
 msgid "Remove filtered downloads…"
 msgstr "Gefilterte Downloads entfernen …"
 
-#: lexifluent/library_ai_settings.py:114
+#: lexifluent/library_ai_settings.py:101
 msgid "Remove profile"
 msgstr "Profil entfernen"
 
@@ -3082,6 +3078,10 @@ msgstr "Gespeicherte Klicks"
 msgid "Saved meaning"
 msgstr "Gespeicherte Bedeutung"
 
+#: lexifluent/library_ai_settings.py:112
+msgid "Saved provider profiles"
+msgstr "Gespeicherte Anbieterprofile"
+
 #: lexifluent/library_sentences.py:58
 msgid ""
 "Saved words appear in new forms and situations.\n"
@@ -3139,7 +3139,7 @@ msgstr "Wörter, Bedeutungen oder Wörterbuchformen suchen …"
 msgid "Seconds to seek backward/forward with mpv's Left/Right arrows. Applies to newly opened players."
 msgstr "Sprungweite in Sekunden für die Links- und Rechtspfeiltaste in mpv. Gilt für neu geöffnete Player."
 
-#: lexifluent/library_ai_settings.py:236
+#: lexifluent/library_ai_settings.py:259
 msgid "See free allowances, billing, and API key requirements."
 msgstr "Sieh dir kostenlose Kontingente, Abrechnung und Anforderungen an API-Schlüssel an."
 
@@ -3523,11 +3523,15 @@ msgstr "Zeitform"
 msgid "Text and questions"
 msgstr "Text und Fragen"
 
+#: lexifluent/library_ai_settings.py:154 lexifluent/library_ai_settings.py:270
+msgid "Text model"
+msgstr "Textmodell"
+
 #: lexifluent/library_comprehension.py:480
 msgid "Text reported"
 msgstr "Text gemeldet"
 
-#: lexifluent/library_ai_settings.py:69
+#: lexifluent/library_ai_settings.py:69 lexifluent/library_ai_settings.py:271
 msgid "Text to speech"
 msgstr "Sprachausgabe"
 
@@ -3652,10 +3656,14 @@ msgstr "Verlauf"
 msgid "Transcribed"
 msgstr "Transkribiert"
 
-#: lexifluent/library_ai_settings.py:68 lexifluent/library_ai_settings.py:103
+#: lexifluent/library_ai_settings.py:68 lexifluent/library_ai_settings.py:149
 #: lexifluent/library_practice_labels.py:27
 msgid "Transcription"
 msgstr "Transkription"
+
+#: lexifluent/library_ai_settings.py:150 lexifluent/library_ai_settings.py:269
+msgid "Transcription model"
+msgstr "Transkriptionsmodell"
 
 #: lexifluent/library_sentence_progress.py:33
 msgid "Transcription word score"
@@ -3691,7 +3699,7 @@ msgstr "Übersetzungsfehler: {error}"
 msgid "Translation pending"
 msgstr "Übersetzung ausstehend"
 
-#: lexifluent/library_ai_settings.py:67 lexifluent/library_ai_settings.py:106
+#: lexifluent/library_ai_settings.py:67 lexifluent/library_ai_settings.py:153
 msgid "Translation, review, and practice"
 msgstr "Übersetzung, Prüfung und Übungen"
 

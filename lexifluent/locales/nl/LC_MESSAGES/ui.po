@@ -17,7 +17,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.18.0\n"
+"Generated-By: Babel 2.19.0\n"
 
 #: lexifluent/library_queued_writing.py:312
 msgid ""
@@ -160,7 +160,7 @@ msgstr ""
 msgid "A correct guess gets a shorter review interval. Response speed does not affect grading."
 msgstr "Een goede gok krijgt een korter herhaalinterval. Antwoordsnelheid beïnvloedt de beoordeling niet."
 
-#: lexifluent/library_ai_settings.py:188
+#: lexifluent/library_ai_settings.py:209
 msgid "A profile with this name already exists."
 msgstr "Er bestaat al een profiel met deze naam."
 
@@ -168,7 +168,7 @@ msgstr "Er bestaat al een profiel met deze naam."
 msgid "AI providers"
 msgstr "AI-providers"
 
-#: lexifluent/library_ai_settings.py:248
+#: lexifluent/library_ai_settings.py:273
 msgid "API key"
 msgstr "API-sleutel"
 
@@ -190,6 +190,10 @@ msgstr "Nauwkeurigheid %"
 #: lexifluent/library_widgets.py:110
 msgid "Actions for all videos matching the current filters"
 msgstr "Acties voor alle video's die aan de filters voldoen"
+
+#: lexifluent/library_ai_settings.py:146
+msgid "Active providers"
+msgstr "Actieve providers"
 
 #: lexifluent/library_practice.py:221
 msgid "Activity"
@@ -225,7 +229,7 @@ msgstr "Talenpaar toevoegen"
 msgid "Add language pair…"
 msgstr "Talenpaar toevoegen…"
 
-#: lexifluent/library_ai_settings.py:112
+#: lexifluent/library_ai_settings.py:99
 msgid "Add profile…"
 msgstr "Profiel toevoegen…"
 
@@ -659,7 +663,7 @@ msgstr ""
 "{MIN_PRACTICE_HOURS} uur stil. Herinneringen werken zolang de bibliotheek open is of in het "
 "systeemvak staat."
 
-#: lexifluent/library_ai_settings.py:247
+#: lexifluent/library_ai_settings.py:272
 msgid "Cloudflare account ID"
 msgstr "Cloudflare-account-ID"
 
@@ -679,7 +683,7 @@ msgstr "Vergrotende trappen"
 msgid "Compare cloud providers"
 msgstr "Cloudproviders vergelijken"
 
-#: lexifluent/library_ai_settings.py:234
+#: lexifluent/library_ai_settings.py:257
 msgid "Compare providers…"
 msgstr "Providers vergelijken…"
 
@@ -1118,7 +1122,7 @@ msgstr ""
 "mee waar die worden toegekend. Beweeg over een punt om de oefentypen en aantallen antwoorden te "
 "zien."
 
-#: lexifluent/library_ai_settings.py:113
+#: lexifluent/library_ai_settings.py:100
 msgid "Edit profile…"
 msgstr "Profiel bewerken…"
 
@@ -1450,7 +1454,7 @@ msgstr "Thuis en gezin"
 msgid "Horizontal replay"
 msgstr "Horizontale animatie"
 
-#: lexifluent/library_ai_settings.py:127
+#: lexifluent/library_ai_settings.py:120
 msgid ""
 "Hosted Whisper uploads extracted audio. Text providers receive subtitle and practice text. The "
 "system credential store protects saved API keys."
@@ -1532,7 +1536,7 @@ msgstr "Interfacetaal opgeslagen"
 msgid "Interrupted · ready to resume"
 msgstr "Onderbroken · klaar om te hervatten"
 
-#: lexifluent/library_ai_settings.py:190
+#: lexifluent/library_ai_settings.py:211
 msgid "Invalid AI profile"
 msgstr "Ongeldig AI-profiel"
 
@@ -1616,7 +1620,7 @@ msgstr "Laatst gezien"
 msgid "Latest score · {day} · {score}"
 msgstr "Laatste score · {day} · {score}"
 
-#: lexifluent/library_ai_settings.py:266
+#: lexifluent/library_ai_settings.py:294
 msgid "Leave blank to keep the saved key"
 msgstr "Laat leeg om de opgeslagen sleutel te behouden"
 
@@ -1727,15 +1731,15 @@ msgctxt "voice style"
 msgid "Lively"
 msgstr "Levendig"
 
-#: lexifluent/library_ai_settings.py:153
+#: lexifluent/library_ai_settings.py:174
 msgid "Local Whisper"
 msgstr "Lokaal Whisper"
 
-#: lexifluent/library_ai_settings.py:105
+#: lexifluent/library_ai_settings.py:152
 msgid "Local Whisper device"
 msgstr "Rekenapparaat voor lokaal Whisper"
 
-#: lexifluent/library_ai_settings.py:104
+#: lexifluent/library_ai_settings.py:151
 msgid "Local Whisper model"
 msgstr "Lokaal Whisper-model"
 
@@ -1859,10 +1863,6 @@ msgstr "Afwisselend"
 #: lexifluent/library_written_controls.py:162
 msgid "Model answer · Read aloud"
 msgstr "Modelantwoord · Voorlezen"
-
-#: lexifluent/library_ai_settings.py:246
-msgid "Models"
-msgstr "Modellen"
 
 #: lexifluent/library_practice_labels.py:21
 msgid "Mood"
@@ -2148,7 +2148,7 @@ msgstr "Gedeelde modelmap openen"
 msgid "Open source"
 msgstr "Bron openen"
 
-#: lexifluent/library_ai_settings.py:151
+#: lexifluent/library_ai_settings.py:172
 msgid "OpenAI from environment"
 msgstr "OpenAI via omgevingsvariabele"
 
@@ -2599,7 +2599,7 @@ msgstr "Eerdere woordenschat"
 msgid "Previously removed"
 msgstr "Eerder verwijderd"
 
-#: lexifluent/library_ai_settings.py:244
+#: lexifluent/library_ai_settings.py:267
 msgid "Profile name"
 msgstr "Profielnaam"
 
@@ -2607,17 +2607,13 @@ msgstr "Profielnaam"
 msgid "Progress"
 msgstr "Voortgang"
 
-#: lexifluent/library_ai_settings.py:241
+#: lexifluent/library_ai_settings.py:264
 msgid "Provider"
 msgstr "Provider"
 
-#: lexifluent/library_ai_settings.py:222
+#: lexifluent/library_ai_settings.py:243
 msgid "Provider profile"
 msgstr "Providerprofiel"
-
-#: lexifluent/library_ai_settings.py:133
-msgid "Provider profiles"
-msgstr "Providerprofielen"
 
 #: lexifluent/library_model.py:224
 msgid "Published"
@@ -2828,7 +2824,7 @@ msgstr "Gefilterde downloads verwijderen?"
 msgid "Remove filtered downloads…"
 msgstr "Gefilterde downloads verwijderen…"
 
-#: lexifluent/library_ai_settings.py:114
+#: lexifluent/library_ai_settings.py:101
 msgid "Remove profile"
 msgstr "Profiel verwijderen"
 
@@ -3072,6 +3068,10 @@ msgstr "Opgeslagen klikken"
 msgid "Saved meaning"
 msgstr "Opgeslagen betekenis"
 
+#: lexifluent/library_ai_settings.py:112
+msgid "Saved provider profiles"
+msgstr "Opgeslagen providerprofielen"
+
 #: lexifluent/library_sentences.py:58
 msgid ""
 "Saved words appear in new forms and situations.\n"
@@ -3128,7 +3128,7 @@ msgstr "Zoek woorden, betekenissen of woordenboekvormen…"
 msgid "Seconds to seek backward/forward with mpv's Left/Right arrows. Applies to newly opened players."
 msgstr "Seconden terug/vooruit met de pijlen Links/Rechts in mpv. Geldt voor nieuw geopende spelers."
 
-#: lexifluent/library_ai_settings.py:236
+#: lexifluent/library_ai_settings.py:259
 msgid "See free allowances, billing, and API key requirements."
 msgstr "Bekijk gratis tegoeden, facturering en vereisten voor API-sleutels."
 
@@ -3512,11 +3512,15 @@ msgstr "Tijd"
 msgid "Text and questions"
 msgstr "Tekst en vragen"
 
+#: lexifluent/library_ai_settings.py:154 lexifluent/library_ai_settings.py:270
+msgid "Text model"
+msgstr "Tekstmodel"
+
 #: lexifluent/library_comprehension.py:480
 msgid "Text reported"
 msgstr "Tekst gemeld"
 
-#: lexifluent/library_ai_settings.py:69
+#: lexifluent/library_ai_settings.py:69 lexifluent/library_ai_settings.py:271
 msgid "Text to speech"
 msgstr "Tekst naar spraak"
 
@@ -3641,10 +3645,14 @@ msgstr "Overzicht"
 msgid "Transcribed"
 msgstr "Getranscribeerd"
 
-#: lexifluent/library_ai_settings.py:68 lexifluent/library_ai_settings.py:103
+#: lexifluent/library_ai_settings.py:68 lexifluent/library_ai_settings.py:149
 #: lexifluent/library_practice_labels.py:27
 msgid "Transcription"
 msgstr "Transcriptie"
+
+#: lexifluent/library_ai_settings.py:150 lexifluent/library_ai_settings.py:269
+msgid "Transcription model"
+msgstr "Transcriptiemodel"
 
 #: lexifluent/library_sentence_progress.py:33
 msgid "Transcription word score"
@@ -3680,7 +3688,7 @@ msgstr "Vertaalfout: {error}"
 msgid "Translation pending"
 msgstr "Vertaling in wachtrij"
 
-#: lexifluent/library_ai_settings.py:67 lexifluent/library_ai_settings.py:106
+#: lexifluent/library_ai_settings.py:67 lexifluent/library_ai_settings.py:153
 msgid "Translation, review, and practice"
 msgstr "Vertaling, controle en oefeningen"
 

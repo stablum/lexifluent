@@ -90,20 +90,7 @@ class ProfilesDialog(QtWidgets.QDialog):
         self.setMinimumWidth(530)
         self._profiles = {profile.id: profile for profile in settings.profiles}
         self._keys = keys.copy()
-        self._text = QtWidgets.QComboBox()
-        self._speech = QtWidgets.QComboBox()
-        self._model = QtWidgets.QComboBox()
-        self._model.addItems(cfg.MODEL_CHOICES)
-        self._model.setCurrentText(settings.local_model)
-        self._device = QtWidgets.QComboBox()
-        self._device.addItem("NVIDIA CUDA", "cuda")
-        self._device.addItem("CPU", "cpu")
-        self._device.setCurrentIndex(self._device.findData(settings.local_device))
-        form = QtWidgets.QFormLayout()
-        form.addRow(i18n.tr("Transcription"), self._speech)
-        form.addRow(i18n.tr("Local Whisper model"), self._model)
-        form.addRow(i18n.tr("Local Whisper device"), self._device)
-        form.addRow(i18n.tr("Translation, review, and practice"), self._text)
+        active = self._active_section(settings)
         self._list = QtWidgets.QListWidget()
         self._list.setMinimumHeight(140)
         self._list.itemDoubleClicked.connect(lambda _item: self._edit_profile())
@@ -122,27 +109,61 @@ class ProfilesDialog(QtWidgets.QDialog):
         )
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
+        saved = QtWidgets.QGroupBox(i18n.tr("Saved provider profiles"))
+        saved.setProperty("providerSection", True)
+        saved_layout = QtWidgets.QVBoxLayout(saved)
+        saved_layout.addWidget(self._list)
+        saved_layout.addLayout(actions)
         layout = QtWidgets.QVBoxLayout(self)
-        layout.addLayout(form)
+        layout.addWidget(active)
+        layout.addWidget(saved, 1)
         notice = QtWidgets.QLabel(i18n.tr(
             "Hosted Whisper uploads extracted audio. Text providers receive subtitle and practice text. "
             "The system credential store protects saved API keys."
         ))
         notice.setWordWrap(True)
+        notice.setObjectName("settingsNote")
         layout.addWidget(notice)
-        layout.addWidget(QtWidgets.QLabel(i18n.tr("Provider profiles")))
-        layout.addWidget(self._list)
-        layout.addLayout(actions)
         layout.addWidget(buttons)
-        self._speech.currentIndexChanged.connect(self._sync_local)
+        self._speech.currentIndexChanged.connect(self._sync_models)
+        self._text.currentIndexChanged.connect(self._sync_models)
         self._populate(settings.text_id, settings.speech_id)
 
-    def _sync_local(self) -> None:
-        """Enable the local model and device only when transcription runs locally."""
+    def _active_section(self, settings: ai_profiles.Settings) -> QtWidgets.QGroupBox:
+        """Build the role selectors and the settings for the active transcription method."""
 
-        local = not self._speech.currentData()
-        self._model.setEnabled(local)
-        self._device.setEnabled(local)
+        self._text = QtWidgets.QComboBox()
+        self._speech = QtWidgets.QComboBox()
+        self._model = QtWidgets.QComboBox()
+        self._model.addItems(cfg.MODEL_CHOICES)
+        self._model.setCurrentText(settings.local_model)
+        self._device = QtWidgets.QComboBox()
+        self._device.addItem("NVIDIA CUDA", "cuda")
+        self._device.addItem("CPU", "cpu")
+        self._device.setCurrentIndex(self._device.findData(settings.local_device))
+        self._speech_model = QtWidgets.QLabel()
+        self._text_model = QtWidgets.QLabel()
+        active = QtWidgets.QGroupBox(i18n.tr("Active providers"))
+        active.setProperty("providerSection", True)
+        self._form = QtWidgets.QFormLayout(active)
+        self._form.addRow(i18n.tr("Transcription"), self._speech)
+        self._form.addRow(i18n.tr("Transcription model"), self._speech_model)
+        self._form.addRow(i18n.tr("Local Whisper model"), self._model)
+        self._form.addRow(i18n.tr("Local Whisper device"), self._device)
+        self._form.addRow(i18n.tr("Translation, review, and practice"), self._text)
+        self._form.addRow(i18n.tr("Text model"), self._text_model)
+        return active
+
+    def _sync_models(self) -> None:
+        """Show the active model for each role and reveal local controls for Local Whisper."""
+
+        speech = self._profiles.get(self._speech.currentData())
+        text = self._profiles.get(self._text.currentData())
+        self._speech_model.setText(speech.spec.speech_model if speech else "")
+        self._text_model.setText(text.spec.text_model if text else cfg.DEFAULT_OPENAI_TRANSLATION_MODEL)
+        self._form.setRowVisible(self._speech_model, speech is not None)
+        self._form.setRowVisible(self._model, speech is None)
+        self._form.setRowVisible(self._device, speech is None)
 
     def _populate(self, text_id: str, speech_id: str, selected: str = "") -> None:
         """Rebuild choices after editing while preserving valid active selections."""
@@ -165,7 +186,7 @@ class ProfilesDialog(QtWidgets.QDialog):
             self._list.setCurrentRow(0)
         self._text.setCurrentIndex(max(0, self._text.findData(text_id)))
         self._speech.setCurrentIndex(max(0, self._speech.findData(speech_id)))
-        self._sync_local()
+        self._sync_models()
 
     def _selected(self) -> ai_profiles.Profile | None:
         """Resolve the account behind the selected profile list row."""
@@ -227,7 +248,9 @@ class _ProfileDialog(QtWidgets.QDialog):
             self._provider.addItem(spec.label, provider)
         if profile:
             self._provider.setCurrentIndex(self._provider.findData(profile.provider))
-        self._model = QtWidgets.QLabel()
+        self._speech_model = QtWidgets.QLabel()
+        self._text_model = QtWidgets.QLabel()
+        self._tts_model = QtWidgets.QLabel()
         self._account = QtWidgets.QLineEdit(profile.account_id if profile else "")
         self._key = QtWidgets.QLineEdit()
         self._key.setEchoMode(QtWidgets.QLineEdit.EchoMode.Password)
@@ -243,7 +266,9 @@ class _ProfileDialog(QtWidgets.QDialog):
         self._form = QtWidgets.QFormLayout(self)
         self._form.addRow(i18n.tr("Profile name"), self._name)
         self._form.addRow(provider_label, provider_row)
-        self._form.addRow(i18n.tr("Models"), self._model)
+        self._form.addRow(i18n.tr("Transcription model"), self._speech_model)
+        self._form.addRow(i18n.tr("Text model"), self._text_model)
+        self._form.addRow(i18n.tr("Text to speech"), self._tts_model)
         self._form.addRow(i18n.tr("Cloudflare account ID"), self._account)
         self._form.addRow(i18n.tr("API key"), self._key)
         buttons = QtWidgets.QDialogButtonBox(
@@ -260,7 +285,10 @@ class _ProfileDialog(QtWidgets.QDialog):
 
         provider = ai_profiles.Provider(self._provider.currentData())
         spec = ai_profiles.SPECS[provider]
-        self._model.setText("\n".join(filter(None, (spec.text_model, spec.speech_model, spec.tts_model))))
+        for label, model in ((self._speech_model, spec.speech_model), (self._text_model, spec.text_model),
+                             (self._tts_model, spec.tts_model)):
+            label.setText(model)
+            self._form.setRowVisible(label, bool(model))
         self._form.setRowVisible(self._account, provider == ai_profiles.Provider.CLOUDFLARE)
         reuse = self._previous is not None and self._previous.provider == provider
         self._key.setPlaceholderText(i18n.tr("Leave blank to keep the saved key") if reuse else "")

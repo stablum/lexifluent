@@ -915,11 +915,12 @@ of the status bar, where it stays visible during activity messages. Both use
 
 ### AI Providers
 
-Open **lexifluent → Settings… → Configure AI providers…**. Add a profile with
-a name, provider, and API key. Cloudflare also needs your account ID and an
-API token with Workers AI access. You can save several accounts with the same
-provider, then select one profile for each role. Choose **Save** in Library
-Settings to apply the selections to new work.
+Open **lexifluent → Settings… → Configure AI providers…**. In **Saved provider
+profiles**, add a profile with a name, provider, and API key. Cloudflare also
+needs your account ID and an API token with Workers AI access. You can save
+several accounts with the same provider. In **Active providers**, use the
+dropdowns to choose which profile handles each role and see the model it uses.
+Choose **Save** in Library Settings to apply the selections to new work.
 
 In **Add profile…** or **Edit profile…**, choose **Compare providers…** beside
 the provider selector to see which jobs each API supports, free allowances,
@@ -934,8 +935,9 @@ card and account requirements, and links to current plan details.
 | Speechify | — | — | Simba 3.5 |
 | Cartesia | — | — | Sonic 3.6 |
 
-Select **Local Whisper** to choose a model and CPU or NVIDIA CUDA. Select
-**OpenAI from environment** to use the usual `OPENAI_API_KEY` or `.env` file.
+Select **Local Whisper** to show the local model and CPU or NVIDIA CUDA
+settings. Selecting a cloud transcription profile shows its hosted model.
+Select **OpenAI from environment** to use the usual `OPENAI_API_KEY` or `.env` file.
 Whisper's local audio verification is available with local transcription.
 With hosted Whisper, transcript review still checks the text and abstains
 from corrections that require audio confirmation.
