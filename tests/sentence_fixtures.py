@@ -6,8 +6,8 @@ Example: tests can miss a superlative without failing bicycle or conditional-ver
 from __future__ import annotations
 
 from tests import verb_fixtures
-from yt_whisper_subs import practice
-from yt_whisper_subs import sentence_practice as sentences
+from lexifluent import practice
+from lexifluent import sentence_practice as sentences
 
 
 DUTCH = "De slimste buurman zou eventueel naar de fietsen lopen."

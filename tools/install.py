@@ -7,9 +7,9 @@ import subprocess
 from typing import NamedTuple
 
 from tools import desktop
-from yt_whisper_subs import cfg
-from yt_whisper_subs import proc
-from yt_whisper_subs import yield_files
+from lexifluent import cfg
+from lexifluent import proc
+from lexifluent import yield_files
 
 
 class Options(NamedTuple):
@@ -51,7 +51,7 @@ def main(argv: list[str] | None = None) -> int:
     print("Installed " + (", ".join(options.extras()) if options.extras() else "the base app for hosted inference") + ".")
     if args.desktop:
         desktop.register(paths)
-        print("Open yt-whisper-subs from your application menu.")
+        print("Open lexifluent from your application menu.")
     missing = [exe for exe in ("ffmpeg", "ffprobe", "mpv") if not shutil.which(exe)]
     if not any(map(shutil.which, cfg.YT_DLP_JS_RUNTIMES)):
         missing.append("Deno or Node")

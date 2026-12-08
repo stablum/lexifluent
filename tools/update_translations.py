@@ -15,17 +15,17 @@ from babel.messages import catalog, mofile, pofile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))  # Running this file directly puts tools/, rather than the project, on sys.path.
-from yt_whisper_subs import i18n
+from lexifluent import i18n
 
-LOCALES = ROOT / "yt_whisper_subs" / "locales"
+LOCALES = ROOT / "lexifluent" / "locales"
 LANGUAGES = tuple(code for code in i18n.LANGUAGES if code != "en")
 
 
 def template() -> catalog.Catalog:
     """Extract literal message sources and references; e.g. dynamic exercise text is never catalogued."""
 
-    result = catalog.Catalog(project="yt-whisper-subs", charset="utf-8")
-    for path in sorted((ROOT / "yt_whisper_subs").glob("*.py")):
+    result = catalog.Catalog(project="lexifluent", charset="utf-8")
+    for path in sorted((ROOT / "lexifluent").glob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):

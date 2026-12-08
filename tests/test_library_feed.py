@@ -11,9 +11,9 @@ from pathlib import Path
 from unittest import mock
 
 from tests import test_library as fixtures
-from yt_whisper_subs import library_feed
-from yt_whisper_subs import library_service
-from yt_whisper_subs import library_types as types
+from lexifluent import library_feed
+from lexifluent import library_service
+from lexifluent import library_types as types
 
 
 class ChannelIdentityTests(unittest.TestCase):

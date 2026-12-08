@@ -12,7 +12,7 @@ end
 
 -- Read the production renderer's inspectable hitboxes; e.g. after resize or seek.
 local function box(cue, token)
-    for _, item in ipairs(mp.get_property_native('user-data/yt-whisper-subs/word-boxes', {})) do
+    for _, item in ipairs(mp.get_property_native('user-data/lexifluent/word-boxes', {})) do
         if item.track == 2 and item.cue == cue and item.token == token then return item end
     end
 end
@@ -40,12 +40,12 @@ end
 
 -- Drive stages only after durable acknowledgements; e.g. no timing-only pass conditions.
 mp.add_periodic_timer(0.1, function()
-    local saved = mp.get_property_native('user-data/yt-whisper-subs/last-save', {})
-    local feedback = mp.get_property_native('user-data/yt-whisper-subs/word-feedback', {})
+    local saved = mp.get_property_native('user-data/lexifluent/last-save', {})
+    local feedback = mp.get_property_native('user-data/lexifluent/word-feedback', {})
     if mp.get_time() > deadline then
         mp.commandv('script-message', 'vocab-test-result', utils.format_json({state = state, timeout = true,
             mouse = mp.get_property_native('mouse-pos'), saved = saved,
-            boxes = mp.get_property_native('user-data/yt-whisper-subs/word-boxes')}))
+            boxes = mp.get_property_native('user-data/lexifluent/word-boxes')}))
         mp.commandv('quit', 1)
     elseif state == 0 and box(1, 3) then
         click(1, 3)
@@ -65,8 +65,8 @@ mp.add_periodic_timer(0.1, function()
             or feedback.note ~= 'Adjective describing interest.' then
             return fail('completed feedback must retain counts and separate translation from its note')
         end
-        if os.getenv('YTW_MPV_PREVIEW') then
-            mp.commandv('screenshot-to-file', os.getenv('YTW_MPV_PREVIEW'), 'window')
+        if os.getenv('LEXIFLUENT_MPV_PREVIEW') then
+            mp.commandv('screenshot-to-file', os.getenv('LEXIFLUENT_MPV_PREVIEW'), 'window')
         end
         mp.commandv('mouse', 2, 2, 0, 'single')
         mp.set_property('geometry', '640x360')
@@ -84,7 +84,7 @@ mp.add_periodic_timer(0.1, function()
         mp.commandv('keypress', 'Ctrl+Shift+v')
         state = 7
     elseif state == 7 then
-        local boxes = mp.get_property_native('user-data/yt-whisper-subs/word-boxes', {})
+        local boxes = mp.get_property_native('user-data/lexifluent/word-boxes', {})
         if #boxes == 0 and mp.get_property_bool('secondary-sub-visibility') then
             mp.commandv('keypress', 'Ctrl+Shift+v')
             mp.set_property_bool('fullscreen', true)
@@ -99,7 +99,7 @@ mp.add_periodic_timer(0.1, function()
         state = 10
     elseif state == 10 then
         local only_secondary = true
-        for _, item in ipairs(mp.get_property_native('user-data/yt-whisper-subs/word-boxes', {})) do
+        for _, item in ipairs(mp.get_property_native('user-data/lexifluent/word-boxes', {})) do
             if item.track == 1 then only_secondary = false end
         end
         if only_secondary then
@@ -107,7 +107,7 @@ mp.add_periodic_timer(0.1, function()
             state = 11
         end
     elseif state == 11 then
-        local boxes = mp.get_property_native('user-data/yt-whisper-subs/word-boxes', {})
+        local boxes = mp.get_property_native('user-data/lexifluent/word-boxes', {})
         if #boxes == 0 then
             mp.set_property_bool('fullscreen', false)
             mp.commandv('script-message', 'vocab-test-result', utils.format_json({state = state, passed = true}))

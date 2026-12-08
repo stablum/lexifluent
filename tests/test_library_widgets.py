@@ -14,24 +14,24 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-import yt_whisper_subs
+import lexifluent
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6 import QtCore  # noqa: E402
 from PySide6 import QtWidgets  # noqa: E402
 
-from yt_whisper_subs import chapters  # noqa: E402
-from yt_whisper_subs import library_chapter_actions  # noqa: E402
-from yt_whisper_subs import library_channels  # noqa: E402
-from yt_whisper_subs import library_gui  # noqa: E402
-from yt_whisper_subs import library_metadata_db  # noqa: E402
-from yt_whisper_subs import library_model  # noqa: E402
-from yt_whisper_subs import library_types as types  # noqa: E402
-from yt_whisper_subs import library_window_support  # noqa: E402
-from yt_whisper_subs import library_widgets  # noqa: E402
-from yt_whisper_subs import library_workers  # noqa: E402
-from yt_whisper_subs import playback_progress  # noqa: E402
+from lexifluent import chapters  # noqa: E402
+from lexifluent import library_chapter_actions  # noqa: E402
+from lexifluent import library_channels  # noqa: E402
+from lexifluent import library_gui  # noqa: E402
+from lexifluent import library_metadata_db  # noqa: E402
+from lexifluent import library_model  # noqa: E402
+from lexifluent import library_types as types  # noqa: E402
+from lexifluent import library_window_support  # noqa: E402
+from lexifluent import library_widgets  # noqa: E402
+from lexifluent import library_workers  # noqa: E402
+from lexifluent import playback_progress  # noqa: E402
 
 
 class DetailPanelTests(unittest.TestCase):
@@ -130,8 +130,8 @@ class DetailPanelTests(unittest.TestCase):
         Example: a patch bump changes the title without another version edit.
         """
 
-        title = library_gui.i18n.tr(library_gui.WINDOW_TITLE, version=yt_whisper_subs.__version__)
-        self.assertTrue(title.endswith(f"v{yt_whisper_subs.__version__}"))
+        title = library_gui.i18n.tr(library_gui.WINDOW_TITLE, version=lexifluent.__version__)
+        self.assertTrue(title.endswith(f"v{lexifluent.__version__}"))
 
     def test_metadata_footer_distinguishes_deferred_work(self) -> None:
         """Never describe a cooled-down lookup as actively queued.
@@ -159,9 +159,9 @@ class DetailPanelTests(unittest.TestCase):
             "Metadata: 2 queued · 1 deferred · ≤1/min",
         )
 
-    @mock.patch("yt_whisper_subs.library_window_actions.windows_startup.set_enabled")
-    @mock.patch("yt_whisper_subs.library_window_actions.windows_startup.is_enabled")
-    @mock.patch("yt_whisper_subs.library_window_actions.library_widgets.SettingsDialog")
+    @mock.patch("lexifluent.library_window_actions.windows_startup.set_enabled")
+    @mock.patch("lexifluent.library_window_actions.windows_startup.is_enabled")
+    @mock.patch("lexifluent.library_window_actions.library_widgets.SettingsDialog")
     def test_gui_settings_control_windows_login_start(
         self,
         dialog_cls: mock.Mock,
@@ -192,9 +192,9 @@ class DetailPanelTests(unittest.TestCase):
         set_enabled.assert_called_once_with(True, root)
         db.set_setting.assert_any_call("check_hours", 4)
 
-    @mock.patch("yt_whisper_subs.library_window_actions.windows_startup.set_enabled")
-    @mock.patch("yt_whisper_subs.library_window_actions.windows_startup.is_enabled")
-    @mock.patch("yt_whisper_subs.library_window_actions.library_widgets.SettingsDialog")
+    @mock.patch("lexifluent.library_window_actions.windows_startup.set_enabled")
+    @mock.patch("lexifluent.library_window_actions.windows_startup.is_enabled")
+    @mock.patch("lexifluent.library_window_actions.library_widgets.SettingsDialog")
     def test_new_browser_cookies_release_deferred_metadata(
         self,
         dialog_cls: mock.Mock,
@@ -236,7 +236,7 @@ class DetailPanelTests(unittest.TestCase):
             library_metadata_db.MetadataQueueState(1, 0, 8_200)
         )
 
-        with mock.patch("yt_whisper_subs.library_window_support.time.time", return_value=1_000):
+        with mock.patch("lexifluent.library_window_support.time.time", return_value=1_000):
             library_window_support.WindowRuntimeMixin._schedule_metadata_backfill(window)
 
         window._metadata_timer.start.assert_called_once_with(7_200_000)
@@ -649,7 +649,7 @@ class ChannelQueueTests(unittest.TestCase):
     Example: `ChannelQueueTests("test_add_is_allowed_during_video_work")`.
     """
 
-    @mock.patch("yt_whisper_subs.library_gui.library_widgets.AddChannelDialog")
+    @mock.patch("lexifluent.library_gui.library_widgets.AddChannelDialog")
     def test_add_is_allowed_during_video_work(self, dialog_cls: mock.Mock) -> None:
         """Persist and display a channel even while the video lane is busy.
 

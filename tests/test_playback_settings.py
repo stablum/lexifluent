@@ -17,12 +17,12 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6 import QtWidgets  # noqa: E402
 
-from yt_whisper_subs import cfg  # noqa: E402
-from yt_whisper_subs import cli  # noqa: E402
-from yt_whisper_subs import library_service  # noqa: E402
-from yt_whisper_subs import library_widgets  # noqa: E402
-from yt_whisper_subs import library_window_actions  # noqa: E402
-from yt_whisper_subs import playback  # noqa: E402
+from lexifluent import cfg  # noqa: E402
+from lexifluent import cli  # noqa: E402
+from lexifluent import library_service  # noqa: E402
+from lexifluent import library_widgets  # noqa: E402
+from lexifluent import library_window_actions  # noqa: E402
+from lexifluent import playback  # noqa: E402
 
 
 class PlaybackSettingsTests(unittest.TestCase):
@@ -48,13 +48,13 @@ class PlaybackSettingsTests(unittest.TestCase):
 
         for seconds in (0.05, 0.75, 2.75, 3600):
             with self.subTest(seconds=seconds):
-                argv = ["yt_whisper_subs.py", "--video-file", "sample.mkv", "--mpv-seek-seconds", str(seconds)]
+                argv = ["lexifluent.py", "--video-file", "sample.mkv", "--mpv-seek-seconds", str(seconds)]
                 with mock.patch.object(sys, "argv", argv):
                     prefs = playback.PlaybackPrefs.from_args(cli.parse_args())
                 self.assertEqual(prefs.seek_seconds, seconds)
         for value in ("0", "-1", "0.01", "3601", "nan", "inf", "-inf", "invalid"):
             with self.subTest(value=value):
-                argv = ["yt_whisper_subs.py", "--video-file", "sample.mkv", f"--mpv-seek-seconds={value}"]
+                argv = ["lexifluent.py", "--video-file", "sample.mkv", f"--mpv-seek-seconds={value}"]
                 with mock.patch.object(sys, "argv", argv), mock.patch.object(sys, "stderr", io.StringIO()):
                     with self.assertRaises(SystemExit) as stopped:
                         cli.parse_args()
@@ -73,9 +73,9 @@ class PlaybackSettingsTests(unittest.TestCase):
         window = mock.Mock(_service=self._service)
         window._app_db, window._app_root = self._service.db, self._root
         with (
-            mock.patch("yt_whisper_subs.library_window_actions.windows_startup.is_enabled", return_value=False),
-            mock.patch("yt_whisper_subs.library_window_actions.windows_startup.set_enabled"),
-            mock.patch("yt_whisper_subs.library_window_actions.library_widgets.SettingsDialog") as dialog_cls,
+            mock.patch("lexifluent.library_window_actions.windows_startup.is_enabled", return_value=False),
+            mock.patch("lexifluent.library_window_actions.windows_startup.set_enabled"),
+            mock.patch("lexifluent.library_window_actions.library_widgets.SettingsDialog") as dialog_cls,
         ):
             dialog_cls.return_value.exec.return_value = QtWidgets.QDialog.DialogCode.Accepted
             dialog_cls.return_value.values.return_value = values
@@ -91,18 +91,18 @@ class PlaybackSettingsTests(unittest.TestCase):
         video.write_bytes(b"video")
         reopened.scan_local()
         with (
-            mock.patch("yt_whisper_subs.library_service.proc.require_command"),
-            mock.patch("yt_whisper_subs.playback.proc.run") as run,
+            mock.patch("lexifluent.library_service.proc.require_command"),
+            mock.patch("lexifluent.playback.proc.run") as run,
         ):
             reopened.play("aaaaaaaaaaa")
-            self.assertIn("--script-opts-append=ytw_seek-seconds=2.75", run.call_args.args[0])
+            self.assertIn("--script-opts-append=lexifluent_seek-seconds=2.75", run.call_args.args[0])
             # A source outside the catalog takes the independent vocabulary launch path.
             reopened.play_occurrence({
                 "cue_start_ms": 1000, "video_id": None, "source_key": "file:sample",
                 "title": "Sample", "url": "", "path": str(video), "language": "nl",
             })
             self.assertEqual(run.call_count, 2)
-            self.assertIn("--script-opts-append=ytw_seek-seconds=2.75", run.call_args.args[0])
+            self.assertIn("--script-opts-append=lexifluent_seek-seconds=2.75", run.call_args.args[0])
 
     def test_invalid_saved_step_uses_default(self) -> None:
         """Recover from corrupt settings before constructing mpv options; e.g. a saved infinity."""

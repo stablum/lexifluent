@@ -20,19 +20,19 @@ from PySide6 import QtWidgets
 
 from tests import sentence_fixtures
 from tests import verb_fixtures
-from yt_whisper_subs import library_db
-from yt_whisper_subs import library_vocabulary
-from yt_whisper_subs import practice
-from yt_whisper_subs import practice_activity
-from yt_whisper_subs import practice_stats
-from yt_whisper_subs import sentence_practice as sentences
-from yt_whisper_subs import sentence_select
-from yt_whisper_subs import sentence_service
-from yt_whisper_subs import verb_service
-from yt_whisper_subs import verb_practice as verbs
-from yt_whisper_subs import verb_syllabus
-from yt_whisper_subs import vocabulary_learning as learning
-from yt_whisper_subs import word_select
+from lexifluent import library_db
+from lexifluent import library_vocabulary
+from lexifluent import practice
+from lexifluent import practice_activity
+from lexifluent import practice_stats
+from lexifluent import sentence_practice as sentences
+from lexifluent import sentence_select
+from lexifluent import sentence_service
+from lexifluent import verb_service
+from lexifluent import verb_practice as verbs
+from lexifluent import verb_syllabus
+from lexifluent import vocabulary_learning as learning
+from lexifluent import word_select
 
 
 DUTCH = "De slimste buurman zou naar de winkel lopen omdat zijn fietsen daar veiliger staan."
@@ -210,7 +210,7 @@ class SharedLearningTests(unittest.TestCase):
                    {"text":"another concept","explanation":"Wrong","kind":"other"},
                    {"text":"third concept","explanation":"Wrong","kind":"other"}]
         opts = practice.RoundOptions(direction=practice.Direction.EN_NL,count=1,include_early=True)
-        with mock.patch("yt_whisper_subs.practice_db.time.time",return_value=at):
+        with mock.patch("lexifluent.practice_db.time.time",return_value=at):
             session = self.db.practice_create(opts.model_dump(mode="json"),[{"id":question["id"],"choices":choices,"correct_idx":0}],policy.document())
             row = self.db.practice_current(session)
             return self.db.practice_answer(row["id"],0 if correct else 1,False,1500)
@@ -309,11 +309,11 @@ class SharedLearningTests(unittest.TestCase):
         self.db.verb_flag(row["id"])
         self.assertNotIn("veilig",{word["lemma"] for word in self.db.word_candidates("en_nl")})
 
-    @mock.patch("yt_whisper_subs.openai_client.responses_api_request")
+    @mock.patch("lexifluent.openai_client.responses_api_request")
     def test_focused_metadata_repair_preserves_the_existing_grade(self, request) -> None:
         """Repair only a malformed lexical annotation; e.g. exact word/grammar judgments survive a missing-evidence retry."""
 
-        from yt_whisper_subs import sentence_generate
+        from lexifluent import sentence_generate
 
         row = self._wrong(capture=False)
         grade = sentences.Grade.model_validate(row["grade"])

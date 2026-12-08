@@ -17,16 +17,16 @@ from PySide6 import QtCore, QtWidgets
 
 from tests import practice_fixtures
 from tools import update_translations
-from yt_whisper_subs import comprehension
-from yt_whisper_subs import i18n
-from yt_whisper_subs import library_db
-from yt_whisper_subs import library_gui
-from yt_whisper_subs import library_locale
-from yt_whisper_subs import library_practice
-from yt_whisper_subs import library_voice_controls
-from yt_whisper_subs import library_widgets
-from yt_whisper_subs import practice_service
-from yt_whisper_subs import practice_tracks
+from lexifluent import comprehension
+from lexifluent import i18n
+from lexifluent import library_db
+from lexifluent import library_gui
+from lexifluent import library_locale
+from lexifluent import library_practice
+from lexifluent import library_voice_controls
+from lexifluent import library_widgets
+from lexifluent import practice_service
+from lexifluent import practice_tracks
 
 
 class CatalogTests(unittest.TestCase):
@@ -156,7 +156,7 @@ class WidgetTests(unittest.TestCase):
                 settings.deleteLater()
                 self.app.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
 
-    @mock.patch("yt_whisper_subs.library_voice_controls.listening_voices.catalog", return_value={"voices": [], "controls": []})
+    @mock.patch("lexifluent.library_voice_controls.listening_voices.catalog", return_value={"voices": [], "controls": []})
     def test_translated_voice_presets_keep_their_action_identity(self, _catalog) -> None:
         """Click every style in a non-English UI; e.g. translated Clear still selects the original sound recipe."""
 
@@ -166,10 +166,10 @@ class WidgetTests(unittest.TestCase):
             button.click()
         editor.deleteLater()
 
-    @mock.patch("yt_whisper_subs.library_window_actions.QtWidgets.QMessageBox.information")
-    @mock.patch("yt_whisper_subs.library_window_actions.windows_startup.set_enabled")
-    @mock.patch("yt_whisper_subs.library_window_actions.windows_startup.is_enabled", return_value=False)
-    @mock.patch("yt_whisper_subs.library_window_actions.library_widgets.SettingsDialog")
+    @mock.patch("lexifluent.library_window_actions.QtWidgets.QMessageBox.information")
+    @mock.patch("lexifluent.library_window_actions.windows_startup.set_enabled")
+    @mock.patch("lexifluent.library_window_actions.windows_startup.is_enabled", return_value=False)
+    @mock.patch("lexifluent.library_window_actions.library_widgets.SettingsDialog")
     def test_saving_language_persists_without_restarting_work(self, dialog, _enabled, _startup, notice) -> None:
         """Follow the real settings save path; e.g. Italian survives a fresh catalog connection while the running UI stays English."""
 

@@ -20,15 +20,15 @@ from PySide6 import QtWidgets
 from tests import comprehension_fixtures as fixtures
 from tests import listening_fixtures as speech
 from tests import sentence_fixtures
-from yt_whisper_subs import comprehension as comp
-from yt_whisper_subs import comprehension_service
-from yt_whisper_subs import library_checks
-from yt_whisper_subs import library_comprehension
-from yt_whisper_subs import library_db
-from yt_whisper_subs import library_listening
-from yt_whisper_subs import library_practice_voices
-from yt_whisper_subs import listening_voices
-from yt_whisper_subs import practice_activity
+from lexifluent import comprehension as comp
+from lexifluent import comprehension_service
+from lexifluent import library_checks
+from lexifluent import library_comprehension
+from lexifluent import library_db
+from lexifluent import library_listening
+from lexifluent import library_practice_voices
+from lexifluent import listening_voices
+from lexifluent import practice_activity
 
 
 class ComprehensionFlowTests(unittest.TestCase):

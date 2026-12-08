@@ -10,7 +10,7 @@ import os
 import unittest
 from unittest import mock
 
-from yt_whisper_subs import pipeline_progress as progress
+from lexifluent import pipeline_progress as progress
 
 
 class PipelineProgressTests(unittest.TestCase):

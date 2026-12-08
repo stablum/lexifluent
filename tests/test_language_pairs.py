@@ -14,11 +14,11 @@ from unittest import mock
 from PySide6 import QtWidgets
 
 from tests import practice_fixtures
-from yt_whisper_subs import app, language_pairs, library_artifacts, library_db, library_language_pairs
-from yt_whisper_subs import library_pipeline, library_practice, library_practice_ready, library_types
-from yt_whisper_subs import openai_translate, pipeline, playback, practice, practice_service, practice_stats
-from yt_whisper_subs import vocabulary, vocabulary_playback, vocabulary_translate, vocabulary_worker
-from yt_whisper_subs import yield_files
+from lexifluent import app, language_pairs, library_artifacts, library_db, library_language_pairs
+from lexifluent import library_pipeline, library_practice, library_practice_ready, library_types
+from lexifluent import openai_translate, pipeline, playback, practice, practice_service, practice_stats
+from lexifluent import vocabulary, vocabulary_playback, vocabulary_translate, vocabulary_worker
+from lexifluent import yield_files
 
 
 _PAIR = language_pairs.LanguagePair.parse("en-fr")
@@ -72,7 +72,7 @@ class LanguagePairTests(unittest.TestCase):
                 return {"output_text": json.dumps(body)}
 
             options = practice.RoundOptions(direction=practice.Direction.NL_EN, count=1)
-            with mock.patch("yt_whisper_subs.openai_client.responses_api_request", side_effect=response):
+            with mock.patch("lexifluent.openai_client.responses_api_request", side_effect=response):
                 round_id = practice_service.PracticeService(other).start(options, lambda _: None)
             row = other.practice_current(round_id)
             other.practice_answer(row["id"], row["correct_idx"], False, 1200)
@@ -105,7 +105,7 @@ class LanguagePairTests(unittest.TestCase):
             self.assertIsNone(library_artifacts.ArtifactCache(root).issue(record))
             downloader = library_pipeline.PipelineDownloader(Path(sys.executable), root)
             with (
-                mock.patch("yt_whisper_subs.library_pipeline.proc.isolated_process_kwargs",
+                mock.patch("lexifluent.library_pipeline.proc.isolated_process_kwargs",
                            side_effect=RuntimeError("stop before process spawn")),
                 mock.patch.object(downloader, "_run", wraps=downloader._run) as launch,
             ):
@@ -148,13 +148,13 @@ class LanguagePairTests(unittest.TestCase):
             base = Path(tmp)
             for path, flags, error in cases:
                 root = base / path
-                argv = ["yt_whisper_subs.py", "sample.mkv", "--out-dir", str(root), *flags]
+                argv = ["lexifluent.py", "sample.mkv", "--out-dir", str(root), *flags]
                 with self.subTest(path=path, flags=flags), mock.patch.object(sys, "argv", argv):
                     with redirect_stderr(io.StringIO()) as stderr:
                         self.assertEqual(app.main(), 1)
                     self.assertIn(error, stderr.getvalue())
 
-            argv = ["yt_whisper_subs.py", "sample.mkv", "--out-dir", str(base / "language-pairs/nl-fr"),
+            argv = ["lexifluent.py", "sample.mkv", "--out-dir", str(base / "language-pairs/nl-fr"),
                     "--reference-language", "fr"]
             with mock.patch.object(sys, "argv", argv), redirect_stderr(io.StringIO()) as stderr:
                 with self.assertRaises(SystemExit) as exc:
@@ -188,7 +188,7 @@ class LanguagePairTests(unittest.TestCase):
         ):
             base = Path(tmp).resolve()
             for path, flags, expected in cases:
-                argv = ["yt_whisper_subs.py", "sample.mkv", "--out-dir", str(base / path), *flags]
+                argv = ["lexifluent.py", "sample.mkv", "--out-dir", str(base / path), *flags]
                 with self.subTest(path=path, flags=flags), mock.patch.object(sys, "argv", argv):
                     self.assertEqual(app.main(), 0)
                     self.assertEqual(run.call_args.args[2], base / expected)
@@ -207,7 +207,7 @@ class LanguagePairTests(unittest.TestCase):
             dutch_archive.write_text(dutch, encoding="utf-8")
             video.with_suffix(".srt").write_text(dutch, encoding="utf-8")
             spanish = _SRT.format(line="Esta es una frase en español.")
-            argv = ["yt_whisper_subs.py", str(video), "--out-dir", str(base), "--language", "es",
+            argv = ["lexifluent.py", str(video), "--out-dir", str(base), "--language", "es",
                     "--no-play", "--no-transcription-review", "--no-compact-subs", "--subtitle-gap-extension", "0"]
 
             def transcribe(_audio, target, *_args):

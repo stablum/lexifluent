@@ -11,14 +11,14 @@ from pathlib import Path
 from unittest import mock
 
 from tests import verb_fixtures
-from yt_whisper_subs import practice_round
-from yt_whisper_subs import library_db
-from yt_whisper_subs import practice
-from yt_whisper_subs import verb_generate
-from yt_whisper_subs import verb_practice as verbs
-from yt_whisper_subs import verb_service
-from yt_whisper_subs import verb_syllabus
-from yt_whisper_subs import verb_vocabulary
+from lexifluent import practice_round
+from lexifluent import library_db
+from lexifluent import practice
+from lexifluent import verb_generate
+from lexifluent import verb_practice as verbs
+from lexifluent import verb_service
+from lexifluent import verb_syllabus
+from lexifluent import verb_vocabulary
 
 
 class VocabularyVerbTests(unittest.TestCase):
@@ -229,7 +229,7 @@ class VocabularyVerbTests(unittest.TestCase):
         self.assertEqual(self.db.verb_question(row["question_id"]), content)
         self.assertIsNone(self.db.verb_get(row["id"])["answer_text"])
 
-    @mock.patch("yt_whisper_subs.openai_client.responses_api_request")
+    @mock.patch("lexifluent.openai_client.responses_api_request")
     def test_real_lexical_provider_requires_independent_strict_audit(self, request) -> None:
         """Verify production contracts without network; e.g. extraction and review remain separate schema-checked requests."""
 
@@ -265,7 +265,7 @@ class VocabularyVerbTests(unittest.TestCase):
         self.sync.sync(lambda _: None)
         self.assertEqual(len(self.provider.lexical_calls), 2)
         later = time.time() + 86401
-        with mock.patch("yt_whisper_subs.verb_catalog_db.time.time", return_value=later):
+        with mock.patch("lexifluent.verb_catalog_db.time.time", return_value=later):
             self.sync.sync(lambda _: None)
         self.assertEqual(len(self.provider.lexical_calls), 4)
         self.assertFalse(any(row["lemma"] == "fietsen" for row in self.db.verb_catalog()))

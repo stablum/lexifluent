@@ -20,17 +20,17 @@ from tests import practice_fixtures
 from tests import verb_fixtures
 from tests import sentence_fixtures
 from tests import test_library_notifications as notification_fixtures
-from yt_whisper_subs import library_db
-from yt_whisper_subs import library_notifications
-from yt_whisper_subs import library_practice_activity
-from yt_whisper_subs import library_practice_reminders as reminders
-from yt_whisper_subs import library_theme
-from yt_whisper_subs import library_types
-from yt_whisper_subs import practice
-from yt_whisper_subs import practice_activity
-from yt_whisper_subs import practice_service
-from yt_whisper_subs import verb_service
-from yt_whisper_subs import sentence_service
+from lexifluent import library_db
+from lexifluent import library_notifications
+from lexifluent import library_practice_activity
+from lexifluent import library_practice_reminders as reminders
+from lexifluent import library_theme
+from lexifluent import library_types
+from lexifluent import practice
+from lexifluent import practice_activity
+from lexifluent import practice_service
+from lexifluent import verb_service
+from lexifluent import sentence_service
 
 
 class ReminderTests(unittest.TestCase):
@@ -86,7 +86,7 @@ class ReminderTests(unittest.TestCase):
         """Submit real answers at a chosen instant; e.g. distinguish a late session from one a full day ago."""
 
         opts = practice.RoundOptions(count=count, direction=direction, include_early=True)
-        with mock.patch("yt_whisper_subs.practice_db.time.time", return_value=at):
+        with mock.patch("lexifluent.practice_db.time.time", return_value=at):
             session = self.engine.start(opts, lambda _: None)
             while row := self.db.practice_current(session):
                 self.db.practice_answer(row["id"], row["correct_idx"], False, 1600)
@@ -126,7 +126,7 @@ class ReminderTests(unittest.TestCase):
                 session = engine.start(verb_fixtures.options(1), lambda _: None)
             self.notifier.check_practice()
             self.assertTrue(self._practice_visible)
-            with mock.patch("yt_whisper_subs.verb_db.time.time", return_value=self.now):
+            with mock.patch("lexifluent.verb_db.time.time", return_value=self.now):
                 row = self.db.verb_current(session)
                 self.db.verb_submit(row["id"], row["content"]["answer"], 1500)
             self.notifier.check_practice()
@@ -207,7 +207,7 @@ class ReminderTests(unittest.TestCase):
         last = datetime(2026, 11, 12, 23, 55).timestamp()
         engine = verb_service.VerbService(self.db, verb_fixtures.FakeVerbProvider())
         opts = verb_fixtures.options(1).model_copy(update={"source": "starter"})
-        with mock.patch("yt_whisper_subs.verb_db.time.time", return_value=last):
+        with mock.patch("lexifluent.verb_db.time.time", return_value=last):
             session = engine.start(opts, lambda _: None)
             row = self.db.verb_current(session)
             self.db.verb_submit(row["id"], row["content"]["answer"], 1500)
@@ -243,7 +243,7 @@ class ReminderTests(unittest.TestCase):
         words = [row for row in candidates if row["lemma"] in {"slim", "fiets", "lopen"}]
         with mock.patch.object(self.db, "word_candidates", return_value=words):
             session = engine.start(sentence_fixtures.options(), lambda _: None)
-        with mock.patch("yt_whisper_subs.sentence_db.time.time", return_value=last):
+        with mock.patch("lexifluent.sentence_db.time.time", return_value=last):
             row = self.db.sentence_current(session)
             self.db.sentence_submit(row["id"], sentence_fixtures.DUTCH, 1500)
         self.now = last + 5 * 60

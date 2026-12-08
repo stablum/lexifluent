@@ -18,13 +18,13 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6 import QtWidgets  # noqa: E402
 
-from yt_whisper_subs import cli  # noqa: E402
-from yt_whisper_subs import download_prefs  # noqa: E402
-from yt_whisper_subs import library_gui  # noqa: E402
-from yt_whisper_subs import library_service  # noqa: E402
-from yt_whisper_subs import library_types as types  # noqa: E402
-from yt_whisper_subs import library_widgets  # noqa: E402
-from yt_whisper_subs import youtube  # noqa: E402
+from lexifluent import cli  # noqa: E402
+from lexifluent import download_prefs  # noqa: E402
+from lexifluent import library_gui  # noqa: E402
+from lexifluent import library_service  # noqa: E402
+from lexifluent import library_types as types  # noqa: E402
+from lexifluent import library_widgets  # noqa: E402
+from lexifluent import youtube  # noqa: E402
 from tests import test_library as fixtures  # noqa: E402
 
 
@@ -164,9 +164,9 @@ class NativePrefsTests(unittest.TestCase):
         self.assertTrue(higher.isEnabled())
         self.assertFalse(higher.isChecked())
 
-    @mock.patch("yt_whisper_subs.library_window_actions.windows_startup.set_enabled")
-    @mock.patch("yt_whisper_subs.library_window_actions.windows_startup.is_enabled", return_value=False)
-    @mock.patch("yt_whisper_subs.library_window_actions.library_widgets.SettingsDialog")
+    @mock.patch("lexifluent.library_window_actions.windows_startup.set_enabled")
+    @mock.patch("lexifluent.library_window_actions.windows_startup.is_enabled", return_value=False)
+    @mock.patch("lexifluent.library_window_actions.library_widgets.SettingsDialog")
     def test_saved_settings_reach_reloaded_downloads(
         self, dialog_cls: mock.Mock, _is_enabled: mock.Mock, _set_enabled: mock.Mock,
     ) -> None:

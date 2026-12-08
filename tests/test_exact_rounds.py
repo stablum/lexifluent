@@ -8,10 +8,10 @@ import unittest
 from pathlib import Path
 
 from tests import verb_fixtures
-from yt_whisper_subs import library_db
-from yt_whisper_subs import practice
-from yt_whisper_subs import practice_round
-from yt_whisper_subs import practice_service
+from lexifluent import library_db
+from lexifluent import practice
+from lexifluent import practice_round
+from lexifluent import practice_service
 
 
 class ControlledProvider:

@@ -19,11 +19,11 @@ from PySide6 import QtCore
 from PySide6 import QtTest
 from PySide6 import QtWidgets
 
-from yt_whisper_subs import library_service
-from yt_whisper_subs import library_theme
-from yt_whisper_subs import library_vocabulary
-from yt_whisper_subs import vocabulary as words
-from yt_whisper_subs import vocabulary_translate
+from lexifluent import library_service
+from lexifluent import library_theme
+from lexifluent import library_vocabulary
+from lexifluent import vocabulary as words
+from lexifluent import vocabulary_translate
 
 
 class VocabularyViewTests(unittest.TestCase):
@@ -97,7 +97,7 @@ class VocabularyViewTests(unittest.TestCase):
         self._service.vocabulary.retry.assert_called_once_with()
         self.assertEqual(sum(row["clicks"] for row in self._service.db.word_summary()), 3)
 
-    @mock.patch("yt_whisper_subs.playback.play_video")
+    @mock.patch("lexifluent.playback.play_video")
     def test_replay_finds_an_active_source_outside_catalog(self, play) -> None:
         """Reuse an already opened CLI-only source; e.g. avoid duplicate replay windows."""
 
@@ -113,7 +113,7 @@ class VocabularyViewTests(unittest.TestCase):
     def test_render_preview(self) -> None:
         """Optionally capture the actual widget for visual QA; e.g. a review artifact."""
 
-        if path := os.environ.get("YTW_VOCAB_PREVIEW"):
+        if path := os.environ.get("LEXIFLUENT_VOCAB_PREVIEW"):
             self._view._group.setChecked(True)
             self._view._words.selectRow(0)
             self._app.processEvents()

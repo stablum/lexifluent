@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import unittest
 
-from yt_whisper_subs import srt
-from yt_whisper_subs import transcription_audio
+from lexifluent import srt
+from lexifluent import transcription_audio
 
 
 def segment(phrase: str, prob: float = 0.96, *, start: float = 0.4) -> dict:

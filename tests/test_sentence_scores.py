@@ -9,11 +9,11 @@ from pathlib import Path
 from unittest import mock
 
 from tests import sentence_fixtures as fixtures
-from yt_whisper_subs import library_db
-from yt_whisper_subs import practice
-from yt_whisper_subs import sentence_score
-from yt_whisper_subs import sentence_service
-from yt_whisper_subs import sentence_stats
+from lexifluent import library_db
+from lexifluent import practice
+from lexifluent import sentence_score
+from lexifluent import sentence_service
+from lexifluent import sentence_stats
 
 
 class PartialScoreTests(unittest.TestCase):

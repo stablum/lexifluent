@@ -6,19 +6,19 @@ import shutil
 import subprocess
 import sys
 
-from yt_whisper_subs import cfg
-from yt_whisper_subs import yield_files
+from lexifluent import cfg
+from lexifluent import yield_files
 
 
-_NAME = "yt-whisper-subs"
+_NAME = "lexifluent"
 _WINDOWS_SHORTCUT = """
 $ErrorActionPreference = 'Stop'
 $programs = [Environment]::GetFolderPath('Programs', 'Create')
 $shell = New-Object -ComObject WScript.Shell
-$link = $shell.CreateShortcut((Join-Path $programs 'yt-whisper-subs.lnk'))
-$link.TargetPath = $env:YTWS_SHORTCUT_EXE
-$link.Arguments = $env:YTWS_SHORTCUT_ARGS
-$link.WorkingDirectory = $env:YTWS_SHORTCUT_ROOT
+$link = $shell.CreateShortcut((Join-Path $programs "$env:LEXIFLUENT_SHORTCUT_NAME.lnk"))
+$link.TargetPath = $env:LEXIFLUENT_SHORTCUT_EXE
+$link.Arguments = $env:LEXIFLUENT_SHORTCUT_ARGS
+$link.WorkingDirectory = $env:LEXIFLUENT_SHORTCUT_ROOT
 $link.Description = 'YouTube subtitle library and language practice'
 $link.Save()
 """
@@ -31,8 +31,8 @@ def register(paths: dict[str, Path]) -> None:
     python = paths["python_gui"].absolute()
     args = ["-m", "tools.desktop", str(paths["venv_dir"].absolute())]
     if os.name == "nt":
-        env = os.environ | {"YTWS_SHORTCUT_EXE": str(python), "YTWS_SHORTCUT_ARGS": subprocess.list2cmdline(args),
-                            "YTWS_SHORTCUT_ROOT": str(root)}
+        env = os.environ | {"LEXIFLUENT_SHORTCUT_EXE": str(python), "LEXIFLUENT_SHORTCUT_ARGS": subprocess.list2cmdline(args),
+                            "LEXIFLUENT_SHORTCUT_ROOT": str(root), "LEXIFLUENT_SHORTCUT_NAME": _NAME}
         subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _WINDOWS_SHORTCUT],
                        env=env, check=True)
         return
@@ -68,7 +68,7 @@ def _exec_arg(value: str) -> str:
 def _launch() -> int:
     """Start the installed library from its menu entry, including WSLg keyring prompts."""
 
-    from yt_whisper_subs import library_bootstrap
+    from lexifluent import library_bootstrap
 
     os.environ["UV_PROJECT_ENVIRONMENT"] = sys.argv.pop(1)
     os.environ["PATH"] = str(Path.home() / ".local/bin") + os.pathsep + os.environ.get("PATH", "")

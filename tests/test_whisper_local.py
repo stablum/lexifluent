@@ -12,8 +12,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from yt_whisper_subs import whisper_local
-from yt_whisper_subs import srt
+from lexifluent import whisper_local
+from lexifluent import srt
 
 
 class WhisperLaunchTests(unittest.TestCase):
@@ -22,8 +22,8 @@ class WhisperLaunchTests(unittest.TestCase):
     Example: `WhisperLaunchTests("test_launch_enables_anti_loop_decoding")`.
     """
 
-    @mock.patch("yt_whisper_subs.whisper_local.remove_invalid_whisper_model_cache")
-    @mock.patch("yt_whisper_subs.whisper_local.proc.run")
+    @mock.patch("lexifluent.whisper_local.remove_invalid_whisper_model_cache")
+    @mock.patch("lexifluent.whisper_local.proc.run")
     def test_launch_enables_anti_loop_decoding(self, run: mock.Mock, _cache: mock.Mock) -> None:
         """Use word timestamps and disable previous-text conditioning by default.
 
@@ -56,8 +56,8 @@ class WhisperLaunchTests(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("--word_timestamps") + 1], "True")
         self.assertEqual(cmd[cmd.index("--hallucination_silence_threshold") + 1], "2")
 
-    @mock.patch("yt_whisper_subs.whisper_local.remove_invalid_whisper_model_cache")
-    @mock.patch("yt_whisper_subs.whisper_local.proc.run")
+    @mock.patch("lexifluent.whisper_local.remove_invalid_whisper_model_cache")
+    @mock.patch("lexifluent.whisper_local.proc.run")
     def test_looped_result_does_not_replace_existing_file(self, run: mock.Mock, _cache: mock.Mock) -> None:
         """Reject a remaining loop before it overwrites the prior durable sidecar.
 
@@ -94,8 +94,8 @@ class WhisperLaunchTests(unittest.TestCase):
 
             self.assertEqual(output.read_text(encoding="utf-8"), "old")
 
-    @mock.patch("yt_whisper_subs.whisper_local.remove_invalid_whisper_model_cache")
-    @mock.patch("yt_whisper_subs.whisper_local.proc.run")
+    @mock.patch("lexifluent.whisper_local.remove_invalid_whisper_model_cache")
+    @mock.patch("lexifluent.whisper_local.proc.run")
     def test_recovers_gap_before_publishing_whisper_output(self, run: mock.Mock, _cache: mock.Mock) -> None:
         """Exercise the actual launch boundary; e.g. confidently recovered speech reaches the final primary SRT."""
 

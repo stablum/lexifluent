@@ -9,11 +9,11 @@ from pathlib import Path
 
 from tests import verb_fixtures
 from tests import sentence_fixtures
-from yt_whisper_subs import library_db
-from yt_whisper_subs import practice_round
-from yt_whisper_subs import sentence_practice as sentences
-from yt_whisper_subs import sentence_service
-from yt_whisper_subs import verb_service
+from lexifluent import library_db
+from lexifluent import practice_round
+from lexifluent import sentence_practice as sentences
+from lexifluent import sentence_service
+from lexifluent import verb_service
 
 
 class WrittenRoundSizeTests(unittest.TestCase):

@@ -1,4 +1,4 @@
-"""Test package for yt-whisper-subs.
+"""Test package for lexifluent.
 
 Example: `python -m unittest discover -s tests`.
 """

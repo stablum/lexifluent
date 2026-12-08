@@ -11,10 +11,10 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from tests import test_subtitle_files as fixtures
-from yt_whisper_subs import openai_translate
-from yt_whisper_subs import pipeline
-from yt_whisper_subs import srt
-from yt_whisper_subs import subtitle_files
+from lexifluent import openai_translate
+from lexifluent import pipeline
+from lexifluent import srt
+from lexifluent import subtitle_files
 
 
 class PipelineResumeTests(unittest.TestCase):

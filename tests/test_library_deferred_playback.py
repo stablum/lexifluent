@@ -18,12 +18,12 @@ from PySide6 import QtCore  # noqa: E402
 from PySide6 import QtWidgets  # noqa: E402
 
 from tests import test_library as fixtures  # noqa: E402
-from yt_whisper_subs import library_gui  # noqa: E402
-from yt_whisper_subs import library_service  # noqa: E402
-from yt_whisper_subs import library_types as types  # noqa: E402
-from yt_whisper_subs import output_lock  # noqa: E402
-from yt_whisper_subs import pipeline_progress as progress  # noqa: E402
-from yt_whisper_subs import task_cancel  # noqa: E402
+from lexifluent import library_gui  # noqa: E402
+from lexifluent import library_service  # noqa: E402
+from lexifluent import library_types as types  # noqa: E402
+from lexifluent import output_lock  # noqa: E402
+from lexifluent import pipeline_progress as progress  # noqa: E402
+from lexifluent import task_cancel  # noqa: E402
 
 
 class DeferredPlaybackTests(unittest.TestCase):
@@ -334,7 +334,7 @@ class DeferredPlaybackTests(unittest.TestCase):
             self._tasks[1].run()
             self.assertEqual(downloader.calls, [second])
             self.assertTrue(self._window._pipeline_timer.isActive())
-            with mock.patch("yt_whisper_subs.library_video_queue.time.time", return_value=retry_at):
+            with mock.patch("lexifluent.library_video_queue.time.time", return_value=retry_at):
                 self._window._pipeline_timer.timeout.emit()
                 self.assertEqual(self._window._active_video_id, first)
                 self._tasks[2].run()

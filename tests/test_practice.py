@@ -14,14 +14,14 @@ from pathlib import Path
 from unittest import mock
 
 from tests import practice_fixtures
-from yt_whisper_subs import library_db
-from yt_whisper_subs import library_schema
-from yt_whisper_subs import practice
-from yt_whisper_subs import word_select
-from yt_whisper_subs import practice_generate
-from yt_whisper_subs import practice_round
-from yt_whisper_subs import practice_service
-from yt_whisper_subs import practice_stats
+from lexifluent import library_db
+from lexifluent import library_schema
+from lexifluent import practice
+from lexifluent import word_select
+from lexifluent import practice_generate
+from lexifluent import practice_round
+from lexifluent import practice_service
+from lexifluent import practice_stats
 
 
 class PracticeTests(unittest.TestCase):
@@ -66,7 +66,7 @@ class PracticeTests(unittest.TestCase):
             self.assertFalse(conn.execute("PRAGMA foreign_key_check").fetchall())
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM practice_states").fetchone()[0], 1)
 
-    @mock.patch("yt_whisper_subs.openai_client.responses_api_request")
+    @mock.patch("lexifluent.openai_client.responses_api_request")
     def test_sound_choices_check_real_dutch_pronunciations(self, request) -> None:
         """A model approval cannot admit raad/raat or an unrelated sound while kaart/kaars/kaas survives."""
 
@@ -281,7 +281,7 @@ class PracticeTests(unittest.TestCase):
         again = self._round(count=3)
         self.assertEqual(self.db.practice_summary(again)["planned"], 3)
 
-    @mock.patch("yt_whisper_subs.openai_client.responses_api_request")
+    @mock.patch("lexifluent.openai_client.responses_api_request")
     def test_generator_uses_two_strict_passes_and_rejects_duplicate_choices(self, request) -> None:
         """Verify the real provider contract, including independent semantics review and literal saved answers."""
 

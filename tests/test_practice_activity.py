@@ -12,15 +12,15 @@ from unittest import mock
 from tests import listening_fixtures
 from tests import practice_fixtures
 from tests import sentence_fixtures
-from yt_whisper_subs import library_db
-from yt_whisper_subs import practice
-from yt_whisper_subs import practice_activity
-from yt_whisper_subs import practice_score
-from yt_whisper_subs import practice_service
-from yt_whisper_subs import practice_stats
-from yt_whisper_subs import practice_tracks
-from yt_whisper_subs import sentence_practice
-from yt_whisper_subs import sentence_service
+from lexifluent import library_db
+from lexifluent import practice
+from lexifluent import practice_activity
+from lexifluent import practice_score
+from lexifluent import practice_service
+from lexifluent import practice_stats
+from lexifluent import practice_tracks
+from lexifluent import sentence_practice
+from lexifluent import sentence_service
 
 
 class ActivityTests(unittest.TestCase):
@@ -42,7 +42,7 @@ class ActivityTests(unittest.TestCase):
 
         opts = practice.RoundOptions(count=count, direction=direction, include_early=True)
         rows = []
-        with mock.patch("yt_whisper_subs.practice_db.time.time", return_value=at.timestamp()):
+        with mock.patch("lexifluent.practice_db.time.time", return_value=at.timestamp()):
             session = self.engine.start(opts, lambda _: None)
             while row := self.db.practice_current(session):
                 choice = row["correct_idx"] if len(rows) % 2 else (row["correct_idx"] + 1) % 3
@@ -77,7 +77,7 @@ class ActivityTests(unittest.TestCase):
         self.assertEqual(len(data.week), 7)
         self.assertEqual(data.week[0].day, self.now.date() - timedelta(days=6))
         # Keep both activity snapshots on the same local date, including when tests run after midnight.
-        with mock.patch("yt_whisper_subs.practice_activity.datetime", wraps=datetime) as clock:
+        with mock.patch("lexifluent.practice_activity.datetime", wraps=datetime) as clock:
             clock.now.return_value = self.now
             stats = practice_stats.snapshot(self.db)
         self.assertEqual(stats["activity"].answers, data.answers)
@@ -88,10 +88,10 @@ class ActivityTests(unittest.TestCase):
 
         before = self.now.replace(hour=23, minute=59) - timedelta(days=1)
         after = before + timedelta(minutes=2)
-        with mock.patch("yt_whisper_subs.practice_db.time.time", return_value=before.timestamp()):
+        with mock.patch("lexifluent.practice_db.time.time", return_value=before.timestamp()):
             session = self.engine.start(practice.RoundOptions(count=1, direction=practice.Direction.NL_EN), lambda _: None)
             row = self.db.practice_current(session)
-        with mock.patch("yt_whisper_subs.practice_db.time.time", return_value=after.timestamp()):
+        with mock.patch("lexifluent.practice_db.time.time", return_value=after.timestamp()):
             self.db.practice_answer(row["id"], row["correct_idx"], False, 120_000)
         data = practice_activity.read(self.db, now=self.now)
         self.assertEqual([(day.day, day.answers) for day in data.days], [(after.date(), 1)])
@@ -107,7 +107,7 @@ class ActivityTests(unittest.TestCase):
             self.db, sentence_fixtures.SimpleSentenceProvider(), speech=listening_fixtures.Speech(),
         )
         opts = sentence_fixtures.options(direction=sentence_practice.Direction.LISTEN)
-        with mock.patch("yt_whisper_subs.sentence_db.time.time", return_value=at.timestamp()):
+        with mock.patch("lexifluent.sentence_db.time.time", return_value=at.timestamp()):
             session = engine.start(opts, lambda _: None)
             row = self.db.sentence_current(session)
             words = row["content"]["dutch"].split()

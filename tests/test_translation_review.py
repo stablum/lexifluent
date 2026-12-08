@@ -15,12 +15,12 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from yt_whisper_subs import cli
-from yt_whisper_subs import openai_client
-from yt_whisper_subs import openai_translate
-from yt_whisper_subs import srt
-from yt_whisper_subs import translation_response
-from yt_whisper_subs import translation_review
+from lexifluent import cli
+from lexifluent import openai_client
+from lexifluent import openai_translate
+from lexifluent import srt
+from lexifluent import translation_response
+from lexifluent import translation_review
 
 
 def translations(*texts: str) -> dict:

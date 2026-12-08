@@ -20,18 +20,18 @@ from PySide6 import QtGui
 from PySide6 import QtWidgets
 
 from tests import test_library as fixtures
-from yt_whisper_subs import library_db
-from yt_whisper_subs import library_model
-from yt_whisper_subs import library_removal_actions
-from yt_whisper_subs import library_service
-from yt_whisper_subs import library_theme
-from yt_whisper_subs import library_types as types
-from yt_whisper_subs import library_views as views
-from yt_whisper_subs import library_widgets
-from yt_whisper_subs import library_yields
-from yt_whisper_subs import output_lock
-from yt_whisper_subs import playback_progress
-from yt_whisper_subs import task_cancel
+from lexifluent import library_db
+from lexifluent import library_model
+from lexifluent import library_removal_actions
+from lexifluent import library_service
+from lexifluent import library_theme
+from lexifluent import library_types as types
+from lexifluent import library_views as views
+from lexifluent import library_widgets
+from lexifluent import library_yields
+from lexifluent import output_lock
+from lexifluent import playback_progress
+from lexifluent import task_cancel
 
 
 class RemovalFixture:

@@ -11,17 +11,17 @@ from unittest import mock
 from PySide6 import QtCore, QtGui, QtTest, QtWidgets
 
 from tests import sentence_fixtures
-from yt_whisper_subs import library_db
-from yt_whisper_subs import library_order_blocks
-from yt_whisper_subs import library_order_replay
-from yt_whisper_subs import library_word_order
-from yt_whisper_subs import practice
-from yt_whisper_subs import practice_activity
-from yt_whisper_subs import practice_ready
-from yt_whisper_subs import practice_score
-from yt_whisper_subs import practice_tracks
-from yt_whisper_subs import word_order
-from yt_whisper_subs import word_order_service
+from lexifluent import library_db
+from lexifluent import library_order_blocks
+from lexifluent import library_order_replay
+from lexifluent import library_word_order
+from lexifluent import practice
+from lexifluent import practice_activity
+from lexifluent import practice_ready
+from lexifluent import practice_score
+from lexifluent import practice_tracks
+from lexifluent import word_order
+from lexifluent import word_order_service
 
 
 class Provider:

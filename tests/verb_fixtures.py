@@ -3,9 +3,9 @@
 Example: work/make transformations exercise persistence without calling an LLM.
 """
 
-from yt_whisper_subs import verb_practice as verbs
-from yt_whisper_subs import vocabulary
-from yt_whisper_subs import vocabulary_translate
+from lexifluent import verb_practice as verbs
+from lexifluent import vocabulary
+from lexifluent import vocabulary_translate
 
 import time
 

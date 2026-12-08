@@ -23,22 +23,22 @@ from tests import listening_fixtures
 from tests import practice_fixtures
 from tests import sentence_fixtures
 from tests import verb_fixtures
-from yt_whisper_subs import practice_round
-from yt_whisper_subs import library_db
-from yt_whisper_subs import library_practice_ready
-from yt_whisper_subs import library_practice_sequence
-from yt_whisper_subs import listening_tts
-from yt_whisper_subs import practice
-from yt_whisper_subs import practice_tracks
-from yt_whisper_subs import practice_activity
-from yt_whisper_subs import practice_service
-from yt_whisper_subs import pronunciation
-from yt_whisper_subs import pronunciation_stock
-from yt_whisper_subs import sentence_practice
-from yt_whisper_subs import sentence_select
-from yt_whisper_subs import sentence_service
-from yt_whisper_subs import verb_service
-from yt_whisper_subs import verb_syllabus
+from lexifluent import practice_round
+from lexifluent import library_db
+from lexifluent import library_practice_ready
+from lexifluent import library_practice_sequence
+from lexifluent import listening_tts
+from lexifluent import practice
+from lexifluent import practice_tracks
+from lexifluent import practice_activity
+from lexifluent import practice_service
+from lexifluent import pronunciation
+from lexifluent import pronunciation_stock
+from lexifluent import sentence_practice
+from lexifluent import sentence_select
+from lexifluent import sentence_service
+from lexifluent import verb_service
+from lexifluent import verb_syllabus
 
 
 class ReadyTests(unittest.TestCase):
@@ -394,10 +394,10 @@ class ReadyTests(unittest.TestCase):
 
         db, *_ = self._case("sentence")
         now = time.time()
-        with mock.patch("yt_whisper_subs.practice_ready.time.time", return_value=now):
+        with mock.patch("lexifluent.practice_ready.time.time", return_value=now):
             self.assertTrue(db.practice_prepare_claim("sentence", "first"))
             self.assertFalse(db.practice_prepare_claim("sentence", "second"))
-        with mock.patch("yt_whisper_subs.practice_ready.time.time", return_value=now + 901):
+        with mock.patch("lexifluent.practice_ready.time.time", return_value=now + 901):
             self.assertTrue(db.practice_prepare_claim("sentence", "second"))
             db.practice_prepare_done("sentence", "first", "late cancellation")
             self.assertFalse(db.practice_prepare_touch("sentence", "first"))
@@ -582,7 +582,7 @@ class ReadyTests(unittest.TestCase):
     def test_direction_backoff_is_independent_and_cancellation_is_not_a_failure(self) -> None:
         """Recover promptly without retry storms; e.g. a cancelled application exits without imposing an outage cooldown."""
 
-        from yt_whisper_subs import task_cancel
+        from lexifluent import task_cancel
 
         db, provider, engine, opts, _ = self._case("sentence")
         with mock.patch.object(provider, "generate", side_effect=task_cancel.CancelledError()):

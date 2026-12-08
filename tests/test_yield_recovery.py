@@ -13,16 +13,16 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from yt_whisper_subs import chapters
-from yt_whisper_subs import cli
-from yt_whisper_subs import library_artifacts
-from yt_whisper_subs import library_types as types
-from yt_whisper_subs import media
-from yt_whisper_subs import output_lock
-from yt_whisper_subs import pipeline
-from yt_whisper_subs import subtitle_files
-from yt_whisper_subs import task_cancel
-from yt_whisper_subs import yield_files
+from lexifluent import chapters
+from lexifluent import cli
+from lexifluent import library_artifacts
+from lexifluent import library_types as types
+from lexifluent import media
+from lexifluent import output_lock
+from lexifluent import pipeline
+from lexifluent import subtitle_files
+from lexifluent import task_cancel
+from lexifluent import yield_files
 from tests import test_library as fixtures
 from tests import test_subtitle_files
 

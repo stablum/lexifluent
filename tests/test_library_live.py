@@ -13,11 +13,11 @@ from unittest import mock
 from PySide6 import QtCore
 
 from tests import test_library as fixtures
-from yt_whisper_subs import library_feed
-from yt_whisper_subs import library_model
-from yt_whisper_subs import library_service
-from yt_whisper_subs import library_types as types
-from yt_whisper_subs import pipeline_progress as progress
+from lexifluent import library_feed
+from lexifluent import library_model
+from lexifluent import library_service
+from lexifluent import library_types as types
+from lexifluent import pipeline_progress as progress
 
 
 class StreamPolicyTests(unittest.TestCase):

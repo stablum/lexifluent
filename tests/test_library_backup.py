@@ -20,9 +20,9 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6 import QtCore  # noqa: E402
 from PySide6 import QtWidgets  # noqa: E402
 
-from yt_whisper_subs import library_app  # noqa: E402
-from yt_whisper_subs import library_backup  # noqa: E402
-from yt_whisper_subs import task_cancel  # noqa: E402
+from lexifluent import library_app  # noqa: E402
+from lexifluent import library_backup  # noqa: E402
+from lexifluent import task_cancel  # noqa: E402
 
 
 class BackupTests(unittest.TestCase):

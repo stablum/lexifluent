@@ -19,15 +19,15 @@ from PySide6 import QtCore
 from PySide6 import QtWidgets
 
 from tests import test_library as fixtures
-from yt_whisper_subs import library_db
-from yt_whisper_subs import library_model
-from yt_whisper_subs import library_service
-from yt_whisper_subs import library_types as types
-from yt_whisper_subs import library_views as views
-from yt_whisper_subs import library_widgets
-from yt_whisper_subs import library_yields
-from yt_whisper_subs import playback_progress as playback
-from yt_whisper_subs import pipeline_progress as progress
+from lexifluent import library_db
+from lexifluent import library_model
+from lexifluent import library_service
+from lexifluent import library_types as types
+from lexifluent import library_views as views
+from lexifluent import library_widgets
+from lexifluent import library_yields
+from lexifluent import playback_progress as playback
+from lexifluent import pipeline_progress as progress
 
 
 class VideoHistoryTests(unittest.TestCase):

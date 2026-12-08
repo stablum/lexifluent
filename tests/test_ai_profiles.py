@@ -12,17 +12,17 @@ from unittest import mock
 from PySide6 import QtCore
 from PySide6 import QtWidgets
 
-from yt_whisper_subs import ai_http
-from yt_whisper_subs import ai_profiles as profiles
-from yt_whisper_subs import cli
-from yt_whisper_subs import i18n
-from yt_whisper_subs import library_ai_settings
-from yt_whisper_subs import library_db
-from yt_whisper_subs import openai_client
-from yt_whisper_subs import pipeline
-from yt_whisper_subs import runlog
-from yt_whisper_subs import srt
-from yt_whisper_subs import whisper_cloud
+from lexifluent import ai_http
+from lexifluent import ai_profiles as profiles
+from lexifluent import cli
+from lexifluent import i18n
+from lexifluent import library_ai_settings
+from lexifluent import library_db
+from lexifluent import openai_client
+from lexifluent import pipeline
+from lexifluent import runlog
+from lexifluent import srt
+from lexifluent import whisper_cloud
 
 
 def _profile(provider, name="Test", key="fake-test-key"):
@@ -103,7 +103,7 @@ class ProviderRequestTests(unittest.TestCase):
             root = Path(tmp)
             video = root / "example.mkv"
             video.touch()
-            argv = ["yt_whisper_subs.py", "--video-file", str(video), "--no-play",
+            argv = ["lexifluent.py", "--video-file", str(video), "--no-play",
                     "--no-transcription-review", "--no-english-for-dutch"]
             with mock.patch.object(sys, "argv", argv):
                 args = cli.parse_args()

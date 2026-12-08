@@ -23,20 +23,20 @@ import shiboken6
 
 from tests import listening_fixtures as audio
 from tests import sentence_fixtures as fixtures
-from yt_whisper_subs import library_db
-from yt_whisper_subs import library_listening
-from yt_whisper_subs import library_practice_ready
-from yt_whisper_subs import library_voice_config
-from yt_whisper_subs import library_voice_controls
-from yt_whisper_subs import listening_tts
-from yt_whisper_subs import listening_voices as voices
-from yt_whisper_subs import practice_activity
-from yt_whisper_subs import practice_tracks
-from yt_whisper_subs import proc
-from yt_whisper_subs import sentence_practice as sentences
-from yt_whisper_subs import sentence_service
-from yt_whisper_subs import zonos_speech
-from yt_whisper_subs import task_cancel
+from lexifluent import library_db
+from lexifluent import library_listening
+from lexifluent import library_practice_ready
+from lexifluent import library_voice_config
+from lexifluent import library_voice_controls
+from lexifluent import listening_tts
+from lexifluent import listening_voices as voices
+from lexifluent import practice_activity
+from lexifluent import practice_tracks
+from lexifluent import proc
+from lexifluent import sentence_practice as sentences
+from lexifluent import sentence_service
+from lexifluent import zonos_speech
+from lexifluent import task_cancel
 
 
 class VoiceTests(unittest.TestCase):

@@ -9,8 +9,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from yt_whisper_subs import listening_synth
-from yt_whisper_subs import listening_tts
+from lexifluent import listening_synth
+from lexifluent import listening_tts
 
 
 class SynthesisTests(unittest.TestCase):

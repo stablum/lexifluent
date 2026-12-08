@@ -25,23 +25,23 @@ import shiboken6
 from tests import listening_fixtures
 from tests import practice_fixtures
 from tests import verb_fixtures
-from yt_whisper_subs import library_db
-from yt_whisper_subs import library_listening
-from yt_whisper_subs import library_practice
-from yt_whisper_subs import practice_sequence
-from yt_whisper_subs import library_pronunciation
-from yt_whisper_subs import library_theme
-from yt_whisper_subs import listening_tts
-from yt_whisper_subs import practice_activity
-from yt_whisper_subs import practice_ready
-from yt_whisper_subs import practice_service
-from yt_whisper_subs import practice_tracks
-from yt_whisper_subs import pronunciation
-from yt_whisper_subs import verb_forms
-from yt_whisper_subs import verb_generate
-from yt_whisper_subs import verb_practice as verbs
-from yt_whisper_subs import verb_service
-from yt_whisper_subs import verb_stats
+from lexifluent import library_db
+from lexifluent import library_listening
+from lexifluent import library_practice
+from lexifluent import practice_sequence
+from lexifluent import library_pronunciation
+from lexifluent import library_theme
+from lexifluent import listening_tts
+from lexifluent import practice_activity
+from lexifluent import practice_ready
+from lexifluent import practice_service
+from lexifluent import practice_tracks
+from lexifluent import pronunciation
+from lexifluent import verb_forms
+from lexifluent import verb_generate
+from lexifluent import verb_practice as verbs
+from lexifluent import verb_service
+from lexifluent import verb_stats
 
 
 class VerbFlowTests(unittest.TestCase):

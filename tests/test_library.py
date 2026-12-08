@@ -18,21 +18,21 @@ from unittest import mock
 
 from PySide6 import QtCore
 
-from yt_whisper_subs import cfg
-from yt_whisper_subs import chapters
-from yt_whisper_subs import download_prefs
-from yt_whisper_subs import library_artifacts
-from yt_whisper_subs import library_db
-from yt_whisper_subs import library_feed
-from yt_whisper_subs import library_model
-from yt_whisper_subs import library_pipeline
-from yt_whisper_subs import library_schema
-from yt_whisper_subs import library_service
-from yt_whisper_subs import library_types as types
-from yt_whisper_subs import library_views as views
-from yt_whisper_subs import playback_progress
-from yt_whisper_subs import pipeline_progress as progress
-from yt_whisper_subs import task_cancel
+from lexifluent import cfg
+from lexifluent import chapters
+from lexifluent import download_prefs
+from lexifluent import library_artifacts
+from lexifluent import library_db
+from lexifluent import library_feed
+from lexifluent import library_model
+from lexifluent import library_pipeline
+from lexifluent import library_schema
+from lexifluent import library_service
+from lexifluent import library_types as types
+from lexifluent import library_views as views
+from lexifluent import playback_progress
+from lexifluent import pipeline_progress as progress
+from lexifluent import task_cancel
 
 
 def make_meta(video_id: str, title: str, published_at: int | None = 100) -> types.VideoMeta:
@@ -236,7 +236,7 @@ class PipelineDownloaderTests(unittest.TestCase):
         cmd = run.call_args.args[1]
         self.assertEqual(cmd[cmd.index("--min-video-duration") + 1], "88.2")
 
-    @mock.patch("yt_whisper_subs.library_pipeline.subprocess.Popen")
+    @mock.patch("lexifluent.library_pipeline.subprocess.Popen")
     def test_download_reports_root_error(self, popen: mock.Mock) -> None:
         """Show yt-dlp's HTTP failure instead of a generic wrapper message.
 
@@ -270,9 +270,9 @@ class PipelineDownloaderTests(unittest.TestCase):
         self.assertEqual(updates[-1].stage, progress.Stage.FAILED)
         self.assertIn("HTTP Error 403", updates[-1].label)
 
-    @mock.patch("yt_whisper_subs.library_pipeline.proc.request_process_tree_termination")
-    @mock.patch("yt_whisper_subs.library_pipeline.proc.iter_output_records")
-    @mock.patch("yt_whisper_subs.library_pipeline.subprocess.Popen")
+    @mock.patch("lexifluent.library_pipeline.proc.request_process_tree_termination")
+    @mock.patch("lexifluent.library_pipeline.proc.iter_output_records")
+    @mock.patch("lexifluent.library_pipeline.subprocess.Popen")
     def test_cancel_terminates_pipeline_tree_without_failure_state(
         self,
         popen: mock.Mock,
@@ -995,7 +995,7 @@ class LibraryServiceTests(unittest.TestCase):
             channel = service.track_channel("@example", False)
             service.initialize_channel(channel.channel_id)
             due = int(time.time()) + cfg.DEFAULT_LIBRARY_LIVE_RECHECK_SECONDS + 2
-            with mock.patch("yt_whisper_subs.library_metadata_db.time.time", return_value=due):
+            with mock.patch("lexifluent.library_metadata_db.time.time", return_value=due):
                 with self.assertRaisesRegex(RuntimeError, "live now"):
                     service.download(video_id)
                 with self.assertRaisesRegex(RuntimeError, "retry in"):
@@ -1005,7 +1005,7 @@ class LibraryServiceTests(unittest.TestCase):
 
             feed.videos = [with_live_status(live, "was_live")]
             later = due + cfg.DEFAULT_LIBRARY_LIVE_RECHECK_SECONDS + 1
-            with mock.patch("yt_whisper_subs.library_metadata_db.time.time", return_value=later):
+            with mock.patch("lexifluent.library_metadata_db.time.time", return_value=later):
                 service.download(video_id)
             self.assertEqual(feed.video_info_calls, 2)
             self.assertEqual(downloader.calls, [video_id])
@@ -1068,7 +1068,7 @@ class LibraryServiceTests(unittest.TestCase):
             self.assertEqual(feed.video_info_calls, 0)
             self.assertEqual(downloader.calls, [])
             due = int(time.time()) + cfg.DEFAULT_LIBRARY_LIVE_RECHECK_SECONDS + 2
-            with mock.patch("yt_whisper_subs.library_metadata_db.time.time", return_value=due):
+            with mock.patch("lexifluent.library_metadata_db.time.time", return_value=due):
                 with self.assertRaisesRegex(RuntimeError, "double-click"):
                     service.download(video_id)
             self.assertEqual(downloader.calls, [])
@@ -1767,7 +1767,7 @@ class PipelineRecoveryTests(unittest.TestCase):
             db.upsert_video(make_meta(first, "First"))
             db.upsert_video(make_meta(second, "Second"))
             claim_download(db, first)
-            with mock.patch("yt_whisper_subs.library_job_db._owner_is_alive", return_value=False):
+            with mock.patch("lexifluent.library_job_db._owner_is_alive", return_value=False):
                 db.recover_pipeline_jobs()
 
             claim_download(db, second)
@@ -1788,10 +1788,10 @@ class PipelineRecoveryTests(unittest.TestCase):
             db.upsert_video(make_meta(first, "First"))
             db.upsert_video(make_meta(second, "Second"))
 
-            with mock.patch("yt_whisper_subs.library_metadata_db.time.time", return_value=1000):
+            with mock.patch("lexifluent.library_metadata_db.time.time", return_value=1000):
                 self.assertEqual(db.reserve_video_lookup(first), 0)
                 self.assertEqual(db.reserve_video_lookup(second), 60)
-            with mock.patch("yt_whisper_subs.library_metadata_db.time.time", return_value=1060):
+            with mock.patch("lexifluent.library_metadata_db.time.time", return_value=1060):
                 self.assertEqual(db.reserve_video_lookup(second), 0)
 
     def test_forced_lookup_still_delays_the_background_queue(self) -> None:
@@ -1807,9 +1807,9 @@ class PipelineRecoveryTests(unittest.TestCase):
             db.upsert_video(make_meta(first, "First"))
             db.upsert_video(make_meta(second, "Second"))
 
-            with mock.patch("yt_whisper_subs.library_metadata_db.time.time", return_value=1000):
+            with mock.patch("lexifluent.library_metadata_db.time.time", return_value=1000):
                 self.assertEqual(db.reserve_video_lookup(first), 0)
-            with mock.patch("yt_whisper_subs.library_metadata_db.time.time", return_value=1001):
+            with mock.patch("lexifluent.library_metadata_db.time.time", return_value=1001):
                 self.assertEqual(db.reserve_video_lookup(second, force=True), 0)
                 self.assertEqual(db.reserve_video_lookup(first), 60)
 
@@ -1827,7 +1827,7 @@ class PipelineRecoveryTests(unittest.TestCase):
             update = progress.make("aaaaaaaaaaa", progress.Stage.TRANSCRIBING, 0.5)
             db.update_pipeline_job(update)
 
-            with mock.patch("yt_whisper_subs.library_job_db._owner_is_alive", return_value=False):
+            with mock.patch("lexifluent.library_job_db._owner_is_alive", return_value=False):
                 jobs = db.recover_pipeline_jobs()
 
             self.assertEqual(len(jobs), 1)
@@ -1856,7 +1856,7 @@ class PipelineRecoveryTests(unittest.TestCase):
             now = 1_000
             for delay in (60, 120, 240, 480, 960, 1_920, 3_600, 3_600):
                 tracker = library_pipeline.PipelineJobTracker(db, db.pipeline_job(video_id), mock.Mock())
-                with mock.patch("yt_whisper_subs.library_job_db.time.time", return_value=now):
+                with mock.patch("lexifluent.library_job_db.time.time", return_value=now):
                     with self.assertRaisesRegex(RuntimeError, "offline"), tracker:
                         raise RuntimeError("offline")
                     retry = db.pipeline_job(video_id)
@@ -1866,7 +1866,7 @@ class PipelineRecoveryTests(unittest.TestCase):
                 now += delay
 
             tracker = library_pipeline.PipelineJobTracker(db, db.pipeline_job(video_id), mock.Mock())
-            with mock.patch("yt_whisper_subs.library_job_db.time.time", return_value=now):
+            with mock.patch("lexifluent.library_job_db.time.time", return_value=now):
                 with self.assertRaises(HardInterruption), tracker:
                     raise HardInterruption()
             self.assertEqual(db.pipeline_job(video_id).state, types.PipelineJobState.RUNNING)

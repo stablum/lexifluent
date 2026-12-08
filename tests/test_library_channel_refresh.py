@@ -20,13 +20,13 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6 import QtCore  # noqa: E402
 from PySide6 import QtWidgets  # noqa: E402
 
-from yt_whisper_subs import library_gui  # noqa: E402
-from yt_whisper_subs import library_model  # noqa: E402
-from yt_whisper_subs import library_service  # noqa: E402
-from yt_whisper_subs import library_types as types  # noqa: E402
-from yt_whisper_subs import library_views as views  # noqa: E402
-from yt_whisper_subs import library_workers  # noqa: E402
-from yt_whisper_subs import task_cancel  # noqa: E402
+from lexifluent import library_gui  # noqa: E402
+from lexifluent import library_model  # noqa: E402
+from lexifluent import library_service  # noqa: E402
+from lexifluent import library_types as types  # noqa: E402
+from lexifluent import library_views as views  # noqa: E402
+from lexifluent import library_workers  # noqa: E402
+from lexifluent import task_cancel  # noqa: E402
 
 
 def _meta(video_id: str, published_at: int) -> types.VideoMeta:

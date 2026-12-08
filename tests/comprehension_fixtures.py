@@ -3,7 +3,7 @@
 Example: partial understanding and a veilig/zeker confusion exercise real SQLite and shared FSRS.
 """
 
-from yt_whisper_subs import comprehension as comp
+from lexifluent import comprehension as comp
 
 
 PARAGRAPHS = [

@@ -13,14 +13,14 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from yt_whisper_subs import cfg
-from yt_whisper_subs import media
-from yt_whisper_subs import mpv_ipc
-from yt_whisper_subs import pipeline
-from yt_whisper_subs import playback
-from yt_whisper_subs import playback_progress as progress
-from yt_whisper_subs import proc
-from yt_whisper_subs import youtube
+from lexifluent import cfg
+from lexifluent import media
+from lexifluent import mpv_ipc
+from lexifluent import pipeline
+from lexifluent import playback
+from lexifluent import playback_progress as progress
+from lexifluent import proc
+from lexifluent import youtube
 
 
 class DownloadCommandTests(unittest.TestCase):
@@ -29,7 +29,7 @@ class DownloadCommandTests(unittest.TestCase):
     Example: `DownloadCommandTests("test_command_writes_and_embeds_metadata")`.
     """
 
-    @mock.patch("yt_whisper_subs.youtube.shutil.which")
+    @mock.patch("lexifluent.youtube.shutil.which")
     def test_command_writes_and_embeds_metadata(self, which: mock.Mock) -> None:
         """Write a sidecar and embed standard tags/info JSON into the container.
 
@@ -61,7 +61,7 @@ class DownloadCommandTests(unittest.TestCase):
         runtime_idx = text.index("--js-runtimes")
         self.assertEqual(text[runtime_idx + 1], "node")
 
-    @mock.patch("yt_whisper_subs.youtube.shutil.which", return_value=None)
+    @mock.patch("lexifluent.youtube.shutil.which", return_value=None)
     def test_command_tolerates_missing_js_runtime(self, _which: mock.Mock) -> None:
         """Let yt-dlp explain missing runtimes when neither supported tool exists.
 
@@ -70,7 +70,7 @@ class DownloadCommandTests(unittest.TestCase):
 
         self.assertEqual(youtube.yt_dlp_js_runtime_args(), [])
 
-    @mock.patch("yt_whisper_subs.youtube.proc.run")
+    @mock.patch("lexifluent.youtube.proc.run")
     def test_download_retries_youtube_media_403_with_hls(self, run: mock.Mock) -> None:
         """Retry a rejected default media URL through YouTube's HLS client.
 
@@ -131,7 +131,7 @@ class DownloadCommandTests(unittest.TestCase):
         self.assertEqual(retry_cmd[retry_cmd.index("--format-sort") + 1], "proto:m3u8")
         self.assertEqual(run.call_count, 2)
 
-    @mock.patch("yt_whisper_subs.youtube.proc.run")
+    @mock.patch("lexifluent.youtube.proc.run")
     def test_download_keeps_inline_error_after_hls_retry_fails(self, run: mock.Mock) -> None:
         """Surface all causes after exhausting the bounded YouTube attempts.
 
@@ -177,7 +177,7 @@ class DownloadCommandTests(unittest.TestCase):
                          "youtube:player_client=web_safari")
         self.assertIn("--format-sort-force", retry_cmd)
 
-    @mock.patch("yt_whisper_subs.youtube.proc.run")
+    @mock.patch("lexifluent.youtube.proc.run")
     def test_format_failure_can_recover_on_safari(self, run: mock.Mock) -> None:
         """Use Safari only after the default client's HLS also fails.
 
@@ -218,7 +218,7 @@ class DownloadCommandTests(unittest.TestCase):
             cmd = call.args[0]
             self.assertEqual(cmd[cmd.index("-f") + 1], args.video_format)
 
-    @mock.patch("yt_whisper_subs.youtube.proc.run")
+    @mock.patch("lexifluent.youtube.proc.run")
     def test_unrelated_errors_and_other_sites_do_not_retry(self, run: mock.Mock) -> None:
         """Keep client retries confined to YouTube media/format failures.
 
@@ -280,7 +280,7 @@ class PlaybackPrefsTests(unittest.TestCase):
             english.write_text("1\n00:00:00,000 --> 00:00:01,000\nHello\n", encoding="utf-8")
             self.assertEqual(playback.sidecar_subtitles(video), [english, primary])
 
-    @mock.patch("yt_whisper_subs.playback.proc.run")
+    @mock.patch("lexifluent.playback.proc.run")
     def test_single_dutch_sidecar_is_explicitly_enabled(self, run: mock.Mock) -> None:
         """Override an mpv subtitles-off preference for a valid Dutch-only row.
 
@@ -299,7 +299,7 @@ class PlaybackPrefsTests(unittest.TestCase):
         self.assertIn("--sid=1", cmd)
         self.assertNotIn("--secondary-sid=2", cmd)
 
-    @mock.patch("yt_whisper_subs.playback.proc.run")
+    @mock.patch("lexifluent.playback.proc.run")
     def test_mpv_uses_visible_application_policy(self, run: mock.Mock) -> None:
         """Keep mpv visible without weakening hidden background tools.
 
@@ -313,8 +313,8 @@ class PlaybackPrefsTests(unittest.TestCase):
             any(str(arg).startswith("--input-ipc-server=") for arg in run.call_args.args[0])
         )
 
-    @mock.patch("yt_whisper_subs.playback.proc.run")
-    @mock.patch("yt_whisper_subs.playback.mpv_ipc.MpvMonitor")
+    @mock.patch("lexifluent.playback.proc.run")
+    @mock.patch("lexifluent.playback.mpv_ipc.MpvMonitor")
     def test_observer_adds_ephemeral_ipc_at_launch(
         self,
         monitor: mock.Mock,
@@ -452,8 +452,8 @@ class MediaDurationTests(unittest.TestCase):
     Example: `MediaDurationTests("test_ffprobe_duration_is_milliseconds")`.
     """
 
-    @mock.patch("yt_whisper_subs.media.proc.require_command")
-    @mock.patch("yt_whisper_subs.media.proc.run")
+    @mock.patch("lexifluent.media.proc.require_command")
+    @mock.patch("lexifluent.media.proc.run")
     def test_ffprobe_duration_is_milliseconds(self, run: mock.Mock, require: mock.Mock) -> None:
         """Convert ffprobe's fractional seconds without parsing human output.
 
@@ -473,12 +473,12 @@ class ReplayDurationTests(unittest.TestCase):
     Example: `ReplayDurationTests("test_short_replay_stops_before_yield_migration")`.
     """
 
-    @mock.patch("yt_whisper_subs.pipeline.youtube.migrate_legacy_youtube_yields_to_video_id")
-    @mock.patch("yt_whisper_subs.pipeline.youtube.canonicalize_youtube_video_filename")
-    @mock.patch("yt_whisper_subs.pipeline.youtube.latest_downloaded_video")
-    @mock.patch("yt_whisper_subs.pipeline.media.probe_duration_ms")
-    @mock.patch("yt_whisper_subs.pipeline.youtube.download_video")
-    @mock.patch("yt_whisper_subs.pipeline.proc.require_command")
+    @mock.patch("lexifluent.pipeline.youtube.migrate_legacy_youtube_yields_to_video_id")
+    @mock.patch("lexifluent.pipeline.youtube.canonicalize_youtube_video_filename")
+    @mock.patch("lexifluent.pipeline.youtube.latest_downloaded_video")
+    @mock.patch("lexifluent.pipeline.media.probe_duration_ms")
+    @mock.patch("lexifluent.pipeline.youtube.download_video")
+    @mock.patch("lexifluent.pipeline.proc.require_command")
     def test_short_replay_stops_before_yield_migration(
         self,
         require: mock.Mock,
@@ -515,10 +515,10 @@ class ReplayDurationTests(unittest.TestCase):
         self.assertEqual(probe.call_count, 2)
         require.assert_called_once_with("ffmpeg")
 
-    @mock.patch("yt_whisper_subs.pipeline.youtube.migrate_legacy_youtube_yields_to_video_id")
-    @mock.patch("yt_whisper_subs.pipeline.youtube.canonicalize_youtube_video_filename")
-    @mock.patch("yt_whisper_subs.pipeline.youtube.latest_downloaded_video")
-    @mock.patch("yt_whisper_subs.pipeline.media.probe_duration_ms")
+    @mock.patch("lexifluent.pipeline.youtube.migrate_legacy_youtube_yields_to_video_id")
+    @mock.patch("lexifluent.pipeline.youtube.canonicalize_youtube_video_filename")
+    @mock.patch("lexifluent.pipeline.youtube.latest_downloaded_video")
+    @mock.patch("lexifluent.pipeline.media.probe_duration_ms")
     def test_complete_replay_reuses_media_with_one_local_probe(
         self,
         probe: mock.Mock,
@@ -555,7 +555,7 @@ class PlaybackChapterTests(unittest.TestCase):
     Example: `PlaybackChapterTests("test_launch_adds_chapters_and_exact_start_without_config_changes")`.
     """
 
-    @mock.patch("yt_whisper_subs.playback.proc.run")
+    @mock.patch("lexifluent.playback.proc.run")
     def test_launch_adds_chapters_and_exact_start_without_config_changes(self, run: mock.Mock) -> None:
         """Load generated navigation only for this mpv process and seek locally.
 

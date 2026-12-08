@@ -5,12 +5,12 @@ import time
 import unittest
 from pathlib import Path
 
-from yt_whisper_subs import grammar_practice as grammar
-from yt_whisper_subs import library_db
-from yt_whisper_subs import practice_activity
-from yt_whisper_subs import practice_round
-from yt_whisper_subs import practice_score
-from yt_whisper_subs import practice_tracks
+from lexifluent import grammar_practice as grammar
+from lexifluent import library_db
+from lexifluent import practice_activity
+from lexifluent import practice_round
+from lexifluent import practice_score
+from lexifluent import practice_tracks
 
 
 class GrammarPracticeTests(unittest.TestCase):

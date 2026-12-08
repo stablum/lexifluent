@@ -9,10 +9,10 @@ from unittest import mock
 
 from tools import desktop
 from tools import install
-from yt_whisper_subs import listening_tts
-from yt_whisper_subs import practice
-from yt_whisper_subs import practice_generate
-from yt_whisper_subs import sound_pairs
+from lexifluent import listening_tts
+from lexifluent import practice
+from lexifluent import practice_generate
+from lexifluent import sound_pairs
 
 
 class InstallationTests(unittest.TestCase):
@@ -71,7 +71,7 @@ class InstallationTests(unittest.TestCase):
                      {"output_text": json.dumps({"verdicts": [verdict]})}]
         with mock.patch.object(sound_pairs.importlib.util, "find_spec", return_value=None), \
                 mock.patch.object(sound_pairs.proc, "run") as native, \
-                mock.patch("yt_whisper_subs.openai_client.responses_api_request", side_effect=responses) as request:
+                mock.patch("lexifluent.openai_client.responses_api_request", side_effect=responses) as request:
             questions = practice_generate.QuestionGenerator().generate([row], practice.Direction.SOUND)
         self.assertTrue(questions[0]["verdict"]["valid"])
         self.assertEqual(request.call_count, 2)

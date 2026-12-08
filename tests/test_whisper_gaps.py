@@ -12,8 +12,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from yt_whisper_subs import srt
-from yt_whisper_subs import whisper_gaps as gaps
+from lexifluent import srt
+from lexifluent import whisper_gaps as gaps
 
 
 def segment(start: float = 505, end: float = 508, **changes) -> dict:
@@ -56,7 +56,7 @@ class GapRecoveryTests(unittest.TestCase):
         repeat = [segment(start=505 + i * 3, end=507 + i * 3) for i in range(3)]
         self.assertEqual(gaps.recovered_cues({"segments": repeat}, [(502120, 524980)]), [])
 
-    @mock.patch("yt_whisper_subs.whisper_gaps.proc.run")
+    @mock.patch("lexifluent.whisper_gaps.proc.run")
     def test_retry_reuses_model_policy_and_changes_only_uncovered_regions(self, run) -> None:
         """Keep all known text/timing while recovering a hole; e.g. preserve both 8:22 and 8:45 boundaries."""
 
@@ -86,7 +86,7 @@ class GapRecoveryTests(unittest.TestCase):
                              "Er kan opvang geregeld worden."), original[1]])
             self.assertEqual(command[command.index("--output_format") + 1], "srt")
 
-    @mock.patch("yt_whisper_subs.whisper_gaps.proc.run")
+    @mock.patch("lexifluent.whisper_gaps.proc.run")
     def test_normal_pauses_skip_retry_entirely(self, run) -> None:
         """Avoid routine duplicate work; e.g. a two-second pause needs no second Whisper launch."""
 

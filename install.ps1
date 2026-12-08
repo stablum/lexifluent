@@ -6,7 +6,7 @@ try {
     $uvBin = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.local\bin'
     $env:PATH = "$uvBin;$env:PATH"
     if (-not (Get-Command uv -CommandType Application -ErrorAction SilentlyContinue)) {
-        $uvSetup = Join-Path ([IO.Path]::GetTempPath()) "ytws-uv-$([guid]::NewGuid()).ps1"
+        $uvSetup = Join-Path ([IO.Path]::GetTempPath()) "lexifluent-uv-$([guid]::NewGuid()).ps1"
         $previousInstallDir = $env:UV_UNMANAGED_INSTALL
         try {
             Invoke-WebRequest -UseBasicParsing 'https://astral.sh/uv/0.13.13/install.ps1' -OutFile $uvSetup

@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Self
 from unittest import mock
 
-from yt_whisper_subs import windows_startup
+from lexifluent import windows_startup
 
 
 class _Key:
@@ -54,7 +54,7 @@ class WindowsStartupTests(unittest.TestCase):
 
         self.assertIn('"' + str(paths["python_gui"].resolve()) + '"', command)
         self.assertIn('"' + str(root.resolve()) + '"', command)
-        self.assertIn("yt_whisper_library.pyw", command)
+        self.assertIn("lexifluent_library.pyw", command)
         self.assertTrue(command.endswith("--start-hidden"))
 
     def test_enable_writes_one_named_value(self) -> None:

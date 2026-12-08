@@ -14,15 +14,15 @@ from unittest import mock
 import numpy as np
 
 from tests import sentence_fixtures as fixtures
-from yt_whisper_subs import practice_round
-from yt_whisper_subs import library_db
-from yt_whisper_subs import practice
-from yt_whisper_subs import practice_activity
-from yt_whisper_subs import sentence_generate
-from yt_whisper_subs import sentence_practice as sentences
-from yt_whisper_subs import sentence_select
-from yt_whisper_subs import sentence_service
-from yt_whisper_subs import sentence_stats
+from lexifluent import practice_round
+from lexifluent import library_db
+from lexifluent import practice
+from lexifluent import practice_activity
+from lexifluent import sentence_generate
+from lexifluent import sentence_practice as sentences
+from lexifluent import sentence_select
+from lexifluent import sentence_service
+from lexifluent import sentence_stats
 
 
 class SentenceTests(unittest.TestCase):
@@ -148,12 +148,12 @@ class SentenceTests(unittest.TestCase):
 
         now = datetime(2026, 11, 14, 12).timestamp()
         wrong = fixtures.DUTCH.replace("zou eventueel", "eventueel zou")
-        with mock.patch("yt_whisper_subs.sentence_db.time.time", return_value=now):
+        with mock.patch("lexifluent.sentence_db.time.time", return_value=now):
             first = self.db.sentence_current(self._round())
             self._answer(first, wrong)
         with self.db._connect() as conn:
             before = [tuple(row) for row in conn.execute("SELECT * FROM sentence_states ORDER BY word_id")]
-        with mock.patch("yt_whisper_subs.sentence_db.time.time", return_value=now + 61):
+        with mock.patch("lexifluent.sentence_db.time.time", return_value=now + 61):
             second = self.db.sentence_current(self._round())
             self.assertEqual(first["question_id"], second["question_id"])
             self._answer(second, wrong)
@@ -293,7 +293,7 @@ class SentenceTests(unittest.TestCase):
         self.assertTrue(all(row["max_words"] == 2 for row in plans))
         self.assertTrue(all(len({word["word_id"] for word in row["words"]}) == 3 for row in plans))
 
-    @mock.patch("yt_whisper_subs.openai_client.responses_api_request")
+    @mock.patch("lexifluent.openai_client.responses_api_request")
     def test_generation_audit_and_grading_share_luna_strict_contracts(self, request) -> None:
         """Exercise the real structured provider boundary; e.g. generation and independent audit are separate requests with storage disabled."""
 
@@ -322,7 +322,7 @@ class SentenceTests(unittest.TestCase):
             self.assertTrue(payload["text"]["format"]["strict"])
             self.assertEqual(args.openai_max_retries, 0)
 
-    @mock.patch("yt_whisper_subs.openai_client.responses_api_request")
+    @mock.patch("lexifluent.openai_client.responses_api_request")
     def test_overlapping_targets_have_required_audit_slots_and_locally_bound_ids(self, request) -> None:
         """Require one actual decision per question; e.g. shared vocabulary and reversed response order cannot corrupt audit identity."""
 
@@ -348,7 +348,7 @@ class SentenceTests(unittest.TestCase):
         self.assertFalse(schema["additionalProperties"])
         self.assertNotIn("anchor_word_id", schema["$defs"]["AuditDecision"]["properties"])
 
-    @mock.patch("yt_whisper_subs.openai_client.responses_api_request")
+    @mock.patch("lexifluent.openai_client.responses_api_request")
     def test_sentence_audit_requires_evidence_for_the_menu_detail(self, request) -> None:
         """Reject missing or invented support despite an approval; e.g. removing a dish must retain 'from the menu'."""
 
@@ -381,7 +381,7 @@ class SentenceTests(unittest.TestCase):
                 self.assertEqual(verdict["valid"], reason == "Checked independently")
                 self.assertIn(reason, verdict["reason"])
 
-    @mock.patch("yt_whisper_subs.openai_client.responses_api_request")
+    @mock.patch("lexifluent.openai_client.responses_api_request")
     def test_incomplete_audit_retries_only_review_without_regenerating_paid_drafts(self, request) -> None:
         """Recover the reported failure once without inventing approvals; e.g. a missing slot triggers a corrected audit of the same content."""
 
@@ -400,7 +400,7 @@ class SentenceTests(unittest.TestCase):
         self.assertEqual(names, ["drafts", "sentenceaudit", "sentenceaudit"])
         self.assertIn("response_error", json.loads(request.call_args_list[-1].args[1]["input"]))
 
-    @mock.patch("yt_whisper_subs.openai_client.responses_api_request")
+    @mock.patch("lexifluent.openai_client.responses_api_request")
     def test_repeated_incomplete_audit_is_bounded_and_never_creates_playable_content(self, request) -> None:
         """Bound draft and audit repairs separately; e.g. failed reviews preserve the previous ready round without exceeding two drafts."""
 
@@ -424,7 +424,7 @@ class SentenceTests(unittest.TestCase):
         with self.db._connect() as conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM sentence_questions").fetchone()[0], 1)
 
-    @mock.patch("yt_whisper_subs.openai_client.responses_api_request")
+    @mock.patch("lexifluent.openai_client.responses_api_request")
     def test_invalid_form_evidence_is_repaired_without_discarding_other_questions(self, request) -> None:
         """Treat local metadata defects as content rejections; e.g. absent English evidence repairs one draft and preserves the other paid approvals."""
 

@@ -1,6 +1,6 @@
 """Opt-in end-to-end tests against the installed mpv, with a fake translation provider.
 
-Example: set YTW_TEST_MPV=1, then run `python -m unittest tests.test_vocabulary_mpv`.
+Example: set LEXIFLUENT_TEST_MPV=1, then run `python -m unittest tests.test_vocabulary_mpv`.
 """
 
 from __future__ import annotations
@@ -16,13 +16,13 @@ from pathlib import Path
 
 from tests import practice_fixtures
 
-from yt_whisper_subs import library_db
-from yt_whisper_subs import mpv_ipc
-from yt_whisper_subs import playback
-from yt_whisper_subs import vocabulary as words
-from yt_whisper_subs import vocabulary_playback
-from yt_whisper_subs import vocabulary_translate
-from yt_whisper_subs import vocabulary_worker
+from lexifluent import library_db
+from lexifluent import mpv_ipc
+from lexifluent import playback
+from lexifluent import vocabulary as words
+from lexifluent import vocabulary_playback
+from lexifluent import vocabulary_translate
+from lexifluent import vocabulary_worker
 
 
 class FakeTranslator(vocabulary_translate.WordTranslator):
@@ -78,8 +78,8 @@ class ProbeClient:
             self.capture.receive(args)
 
 
-@unittest.skipUnless(os.environ.get("YTW_TEST_MPV") == "1" and shutil.which("mpv") and shutil.which("ffmpeg"),
-                     "set YTW_TEST_MPV=1 with mpv and ffmpeg installed")
+@unittest.skipUnless(os.environ.get("LEXIFLUENT_TEST_MPV") == "1" and shutil.which("mpv") and shutil.which("ffmpeg"),
+                     "set LEXIFLUENT_TEST_MPV=1 with mpv and ffmpeg installed")
 class MpvVocabularyTests(unittest.TestCase):
     """Validate actual Lua rendering, native input, IPC, and SQLite at multiple cue times."""
 

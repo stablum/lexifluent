@@ -1,6 +1,6 @@
 [project]
-name = "yt-whisper-subs"
-version = "0.7.13"
+name = "lexifluent"
+version = "0.7.14"
 requires-python = ">=3.14,<3.15"
 dependencies = [
     "yt-dlp[default]",

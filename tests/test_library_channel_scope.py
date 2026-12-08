@@ -17,10 +17,10 @@ from PySide6 import QtCore  # noqa: E402
 from PySide6 import QtTest  # noqa: E402
 from PySide6 import QtWidgets  # noqa: E402
 
-from yt_whisper_subs import library_gui  # noqa: E402
-from yt_whisper_subs import library_service  # noqa: E402
-from yt_whisper_subs import library_types as types  # noqa: E402
-from yt_whisper_subs import library_views as views  # noqa: E402
+from lexifluent import library_gui  # noqa: E402
+from lexifluent import library_service  # noqa: E402
+from lexifluent import library_types as types  # noqa: E402
+from lexifluent import library_views as views  # noqa: E402
 
 
 class ChannelScopeTests(unittest.TestCase):

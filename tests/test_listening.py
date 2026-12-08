@@ -12,16 +12,16 @@ from unittest import mock
 
 from tests import listening_fixtures as audio
 from tests import sentence_fixtures as fixtures
-from yt_whisper_subs import library_db
-from yt_whisper_subs import library_schema
-from yt_whisper_subs import listening_tts
-from yt_whisper_subs import listening_grade
-from yt_whisper_subs import practice_activity
-from yt_whisper_subs import practice_tracks
-from yt_whisper_subs import pronunciation
-from yt_whisper_subs import sentence_practice as sentences
-from yt_whisper_subs import sentence_service
-from yt_whisper_subs import sentence_stats
+from lexifluent import library_db
+from lexifluent import library_schema
+from lexifluent import listening_tts
+from lexifluent import listening_grade
+from lexifluent import practice_activity
+from lexifluent import practice_tracks
+from lexifluent import pronunciation
+from lexifluent import sentence_practice as sentences
+from lexifluent import sentence_service
+from lexifluent import sentence_stats
 
 
 class ListeningTests(unittest.TestCase):

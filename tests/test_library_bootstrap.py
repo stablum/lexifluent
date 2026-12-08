@@ -14,9 +14,9 @@ from contextlib import contextmanager
 from pathlib import Path
 from unittest import mock
 
-from yt_whisper_subs import library_app
-from yt_whisper_subs import library_bootstrap
-from yt_whisper_subs import proc
+from lexifluent import library_app
+from lexifluent import library_bootstrap
+from lexifluent import proc
 
 
 class LibraryBootstrapTests(unittest.TestCase):
@@ -25,8 +25,8 @@ class LibraryBootstrapTests(unittest.TestCase):
     Example: `LibraryBootstrapTests("test_ctrl_c_returns_standard_exit_code")`.
     """
 
-    @mock.patch("yt_whisper_subs.library_bootstrap.proc.configure_stdio")
-    @mock.patch("yt_whisper_subs.library_bootstrap.proc.run")
+    @mock.patch("lexifluent.library_bootstrap.proc.configure_stdio")
+    @mock.patch("lexifluent.library_bootstrap.proc.run")
     def test_relaunch_uses_interruptible_process_runner(
         self,
         run: mock.Mock,
@@ -47,13 +47,13 @@ class LibraryBootstrapTests(unittest.TestCase):
         self.assertEqual(result, 7)
         cmd = run.call_args.args[0]
         self.assertEqual(Path(cmd[0]), paths["python_gui"])
-        self.assertEqual(cmd[1:3], ["-m", "yt_whisper_subs.library_app"])
+        self.assertEqual(cmd[1:3], ["-m", "lexifluent.library_app"])
         self.assertEqual(run.call_args.kwargs, {
             "check": False, "silence_seconds": None, "window": proc.ChildWindow.VISIBLE,
         })
 
-    @mock.patch("yt_whisper_subs.library_bootstrap.proc.configure_stdio")
-    @mock.patch("yt_whisper_subs.library_bootstrap.proc.run", side_effect=KeyboardInterrupt)
+    @mock.patch("lexifluent.library_bootstrap.proc.configure_stdio")
+    @mock.patch("lexifluent.library_bootstrap.proc.run", side_effect=KeyboardInterrupt)
     def test_ctrl_c_returns_standard_exit_code(
         self,
         _run: mock.Mock,
@@ -123,7 +123,7 @@ class LibraryBootstrapTests(unittest.TestCase):
         """
 
         with mock.patch(
-            "yt_whisper_subs.library_bootstrap.proc.venv_paths",
+            "lexifluent.library_bootstrap.proc.venv_paths",
             return_value=paths,
         ), mock.patch.object(sys, "prefix", str(root / "outside")):
             yield

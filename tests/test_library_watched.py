@@ -17,15 +17,15 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6 import QtCore  # noqa: E402
 from PySide6 import QtWidgets  # noqa: E402
 
-from yt_whisper_subs import library_db  # noqa: E402
-from yt_whisper_subs import library_gui  # noqa: E402
-from yt_whisper_subs import library_model  # noqa: E402
-from yt_whisper_subs import library_service  # noqa: E402
-from yt_whisper_subs import library_types as types  # noqa: E402
-from yt_whisper_subs import library_views as views  # noqa: E402
-from yt_whisper_subs import library_widgets  # noqa: E402
-from yt_whisper_subs import mpv_ipc  # noqa: E402
-from yt_whisper_subs import playback_progress as playback  # noqa: E402
+from lexifluent import library_db  # noqa: E402
+from lexifluent import library_gui  # noqa: E402
+from lexifluent import library_model  # noqa: E402
+from lexifluent import library_service  # noqa: E402
+from lexifluent import library_types as types  # noqa: E402
+from lexifluent import library_views as views  # noqa: E402
+from lexifluent import library_widgets  # noqa: E402
+from lexifluent import mpv_ipc  # noqa: E402
+from lexifluent import playback_progress as playback  # noqa: E402
 
 
 class WatchedTests(unittest.TestCase):
@@ -157,9 +157,9 @@ class WatchedTests(unittest.TestCase):
         values = dialog.values()
         self.assertEqual(values.watch.percent, 87.5)
         with (
-            mock.patch("yt_whisper_subs.library_window_actions.windows_startup.is_enabled", return_value=False),
-            mock.patch("yt_whisper_subs.library_window_actions.windows_startup.set_enabled"),
-            mock.patch("yt_whisper_subs.library_window_actions.library_widgets.SettingsDialog") as dialog_cls,
+            mock.patch("lexifluent.library_window_actions.windows_startup.is_enabled", return_value=False),
+            mock.patch("lexifluent.library_window_actions.windows_startup.set_enabled"),
+            mock.patch("lexifluent.library_window_actions.library_widgets.SettingsDialog") as dialog_cls,
         ):
             dialog_cls.return_value.exec.return_value = QtWidgets.QDialog.DialogCode.Accepted
             dialog_cls.return_value.values.return_value = values
@@ -242,7 +242,7 @@ class WatchedTests(unittest.TestCase):
         ui = self._window._ui.catalog
         index = ui.proxy.mapFromSource(ui.model.index(ui.model.row_for("bbbbbbbbbbb"), 0))
         pos = ui.table.visualRect(index).center()
-        with mock.patch("yt_whisper_subs.library_window_actions.QtWidgets.QMenu") as menu_cls:
+        with mock.patch("lexifluent.library_window_actions.QtWidgets.QMenu") as menu_cls:
             menu_cls.return_value.exec.side_effect = lambda _pos: self._window._watched_action.trigger()
             self._window._show_video_context_menu(pos)
             menu_cls.return_value.addAction.assert_called_once_with(self._window._watched_action)

@@ -10,10 +10,10 @@ from pathlib import Path
 from unittest import mock
 
 from tests import sentence_fixtures as fixtures
-from yt_whisper_subs import library_db
-from yt_whisper_subs import practice_activity
-from yt_whisper_subs import sentence_generate
-from yt_whisper_subs import sentence_service
+from lexifluent import library_db
+from lexifluent import practice_activity
+from lexifluent import sentence_generate
+from lexifluent import sentence_service
 
 
 class SentenceGradingTests(unittest.TestCase):
@@ -38,7 +38,7 @@ class SentenceGradingTests(unittest.TestCase):
         self.bad = self.grade.model_copy(deep=True)
         self.bad.errors[0].word_ids = [self.bad.words[0].word_id]
         self.engine = sentence_service.SentenceService(self.db, sentence_generate.SentenceGenerator())
-        patch = mock.patch("yt_whisper_subs.openai_client.responses_api_request")
+        patch = mock.patch("lexifluent.openai_client.responses_api_request")
         self.request = patch.start()
         self.addCleanup(patch.stop)
 

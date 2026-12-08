@@ -22,17 +22,17 @@ import shiboken6
 
 from tests import listening_fixtures as audio
 from tests import sentence_fixtures as fixtures
-from yt_whisper_subs import i18n
-from yt_whisper_subs import library_db
-from yt_whisper_subs import library_listening
-from yt_whisper_subs import library_practice
-from yt_whisper_subs import library_checks
-from yt_whisper_subs import listening_glosses
-from yt_whisper_subs import listening_voices
-from yt_whisper_subs import practice_activity
-from yt_whisper_subs import practice_tracks
-from yt_whisper_subs import sentence_practice as sentences
-from yt_whisper_subs import sentence_service
+from lexifluent import i18n
+from lexifluent import library_db
+from lexifluent import library_listening
+from lexifluent import library_practice
+from lexifluent import library_checks
+from lexifluent import listening_glosses
+from lexifluent import listening_voices
+from lexifluent import practice_activity
+from lexifluent import practice_tracks
+from lexifluent import sentence_practice as sentences
+from lexifluent import sentence_service
 
 
 class ListeningFlowTests(unittest.TestCase):

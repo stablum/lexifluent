@@ -14,15 +14,15 @@ from pathlib import Path
 from unittest import mock
 
 from tests import test_library as fixtures
-from yt_whisper_subs import library_app
-from yt_whisper_subs import chapters
-from yt_whisper_subs import library_db
-from yt_whisper_subs import library_job_db
-from yt_whisper_subs import library_service
-from yt_whisper_subs import library_types as types
-from yt_whisper_subs import output_lock
-from yt_whisper_subs import pipeline
-from yt_whisper_subs import pipeline_progress as progress
+from lexifluent import library_app
+from lexifluent import chapters
+from lexifluent import library_db
+from lexifluent import library_job_db
+from lexifluent import library_service
+from lexifluent import library_types as types
+from lexifluent import output_lock
+from lexifluent import pipeline
+from lexifluent import pipeline_progress as progress
 
 
 class LibraryOwnershipTests(unittest.TestCase):
@@ -165,7 +165,7 @@ class LibraryOwnershipTests(unittest.TestCase):
         """
 
         code = (
-            "import sys; from pathlib import Path; from yt_whisper_subs import output_lock; "
+            "import sys; from pathlib import Path; from lexifluent import output_lock; "
             "lock=output_lock.OutputLock(Path(sys.argv[1]), 'pipeline'); "
             "\ntry:\n lock.__enter__()\nexcept output_lock.OutputBusyError:\n print('BUSY')\n"
         )
@@ -182,7 +182,7 @@ class LibraryOwnershipTests(unittest.TestCase):
         """
 
         code = (
-            "import sys,time; from pathlib import Path; from yt_whisper_subs import output_lock; "
+            "import sys,time; from pathlib import Path; from lexifluent import output_lock; "
             "lock=output_lock.OutputLock(Path(sys.argv[1]), 'pipeline'); "
             "lock.__enter__(); print('LOCKED',flush=True); time.sleep(30)"
         )

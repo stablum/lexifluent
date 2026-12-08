@@ -26,17 +26,17 @@ import shiboken6
 
 from tests import listening_fixtures
 from tests import practice_fixtures
-from yt_whisper_subs import library_db
-from yt_whisper_subs import library_practice
-from yt_whisper_subs import library_practice_controls
-from yt_whisper_subs import library_pronunciation
-from yt_whisper_subs import library_theme
-from yt_whisper_subs import practice
-from yt_whisper_subs import practice_activity
-from yt_whisper_subs import practice_service
-from yt_whisper_subs import practice_stats
-from yt_whisper_subs import practice_tracks
-from yt_whisper_subs import pronunciation
+from lexifluent import library_db
+from lexifluent import library_practice
+from lexifluent import library_practice_controls
+from lexifluent import library_pronunciation
+from lexifluent import library_theme
+from lexifluent import practice
+from lexifluent import practice_activity
+from lexifluent import practice_service
+from lexifluent import practice_stats
+from lexifluent import practice_tracks
+from lexifluent import pronunciation
 
 
 class PracticeViewTests(unittest.TestCase):
@@ -610,7 +610,7 @@ class PracticeViewTests(unittest.TestCase):
         origin = time.time() - 6 * 86400
         for day in range(6):
             for direction in (practice.Direction.NL_EN, practice.Direction.EN_NL):
-                with mock.patch("yt_whisper_subs.practice_db.time.time", return_value=origin + day * 86400):
+                with mock.patch("lexifluent.practice_db.time.time", return_value=origin + day * 86400):
                     opts = practice.RoundOptions(direction=direction, count=4, include_early=True)
                     session = self.engine.start(opts, lambda _: None)
                     while row := self.db.practice_current(session):
@@ -626,7 +626,7 @@ class PracticeViewTests(unittest.TestCase):
         self.dialog._tabs.setCurrentIndex(library_practice.Page.WORD_EN_NL)
         self._wait_ready()
         self.assertNotIn(self.quiz._current["content"]["surface"], self.quiz._context.text())
-        if folder := os.environ.get("YTW_PRACTICE_PREVIEW"):
+        if folder := os.environ.get("LEXIFLUENT_PRACTICE_PREVIEW"):
             self.app.processEvents()
             self.assertTrue(self.dialog.grab().save(str(Path(folder) / "practice-round.png")))
         self.quiz._answers._buttons[self.quiz._current["correct_idx"]].click()

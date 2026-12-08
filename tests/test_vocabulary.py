@@ -16,14 +16,14 @@ from unittest import mock
 
 from tests import practice_fixtures
 
-from yt_whisper_subs import library_db
-from yt_whisper_subs import cli
-from yt_whisper_subs import pipeline
-from yt_whisper_subs import playback
-from yt_whisper_subs import vocabulary as words
-from yt_whisper_subs import vocabulary_playback
-from yt_whisper_subs import vocabulary_translate
-from yt_whisper_subs import vocabulary_worker
+from lexifluent import library_db
+from lexifluent import cli
+from lexifluent import pipeline
+from lexifluent import playback
+from lexifluent import vocabulary as words
+from lexifluent import vocabulary_playback
+from lexifluent import vocabulary_translate
+from lexifluent import vocabulary_worker
 
 
 MEANING = words.Meaning("walked", "lopen", "to walk", "verb", "past tense", "", False)
@@ -201,7 +201,7 @@ class VocabularyTests(unittest.TestCase):
             capture.receive(["vocab-click", json.dumps(payload | change)])
         service.submit.assert_not_called()
 
-    @mock.patch("yt_whisper_subs.openai_client.responses_api_request")
+    @mock.patch("lexifluent.openai_client.responses_api_request")
     def test_translation_payload_is_contextual_and_schema_validated(self, request) -> None:
         """Use the existing client and no media paths; e.g. translate a selected token only."""
 
@@ -218,13 +218,13 @@ class VocabularyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self._translator.translate(ctx.document())
 
-    @mock.patch("yt_whisper_subs.playback.play_video")
+    @mock.patch("lexifluent.playback.play_video")
     def test_cli_playback_shares_capture_and_output_database(self, play) -> None:
         """Enable the same word feature for local CLI media; e.g. no separate vocabulary store."""
 
         video = self._root / "sample.mkv"
         video.write_bytes(b"test")
-        with mock.patch("sys.argv", ["yt_whisper_subs.py", "--video-file", str(video)]):
+        with mock.patch("sys.argv", ["lexifluent.py", "--video-file", str(video)]):
             args = cli.parse_args()
         yields = mock.Mock(video=video)
         yields.srt_paths.return_value = [self._path]

@@ -17,16 +17,16 @@ import psutil
 from tests import comprehension_fixtures as fixtures
 from tests import listening_fixtures as speech
 from tests import sentence_fixtures
-from yt_whisper_subs import comprehension as comp
-from yt_whisper_subs import comprehension_audio
-from yt_whisper_subs import comprehension_service
-from yt_whisper_subs import comprehension_stats
-from yt_whisper_subs import correction_queue
-from yt_whisper_subs import library_db
-from yt_whisper_subs import practice_activity
-from yt_whisper_subs import practice_score
-from yt_whisper_subs import practice_tracks
-from yt_whisper_subs import vocabulary_learning as learning
+from lexifluent import comprehension as comp
+from lexifluent import comprehension_audio
+from lexifluent import comprehension_service
+from lexifluent import comprehension_stats
+from lexifluent import correction_queue
+from lexifluent import library_db
+from lexifluent import practice_activity
+from lexifluent import practice_score
+from lexifluent import practice_tracks
+from lexifluent import vocabulary_learning as learning
 
 
 class ComprehensionTests(unittest.TestCase):

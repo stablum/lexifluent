@@ -12,7 +12,7 @@ from PySide6 import QtCore
 from PySide6 import QtGui
 from PySide6 import QtWidgets
 
-from yt_whisper_subs import library_sentence_review as review
+from lexifluent import library_sentence_review as review
 
 
 class SentenceReviewTests(unittest.TestCase):

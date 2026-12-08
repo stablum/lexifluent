@@ -7,10 +7,10 @@ from __future__ import annotations
 
 import time
 
-from yt_whisper_subs import practice
-from yt_whisper_subs import vocabulary
-from yt_whisper_subs import vocabulary_translate
-from yt_whisper_subs import vocabulary_accretion
+from lexifluent import practice
+from lexifluent import vocabulary
+from lexifluent import vocabulary_translate
+from lexifluent import vocabulary_accretion
 
 
 TERMS = [("liep", "walked", "Ik liep naar huis."), ("eventueel", "possibly", "Ik kom eventueel morgen."),

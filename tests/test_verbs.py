@@ -13,16 +13,16 @@ from unittest import mock
 import numpy as np
 
 from tests import verb_fixtures
-from yt_whisper_subs import practice_round
-from yt_whisper_subs import library_db
-from yt_whisper_subs import practice
-from yt_whisper_subs import practice_activity
-from yt_whisper_subs import verb_practice as verbs
-from yt_whisper_subs import verb_generate
-from yt_whisper_subs import verb_service
-from yt_whisper_subs import verb_stats
-from yt_whisper_subs import verb_syllabus
-from yt_whisper_subs import task_cancel
+from lexifluent import practice_round
+from lexifluent import library_db
+from lexifluent import practice
+from lexifluent import practice_activity
+from lexifluent import verb_practice as verbs
+from lexifluent import verb_generate
+from lexifluent import verb_service
+from lexifluent import verb_stats
+from lexifluent import verb_syllabus
+from lexifluent import task_cancel
 
 
 class VerbTests(unittest.TestCase):
@@ -212,7 +212,7 @@ class VerbTests(unittest.TestCase):
             control.cancel()
             return {"output_text": "{}"}
 
-        with mock.patch("yt_whisper_subs.openai_client.responses_api_request", side_effect=cancel) as request:
+        with mock.patch("lexifluent.openai_client.responses_api_request", side_effect=cancel) as request:
             with task_cancel.activate(control), self.assertRaises(task_cancel.CancelledError):
                 verb_generate.VerbGenerator().generate([])
             self.assertEqual(request.call_count, 1)
@@ -277,7 +277,7 @@ class VerbTests(unittest.TestCase):
             self.db.verb_grade(row["id"], grade, {"model": "test", "reasoning": "low", "grade_version": 1})
         self.assertEqual(verb_stats.snapshot(self.db)["graded"], 0)
 
-    @mock.patch("yt_whisper_subs.openai_client.responses_api_request")
+    @mock.patch("lexifluent.openai_client.responses_api_request")
     def test_provider_uses_separate_strict_generation_audit_and_grading(self, request) -> None:
         """Verify the actual Responses contracts; e.g. every linguistic call uses the configured Luna policy and store=false."""
 

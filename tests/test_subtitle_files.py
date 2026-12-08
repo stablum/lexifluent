@@ -10,8 +10,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from yt_whisper_subs import srt
-from yt_whisper_subs import subtitle_files
+from lexifluent import srt
+from lexifluent import subtitle_files
 
 
 class SubtitlePairTests(unittest.TestCase):

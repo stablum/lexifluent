@@ -15,16 +15,16 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from yt_whisper_subs import cfg
-from yt_whisper_subs import cli
-from yt_whisper_subs import library_artifacts
-from yt_whisper_subs import library_types as types
-from yt_whisper_subs import openai_client
-from yt_whisper_subs import srt
-from yt_whisper_subs import subtitle_files
-from yt_whisper_subs import transcription_audio
-from yt_whisper_subs import transcription_review as review
-from yt_whisper_subs import yield_files
+from lexifluent import cfg
+from lexifluent import cli
+from lexifluent import library_artifacts
+from lexifluent import library_types as types
+from lexifluent import openai_client
+from lexifluent import srt
+from lexifluent import subtitle_files
+from lexifluent import transcription_audio
+from lexifluent import transcription_review as review
+from lexifluent import yield_files
 from tests import test_library as fixtures
 from tests import test_yield_recovery as recovery
 
@@ -700,8 +700,8 @@ class PipelineReviewTests(recovery.YieldRecoveryFixture, unittest.TestCase):
         with mock.patch.object(openai_client, "responses_api_request", side_effect=replies), \
                 mock.patch.object(transcription_audio.Probe, "confirm", autospec=True,
                                   return_value={1: "hebben eigenlijk amper kunnen spelen"}) as probe, \
-                mock.patch("yt_whisper_subs.openai_translate.translate_srt_with_openai", side_effect=translate), \
-                mock.patch("yt_whisper_subs.openai_chapters.generate_chapters", side_effect=chapter):
+                mock.patch("lexifluent.openai_translate.translate_srt_with_openai", side_effect=translate), \
+                mock.patch("lexifluent.openai_chapters.generate_chapters", side_effect=chapter):
             self.assertEqual(self.runner.run(), 0)
         self.assertEqual(probe.call_args.args[0]._media, self.video)
         self.assertTrue(self.yields.all_ready())

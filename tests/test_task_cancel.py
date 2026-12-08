@@ -10,8 +10,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from yt_whisper_subs import library_yields
-from yt_whisper_subs import task_cancel
+from lexifluent import library_yields
+from lexifluent import task_cancel
 
 
 class TaskControlTests(unittest.TestCase):

@@ -10,12 +10,12 @@ from pathlib import Path
 from unittest import mock
 from urllib import request
 
-from yt_whisper_subs import ai_profiles
-from yt_whisper_subs import language_pairs
-from yt_whisper_subs import library_db
-from yt_whisper_subs import listening_grade
-from yt_whisper_subs import listening_tts
-from yt_whisper_subs import listening_voices
+from lexifluent import ai_profiles
+from lexifluent import language_pairs
+from lexifluent import library_db
+from lexifluent import listening_grade
+from lexifluent import listening_tts
+from lexifluent import listening_voices
 
 
 class CloudSpeechTests(unittest.TestCase):

@@ -22,18 +22,18 @@ import shiboken6
 from tests import listening_fixtures
 from tests import practice_fixtures
 from tests import sentence_fixtures as fixtures
-from yt_whisper_subs import library_db
-from yt_whisper_subs import library_listening
-from yt_whisper_subs import library_practice
-from yt_whisper_subs import library_pronunciation
-from yt_whisper_subs import library_theme
-from yt_whisper_subs import practice
-from yt_whisper_subs import practice_activity
-from yt_whisper_subs import practice_service
-from yt_whisper_subs import pronunciation
-from yt_whisper_subs import sentence_practice
-from yt_whisper_subs import sentence_service
-from yt_whisper_subs import sentence_stats
+from lexifluent import library_db
+from lexifluent import library_listening
+from lexifluent import library_practice
+from lexifluent import library_pronunciation
+from lexifluent import library_theme
+from lexifluent import practice
+from lexifluent import practice_activity
+from lexifluent import practice_service
+from lexifluent import pronunciation
+from lexifluent import sentence_practice
+from lexifluent import sentence_service
+from lexifluent import sentence_stats
 
 
 class SentenceFlowTests(unittest.TestCase):

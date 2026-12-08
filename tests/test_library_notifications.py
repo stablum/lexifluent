@@ -24,19 +24,19 @@ from PySide6 import QtTest  # noqa: E402
 from PySide6 import QtWidgets  # noqa: E402
 
 from tests import practice_fixtures  # noqa: E402
-from yt_whisper_subs import library_gui  # noqa: E402
-from yt_whisper_subs import library_balloon  # noqa: E402
-from yt_whisper_subs import library_notifications as notifications  # noqa: E402
-from yt_whisper_subs import library_practice_reminders as reminders  # noqa: E402
-from yt_whisper_subs import library_practice
-from yt_whisper_subs import practice_service  # noqa: E402
-from yt_whisper_subs import practice_stats
-from yt_whisper_subs import practice_tracks
-from yt_whisper_subs import library_service  # noqa: E402
-from yt_whisper_subs import library_types as types  # noqa: E402
-from yt_whisper_subs import library_views as views  # noqa: E402
-from yt_whisper_subs import library_widgets  # noqa: E402
-from yt_whisper_subs import task_cancel  # noqa: E402
+from lexifluent import library_gui  # noqa: E402
+from lexifluent import library_balloon  # noqa: E402
+from lexifluent import library_notifications as notifications  # noqa: E402
+from lexifluent import library_practice_reminders as reminders  # noqa: E402
+from lexifluent import library_practice
+from lexifluent import practice_service  # noqa: E402
+from lexifluent import practice_stats
+from lexifluent import practice_tracks
+from lexifluent import library_service  # noqa: E402
+from lexifluent import library_types as types  # noqa: E402
+from lexifluent import library_views as views  # noqa: E402
+from lexifluent import library_widgets  # noqa: E402
+from lexifluent import task_cancel  # noqa: E402
 
 
 def _meta(video_id: str, channel: str) -> types.VideoMeta:
@@ -409,9 +409,9 @@ class TrayNotificationTests(unittest.TestCase):
         delay.setValue(90)
         self.assertEqual(dialog.values().notifications.delay_seconds, 90)
         with (
-            mock.patch("yt_whisper_subs.library_window_actions.windows_startup.is_enabled", return_value=False),
-            mock.patch("yt_whisper_subs.library_window_actions.windows_startup.set_enabled"),
-            mock.patch("yt_whisper_subs.library_window_actions.library_widgets.SettingsDialog") as dialog_cls,
+            mock.patch("lexifluent.library_window_actions.windows_startup.is_enabled", return_value=False),
+            mock.patch("lexifluent.library_window_actions.windows_startup.set_enabled"),
+            mock.patch("lexifluent.library_window_actions.library_widgets.SettingsDialog") as dialog_cls,
             mock.patch.object(self._service, "reload_clients"),
         ):
             dialog_cls.return_value.exec.return_value = QtWidgets.QDialog.DialogCode.Accepted

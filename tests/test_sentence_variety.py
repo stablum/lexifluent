@@ -13,12 +13,12 @@ from unittest import mock
 from tests import listening_fixtures
 from tests import sentence_fixtures
 from tests import verb_fixtures
-from yt_whisper_subs import library_db
-from yt_whisper_subs import practice
-from yt_whisper_subs import sentence_generate
-from yt_whisper_subs import sentence_practice as sentences
-from yt_whisper_subs import sentence_select
-from yt_whisper_subs import sentence_service
+from lexifluent import library_db
+from lexifluent import practice
+from lexifluent import sentence_generate
+from lexifluent import sentence_practice as sentences
+from lexifluent import sentence_select
+from lexifluent import sentence_service
 
 
 class SentenceVarietyTests(unittest.TestCase):

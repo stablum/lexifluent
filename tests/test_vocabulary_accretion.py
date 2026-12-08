@@ -14,17 +14,17 @@ from tests import listening_fixtures
 from tests import practice_fixtures
 from tests import sentence_fixtures
 from tests import test_shared_learning as shared
-from yt_whisper_subs import library_db
-from yt_whisper_subs import practice
-from yt_whisper_subs import practice_activity
-from yt_whisper_subs import practice_service
-from yt_whisper_subs import practice_stats
-from yt_whisper_subs import sentence_practice
-from yt_whisper_subs import sentence_service
-from yt_whisper_subs import vocabulary_accretion as accretion
-from yt_whisper_subs import vocabulary_accretion_worker
-from yt_whisper_subs import vocabulary_learning as learning
-from yt_whisper_subs import vocabulary_worker
+from lexifluent import library_db
+from lexifluent import practice
+from lexifluent import practice_activity
+from lexifluent import practice_service
+from lexifluent import practice_stats
+from lexifluent import sentence_practice
+from lexifluent import sentence_service
+from lexifluent import vocabulary_accretion as accretion
+from lexifluent import vocabulary_accretion_worker
+from lexifluent import vocabulary_learning as learning
+from lexifluent import vocabulary_worker
 
 
 def lexeme(lemma: str, meaning: str) -> learning.Lexeme:

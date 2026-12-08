@@ -21,12 +21,12 @@ from PySide6 import QtWidgets
 import shiboken6
 
 from tests import practice_fixtures
-from yt_whisper_subs import library_db
-from yt_whisper_subs import library_practice
-from yt_whisper_subs import library_theme
-from yt_whisper_subs import practice
-from yt_whisper_subs import practice_service
-from yt_whisper_subs import practice_stats
+from lexifluent import library_db
+from lexifluent import library_practice
+from lexifluent import library_theme
+from lexifluent import practice
+from lexifluent import practice_service
+from lexifluent import practice_stats
 
 
 class PracticeFlowTests(unittest.TestCase):

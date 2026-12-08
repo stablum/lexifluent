@@ -11,10 +11,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from yt_whisper_subs import chapters
-from yt_whisper_subs import openai_chapters
-from yt_whisper_subs import openai_client
-from yt_whisper_subs import srt
+from lexifluent import chapters
+from lexifluent import openai_chapters
+from lexifluent import openai_client
+from lexifluent import srt
 
 
 class ChapterTests(unittest.TestCase):

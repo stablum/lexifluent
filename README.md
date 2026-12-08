@@ -1,8 +1,11 @@
-# yt-whisper-subs
+# lexifluent
 
-`yt_whisper_subs.py` launches a Windows and Linux subtitle pipeline for
+lexifluent is a desktop app for learning languages with YouTube and local
+videos. It combines bilingual subtitles, saved vocabulary, and spaced practice.
+
+`lexifluent.py` launches a Windows and Linux subtitle pipeline for
 YouTube videos and local video files. The implementation lives in the
-`yt_whisper_subs/` package. It downloads a lossy compressed video when given a
+`lexifluent/` package. It downloads a lossy compressed video when given a
 URL, extracts a small lossy audio track, creates primary language subtitles
 with local or hosted Whisper, conservatively checks their words, punctuation and
 capitalization with Luna, optionally translates subtitles into a reference language
@@ -10,7 +13,7 @@ with the OpenAI Responses API, can create bilingual topic chapters from the
 finished timestamped transcript, and optionally launches `mpv` with dual
 subtitles and chapter navigation.
 
-`yt_whisper_library.pyw` is the native desktop companion. It presents
+`lexifluent_library.pyw` is the native desktop companion. It presents
 downloaded and remote channel videos in a searchable library, persists YouTube
 metadata, tracks channel uploads, optionally runs the existing subtitle
 pipeline for new videos, and opens downloaded entries through the same `mpv`
@@ -340,7 +343,7 @@ user directory when it is missing.
 
 ### Windows
 
-Run this in PowerShell, then open **yt-whisper-subs** from the Start menu.
+Run this in PowerShell, then open **lexifluent** from the Start menu.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
@@ -373,12 +376,18 @@ sh ./install.sh
 For other Linux distributions, install the equivalent system packages through
 your package manager before running the installer. Install [Deno](https://docs.deno.com/runtime/getting_started/installation/)
 for YouTube in `~/.local/bin` or another directory on your desktop session's
-`PATH`. Open **yt-whisper-subs** from the application menu. You can also use
-`uv run --no-sync python yt_whisper_library.pyw` from the checkout. WSL needs
+`PATH`. Open **lexifluent** from the application menu. You can also use
+`uv run --no-sync python lexifluent_library.pyw` from the checkout. WSL needs
 WSLg for the desktop window and audio. When saving provider keys, unlock
 your Linux Secret Service keyring if prompted.
 
 ### First launch and updates
+
+Version 0.7.14 introduces the lexifluent name. Run the installer again to
+register the new menu entry. The app opens the same catalog and media under
+`~/Videos/yt-whisper-subs` and can read saved AI provider keys. If you use
+**Start quietly in the system tray when I sign in** on Windows, enable it in
+Library Settings and click Save to refresh the launcher path.
 
 In **Library → Settings → Configure AI providers**, choose a hosted
 transcription and text provider. Choose a cloud voice in **Practice →
@@ -423,7 +432,7 @@ only that value. Manual launches still open the main window normally.
 Use the same non-default output root as the CLI:
 
 ```powershell
-uv run --no-sync python yt_whisper_library.pyw --out-dir "D:\Videos\yt-whisper-subs"
+uv run --no-sync python lexifluent_library.pyw --out-dir "D:\Videos\lexifluent"
 ```
 
 The existing one-video CLI remains:
@@ -431,13 +440,13 @@ The existing one-video CLI remains:
 From the directory containing the script:
 
 ```powershell
-uv run --no-sync python -m yt_whisper_subs "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m lexifluent "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 or:
 
 ```powershell
-uv run --no-sync python -m yt_whisper_subs --url "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m lexifluent --url "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 For hosted transcription from the CLI, save a profile in Library Settings and
@@ -455,49 +464,49 @@ Do not commit `.env`.
 Run without opening `mpv`:
 
 ```powershell
-uv run --no-sync python -m yt_whisper_subs --no-play "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m lexifluent --no-play "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 Force a fresh download and fresh subtitle generation:
 
 ```powershell
-uv run --no-sync python -m yt_whisper_subs --force "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m lexifluent --force "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 Regenerate only the English subtitle yield from the existing Dutch SRT:
 
 ```powershell
-uv run --no-sync python -m yt_whisper_subs --force-english "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m lexifluent --force-english "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 Generate chapters while otherwise reusing existing yields:
 
 ```powershell
-uv run --no-sync python -m yt_whisper_subs --chapters "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m lexifluent --chapters "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 Regenerate only an existing chapter plan:
 
 ```powershell
-uv run --no-sync python -m yt_whisper_subs --force-chapters "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m lexifluent --force-chapters "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 Use local Whisper audio translation instead of OpenAI SRT translation:
 
 ```powershell
-uv run --no-sync python -m yt_whisper_subs --english-translation-provider whisper "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m lexifluent --english-translation-provider whisper "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 Use a local video file:
 
 ```powershell
-uv run --no-sync python -m yt_whisper_subs --video-file "C:\path\to\video.mkv"
+uv run --no-sync python -m lexifluent --video-file "C:\path\to\video.mkv"
 ```
 
 Pass browser cookies to yt-dlp:
 
 ```powershell
-uv run --no-sync python -m yt_whisper_subs --cookies-from-browser firefox "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m lexifluent --cookies-from-browser firefox "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 ## What The Script Produces
@@ -839,7 +848,7 @@ and existing downloaded videos remain reusable at their original resolution.
 The CLI has the same preferences. For example, to cap new downloads at 720p:
 
 ```powershell
-uv run --no-sync python -m yt_whisper_subs --video-resolution 720 --no-allow-higher-resolution "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m lexifluent --video-resolution 720 --no-allow-higher-resolution "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 Use `--video-resolution 0` for best available quality. An explicit
@@ -896,7 +905,7 @@ The library contains:
 
 The current application version appears in the title bar and at the far right
 of the status bar, where it stays visible during activity messages. Both use
-`yt_whisper_subs.__version__`.
+`lexifluent.__version__`.
 
 ### AI Providers
 
@@ -1006,7 +1015,7 @@ also retain their source text. Changing the interface does not regenerate any
 exercise, translation, narration, or subtitle.
 
 Translations use Python's standard [gettext catalogs](https://docs.python.org/3/library/gettext.html):
-English source messages in code, a shared `yt_whisper_subs/locales/ui.pot`, and
+English source messages in code, a shared `lexifluent/locales/ui.pot`, and
 editable UTF-8 `locales/{nl,fr,it,de,es}/LC_MESSAGES/ui.po` files with shipped compiled
 `ui.mo` catalogs. Babel supplies catalog validation/compilation and locale
 formatting; Qt supplies [native control translations](https://doc.qt.io/qt-6/localization.html).
@@ -1363,7 +1372,7 @@ channel, enters immediately when work is queued, and disappears when that work
 finishes, fails, is cancelled, or is paused.
 
 The GUI child process opts into these structured events with a private
-environment variable. A direct `yt_whisper_subs.py` run does not enable that
+environment variable. A direct `lexifluent.py` run does not enable that
 protocol, so its established command-line interaction and output remain
 unchanged.
 
@@ -1960,7 +1969,7 @@ Existing completed subtitles remain cached on ordinary runs. To review an
 existing video without downloading it or repeating the full transcription:
 
 ```powershell
-uv run --no-sync python -m yt_whisper_subs --force-transcription-review --no-play --chapters "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m lexifluent --force-transcription-review --no-play --chapters "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 This invalidates existing English and chapters, regenerating those requested
@@ -2117,7 +2126,7 @@ resets seen with large JSON responses.
 The exact default model and effort are configurable:
 
 ```powershell
-uv run --no-sync python -m yt_whisper_subs `
+uv run --no-sync python -m lexifluent `
   --openai-translation-model gpt-6-luna `
   --openai-reasoning-effort medium `
   "https://www.youtube.com/watch?v=VIDEO_ID"
@@ -2335,7 +2344,7 @@ By default the script opens `mpv` after producing or verifying yields.
 Playback command shape:
 
 ```text
-mpv --sub-auto=no --script=<project>/yt_whisper_subs/mpv_scripts/seek.lua --script-opts-append=ytw_seek-seconds=1.5 --sub-file=<primary> --sub-file=<secondary> <video>
+mpv --sub-auto=no --script=<project>/lexifluent/mpv_scripts/seek.lua --script-opts-append=lexifluent_seek-seconds=1.5 --sub-file=<primary> --sub-file=<secondary> <video>
 ```
 
 Both the CLI and desktop library load the project-local `seek.lua` script on
@@ -2353,7 +2362,7 @@ including playback from vocabulary occurrences; reopen a video after saving.
 The CLI uses `--mpv-seek-seconds`, independently of the library's saved value:
 
 ```powershell
-uv run --no-sync python -m yt_whisper_subs --mpv-seek-seconds 2.5 --video-file "C:\path\to\video.mkv"
+uv run --no-sync python -m lexifluent --mpv-seek-seconds 2.5 --video-file "C:\path\to\video.mkv"
 ```
 
 Both controls accept finite values from `0.05` to `3600` seconds. The selected
@@ -2361,7 +2370,7 @@ value is passed only to that mpv process through a script option; no global mpv
 configuration is written.
 
 Word-enabled CLI playback and the desktop library insert a unique
-`--input-ipc-server=yt-whisper-subs-<random-id>` option before the video. It is
+`--input-ipc-server=lexifluent-<random-id>` option before the video. It is
 launch-scoped and does not alter persistent mpv configuration. The word script
 is loaded explicitly with `--script`; it is not installed globally in mpv.
 
@@ -2399,13 +2408,13 @@ track as native SRT preserves more of mpv's normal primary-subtitle behavior.
 Disable dual display and load subtitles as selectable tracks:
 
 ```powershell
-uv run --no-sync python -m yt_whisper_subs --no-dual-subs "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m lexifluent --no-dual-subs "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 Customize colors:
 
 ```powershell
-uv run --no-sync python -m yt_whisper_subs `
+uv run --no-sync python -m lexifluent `
   --dual-sub-primary-color "#FFE066" `
   --dual-sub-secondary-color "#66D9EF" `
   "https://www.youtube.com/watch?v=VIDEO_ID"
@@ -2414,7 +2423,7 @@ uv run --no-sync python -m yt_whisper_subs `
 Customize sizes:
 
 ```powershell
-uv run --no-sync python -m yt_whisper_subs `
+uv run --no-sync python -m lexifluent `
   --dual-sub-font-size 90 `
   --dual-sub-primary-font-size 54 `
   --dual-sub-secondary-font-size 90 `
@@ -3502,7 +3511,7 @@ structured response validation, and the Vocabulary tab. Run the
 opt-in real-mpv test with synthetic media and a fake translation provider:
 
 ```powershell
-$env:YTW_TEST_MPV = "1"
+$env:LEXIFLUENT_TEST_MPV = "1"
 python -m unittest tests.test_vocabulary_mpv -v
 ```
 
@@ -3870,7 +3879,7 @@ Everything reusable lives under the **user cache**, independently from this chec
 available from the managed Python:
 
 ```powershell
-.\.venv\Scripts\python.exe -m yt_whisper_subs.zonos_install
+.\.venv\Scripts\python.exe -m lexifluent.zonos_install
 ```
 
 Normal and slow WAVs for the selected voice are prepared before a listening round
@@ -3942,7 +3951,7 @@ Exactly one source must be provided.
 | `--reference-language CODE` | Automatic English for Dutch | Set a reference language for an explicit `--language`. OpenAI translates subtitle text. Whisper audio translation supports English output. |
 | `--task transcribe|translate` | `transcribe` | Primary Whisper task. |
 
-For example, `python yt_whisper_subs.py VIDEO_URL --language es --reference-language fr --chapters`
+For example, `python lexifluent.py VIDEO_URL --language es --reference-language fr --chapters`
 uses the Spanish–French catalog under `language-pairs/es-fr`. Add the same pair
 from the desktop selector to open that catalog. To pass an additional pair's
 directory directly, supply both language flags with matching codes. The
@@ -4077,8 +4086,8 @@ environment variables or the OpenAI API key.
 
 ### Modular Package With A Script Launcher
 
-The repository keeps `yt_whisper_subs.py` as the command users run, but the
-implementation is split into cohesive modules under `yt_whisper_subs/`. This
+The repository keeps `lexifluent.py` as the command users run, but the
+implementation is split into cohesive modules under `lexifluent/`. This
 keeps the operational surface simple while avoiding a kitchen-drawer source file
 that mixes CLI parsing, media handling, SRT transforms, OpenAI translation,
 playback, logging, and orchestration.
@@ -4255,102 +4264,102 @@ High-level groups:
 
 | Module | Responsibility |
 | --- | --- |
-| `yt_whisper_subs.cli` | CLI definition and source disambiguation. |
-| `yt_whisper_subs.opts` | Language, translation-provider, compaction, and soft-period policy helpers. |
-| `yt_whisper_subs.cfg` | Shared defaults and choices. |
-| `yt_whisper_subs.proc` | Subprocess execution, hidden/visible and isolated Windows child policy, process-tree termination, external command checks, CUDA probing, and `.venv` maintenance. |
-| `yt_whisper_subs.runlog` | Timestamped run logging and log-path creation. |
-| `yt_whisper_subs.youtube` | Exact YouTube ID cache lookup, yield migration, and yt-dlp invocation. |
-| `yt_whisper_subs.media` | Local video path validation and ffmpeg audio extraction. |
-| `yt_whisper_subs.whisper_local` | Whisper CLI execution and model-cache cleanup. |
-| `yt_whisper_subs.srt` | `SubtitleCue`, SRT parsing/rendering, file-yield validation, cue compaction, and gap extension. |
-| `yt_whisper_subs.openai_client` | `.env` loading, Responses API requests, retries, response text extraction, JSON cleanup, and shared usage reporting. |
-| `yt_whisper_subs.openai_translate` | `OpenAISrtTranslator`, chunk objects, checkpoint persistence, prompts, repair requests, validation, and English SRT rendering. |
-| `yt_whisper_subs.transcription_review` | Sparse primary word/punctuation/case correction, exact-span edits, verification, original-source audit and batch checkpoints. |
-| `yt_whisper_subs.transcription_audio` | Short local audio retries and confident matching of proposed words in their cue. |
-| `yt_whisper_subs.whisper_gaps` | Bounded internal audio-gap retries with the same Whisper policy, confidence filtering and preservation of existing cues. |
-| `yt_whisper_subs.openai_chapters` | Transcript windowing, stateless bilingual chapter prompting, structured validation/repair, and trusted timestamp mapping. |
-| `yt_whisper_subs.chapters` | Versioned chapter JSON, validation, atomic persistence, and derived mpv FFmetadata rendering. |
-| `yt_whisper_subs.subtitle_files` | `SubtitlePair` sidecar/archive hydration, syncing, backups, timing alignment, and finalization. |
-| `yt_whisper_subs.playback` | ASS secondary subtitles, launch-scoped mpv policy, and thread-safe ownership of the active library player. |
-| `yt_whisper_subs.mpv_ipc` | Launch-scoped duplex IPC, queued seeks, script messages, paced progress, and EOF handling. |
-| `yt_whisper_subs.mpv_pipe` | Cancellable overlapped Windows pipe reads/writes without reader/writer stalls. |
-| `yt_whisper_subs.vocabulary` | Source snapshots, Unicode token spans, occurrence context, and structured word meanings. |
-| `yt_whisper_subs.vocabulary_db` | Relational click history, context caches, leased requests, and derived word/video counts. |
-| `yt_whisper_subs.vocabulary_translate` | Strict contextual English glosses through the existing OpenAI client. |
-| `yt_whisper_subs.vocabulary_accretion`, `vocabulary_accretion_worker` | Batched lexical discovery, exact compound structure checks, independent positive-proposal verification and resumable background execution. |
-| `yt_whisper_subs.vocabulary_accretion_db`, `vocabulary_accretion_schema` | Cached audit stages, source validity, derived-word provenance, transferred quiz failures and unassessed dictation discoveries. |
-| `yt_whisper_subs.vocabulary_cleanup` | Reviewed spelling repairs, reversible exclusions, independently retained constituents and retirement of affected cached teaching material. |
-| `yt_whisper_subs.listening_tts` / `listening_synth` | Verified Dutch voice assets, content-addressed speech cache and isolated batch synthesis. |
-| `yt_whisper_subs.listening_voices` / `zonos_speech` / `zonos_install` | Named sound presets, full native Zonos steering strategy and shared verified source/model installation. |
-| `yt_whisper_subs.library_voice_config` / `library_voice_controls` | Native preset management, local previews, calibrated expression sliders and quick starting styles. |
-| `yt_whisper_subs.listening_grade` / `listening_db` | Local dictation alignment, relational audio provenance and timestamped replay assistance. |
-| `yt_whisper_subs.library_listening` | Native concealed listening card, normal/slow replay and background audio recovery. |
-| `yt_whisper_subs.comprehension`, `comprehension_generate`, `comprehension_service` | Grounded long-form Dutch passage contracts, blind independent question audits, shared adaptive vocabulary and checkpointed open grading. |
-| `yt_whisper_subs.comprehension_schema`, `comprehension_db`, `comprehension_review_db`, `comprehension_stats` | Relational passage stock, immutable answers, partial content credit, lexical evidence and Polars trends. |
-| `yt_whisper_subs.comprehension_audio`, `library_comprehension_audio` | Cached bounded narration, sequential playback, paragraph navigation and asynchronous speech repair. |
-| `yt_whisper_subs.library_comprehension`, `library_comprehension_view`, `library_comprehension_controls`, `library_comprehension_progress` | Native reading/listening destinations, concealed transcripts, mixed questions, review rail, options and analytics. |
-| `yt_whisper_subs.correction_queue`, `library_checks` | Shared durable leases and independent correction lanes for verb transformations, remote translation, local dictation and open comprehension. |
-| `yt_whisper_subs.library_queued_writing`, `written_review_db` | Shared submit-and-advance flow, correction sidebar, saved drafts and unread review for verb transformations, translations and dictation. |
-| `yt_whisper_subs.vocabulary_worker` | Independent durable-save and translation lanes with restart recovery. |
-| `yt_whisper_subs.vocabulary_playback` | Launch-bound word selection validation and Lua/SQLite acknowledgements. |
-| `yt_whisper_subs.library_vocabulary` | Native searchable vocabulary, grouping, complete occurrence history, and replay. |
-| `yt_whisper_subs.playback_progress` | Typed playback updates, configurable watched policy, worker-signal encoding that preserves completion, and observed-position fraction math. |
-| `yt_whisper_subs.pipeline` | `PipelineRunner`, yield directory/path objects, skip logic, generation routing, and playback handoff. |
-| `yt_whisper_subs.pipeline_progress` | Opt-in structured phase protocol, stage weights, overall progress math, and yt-dlp/Whisper percentage recognition. |
-| `yt_whisper_subs.library_pipeline` | Controlled CLI pipeline launch, process-tree pause/resume, trace forwarding, and durable progress checkpointing. |
-| `yt_whisper_subs.app` | Top-level CLI, logging, error handling, and pipeline wiring. |
-| `yt_whisper_subs.library_types` | Compositional channel, video metadata, local media, playback, and catalog records. |
-| `yt_whisper_subs.i18n`, `library_locale` | Gettext interface catalogs, named/plural messages, locale formatting and native Qt translations. |
-| `yt_whisper_subs.library_practice_labels` | Localized presentation of stable practice status and grammar/error codes. |
-| `tools/update_translations.py`, `yt_whisper_subs/locales/` | Extracted English message template, editable translations, validation and compiled runtime catalogs. |
-| `yt_whisper_subs.library_db` | Thread-safe SQLite subscriptions, complete-snapshot retention, metadata, settings, local downloads, and playback state. |
-| `yt_whisper_subs.library_schema` | Startup catalog tables, indexes, and schema changes. |
-| `yt_whisper_subs.library_backup` | Verified online catalog snapshots, ten-file rotation, partial cleanup, and an independent cancellable startup worker. |
-| `yt_whisper_subs.library_media_db` | Batched local-file reconciliation and durable sidecar metadata updates. |
-| `yt_whisper_subs.library_job_db` | SQLite queue, ownership, progress checkpoints, and retry deadlines for library pipelines. |
-| `yt_whisper_subs.yield_files` | Atomic staged yield replacement and durable dependency-marker paths. |
-| `yt_whisper_subs.output_lock` | Nonblocking OS locks for a single library instance and shared CLI/GUI pipeline writes. |
-| `yt_whisper_subs.library_artifacts` | On-demand metadata sidecars and file-stamped SRT-health/parsed-chapter caches for I/O-free Qt painting. |
-| `yt_whisper_subs.library_feed` | Bounded adaptive yt-dlp Videos/Streams discovery, Atom timestamps, and full metadata lookup. |
-| `yt_whisper_subs.library_service` | Local scanning, retention policy, bounded metadata hydration, channel checks, safe auto-download, and playback orchestration. |
-| `yt_whisper_subs.library_channel_service` | Bounded channel-snapshot merging, live transitions, and automatic-download eligibility. |
-| `yt_whisper_subs.library_channels` | Sidebar subscription presentation and transient per-channel check animation. |
-| `yt_whisper_subs.library_notifications` | Pinned-discovery aggregation, reminder scheduling, and tray balloon actions. |
-| `yt_whisper_subs.library_balloon` | Shared native balloon, scrollable video list, hover timer, and monitor-aware placement. |
-| `yt_whisper_subs.library_practice_reminders` | Daily eligibility, persisted snooze deadlines, reminder settings, and the inline practice section. |
-| `yt_whisper_subs.practice_activity` | Shared submitted-answer/day accounting, zero-filled rolling week, and habit streaks. |
-| `yt_whisper_subs.library_practice_activity` | Shared weekly bar chart and a native calendar with selected-day details. |
-| `yt_whisper_subs.library_practice_controls` | Round-options popover, answer targets, and guarded mouse/keyboard continuation. |
-| `yt_whisper_subs.library_practice`, `library_word_quiz` | Top-level direction pages and independent, resumable word-quiz controllers. |
-| `yt_whisper_subs.grammar_practice`, `grammar_db`, `library_grammar` | Dutch gap selection, independent review cards, and native rounds and topic progress. |
-| `yt_whisper_subs.practice_tracks`, `practice_stock` | Shared destination identity and ordered relational standby plans without exposure or answer-history side effects. |
-| `yt_whisper_subs.practice_sequence`, `library_practice_sequence` | Shared Full practice position, pending modes and guided navigation. |
-| `yt_whisper_subs.library_practice_ready`, `practice_ready` | Two-slot background scheduler, per-direction leases, atomic standby consumption and bounded failure backoff. |
-| `yt_whisper_subs.practice_ai` | Shared strict Responses transport and dedicated practice model policy. |
-| `yt_whisper_subs.verb_practice`, `verb_syllabus` | Typed transformation contracts, constrained Dutch syllabus and error-aware NumPy selection. |
-| `yt_whisper_subs.verb_generate`, `verb_service` | Independent linguistic generation/audit, bounded repairs, durable correction orchestration and approved-answer fast path. |
-| `yt_whisper_subs.verb_schema`, `verb_db`, `verb_stats` | Relational typed history, first-attempt transactions, schedule replay and Polars diagnostics. |
-| `yt_whisper_subs.sentence_score` | Shared local word-edit partial credit from immutable answer/correction text, including historical answers. |
-| `yt_whisper_subs.verb_catalog_db`, `verb_vocabulary` | Deduplicated vocabulary-to-verb links, contextual lexical audits and incremental import policy. |
-| `yt_whisper_subs.library_verbs`, `library_verb_controls`, `library_verb_progress` | Native sentence input/correction, verb options and inspectable learning trends. |
-| `yt_whisper_subs.library_model` | Indexed sortable Qt table, in-memory channel/search/smart-view proxy, single-pass facets, and completion-aware watched presentation. |
-| `yt_whisper_subs.library_progress` | Native pipeline and watched progress-bar rendering. |
-| `yt_whisper_subs.library_layout` | Default, persisted, and resettable table-column and video-inspector geometry. |
-| `yt_whisper_subs.library_widgets` | Native smart-filter shelf, dialogs, scroll-bounded bilingual chapter inspector, selected-video details, and activity trace. |
-| `yt_whisper_subs.library_chapter_actions` | GUI chapter generation, live-player seeking, and timestamp-aware playback fallback. |
-| `yt_whisper_subs.library_window_actions`, `library_window_menus` | Selection, settings, download/repair actions, and translated menu/tray construction. |
-| `yt_whisper_subs.library_removal_actions` | Selected/filtered scope capture, shared exact-file confirmation, and cleanup worker dispatch. |
-| `yt_whisper_subs.library_removal` | Locked removal batches, pending/playback protection, durable history, and cancellation-safe reconciliation. |
-| `yt_whisper_subs.library_yields` | Single-pass exact yield inventory, validated manifests, and non-recursive individual-file removal. |
-| `yt_whisper_subs.task_cancel` | Qt-independent task controls for cooperative pause/resume, cancellation, and active process hooks. |
-| `yt_whisper_subs.library_workers` | Background Qt task signalling with pause/resume, per-channel catalog updates, and distinct completion, failure, and cancellation outcomes. |
-| `yt_whisper_subs.library_video_queue` | Visible duplicate-safe FIFO admission for selected video pipelines above the single worker lane. |
-| `yt_whisper_subs.library_window_support` | Serialized controllable heavy-work scheduling, recovery UI, independent playback, metadata pacing, tray, and shutdown. |
-| `yt_whisper_subs.library_theme` | Central native dark stylesheet and chapter-pane presentation. |
-| `yt_whisper_subs.library_gui` | Main native window, tab routing, catalog layout, and widget wiring. |
-| `yt_whisper_subs.library_bootstrap` / `library_app` | Interruptible managed Qt runtime bootstrap and desktop entry point. |
-| `yt_whisper_subs.windows_startup` | Exact per-user HKCU Run registration and safely quoted quiet-tray launch command. |
+| `lexifluent.cli` | CLI definition and source disambiguation. |
+| `lexifluent.opts` | Language, translation-provider, compaction, and soft-period policy helpers. |
+| `lexifluent.cfg` | Shared defaults and choices. |
+| `lexifluent.proc` | Subprocess execution, hidden/visible and isolated Windows child policy, process-tree termination, external command checks, CUDA probing, and `.venv` maintenance. |
+| `lexifluent.runlog` | Timestamped run logging and log-path creation. |
+| `lexifluent.youtube` | Exact YouTube ID cache lookup, yield migration, and yt-dlp invocation. |
+| `lexifluent.media` | Local video path validation and ffmpeg audio extraction. |
+| `lexifluent.whisper_local` | Whisper CLI execution and model-cache cleanup. |
+| `lexifluent.srt` | `SubtitleCue`, SRT parsing/rendering, file-yield validation, cue compaction, and gap extension. |
+| `lexifluent.openai_client` | `.env` loading, Responses API requests, retries, response text extraction, JSON cleanup, and shared usage reporting. |
+| `lexifluent.openai_translate` | `OpenAISrtTranslator`, chunk objects, checkpoint persistence, prompts, repair requests, validation, and English SRT rendering. |
+| `lexifluent.transcription_review` | Sparse primary word/punctuation/case correction, exact-span edits, verification, original-source audit and batch checkpoints. |
+| `lexifluent.transcription_audio` | Short local audio retries and confident matching of proposed words in their cue. |
+| `lexifluent.whisper_gaps` | Bounded internal audio-gap retries with the same Whisper policy, confidence filtering and preservation of existing cues. |
+| `lexifluent.openai_chapters` | Transcript windowing, stateless bilingual chapter prompting, structured validation/repair, and trusted timestamp mapping. |
+| `lexifluent.chapters` | Versioned chapter JSON, validation, atomic persistence, and derived mpv FFmetadata rendering. |
+| `lexifluent.subtitle_files` | `SubtitlePair` sidecar/archive hydration, syncing, backups, timing alignment, and finalization. |
+| `lexifluent.playback` | ASS secondary subtitles, launch-scoped mpv policy, and thread-safe ownership of the active library player. |
+| `lexifluent.mpv_ipc` | Launch-scoped duplex IPC, queued seeks, script messages, paced progress, and EOF handling. |
+| `lexifluent.mpv_pipe` | Cancellable overlapped Windows pipe reads/writes without reader/writer stalls. |
+| `lexifluent.vocabulary` | Source snapshots, Unicode token spans, occurrence context, and structured word meanings. |
+| `lexifluent.vocabulary_db` | Relational click history, context caches, leased requests, and derived word/video counts. |
+| `lexifluent.vocabulary_translate` | Strict contextual English glosses through the existing OpenAI client. |
+| `lexifluent.vocabulary_accretion`, `vocabulary_accretion_worker` | Batched lexical discovery, exact compound structure checks, independent positive-proposal verification and resumable background execution. |
+| `lexifluent.vocabulary_accretion_db`, `vocabulary_accretion_schema` | Cached audit stages, source validity, derived-word provenance, transferred quiz failures and unassessed dictation discoveries. |
+| `lexifluent.vocabulary_cleanup` | Reviewed spelling repairs, reversible exclusions, independently retained constituents and retirement of affected cached teaching material. |
+| `lexifluent.listening_tts` / `listening_synth` | Verified Dutch voice assets, content-addressed speech cache and isolated batch synthesis. |
+| `lexifluent.listening_voices` / `zonos_speech` / `zonos_install` | Named sound presets, full native Zonos steering strategy and shared verified source/model installation. |
+| `lexifluent.library_voice_config` / `library_voice_controls` | Native preset management, local previews, calibrated expression sliders and quick starting styles. |
+| `lexifluent.listening_grade` / `listening_db` | Local dictation alignment, relational audio provenance and timestamped replay assistance. |
+| `lexifluent.library_listening` | Native concealed listening card, normal/slow replay and background audio recovery. |
+| `lexifluent.comprehension`, `comprehension_generate`, `comprehension_service` | Grounded long-form Dutch passage contracts, blind independent question audits, shared adaptive vocabulary and checkpointed open grading. |
+| `lexifluent.comprehension_schema`, `comprehension_db`, `comprehension_review_db`, `comprehension_stats` | Relational passage stock, immutable answers, partial content credit, lexical evidence and Polars trends. |
+| `lexifluent.comprehension_audio`, `library_comprehension_audio` | Cached bounded narration, sequential playback, paragraph navigation and asynchronous speech repair. |
+| `lexifluent.library_comprehension`, `library_comprehension_view`, `library_comprehension_controls`, `library_comprehension_progress` | Native reading/listening destinations, concealed transcripts, mixed questions, review rail, options and analytics. |
+| `lexifluent.correction_queue`, `library_checks` | Shared durable leases and independent correction lanes for verb transformations, remote translation, local dictation and open comprehension. |
+| `lexifluent.library_queued_writing`, `written_review_db` | Shared submit-and-advance flow, correction sidebar, saved drafts and unread review for verb transformations, translations and dictation. |
+| `lexifluent.vocabulary_worker` | Independent durable-save and translation lanes with restart recovery. |
+| `lexifluent.vocabulary_playback` | Launch-bound word selection validation and Lua/SQLite acknowledgements. |
+| `lexifluent.library_vocabulary` | Native searchable vocabulary, grouping, complete occurrence history, and replay. |
+| `lexifluent.playback_progress` | Typed playback updates, configurable watched policy, worker-signal encoding that preserves completion, and observed-position fraction math. |
+| `lexifluent.pipeline` | `PipelineRunner`, yield directory/path objects, skip logic, generation routing, and playback handoff. |
+| `lexifluent.pipeline_progress` | Opt-in structured phase protocol, stage weights, overall progress math, and yt-dlp/Whisper percentage recognition. |
+| `lexifluent.library_pipeline` | Controlled CLI pipeline launch, process-tree pause/resume, trace forwarding, and durable progress checkpointing. |
+| `lexifluent.app` | Top-level CLI, logging, error handling, and pipeline wiring. |
+| `lexifluent.library_types` | Compositional channel, video metadata, local media, playback, and catalog records. |
+| `lexifluent.i18n`, `library_locale` | Gettext interface catalogs, named/plural messages, locale formatting and native Qt translations. |
+| `lexifluent.library_practice_labels` | Localized presentation of stable practice status and grammar/error codes. |
+| `tools/update_translations.py`, `lexifluent/locales/` | Extracted English message template, editable translations, validation and compiled runtime catalogs. |
+| `lexifluent.library_db` | Thread-safe SQLite subscriptions, complete-snapshot retention, metadata, settings, local downloads, and playback state. |
+| `lexifluent.library_schema` | Startup catalog tables, indexes, and schema changes. |
+| `lexifluent.library_backup` | Verified online catalog snapshots, ten-file rotation, partial cleanup, and an independent cancellable startup worker. |
+| `lexifluent.library_media_db` | Batched local-file reconciliation and durable sidecar metadata updates. |
+| `lexifluent.library_job_db` | SQLite queue, ownership, progress checkpoints, and retry deadlines for library pipelines. |
+| `lexifluent.yield_files` | Atomic staged yield replacement and durable dependency-marker paths. |
+| `lexifluent.output_lock` | Nonblocking OS locks for a single library instance and shared CLI/GUI pipeline writes. |
+| `lexifluent.library_artifacts` | On-demand metadata sidecars and file-stamped SRT-health/parsed-chapter caches for I/O-free Qt painting. |
+| `lexifluent.library_feed` | Bounded adaptive yt-dlp Videos/Streams discovery, Atom timestamps, and full metadata lookup. |
+| `lexifluent.library_service` | Local scanning, retention policy, bounded metadata hydration, channel checks, safe auto-download, and playback orchestration. |
+| `lexifluent.library_channel_service` | Bounded channel-snapshot merging, live transitions, and automatic-download eligibility. |
+| `lexifluent.library_channels` | Sidebar subscription presentation and transient per-channel check animation. |
+| `lexifluent.library_notifications` | Pinned-discovery aggregation, reminder scheduling, and tray balloon actions. |
+| `lexifluent.library_balloon` | Shared native balloon, scrollable video list, hover timer, and monitor-aware placement. |
+| `lexifluent.library_practice_reminders` | Daily eligibility, persisted snooze deadlines, reminder settings, and the inline practice section. |
+| `lexifluent.practice_activity` | Shared submitted-answer/day accounting, zero-filled rolling week, and habit streaks. |
+| `lexifluent.library_practice_activity` | Shared weekly bar chart and a native calendar with selected-day details. |
+| `lexifluent.library_practice_controls` | Round-options popover, answer targets, and guarded mouse/keyboard continuation. |
+| `lexifluent.library_practice`, `library_word_quiz` | Top-level direction pages and independent, resumable word-quiz controllers. |
+| `lexifluent.grammar_practice`, `grammar_db`, `library_grammar` | Dutch gap selection, independent review cards, and native rounds and topic progress. |
+| `lexifluent.practice_tracks`, `practice_stock` | Shared destination identity and ordered relational standby plans without exposure or answer-history side effects. |
+| `lexifluent.practice_sequence`, `library_practice_sequence` | Shared Full practice position, pending modes and guided navigation. |
+| `lexifluent.library_practice_ready`, `practice_ready` | Two-slot background scheduler, per-direction leases, atomic standby consumption and bounded failure backoff. |
+| `lexifluent.practice_ai` | Shared strict Responses transport and dedicated practice model policy. |
+| `lexifluent.verb_practice`, `verb_syllabus` | Typed transformation contracts, constrained Dutch syllabus and error-aware NumPy selection. |
+| `lexifluent.verb_generate`, `verb_service` | Independent linguistic generation/audit, bounded repairs, durable correction orchestration and approved-answer fast path. |
+| `lexifluent.verb_schema`, `verb_db`, `verb_stats` | Relational typed history, first-attempt transactions, schedule replay and Polars diagnostics. |
+| `lexifluent.sentence_score` | Shared local word-edit partial credit from immutable answer/correction text, including historical answers. |
+| `lexifluent.verb_catalog_db`, `verb_vocabulary` | Deduplicated vocabulary-to-verb links, contextual lexical audits and incremental import policy. |
+| `lexifluent.library_verbs`, `library_verb_controls`, `library_verb_progress` | Native sentence input/correction, verb options and inspectable learning trends. |
+| `lexifluent.library_model` | Indexed sortable Qt table, in-memory channel/search/smart-view proxy, single-pass facets, and completion-aware watched presentation. |
+| `lexifluent.library_progress` | Native pipeline and watched progress-bar rendering. |
+| `lexifluent.library_layout` | Default, persisted, and resettable table-column and video-inspector geometry. |
+| `lexifluent.library_widgets` | Native smart-filter shelf, dialogs, scroll-bounded bilingual chapter inspector, selected-video details, and activity trace. |
+| `lexifluent.library_chapter_actions` | GUI chapter generation, live-player seeking, and timestamp-aware playback fallback. |
+| `lexifluent.library_window_actions`, `library_window_menus` | Selection, settings, download/repair actions, and translated menu/tray construction. |
+| `lexifluent.library_removal_actions` | Selected/filtered scope capture, shared exact-file confirmation, and cleanup worker dispatch. |
+| `lexifluent.library_removal` | Locked removal batches, pending/playback protection, durable history, and cancellation-safe reconciliation. |
+| `lexifluent.library_yields` | Single-pass exact yield inventory, validated manifests, and non-recursive individual-file removal. |
+| `lexifluent.task_cancel` | Qt-independent task controls for cooperative pause/resume, cancellation, and active process hooks. |
+| `lexifluent.library_workers` | Background Qt task signalling with pause/resume, per-channel catalog updates, and distinct completion, failure, and cancellation outcomes. |
+| `lexifluent.library_video_queue` | Visible duplicate-safe FIFO admission for selected video pipelines above the single worker lane. |
+| `lexifluent.library_window_support` | Serialized controllable heavy-work scheduling, recovery UI, independent playback, metadata pacing, tray, and shutdown. |
+| `lexifluent.library_theme` | Central native dark stylesheet and chapter-pane presentation. |
+| `lexifluent.library_gui` | Main native window, tab routing, catalog layout, and widget wiring. |
+| `lexifluent.library_bootstrap` / `library_app` | Interruptible managed Qt runtime bootstrap and desktop entry point. |
+| `lexifluent.windows_startup` | Exact per-user HKCU Run registration and safely quoted quiet-tray launch command. |
 
 The central data model is:
 
@@ -4462,12 +4471,12 @@ Start by preserving these invariants:
 When changing the project, useful verification commands are:
 
 ```powershell
-python -m compileall .\yt_whisper_subs.py .\yt_whisper_subs .\tests
+python -m compileall .\lexifluent.py .\lexifluent .\tests
 python -m unittest discover -s tests
-python -m py_compile .\yt_whisper_subs.py
-uv run --no-sync python -m yt_whisper_subs --help
-python -m yt_whisper_subs --help
-python -m yt_whisper_subs.library_app --help
+python -m py_compile .\lexifluent.py
+uv run --no-sync python -m lexifluent --help
+python -m lexifluent --help
+python -m lexifluent.library_app --help
 ```
 
 The tracked tests cover the OpenAI translator's timing preservation, chunk
@@ -4572,7 +4581,7 @@ and skipping ordinary short pauses. Run them without CUDA with:
 Check compaction routing for default OpenAI mode:
 
 ```powershell
-python -c "import argparse; from yt_whisper_subs import opts; args=argparse.Namespace(compact_subs='english', english_translation_provider='openai', compact_primary_for_openai_translation=True); print(opts.should_compact_subtitles(args, is_english=False)); print(opts.should_compact_subtitles(args, is_english=True))"
+python -c "import argparse; from lexifluent import opts; args=argparse.Namespace(compact_subs='english', english_translation_provider='openai', compact_primary_for_openai_translation=True); print(opts.should_compact_subtitles(args, is_english=False)); print(opts.should_compact_subtitles(args, is_english=True))"
 ```
 
 Expected output:
@@ -4609,7 +4618,7 @@ OPENAI_API_KEY=sk-...
 If using a custom env file:
 
 ```powershell
-uv run --no-sync python -m yt_whisper_subs --openai-env-file C:\path\to\.env <source>
+uv run --no-sync python -m lexifluent --openai-env-file C:\path\to\.env <source>
 ```
 
 ### OpenAI returns a model error
@@ -4618,7 +4627,7 @@ The default model is a script constant. If model availability changes for the
 account or API, pass another model:
 
 ```powershell
-uv run --no-sync python -m yt_whisper_subs --openai-translation-model MODEL <source>
+uv run --no-sync python -m lexifluent --openai-translation-model MODEL <source>
 ```
 
 or update `DEFAULT_OPENAI_TRANSLATION_MODEL`.
@@ -4642,13 +4651,13 @@ The script retries transient OpenAI network/server failures with exponential
 backoff. Increase retries for flaky connections:
 
 ```powershell
-uv run --no-sync python -m yt_whisper_subs --openai-max-retries 5 <source>
+uv run --no-sync python -m lexifluent --openai-max-retries 5 <source>
 ```
 
 If failures persist with longer videos, reduce the OpenAI chunk size:
 
 ```powershell
-uv run --no-sync python -m yt_whisper_subs --openai-translation-chunk-cues 60 <source>
+uv run --no-sync python -m lexifluent --openai-translation-chunk-cues 60 <source>
 ```
 
 If OpenAI returns fewer translations than requested for a chunk, the script
@@ -4736,7 +4745,7 @@ The script defaults to:
 Increase it:
 
 ```powershell
-uv run --no-sync python -m yt_whisper_subs --download-progress-delta 5 <source>
+uv run --no-sync python -m lexifluent --download-progress-delta 5 <source>
 ```
 
 ### A repeated run plays the wrong video
@@ -4763,7 +4772,7 @@ Avoid `--force` if you do not want to redownload the URL video or rerun
 Whisper. Use `--force-english` instead:
 
 ```powershell
-uv run --no-sync python -m yt_whisper_subs --force-english "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m lexifluent --force-english "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 The script should reuse the video and primary subtitles, then regenerate
@@ -4775,7 +4784,7 @@ Select the downloaded row in the native library and click **Generate** in the
 chapter pane. From the CLI, request only the missing chapter yield with:
 
 ```powershell
-uv run --no-sync python -m yt_whisper_subs --chapters "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python -m lexifluent --chapters "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 If a plan already exists and should be replaced, use `--force-chapters` instead.

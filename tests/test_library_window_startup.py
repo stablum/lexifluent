@@ -13,8 +13,8 @@ import textwrap
 import unittest
 from pathlib import Path
 
-from yt_whisper_subs import cfg
-from yt_whisper_subs import proc
+from lexifluent import cfg
+from lexifluent import proc
 
 
 _PROBE = textwrap.dedent('''\
@@ -22,7 +22,7 @@ _PROBE = textwrap.dedent('''\
     import json
     from ctypes import wintypes
     from PySide6 import QtCore, QtWidgets
-    from yt_whisper_subs import library_window_support
+    from lexifluent import library_window_support
 
     class Window(library_window_support.WindowRuntimeMixin, QtWidgets.QWidget):
         """Exercise production tray restoration; e.g. an initially hidden window."""

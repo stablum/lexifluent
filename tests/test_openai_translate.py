@@ -12,8 +12,8 @@ import unittest
 from collections.abc import Callable
 from pathlib import Path
 
-from yt_whisper_subs import openai_client
-from yt_whisper_subs import openai_translate
+from lexifluent import openai_client
+from lexifluent import openai_translate
 
 
 class OpenAITranslateTests(unittest.TestCase):

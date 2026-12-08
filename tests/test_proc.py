@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from yt_whisper_subs import proc
+from lexifluent import proc
 
 
 class ChildProcessOptionsTests(unittest.TestCase):
@@ -90,7 +90,7 @@ class ChildProcessOptionsTests(unittest.TestCase):
             process.communicate(timeout=5)
             self.assertIsNotNone(process.returncode)
 
-    @mock.patch("yt_whisper_subs.proc._load_psutil")
+    @mock.patch("lexifluent.proc._load_psutil")
     def test_process_tree_pause_and_resume_include_descendants(self, load: mock.Mock) -> None:
         """Suspend a pipeline parent and resume its child before the parent.
 
@@ -129,9 +129,9 @@ class ChildProcessOptionsTests(unittest.TestCase):
             ["download 10%", "download 50%", "download 100%", "Done"],
         )
 
-    @mock.patch("yt_whisper_subs.proc._terminate_process")
-    @mock.patch("yt_whisper_subs.proc._stream_process_output", side_effect=KeyboardInterrupt)
-    @mock.patch("yt_whisper_subs.proc.subprocess.Popen")
+    @mock.patch("lexifluent.proc._terminate_process")
+    @mock.patch("lexifluent.proc._stream_process_output", side_effect=KeyboardInterrupt)
+    @mock.patch("lexifluent.proc.subprocess.Popen")
     def test_run_terminates_child_on_keyboard_interrupt(
         self,
         popen: mock.Mock,

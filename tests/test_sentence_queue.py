@@ -15,12 +15,12 @@ from unittest import mock
 import psutil
 
 from tests import sentence_fixtures as fixtures
-from yt_whisper_subs import correction_queue
-from yt_whisper_subs import practice_tracks
-from yt_whisper_subs import library_db
-from yt_whisper_subs import practice
-from yt_whisper_subs import practice_activity
-from yt_whisper_subs import sentence_service
+from lexifluent import correction_queue
+from lexifluent import practice_tracks
+from lexifluent import library_db
+from lexifluent import practice
+from lexifluent import practice_activity
+from lexifluent import sentence_service
 
 
 class SentenceQueueTests(unittest.TestCase):
@@ -92,11 +92,11 @@ class SentenceQueueTests(unittest.TestCase):
         """Keep analytical states independent of response order; e.g. an older retry cannot replace the latest successful review date."""
 
         now = time.time()
-        with mock.patch("yt_whisper_subs.sentence_db.time.time", return_value=now - 86400):
+        with mock.patch("lexifluent.sentence_db.time.time", return_value=now - 86400):
             self.db.sentence_submit(self.row["id"], fixtures.DUTCH.replace("slimste", "slimmere"), 1000)
         following = self.db.sentence_create(self.opts, [{"id": self.row["question_id"]}], practice.ReviewPolicy().document())
         second = self.db.sentence_current(following)
-        with mock.patch("yt_whisper_subs.sentence_db.time.time", return_value=now):
+        with mock.patch("lexifluent.sentence_db.time.time", return_value=now):
             self.db.sentence_submit(second["id"], fixtures.DUTCH, 1000)
         reference = library_db.LibraryDb(self.folder / "chronological.sqlite3")
         with contextlib.closing(sqlite3.connect(self.db.path)) as source, contextlib.closing(sqlite3.connect(reference.path)) as target:
@@ -134,7 +134,7 @@ class SentenceQueueTests(unittest.TestCase):
         self.assertEqual(self.db.written_unseen_session(practice_tracks.Track.SENTENCE_EN_NL), self.session)
         viewed_at = self.db.written_seen("sentence", self.row["id"])
         self.assertIsNotNone(viewed_at)
-        with mock.patch("yt_whisper_subs.written_review_db.time.time", return_value=time.time() + 3600):
+        with mock.patch("lexifluent.written_review_db.time.time", return_value=time.time() + 3600):
             self.assertEqual(self.db.written_seen("sentence", self.row["id"]), viewed_at)
         self.db.initialize()
         self.assertEqual(self.db.written_history("sentence", self.session)[0]["viewed_at"], viewed_at)
