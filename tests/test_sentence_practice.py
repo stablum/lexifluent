@@ -114,6 +114,7 @@ class SentenceTests(unittest.TestCase):
             conn.execute("UPDATE word_transfers SET correct=0,rating=1 WHERE sentence_id=? AND word_id=?",
                          (row["id"], word["word_id"]))
             self.db._word_replay(conn, word["word_id"], "en_nl")
+            conn.execute("PRAGMA user_version = 0")
             conn.execute("DELETE FROM settings WHERE key='practice_skill_reviews_rebuilt'")
         self.assertEqual(rating, 3)
         self.db.initialize()

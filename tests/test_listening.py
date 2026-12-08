@@ -145,6 +145,7 @@ class ListeningTests(unittest.TestCase):
         self.db.sentence_submit(row["id"], fixtures.DUTCH.replace("slimste", "slimmere"), 1100)
         self.engine.check(row["id"], lambda _: None)
         with self.db._connect() as conn:
+            conn.execute("PRAGMA user_version = 0")
             conn.execute("DELETE FROM settings WHERE key='practice_skill_reviews_rebuilt'")
             conn.execute("""
                 INSERT INTO word_transfers(word_id,lookup_id,direction,sentence_id,correct,answered_at,elapsed_ms,
@@ -192,6 +193,8 @@ class ListeningTests(unittest.TestCase):
         schema = library_schema._SCHEMA.replace("'nl_en','en_nl','listen_nl'", "'nl_en','en_nl'")
         with mock.patch.object(library_schema, "_SCHEMA", schema):
             old.initialize()
+        with old._connect() as conn:
+            conn.execute("PRAGMA user_version = 0")
         fixtures.seed(old)
         engine = sentence_service.SentenceService(old, self.provider, speech=self.speech)
         row = old.sentence_current(engine.start(fixtures.options(), lambda _: None))

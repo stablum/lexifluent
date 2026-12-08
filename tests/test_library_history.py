@@ -177,6 +177,7 @@ class VideoHistoryTests(unittest.TestCase):
         initial = self._download()
         self.service.db.record_playback(playback.make("bbbbbbbbbbb", 96, 100))
         with closing(sqlite3.connect(self.service.db.path)) as conn, conn:
+            conn.execute("PRAGMA user_version = 0")
             conn.execute("DROP TABLE video_history")
         reopened = library_db.LibraryDb(self.service.db.path)
         reopened.initialize()

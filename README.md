@@ -383,6 +383,29 @@ your Linux Secret Service keyring if prompted.
 
 ### First launch and updates
 
+The desktop app checks GitHub version tags in the background shortly after
+startup and once a day while it is open. A newer stable version adds an
+**Update available** action next to the installed version in the status bar.
+Select it to open these instructions. Network failures are quiet.
+
+To update an existing Git checkout, quit lexifluent from the **Library** menu or
+the tray, then run the installer with `--update` from the project folder.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 --update
+```
+
+```sh
+sh ./install.sh --update
+```
+
+The installer advances a clean main branch to the latest stable tag and syncs
+the locked dependencies. If dependency installation is interrupted after the
+source update, rerun the installer without `--update`. Installations from a
+[source archive](https://github.com/stablum/lexifluent/tags) can extract the new
+tag into a permanent folder and run the installer there with their preferred
+local engine flags. Open the same library output root to keep using its data.
+
 Version 0.7.14 introduces the lexifluent name. Run the installer again to
 register the new menu entry. The app opens the same catalog and media under
 `~/Videos/yt-whisper-subs` and can read saved AI provider keys. If you use
@@ -748,8 +771,8 @@ The installer saves the selected extras next to the environment in
 the project to reinstall those choices from the new lockfile. Use `--no-piper`
 or `--whisper none` to remove those runtimes. Choose the corresponding backend
 in Library Settings. Installed engines and active providers are independent.
-Existing users should select the engines they want on their first run of the
-new installer.
+An existing environment without an installation receipt is inspected for Piper
+and CPU or CUDA Whisper so those selections carry through the first update.
 
 You can also use `uv sync --locked` directly and pass `--extra piper`,
 `--extra whisper-cpu`, or `--extra whisper-cuda` yourself. Pass the desired
@@ -1056,6 +1079,18 @@ verb-help failure (`test_source_english_reveal_is_instant_scoped_and_preserves_t
 That same test also fails unchanged on the preceding `0.6.9` commit.
 
 ### Automatic Database Backups
+
+Add future schema changes as new steps in `library_schema.py`.
+The app tracks the schema independently in each SQLite catalog. On first
+opening an older schema, it takes a verified snapshot of committed data,
+applies the pending migrations in one SQLite transaction, and checks foreign
+keys before committing. A failed upgrade rolls back and reports the catalog
+path and the snapshot path if one was created. Catalogs from a newer schema
+require a newer app version.
+
+Pre-upgrade snapshots are named `catalog-before-vN-*.sqlite3` and stay alongside
+the daily snapshots until you remove them. Use the restore steps below to open
+a pre-upgrade snapshot with the previous app version.
 
 Every library startup, including a quiet Windows tray launch, schedules one
 database backup on its own background worker. The window opens without waiting

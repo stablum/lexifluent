@@ -6,6 +6,10 @@ Example: `LibraryDb` composes `SchemaDbMixin` during startup.
 from __future__ import annotations
 
 import json
+import sqlite3
+import time
+
+from lexifluent import catalog_backup
 
 from lexifluent import library_job_db
 from lexifluent import vocabulary_db
@@ -26,7 +30,6 @@ from lexifluent import grammar_db
 
 
 _SCHEMA = f"""
-PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS channels (
     id INTEGER PRIMARY KEY,
@@ -128,37 +131,25 @@ def _upgrade_skills(conn) -> None:
                 tables.append((name, row[0], skill))
     if not tables:
         return
-    conn.commit()
-    conn.execute("PRAGMA foreign_keys=OFF")
-    try:
-        conn.execute("BEGIN IMMEDIATE")
-        for name, sql, skill in tables:
-            indices = [row[0] for row in conn.execute("SELECT sql FROM sqlite_master WHERE type='index' AND tbl_name=? AND sql IS NOT NULL", (name,))]
-            widened = sql.replace("'nl_en','en_nl'", f"'nl_en','en_nl','{skill}'")
-            if widened == sql:
-                raise RuntimeError(f"Unknown practice skill constraint in {name}")
-            # Create-copy-drop-rename keeps every child FK pointed at the original table name.
-            conn.execute(widened.replace(name, name + "_upgrade", 1))
-            conn.execute(f"INSERT INTO {name}_upgrade SELECT * FROM {name}")
-            conn.execute(f"DROP TABLE {name}")
-            conn.execute(f"ALTER TABLE {name}_upgrade RENAME TO {name}")
-            for index in indices:
-                conn.execute(index)
-        if any(name == "practice_sessions" for name, _, _ in tables):
-            # A saved full-practice position refers to the order in which that run began.
-            order = ["practice:nl_en", "practice:en_nl", "verb", "sentence:en_nl", "sentence:nl_en",
-                     "sentence:listen_nl", "comprehension:read", "comprehension:listen"]
-            conn.execute("UPDATE settings SET value=json_set(value,'$.order',json(?)) WHERE key='practice_sequence' "
-                         "AND json_valid(value) AND json_type(value)='object' AND json_type(value,'$.order') IS NULL",
-                         (json.dumps(order),))
-        if conn.execute("PRAGMA foreign_key_check").fetchone():
-            raise RuntimeError("Practice skill migration would break catalog references")
-        conn.commit()
-    except BaseException:
-        conn.rollback()
-        raise
-    finally:
-        conn.execute("PRAGMA foreign_keys=ON")
+    for name, sql, skill in tables:
+        indices = [row[0] for row in conn.execute("SELECT sql FROM sqlite_master WHERE type='index' AND tbl_name=? AND sql IS NOT NULL", (name,))]
+        widened = sql.replace("'nl_en','en_nl'", f"'nl_en','en_nl','{skill}'")
+        if widened == sql:
+            raise RuntimeError(f"Unknown practice skill constraint in {name}")
+        # Create-copy-drop-rename keeps every child FK pointed at the original table name.
+        conn.execute(widened.replace(name, name + "_upgrade", 1))
+        conn.execute(f"INSERT INTO {name}_upgrade SELECT * FROM {name}")
+        conn.execute(f"DROP TABLE {name}")
+        conn.execute(f"ALTER TABLE {name}_upgrade RENAME TO {name}")
+        for index in indices:
+            conn.execute(index)
+    if any(name == "practice_sessions" for name, _, _ in tables):
+        # A saved full-practice position refers to the order in which that run began.
+        order = ["practice:nl_en", "practice:en_nl", "verb", "sentence:en_nl", "sentence:nl_en",
+                 "sentence:listen_nl", "comprehension:read", "comprehension:listen"]
+        conn.execute("UPDATE settings SET value=json_set(value,'$.order',json(?)) WHERE key='practice_sequence' "
+                     "AND json_valid(value) AND json_type(value)='object' AND json_type(value,'$.order') IS NULL",
+                     (json.dumps(order),))
 
 
 class SchemaDbMixin:
@@ -174,55 +165,131 @@ class SchemaDbMixin:
         """
 
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        migrations = (self._migrate_initial,)
         with self._connect() as conn:
-            conn.execute("PRAGMA journal_mode = WAL")
-            _upgrade_skills(conn)
-            conn.executescript(_SCHEMA)
-            practice_db.upgrade(conn)
-            verb_schema.upgrade(conn)
-            word_order_db.upgrade(conn)
-            audit_columns = {row["name"] for row in conn.execute("PRAGMA table_info(vocab_audits)")}
-            if "repair_json" not in audit_columns:
-                conn.execute("ALTER TABLE vocab_audits ADD COLUMN repair_json TEXT")
-            listening_db.upgrade(conn)
-            self._practice_upgrade(conn)
-            library_job_db.upgrade(conn)
-            # Seed existing downloads before a scan can discard their media paths.
-            conn.execute(
-                """
-                INSERT OR IGNORE INTO video_history(video_id, downloaded_at)
-                SELECT video_id, downloaded_at FROM media
-                """
-            )
-            channel_rows = conn.execute("PRAGMA table_info(channels)").fetchall()
-            channel_columns = {str(row["name"]) for row in channel_rows}
-            if "pinned_at" not in channel_columns:
-                conn.execute("ALTER TABLE channels ADD COLUMN pinned_at INTEGER")
-            columns = {
-                str(row["name"])
-                for row in conn.execute("PRAGMA table_info(videos)").fetchall()
-            }
-            if "metadata_attempted_at" not in columns:
-                conn.execute("ALTER TABLE videos ADD COLUMN metadata_attempted_at INTEGER")
-            if "live_retry_at" not in columns:
-                conn.execute("ALTER TABLE videos ADD COLUMN live_retry_at INTEGER")
-            if "auto_pending" not in columns:
-                conn.execute("ALTER TABLE videos ADD COLUMN auto_pending INTEGER NOT NULL DEFAULT 0")
-            if "download_error_sig" not in columns:
-                conn.execute("ALTER TABLE videos ADD COLUMN download_error_sig TEXT")
-            conn.execute(
-                """
-                CREATE INDEX IF NOT EXISTS idx_videos_metadata_queue
-                ON videos(metadata_checked_at, metadata_attempted_at, discovered_at DESC)
-                """
-            )
-            key = "practice_skill_reviews_rebuilt"
-            affected = set()
-            if not conn.execute("SELECT 1 FROM settings WHERE key=?", (key,)).fetchone():
-                affected = self._word_repair_skills(conn)
-                self._verb_repair_skills(conn)
-                conn.execute("INSERT INTO settings VALUES(?, '1')", (key,))
-            self._word_sync(conn, affected)
-            self._practice_check_rounds(conn)
-            if self.pair.learning == "nl":
-                grammar_db.seed(conn)
+            version = _version(conn, len(migrations))
+            if version < len(migrations):
+                self._migrate(conn, migrations)
+            conn.execute("BEGIN IMMEDIATE")
+            self._refresh_catalog(conn)
+
+    def _migrate(self, conn, migrations) -> None:
+        """Back up committed catalog data and apply all pending steps atomically."""
+
+        _enable_wal(conn)
+        # Use SQL transaction control so executescript cannot commit the migration early.
+        conn.autocommit = True
+        conn.execute("PRAGMA foreign_keys = OFF")
+        conn.execute("BEGIN IMMEDIATE")
+        backup = None
+        try:
+            version = _version(conn, len(migrations))
+            if version < len(migrations) and conn.execute(
+                "SELECT 1 FROM sqlite_schema WHERE type='table' AND name NOT GLOB 'sqlite_*' LIMIT 1"
+            ).fetchone():
+                target = self.path.parent / "backups" / f"catalog-before-v{version + 1}-{catalog_backup.timestamp()}.sqlite3"
+                # A separate read connection can see committed WAL pages while this writer blocks changes.
+                backup = catalog_backup.publish(self.path, target)
+            for number, migrate in enumerate(migrations[version:], start=version + 1):
+                migrate(conn)
+                conn.execute(f"PRAGMA user_version = {number}")
+            if version < len(migrations):
+                if conn.execute("PRAGMA foreign_key_check").fetchone():
+                    raise RuntimeError("The upgraded catalog contains broken references.")
+                if conn.execute("PRAGMA quick_check(1)").fetchone()[0] != "ok":
+                    raise RuntimeError("The upgraded catalog failed SQLite's consistency check.")
+            conn.execute("COMMIT")
+        except Exception as exc:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+            detail = f" Backup: {backup}" if backup else ""
+            raise RuntimeError(f"Catalog upgrade failed for {self.path}: {exc}.{detail}") from exc
+        finally:
+            conn.execute("PRAGMA foreign_keys = ON")
+            conn.autocommit = sqlite3.LEGACY_TRANSACTION_CONTROL
+
+    def _migrate_initial(self, conn) -> None:
+        """Adopt the current catalog as schema 1, including unversioned catalogs."""
+
+        _upgrade_skills(conn)
+        conn.executescript(_SCHEMA)
+        practice_db.upgrade(conn)
+        verb_schema.upgrade(conn)
+        word_order_db.upgrade(conn)
+        audit_columns = {row["name"] for row in conn.execute("PRAGMA table_info(vocab_audits)")}
+        if "repair_json" not in audit_columns:
+            conn.execute("ALTER TABLE vocab_audits ADD COLUMN repair_json TEXT")
+        listening_db.upgrade(conn)
+        self._practice_upgrade(conn)
+        library_job_db.upgrade(conn)
+        # Seed existing downloads before a scan can discard their media paths.
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO video_history(video_id, downloaded_at)
+            SELECT video_id, downloaded_at FROM media
+            """
+        )
+        channel_rows = conn.execute("PRAGMA table_info(channels)").fetchall()
+        channel_columns = {str(row["name"]) for row in channel_rows}
+        if "pinned_at" not in channel_columns:
+            conn.execute("ALTER TABLE channels ADD COLUMN pinned_at INTEGER")
+        columns = {
+            str(row["name"])
+            for row in conn.execute("PRAGMA table_info(videos)").fetchall()
+        }
+        if "metadata_attempted_at" not in columns:
+            conn.execute("ALTER TABLE videos ADD COLUMN metadata_attempted_at INTEGER")
+        if "live_retry_at" not in columns:
+            conn.execute("ALTER TABLE videos ADD COLUMN live_retry_at INTEGER")
+        if "auto_pending" not in columns:
+            conn.execute("ALTER TABLE videos ADD COLUMN auto_pending INTEGER NOT NULL DEFAULT 0")
+        if "download_error_sig" not in columns:
+            conn.execute("ALTER TABLE videos ADD COLUMN download_error_sig TEXT")
+        conn.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_videos_metadata_queue
+            ON videos(metadata_checked_at, metadata_attempted_at, discovered_at DESC)
+            """
+        )
+        key = "practice_skill_reviews_rebuilt"
+        affected = set()
+        if not conn.execute("SELECT 1 FROM settings WHERE key=?", (key,)).fetchone():
+            affected = self._word_repair_skills(conn)
+            self._verb_repair_skills(conn)
+            conn.execute("INSERT INTO settings VALUES(?, '1')", (key,))
+        self._word_sync(conn, affected)
+
+    def _refresh_catalog(self, conn) -> None:
+        """Refresh data derived from existing answers and the built-in grammar material."""
+
+        self._word_sync(conn, set())
+        self._practice_check_rounds(conn)
+        if self.pair.learning == "nl":
+            grammar_db.seed(conn)
+
+
+def _enable_wal(conn: sqlite3.Connection) -> None:
+    """Retry the exclusive journal-mode switch during concurrent first opens."""
+
+    deadline = time.monotonic() + 30
+    while True:
+        try:
+            conn.execute("PRAGMA journal_mode = WAL").fetchone()
+            return
+        except sqlite3.OperationalError as exc:
+            code = exc.sqlite_errorcode & 0xFF
+            if code != sqlite3.SQLITE_BUSY or time.monotonic() >= deadline:
+                raise
+            time.sleep(0.05)
+
+
+def _version(conn, supported: int) -> int:
+    """Require a compatible catalog before running any startup changes."""
+
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+    if not 0 <= version <= supported:
+        raise RuntimeError(
+            f"Catalog schema {version} requires a newer lexifluent version. "
+            f"This version supports schema {supported}."
+        )
+    return version

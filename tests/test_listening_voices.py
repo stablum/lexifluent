@@ -177,6 +177,7 @@ class VoiceTests(unittest.TestCase):
         cached = self.db.listening_audio(row["question_id"])
         self.db.listening_play(row["id"], "normal", cache_key=cached["cache_key"])
         with self.db._connect() as conn:
+            conn.execute("PRAGMA user_version = 0")
             conn.execute("ALTER TABLE listening_assets DROP COLUMN settings_json")
             conn.execute("ALTER TABLE listening_audio RENAME TO old_links")
             conn.execute("CREATE TABLE listening_audio(question_id INTEGER PRIMARY KEY REFERENCES sentence_questions(id),"

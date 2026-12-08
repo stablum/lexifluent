@@ -14,6 +14,7 @@ from PySide6 import QtWidgets
 
 import lexifluent
 from lexifluent import i18n
+from lexifluent import releases
 from lexifluent import library_chapter_actions
 from lexifluent import library_channels
 from lexifluent import library_layout
@@ -100,6 +101,7 @@ class LibraryUi(NamedTuple):
     metadata_status: QtWidgets.QLabel
     queue_status: QtWidgets.QLabel
     check_status: QtWidgets.QLabel
+    update_link: QtWidgets.QPushButton
     trace: library_widgets.ActivityTrace
 
 
@@ -293,13 +295,26 @@ class LibraryWindow(
         check_status.setObjectName("statLabel")
         version_status = QtWidgets.QLabel(f"v{version}")
         version_status.setObjectName("statLabel")
+        update_link = QtWidgets.QPushButton()
+        update_link.setFlat(True)
+        update_link.clicked.connect(lambda: QtGui.QDesktopServices.openUrl(update_link.property("releaseUrl")))
+        update_link.hide()
         status_bar = self.statusBar()
         status_bar.addPermanentWidget(queue_status)
         status_bar.addPermanentWidget(metadata_status)
         status_bar.addPermanentWidget(check_status)
+        status_bar.addPermanentWidget(update_link)
         status_bar.addPermanentWidget(version_status)
         status_bar.showMessage(i18n.tr('Ready'))
-        return LibraryUi(header, catalog, metadata_status, queue_status, check_status, trace)
+        return LibraryUi(header, catalog, metadata_status, queue_status, check_status, update_link, trace)
+
+    def show_update(self, release: releases.Release) -> None:
+        """Expose the release instructions as a quiet status-bar action."""
+
+        button = self._ui.update_link
+        button.setProperty("releaseUrl", QtCore.QUrl(release.url))
+        button.setText(i18n.tr("Update {version} available", version=release.version))
+        button.show()
 
     def set_pair_menu(self, build) -> None:
         """Place the pair selector beside the workspace tabs, including in Practice."""

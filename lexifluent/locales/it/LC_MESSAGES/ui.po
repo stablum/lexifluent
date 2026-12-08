@@ -125,7 +125,7 @@ msgstr " · lingua corretta"
 msgid " · language errors corrected"
 msgstr " · errori linguistici corretti"
 
-#: lexifluent/library_gui.py:54
+#: lexifluent/library_gui.py:55
 #, python-brace-format
 msgid " · {deferred:,} deferred"
 msgstr " · {deferred:,} rinviati"
@@ -219,11 +219,11 @@ msgstr "Registro attività"
 msgid "Add a channel"
 msgstr "Aggiungi canale"
 
-#: lexifluent/library_language_pairs.py:121
+#: lexifluent/library_language_pairs.py:135
 msgid "Add language pair"
 msgstr "Aggiungi una coppia di lingue"
 
-#: lexifluent/library_language_pairs.py:76
+#: lexifluent/library_language_pairs.py:90
 msgid "Add language pair…"
 msgstr "Aggiungi una coppia di lingue…"
 
@@ -243,7 +243,7 @@ msgstr "Aggiungi voce"
 msgid "Added as an unassessed constituent; no independent mistake was recorded."
 msgstr "Aggiunto come componente non valutato; nessun errore indipendente registrato."
 
-#: lexifluent/library_gui.py:673
+#: lexifluent/library_gui.py:688
 #, python-brace-format
 msgid "Adding {title}…"
 msgstr "Aggiunta di {title}…"
@@ -377,7 +377,7 @@ msgstr "Leggi automaticamente l’olandese"
 msgid "Automatic channel checks continue in the tray."
 msgstr "I controlli automatici continuano nell’area di notifica."
 
-#: lexifluent/library_gui.py:704
+#: lexifluent/library_gui.py:719
 msgid "Automatic download"
 msgstr "Download automatico"
 
@@ -907,7 +907,7 @@ msgstr "Impossibile inizializzare il canale"
 msgid "Could not open YouTube Library"
 msgstr "Impossibile aprire la raccolta YouTube"
 
-#: lexifluent/library_language_pairs.py:98
+#: lexifluent/library_language_pairs.py:112
 msgid "Could not open language pair"
 msgstr "Impossibile aprire la coppia di lingue"
 
@@ -1073,7 +1073,7 @@ msgstr "Scarica o ripara selezione"
 msgid "Download this video to create chapters"
 msgstr "Scarica questo video per creare i capitoli"
 
-#: lexifluent/library_gui.py:353
+#: lexifluent/library_gui.py:368
 msgid "Download, repair, or queue the selected video"
 msgstr "Scarica, ripara o accoda il video selezionato"
 
@@ -1574,15 +1574,15 @@ msgstr "Lingua corretta"
 msgid "Language level"
 msgstr "Livello linguistico"
 
-#: lexifluent/library_gui.py:275
+#: lexifluent/library_gui.py:277
 msgid "Language pair"
 msgstr "Coppia di lingue"
 
-#: lexifluent/library_language_pairs.py:138
+#: lexifluent/library_language_pairs.py:152
 msgid "Language to learn"
 msgstr "Lingua da imparare"
 
-#: lexifluent/library_gui.py:276
+#: lexifluent/library_gui.py:278
 msgid "Language to learn · reference language"
 msgstr "Lingua da imparare · lingua di riferimento"
 
@@ -1649,7 +1649,7 @@ msgstr "La raccolta è già aperta"
 msgid "Library settings"
 msgstr "Impostazioni della raccolta"
 
-#: lexifluent/library_gui.py:178
+#: lexifluent/library_gui.py:180
 #, python-brace-format
 msgid "Library started · output root: {out_dir}"
 msgstr "Raccolta avviata · cartella di output: {out_dir}"
@@ -1819,7 +1819,7 @@ msgstr "Secondi mediani"
 msgid "Median time"
 msgstr "Tempo mediano"
 
-#: lexifluent/library_gui.py:52
+#: lexifluent/library_gui.py:53
 msgid "Metadata lookup queue: empty"
 msgstr "Coda metadati: vuota"
 
@@ -1838,12 +1838,12 @@ msgstr "Metadati · nuovo tentativo per {released:,} elementi rinviati con i coo
 msgid "Metadata · {message}"
 msgstr "Metadati · {message}"
 
-#: lexifluent/library_gui.py:58
+#: lexifluent/library_gui.py:59
 #, python-brace-format
 msgid "Metadata: {deferred:,} deferred · retry {retry}"
 msgstr "Metadati: {deferred:,} rinviati · nuovo tentativo {retry}"
 
-#: lexifluent/library_gui.py:55
+#: lexifluent/library_gui.py:56
 #, python-brace-format
 msgid "Metadata: {ready:,} queued{deferred} · ≤1/min"
 msgstr "Metadati: {ready:,} in coda{deferred} · ≤1/min"
@@ -2103,7 +2103,7 @@ msgstr "Avvisami dei nuovi video"
 msgid "Number"
 msgstr "Numero"
 
-#: lexifluent/library_gui.py:627
+#: lexifluent/library_gui.py:642
 msgid "OTHER CHANNELS"
 msgstr "ALTRI CANALI"
 
@@ -2142,7 +2142,7 @@ msgstr "Apri raccolta"
 msgid "Open on YouTube"
 msgstr "Apri su YouTube"
 
-#: lexifluent/library_language_pairs.py:132
+#: lexifluent/library_language_pairs.py:146
 msgid "Open pair"
 msgstr "Apri la coppia"
 
@@ -2170,7 +2170,7 @@ msgstr "Apertura del capitolo in mpv…"
 msgid "Opening mpv…"
 msgstr "Apertura di mpv…"
 
-#: lexifluent/library_gui.py:524
+#: lexifluent/library_gui.py:539
 msgid "Opening saved word in mpv…"
 msgstr "Apertura della parola salvata in mpv…"
 
@@ -2412,7 +2412,7 @@ msgstr "Plurale"
 msgid "Possessives"
 msgstr "Possessivi"
 
-#: lexifluent/library_gui.py:260
+#: lexifluent/library_gui.py:262
 msgid "Practice"
 msgstr "Esercizi"
 
@@ -2721,7 +2721,7 @@ msgstr "Brano di lettura"
 msgid "Reading time pauses while the pointer is over the balloon."
 msgstr "Il tempo si ferma quando il puntatore è sulla notifica."
 
-#: lexifluent/library_gui.py:301 lexifluent/library_practice_labels.py:11
+#: lexifluent/library_gui.py:308 lexifluent/library_practice_labels.py:11
 #: lexifluent/library_vocabulary.py:154 lexifluent/library_window_support.py:332
 #: lexifluent/library_window_support.py:484
 msgid "Ready"
@@ -2752,7 +2752,7 @@ msgstr "Cronologia recente"
 msgid "Recorded at"
 msgstr "Registrato il"
 
-#: lexifluent/library_language_pairs.py:139
+#: lexifluent/library_language_pairs.py:153
 msgid "Reference language"
 msgstr "Lingua di riferimento"
 
@@ -3126,7 +3126,7 @@ msgstr ""
 "e dirette; gli Shorts sono ignorati. Le vecchie voci remote senza attività vengono rimosse; le "
 "cronologie di download, visione e rimozione sono sempre conservate."
 
-#: lexifluent/library_gui.py:348
+#: lexifluent/library_gui.py:363
 msgid "Search title, channel, or YouTube ID…"
 msgstr "Cerca titolo, canale o ID YouTube…"
 
@@ -3159,7 +3159,7 @@ msgstr ""
 "Seleziona il nome di un fornitore per vedere i dettagli aggiornati del piano. Ogni profilo "
 "richiede una chiave del suo fornitore."
 
-#: lexifluent/library_gui.py:683 lexifluent/library_gui.py:704 lexifluent/library_window_actions.py:406
+#: lexifluent/library_gui.py:698 lexifluent/library_gui.py:719 lexifluent/library_window_actions.py:406
 msgid "Select a tracked channel first."
 msgstr "Seleziona prima un canale seguito."
 
@@ -3248,11 +3248,11 @@ msgstr "Mostra inglese · Alt+E"
 msgid "Show library"
 msgstr "Mostra raccolta"
 
-#: lexifluent/library_gui.py:634
+#: lexifluent/library_gui.py:649
 msgid "Show videos from other channels"
 msgstr "Mostra video degli altri canali"
 
-#: lexifluent/library_gui.py:633
+#: lexifluent/library_gui.py:648
 msgid "Show videos from pinned channels"
 msgstr "Mostra video dei canali fissati"
 
@@ -3418,16 +3418,16 @@ msgstr "Stato"
 msgid "Stop"
 msgstr "Ferma"
 
-#: lexifluent/library_gui.py:683 lexifluent/library_window_actions.py:434
+#: lexifluent/library_gui.py:698 lexifluent/library_window_actions.py:434
 #: lexifluent/library_window_menus.py:33
 msgid "Stop tracking"
 msgstr "Smetti di seguire"
 
-#: lexifluent/library_gui.py:687
+#: lexifluent/library_gui.py:702
 msgid "Stop tracking channel?"
 msgstr "Smettere di seguire il canale?"
 
-#: lexifluent/library_gui.py:688
+#: lexifluent/library_gui.py:703
 #, python-brace-format
 msgid "Stop tracking {title}? Downloaded videos remain in the library."
 msgstr "Smettere di seguire {title}? I video scaricati restano nella raccolta."
@@ -3645,7 +3645,7 @@ msgstr "Tono e intenzione"
 msgid "Track a YouTube channel"
 msgstr "Segui un canale YouTube"
 
-#: lexifluent/library_gui.py:664
+#: lexifluent/library_gui.py:679
 msgid "Track channel"
 msgstr "Segui canale"
 
@@ -3778,6 +3778,11 @@ msgstr "Non visto"
 #: lexifluent/pipeline_progress.py:114
 msgid "Upcoming"
 msgstr "In programma"
+
+#: lexifluent/library_gui.py:316
+#, python-brace-format
+msgid "Update {version} available"
+msgstr "Aggiornamento {version} disponibile"
 
 #: lexifluent/library_voice_controls.py:111
 msgid ""
@@ -3929,7 +3934,7 @@ msgstr "Mostra trascrizione"
 msgid "Views"
 msgstr "Visualizzazioni"
 
-#: lexifluent/library_gui.py:261 lexifluent/library_practice.py:201
+#: lexifluent/library_gui.py:263 lexifluent/library_practice.py:201
 msgid "Vocabulary"
 msgstr "Vocabolario"
 
@@ -4131,7 +4136,7 @@ msgstr "Hai finito tutti i ripassi"
 msgid "YouTube ID {video_id}"
 msgstr "ID YouTube {video_id}"
 
-#: lexifluent/library_gui.py:258
+#: lexifluent/library_gui.py:260
 msgid "YouTube Library"
 msgstr "Raccolta YouTube"
 
@@ -4139,7 +4144,7 @@ msgstr "Raccolta YouTube"
 msgid "YouTube Library is still running"
 msgstr "La raccolta YouTube è ancora attiva"
 
-#: lexifluent/library_gui.py:38
+#: lexifluent/library_gui.py:39
 #, python-brace-format
 msgid "YouTube Library · lexifluent v{version}"
 msgstr "Raccolta YouTube · lexifluent v{version}"
@@ -4655,7 +4660,7 @@ msgstr[1] "{visible:,} di {count:,} video"
 msgid "{words} distinct words"
 msgstr "{words} parole distinte"
 
-#: lexifluent/library_gui.py:361 lexifluent/library_window_actions.py:380
+#: lexifluent/library_gui.py:376 lexifluent/library_window_actions.py:380
 msgid "Ⅱ  Pause"
 msgstr "Ⅱ  Pausa"
 
@@ -4663,11 +4668,11 @@ msgstr "Ⅱ  Pausa"
 msgid "Ⅱ Pipeline paused"
 msgstr "Ⅱ Elaborazione in pausa"
 
-#: lexifluent/library_gui.py:352 lexifluent/library_window_actions.py:372
+#: lexifluent/library_gui.py:367 lexifluent/library_window_actions.py:372
 msgid "↓  Download"
 msgstr "↓  Scarica"
 
-#: lexifluent/library_gui.py:351
+#: lexifluent/library_gui.py:366
 msgid "↻  Check now"
 msgstr "↻  Controlla ora"
 
@@ -4679,7 +4684,7 @@ msgstr "↻  Rigenera"
 msgid "↻  Repair"
 msgstr "↻  Ripara"
 
-#: lexifluent/library_gui.py:363
+#: lexifluent/library_gui.py:378
 msgid "■  Cancel"
 msgstr "■  Annulla"
 
@@ -4692,11 +4697,11 @@ msgstr "■ Annullamento richiesto"
 msgid "■ Cancelled · {label}"
 msgstr "■ Annullato · {label}"
 
-#: lexifluent/library_gui.py:617
+#: lexifluent/library_gui.py:632
 msgid "▦  All videos"
 msgstr "▦  Tutti i video"
 
-#: lexifluent/library_gui.py:354
+#: lexifluent/library_gui.py:369
 msgid "▶  Play"
 msgstr "▶  Riproduci"
 
@@ -4742,7 +4747,7 @@ msgstr "○ Canale in coda · {label}"
 msgid "●  Processing"
 msgstr "●  Elaborazione"
 
-#: lexifluent/library_gui.py:627
+#: lexifluent/library_gui.py:642
 msgid "★  PINNED"
 msgstr "★  FISSATI"
 
@@ -4760,6 +4765,6 @@ msgstr "✗ Manutenzione metadati · {message}"
 msgid "✦  Generate"
 msgstr "✦  Crea"
 
-#: lexifluent/library_gui.py:332
+#: lexifluent/library_gui.py:347
 msgid "＋  Track channel"
 msgstr "＋  Segui canale"

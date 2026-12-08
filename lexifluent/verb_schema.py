@@ -118,9 +118,7 @@ CREATE TABLE IF NOT EXISTS verb_states (
 def upgrade(conn) -> None:
     """Keep existing sentence rounds and allow one active round per verb mode."""
 
-    with conn:
-        conn.execute("BEGIN IMMEDIATE")
-        if "variant" not in {row["name"] for row in conn.execute("PRAGMA table_info(verb_sessions)")}:
-            conn.execute("ALTER TABLE verb_sessions ADD COLUMN variant TEXT NOT NULL DEFAULT '' CHECK(variant IN ('','forms'))")
-            conn.execute("DROP INDEX IF EXISTS idx_verb_active")
-        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_verb_active ON verb_sessions(variant) WHERE status='active'")
+    if "variant" not in {row["name"] for row in conn.execute("PRAGMA table_info(verb_sessions)")}:
+        conn.execute("ALTER TABLE verb_sessions ADD COLUMN variant TEXT NOT NULL DEFAULT '' CHECK(variant IN ('','forms'))")
+        conn.execute("DROP INDEX IF EXISTS idx_verb_active")
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_verb_active ON verb_sessions(variant) WHERE status='active'")

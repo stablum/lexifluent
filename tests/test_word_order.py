@@ -143,6 +143,7 @@ class OrderTests(unittest.TestCase):
         self.db.word_order_draft(row["id"], [3, 1])
         self.engine.start(opts, lambda _: None, background=True)
         with self.db._connect() as conn:
+            conn.execute("PRAGMA user_version = 0")
             conn.execute("DROP INDEX idx_word_order_active")
             for table in ("word_order_sessions", "word_order_questions"):
                 conn.execute(f"ALTER TABLE {table} DROP COLUMN variant")

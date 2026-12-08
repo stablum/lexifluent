@@ -527,6 +527,7 @@ class ReadyTests(unittest.TestCase):
         db.practice_answer(row["id"], row["correct_idx"], False, 1200)
         with db._connect() as conn:
             before = [dict(value) for value in conn.execute("SELECT * FROM practice_presentations ORDER BY id")]
+            conn.execute("PRAGMA user_version = 0")
             conn.execute("DROP INDEX idx_practice_active")
             conn.execute("CREATE UNIQUE INDEX idx_practice_active ON practice_sessions(status) WHERE status='active'")
             conn.execute("DROP TABLE practice_preparation")
@@ -565,6 +566,8 @@ class ReadyTests(unittest.TestCase):
         cursor = json.dumps({"session": session, "id": row["id"]})
         db.set_setting("sentence_cursor", cursor)
         db.written_save_draft("sentence", row["id"], "Mijn bestaande concept", 1000)
+        with db._connect() as conn:
+            conn.execute("PRAGMA user_version = 0")
         db.initialize()
         self.assertEqual(db.setting("sentence:en_nl_cursor", ""), cursor)
         self.assertEqual(db.written_draft("sentence", row["id"])["text"], "Mijn bestaande concept")

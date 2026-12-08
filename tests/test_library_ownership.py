@@ -149,6 +149,7 @@ class LibraryOwnershipTests(unittest.TestCase):
 
         fixtures.claim_download(self.db, self.video_id)
         with self.db._connect() as conn:
+            conn.execute("PRAGMA user_version = 0")
             conn.execute("ALTER TABLE pipeline_jobs DROP COLUMN owner_pid")
             conn.execute("ALTER TABLE pipeline_jobs DROP COLUMN owner_started_at")
         self.db.initialize()

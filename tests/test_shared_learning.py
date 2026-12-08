@@ -300,6 +300,7 @@ class SharedLearningTests(unittest.TestCase):
         with self.db._connect() as conn:
             conn.execute("UPDATE verb_presentations SET rating=1 WHERE id=?", (row["id"],))
             conn.execute("UPDATE verb_assessments SET correct=0 WHERE presentation_id=? AND axis='verb'", (row["id"],))
+            conn.execute("PRAGMA user_version = 0")
             conn.execute("DELETE FROM settings WHERE key='practice_skill_reviews_rebuilt'")
         self.db.initialize()
         saved = self.db.verb_get(row["id"])

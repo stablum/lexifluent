@@ -21,6 +21,7 @@ from PySide6 import QtCore  # noqa: E402
 from PySide6 import QtWidgets  # noqa: E402
 
 from lexifluent import library_app  # noqa: E402
+from lexifluent import catalog_backup
 from lexifluent import library_backup  # noqa: E402
 from lexifluent import task_cancel  # noqa: E402
 
@@ -116,7 +117,7 @@ class BackupTests(unittest.TestCase):
 
             return connect(*args, factory=BadIntegrity, **kwargs)
 
-        with mock.patch.object(library_backup.sqlite3, "connect", side_effect=open_db):
+        with mock.patch.object(catalog_backup.sqlite3, "connect", side_effect=open_db):
             with self.assertRaisesRegex(RuntimeError, "integrity check"):
                 self._run()
         self.assertEqual(list(self._folder.iterdir()), [saved])
@@ -147,7 +148,7 @@ class BackupTests(unittest.TestCase):
         """Bound source lock waits as well as normal copying; e.g. a busy catalog never hangs exit."""
 
         saved = self._run()
-        with mock.patch.object(library_backup.time, "monotonic", side_effect=[0, 0, 121]):
+        with mock.patch.object(catalog_backup.time, "monotonic", side_effect=[0, 0, 121]):
             with self.assertRaises(TimeoutError):
                 self._run()
         self.assertEqual(list(self._folder.iterdir()), [saved])

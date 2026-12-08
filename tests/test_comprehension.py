@@ -396,6 +396,7 @@ class ComprehensionTests(unittest.TestCase):
         self.assertEqual(practice_activity.read(self.db).answers, 1)
         self.assertEqual(self.provider.graded, [])
         with self.db._connect() as conn:
+            conn.execute("PRAGMA user_version = 0")
             conn.execute("DELETE FROM settings WHERE key='practice_skill_reviews_rebuilt'")
             self.db._comprehension_observe(conn, row, word["lookup_id"], False, "target", "nl_en")
             self.db._comprehension_replay(conn, row["id"])

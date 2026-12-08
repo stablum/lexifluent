@@ -4,9 +4,12 @@ import argparse
 import json
 import shutil
 import subprocess
+import sys
+from pathlib import Path
 from typing import NamedTuple
 
 from tools import desktop
+from tools import upgrade_checkout
 from lexifluent import cfg
 from lexifluent import proc
 from lexifluent import yield_files
@@ -27,19 +30,60 @@ class Options(NamedTuple):
         return extras
 
 
+def _installed_options(python: Path) -> Options:
+    """Recover the existing Piper and Whisper selections when no receipt exists."""
+
+    if not python.is_file():
+        return Options()
+    probe = """
+from importlib.metadata import distributions
+import json
+installed = {entry.metadata["Name"].lower(): entry.version for entry in distributions()}
+torch = installed.get("torch", "")
+whisper = "none" if "openai-whisper" not in installed else "cuda" if "+cu" in torch else "cpu"
+print(json.dumps({"piper": "piper-tts" in installed, "whisper": whisper}))
+"""
+    result = subprocess.run([str(python), "-I", "-c", probe], check=True, capture_output=True, text=True)
+    return Options(**json.loads(result.stdout))
+
+
 def main(argv: list[str] | None = None) -> int:
     """Sync the selected extras with uv, e.g. `python -m tools.install --piper --whisper cpu`."""
 
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--update", action="store_true", help="Update a clean main checkout to the latest stable version.")
     parser.add_argument("--piper", action=argparse.BooleanOptionalAction, help="Install or remove local Piper.")
     parser.add_argument("--whisper", choices=("none", "cpu", "cuda"), help="Choose the local Whisper runtime.")
     parser.add_argument("--desktop", action=argparse.BooleanOptionalAction, default=False,
                         help="Register the desktop app in the current user's application menu.")
+    argv = sys.argv[1:] if argv is None else argv
     args = parser.parse_args(argv)
+    if args.update:
+        try:
+            if upgrade_checkout.advance(cfg.PROJECT_DIR):
+                # Run the new installer's code after switching the checkout.
+                cmd = [sys.executable, "-m", "tools.install", *(arg for arg in argv if arg != "--update")]
+                result = subprocess.run(cmd, check=False, cwd=cfg.PROJECT_DIR)
+                if result.returncode:
+                    print("The source was updated. Rerun the installer without --update to finish.", file=sys.stderr)
+                return result.returncode
+        except RuntimeError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
     paths = proc.venv_paths()
     env = paths["venv_dir"]
     path = env.with_name(f"{env.name.removeprefix('.')}.install-options.json")
-    saved = Options(**json.loads(path.read_text(encoding="utf-8"))) if path.exists() else Options()
+    if path.exists():
+        saved = Options(**json.loads(path.read_text(encoding="utf-8")))
+    elif args.piper is not None and args.whisper is not None:
+        saved = Options()
+    else:
+        try:
+            saved = _installed_options(paths["python"])
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            print(f"Could not read the installed engines: {exc}. Choose --piper or --no-piper and --whisper explicitly.",
+                  file=sys.stderr)
+            return 1
     options = Options(saved.piper if args.piper is None else args.piper, args.whisper or saved.whisper)
     cmd = ["uv", "sync", "--locked", "--project", str(cfg.PROJECT_DIR)]
     for extra in options.extras():

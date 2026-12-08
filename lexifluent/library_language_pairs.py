@@ -19,6 +19,8 @@ from lexifluent import library_db
 from lexifluent import library_gui
 from lexifluent import library_practice_ready
 from lexifluent import library_service
+from lexifluent import library_updates
+from lexifluent import releases
 
 
 class Sessions(QtCore.QObject):
@@ -35,6 +37,9 @@ class Sessions(QtCore.QObject):
         self._app_settings = library_db.LibraryDb(registry.base / "library" / "catalog.sqlite3")
         self._app_settings.initialize()
         ai_profiles.use_library_settings(ai_profiles.load(self._app_settings))
+        self._new_release: releases.Release | None = None
+        self._updates = library_updates.UpdateCheck(app)
+        self._updates.available.connect(self._show_update)
 
     @property
     def settings(self):
@@ -61,7 +66,16 @@ class Sessions(QtCore.QObject):
             window.voice_changed.connect(preparation.voice_changed)
             self.parent().aboutToQuit.connect(preparation.stop)
             self._sessions[pair] = (window, preparation)
+            if self._new_release:
+                window.show_update(self._new_release)
         return self._sessions[pair][0]
+
+    def _show_update(self, release: releases.Release) -> None:
+        """Share one notice with every language-pair window."""
+
+        self._new_release = release
+        for window, _preparation in self._sessions.values():
+            window.show_update(release)
 
     def _menu(self, window) -> None:
         """Populate the switcher with all enabled pairs each time it opens."""

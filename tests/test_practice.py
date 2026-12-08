@@ -51,6 +51,8 @@ class PracticeTests(unittest.TestCase):
         schema = library_schema._SCHEMA.replace("'nl_en','en_nl','sound_nl'", "'nl_en','en_nl'")
         with mock.patch.object(library_schema, "_SCHEMA", schema):
             old.initialize()
+        with old._connect() as conn:
+            conn.execute("PRAGMA user_version = 0")
         practice_fixtures.seed(old)
         opts = practice.RoundOptions(direction=practice.Direction.NL_EN, count=1)
         session = practice_service.PracticeService(old, self.generator).start(opts, lambda _: None)

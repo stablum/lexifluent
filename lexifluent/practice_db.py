@@ -111,7 +111,6 @@ _PARTIAL = {
 def upgrade(conn) -> None:
     """Keep earlier choice rounds intact while adding typed submissions and drafts."""
 
-    conn.execute("BEGIN IMMEDIATE")
     for table, columns in _RECALL_COLUMNS.items():
         existing = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
         for column, decl in columns.items():
@@ -120,7 +119,7 @@ def upgrade(conn) -> None:
     conn.execute("DROP INDEX IF EXISTS idx_practice_answers")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_practice_submissions ON practice_presentations(answered_at) "
                  "WHERE answered_at IS NOT NULL AND COALESCE(answer_text,selected_idx) IS NOT NULL")
-    conn.commit()
+
 
 class PracticeDbMixin:
     """Keep immutable question/answer evidence alongside a rebuildable scheduling cache."""
