@@ -47,4 +47,4 @@ jobs:
           uv run --no-sync python -m lexifluent --help
           uv run --no-sync python lexifluent.pyw --help
           uv run --no-sync python lexifluent_cli.py --help
-          uv run --no-sync python -m unittest tests.test_install tests.test_windows_startup tests.test_updates tests.test_catalog_migrations tests.test_library_bootstrap tests.test_language_pairs tests.test_cloud_tts tests.test_ai_profiles
+          uv run --no-sync python -m unittest tests.test_install tests.test_windows_startup tests.test_updates tests.test_catalog_migrations tests.test_library_bootstrap tests.test_language_pairs tests.test_cloud_tts tests.test_ai_profiles tests.test_resources

@@ -19,7 +19,7 @@ lt lv mg mi mk ml mn mr ms mt my ne nl nn no oc pa pl ps pt ro ru sa sd
 si sk sl sn so sq sr su sv sw ta te tg th tk tl tr tt uk ur uz vi yi yo yue zh
 """.split())
 _CODE = re.compile(r"[a-z]{2,3}", re.ASCII)
-_PAIR_DIR = "language-pairs"
+PAIR_DIR = "language-pairs"
 STANDALONE_DIR = "standalone"
 
 
@@ -47,15 +47,15 @@ class LanguagePair(NamedTuple):
     def root(self, base: Path) -> Path:
         """Keep the original Dutch–English catalog at its existing location."""
 
-        return base if self == DEFAULT else base / _PAIR_DIR / self.key
+        return base if self == DEFAULT else base / PAIR_DIR / self.key
 
     @classmethod
     def nested_at_root(cls, root: Path) -> LanguagePair | None:
         """Validate reserved catalog paths, for example `language-pairs/fr-de`."""
 
-        if root.name.casefold() == _PAIR_DIR:
+        if root.name.casefold() == PAIR_DIR:
             raise ValueError(f"Choose the base output directory or a catalog under {root}")
-        if root.parent.name.casefold() != _PAIR_DIR:
+        if root.parent.name.casefold() != PAIR_DIR:
             return None
         pair = cls.parse(root.name)
         if pair == DEFAULT:
@@ -101,6 +101,16 @@ def standalone_at_root(root: Path) -> bool:
     """Recognize a standalone run root, for example `standalone/es-transcribe`."""
 
     return root.parent.name.casefold() == STANDALONE_DIR
+
+
+def output_base(root: Path) -> Path:
+    """Locate app-wide settings and counters from a pair or standalone output root."""
+
+    if root.name.casefold() == STANDALONE_DIR:
+        return root.parent
+    if standalone_at_root(root) or LanguagePair.nested_at_root(root) is not None:
+        return root.parent.parent
+    return root
 
 
 def subtitle_base(root: Path, video: Path) -> Path:

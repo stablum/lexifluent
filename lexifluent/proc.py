@@ -14,7 +14,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, TextIO
@@ -276,15 +276,16 @@ def _load_psutil() -> Any:
     return psutil
 
 
-def _read_stream_chars(stream: TextIO, output_q: queue.Queue[str | None]) -> None:
+def _read_stream(stream: TextIO, output_q: queue.Queue[str | None], records: bool) -> None:
     """Move blocking pipe reads into a queue so the parent can stay responsive.
 
-    Example: `_read_stream_chars(process.stdout, output_q)` in a reader thread.
+    Example: filtered progress arrives as records instead of individual characters.
     """
 
     try:
         with stream:
-            while chunk := stream.read(1):
+            chunks = iter_output_records(stream) if records else iter(lambda: stream.read(1), "")
+            for chunk in chunks:
                 output_q.put(chunk)
     finally:
         output_q.put(None)
@@ -315,6 +316,7 @@ def _stream_process_output(
     silence_seconds: float | None,
     quiet: bool = False,
     timeout: float | None = None,
+    output_filter: Callable[[str], str] | None = None,
 ) -> tuple[int, str | None]:
     """Drain subprocess output while reporting long periods with no text.
 
@@ -324,8 +326,8 @@ def _stream_process_output(
     assert process.stdout is not None
     output_q: queue.Queue[str | None] = queue.Queue()
     reader = threading.Thread(
-        target=_read_stream_chars,
-        args=(process.stdout, output_q),
+        target=_read_stream,
+        args=(process.stdout, output_q, output_filter is not None),
         daemon=True,
         name="lexifluent-output-reader",
     )
@@ -360,11 +362,13 @@ def _stream_process_output(
             reader_done = True
             continue
 
+        if output_filter is not None:
+            chunk = output_filter(chunk) + "\n"
         if capture_stdout:
             captured_parts.append(chunk)
         if not quiet:
             sys.stdout.write(chunk)
-        if not quiet and chunk in {"\n", "\r"}:
+        if not quiet and chunk.endswith(("\n", "\r")):
             sys.stdout.flush()
         last_output_time = time.monotonic()
 
@@ -384,6 +388,7 @@ def run(
     window: ChildWindow = ChildWindow.HIDDEN,
     quiet: bool = False,
     timeout: float | None = None,
+    output_filter: Callable[[str], str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Execute a command while preserving live output in the run log.
 
@@ -396,7 +401,7 @@ def run(
         print(f"> {command_text(cmd)}")
     command = [str(part) for part in cmd]
 
-    if capture_stdout and not stream_stdout and timeout is None:
+    if capture_stdout and not stream_stdout and timeout is None and output_filter is None:
         result = subprocess.run(
             command,
             **child_process_kwargs(window),
@@ -429,6 +434,7 @@ def run(
                     process, capture_stdout=capture_stdout, silence_seconds=silence_seconds,
                     quiet=quiet or (capture_stdout and not stream_stdout),
                     timeout=timeout,
+                    output_filter=output_filter,
                 )
         except BaseException as exc:
             if isinstance(exc, subprocess.TimeoutExpired) or (control and control.cancelled):

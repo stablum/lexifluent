@@ -22,6 +22,7 @@ from xml.etree import ElementTree
 import lexifluent
 from lexifluent import library_types as types
 from lexifluent import proc
+from lexifluent import resource_usage
 from lexifluent import youtube
 
 
@@ -418,7 +419,9 @@ class YtDlpFeed:
         request = Request(url, headers={"User-Agent": user_agent})
         try:
             with urlopen(request, timeout=20) as response:
-                root = ElementTree.fromstring(response.read())
+                body = response.read()
+                resource_usage.record(resource_usage.Kind.METADATA, "YouTube", attempts=1, responses=1, received=len(body))
+                root = ElementTree.fromstring(body)
         except (OSError, ElementTree.ParseError):
             return {}
         ns = {

@@ -9,6 +9,7 @@ from lexifluent import ai_http
 from lexifluent import ai_profiles
 from lexifluent import i18n
 from lexifluent import listening_tts
+from lexifluent import resource_usage
 from lexifluent import yield_files
 
 
@@ -75,6 +76,7 @@ class Speech:
         """Return provider WAV bytes, e.g. decode Speechify's JSON audio envelope."""
 
         voice, model = self._config.cloud_voice, self._spec.tts_model
+        work = ai_http.Work(resource_usage.Kind.SPEECH, model, characters=len(text))
         volume = self._config.volume
         if self._provider == ai_profiles.Provider.SPEECHIFY:
             rate, gain = (pace - 1) * 100, (volume - 1) * 100
@@ -82,7 +84,7 @@ class Speech:
             script = f'<speak><prosody rate="{rate:+.4g}%" volume="{gain:+.4g}%">{escaped}</prosody></speak>'
             data = {"model": model, "input": script, "language": self._locale, "voice_id": voice, "audio_format": "wav"}
             body = json.dumps(data, ensure_ascii=False).encode("utf-8")
-            req = ai_http.Request(self._spec.base_url + "/audio/speech", self._spec.label, token, body)
+            req = ai_http.Request(self._spec.base_url + "/audio/speech", self._spec.label, token, body, work=work)
             response = req.send(timeout=45, retries=1)
             try:
                 return base64.b64decode(response["audio_data"], validate=True)
@@ -93,5 +95,5 @@ class Speech:
                 "generation_config": {"speed": max(0.6, pace), "volume": max(0.5, volume)}}
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
         req = ai_http.Request(self._spec.base_url + "/tts/bytes", self._spec.label, token, body,
-                              extra_headers=(("Cartesia-Version", "2026-08-14"),))
+                              extra_headers=(("Cartesia-Version", "2026-08-14"),), work=work)
         return req.send_bytes(timeout=45, retries=1)

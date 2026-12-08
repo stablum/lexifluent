@@ -7,10 +7,20 @@ from typing import NamedTuple
 from urllib import error, request
 
 from lexifluent import cfg
+from lexifluent import resource_usage as resources
 
 
 _RETRYABLE = {408, 409, 425, 429, 500, 502, 503, 504}
 _NETWORK_ERRORS = (error.URLError, http.client.HTTPException, OSError)
+
+
+class Work(NamedTuple):
+    """Describe what is submitted, for example a 90-second hosted Whisper clip."""
+
+    kind: resources.Kind = resources.Kind.TEXT
+    model: str = ""
+    audio_ms: int = 0
+    characters: int = 0
 
 
 class Request(NamedTuple):
@@ -22,20 +32,44 @@ class Request(NamedTuple):
     body: bytes
     content_type: str = "application/json"
     extra_headers: tuple[tuple[str, str], ...] = ()
+    work: Work = Work()
 
     def send(self, *, timeout: float, retries: int) -> dict:
         """Return a JSON object or surface a sanitized, provider-specific error."""
 
+        raw = self._transmit(timeout, retries)
+        usage = resources.Usage()
         try:
-            data = json.loads(self.send_bytes(timeout=timeout, retries=retries))
-        except (UnicodeError, ValueError):
-            raise RuntimeError(f"{self.provider} returned invalid JSON.") from None
-        if not isinstance(data, dict):
-            raise RuntimeError(f"{self.provider} returned an invalid response.")
-        return data
+            try:
+                data = json.loads(raw)
+            except (UnicodeError, ValueError):
+                raise RuntimeError(f"{self.provider} returned invalid JSON.") from None
+            if not isinstance(data, dict):
+                raise RuntimeError(f"{self.provider} returned an invalid response.")
+            if self.work.kind is resources.Kind.TEXT:
+                usage = resources.Usage.token_counts(data.get("usage"))
+            return data
+        finally:
+            self._record_response(raw, usage)
 
     def send_bytes(self, *, timeout: float, retries: int) -> bytes:
         """Return response bytes, for example a WAV from a speech provider."""
+
+        raw = self._transmit(timeout, retries)
+        self._record_response(raw)
+        return raw
+
+    def _record_response(self, raw: bytes, usage: resources.Usage = resources.Usage()) -> None:
+        """Record one successful HTTP response and any reported usage, even before app validation."""
+
+        measured = usage._replace(
+            received=len(raw), sent=len(self.body), attempts=1, responses=1,
+            audio_ms=self.work.audio_ms, characters=self.work.characters,
+        )
+        resources.record(self.work.kind, self.provider, self.work.model, **measured._asdict())
+
+    def _transmit(self, timeout: float, retries: int) -> bytes:
+        """Retry transient failures and count attempts that did not return usable HTTP bodies."""
 
         headers = dict(self.extra_headers) | {"Authorization": f"Bearer {self.token}", "Content-Type": self.content_type}
         req = request.Request(self.url, data=self.body, headers=headers, method="POST")
@@ -45,7 +79,12 @@ class Request(NamedTuple):
                 with request.urlopen(req, timeout=timeout) as response:
                     return response.read()
             except error.HTTPError as exc:
-                body = exc.read(8_000).decode("utf-8", errors="replace").strip()
+                with exc:
+                    raw = exc.read(8_000)
+                resources.record(
+                    self.work.kind, self.provider, self.work.model, attempts=1, sent=len(self.body), received=len(raw),
+                )
+                body = raw.decode("utf-8", errors="replace").strip()
                 detail = self._redact(body or str(exc.reason))
                 status = f"HTTP {exc.code}"
                 # Daily quotas may request hours of backoff. Preserve the job for a later retry.
@@ -53,6 +92,7 @@ class Request(NamedTuple):
                 if exc.code not in _RETRYABLE or attempt == retries or _delay(attempt, retry_after) > 90:
                     raise RuntimeError(f"{self.provider} request failed with {status}: {detail}") from None
             except _NETWORK_ERRORS as exc:
+                resources.record(self.work.kind, self.provider, self.work.model, attempts=1)
                 status = self._redact(str(getattr(exc, "reason", exc)))
                 if attempt == retries:
                     raise RuntimeError(f"{self.provider} request failed: {status}") from None

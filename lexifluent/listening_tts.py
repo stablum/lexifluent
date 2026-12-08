@@ -26,6 +26,7 @@ from lexifluent import task_cancel
 from lexifluent import cfg
 from lexifluent import proc
 from lexifluent import listening_voices
+from lexifluent import resource_usage
 
 
 VOICE = "nl_NL-ronnie-medium"
@@ -185,15 +186,23 @@ class PiperSpeech:
             _checkpoint()
             report(i18n.tr('Downloading verified Piper voice (first use only)…'))
             temp = target.with_name(name + f".{uuid.uuid4().hex}.part")
+            received = 0
+            responded = False
             try:
                 with urllib.request.urlopen(f"{self._base}/{name}", timeout=60) as response, temp.open("wb") as output:
+                    responded = True
                     while block := response.read(1024 * 1024):
+                        received += len(block)
                         _checkpoint()
                         output.write(block)
                 if digest(temp, algorithm) != expected:
                     raise ValueError(f"Piper voice integrity check failed: {name}")
                 temp.replace(target)
             finally:
+                resource_usage.record(
+                    resource_usage.Kind.MODEL, "Hugging Face", self._voice,
+                    attempts=1, responses=int(responded), received=received,
+                )
                 temp.unlink(missing_ok=True)
         self._model = directory / f"{self._voice}.onnx"
 

@@ -623,6 +623,8 @@ class WindowRuntimeMixin(library_window_menus.MenusMixin):
         self._pipeline_timer.stop()
         self._media_timer.stop()
         self._tray.hide()
+        if self._resources is not None:
+            self._resources.stop()
         self._stop_workers()
 
     def _stop_workers(self) -> None:

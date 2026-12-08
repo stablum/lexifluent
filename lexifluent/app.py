@@ -16,6 +16,7 @@ from lexifluent import opts
 from lexifluent import pipeline
 from lexifluent import pipeline_progress as progress
 from lexifluent import proc
+from lexifluent import resource_usage
 from lexifluent import runlog
 
 
@@ -30,9 +31,9 @@ def main() -> int:
     try:
         base = pipeline.resolve_output_dir(args.out_dir)
         out_dir = opts.output_root(args, base)
+        app_root = language_pairs.output_base(out_dir)
         if args.library_ai:
-            root = out_dir.parent.parent if language_pairs.LanguagePair.nested_at_root(out_dir) else out_dir
-            db = library_db.LibraryDb(root / "library" / "catalog.sqlite3")
+            db = library_db.LibraryDb(app_root / "library" / "catalog.sqlite3")
             settings = ai_profiles.load(db) if db.path.is_file() else ai_profiles.Settings()
             args._ai_settings = settings
             args.model, args.device = settings.local_model, settings.local_device
@@ -48,7 +49,7 @@ def main() -> int:
     with runlog.RunLogger(log_path):
         runlog.print_run_header(args, out_dir, log_path)
         try:
-            with ai_profiles.snapshot(getattr(args, "_ai_settings", None)):
+            with resource_usage.track(app_root), ai_profiles.snapshot(getattr(args, "_ai_settings", None)):
                 return pipeline.run_pipeline(args, proc.venv_paths(), out_dir, log_path)
         except Exception as exc:
             progress.emit_failure(exc)

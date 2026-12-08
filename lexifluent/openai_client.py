@@ -90,7 +90,8 @@ def _request(args: argparse.Namespace, url: str, label: str, key: str, payload: 
     """Send JSON with the timeout and retry budget owned by the caller."""
 
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-    return ai_http.Request(url, label, key, body).send(
+    work = ai_http.Work(model=payload.get("model", ""))
+    return ai_http.Request(url, label, key, body, work=work).send(
         timeout=getattr(args, "openai_timeout", cfg.DEFAULT_OPENAI_TIMEOUT),
         retries=max(0, int(getattr(args, "openai_max_retries", cfg.DEFAULT_OPENAI_MAX_RETRIES))),
     )

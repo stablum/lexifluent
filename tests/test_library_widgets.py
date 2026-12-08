@@ -1082,6 +1082,7 @@ class TrayLifetimeTests(unittest.TestCase):
             _pipeline_timer=mock.Mock(),
             _tray=mock.Mock(),
             _notifications=mock.Mock(),
+            _resources=mock.Mock(),
             _stop_workers=mock.Mock(),
         )
 
@@ -1091,6 +1092,7 @@ class TrayLifetimeTests(unittest.TestCase):
         self.assertTrue(window._quitting)
         window._notifications.stop.assert_called_once_with()
         window._tray.hide.assert_called_once_with()
+        window._resources.stop.assert_called_once_with()
         window._stop_workers.assert_called_once_with()
         quit_app.assert_called_once_with()
 

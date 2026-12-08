@@ -6,9 +6,11 @@ Example: `youtube.latest_downloaded_video(video_dir, url)`.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shutil
+import time
 from enum import StrEnum
 from pathlib import Path
 from urllib.parse import parse_qs
@@ -16,10 +18,71 @@ from urllib.parse import urlparse
 
 from lexifluent import cfg
 from lexifluent import proc
+from lexifluent import resource_usage as resources
 
 ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 INTERMEDIATE_FORMAT_RE = re.compile(r"\.f\d+\.(?:m4a|mkv|mp4|webm)$", re.IGNORECASE)
 YOUTUBE_VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
+_METER_MARK = "\t__lexifluent_transfer__\t"
+_METER_TEMPLATE = (
+    "download:[download] %(progress._default_template)s" + _METER_MARK
+    + "%(progress.filename)j\t%(progress.downloaded_bytes)s\t%(progress.status)s"
+)
+
+
+class DownloadMeter:
+    """Estimate new media bytes from yt-dlp counters, subtracting already-held partial files."""
+
+    def __init__(self, directories: tuple[Path, ...], video_id: str | None, *, force: bool) -> None:
+        """Snapshot relevant paths before one attempt, for example when resuming an Opus track."""
+
+        self._existing: dict[str, int] = {}
+        self._seen: dict[str, int] = {}
+        self._pending = 0
+        self._last_save = time.monotonic()
+        if not force:
+            for directory in directories:
+                for path in directory.glob(f"{video_id or '*'}.*"):
+                    if path.suffix not in (*cfg.MEDIA_SUFFIXES, ".part", ".m4a"):
+                        continue
+                    try:
+                        name = path.name.removesuffix(".part")
+                        self._existing[name] = max(path.stat().st_size, self._existing.get(name, 0))
+                    except OSError:
+                        continue
+
+    def filter(self, line: str) -> str:
+        """Remove machine fields and retain the human progress line and any appended error."""
+
+        display, mark, fields = line.partition(_METER_MARK)
+        if not mark:
+            return line
+        raw_name, _, rest = fields.partition("\t")
+        raw_count, _, status = rest.partition("\t")
+        try:
+            name = Path(json.loads(raw_name)).name
+            count = int(raw_count)
+        except (ValueError, TypeError):
+            count, name = 0, ""
+        if name and count > 0:
+            before = self._seen.get(name)
+            if before is None:
+                prior = self._existing.get(name, 0)
+                before = prior if prior <= count else 0
+            self._pending += max(0, count - before)
+            self._seen[name] = max(count, before)
+            if status.startswith("finished") or time.monotonic() - self._last_save >= 5:
+                self.flush()
+        error = status.casefold().find("error:")
+        return display if error < 0 else f"{display} {status[error:]}"
+
+    def flush(self) -> None:
+        """Publish progress in batches so an interruption keeps earlier measured bytes."""
+
+        if self._pending:
+            resources.record(resources.Kind.MEDIA, "YouTube", received=self._pending)
+            self._pending = 0
+        self._last_save = time.monotonic()
 
 
 class DownloadMode(StrEnum):
@@ -293,6 +356,8 @@ def download_command(
     cmd += mode.command_args()
     if args.cookies_from_browser:
         cmd += ["--cookies-from-browser", args.cookies_from_browser]
+    if resources.enabled():
+        cmd += ["--progress-template", _METER_TEMPLATE]
     cmd.append(url)
     return cmd
 
@@ -336,7 +401,18 @@ def download_video(
             args,
             mode=mode,
         )
-        result = proc.run(cmd, capture_stdout=True, stream_stdout=True, check=False)
+        meter = None
+        if resources.enabled():
+            meter = DownloadMeter(
+                (cfg.output_scratch_dir(video_dir.parent), video_dir), youtube_video_id(url), force=args.force,
+            )
+            resources.record(resources.Kind.MEDIA, "YouTube", attempts=1)
+        try:
+            output_filter = {"output_filter": meter.filter} if meter else {}
+            result = proc.run(cmd, capture_stdout=True, stream_stdout=True, check=False, **output_filter)
+        finally:
+            if meter:
+                meter.flush()
         lines = [
             clean_output_line(line)
             for line in (result.stdout or "").splitlines()

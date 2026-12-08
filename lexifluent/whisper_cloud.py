@@ -15,6 +15,7 @@ from lexifluent import pipeline_progress as progress
 from lexifluent import proc
 from lexifluent import srt
 from lexifluent import yield_files
+from lexifluent import resource_usage
 
 
 _CHUNK_MS = 240_000
@@ -127,6 +128,7 @@ def transcribe(audio: Path, target: Path, checkpoint: Path, args: argparse.Names
                       "-i", audio, "-t", f"{span / 1000:.3f}", "-vn", "-ac", "1", "-ar", "16000",
                       "-c:a", "libmp3lame", "-b:a", "48k", clip])
             req = build_request(profile, args.language, clip.read_bytes())
+            req = req._replace(work=ai_http.Work(resource_usage.Kind.TRANSCRIPTION, profile.spec.speech_model, audio_ms=span))
             segments = _segments(req.send(timeout=180, retries=2), profile.provider)
             completed.append(_cues(segments, offset, start, end))
             yield_files.atomic_write(checkpoint, json.dumps({"identity": identity, "chunks": completed}))

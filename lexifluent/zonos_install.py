@@ -29,6 +29,12 @@ def root() -> Path:
     return Path.home() / ".cache" / "zonos3-mini"
 
 
+def model_cache() -> Path:
+    """Locate only this model repository inside the shared Hugging Face cache."""
+
+    return Path.home() / ".cache" / "huggingface" / "hub" / f"models--{REPO.replace('/', '--')}"
+
+
 def installation() -> dict:
     """Read only a complete pinned install; e.g. selecting a voice never starts a model download."""
 
@@ -98,7 +104,7 @@ def _models(report) -> dict:
         name = row["rfilename"]
         report(f"Checking Zonos model and voice files · {idx}/{len(rows)}")
         # Explicit user-cache location is shared with other apps, independent of their working directory.
-        path = Path(hf_hub_download(REPO, name, revision=REVISION, cache_dir=Path.home() / ".cache/huggingface/hub")).resolve()
+        path = Path(hf_hub_download(REPO, name, revision=REVISION, cache_dir=model_cache().parent)).resolve()
         if "lfs" in row:
             with path.open("rb") as stream:
                 actual = hashlib.file_digest(stream, "sha256").hexdigest()

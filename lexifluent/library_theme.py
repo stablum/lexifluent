@@ -22,6 +22,19 @@ QWidget { color: #eef2f7; font-family: "Segoe UI"; font-size: 10pt; }
 QFrame#sidebar, QScrollArea#practiceNav { background: #11141a; border: 0; border-right: 1px solid #2a303b; }
 QWidget#practiceNavItems { background: #11141a; }
 QLabel#statLabel, QLabel#settingsNote { color: #8f9aaa; }
+QFrame#resourceCard { background: #20252e; border: 1px solid #303844; border-radius: 7px; }
+QLabel#resourceChartTitle { color: #eef2f7; font-weight: 600; }
+QLabel#resourceTotal { color: #eef2f7; font-size: 15pt; font-weight: 700; }
+QProgressBar#outputDriveMeter { border: 0; border-radius: 3px; background: #303844; }
+QProgressBar#outputDriveMeter::chunk { border-radius: 3px; background: #63adfa; }
+QTabBar#resourceViews::tab { background: #20252e; color: #aeb8c6; padding: 6px 15px; margin-right: 5px; border-radius: 5px; }
+QTabBar#resourceViews::tab:hover { background: #303844; color: #eef2f7; }
+QTabBar#resourceViews::tab:selected { background: #263d58; color: #eef2f7; }
+QWidget#resourcesPage QScrollBar:vertical { background: #171a21; width: 9px; margin: 0; }
+QWidget#resourcesPage QScrollBar::handle:vertical { background: #485567; border-radius: 4px; min-height: 24px; }
+QWidget#resourcesPage QScrollBar::handle:vertical:hover { background: #5e7188; }
+QWidget#resourcesPage QScrollBar::add-line:vertical, QWidget#resourcesPage QScrollBar::sub-line:vertical { height: 0; }
+QWidget#resourcesPage QScrollBar::add-page:vertical, QWidget#resourcesPage QScrollBar::sub-page:vertical { background: transparent; }
 QTabBar#workspaceTabs { background: #11141a; border-bottom: 1px solid #303844; }
 QTabBar#workspaceTabs::tab {
   background: #11141a; color: #aeb8c6; font-weight: 600;

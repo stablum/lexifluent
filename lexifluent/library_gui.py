@@ -38,11 +38,12 @@ from lexifluent import pipeline_progress as progress
 from lexifluent import windows_startup
 
 
-_LIBRARY_TAB, _PRACTICE_TAB, _VOCABULARY_TAB, _SETTINGS_TAB, _AI_PROVIDERS_TAB = range(5)
+_LIBRARY_TAB, _PRACTICE_TAB, _VOCABULARY_TAB, _SETTINGS_TAB, _AI_PROVIDERS_TAB, _RESOURCES_TAB = range(6)
 
 if TYPE_CHECKING:
     from lexifluent import library_ai_settings
     from lexifluent import library_practice
+    from lexifluent import library_resources
 
 
 def _metadata_status_text(state: library_metadata_db.MetadataQueueState) -> str:
@@ -170,6 +171,7 @@ class LibraryWindow(
         self._practice: library_practice.PracticeView | None = None
         self._settings: library_settings.SettingsPage | None = None
         self._ai_providers: library_ai_settings.ProfilesPage | None = None
+        self._resources: library_resources.ResourcesPage | None = None
         self._ui = self._build_ui()
         self._layout_timer = QtCore.QTimer(self)
         self._layout_timer.setSingleShot(True)
@@ -271,6 +273,7 @@ class LibraryWindow(
             QtGui.QShortcut(QtGui.QKeySequence(shortcut), self, show)
         self._workspace_tabs.addTab(i18n.tr("Settings"))
         self._workspace_tabs.addTab(i18n.tr("AI providers"))
+        self._workspace_tabs.addTab(i18n.tr("Resources"))
         self._workspace_tabs.currentChanged.connect(self._workspace_changed)
         shell = QtWidgets.QWidget()
         layout = QtWidgets.QVBoxLayout(shell)
@@ -521,11 +524,24 @@ class LibraryWindow(
 
         self.statusBar().showMessage(i18n.tr("Settings saved"), 5000)
 
+    def _show_resources(self) -> None:
+        """Open resource measurements without slowing down initial library startup."""
+
+        if self._resources is None:
+            from lexifluent import library_resources
+
+            self._resources = library_resources.ResourcesPage(
+                self._app_root, self._service.paths.get("venv_dir"), self._workspaces,
+            )
+            self._workspaces.addWidget(self._resources)
+        self._select_workspace(_RESOURCES_TAB, self._resources)
+
     def _workspace_changed(self, idx: int) -> None:
         """Route top tabs through the same entry points as their shortcuts and tray actions."""
 
         show = (
-            self._show_library, self._show_practice, self._show_vocabulary, self._show_settings, self._show_ai_providers,
+            self._show_library, self._show_practice, self._show_vocabulary,
+            self._show_settings, self._show_ai_providers, self._show_resources,
         )[idx]
         show()
 

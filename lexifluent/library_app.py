@@ -21,6 +21,7 @@ from lexifluent import library_locale
 from lexifluent import pipeline
 from lexifluent import output_lock
 from lexifluent import proc
+from lexifluent import resource_usage
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -70,13 +71,8 @@ def main(argv: list[str] | None = None) -> int:
     qt_app.setOrganizationName(lexifluent.APP_NAME)
     qt_app.setQuitOnLastWindowClosed(False)
     try:
-        out_dir = pipeline.resolve_output_dir(args.out_dir)
-        if out_dir.name.casefold() == language_pairs.STANDALONE_DIR:
-            out_dir = out_dir.parent
-        elif (language_pairs.standalone_at_root(out_dir)
-              or language_pairs.LanguagePair.nested_at_root(out_dir) is not None):
-            out_dir = out_dir.parent.parent
-        with output_lock.OutputLock(out_dir, "library"):
+        out_dir = language_pairs.output_base(pipeline.resolve_output_dir(args.out_dir))
+        with output_lock.OutputLock(out_dir, "library"), resource_usage.track(out_dir):
             registry = language_pairs.Registry(out_dir)
             sessions = library_language_pairs.Sessions(registry, proc.venv_paths(), qt_app)
             library_locale.install(qt_app, sessions.settings.setting("ui_language", "en"))

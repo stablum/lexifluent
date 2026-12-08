@@ -3,8 +3,9 @@
 lexifluent is a Windows and Linux desktop app for learning languages with
 YouTube and local videos. It brings bilingual subtitles, saved vocabulary, and
 spaced practice together in the **YouTube Library**, **Practice**, and
-**Vocabulary** tabs. Use the **Settings** and **AI providers** tabs to configure
-the app. Launch it with `python -m lexifluent` or, on Windows,
+**Vocabulary** tabs. Use **Settings** and **AI providers** to configure the app
+and **Resources** to inspect storage, transfers, and AI usage. Launch it with
+`python -m lexifluent` or, on Windows,
 `lexifluent.pyw`. The [language pair selector](#language-pairs) switches
 catalogs and exercises without restarting.
 
@@ -894,8 +895,8 @@ and keeps its place when you switch, including the catalog filters, the open
 practice question, and the selected vocabulary occurrence. **Ctrl+Shift+R**
 opens Practice, **Ctrl+Shift+W** opens Vocabulary, and **Escape** returns to the
 catalog. Tray actions and reminders reuse the same window and preserve its
-maximized state. Practice, Vocabulary, Settings, and AI providers load on their
-first visit.
+maximized state. Practice, Vocabulary, Settings, AI providers, and Resources
+load on their first visit.
 
 Open **Settings** to configure the interface, downloads, playback, scheduling,
 and reminders. Open **AI providers** to manage profiles, active models, and
@@ -924,6 +925,43 @@ The library contains:
 The current application version appears in the title bar and at the far right
 of the status bar, where it stays visible during activity messages. Both use
 `lexifluent.__version__`.
+
+### Resources
+
+The **Resources** tab shows the output size, received and sent data, and
+provider-reported token totals at a glance. Use **Refresh** after a job
+finishes. Switching back to the tab also refreshes older readings.
+
+- **Disk usage** charts the output drive's free space, compares catalogs, and
+  ranks yield types. The breakdown separates videos, extracted audio, original
+  and translated subtitle archives, playback copies, subtitle checkpoints,
+  chapters, metadata, catalogs, backups, logs, practice audio, and temporary
+  files. Use **Storage scope** to inspect an individual catalog, standalone CLI
+  output, or local runtimes and shared caches. Double-click a row under
+  **Largest files** to open its folder. Sizes are logical file lengths, so they
+  can differ from allocated disk blocks. The scan covers existing output files,
+  skips links and junctions inside scanned folders, and reports unavailable paths.
+- **Network** charts received and sent data over time and by activity, with
+  byte counts and attempts by source. YouTube media bytes are estimates from
+  yt-dlp progress that take existing partial files into account. HTTP
+  measurements cover cloud AI payloads, the YouTube Atom feed, and Piper voice
+  downloads. The figures can differ from network-interface totals because they
+  measure payloads, with gaps for interruptions and services outside those paths.
+- **AI usage** charts input and output tokens over time and totals by model.
+  The table shows how many successful text responses reported usage and
+  includes cached input and reasoning tokens when reported. Hosted speech
+  charts show the duration of submitted transcription clips and the number of
+  characters submitted for synthesis. Transcription duration includes overlap
+  between clips. These are usage figures. Provider billing can use different
+  rates or units.
+
+The **Usage period** selector applies to the Network and AI charts and the
+usage cards. Choose the last 7, 30, or 90 days, or all recorded usage. Wider
+ranges group nearby days so the charts remain readable. Lexifluent 0.7.22 starts
+recording daily counters under `library/resource-usage.sqlite3` in the base
+output directory. The desktop app and CLI share those counters across language
+pairs. The ledger contains dates, operation types, provider and model names,
+and numeric totals.
 
 ### AI Providers
 
@@ -4380,6 +4418,8 @@ High-level groups:
 | `lexifluent.library_layout` | Default, persisted, and resettable table-column and video-inspector geometry. |
 | `lexifluent.library_widgets` | Native smart-filter shelf, dialogs, scroll-bounded bilingual chapter inspector, selected-video details, and activity trace. |
 | `lexifluent.library_settings` / `lexifluent.library_ai_settings` | Settings and AI providers tabs, including draft editing, provider profile management, and the cloud provider guide. |
+| `lexifluent.library_resources` / `lexifluent.library_resource_charts` | Native resource dashboard, sortable breakdowns, and usage charts. |
+| `lexifluent.resource_storage` / `lexifluent.resource_usage` | Live file inventory and shared daily counters for measured transfers and provider-reported usage. |
 | `lexifluent.library_chapter_actions` | GUI chapter generation, live-player seeking, and timestamp-aware playback fallback. |
 | `lexifluent.library_window_actions`, `library_window_menus` | Selection, settings, download/repair actions, and translated menu/tray construction. |
 | `lexifluent.library_removal_actions` | Selected/filtered scope capture, shared exact-file confirmation, and cleanup worker dispatch. |
