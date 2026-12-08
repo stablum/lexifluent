@@ -135,15 +135,12 @@ class WindowActionsMixin:
         if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
             return
         values = dialog.values()
-        try:
-            windows_startup.set_enabled(values.start_with_windows, self._app_root)
-        except (OSError, RuntimeError) as exc:
-            QtWidgets.QMessageBox.warning(
-                self,
-                i18n.tr('Could not update Windows startup'),
-                str(exc),
-            )
-            return
+        if windows_startup.supported():
+            try:
+                windows_startup.set_enabled(values.start_with_windows, self._app_root)
+            except (OSError, RuntimeError) as exc:
+                QtWidgets.QMessageBox.warning(self, i18n.tr('Could not update Windows startup'), str(exc))
+                return
         cookies_changed = bool(values.cookies_from_browser.strip()) and (
             values.cookies_from_browser.strip() != current.cookies_from_browser.strip()
         )

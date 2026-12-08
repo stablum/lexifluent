@@ -438,7 +438,8 @@ sign in**, and click Save to start the library with the current Windows user.
 This writes one exact value under the current user's standard Windows Run key,
 needs no administrator rights, preserves the selected output root, and uses
 `pythonw.exe`, so login does not flash a terminal. Disabling the checkbox removes
-only that value. Manual launches still open the main window normally.
+only that value. Manual launches still open the main window normally. On Linux
+and WSL, Settings saves preferences without a Windows startup registration.
 
 Use the same non-default output root as the CLI:
 

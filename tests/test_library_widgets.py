@@ -22,6 +22,7 @@ from PySide6 import QtWidgets  # noqa: E402
 from lexifluent import chapters  # noqa: E402
 from lexifluent import library_chapter_actions  # noqa: E402
 from lexifluent import library_channels  # noqa: E402
+from lexifluent import library_db  # noqa: E402
 from lexifluent import library_gui  # noqa: E402
 from lexifluent import library_metadata_db  # noqa: E402
 from lexifluent import library_model  # noqa: E402
@@ -148,6 +149,32 @@ class DetailPanelTests(unittest.TestCase):
             "Metadata: 2 queued · 1 deferred · ≤1/min",
         )
 
+    @mock.patch("lexifluent.library_window_actions.QtWidgets.QMessageBox.warning")
+    @mock.patch("lexifluent.windows_startup._winreg", None)
+    @mock.patch("lexifluent.library_window_actions.library_widgets.SettingsDialog")
+    def test_library_settings_persist_without_windows_registry(
+        self, dialog_cls: mock.Mock, warning: mock.Mock,
+    ) -> None:
+        """Save ordinary settings on Debian while Windows startup is unavailable."""
+
+        dialog = dialog_cls.return_value
+        dialog.exec.return_value = QtWidgets.QDialog.DialogCode.Accepted
+        dialog.values.return_value = library_widgets.SettingsValues(6, "", True, False, 50, "")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            db = library_db.LibraryDb(root / "library" / "catalog.sqlite3")
+            db.initialize()
+            window = mock.Mock()
+            window._service.db = db
+            window._app_db, window._app_root = db, root
+            window._service.apply_retention.return_value = 0
+
+            library_gui.LibraryWindow._edit_settings(window)
+
+            warning.assert_not_called()
+            self.assertEqual(library_db.LibraryDb(db.path).setting("check_hours", ""), "6")
+
+    @mock.patch("lexifluent.library_window_actions.windows_startup.supported", return_value=True)
     @mock.patch("lexifluent.library_window_actions.windows_startup.set_enabled")
     @mock.patch("lexifluent.library_window_actions.windows_startup.is_enabled")
     @mock.patch("lexifluent.library_window_actions.library_widgets.SettingsDialog")
@@ -156,6 +183,7 @@ class DetailPanelTests(unittest.TestCase):
         dialog_cls: mock.Mock,
         is_enabled: mock.Mock,
         set_enabled: mock.Mock,
+        _supported: mock.Mock,
     ) -> None:
         """Read and update the real per-user registration through Settings.
 
