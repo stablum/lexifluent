@@ -15,6 +15,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from lexifluent import ai_profiles
 from lexifluent import cli
 from lexifluent import openai_client
 from lexifluent import openai_translate
@@ -97,6 +98,21 @@ class ReviewFlowTests(unittest.TestCase):
         self.assertEqual(self._api.call_count, 6)
         self.assertEqual(self._dst.read_bytes(), original)
         self.assertFalse(openai_translate.openai_translation_checkpoint_path(self._dst).exists())
+
+    def test_cloudflare_independently_confirms_persistent_semantic_findings(self) -> None:
+        """A narrow, complete recheck can clear a false finding without relaxing the publication gate."""
+
+        profile = ai_profiles.Profile.edited("Workers", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-key")
+        self._args._ai_settings = ai_profiles.Settings((profile,), text_id=profile.id)
+        self._run(
+            translations("One.", "Two.", "Three.", "Four."), review([1, 2, 3, 4], 1),
+            translations("One.", "Two."), review([1, 2, 3], 1),
+            translations("One.", "Two."), review([1, 2, 3], 1), review([1]),
+        )
+        final = self._api.call_args.args[1]
+        self.assertIn("Independently confirm material errors", final["instructions"])
+        self.assertEqual([pair["index"] for pair in json.loads(final["input"])["review"]], [1])
+        self.assertTrue(self._dst.exists())
 
     def test_resume_reuses_only_reviewed_chunks(self) -> None:
         """Retain a passed chunk while a later correction fails; e.g. resume without paying for it again."""

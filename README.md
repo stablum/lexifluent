@@ -1004,7 +1004,8 @@ After confirming cue coverage, Lexifluent discards malformed suggestions
 and independently verifies eligible edits. If verification returns malformed
 or incomplete verdicts, the original cue text is kept.
 Lexifluent requests JSON with thinking disabled and caps request waits
-before handing the work back to the queue.
+before handing the work back to the queue. Persistent translation findings
+get one independent confirmation before they can block publication.
 
 Profile names, provider choices, and active selections are shared across
 language pairs in the app-wide SQLite settings. API keys are held by the
