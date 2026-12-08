@@ -146,7 +146,7 @@ class TranslationReview:
                 )
             if self._cloudflare:
                 payload["instructions"] += f" Set reviewed_indexes to {expected} after checking those cues."
-            payload["text"] = {"format": review_format()}
+            payload["text"] = {"format": review_format(expected if self._cloudflare else None)}
             print(f"Checking subtitle meaning · {len(batch)} cue(s) in local range {start + 1}-{end}...", flush=True)
             result = openai_client.responses_api_request(self._args, payload)
             openai_client.print_usage(result, label=f"semantic review {start + 1}-{end}")
@@ -211,7 +211,7 @@ def span_indexes(issues: dict[int, str], count: int, *, radius: int = 1) -> list
     })
 
 
-def review_format() -> dict:
+def review_format(expected: list[int] | None = None) -> dict:
     """Define the review's coverage and findings contract; e.g. no unchecked batch can pass silently."""
 
     properties = {
@@ -229,6 +229,13 @@ def review_format() -> dict:
             }},
         },
     }
+    if expected is not None:
+        schema["properties"]["reviewed_indexes"].update(
+            items={"type": "integer", "enum": expected},
+            minItems=len(expected), maxItems=len(expected), uniqueItems=True,
+        )
+        properties["index"]["enum"] = expected
+        schema["properties"]["issues"]["maxItems"] = len(expected)
     return {"type": "json_schema", "name": "srt_semantic_review", "strict": True, "schema": schema}
 
 

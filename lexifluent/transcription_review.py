@@ -511,10 +511,10 @@ class TranscriptionReview:
         for candidate in candidates:
             if candidate.get("confidence") == _AUDIO_REQUIRED:
                 candidate["audio_match"] = audio_checks[str(candidate["cue"])]
-        output = self._request({**document, "candidates": candidates}, verification=True)
         try:
+            output = self._request({**document, "candidates": candidates}, verification=True)
             approved = self._verified_indexes(output, len(edits))
-        except _ReviewResponseError:
+        except (_ReviewResponseError, openai_client.StructuredOutputError):
             if not self._cloudflare:
                 raise
             print("Cloudflare did not verify these suggestions; retained the original cue text.", flush=True)
@@ -646,7 +646,7 @@ class TranscriptionReview:
 
         try:
             return self._batch(cues, targets, audio_checks)
-        except _ReviewResponseError:
+        except (_ReviewResponseError, openai_client.StructuredOutputError):
             if not self._cloudflare or len(targets) < 2:
                 raise
             print("Cloudflare returned incomplete review data; retrying with smaller groups.", flush=True)

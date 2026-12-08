@@ -14,6 +14,16 @@ _RETRYABLE = {408, 409, 425, 429, 500, 502, 503, 504}
 _NETWORK_ERRORS = (error.URLError, http.client.HTTPException, OSError)
 
 
+class RequestError(RuntimeError):
+    """Report a sanitized provider failure with the HTTP status when available."""
+
+    def __init__(self, message: str, *, status: int | None = None) -> None:
+        """Keep status available for callers that distinguish quota from transport errors."""
+
+        super().__init__(message)
+        self.status = status
+
+
 class Work(NamedTuple):
     """Describe what is submitted, for example a 90-second hosted Whisper clip."""
 
@@ -43,9 +53,9 @@ class Request(NamedTuple):
             try:
                 data = json.loads(raw)
             except (UnicodeError, ValueError):
-                raise RuntimeError(f"{self.provider} returned invalid JSON.") from None
+                raise RequestError(f"{self.provider} returned invalid JSON.") from None
             if not isinstance(data, dict):
-                raise RuntimeError(f"{self.provider} returned an invalid response.")
+                raise RequestError(f"{self.provider} returned an invalid response.")
             if self.work.kind is resources.Kind.TEXT:
                 usage = resources.Usage.token_counts(data.get("usage"))
             return data
@@ -90,12 +100,12 @@ class Request(NamedTuple):
                 # Daily quotas may request hours of backoff. Preserve the job for a later retry.
                 retry_after = exc.headers.get("Retry-After")
                 if exc.code not in _RETRYABLE or attempt == retries or _delay(attempt, retry_after) > 90:
-                    raise RuntimeError(f"{self.provider} request failed with {status}: {detail}") from None
+                    raise RequestError(f"{self.provider} request failed with {status}: {detail}", status=exc.code) from None
             except _NETWORK_ERRORS as exc:
                 resources.record(self.work.kind, self.provider, self.work.model, attempts=1)
                 status = self._redact(str(getattr(exc, "reason", exc)))
                 if attempt == retries:
-                    raise RuntimeError(f"{self.provider} request failed: {status}") from None
+                    raise RequestError(f"{self.provider} request failed: {status}") from None
             delay = _delay(attempt, retry_after)
             print(f"{self.provider} request failed ({status}); retrying {attempt + 1}/{retries} in {delay:g}s...")
             time.sleep(delay)

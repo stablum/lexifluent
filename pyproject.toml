@@ -1,6 +1,6 @@
 [project]
 name = "lexifluent"
-version = "0.7.27"
+version = "0.7.28"
 requires-python = ">=3.14,<3.15"
 dependencies = [
     "yt-dlp[default]",
@@ -14,6 +14,7 @@ dependencies = [
     "rapidfuzz>=3.14,<4",
     "Babel>=2.17,<3",
     "keyring>=25,<26",
+    "jsonschema>=4.23,<5",
 ]
 
 [project.optional-dependencies]

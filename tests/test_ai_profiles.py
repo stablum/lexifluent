@@ -22,6 +22,7 @@ from lexifluent import openai_client
 from lexifluent import pipeline
 from lexifluent import runlog
 from lexifluent import srt
+from lexifluent import translation_review
 from lexifluent import whisper_cloud
 
 
@@ -67,7 +68,8 @@ class ProviderRequestTests(unittest.TestCase):
     def test_text_profile_routes_responses_and_chat(self):
         """Every text backend uses its fixed model and preserves the JSON schema."""
 
-        schema = {"type": "object", "additionalProperties": False, "properties": {}, "required": []}
+        schema = {"type": "object", "additionalProperties": False,
+                  "properties": {"ok": {"type": "boolean"}}, "required": ["ok"]}
         payload = {"model": "default", "instructions": "Translate", "input": "Hallo.",
                    "text": {"format": {"type": "json_schema", "name": "cue", "schema": schema, "strict": True}}}
         for provider in (key for key, spec in profiles.SPECS.items() if spec.text_model):
@@ -90,17 +92,69 @@ class ProviderRequestTests(unittest.TestCase):
                     self.assertTrue(req.url.endswith("/v1/chat/completions"))
                     self.assertEqual(actual["messages"][-1]["content"], payload["input"])
                     if provider == profiles.Provider.CLOUDFLARE:
-                        self.assertEqual(actual["response_format"], {"type": "json_object"})
+                        self.assertEqual(actual["response_format"], {"type": "json_schema", "json_schema": {
+                            "name": "cue", "strict": True, "schema": schema,
+                        }})
                         self.assertEqual(actual["chat_template_kwargs"], {"enable_thinking": False})
                         self.assertEqual(actual["max_completion_tokens"], 4096)
-                        self.assertEqual(json.loads(actual["messages"][0]["content"].rsplit("\n", 1)[1]), schema)
-                        self.assertEqual(send.call_args.kwargs, {"timeout": 60, "retries": 1})
+                        self.assertEqual(send.call_args.kwargs, {"timeout": 60, "retries": 0})
                     else:
                         self.assertEqual(actual["response_format"]["json_schema"]["schema"], schema)
                     self.assertEqual(result["usage"]["input_tokens"], 10)
                 else:
                     self.assertTrue(req.url.endswith("/v1/responses"))
                     self.assertEqual(actual["text"]["format"]["schema"], schema)
+
+    def test_cloudflare_retries_invalid_schema_through_one_named_result(self):
+        """A syntactically valid but incomplete review must pass the same contract on retry."""
+
+        profile = _profile(profiles.Provider.CLOUDFLARE)
+        args = argparse.Namespace(_ai_settings=profiles.Settings((profile,), profile.id))
+        fmt = translation_review.review_format([5, 6])
+        payload = {"model": "default", "input": "Review", "text": {"format": fmt}}
+        incomplete = {"choices": [{"message": {"content": '{"reviewed_indexes":[5,5],"issues":[]}'},
+                                   "finish_reason": "stop"}]}
+        answer = '{"reviewed_indexes":[5,6],"issues":[]}'
+        tool = {"type": "function", "function": {"name": fmt["name"], "arguments": answer}}
+        complete = {"choices": [{"message": {"content": None, "tool_calls": [tool]}, "finish_reason": "tool_calls"}]}
+        with (
+            mock.patch.object(profiles.provider_credentials, "get", return_value="fake-test-key"),
+            mock.patch.object(ai_http.Request, "send", autospec=True, side_effect=[incomplete, complete]) as send,
+        ):
+            result = openai_client.responses_api_request(args, payload)
+
+        self.assertEqual(openai_client.response_output_text(result), answer)
+        self.assertEqual(send.call_count, 2)
+        first, second = [json.loads(call.args[0].body) for call in send.call_args_list]
+        self.assertEqual(first["model"], second["model"])
+        self.assertEqual(second["tool_choice"]["function"]["name"], fmt["name"])
+        remote = second["tools"][0]["function"]["parameters"]
+        self.assertEqual(first["response_format"]["json_schema"]["schema"], remote)
+        self.assertNotIn("uniqueItems", remote["properties"]["reviewed_indexes"])
+        self.assertTrue(fmt["schema"]["properties"]["reviewed_indexes"]["uniqueItems"])
+        self.assertEqual(remote["properties"]["reviewed_indexes"]["items"]["enum"], [5, 6])
+        self.assertNotIn("response_format", second)
+        self.assertEqual([call.kwargs["retries"] for call in send.call_args_list], [0, 0])
+
+    def test_cloudflare_quota_and_auth_failures_do_not_trigger_format_retry(self):
+        """A different response envelope cannot restore quota or credentials."""
+
+        profile = _profile(profiles.Provider.CLOUDFLARE)
+        args = argparse.Namespace(_ai_settings=profiles.Settings((profile,), profile.id))
+        payload = {"model": "default", "input": "Review",
+                   "text": {"format": translation_review.review_format([1])}}
+        for status in (401, 403, 429):
+            with (
+                self.subTest(status=status),
+                mock.patch.object(profiles.provider_credentials, "get", return_value="fake-test-key"),
+                mock.patch.object(ai_http.Request, "send", autospec=True,
+                                  side_effect=ai_http.RequestError("refused", status=status)) as send,
+                self.assertRaisesRegex(ai_http.RequestError, "refused"),
+            ):
+                try:
+                    openai_client.responses_api_request(args, payload)
+                finally:
+                    send.assert_called_once()
 
     def test_cloud_pipeline_resumes_without_local_whisper(self):
         """A failed second upload preserves the first clip and never needs CUDA."""

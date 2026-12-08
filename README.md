@@ -1003,8 +1003,11 @@ A malformed or incomplete review reply is retried in two smaller groups.
 After confirming cue coverage, Lexifluent discards malformed suggestions
 and independently verifies eligible edits. If verification returns malformed
 or incomplete verdicts, the original cue text is kept.
-Lexifluent requests JSON with thinking disabled and caps request waits
-before handing the work back to the queue. Persistent translation findings
+Gemma requests use a named JSON Schema with thinking disabled. Lexifluent
+validates each reply locally and retries an invalid reply once through the same
+Gemma model as a named function result. The application reads only the returned
+arguments. Authentication and quota errors are reported without a format retry.
+Request waits are capped before work returns to the queue. Persistent translation findings
 get one independent confirmation before they can block publication.
 
 Profile names, provider choices, and active selections are shared across
