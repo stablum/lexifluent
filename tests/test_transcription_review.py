@@ -135,6 +135,22 @@ class TranscriptionReviewTests(unittest.TestCase):
         self.assertTrue(self._pair.ready())
         self.assertEqual(self._pair.sidecar.read_text(encoding="utf-8"), self._source)
 
+    def test_cloudflare_keeps_original_when_verification_has_no_decisions(self) -> None:
+        """A covered batch can finish when Gemma fails to verify its own suggestion."""
+
+        profile = ai_profiles.Profile.edited("Workers", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-key")
+        args = argparse.Namespace(language="en", _ai_settings=ai_profiles.Settings((profile,), text_id=profile.id))
+        self._review = review.TranscriptionReview(self._pair, args)
+        self._review.begin()
+        formatting = {"cue": 1, "original": "Ze bleef erg leiden onder de pijn.",
+                      "replacement": "Ze bleef erg leiden, onder de pijn.", "reason": "Add a comma."}
+        api = self._run({"edits": [], "formatting": [formatting]}, {"decisions": []})
+        verify = api.call_args.args[1]
+        self.assertIn("one verdict per candidate", verify["instructions"])
+        self.assertNotIn("reviewed_cues", verify["instructions"])
+        self.assertTrue(self._pair.ready())
+        self.assertEqual(self._pair.sidecar.read_text(encoding="utf-8"), self._source)
+
     def test_clean_or_uncertain_batch_stays_identical_without_verification(self) -> None:
         """Do not manufacture corrections; e.g. uncertainty costs only the initial request."""
 

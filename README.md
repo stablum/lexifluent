@@ -1001,7 +1001,8 @@ retryable and keeps the selected provider. For Gemma on Cloudflare, subtitle
 review uses at most six cues per request and translation uses at most 12.
 A malformed or incomplete review reply is retried in two smaller groups.
 After confirming cue coverage, Lexifluent discards malformed suggestions
-and independently verifies eligible edits.
+and independently verifies eligible edits. If verification returns malformed
+or incomplete verdicts, the original cue text is kept.
 Lexifluent requests JSON with thinking disabled and caps request waits
 before handing the work back to the queue.
 
