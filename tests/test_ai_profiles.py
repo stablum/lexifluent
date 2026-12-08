@@ -168,7 +168,7 @@ class ProfileDialogTests(unittest.TestCase):
         cloudflare = _profile(profiles.Provider.CLOUDFLARE, "Workers AI access")
         settings = profiles.Settings((luna, groq, cloudflare), speech_id=cloudflare.id,
                                      local_model="small", local_device="cpu")
-        dialog = library_ai_settings.ProfilesDialog(settings, {})
+        dialog = library_ai_settings.ProfilesDialog(settings)
         self.addCleanup(dialog.deleteLater)
         self.assertEqual(dialog._speech.findData(luna.id), -1)
         self.assertTrue(dialog._form.isRowVisible(dialog._speech_model))

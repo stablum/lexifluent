@@ -80,16 +80,16 @@ class _ProviderGuide(QtWidgets.QDialog):
 
 
 class ProfilesDialog(QtWidgets.QDialog):
-    """Stage per-role provider choices and credential edits until Settings is saved."""
+    """Stage per-role provider choices and credential edits in one dialog."""
 
-    def __init__(self, settings: ai_profiles.Settings, keys: dict[str, str], parent=None) -> None:
+    def __init__(self, settings: ai_profiles.Settings, parent=None) -> None:
         """Create a cancellable editor for the app-wide profiles."""
 
         super().__init__(parent)
         self.setWindowTitle(i18n.tr("AI providers"))
         self.setMinimumWidth(530)
         self._profiles = {profile.id: profile for profile in settings.profiles}
-        self._keys = keys.copy()
+        self._keys: dict[str, str] = {}
         active = self._active_section(settings)
         self._list = QtWidgets.QListWidget()
         self._list.setMinimumHeight(140)
@@ -105,7 +105,7 @@ class ProfilesDialog(QtWidgets.QDialog):
             actions.addWidget(button)
         actions.addStretch()
         buttons = QtWidgets.QDialogButtonBox(
-            QtWidgets.QDialogButtonBox.StandardButton.Ok | QtWidgets.QDialogButtonBox.StandardButton.Cancel,
+            QtWidgets.QDialogButtonBox.StandardButton.Save | QtWidgets.QDialogButtonBox.StandardButton.Cancel,
         )
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
@@ -117,10 +117,12 @@ class ProfilesDialog(QtWidgets.QDialog):
         layout = QtWidgets.QVBoxLayout(self)
         layout.addWidget(active)
         layout.addWidget(saved, 1)
-        notice = QtWidgets.QLabel(i18n.tr(
+        scope = i18n.tr("Provider profiles and selections apply to all language pairs.")
+        privacy = i18n.tr(
             "Hosted Whisper uploads extracted audio. Text providers receive subtitle and practice text. "
             "The system credential store protects saved API keys."
-        ))
+        )
+        notice = QtWidgets.QLabel(f"{scope}\n{privacy}")
         notice.setWordWrap(True)
         notice.setObjectName("settingsNote")
         layout.addWidget(notice)

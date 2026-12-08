@@ -366,8 +366,8 @@ for YouTube in `~/.local/bin` or another directory on your desktop session's
 WSLg for the desktop window and audio. When saving a provider token for the
 first time, Debian may ask you to create a default keyring. Choose a password
 for the local keyring in the system prompt. On later saves, unlock the
-keyring if prompted. If saving fails, the Settings dialog keeps your draft
-so you can retry.
+keyring if prompted. If saving fails, the AI providers dialog keeps your
+draft so you can retry.
 
 ### First launch and updates
 
@@ -400,7 +400,7 @@ before this launcher change, save **Start quietly in the system tray when I
 sign in** in Settings to refresh the registered command. The catalog and media
 are still in `~/Videos/yt-whisper-subs` by default.
 
-In **lexifluent → Settings → Configure AI providers**, choose a hosted
+In **lexifluent → Configure AI providers…**, choose a hosted
 transcription and text provider. Choose a cloud voice in **Practice →
 Configure voices**. Run the same installer again after updating the checkout
 or moving it. Add `--piper`, `--whisper cpu`, or `--whisper cuda` to install
@@ -918,12 +918,13 @@ of the status bar, where it stays visible during activity messages. Both use
 
 ### AI Providers
 
-Open **lexifluent → Settings… → Configure AI providers…**. In **Saved provider
-profiles**, add a profile with a name, provider, and API key. Cloudflare also
+Open **lexifluent → Configure AI providers…**. In **Saved provider profiles**,
+add a profile with a name, provider, and API key. Cloudflare also
 needs your account ID and an API token with Workers AI access. You can save
 several accounts with the same provider. In **Active providers**, use the
 dropdowns to choose which profile handles each role and see the model it uses.
-Choose **Save** in Library Settings to apply the selections to new work.
+Choose **Save** in AI providers to apply the selections to new work across
+all language pairs.
 
 In **Add profile…** or **Edit profile…**, choose **Compare providers…** beside
 the provider selector to see which jobs each API supports, free allowances,
@@ -3803,8 +3804,8 @@ practice API whenever approved unused stock is insufficient.
 
 #### Cloud voice setup
 
-1. Add a named Speechify or Cartesia profile in **lexifluent → Settings… →
-   Configure AI providers…** and save Settings. Accounts can be reused
+1. Add a named Speechify or Cartesia profile in **lexifluent → Configure AI
+   providers…** and click **Save**. Accounts can be reused
    across language pairs and their keys are stored in the system credential store.
 2. In **Practice → Configure voices…**, add a voice, select its cloud engine and
    API profile, and paste the voice ID from the provider. The voice uses the

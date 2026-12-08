@@ -7,13 +7,15 @@ import sys
 import tempfile
 import time
 import unittest
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import ExitStack, redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
 from PySide6 import QtWidgets
 
 from tests import practice_fixtures
+from lexifluent import ai_profiles
+from lexifluent import library_ai_settings
 from lexifluent import app, language_pairs, library_artifacts, library_db, library_language_pairs
 from lexifluent import library_pipeline, library_practice, library_practice_ready, library_types
 from lexifluent import openai_translate, pipeline, playback, practice, practice_service, practice_stats
@@ -233,6 +235,70 @@ class LanguagePairTests(unittest.TestCase):
             self.assertEqual((root / "subtitles" / sidecar.name).read_text(encoding="utf-8"), spanish)
             self.assertEqual(video.with_suffix(".srt").read_text(encoding="utf-8"), dutch)
             self.assertEqual(dutch_archive.read_text(encoding="utf-8"), dutch)
+
+    def test_ai_provider_saved_in_one_pair_is_used_in_another(self) -> None:
+        """Save once from the app menu and reuse the profile in a new pair and its worker."""
+
+        qt = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+        italian = language_pairs.LanguagePair.parse("it-en")
+        profile = ai_profiles.Profile.edited("Workers AI", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-token")
+        settings = ai_profiles.Settings((profile,), profile.id, profile.id)
+
+        opened = []
+
+        def click_save(dialog):
+            """Populate the transient profile and use the dialog's real Save button."""
+
+            opened.append(dialog)
+            if not dialog._profiles:
+                dialog._profiles[profile.id] = profile
+                dialog._keys[profile.credential] = "test-token"
+                dialog._populate(profile.id, profile.id)
+            buttons = dialog.findChild(QtWidgets.QDialogButtonBox)
+            buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Save).click()
+            return dialog.result()
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            ExitStack() as cleanup,
+            mock.patch.object(vocabulary_worker.VocabularyService, "resume"),
+            mock.patch.object(library_practice_ready.PracticeReady, "check"),
+            mock.patch.object(ai_profiles, "_library_settings", ai_profiles.Settings()),
+            mock.patch.object(ai_profiles.provider_credentials, "put", side_effect=[RuntimeError("Locked"), None]) as put,
+            mock.patch.object(QtWidgets.QMessageBox, "warning") as warn,
+            mock.patch.object(library_ai_settings.ProfilesDialog, "exec", click_save),
+        ):
+            base = Path(tmp).resolve()
+            registry = language_pairs.Registry(base)
+            sessions = library_language_pairs.Sessions(registry, {"python": Path(sys.executable)}, qt)
+            original = sessions.window(registry.active)
+            cleanup.callback(original._prepare_to_quit)
+            app_menu = original.menuBar().actions()[0].menu()
+            configure = next(action for action in app_menu.actions() if action.text() == "Configure AI providers…")
+            configure.trigger()
+            self.assertEqual(len(opened), 2)
+            self.assertIs(opened[0], opened[1])
+            warn.assert_called_once()
+            self.assertEqual(put.call_args_list, [mock.call(profile.credential, "test-token")] * 2)
+
+            sessions._switch(italian)
+            other = sessions.window(italian)
+            cleanup.callback(other._prepare_to_quit)
+            cleanup.callback(other.hide)
+            self.assertEqual(ai_profiles.load(other._app_db), settings)
+            self.assertEqual(other._service.db.setting("ai_provider_profiles", ""), "")
+            self.assertEqual(ai_profiles.text_profile(argparse.Namespace()), profile)
+
+            argv = ["lexifluent_cli.py", "sample.mkv", "--library-ai", "--out-dir", str(italian.root(base)),
+                    "--language", "it", "--reference-language", "en"]
+            with (
+                mock.patch.object(sys, "argv", argv),
+                mock.patch.object(app.proc, "configure_stdio"),
+                mock.patch.object(app.pipeline, "run_pipeline", return_value=0) as run,
+                redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(app.main(), 0)
+                self.assertEqual(run.call_args.args[0]._ai_settings, settings)
 
     def test_native_pair_menu_retains_windows_and_restores_selection(self) -> None:
         """Switch via a native action while keeping the existing window's search state."""
