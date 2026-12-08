@@ -156,6 +156,20 @@ class ProviderRequestTests(unittest.TestCase):
                 finally:
                     send.assert_called_once()
 
+    def test_cloud_clip_overlap_stitches_only_matching_audio(self):
+        """Keep the repeated phrase once at a seam, while preserving honest repetition."""
+
+        first = srt.SubtitleCue(477_380, 482_480, "does make a big difference and then we get that milder")
+        second = srt.SubtitleCue(477_500, 483_080, "make a big difference and then we get that milder Atlantic")
+        following = srt.SubtitleCue(483_080, 488_220, "flow coming in")
+        expected = srt.SubtitleCue(477_380, 483_080, "does make a big difference and then we get that milder Atlantic")
+        self.assertEqual(whisper_cloud._join_clips([[first], [second, following]]), [expected, following])
+        self.assertEqual(whisper_cloud._join_clips([[first, second]]), [first, second])
+        separate = second._replace(start_ms=483_000, end_ms=488_000)
+        self.assertEqual(whisper_cloud._join_clips([[first], [separate]]), [first, separate])
+        different = second._replace(text="Different words with overlapping timing.")
+        self.assertEqual(whisper_cloud._join_clips([[first], [different]]), [first, different])
+
     def test_cloud_pipeline_resumes_without_local_whisper(self):
         """A failed second upload preserves the first clip and never needs CUDA."""
 

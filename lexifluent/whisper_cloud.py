@@ -4,6 +4,7 @@ import argparse
 import base64
 import json
 import math
+import re
 import tempfile
 from pathlib import Path
 from uuid import uuid4
@@ -87,6 +88,39 @@ def _cues(segments: list, offset: int, start: int, end: int) -> list[srt.Subtitl
     return cues
 
 
+def _merge_clip_overlap(left: srt.SubtitleCue, right: srt.SubtitleCue) -> srt.SubtitleCue | None:
+    """Merge a strong suffix/prefix match at an overlapping Whisper clip boundary."""
+
+    overlap_ms = left.end_ms - right.start_ms
+    if right.start_ms < left.start_ms or overlap_ms <= 0:
+        return None
+    left_ms, right_ms = left.end_ms - left.start_ms, right.end_ms - right.start_ms
+    if overlap_ms < 0.5 * min(left_ms, right_ms):
+        return None
+    before, after = left.text.split(), right.text.split()
+    left_words = [re.sub(r"^\W+|\W+$", "", word.casefold()) for word in before]
+    right_words = [re.sub(r"^\W+|\W+$", "", word.casefold()) for word in after]
+    shortest = min(len(before), len(after))
+    for count in range(shortest, max(4, math.ceil(0.6 * shortest)) - 1, -1):
+        if all(right_words[:count]) and left_words[-count:] == right_words[:count]:
+            text = " ".join(before[:-count] + after)
+            return srt.SubtitleCue(left.start_ms, max(left.end_ms, right.end_ms), text)
+    return None
+
+
+def _join_clips(chunks: list[list[srt.SubtitleCue]]) -> list[srt.SubtitleCue]:
+    """Stitch duplicated audio between adjacent clips while preserving within-clip speech."""
+
+    joined: list[srt.SubtitleCue] = []
+    for chunk in chunks:
+        cues = sorted(chunk)
+        if joined and cues and (merged := _merge_clip_overlap(joined[-1], cues[0])):
+            joined[-1] = merged
+            cues = cues[1:]
+        joined.extend(cues)
+    return sorted(joined)
+
+
 def _read_checkpoint(path: Path, identity: list) -> list:
     """Reuse completed clips only for the same source revision, language, and backend."""
 
@@ -132,8 +166,8 @@ def transcribe(audio: Path, target: Path, checkpoint: Path, args: argparse.Names
             segments = _segments(req.send(timeout=180, retries=2), profile.provider)
             completed.append(_cues(segments, offset, start, end))
             yield_files.atomic_write(checkpoint, json.dumps({"identity": identity, "chunks": completed}))
-    cues = sorted(cue._replace(end_ms=min(cue.end_ms, duration)) for chunk in completed for cue in chunk
-                  if cue.start_ms < duration)
+    cues = [cue._replace(end_ms=min(cue.end_ms, duration)) for cue in _join_clips(completed)
+            if cue.start_ms < duration]
     with yield_files.staged_path(target) as stage:
         stage.write_text(srt.render_srt(cues, args), encoding="utf-8")
         if issue := srt.file_issue(stage):

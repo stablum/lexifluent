@@ -107,12 +107,31 @@ class ReviewFlowTests(unittest.TestCase):
         self._run(
             translations("One.", "Two.", "Three.", "Four."), review([1, 2, 3, 4], 1),
             translations("One.", "Two."), review([1, 2, 3], 1),
-            translations("One.", "Two."), review([1, 2, 3], 1), review([1]),
+            translations("One.", "Two."), review([1, 2, 3], 1),
+            {"decisions": [{"index": 1, "material_error": True, "kind": "omission",
+                             "source_span": "A noun from another cue.", "translation_span": "",
+                             "reason": "The cue lacks a noun."}]},
         )
         final = self._api.call_args.args[1]
-        self.assertIn("Independently confirm material errors", final["instructions"])
+        self.assertIn("A faithful incomplete fragment is acceptable", final["instructions"])
         self.assertEqual([pair["index"] for pair in json.loads(final["input"])["review"]], [1])
         self.assertTrue(self._dst.exists())
+
+    def test_cloudflare_grounded_confirmation_keeps_real_error_blocking(self) -> None:
+        """A last review with exact evidence still blocks an unfaithful translation."""
+
+        profile = ai_profiles.Profile.edited("Workers", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-key")
+        self._args._ai_settings = ai_profiles.Settings((profile,), text_id=profile.id)
+        with self.assertRaisesRegex(RuntimeError, "after 2 corrections"):
+            self._run(
+                translations("Wrong.", "Two.", "Three.", "Four."), review([1, 2, 3, 4], 1),
+                translations("Still wrong.", "Two."), review([1, 2, 3], 1),
+                translations("Wrong again.", "Two."), review([1, 2, 3], 1),
+                {"decisions": [{"index": 1, "material_error": True, "kind": "meaning",
+                                "source_span": "Een.", "translation_span": "Wrong again.",
+                                "reason": "The translation omits the number one."}]},
+            )
+        self.assertFalse(self._dst.exists())
 
     def test_resume_reuses_only_reviewed_chunks(self) -> None:
         """Retain a passed chunk while a later correction fails; e.g. resume without paying for it again."""

@@ -994,7 +994,8 @@ With hosted Whisper, transcript review still checks the text and abstains
 from corrections that require audio confirmation.
 
 Hosted Whisper uploads extracted audio in overlapping clips and saves
-completed clips until the primary SRT is ready. A retry reuses completed
+completed clips until the primary SRT is ready. Strong matches at the
+boundaries join duplicated speech once. A retry reuses completed
 clips for unchanged audio, model, and language. Provider limits and billing
 follow the selected account's plan. A provider error leaves the work
 retryable and keeps the selected provider. For Gemma on Cloudflare, subtitle
@@ -1008,7 +1009,8 @@ validates each reply locally and retries an invalid reply once through the same
 Gemma model as a named function result. The application reads only the returned
 arguments. Authentication and quota errors are reported without a format retry.
 Request waits are capped before work returns to the queue. Persistent translation findings
-get one independent confirmation before they can block publication.
+get one independent confirmation with exact cue evidence before they can
+block publication. Each cue can preserve an unfinished phrase from the source.
 
 Profile names, provider choices, and active selections are shared across
 language pairs in the app-wide SQLite settings. API keys are held by the
