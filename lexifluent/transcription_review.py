@@ -323,18 +323,23 @@ def _parse(output: str, key: str) -> list[dict]:
     return data[key]
 
 
-def _edits[T: (Edit, FormatEdit)](items: list[dict], cls: type[T]) -> list[T]:
-    """Validate persisted and proposed edit types alike; e.g. boolean indexes are invalid."""
+def _edits[T: (Edit, FormatEdit)](items: list[dict], cls: type[T], *, discard_invalid: bool = False) -> list[T]:
+    """Validate edit types, for example rejecting boolean cue indexes."""
 
     edits = []
     for item in items:
         if not isinstance(item, dict) or set(item) != set(cls._fields):
-            raise RuntimeError("Invalid transcription edit fields")
-        if any(type(item[key]) is not int for key in cls._fields if key in {"cue", "word"}):
-            raise RuntimeError("Invalid transcription edit index")
-        if any(not isinstance(item[key], str) for key in cls._fields if key not in {"cue", "word"}):
-            raise RuntimeError("Invalid transcription edit text")
-        edits.append(cls(**item))
+            issue = "Invalid transcription edit fields"
+        elif any(type(item[key]) is not int for key in cls._fields if key in {"cue", "word"}):
+            issue = "Invalid transcription edit index"
+        elif any(not isinstance(item[key], str) for key in cls._fields if key not in {"cue", "word"}):
+            issue = "Invalid transcription edit text"
+        else:
+            edits.append(cls(**item))
+            continue
+        if not discard_invalid:
+            raise RuntimeError(issue)
+        print(f"Discarded a malformed Cloudflare transcription suggestion: {issue}.", flush=True)
     return edits
 
 
@@ -652,10 +657,9 @@ class TranscriptionReview:
         covered = _parse(output, "reviewed_cues")
         if any(type(idx) is not int for idx in covered) or sorted(covered) != list(targets):
             raise _ReviewResponseError("Transcription review did not cover every requested cue exactly once")
-        proposed = _edits(_parse(output, "edits"), Edit)
-        if not self._dutch:
-            proposed = []  # The lexical and acoustic verifiers below rely on Dutch rules.
-        formatting = _edits(_parse(output, "formatting"), FormatEdit)
+        words = _parse(output, "edits")
+        proposed = _edits(words, Edit, discard_invalid=self._cloudflare) if self._dutch else []
+        formatting = _edits(_parse(output, "formatting"), FormatEdit, discard_invalid=self._cloudflare)
         groups: dict[tuple[int, str], list[Edit]] = {}
         audio_spans = set()
         for edit in proposed:

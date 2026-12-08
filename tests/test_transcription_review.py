@@ -122,6 +122,19 @@ class TranscriptionReviewTests(unittest.TestCase):
         self.assertTrue(self._pair.ready())
         self.assertEqual(self._pair.sidecar.read_text(encoding="utf-8"), source)
 
+    def test_cloudflare_discards_bad_suggestion_after_confirming_coverage(self) -> None:
+        """Keep reviewed cue text when a Gemma proposal is malformed."""
+
+        profile = ai_profiles.Profile.edited("Workers", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-key")
+        args = argparse.Namespace(language="en", _ai_settings=ai_profiles.Settings((profile,), text_id=profile.id))
+        self._review = review.TranscriptionReview(self._pair, args)
+        self._review.begin()
+        self._run({"edits": [], "formatting": [
+            {"cue": 1, "original": self._source, "replacement": [self._source], "reason": "Punctuation."}
+        ]})
+        self.assertTrue(self._pair.ready())
+        self.assertEqual(self._pair.sidecar.read_text(encoding="utf-8"), self._source)
+
     def test_clean_or_uncertain_batch_stays_identical_without_verification(self) -> None:
         """Do not manufacture corrections; e.g. uncertainty costs only the initial request."""
 
