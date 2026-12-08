@@ -36,7 +36,6 @@ from lexifluent import library_vocabulary
 from lexifluent import pipeline_progress as progress
 
 
-WINDOW_TITLE = i18n.mark("YouTube Library · lexifluent v{version}")
 _LIBRARY_TAB, _PRACTICE_TAB, _VOCABULARY_TAB = range(3)
 
 if TYPE_CHECKING:
@@ -230,7 +229,7 @@ class LibraryWindow(
         """
 
         version = lexifluent.__version__
-        self.setWindowTitle(i18n.tr(WINDOW_TITLE, version=version))
+        self.setWindowTitle(f"{lexifluent.APP_NAME} v{version}")
         self.resize(1480, 900)
         self.setMinimumSize(1050, 650)
         self.setStyleSheet(library_theme.STYLE)

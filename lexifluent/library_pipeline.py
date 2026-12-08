@@ -60,7 +60,7 @@ class PipelineDownloader:
 
         cmd = [
             str(self._python_exe),
-            str(cfg.PROJECT_DIR / "lexifluent.py"),
+            str(cfg.CLI_SCRIPT),
             "--url",
             record.meta.identity.url,
             "--out-dir",
@@ -96,7 +96,7 @@ class PipelineDownloader:
             source = ["--url", record.meta.identity.url]
         cmd = [
             str(self._python_exe),
-            str(cfg.PROJECT_DIR / "lexifluent.py"),
+            str(cfg.CLI_SCRIPT),
             *source,
             "--out-dir",
             str(self._out_dir),

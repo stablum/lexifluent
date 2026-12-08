@@ -41,7 +41,7 @@ def launch_command(out_dir: Path, paths: dict[str, Path] | None = None) -> str:
     managed = paths or proc.venv_paths()
     argv = [
         str(managed["python_gui"].resolve()),
-        str((cfg.PROJECT_DIR / "lexifluent_library.pyw").resolve()),
+        str((cfg.PROJECT_DIR / "lexifluent.pyw").resolve()),
         "--out-dir",
         str(out_dir.resolve()),
         "--start-hidden",

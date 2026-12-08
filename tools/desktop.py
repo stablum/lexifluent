@@ -6,11 +6,11 @@ import shutil
 import subprocess
 import sys
 
+import lexifluent
 from lexifluent import cfg
 from lexifluent import yield_files
 
 
-_NAME = "lexifluent"
 _WINDOWS_SHORTCUT = """
 $ErrorActionPreference = 'Stop'
 $programs = [Environment]::GetFolderPath('Programs', 'Create')
@@ -19,7 +19,7 @@ $link = $shell.CreateShortcut((Join-Path $programs "$env:LEXIFLUENT_SHORTCUT_NAM
 $link.TargetPath = $env:LEXIFLUENT_SHORTCUT_EXE
 $link.Arguments = $env:LEXIFLUENT_SHORTCUT_ARGS
 $link.WorkingDirectory = $env:LEXIFLUENT_SHORTCUT_ROOT
-$link.Description = 'YouTube subtitle library and language practice'
+$link.Description = 'Language learning with videos and subtitles'
 $link.Save()
 """
 
@@ -32,20 +32,20 @@ def register(paths: dict[str, Path]) -> None:
     args = ["-m", "tools.desktop", str(paths["venv_dir"].absolute())]
     if os.name == "nt":
         env = os.environ | {"LEXIFLUENT_SHORTCUT_EXE": str(python), "LEXIFLUENT_SHORTCUT_ARGS": subprocess.list2cmdline(args),
-                            "LEXIFLUENT_SHORTCUT_ROOT": str(root), "LEXIFLUENT_SHORTCUT_NAME": _NAME}
+                            "LEXIFLUENT_SHORTCUT_ROOT": str(root), "LEXIFLUENT_SHORTCUT_NAME": lexifluent.APP_NAME}
         subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _WINDOWS_SHORTCUT],
                        env=env, check=True)
         return
     data_home = Path(os.environ.get("XDG_DATA_HOME", ""))
     if not data_home.is_absolute():
         data_home = Path.home() / ".local/share"
-    path = data_home / "applications" / f"{_NAME}.desktop"
+    path = data_home / "applications" / f"{lexifluent.APP_NAME}.desktop"
     # GIO checks the executable before expanding %% field codes in arguments.
     command = "/usr/bin/env " + " ".join(_exec_arg(arg) for arg in (str(python), *args))
     entry = (
         "[Desktop Entry]\nType=Application\n"
-        f"Name={_NAME}\nExec={command}\nPath={_desktop_value(str(root))}\n"
-        "Comment=YouTube subtitle library and language practice\n"
+        f"Name={lexifluent.APP_NAME}\nExec={command}\nPath={_desktop_value(str(root))}\n"
+        "Comment=Language learning with videos and subtitles\n"
         "Icon=applications-multimedia\nTerminal=false\nCategories=AudioVideo;Education;\n"
     )
     yield_files.atomic_write(path, entry)
@@ -66,7 +66,7 @@ def _exec_arg(value: str) -> str:
 
 
 def _launch() -> int:
-    """Start the installed library from its menu entry, including WSLg keyring prompts."""
+    """Start the installed desktop app from its menu entry, including WSLg keyring prompts."""
 
     from lexifluent import library_bootstrap
 

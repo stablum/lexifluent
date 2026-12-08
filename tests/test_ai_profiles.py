@@ -103,7 +103,7 @@ class ProviderRequestTests(unittest.TestCase):
             root = Path(tmp)
             video = root / "example.mkv"
             video.touch()
-            argv = ["lexifluent.py", "--video-file", str(video), "--no-play",
+            argv = ["lexifluent_cli.py", "--video-file", str(video), "--no-play",
                     "--no-transcription-review", "--no-english-for-dutch"]
             with mock.patch.object(sys, "argv", argv):
                 args = cli.parse_args()

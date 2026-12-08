@@ -14,8 +14,6 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-import lexifluent
-
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6 import QtCore  # noqa: E402
@@ -123,15 +121,6 @@ class DetailPanelTests(unittest.TestCase):
         dialog = library_widgets.SettingsDialog(values)
 
         self.assertEqual(dialog.values(), values)
-
-    def test_window_title_uses_the_package_version_source(self) -> None:
-        """Keep the visible version derived from the sole package constant.
-
-        Example: a patch bump changes the title without another version edit.
-        """
-
-        title = library_gui.i18n.tr(library_gui.WINDOW_TITLE, version=lexifluent.__version__)
-        self.assertTrue(title.endswith(f"v{lexifluent.__version__}"))
 
     def test_metadata_footer_distinguishes_deferred_work(self) -> None:
         """Never describe a cooled-down lookup as actively queued.

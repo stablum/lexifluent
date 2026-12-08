@@ -1,7 +1,7 @@
 #!/usr/bin/env python
-"""Thin launcher for the modular lexifluent package.
+"""Launch the lexifluent subtitle pipeline from a terminal.
 
-Example: `python lexifluent.py --help`.
+Example: `python lexifluent_cli.py --help`.
 """
 
 from __future__ import annotations

@@ -48,13 +48,13 @@ class PlaybackSettingsTests(unittest.TestCase):
 
         for seconds in (0.05, 0.75, 2.75, 3600):
             with self.subTest(seconds=seconds):
-                argv = ["lexifluent.py", "--video-file", "sample.mkv", "--mpv-seek-seconds", str(seconds)]
+                argv = ["lexifluent_cli.py", "--video-file", "sample.mkv", "--mpv-seek-seconds", str(seconds)]
                 with mock.patch.object(sys, "argv", argv):
                     prefs = playback.PlaybackPrefs.from_args(cli.parse_args())
                 self.assertEqual(prefs.seek_seconds, seconds)
         for value in ("0", "-1", "0.01", "3601", "nan", "inf", "-inf", "invalid"):
             with self.subTest(value=value):
-                argv = ["lexifluent.py", "--video-file", "sample.mkv", f"--mpv-seek-seconds={value}"]
+                argv = ["lexifluent_cli.py", "--video-file", "sample.mkv", f"--mpv-seek-seconds={value}"]
                 with mock.patch.object(sys, "argv", argv), mock.patch.object(sys, "stderr", io.StringIO()):
                     with self.assertRaises(SystemExit) as stopped:
                         cli.parse_args()

@@ -605,7 +605,7 @@ class WindowRuntimeMixin(library_window_menus.MenusMixin):
     def _quit(self) -> None:
         """Exit explicitly even when minimize-to-tray is enabled.
 
-        Example: Library → Quit invokes `_quit()`.
+        Example: lexifluent → Quit invokes `_quit()`.
         """
 
         self._prepare_to_quit()

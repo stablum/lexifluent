@@ -54,7 +54,7 @@ class WindowsStartupTests(unittest.TestCase):
 
         self.assertIn('"' + str(paths["python_gui"].resolve()) + '"', command)
         self.assertIn('"' + str(root.resolve()) + '"', command)
-        self.assertIn("lexifluent_library.pyw", command)
+        self.assertIn("lexifluent.pyw", command)
         self.assertTrue(command.endswith("--start-hidden"))
 
     def test_enable_writes_one_named_value(self) -> None:

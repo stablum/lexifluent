@@ -20,6 +20,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6 import QtCore  # noqa: E402
 from PySide6 import QtWidgets  # noqa: E402
 
+import lexifluent  # noqa: E402
 from lexifluent import library_gui  # noqa: E402
 from lexifluent import library_model  # noqa: E402
 from lexifluent import library_service  # noqa: E402
@@ -114,6 +115,16 @@ class ChannelRefreshTests(unittest.TestCase):
         self._window.deleteLater()
         self._app.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
         self._tmp.cleanup()
+
+    def test_desktop_window_and_tray_use_the_app_name(self) -> None:
+        """Show lexifluent in the app chrome and keep the catalog tab explicit."""
+
+        window = self._window
+        self.assertEqual(window.windowTitle(), f"lexifluent v{lexifluent.__version__}")
+        self.assertEqual(window.menuBar().actions()[0].text(), "lexifluent")
+        self.assertEqual(window._tray.toolTip(), "lexifluent")
+        self.assertEqual(window._tray_menu.actions()[0].text(), "Open lexifluent")
+        self.assertEqual(window._workspace_tabs.tabText(0), "YouTube Library")
 
     def _wait_for(self, predicate: Callable[[], bool]) -> None:
         """Process real GUI events until a bounded worker observation succeeds.

@@ -14,7 +14,7 @@ from lexifluent import proc
 def main() -> int:
     """Relaunch in the managed environment or enter Qt when already there.
 
-    Example: `raise SystemExit(main())` from `lexifluent_library.pyw`.
+    Example: `raise SystemExit(main())` from `lexifluent.pyw`.
     """
 
     proc.configure_stdio()

@@ -145,7 +145,7 @@ class VoiceEditor(QtWidgets.QWidget):
         cloud_form.addRow(i18n.tr('API profile'), self._account)
         cloud_form.addRow(i18n.tr('Voice ID'), self._cloud_voice)
         cloud_form.addRow(i18n.tr('Voice locale (optional)'), self._locale)
-        note = QtWidgets.QLabel(i18n.tr('Create an API profile in Library Settings. Find voice IDs in your provider’s voice library.'))
+        note = QtWidgets.QLabel(i18n.tr('Create an API profile in Settings. Find voice IDs in your provider’s voice library.'))
         note.setWordWrap(True)
         cloud_form.addRow(note)
         form.addRow(self._cloud)

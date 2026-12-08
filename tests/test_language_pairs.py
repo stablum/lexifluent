@@ -148,13 +148,13 @@ class LanguagePairTests(unittest.TestCase):
             base = Path(tmp)
             for path, flags, error in cases:
                 root = base / path
-                argv = ["lexifluent.py", "sample.mkv", "--out-dir", str(root), *flags]
+                argv = ["lexifluent_cli.py", "sample.mkv", "--out-dir", str(root), *flags]
                 with self.subTest(path=path, flags=flags), mock.patch.object(sys, "argv", argv):
                     with redirect_stderr(io.StringIO()) as stderr:
                         self.assertEqual(app.main(), 1)
                     self.assertIn(error, stderr.getvalue())
 
-            argv = ["lexifluent.py", "sample.mkv", "--out-dir", str(base / "language-pairs/nl-fr"),
+            argv = ["lexifluent_cli.py", "sample.mkv", "--out-dir", str(base / "language-pairs/nl-fr"),
                     "--reference-language", "fr"]
             with mock.patch.object(sys, "argv", argv), redirect_stderr(io.StringIO()) as stderr:
                 with self.assertRaises(SystemExit) as exc:
@@ -188,7 +188,7 @@ class LanguagePairTests(unittest.TestCase):
         ):
             base = Path(tmp).resolve()
             for path, flags, expected in cases:
-                argv = ["lexifluent.py", "sample.mkv", "--out-dir", str(base / path), *flags]
+                argv = ["lexifluent_cli.py", "sample.mkv", "--out-dir", str(base / path), *flags]
                 with self.subTest(path=path, flags=flags), mock.patch.object(sys, "argv", argv):
                     self.assertEqual(app.main(), 0)
                     self.assertEqual(run.call_args.args[2], base / expected)
@@ -207,7 +207,7 @@ class LanguagePairTests(unittest.TestCase):
             dutch_archive.write_text(dutch, encoding="utf-8")
             video.with_suffix(".srt").write_text(dutch, encoding="utf-8")
             spanish = _SRT.format(line="Esta es una frase en español.")
-            argv = ["lexifluent.py", str(video), "--out-dir", str(base), "--language", "es",
+            argv = ["lexifluent_cli.py", str(video), "--out-dir", str(base), "--language", "es",
                     "--no-play", "--no-transcription-review", "--no-compact-subs", "--subtitle-gap-extension", "0"]
 
             def transcribe(_audio, target, *_args):

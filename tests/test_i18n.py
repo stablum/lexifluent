@@ -121,12 +121,12 @@ class WidgetTests(unittest.TestCase):
     def test_settings_and_practice_navigation_in_all_languages(self) -> None:
         """Check localized navigation and native captions; e.g. Spanish UI retains stable exercise IDs."""
 
-        expected = {"en": ("Library settings", "Reading comprehension", "Save"),
-                    "nl": ("Bibliotheekinstellingen", "Leesbegrip", "Opslaan"),
-                    "fr": ("Paramètres de la bibliothèque", "Compréhension écrite", "Enregistrer"),
-                    "it": ("Impostazioni della raccolta", "Comprensione scritta", "Salva"),
-                    "de": ("Bibliothekseinstellungen", "Leseverstehen", "Speichern"),
-                    "es": ("Ajustes de la biblioteca", "Comprensión lectora", "Guardar")}
+        expected = {"en": ("Settings", "Reading comprehension", "Save"),
+                    "nl": ("Instellingen", "Leesbegrip", "Opslaan"),
+                    "fr": ("Paramètres", "Compréhension écrite", "Enregistrer"),
+                    "it": ("Impostazioni", "Comprensione scritta", "Salva"),
+                    "de": ("Einstellungen", "Leseverstehen", "Speichern"),
+                    "es": ("Ajustes", "Comprensión lectora", "Guardar")}
         self.assertEqual(expected.keys(), i18n.LANGUAGES.keys())
         values = library_widgets.SettingsValues(4, "", True, False, 50, "")
         engine = practice_service.PracticeService(self.db, practice_fixtures.FakeGenerator())

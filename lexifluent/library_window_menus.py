@@ -7,6 +7,7 @@ from PySide6 import QtCore
 from PySide6 import QtGui
 from PySide6 import QtWidgets
 
+import lexifluent
 from lexifluent import i18n
 
 
@@ -19,11 +20,11 @@ class MenusMixin:
         Example: called once after action wiring.
         """
 
-        file_menu = self.menuBar().addMenu(i18n.tr('Library'))
-        settings = file_menu.addAction(i18n.tr('Settings…'))
+        app_menu = self.menuBar().addMenu(lexifluent.APP_NAME)
+        settings = app_menu.addAction(i18n.tr('Settings…'))
         settings.triggered.connect(self._edit_settings)
-        file_menu.addSeparator()
-        quit_action = file_menu.addAction(i18n.tr('Quit'))
+        app_menu.addSeparator()
+        quit_action = app_menu.addAction(i18n.tr('Quit'))
         quit_action.triggered.connect(self._quit)
         channel_menu = self.menuBar().addMenu(i18n.tr('Channel'))
         channel_menu.addAction(i18n.tr('Track channel…'), self._add_channel)
@@ -93,9 +94,9 @@ class MenusMixin:
         icon = self.style().standardIcon(QtWidgets.QStyle.StandardPixmap.SP_MediaPlay)
         self.setWindowIcon(icon)
         tray = QtWidgets.QSystemTrayIcon(icon, self)
-        tray.setToolTip(i18n.tr('lexifluent YouTube Library'))
+        tray.setToolTip(lexifluent.APP_NAME)
         menu = QtWidgets.QMenu(self)
-        menu.addAction(i18n.tr('Show library'), self._show_library)
+        menu.addAction(i18n.tr('Open lexifluent'), self._show_library)
         menu.addAction(i18n.tr('Practice…'), self._show_practice)
         menu.addAction(i18n.tr('Practice activity…'), lambda: self._show_practice(True))
         menu.addAction(i18n.tr('Check now'), self.check_now)

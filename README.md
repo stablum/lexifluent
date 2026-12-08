@@ -1,32 +1,17 @@
 # lexifluent
 
-lexifluent is a desktop app for learning languages with YouTube and local
-videos. It combines bilingual subtitles, saved vocabulary, and spaced practice.
+lexifluent is a Windows and Linux desktop app for learning languages with
+YouTube and local videos. It brings bilingual subtitles, saved vocabulary, and
+spaced practice together in the **YouTube Library**, **Practice**, and
+**Vocabulary** tabs. Launch it with `python -m lexifluent` or, on Windows,
+`lexifluent.pyw`. The [language pair selector](#language-pairs) switches
+catalogs and exercises without restarting.
 
-`lexifluent.py` launches a Windows and Linux subtitle pipeline for
-YouTube videos and local video files. The implementation lives in the
-`lexifluent/` package. It downloads a lossy compressed video when given a
-URL, extracts a small lossy audio track, creates primary language subtitles
-with local or hosted Whisper, conservatively checks their words, punctuation and
-capitalization with Luna, optionally translates subtitles into a reference language
-with the OpenAI Responses API, can create bilingual topic chapters from the
-finished timestamped transcript, and optionally launches `mpv` with dual
-subtitles and chapter navigation.
-
-`lexifluent_library.pyw` is the native desktop companion. It presents
-downloaded and remote channel videos in a searchable library, persists YouTube
-metadata, tracks channel uploads, optionally runs the existing subtitle
-pipeline for new videos, and opens downloaded entries through the same `mpv`
-dual-subtitle playback implementation. It is a PySide6 desktop application
-with YouTube Library, Practice, and Vocabulary tabs in one maximizable window.
-The [language pair selector](#language-pairs) switches the catalog and its exercises
-without restarting.
-The [AI provider settings](#ai-providers) also let the library use hosted
-Whisper without installing Torch or running local transcription.
-
-This README is intentionally extensive. It is meant both as user documentation
-and as a design handoff for future Codex sessions that need to modify the
-script without rediscovering all of the local decisions.
+`lexifluent_cli.py` runs the subtitle pipeline from a terminal. It accepts
+YouTube URLs or local video files, transcribes audio with local or hosted
+Whisper, and can review subtitles, translate them, generate bilingual chapters,
+and open both subtitle tracks in mpv. The desktop app uses this same pipeline
+for downloads and repairs.
 
 ## Screenshots
 
@@ -151,7 +136,7 @@ The script is optimized for this workflow:
 The script can also be used on a local video file, can skip playback, can avoid
 English translation, and can fall back to Whisper's built-in audio translation.
 
-The companion library is optimized for a second workflow:
+The desktop app supports this workflow:
 
 1. Scan every existing ID-named or old title-with-ID video into a durable SQLite
    catalog.
@@ -215,7 +200,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 
 | Area | Default |
 | --- | --- |
-| Library/practice interface language | English by default. Dutch, French, Italian, German and Spanish are also available in Library Settings. Changes apply on restart. |
+| Library/practice interface language | English by default. Dutch, French, Italian, German and Spanish are also available in Settings. Changes apply on restart. |
 | Output root | `~/Videos/yt-whisper-subs` |
 | Pipeline scratch directory | `.tmp` under the configured output root |
 | Managed virtual environment | `.venv` beside the script |
@@ -260,7 +245,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Python version for uv venv | `3.14` |
 | Local Whisper CUDA extra | PyTorch CUDA 13.0 wheels |
 | Downloaded video container | `mkv` |
-| Preferred video resolution | `1080p`; configurable in Library Settings and the CLI |
+| Preferred video resolution | `1080p`; configurable in Settings and the CLI |
 | Resolution preference order | `1080p` → `720p` → higher than `1080p` → remaining lower resolutions |
 | Higher-resolution fallback | allowed only after the preferred resolution and next lower preset are unavailable |
 | yt-dlp format selector | derived from the resolution preferences; explicit CLI override supported |
@@ -292,7 +277,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Library activity trace | hidden by default; last `5,000` lines retained per session |
 | Library pipeline display | segmented per-video phase bar with live stage wording |
 | Library watched-progress sample | every `5` seconds during mpv playback |
-| mpv Left / Right arrows | exact `−1.5` / `+1.5` second seeks; configurable in Library Settings and with `--mpv-seek-seconds` |
+| mpv Left / Right arrows | exact `−1.5` / `+1.5` second seeks; configurable in Settings and with `--mpv-seek-seconds` |
 | mpv word capture | clickable text tracks; committed selections turn green and underlined |
 | Vocabulary review | Vocabulary tab or `Ctrl+Shift+W` |
 | Word translation | on-demand contextual OpenAI lookup; English meaning and source dictionary form |
@@ -377,7 +362,7 @@ For other Linux distributions, install the equivalent system packages through
 your package manager before running the installer. Install [Deno](https://docs.deno.com/runtime/getting_started/installation/)
 for YouTube in `~/.local/bin` or another directory on your desktop session's
 `PATH`. Open **lexifluent** from the application menu. You can also use
-`uv run --no-sync python lexifluent_library.pyw` from the checkout. WSL needs
+`uv run --no-sync python -m lexifluent` from the checkout. WSL needs
 WSLg for the desktop window and audio. When saving provider keys, unlock
 your Linux Secret Service keyring if prompted.
 
@@ -388,7 +373,7 @@ startup and once a day while it is open. A newer stable version adds an
 **Update available** action next to the installed version in the status bar.
 Select it to open these instructions. Network failures are quiet.
 
-To update an existing Git checkout, quit lexifluent from the **Library** menu or
+To update an existing Git checkout, quit lexifluent from the **lexifluent** menu or
 the tray, then run the installer with `--update` from the project folder.
 
 ```powershell
@@ -406,13 +391,13 @@ source update, rerun the installer without `--update`. Installations from a
 tag into a permanent folder and run the installer there with their preferred
 local engine flags. Open the same library output root to keep using its data.
 
-Version 0.7.14 introduces the lexifluent name. Run the installer again to
-register the new menu entry. The app opens the same catalog and media under
-`~/Videos/yt-whisper-subs` and can read saved AI provider keys. If you use
-**Start quietly in the system tray when I sign in** on Windows, enable it in
-Library Settings and click Save to refresh the launcher path.
+Version 0.7.16 makes `python -m lexifluent` open the desktop app. For terminal
+subtitle jobs, use `python lexifluent_cli.py`. If Windows sign-in was configured
+before this launcher change, save **Start quietly in the system tray when I
+sign in** in Settings to refresh the registered command. The catalog and media
+are still in `~/Videos/yt-whisper-subs` by default.
 
-In **Library → Settings → Configure AI providers**, choose a hosted
+In **lexifluent → Settings → Configure AI providers**, choose a hosted
 transcription and text provider. Choose a cloud voice in **Practice →
 Configure voices**. Run the same installer again after updating the checkout
 or moving it. Add `--piper`, `--whisper cpu`, or `--whisper cuda` to install
@@ -431,7 +416,7 @@ When this launcher is started from PowerShell, WezTerm, or another terminal, the
 outer process remains attached until the managed GUI exits. Pressing **Ctrl+C**
 now terminates that managed `pythonw.exe` process and immediately restores the
 prompt with the conventional interrupted exit code `130`. Closing the window
-can still hide it in the tray by design; use **Library → Quit** or the tray
+can still hide it in the tray by design; use **lexifluent → Quit** or the tray
 icon's persistent **Quit** action for a normal zero-code exit. Explicit shutdown
 hides the icon immediately, cancels owned background work, and asks every
 library-launched mpv session to close so worker threads cannot strand the process.
@@ -440,12 +425,12 @@ The managed GUI uses the visible-application launch policy: its console stays
 suppressed, while Windows is allowed to show the library window. On Windows it
 receives null standard input because keyboard input belongs to its own window;
 this also avoids uv's **Making stdin inheritable failed** warning when launching
-from a terminal. The tray's **Show library** action resets Qt's visibility before
+from a terminal. The tray's **Open lexifluent** action resets Qt's visibility before
 restoring the window, recovering even when Windows hid it while Qt still
 considered it visible. **Start quietly in the system tray** remains controlled
 by the application's explicit startup flag.
 
-Choose **Library → Settings**, enable **Start quietly in the system tray when I
+Choose **lexifluent → Settings**, enable **Start quietly in the system tray when I
 sign in**, and click Save to start the library with the current Windows user.
 This writes one exact value under the current user's standard Windows Run key,
 needs no administrator rights, preserves the selected output root, and uses
@@ -455,24 +440,22 @@ only that value. Manual launches still open the main window normally.
 Use the same non-default output root as the CLI:
 
 ```powershell
-uv run --no-sync python lexifluent_library.pyw --out-dir "D:\Videos\lexifluent"
+uv run --no-sync python lexifluent.pyw --out-dir "D:\Videos\lexifluent"
 ```
 
-The existing one-video CLI remains:
-
-From the directory containing the script:
+Run the one-video subtitle CLI from the checkout:
 
 ```powershell
-uv run --no-sync python -m lexifluent "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python lexifluent_cli.py "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 or:
 
 ```powershell
-uv run --no-sync python -m lexifluent --url "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python lexifluent_cli.py --url "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
-For hosted transcription from the CLI, save a profile in Library Settings and
+For hosted transcription from the CLI, save a profile in Settings and
 pass `--library-ai`. For local transcription, install the matching Whisper
 extra and choose `--device cpu` or `--device cuda`.
 
@@ -487,49 +470,49 @@ Do not commit `.env`.
 Run without opening `mpv`:
 
 ```powershell
-uv run --no-sync python -m lexifluent --no-play "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python lexifluent_cli.py --no-play "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 Force a fresh download and fresh subtitle generation:
 
 ```powershell
-uv run --no-sync python -m lexifluent --force "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python lexifluent_cli.py --force "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 Regenerate only the English subtitle yield from the existing Dutch SRT:
 
 ```powershell
-uv run --no-sync python -m lexifluent --force-english "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python lexifluent_cli.py --force-english "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 Generate chapters while otherwise reusing existing yields:
 
 ```powershell
-uv run --no-sync python -m lexifluent --chapters "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python lexifluent_cli.py --chapters "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 Regenerate only an existing chapter plan:
 
 ```powershell
-uv run --no-sync python -m lexifluent --force-chapters "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python lexifluent_cli.py --force-chapters "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 Use local Whisper audio translation instead of OpenAI SRT translation:
 
 ```powershell
-uv run --no-sync python -m lexifluent --english-translation-provider whisper "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python lexifluent_cli.py --english-translation-provider whisper "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 Use a local video file:
 
 ```powershell
-uv run --no-sync python -m lexifluent --video-file "C:\path\to\video.mkv"
+uv run --no-sync python lexifluent_cli.py --video-file "C:\path\to\video.mkv"
 ```
 
 Pass browser cookies to yt-dlp:
 
 ```powershell
-uv run --no-sync python -m lexifluent --cookies-from-browser firefox "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python lexifluent_cli.py --cookies-from-browser firefox "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 ## What The Script Produces
@@ -770,7 +753,7 @@ The installer saves the selected extras next to the environment in
 `venv.install-options.json`. Run the same command with no flags after updating
 the project to reinstall those choices from the new lockfile. Use `--no-piper`
 or `--whisper none` to remove those runtimes. Choose the corresponding backend
-in Library Settings. Installed engines and active providers are independent.
+in Settings. Installed engines and active providers are independent.
 An existing environment without an installation receipt is inspected for Piper
 and CPU or CUDA Whisper so those selections carry through the first update.
 
@@ -855,7 +838,7 @@ with unreported heights are a last resort after all known heights. The stages
 are checked before transport preferences on HLS retries. These are compressed
 source streams; the script does not resize or re-encode them.
 
-Under **Library → Settings**, choose **Preferred video resolution** (360p through
+Under **lexifluent → Settings**, choose **Preferred video resolution** (360p through
 4320p, or **Best available**) and **Allow higher resolution when preferred is
 unavailable**. The defaults are 1080p with higher-resolution fallback enabled.
 Choosing another preferred resolution substitutes that target and its next
@@ -871,7 +854,7 @@ and existing downloaded videos remain reusable at their original resolution.
 The CLI has the same preferences. For example, to cap new downloads at 720p:
 
 ```powershell
-uv run --no-sync python -m lexifluent --video-resolution 720 --no-allow-higher-resolution "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python lexifluent_cli.py --video-resolution 720 --no-allow-higher-resolution "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 Use `--video-resolution 0` for best available quality. An explicit
@@ -932,7 +915,7 @@ of the status bar, where it stays visible during activity messages. Both use
 
 ### AI Providers
 
-Open **Library → Settings… → Configure AI providers…**. Add a profile with
+Open **lexifluent → Settings… → Configure AI providers…**. Add a profile with
 a name, provider, and API key. Cloudflare also needs your account ID and an
 API token with Workers AI access. You can save several accounts with the same
 provider, then select one profile for each role. Choose **Save** in Library
@@ -1011,7 +994,7 @@ are tuned for text with spaces between words.
 ### Interface Languages
 
 Choose **English**, **Nederlands**, **Français**, **Italiano**, **Deutsch**, or
-**Español** under **Library → Settings → Interface language**. English is the
+**Español** under **lexifluent → Settings → Interface language**. English is the
 default. German and Spanish are available from version **0.7.3**.
 Language names always appear in their own language so the selector remains
 recognizable. Save the preference, then quit and reopen the library to apply it;
@@ -1181,7 +1164,7 @@ restore the library, clear search and smart-view filters, and select that video
 in **Pinned**. This does not start playback or a download. **Open library**
 opens the Pinned list, and **Settings…** opens the same library settings dialog.
 
-Under **Library → Settings → Pinned-channel notifications**, configure:
+Under **lexifluent → Settings → Pinned-channel notifications**, configure:
 
 - **Notify me about new videos** turns video alerts on or off. Turning it off
   clears the video list and its queued titles.
@@ -1236,7 +1219,7 @@ sentence translations, dictation and comprehension. The balloon's chart covers
 the seven days ending today. Reading and listening comprehension counts appear
 separately in the Activity calendar's selected-day details.
 
-Under **Library → Settings → Daily practice reminder**, enable/disable reminders
+Under **lexifluent → Settings → Daily practice reminder**, enable/disable reminders
 independently of pinned-channel notifications and set **Snooze for** from **1–72
 hours**, default **4**. Disabling the reminder removes its section immediately.
 The reminder uses local SQLite history.
@@ -1407,7 +1390,7 @@ channel, enters immediately when work is queued, and disappears when that work
 finishes, fails, is cancelled, or is paused.
 
 The GUI child process opts into these structured events with a private
-environment variable. A direct `lexifluent.py` run does not enable that
+environment variable. A direct `lexifluent_cli.py` run does not enable that
 protocol, so its established command-line interaction and output remain
 unchanged.
 
@@ -1450,7 +1433,7 @@ position and duration every five seconds. SQLite retains the furthest observed
 position, so rewinding or replaying a video never moves the bar backward.
 The bar and saved completion remain visible after the download and yields are removed.
 
-Under **Library → Settings**, **Watched threshold** controls the percentage
+Under **lexifluent → Settings**, **Watched threshold** controls the percentage
 required for automatic completion, from 1% to 100% in 0.1% steps. It defaults
 to 95% and is saved per library output root. Saving applies immediately to
 existing progress and active playback sessions. Lowering the threshold can
@@ -1584,7 +1567,7 @@ waiting entries as **Channel queued** and records when each really starts.
 Metadata hydration is low priority, schedules only one item at a time, and does
 not add its entire backlog to the queue.
 
-Configure both controls under **Library → Settings**. **Recent history** is a
+Configure both controls under **lexifluent → Settings**. **Recent history** is a
 per-section count, so the default retains at most roughly 100 deduplicated
 remote entries per channel. **Published since** is optional; choose a date such
 as `2026-04-01` to discard older untouched remote listings. Saving a cutoff
@@ -1595,10 +1578,10 @@ A partial refresh never prunes. Any entry with download, watch, or deliberate
 removal history is exempt from both retention controls, even with no local file.
 Retention never deletes subtitle, chapter, or metadata files.
 
-The default interval is four hours and can be changed from **Library →
+The default interval is four hours and can be changed from **lexifluent →
 Settings**. The schedule is persisted in SQLite, so reopening the app performs
 an overdue check. Checks run only while the application process is open; closing
-the window keeps it in the system tray by default. Choose **Library → Quit** to
+the window keeps it in the system tray by default. Choose **lexifluent → Quit** to
 stop checks completely.
 
 The bottom-right status bar quietly shows **Last check** beside **Next check**,
@@ -2004,7 +1987,7 @@ Existing completed subtitles remain cached on ordinary runs. To review an
 existing video without downloading it or repeating the full transcription:
 
 ```powershell
-uv run --no-sync python -m lexifluent --force-transcription-review --no-play --chapters "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python lexifluent_cli.py --force-transcription-review --no-play --chapters "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 This invalidates existing English and chapters, regenerating those requested
@@ -2161,7 +2144,7 @@ resets seen with large JSON responses.
 The exact default model and effort are configurable:
 
 ```powershell
-uv run --no-sync python -m lexifluent `
+uv run --no-sync python lexifluent_cli.py `
   --openai-translation-model gpt-6-luna `
   --openai-reasoning-effort medium `
   "https://www.youtube.com/watch?v=VIDEO_ID"
@@ -2391,13 +2374,13 @@ These two bindings override the corresponding user bindings only in this
 project's player processes. Other keys and persistent mpv configuration are
 unchanged.
 
-Set **Library → Settings → mpv seek step** to change the library's step in
+Set **lexifluent → Settings → mpv seek step** to change the library's step in
 seconds. It is saved per output root and applies to newly opened players,
 including playback from vocabulary occurrences; reopen a video after saving.
 The CLI uses `--mpv-seek-seconds`, independently of the library's saved value:
 
 ```powershell
-uv run --no-sync python -m lexifluent --mpv-seek-seconds 2.5 --video-file "C:\path\to\video.mkv"
+uv run --no-sync python lexifluent_cli.py --mpv-seek-seconds 2.5 --video-file "C:\path\to\video.mkv"
 ```
 
 Both controls accept finite values from `0.05` to `3600` seconds. The selected
@@ -2443,13 +2426,13 @@ track as native SRT preserves more of mpv's normal primary-subtitle behavior.
 Disable dual display and load subtitles as selectable tracks:
 
 ```powershell
-uv run --no-sync python -m lexifluent --no-dual-subs "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python lexifluent_cli.py --no-dual-subs "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 Customize colors:
 
 ```powershell
-uv run --no-sync python -m lexifluent `
+uv run --no-sync python lexifluent_cli.py `
   --dual-sub-primary-color "#FFE066" `
   --dual-sub-secondary-color "#66D9EF" `
   "https://www.youtube.com/watch?v=VIDEO_ID"
@@ -2458,7 +2441,7 @@ uv run --no-sync python -m lexifluent `
 Customize sizes:
 
 ```powershell
-uv run --no-sync python -m lexifluent `
+uv run --no-sync python lexifluent_cli.py `
   --dual-sub-font-size 90 `
   --dual-sub-primary-font-size 54 `
   --dual-sub-secondary-font-size 90 `
@@ -3815,8 +3798,8 @@ practice API whenever approved unused stock is insufficient.
 
 #### Cloud voice setup
 
-1. Add a named Speechify or Cartesia profile in **Library → Settings… →
-   Configure AI providers…** and save Library Settings. Accounts can be reused
+1. Add a named Speechify or Cartesia profile in **lexifluent → Settings… →
+   Configure AI providers…** and save Settings. Accounts can be reused
    across language pairs and their keys are stored in the system credential store.
 2. In **Practice → Configure voices…**, add a voice, select its cloud engine and
    API profile, and paste the voice ID from the provider. The voice uses the
@@ -3986,7 +3969,7 @@ Exactly one source must be provided.
 | `--reference-language CODE` | Automatic English for Dutch | Set a reference language for an explicit `--language`. OpenAI translates subtitle text. Whisper audio translation supports English output. |
 | `--task transcribe|translate` | `transcribe` | Primary Whisper task. |
 
-For example, `python lexifluent.py VIDEO_URL --language es --reference-language fr --chapters`
+For example, `python lexifluent_cli.py VIDEO_URL --language es --reference-language fr --chapters`
 uses the Spanish–French catalog under `language-pairs/es-fr`. Add the same pair
 from the desktop selector to open that catalog. To pass an additional pair's
 directory directly, supply both language flags with matching codes. The
@@ -4119,13 +4102,12 @@ environment variables or the OpenAI API key.
 
 ## Software Engineering Decisions
 
-### Modular Package With A Script Launcher
+### Desktop and command-line launchers
 
-The repository keeps `lexifluent.py` as the command users run, but the
-implementation is split into cohesive modules under `lexifluent/`. This
-keeps the operational surface simple while avoiding a kitchen-drawer source file
-that mixes CLI parsing, media handling, SRT transforms, OpenAI translation,
-playback, logging, and orchestration.
+The package entry point and `lexifluent.pyw` start the installed desktop app
+through `library_bootstrap.py`. The desktop app uses `lexifluent_cli.py` to run
+subtitle jobs from its scratch directory. The CLI delegates the pipeline to
+separate modules for media, subtitle processing, translation, and playback.
 
 The split is intentionally responsibility-oriented:
 
@@ -4506,12 +4488,12 @@ Start by preserving these invariants:
 When changing the project, useful verification commands are:
 
 ```powershell
-python -m compileall .\lexifluent.py .\lexifluent .\tests
+python -m compileall .\lexifluent_cli.py .\lexifluent .\tests
 python -m unittest discover -s tests
-python -m py_compile .\lexifluent.py
+python -m py_compile .\lexifluent_cli.py
+uv run --no-sync python lexifluent_cli.py --help
 uv run --no-sync python -m lexifluent --help
-python -m lexifluent --help
-python -m lexifluent.library_app --help
+uv run --no-sync python lexifluent.pyw --help
 ```
 
 The tracked tests cover the OpenAI translator's timing preservation, chunk
@@ -4635,9 +4617,9 @@ avoid unnecessary cost.
 
 Closing the main window hides the library in the system tray by default so
 scheduled channel checks continue. That is a running application, so a terminal
-launcher correctly remains attached. Choose **Library → Quit**, use **Quit**
+launcher correctly remains attached. Choose **lexifluent → Quit**, use **Quit**
 from the tray menu, or disable **Keep checking when the window is closed** in
-Library Settings for a normal exit. If it was launched from a terminal,
+Settings for a normal exit. If it was launched from a terminal,
 **Ctrl+C** is also supported: version `0.2.5` and newer terminate the managed
 `pythonw.exe` child, avoid leaving an orphan tray process, and return exit code
 `130` to the shell.
@@ -4653,7 +4635,7 @@ OPENAI_API_KEY=sk-...
 If using a custom env file:
 
 ```powershell
-uv run --no-sync python -m lexifluent --openai-env-file C:\path\to\.env <source>
+uv run --no-sync python lexifluent_cli.py --openai-env-file C:\path\to\.env <source>
 ```
 
 ### OpenAI returns a model error
@@ -4662,7 +4644,7 @@ The default model is a script constant. If model availability changes for the
 account or API, pass another model:
 
 ```powershell
-uv run --no-sync python -m lexifluent --openai-translation-model MODEL <source>
+uv run --no-sync python lexifluent_cli.py --openai-translation-model MODEL <source>
 ```
 
 or update `DEFAULT_OPENAI_TRANSLATION_MODEL`.
@@ -4686,13 +4668,13 @@ The script retries transient OpenAI network/server failures with exponential
 backoff. Increase retries for flaky connections:
 
 ```powershell
-uv run --no-sync python -m lexifluent --openai-max-retries 5 <source>
+uv run --no-sync python lexifluent_cli.py --openai-max-retries 5 <source>
 ```
 
 If failures persist with longer videos, reduce the OpenAI chunk size:
 
 ```powershell
-uv run --no-sync python -m lexifluent --openai-translation-chunk-cues 60 <source>
+uv run --no-sync python lexifluent_cli.py --openai-translation-chunk-cues 60 <source>
 ```
 
 If OpenAI returns fewer translations than requested for a chunk, the script
@@ -4780,7 +4762,7 @@ The script defaults to:
 Increase it:
 
 ```powershell
-uv run --no-sync python -m lexifluent --download-progress-delta 5 <source>
+uv run --no-sync python lexifluent_cli.py --download-progress-delta 5 <source>
 ```
 
 ### A repeated run plays the wrong video
@@ -4807,7 +4789,7 @@ Avoid `--force` if you do not want to redownload the URL video or rerun
 Whisper. Use `--force-english` instead:
 
 ```powershell
-uv run --no-sync python -m lexifluent --force-english "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python lexifluent_cli.py --force-english "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 The script should reuse the video and primary subtitles, then regenerate
@@ -4819,7 +4801,7 @@ Select the downloaded row in the native library and click **Generate** in the
 chapter pane. From the CLI, request only the missing chapter yield with:
 
 ```powershell
-uv run --no-sync python -m lexifluent --chapters "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python lexifluent_cli.py --chapters "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 If a plan already exists and should be replaced, use `--force-chapters` instead.

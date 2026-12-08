@@ -224,7 +224,7 @@ class VocabularyTests(unittest.TestCase):
 
         video = self._root / "sample.mkv"
         video.write_bytes(b"test")
-        with mock.patch("sys.argv", ["lexifluent.py", "--video-file", str(video)]):
+        with mock.patch("sys.argv", ["lexifluent_cli.py", "--video-file", str(video)]):
             args = cli.parse_args()
         yields = mock.Mock(video=video)
         yields.srt_paths.return_value = [self._path]

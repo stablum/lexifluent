@@ -263,6 +263,7 @@ class PipelineDownloaderTests(unittest.TestCase):
             self.assertTrue(child["cwd"].is_dir())
 
         cmd = [str(part) for part in popen.call_args.args[0]]
+        self.assertEqual(Path(cmd[1]).name, "lexifluent_cli.py")
         self.assertIn("--chapters", cmd)
         self.assertEqual(child["env"][progress.ENV_VIDEO_ID], "aaaaaaaaaaa")
         updates = [update for message in reports if (update := progress.parse(message))]

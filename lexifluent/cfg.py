@@ -8,6 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
+CLI_SCRIPT = PROJECT_DIR / "lexifluent_cli.py"
 MODEL_CHOICES = (
     "tiny",
     "base",

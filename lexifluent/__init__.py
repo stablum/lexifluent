@@ -1,8 +1,9 @@
-"""Package metadata for the lexifluent subtitle pipeline.
+"""Package metadata for the lexifluent desktop app and subtitle CLI.
 
 Example: `python -m lexifluent --help`.
 """
 
 from __future__ import annotations
 
-__version__ = "0.7.15"
+APP_NAME = "lexifluent"
+__version__ = "0.7.16"

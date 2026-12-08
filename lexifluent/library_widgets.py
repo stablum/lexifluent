@@ -463,10 +463,10 @@ class SettingsDialog(QtWidgets.QDialog):
         self._playback = values.playback
         self._ai = values.ai
         self._ai_keys: dict[str, str] = {}
-        self.setWindowTitle(i18n.tr('Library settings'))
+        self.setWindowTitle(i18n.tr('Settings'))
         self.setMinimumWidth(460)
         layout = QtWidgets.QVBoxLayout(self)
-        heading = QtWidgets.QLabel(i18n.tr('Library settings'))
+        heading = QtWidgets.QLabel(i18n.tr('Settings'))
         heading.setObjectName("dialogHeading")
         form = QtWidgets.QFormLayout()
         form.setRowWrapPolicy(QtWidgets.QFormLayout.RowWrapPolicy.WrapLongRows)

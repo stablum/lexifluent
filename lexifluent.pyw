@@ -1,7 +1,7 @@
 #!/usr/bin/env pythonw
-r"""Launch the installed native YouTube library application.
+r"""Launch the installed lexifluent desktop app.
 
-Example: `uv run --no-sync python lexifluent_library.pyw`.
+Example: `uv run --no-sync python lexifluent.pyw`.
 """
 
 from __future__ import annotations

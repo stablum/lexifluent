@@ -1,4 +1,4 @@
-"""Native library application entry point and minimal argument parsing.
+"""Native lexifluent desktop entry point and argument parsing.
 
 Example: `python -m lexifluent.library_app --out-dir D:\\Videos`.
 """
@@ -10,6 +10,7 @@ import sys
 
 from PySide6 import QtWidgets
 
+import lexifluent
 from lexifluent import i18n
 from lexifluent import language_pairs
 from lexifluent import library_language_pairs
@@ -20,12 +21,12 @@ from lexifluent import proc
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    """Parse only the output root needed by the library companion.
+    """Parse only the output root needed by the desktop app.
 
     Example: `parse_args(["--out-dir", "D:\\Videos"])`.
     """
 
-    parser = argparse.ArgumentParser(description="Open the native lexifluent YouTube library.")
+    parser = argparse.ArgumentParser(description="Open the lexifluent language-learning app.")
     parser.add_argument("--out-dir", help="Output root shared with the subtitle CLI.")
     parser.add_argument(
         "--start-hidden",
@@ -44,8 +45,8 @@ def main(argv: list[str] | None = None) -> int:
     proc.configure_stdio()
     args = parse_args(argv)
     qt_app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv[:1])
-    qt_app.setApplicationName("lexifluent YouTube Library")
-    qt_app.setOrganizationName("lexifluent")
+    qt_app.setApplicationName(lexifluent.APP_NAME)
+    qt_app.setOrganizationName(lexifluent.APP_NAME)
     qt_app.setQuitOnLastWindowClosed(False)
     try:
         out_dir = pipeline.resolve_output_dir(args.out_dir)
@@ -65,12 +66,12 @@ def main(argv: list[str] | None = None) -> int:
             return qt_app.exec()
     except output_lock.OutputBusyError:
         QtWidgets.QMessageBox.information(
-            None, i18n.tr("Library is already running"),
-            i18n.tr("This library is already open. Use its window or system tray icon."),
+            None, i18n.tr("lexifluent is already running"),
+            i18n.tr("Use the open window or the system tray icon."),
         )
         return 0
     except Exception as exc:
-        QtWidgets.QMessageBox.critical(None, i18n.tr("Could not open YouTube Library"), str(exc))
+        QtWidgets.QMessageBox.critical(None, i18n.tr("Could not open lexifluent"), str(exc))
         return 1
 
 

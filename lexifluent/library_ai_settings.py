@@ -1,4 +1,4 @@
-"""Edit account profiles and choose inference providers in Library Settings."""
+"""Edit account profiles and choose inference providers in Settings."""
 
 import html
 
