@@ -39,8 +39,10 @@ def main() -> int:
             args.model, args.device = settings.local_model, settings.local_device
             if profile := settings.text:
                 args.openai_translation_model = profile.spec.text_model
-                if profile.provider == ai_profiles.Provider.GROQ:
-                    args.openai_translation_chunk_cues = min(args.openai_translation_chunk_cues or 40, 40)
+                limit = {ai_profiles.Provider.CLOUDFLARE: ai_profiles.CLOUDFLARE_TEXT_CUES,
+                         ai_profiles.Provider.GROQ: 40}.get(profile.provider)
+                if limit:
+                    args.openai_translation_chunk_cues = min(args.openai_translation_chunk_cues or limit, limit)
     except (ValueError, sqlite3.Error) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

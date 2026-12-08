@@ -13,6 +13,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import NamedTuple
 
+from lexifluent import ai_profiles
 from lexifluent import cfg
 from lexifluent import openai_client
 from lexifluent import opts
@@ -437,7 +438,10 @@ class TranscriptionReview:
     def _policy(self) -> dict:
         """Fingerprint settings that affect cached decisions; e.g. switching models restarts the audit."""
 
-        return {"version": 7, "batch_cues": BATCH_CUES,
+        profile = ai_profiles.text_profile(self._args)
+        cloudflare = profile is not None and profile.provider == ai_profiles.Provider.CLOUDFLARE
+        batch_cues = min(BATCH_CUES, ai_profiles.CLOUDFLARE_TEXT_CUES) if cloudflare else BATCH_CUES
+        return {"version": 7, "batch_cues": batch_cues,
                 "model": getattr(self._args, "openai_translation_model", cfg.DEFAULT_OPENAI_TRANSLATION_MODEL),
                 "reasoning": getattr(self._args, "openai_reasoning_effort", cfg.DEFAULT_OPENAI_TRANSLATION_REASONING),
                 "language": self._args.language,
@@ -459,6 +463,8 @@ class TranscriptionReview:
             "Copy the original cue verbatim, then supply a replacement with the same words, "
             "spacing between tokens, facts and sentence boundaries. Leave uncertain cues unchanged."
         )
+        if not verification:
+            instructions += " After reviewing every editable cue, set reviewed_cues to the editable_cues array."
         if verification:
             instructions += (
                 "\nIndependently verify each candidate under the policy above. Candidate reasons may be wrong. "
@@ -518,8 +524,9 @@ class TranscriptionReview:
         state, cues, edits, formatting = self._load()
         source = state["source"]
         audio_checks = state["audio_checks"]
-        for start in range(state["next_cue"], len(cues) + 1, BATCH_CUES):
-            targets = range(start, min(start + BATCH_CUES, len(cues) + 1))
+        batch_cues = state["policy"]["batch_cues"]
+        for start in range(state["next_cue"], len(cues) + 1, batch_cues):
+            targets = range(start, min(start + batch_cues, len(cues) + 1))
             batch, fmt_batch = self._batch(cues, targets, audio_checks)
             corrected_cues = {edit.cue for edit in [*edits, *batch]}
             if len(corrected_cues) > _edit_limit(cues):
@@ -580,7 +587,10 @@ class TranscriptionReview:
         next_cue = state["next_cue"]
         if type(next_cue) is not int or not 1 <= next_cue <= len(cues) + 1:
             raise RuntimeError("Invalid transcription checkpoint progress")
-        if next_cue != len(cues) + 1 and (next_cue - 1) % BATCH_CUES:
+        batch_cues = state["policy"].get("batch_cues")
+        if type(batch_cues) is not int or batch_cues < 1:
+            raise RuntimeError("Invalid transcription checkpoint batch size")
+        if next_cue != len(cues) + 1 and (next_cue - 1) % batch_cues:
             raise RuntimeError("Invalid transcription checkpoint batch boundary")
         by_cue: dict[int, list[Edit]] = {}
         for edit in edits:
@@ -614,8 +624,10 @@ class TranscriptionReview:
             text = cues[idx - 1].text
             words = _WORD.findall(text)  # Word indexes are one-based positions in this list.
             entries.append({"cue": idx, "text": text, "words": words, "editable": idx in targets})
-        document = {"language": self._args.language, "cues": entries}
-        print(f"Checking transcription · cues {targets.start}-{targets.stop - 1}...", flush=True)
+        document = {"language": self._args.language, "cues": entries, "editable_cues": list(targets)}
+        label = f"Checking transcription · cues {targets.start}-{targets.stop - 1}/{len(cues)}"
+        print(f"{label}...", flush=True)
+        progress.emit(progress.Stage.TRANSCRIBING, 1.0, label)
         output = self._request(document)
         covered = _parse(output, "reviewed_cues")
         if any(type(idx) is not int for idx in covered) or sorted(covered) != list(targets):

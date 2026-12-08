@@ -997,7 +997,10 @@ Hosted Whisper uploads extracted audio in overlapping clips and saves
 completed clips until the primary SRT is ready. A retry reuses completed
 clips for unchanged audio, model, and language. Provider limits and billing
 follow the selected account's plan. A provider error leaves the work
-retryable and keeps the selected provider.
+retryable and keeps the selected provider. For Gemma on Cloudflare, subtitle
+review and translation use at most 12 cues per request. Lexifluent requests
+JSON with thinking disabled and caps request waits before handing the work
+back to the queue.
 
 Profile names, provider choices, and active selections are shared across
 language pairs in the app-wide SQLite settings. API keys are held by the

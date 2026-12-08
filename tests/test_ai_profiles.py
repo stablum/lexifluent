@@ -89,8 +89,14 @@ class ProviderRequestTests(unittest.TestCase):
                 if chat:
                     self.assertTrue(req.url.endswith("/v1/chat/completions"))
                     self.assertEqual(actual["messages"][-1]["content"], payload["input"])
-                    actual_schema = actual["response_format"]["json_schema"]
-                    self.assertEqual(actual_schema.get("schema", actual_schema), schema)
+                    if provider == profiles.Provider.CLOUDFLARE:
+                        self.assertEqual(actual["response_format"], {"type": "json_object"})
+                        self.assertEqual(actual["chat_template_kwargs"], {"enable_thinking": False})
+                        self.assertEqual(actual["max_completion_tokens"], 4096)
+                        self.assertEqual(json.loads(actual["messages"][0]["content"].rsplit("\n", 1)[1]), schema)
+                        self.assertEqual(send.call_args.kwargs, {"timeout": 60, "retries": 1})
+                    else:
+                        self.assertEqual(actual["response_format"]["json_schema"]["schema"], schema)
                     self.assertEqual(result["usage"]["input_tokens"], 10)
                 else:
                     self.assertTrue(req.url.endswith("/v1/responses"))

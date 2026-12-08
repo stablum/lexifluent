@@ -37,6 +37,9 @@ class ProviderSpec(NamedTuple):
     tts_model: str = ""
 
 
+# Keep Gemma requests small enough to preserve cue coverage.
+CLOUDFLARE_TEXT_CUES = 12
+
 SPECS = {
     Provider.OPENAI: ProviderSpec("OpenAI", "https://api.openai.com/v1", cfg.DEFAULT_OPENAI_TRANSLATION_MODEL),
     Provider.FREEMODEL: ProviderSpec("FreeModel", "https://freemodel.in/v1", cfg.DEFAULT_OPENAI_TRANSLATION_MODEL),

@@ -86,15 +86,17 @@ def responses_api_request(args: argparse.Namespace, payload: dict[str, object]) 
     return _chat_request(args, profile, payload)
 
 
-def _request(args: argparse.Namespace, url: str, label: str, key: str, payload: dict) -> dict:
-    """Send JSON with the timeout and retry budget owned by the caller."""
+def _request(args: argparse.Namespace, url: str, label: str, key: str, payload: dict,
+             *, provider: ai_profiles.Provider | None = None) -> dict:
+    """Send JSON within the caller's budget, with a tighter cap for Workers AI."""
 
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     work = ai_http.Work(model=payload.get("model", ""))
-    return ai_http.Request(url, label, key, body, work=work).send(
-        timeout=getattr(args, "openai_timeout", cfg.DEFAULT_OPENAI_TIMEOUT),
-        retries=max(0, int(getattr(args, "openai_max_retries", cfg.DEFAULT_OPENAI_MAX_RETRIES))),
-    )
+    timeout = getattr(args, "openai_timeout", cfg.DEFAULT_OPENAI_TIMEOUT)
+    retries = max(0, int(getattr(args, "openai_max_retries", cfg.DEFAULT_OPENAI_MAX_RETRIES)))
+    if provider == ai_profiles.Provider.CLOUDFLARE:
+        timeout, retries = min(timeout, 60), min(retries, 1)
+    return ai_http.Request(url, label, key, body, work=work).send(timeout=timeout, retries=retries)
 
 
 def _chat_request(args: argparse.Namespace, profile: ai_profiles.Profile, payload: dict) -> dict:
@@ -107,10 +109,18 @@ def _chat_request(args: argparse.Namespace, profile: ai_profiles.Profile, payloa
     body = {"model": payload["model"], "messages": messages}
     fmt = payload.get("text", {}).get("format")
     root = profile.api_root()
-    if profile.provider == ai_profiles.Provider.CLOUDFLARE:
+    cloudflare = profile.provider == ai_profiles.Provider.CLOUDFLARE
+    if cloudflare:
         root += "/v1"
+        body["chat_template_kwargs"] = {"enable_thinking": False}
+        body["max_completion_tokens"] = payload.get("max_output_tokens", 4096)
         if fmt:
-            body["response_format"] = {"type": fmt["type"], "json_schema": fmt["schema"]}
+            # Gemma's strict schema requests can stall even on small batches.
+            schema = json.dumps(fmt["schema"], ensure_ascii=False, separators=(",", ":"))
+            guidance = ("\nReturn only a JSON object with the requested results. "
+                        "Use the following JSON Schema to structure the result. Do not copy the schema.\n")
+            messages[:] = [{"role": "system", "content": (instructions or "") + guidance + schema}, messages[-1]]
+            body["response_format"] = {"type": "json_object"}
     else:
         if fmt:
             schema = {k: v for k, v in fmt.items() if k != "type"}
@@ -123,8 +133,12 @@ def _chat_request(args: argparse.Namespace, profile: ai_profiles.Profile, payloa
             }
         if effort := payload.get("reasoning", {}).get("effort"):
             body["reasoning_effort"] = effort
-    data = _request(args, f"{root}/chat/completions", profile.spec.label, profile.api_key(), body)
-    return _chat_result(data, profile.spec.label)
+    data = _request(args, f"{root}/chat/completions", profile.spec.label, profile.api_key(), body,
+                    provider=profile.provider)
+    result = _chat_result(data, profile.spec.label)
+    if cloudflare and fmt:
+        result["output_text"] = strip_json_code_fence(result["output_text"])
+    return result
 
 
 def _strict_objects(schema: dict) -> bool:
