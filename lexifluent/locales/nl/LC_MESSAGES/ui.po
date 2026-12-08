@@ -907,7 +907,7 @@ msgstr "Kanaal kon niet worden geïnitialiseerd"
 msgid "Could not open language pair"
 msgstr "Talenpaar kon niet worden geopend"
 
-#: lexifluent/library_app.py:74
+#: lexifluent/library_app.py:95
 msgid "Could not open lexifluent"
 msgstr "Kan lexifluent niet openen"
 
@@ -929,7 +929,7 @@ msgstr "Audio voorbereiden mislukt. Klik op Opnieuw luisteren om opnieuw te prob
 msgid "Could not prepare this round"
 msgstr "Deze ronde kon niet worden voorbereid"
 
-#: lexifluent/library_window_actions.py:134
+#: lexifluent/library_window_actions.py:130
 msgid "Could not save AI profiles"
 msgstr "AI-profielen konden niet worden opgeslagen"
 
@@ -944,7 +944,7 @@ msgstr "Antwoord opslaan mislukt: {exc}"
 msgid "Could not translate: {message}"
 msgstr "Vertalen mislukt: {message}"
 
-#: lexifluent/library_window_actions.py:127
+#: lexifluent/library_window_actions.py:123
 msgid "Could not update Windows startup"
 msgstr "Starten met Windows kon niet worden gewijzigd"
 
@@ -1045,7 +1045,7 @@ msgstr "Direct bevel"
 msgid "Direction"
 msgstr "Richting"
 
-#: lexifluent/library_window_actions.py:430
+#: lexifluent/library_window_actions.py:432
 msgid "Disable automatic download"
 msgstr "Automatisch downloaden uitschakelen"
 
@@ -1130,7 +1130,7 @@ msgstr "Profiel bewerken…"
 msgid "Embedded and relative clauses"
 msgstr "Ingebedde en betrekkelijke bijzinnen"
 
-#: lexifluent/library_window_actions.py:430
+#: lexifluent/library_window_actions.py:432
 msgid "Enable automatic download"
 msgstr "Automatisch downloaden inschakelen"
 
@@ -1528,7 +1528,7 @@ msgstr "Zonos installeren / herstellen"
 msgid "Interface language"
 msgstr "Interfacetaal"
 
-#: lexifluent/library_window_actions.py:169
+#: lexifluent/library_window_actions.py:171
 msgid "Interface language saved"
 msgstr "Interfacetaal opgeslagen"
 
@@ -1773,7 +1773,7 @@ msgstr ""
 msgid "Marked watched {format_timestamp}"
 msgstr "Als bekeken gemarkeerd op {format_timestamp}"
 
-#: lexifluent/library_window_actions.py:218
+#: lexifluent/library_window_actions.py:220
 #, python-brace-format
 msgid "Marked watched · {title}"
 msgstr "Als bekeken gemarkeerd · {title}"
@@ -1816,7 +1816,7 @@ msgstr "Metadatawachtrij: leeg"
 msgid "Metadata · Queue paused for {minutes} minutes after a failed lookup"
 msgstr "Metadata · Wachtrij {minutes} minuten gepauzeerd na een mislukte opzoeking"
 
-#: lexifluent/library_window_actions.py:157
+#: lexifluent/library_window_actions.py:159
 #, python-brace-format
 msgid "Metadata · Retrying {released:,} deferred item(s) with updated browser cookies"
 msgstr "Metadata · {released:,} uitgestelde items opnieuw proberen met bijgewerkte browsercookies"
@@ -2271,7 +2271,7 @@ msgstr "Verleden tijd"
 msgid "Pattern"
 msgstr "Constructie"
 
-#: lexifluent/library_window_actions.py:386 lexifluent/library_window_menus.py:45
+#: lexifluent/library_window_actions.py:388 lexifluent/library_window_menus.py:45
 msgid "Pause current pipeline"
 msgstr "Huidige verwerking pauzeren"
 
@@ -2296,15 +2296,15 @@ msgstr "Voltooide tijden"
 msgid "Phrase and clause order"
 msgstr "Volgorde van zinsdelen en bijzinnen"
 
-#: lexifluent/library_window_actions.py:394 lexifluent/library_window_menus.py:31
+#: lexifluent/library_window_actions.py:396 lexifluent/library_window_menus.py:31
 msgid "Pin selected channel"
 msgstr "Geselecteerd kanaal vastzetten"
 
-#: lexifluent/library_window_actions.py:427
+#: lexifluent/library_window_actions.py:429
 msgid "Pin to quick access"
 msgstr "Vastzetten voor snelle toegang"
 
-#: lexifluent/library_window_actions.py:406
+#: lexifluent/library_window_actions.py:408
 msgid "Pinned channels"
 msgstr "Vastgezette kanalen"
 
@@ -2928,13 +2928,13 @@ msgstr ""
 "Start de bibliotheek opnieuw om de interfacetaal toe te passen. De oefeningen volgen het gekozen "
 "talenpaar."
 
-#: lexifluent/library_window_actions.py:170
+#: lexifluent/library_window_actions.py:172
 msgid "Restart the library to apply the interface language. Your progress and current work are saved."
 msgstr ""
 "Herstart de bibliotheek om de interfacetaal toe te passen. Je voortgang en huidige werk blijven "
 "bewaard."
 
-#: lexifluent/library_window_actions.py:386
+#: lexifluent/library_window_actions.py:388
 msgid "Resume current pipeline"
 msgstr "Huidige verwerking hervatten"
 
@@ -2961,7 +2961,7 @@ msgstr "Onderbroken verwerking hervatten…"
 msgid "Resuming · {value}"
 msgstr "Hervatten · {value}"
 
-#: lexifluent/library_window_actions.py:162
+#: lexifluent/library_window_actions.py:164
 #, python-brace-format
 msgid "Retention · Removed {pruned:,} dated remote-only video(s)"
 msgstr "Opschoning · {pruned:,} gedateerde externe video's zonder lokale bestanden verwijderd"
@@ -3147,7 +3147,7 @@ msgstr ""
 "Selecteer een provider voor actuele informatie over het abonnement. Elk profiel heeft een sleutel"
 " van zijn provider nodig."
 
-#: lexifluent/library_gui.py:697 lexifluent/library_gui.py:718 lexifluent/library_window_actions.py:406
+#: lexifluent/library_gui.py:697 lexifluent/library_gui.py:718 lexifluent/library_window_actions.py:408
 msgid "Select a tracked channel first."
 msgstr "Selecteer eerst een gevolgd kanaal."
 
@@ -3406,7 +3406,7 @@ msgstr "Status"
 msgid "Stop"
 msgstr "Stop"
 
-#: lexifluent/library_gui.py:697 lexifluent/library_window_actions.py:434
+#: lexifluent/library_gui.py:697 lexifluent/library_window_actions.py:436
 #: lexifluent/library_window_menus.py:34
 msgid "Stop tracking"
 msgstr "Niet meer volgen"
@@ -3747,11 +3747,11 @@ msgstr "Typ de herschreven Nederlandse zin…"
 msgid "Typed"
 msgstr "Getypt"
 
-#: lexifluent/library_window_actions.py:427
+#: lexifluent/library_window_actions.py:429
 msgid "Unpin from quick access"
 msgstr "Uit snelle toegang verwijderen"
 
-#: lexifluent/library_window_actions.py:394
+#: lexifluent/library_window_actions.py:396
 msgid "Unpin selected channel"
 msgstr "Geselecteerd kanaal losmaken"
 
@@ -3784,7 +3784,7 @@ msgstr ""
 msgid "Use text-to-speech profiles in Practice → Configure voices."
 msgstr "Gebruik spraakprofielen via Oefenen → Stemmen configureren."
 
-#: lexifluent/library_app.py:70
+#: lexifluent/library_app.py:91
 msgid "Use the open window or the system tray icon."
 msgstr "Gebruik het geopende venster of het pictogram in het systeemvak."
 
@@ -4243,7 +4243,7 @@ msgstr "de koning (derde persoon enkelvoud)"
 msgid "grammar"
 msgstr "grammatica"
 
-#: lexifluent/library_app.py:69
+#: lexifluent/library_app.py:90
 msgid "lexifluent is already running"
 msgstr "lexifluent is al geopend"
 
@@ -4654,7 +4654,7 @@ msgstr[1] "{visible:,} van {count:,} video's"
 msgid "{words} distinct words"
 msgstr "{words} unieke woorden"
 
-#: lexifluent/library_gui.py:375 lexifluent/library_window_actions.py:380
+#: lexifluent/library_gui.py:375 lexifluent/library_window_actions.py:382
 msgid "Ⅱ  Pause"
 msgstr "Ⅱ  Pauzeren"
 
@@ -4662,7 +4662,7 @@ msgstr "Ⅱ  Pauzeren"
 msgid "Ⅱ Pipeline paused"
 msgstr "Ⅱ Verwerking gepauzeerd"
 
-#: lexifluent/library_gui.py:366 lexifluent/library_window_actions.py:372
+#: lexifluent/library_gui.py:366 lexifluent/library_window_actions.py:374
 msgid "↓  Download"
 msgstr "↓  Downloaden"
 
@@ -4674,7 +4674,7 @@ msgstr "↻  Nu controleren"
 msgid "↻  Regenerate"
 msgstr "↻  Opnieuw maken"
 
-#: lexifluent/library_window_actions.py:372
+#: lexifluent/library_window_actions.py:374
 msgid "↻  Repair"
 msgstr "↻  Herstellen"
 
@@ -4699,7 +4699,7 @@ msgstr "▦  Alle video's"
 msgid "▶  Play"
 msgstr "▶  Afspelen"
 
-#: lexifluent/library_window_actions.py:372 lexifluent/library_window_actions.py:380
+#: lexifluent/library_window_actions.py:374 lexifluent/library_window_actions.py:382
 msgid "▶  Resume"
 msgstr "▶  Hervatten"
 
@@ -4728,7 +4728,7 @@ msgstr "▶ Langzamer"
 msgid "◆ {title} · Marked watched"
 msgstr "◆ {title} · Als bekeken gemarkeerd"
 
-#: lexifluent/library_window_actions.py:370
+#: lexifluent/library_window_actions.py:372
 msgid "○  Queued"
 msgstr "○  In wachtrij"
 
@@ -4737,7 +4737,7 @@ msgstr "○  In wachtrij"
 msgid "○ Channel queued · {label}"
 msgstr "○ Kanaal in wachtrij · {label}"
 
-#: lexifluent/library_window_actions.py:368
+#: lexifluent/library_window_actions.py:370
 msgid "●  Processing"
 msgstr "●  Bezig"
 

@@ -2,7 +2,6 @@
 
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 
@@ -66,21 +65,12 @@ def _exec_arg(value: str) -> str:
 
 
 def _launch() -> int:
-    """Start the installed desktop app from its menu entry, including WSLg keyring prompts."""
+    """Start the installed desktop app from its menu entry, for example under WSLg."""
 
     from lexifluent import library_bootstrap
 
     os.environ["UV_PROJECT_ENVIRONMENT"] = sys.argv.pop(1)
     os.environ["PATH"] = str(Path.home() / ".local/bin") + os.pathsep + os.environ.get("PATH", "")
-    if sys.platform == "linux":
-        # A WSL login can start D-Bus before WSLg supplies its display environment.
-        display_vars = [name for name in ("DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR") if name in os.environ]
-        if display_vars and os.environ.get("DBUS_SESSION_BUS_ADDRESS") and shutil.which("dbus-update-activation-environment"):
-            try:
-                subprocess.run(["dbus-update-activation-environment", "--systemd", *display_vars], timeout=3,
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-            except (OSError, subprocess.TimeoutExpired):
-                pass
     return library_bootstrap.main()
 
 

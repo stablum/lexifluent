@@ -113,26 +113,28 @@ class WindowActionsMixin:
             ai=ai_profiles.load(self._app_db),
         )
         dialog = library_widgets.SettingsDialog(current, self)
-        if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
+        while dialog.exec() == QtWidgets.QDialog.DialogCode.Accepted:
+            values = dialog.values()
+            try:
+                windows_startup.set_enabled(values.start_with_windows, self._app_root)
+            except (OSError, RuntimeError) as exc:
+                QtWidgets.QMessageBox.warning(
+                    self,
+                    i18n.tr('Could not update Windows startup'),
+                    str(exc),
+                )
+                return
+            try:
+                dialog.save_ai(self._app_db)
+            except (OSError, RuntimeError, sqlite3.Error) as exc:
+                QtWidgets.QMessageBox.warning(self, i18n.tr("Could not save AI profiles"), str(exc))
+                continue  # Keep the draft and pending keys available for another Save.
+            break
+        else:
             return
-        values = dialog.values()
         cookies_changed = bool(values.cookies_from_browser.strip()) and (
             values.cookies_from_browser.strip() != current.cookies_from_browser.strip()
         )
-        try:
-            windows_startup.set_enabled(values.start_with_windows, self._app_root)
-        except (OSError, RuntimeError) as exc:
-            QtWidgets.QMessageBox.warning(
-                self,
-                i18n.tr('Could not update Windows startup'),
-                str(exc),
-            )
-            return
-        try:
-            dialog.save_ai(self._app_db)
-        except (OSError, RuntimeError, sqlite3.Error) as exc:
-            QtWidgets.QMessageBox.warning(self, i18n.tr("Could not save AI profiles"), str(exc))
-            return
         ai_profiles.use_library_settings(values.ai)
         self._service.db.set_setting("check_hours", values.check_hours)
         self._app_db.set_setting("ui_language", values.ui_language)

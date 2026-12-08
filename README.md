@@ -363,8 +363,11 @@ your package manager before running the installer. Install [Deno](https://docs.d
 for YouTube in `~/.local/bin` or another directory on your desktop session's
 `PATH`. Open **lexifluent** from the application menu. You can also use
 `uv run --no-sync python -m lexifluent` from the checkout. WSL needs
-WSLg for the desktop window and audio. When saving provider keys, unlock
-your Linux Secret Service keyring if prompted.
+WSLg for the desktop window and audio. When saving a provider token for the
+first time, Debian may ask you to create a default keyring. Choose a password
+for the local keyring in the system prompt. On later saves, unlock the
+keyring if prompted. If saving fails, the Settings dialog keeps your draft
+so you can retry.
 
 ### First launch and updates
 

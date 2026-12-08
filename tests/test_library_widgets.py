@@ -181,6 +181,33 @@ class DetailPanelTests(unittest.TestCase):
         set_enabled.assert_called_once_with(True, root)
         db.set_setting.assert_any_call("check_hours", 4)
 
+    @mock.patch("lexifluent.library_window_actions.QtWidgets.QMessageBox.warning")
+    @mock.patch("lexifluent.library_window_actions.windows_startup.set_enabled")
+    @mock.patch("lexifluent.library_window_actions.windows_startup.is_enabled", return_value=False)
+    @mock.patch("lexifluent.library_window_actions.library_widgets.SettingsDialog")
+    def test_settings_keeps_profile_draft_after_keyring_error(
+        self, dialog_cls: mock.Mock, _is_enabled: mock.Mock, _set_enabled: mock.Mock, warning: mock.Mock,
+    ) -> None:
+        """Retry the same settings draft after the keyring is unlocked."""
+
+        dialog = dialog_cls.return_value
+        dialog.exec.side_effect = [QtWidgets.QDialog.DialogCode.Accepted] * 2
+        dialog.values.return_value = library_widgets.SettingsValues(4, "", True, False, 50, "")
+        dialog.save_ai.side_effect = [RuntimeError("Keyring is locked"), None]
+        db = mock.Mock()
+        db.setting.side_effect = lambda _key, default: default
+        window = mock.Mock()
+        window._service.db = db
+        window._app_db, window._app_root = db, Path("D:/Videos")
+        window._service.apply_retention.return_value = 0
+
+        library_gui.LibraryWindow._edit_settings(window)
+
+        dialog_cls.assert_called_once()
+        warning.assert_called_once_with(window, "Could not save AI profiles", "Keyring is locked")
+        self.assertEqual(dialog.save_ai.call_args_list, [mock.call(db), mock.call(db)])
+        self.assertEqual(db.set_setting.call_args_list.count(mock.call("check_hours", 4)), 1)
+
     @mock.patch("lexifluent.library_window_actions.windows_startup.set_enabled")
     @mock.patch("lexifluent.library_window_actions.windows_startup.is_enabled")
     @mock.patch("lexifluent.library_window_actions.library_widgets.SettingsDialog")

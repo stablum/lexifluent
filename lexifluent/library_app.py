@@ -6,6 +6,9 @@ Example: `python -m lexifluent.library_app --out-dir D:\\Videos`.
 from __future__ import annotations
 
 import argparse
+import os
+import shutil
+import subprocess
 import sys
 
 from PySide6 import QtWidgets
@@ -36,6 +39,23 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def _prepare_keyring_prompts() -> None:
+    """Pass the desktop display to D-Bus activation, for example on a fresh WSLg session."""
+
+    if sys.platform != "linux" or not os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
+        return
+    display = [name for name in ("DISPLAY", "WAYLAND_DISPLAY") if os.environ.get(name)]
+    if not display or not shutil.which("dbus-update-activation-environment"):
+        return
+    if os.environ.get("XDG_RUNTIME_DIR"):
+        display.append("XDG_RUNTIME_DIR")
+    try:
+        subprocess.run(["dbus-update-activation-environment", "--systemd", *display], timeout=3,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
 def main(argv: list[str] | None = None) -> int:
     """Create the service and run the native Qt event loop.
 
@@ -44,6 +64,7 @@ def main(argv: list[str] | None = None) -> int:
 
     proc.configure_stdio()
     args = parse_args(argv)
+    _prepare_keyring_prompts()
     qt_app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv[:1])
     qt_app.setApplicationName(lexifluent.APP_NAME)
     qt_app.setOrganizationName(lexifluent.APP_NAME)

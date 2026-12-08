@@ -911,7 +911,7 @@ msgstr "Impossibile inizializzare il canale"
 msgid "Could not open language pair"
 msgstr "Impossibile aprire la coppia di lingue"
 
-#: lexifluent/library_app.py:74
+#: lexifluent/library_app.py:95
 msgid "Could not open lexifluent"
 msgstr "Impossibile aprire lexifluent"
 
@@ -933,7 +933,7 @@ msgstr "Preparazione audio non riuscita. Fai clic su Riascolta per riprovare. "
 msgid "Could not prepare this round"
 msgstr "Impossibile preparare questa sessione"
 
-#: lexifluent/library_window_actions.py:134
+#: lexifluent/library_window_actions.py:130
 msgid "Could not save AI profiles"
 msgstr "Impossibile salvare i profili IA"
 
@@ -948,7 +948,7 @@ msgstr "Impossibile salvare la risposta: {exc}"
 msgid "Could not translate: {message}"
 msgstr "Impossibile tradurre: {message}"
 
-#: lexifluent/library_window_actions.py:127
+#: lexifluent/library_window_actions.py:123
 msgid "Could not update Windows startup"
 msgstr "Impossibile aggiornare l’avvio con Windows"
 
@@ -1047,7 +1047,7 @@ msgstr "Comando diretto"
 msgid "Direction"
 msgstr "Direzione"
 
-#: lexifluent/library_window_actions.py:430
+#: lexifluent/library_window_actions.py:432
 msgid "Disable automatic download"
 msgstr "Disattiva download automatico"
 
@@ -1132,7 +1132,7 @@ msgstr "Modifica profilo…"
 msgid "Embedded and relative clauses"
 msgstr "Proposizioni incassate e relative"
 
-#: lexifluent/library_window_actions.py:430
+#: lexifluent/library_window_actions.py:432
 msgid "Enable automatic download"
 msgstr "Attiva download automatico"
 
@@ -1530,7 +1530,7 @@ msgstr "Installa / ripara Zonos"
 msgid "Interface language"
 msgstr "Lingua dell’interfaccia"
 
-#: lexifluent/library_window_actions.py:169
+#: lexifluent/library_window_actions.py:171
 msgid "Interface language saved"
 msgstr "Lingua dell’interfaccia salvata"
 
@@ -1775,7 +1775,7 @@ msgstr ""
 msgid "Marked watched {format_timestamp}"
 msgstr "Segnato come visto il {format_timestamp}"
 
-#: lexifluent/library_window_actions.py:218
+#: lexifluent/library_window_actions.py:220
 #, python-brace-format
 msgid "Marked watched · {title}"
 msgstr "Segnato come visto · {title}"
@@ -1818,7 +1818,7 @@ msgstr "Coda metadati: vuota"
 msgid "Metadata · Queue paused for {minutes} minutes after a failed lookup"
 msgstr "Metadati · coda in pausa per {minutes} minuti dopo una ricerca non riuscita"
 
-#: lexifluent/library_window_actions.py:157
+#: lexifluent/library_window_actions.py:159
 #, python-brace-format
 msgid "Metadata · Retrying {released:,} deferred item(s) with updated browser cookies"
 msgstr "Metadati · nuovo tentativo per {released:,} elementi rinviati con i cookie aggiornati"
@@ -2271,7 +2271,7 @@ msgstr "Passato"
 msgid "Pattern"
 msgstr "Struttura"
 
-#: lexifluent/library_window_actions.py:386 lexifluent/library_window_menus.py:45
+#: lexifluent/library_window_actions.py:388 lexifluent/library_window_menus.py:45
 msgid "Pause current pipeline"
 msgstr "Metti in pausa l’elaborazione corrente"
 
@@ -2296,15 +2296,15 @@ msgstr "Tempi composti"
 msgid "Phrase and clause order"
 msgstr "Ordine di sintagmi e proposizioni"
 
-#: lexifluent/library_window_actions.py:394 lexifluent/library_window_menus.py:31
+#: lexifluent/library_window_actions.py:396 lexifluent/library_window_menus.py:31
 msgid "Pin selected channel"
 msgstr "Fissa canale selezionato"
 
-#: lexifluent/library_window_actions.py:427
+#: lexifluent/library_window_actions.py:429
 msgid "Pin to quick access"
 msgstr "Fissa per accesso rapido"
 
-#: lexifluent/library_window_actions.py:406
+#: lexifluent/library_window_actions.py:408
 msgid "Pinned channels"
 msgstr "Canali fissati"
 
@@ -2928,13 +2928,13 @@ msgstr ""
 "Riavvia la libreria per applicare la lingua dell’interfaccia. Gli esercizi seguono la coppia "
 "selezionata."
 
-#: lexifluent/library_window_actions.py:170
+#: lexifluent/library_window_actions.py:172
 msgid "Restart the library to apply the interface language. Your progress and current work are saved."
 msgstr ""
 "Riavvia la raccolta per applicare la lingua dell’interfaccia. I progressi e il lavoro in corso "
 "sono salvati."
 
-#: lexifluent/library_window_actions.py:386
+#: lexifluent/library_window_actions.py:388
 msgid "Resume current pipeline"
 msgstr "Riprendi elaborazione corrente"
 
@@ -2961,7 +2961,7 @@ msgstr "Ripresa dell’elaborazione interrotta…"
 msgid "Resuming · {value}"
 msgstr "Ripresa · {value}"
 
-#: lexifluent/library_window_actions.py:162
+#: lexifluent/library_window_actions.py:164
 #, python-brace-format
 msgid "Retention · Removed {pruned:,} dated remote-only video(s)"
 msgstr "Conservazione · rimosse {pruned:,} voci datate di video solo remoti"
@@ -3149,7 +3149,7 @@ msgstr ""
 "Seleziona il nome di un fornitore per vedere i dettagli aggiornati del piano. Ogni profilo "
 "richiede una chiave del suo fornitore."
 
-#: lexifluent/library_gui.py:697 lexifluent/library_gui.py:718 lexifluent/library_window_actions.py:406
+#: lexifluent/library_gui.py:697 lexifluent/library_gui.py:718 lexifluent/library_window_actions.py:408
 msgid "Select a tracked channel first."
 msgstr "Seleziona prima un canale seguito."
 
@@ -3408,7 +3408,7 @@ msgstr "Stato"
 msgid "Stop"
 msgstr "Ferma"
 
-#: lexifluent/library_gui.py:697 lexifluent/library_window_actions.py:434
+#: lexifluent/library_gui.py:697 lexifluent/library_window_actions.py:436
 #: lexifluent/library_window_menus.py:34
 msgid "Stop tracking"
 msgstr "Smetti di seguire"
@@ -3753,11 +3753,11 @@ msgstr "Digita la frase olandese trasformata…"
 msgid "Typed"
 msgstr "Digitato"
 
-#: lexifluent/library_window_actions.py:427
+#: lexifluent/library_window_actions.py:429
 msgid "Unpin from quick access"
 msgstr "Rimuovi dall’accesso rapido"
 
-#: lexifluent/library_window_actions.py:394
+#: lexifluent/library_window_actions.py:396
 msgid "Unpin selected channel"
 msgstr "Sblocca canale selezionato"
 
@@ -3790,7 +3790,7 @@ msgstr ""
 msgid "Use text-to-speech profiles in Practice → Configure voices."
 msgstr "Usa i profili di sintesi vocale in Pratica → Configura voci."
 
-#: lexifluent/library_app.py:70
+#: lexifluent/library_app.py:91
 msgid "Use the open window or the system tray icon."
 msgstr "Usa la finestra aperta o l’icona nell’area di notifica."
 
@@ -4242,7 +4242,7 @@ msgstr "de koning (terza persona singolare)"
 msgid "grammar"
 msgstr "grammatica"
 
-#: lexifluent/library_app.py:69
+#: lexifluent/library_app.py:90
 msgid "lexifluent is already running"
 msgstr "lexifluent è già in esecuzione"
 
@@ -4653,7 +4653,7 @@ msgstr[1] "{visible:,} di {count:,} video"
 msgid "{words} distinct words"
 msgstr "{words} parole distinte"
 
-#: lexifluent/library_gui.py:375 lexifluent/library_window_actions.py:380
+#: lexifluent/library_gui.py:375 lexifluent/library_window_actions.py:382
 msgid "Ⅱ  Pause"
 msgstr "Ⅱ  Pausa"
 
@@ -4661,7 +4661,7 @@ msgstr "Ⅱ  Pausa"
 msgid "Ⅱ Pipeline paused"
 msgstr "Ⅱ Elaborazione in pausa"
 
-#: lexifluent/library_gui.py:366 lexifluent/library_window_actions.py:372
+#: lexifluent/library_gui.py:366 lexifluent/library_window_actions.py:374
 msgid "↓  Download"
 msgstr "↓  Scarica"
 
@@ -4673,7 +4673,7 @@ msgstr "↻  Controlla ora"
 msgid "↻  Regenerate"
 msgstr "↻  Rigenera"
 
-#: lexifluent/library_window_actions.py:372
+#: lexifluent/library_window_actions.py:374
 msgid "↻  Repair"
 msgstr "↻  Ripara"
 
@@ -4698,7 +4698,7 @@ msgstr "▦  Tutti i video"
 msgid "▶  Play"
 msgstr "▶  Riproduci"
 
-#: lexifluent/library_window_actions.py:372 lexifluent/library_window_actions.py:380
+#: lexifluent/library_window_actions.py:374 lexifluent/library_window_actions.py:382
 msgid "▶  Resume"
 msgstr "▶  Riprendi"
 
@@ -4727,7 +4727,7 @@ msgstr "▶ Più lentamente"
 msgid "◆ {title} · Marked watched"
 msgstr "◆ {title} · Segnato come visto"
 
-#: lexifluent/library_window_actions.py:370
+#: lexifluent/library_window_actions.py:372
 msgid "○  Queued"
 msgstr "○  In coda"
 
@@ -4736,7 +4736,7 @@ msgstr "○  In coda"
 msgid "○ Channel queued · {label}"
 msgstr "○ Canale in coda · {label}"
 
-#: lexifluent/library_window_actions.py:368
+#: lexifluent/library_window_actions.py:370
 msgid "●  Processing"
 msgstr "●  Elaborazione"
 

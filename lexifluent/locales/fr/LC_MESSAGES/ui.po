@@ -912,7 +912,7 @@ msgstr "Impossible d’initialiser la chaîne"
 msgid "Could not open language pair"
 msgstr "Impossible d’ouvrir la paire de langues"
 
-#: lexifluent/library_app.py:74
+#: lexifluent/library_app.py:95
 msgid "Could not open lexifluent"
 msgstr "Impossible d’ouvrir lexifluent"
 
@@ -934,7 +934,7 @@ msgstr "Impossible de préparer l’audio. Cliquez sur Réécouter pour réessay
 msgid "Could not prepare this round"
 msgstr "Impossible de préparer cette série"
 
-#: lexifluent/library_window_actions.py:134
+#: lexifluent/library_window_actions.py:130
 msgid "Could not save AI profiles"
 msgstr "Impossible d’enregistrer les profils d’IA"
 
@@ -949,7 +949,7 @@ msgstr "Impossible d’enregistrer votre réponse : {exc}"
 msgid "Could not translate: {message}"
 msgstr "Impossible de traduire : {message}"
 
-#: lexifluent/library_window_actions.py:127
+#: lexifluent/library_window_actions.py:123
 msgid "Could not update Windows startup"
 msgstr "Impossible de modifier le démarrage avec Windows"
 
@@ -1050,7 +1050,7 @@ msgstr "Ordre direct"
 msgid "Direction"
 msgstr "Sens"
 
-#: lexifluent/library_window_actions.py:430
+#: lexifluent/library_window_actions.py:432
 msgid "Disable automatic download"
 msgstr "Désactiver le téléchargement automatique"
 
@@ -1135,7 +1135,7 @@ msgstr "Modifier le profil…"
 msgid "Embedded and relative clauses"
 msgstr "Propositions enchâssées et relatives"
 
-#: lexifluent/library_window_actions.py:430
+#: lexifluent/library_window_actions.py:432
 msgid "Enable automatic download"
 msgstr "Activer le téléchargement automatique"
 
@@ -1535,7 +1535,7 @@ msgstr "Installer / réparer Zonos"
 msgid "Interface language"
 msgstr "Langue de l’interface"
 
-#: lexifluent/library_window_actions.py:169
+#: lexifluent/library_window_actions.py:171
 msgid "Interface language saved"
 msgstr "Langue de l’interface enregistrée"
 
@@ -1780,7 +1780,7 @@ msgstr ""
 msgid "Marked watched {format_timestamp}"
 msgstr "Marquée comme vue le {format_timestamp}"
 
-#: lexifluent/library_window_actions.py:218
+#: lexifluent/library_window_actions.py:220
 #, python-brace-format
 msgid "Marked watched · {title}"
 msgstr "Marquée comme vue · {title}"
@@ -1823,7 +1823,7 @@ msgstr "File de métadonnées : vide"
 msgid "Metadata · Queue paused for {minutes} minutes after a failed lookup"
 msgstr "Métadonnées · file suspendue {minutes} minutes après un échec"
 
-#: lexifluent/library_window_actions.py:157
+#: lexifluent/library_window_actions.py:159
 #, python-brace-format
 msgid "Metadata · Retrying {released:,} deferred item(s) with updated browser cookies"
 msgstr "Métadonnées · nouvel essai de {released:,} éléments différés avec les nouveaux cookies"
@@ -2280,7 +2280,7 @@ msgstr "Passé"
 msgid "Pattern"
 msgstr "Structure"
 
-#: lexifluent/library_window_actions.py:386 lexifluent/library_window_menus.py:45
+#: lexifluent/library_window_actions.py:388 lexifluent/library_window_menus.py:45
 msgid "Pause current pipeline"
 msgstr "Mettre le traitement en cours en pause"
 
@@ -2305,15 +2305,15 @@ msgstr "Temps composés"
 msgid "Phrase and clause order"
 msgstr "Ordre des groupes et des propositions"
 
-#: lexifluent/library_window_actions.py:394 lexifluent/library_window_menus.py:31
+#: lexifluent/library_window_actions.py:396 lexifluent/library_window_menus.py:31
 msgid "Pin selected channel"
 msgstr "Épingler la chaîne sélectionnée"
 
-#: lexifluent/library_window_actions.py:427
+#: lexifluent/library_window_actions.py:429
 msgid "Pin to quick access"
 msgstr "Épingler à l’accès rapide"
 
-#: lexifluent/library_window_actions.py:406
+#: lexifluent/library_window_actions.py:408
 msgid "Pinned channels"
 msgstr "Chaînes épinglées"
 
@@ -2937,13 +2937,13 @@ msgstr ""
 "Redémarrez la bibliothèque pour appliquer la langue de l’interface. Les exercices suivent la "
 "paire sélectionnée."
 
-#: lexifluent/library_window_actions.py:170
+#: lexifluent/library_window_actions.py:172
 msgid "Restart the library to apply the interface language. Your progress and current work are saved."
 msgstr ""
 "Redémarrez la bibliothèque pour appliquer la langue de l’interface. Votre progression et votre "
 "travail en cours sont conservés."
 
-#: lexifluent/library_window_actions.py:386
+#: lexifluent/library_window_actions.py:388
 msgid "Resume current pipeline"
 msgstr "Reprendre le traitement en cours"
 
@@ -2970,7 +2970,7 @@ msgstr "Reprise du traitement interrompu…"
 msgid "Resuming · {value}"
 msgstr "Reprise · {value}"
 
-#: lexifluent/library_window_actions.py:162
+#: lexifluent/library_window_actions.py:164
 #, python-brace-format
 msgid "Retention · Removed {pruned:,} dated remote-only video(s)"
 msgstr "Rétention · {pruned:,} vidéos distantes datées sans fichier local retirées"
@@ -3159,7 +3159,7 @@ msgstr ""
 "Sélectionnez le nom d’un fournisseur pour consulter son offre actuelle. Chaque profil nécessite "
 "une clé de son fournisseur."
 
-#: lexifluent/library_gui.py:697 lexifluent/library_gui.py:718 lexifluent/library_window_actions.py:406
+#: lexifluent/library_gui.py:697 lexifluent/library_gui.py:718 lexifluent/library_window_actions.py:408
 msgid "Select a tracked channel first."
 msgstr "Sélectionnez d’abord une chaîne suivie."
 
@@ -3418,7 +3418,7 @@ msgstr "État"
 msgid "Stop"
 msgstr "Arrêter"
 
-#: lexifluent/library_gui.py:697 lexifluent/library_window_actions.py:434
+#: lexifluent/library_gui.py:697 lexifluent/library_window_actions.py:436
 #: lexifluent/library_window_menus.py:34
 msgid "Stop tracking"
 msgstr "Ne plus suivre"
@@ -3761,11 +3761,11 @@ msgstr "Saisissez la phrase néerlandaise transformée…"
 msgid "Typed"
 msgstr "Saisi"
 
-#: lexifluent/library_window_actions.py:427
+#: lexifluent/library_window_actions.py:429
 msgid "Unpin from quick access"
 msgstr "Détacher de l’accès rapide"
 
-#: lexifluent/library_window_actions.py:394
+#: lexifluent/library_window_actions.py:396
 msgid "Unpin selected channel"
 msgstr "Détacher la chaîne sélectionnée"
 
@@ -3798,7 +3798,7 @@ msgstr ""
 msgid "Use text-to-speech profiles in Practice → Configure voices."
 msgstr "Utilisez les profils de synthèse vocale dans Pratique → Configurer les voix."
 
-#: lexifluent/library_app.py:70
+#: lexifluent/library_app.py:91
 msgid "Use the open window or the system tray icon."
 msgstr "Utilisez la fenêtre ouverte ou l’icône dans la zone de notification."
 
@@ -4252,7 +4252,7 @@ msgstr "de koning (troisième personne du singulier)"
 msgid "grammar"
 msgstr "grammaire"
 
-#: lexifluent/library_app.py:69
+#: lexifluent/library_app.py:90
 msgid "lexifluent is already running"
 msgstr "lexifluent est déjà ouvert"
 
@@ -4663,7 +4663,7 @@ msgstr[1] "{visible:,} sur {count:,} vidéos"
 msgid "{words} distinct words"
 msgstr "{words} mots distincts"
 
-#: lexifluent/library_gui.py:375 lexifluent/library_window_actions.py:380
+#: lexifluent/library_gui.py:375 lexifluent/library_window_actions.py:382
 msgid "Ⅱ  Pause"
 msgstr "Ⅱ  Mettre en pause"
 
@@ -4671,7 +4671,7 @@ msgstr "Ⅱ  Mettre en pause"
 msgid "Ⅱ Pipeline paused"
 msgstr "Ⅱ Traitement en pause"
 
-#: lexifluent/library_gui.py:366 lexifluent/library_window_actions.py:372
+#: lexifluent/library_gui.py:366 lexifluent/library_window_actions.py:374
 msgid "↓  Download"
 msgstr "↓  Télécharger"
 
@@ -4683,7 +4683,7 @@ msgstr "↻  Vérifier maintenant"
 msgid "↻  Regenerate"
 msgstr "↻  Recréer"
 
-#: lexifluent/library_window_actions.py:372
+#: lexifluent/library_window_actions.py:374
 msgid "↻  Repair"
 msgstr "↻  Réparer"
 
@@ -4708,7 +4708,7 @@ msgstr "▦  Toutes les vidéos"
 msgid "▶  Play"
 msgstr "▶  Lire"
 
-#: lexifluent/library_window_actions.py:372 lexifluent/library_window_actions.py:380
+#: lexifluent/library_window_actions.py:374 lexifluent/library_window_actions.py:382
 msgid "▶  Resume"
 msgstr "▶  Reprendre"
 
@@ -4737,7 +4737,7 @@ msgstr "▶ Plus lentement"
 msgid "◆ {title} · Marked watched"
 msgstr "◆ {title} · Marquée comme vue"
 
-#: lexifluent/library_window_actions.py:370
+#: lexifluent/library_window_actions.py:372
 msgid "○  Queued"
 msgstr "○  En attente"
 
@@ -4746,7 +4746,7 @@ msgstr "○  En attente"
 msgid "○ Channel queued · {label}"
 msgstr "○ Chaîne en attente · {label}"
 
-#: lexifluent/library_window_actions.py:368
+#: lexifluent/library_window_actions.py:370
 msgid "●  Processing"
 msgstr "●  En cours"
 

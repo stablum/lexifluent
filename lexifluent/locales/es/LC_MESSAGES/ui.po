@@ -907,7 +907,7 @@ msgstr "No se pudo configurar el canal"
 msgid "Could not open language pair"
 msgstr "No se pudo abrir el par de idiomas"
 
-#: lexifluent/library_app.py:74
+#: lexifluent/library_app.py:95
 msgid "Could not open lexifluent"
 msgstr "No se pudo abrir lexifluent"
 
@@ -929,7 +929,7 @@ msgstr "No se pudo preparar el audio. Vuelve a pulsar Escuchar. "
 msgid "Could not prepare this round"
 msgstr "No se pudo preparar esta ronda"
 
-#: lexifluent/library_window_actions.py:134
+#: lexifluent/library_window_actions.py:130
 msgid "Could not save AI profiles"
 msgstr "No se pudieron guardar los perfiles de IA"
 
@@ -944,7 +944,7 @@ msgstr "No se pudo guardar tu respuesta: {exc}"
 msgid "Could not translate: {message}"
 msgstr "No se pudo traducir: {message}"
 
-#: lexifluent/library_window_actions.py:127
+#: lexifluent/library_window_actions.py:123
 msgid "Could not update Windows startup"
 msgstr "No se pudo actualizar el inicio automático con Windows"
 
@@ -1043,7 +1043,7 @@ msgstr "Orden directa"
 msgid "Direction"
 msgstr "Dirección"
 
-#: lexifluent/library_window_actions.py:430
+#: lexifluent/library_window_actions.py:432
 msgid "Disable automatic download"
 msgstr "Desactivar la descarga automática"
 
@@ -1128,7 +1128,7 @@ msgstr "Editar perfil…"
 msgid "Embedded and relative clauses"
 msgstr "Oraciones incrustadas y relativas"
 
-#: lexifluent/library_window_actions.py:430
+#: lexifluent/library_window_actions.py:432
 msgid "Enable automatic download"
 msgstr "Activar la descarga automática"
 
@@ -1527,7 +1527,7 @@ msgstr "Instalar o reparar Zonos"
 msgid "Interface language"
 msgstr "Idioma de la interfaz"
 
-#: lexifluent/library_window_actions.py:169
+#: lexifluent/library_window_actions.py:171
 msgid "Interface language saved"
 msgstr "Idioma de la interfaz guardado"
 
@@ -1772,7 +1772,7 @@ msgstr ""
 msgid "Marked watched {format_timestamp}"
 msgstr "Marcado como visto: {format_timestamp}"
 
-#: lexifluent/library_window_actions.py:218
+#: lexifluent/library_window_actions.py:220
 #, python-brace-format
 msgid "Marked watched · {title}"
 msgstr "Marcado como visto · {title}"
@@ -1815,7 +1815,7 @@ msgstr "Cola de metadatos: vacía"
 msgid "Metadata · Queue paused for {minutes} minutes after a failed lookup"
 msgstr "Metadatos · Cola en pausa durante {minutes} minutos tras una consulta fallida"
 
-#: lexifluent/library_window_actions.py:157
+#: lexifluent/library_window_actions.py:159
 #, python-brace-format
 msgid "Metadata · Retrying {released:,} deferred item(s) with updated browser cookies"
 msgstr "Metadatos · Reintentando {released:,} elementos aplazados con las cookies actualizadas"
@@ -2268,7 +2268,7 @@ msgstr "Pasado"
 msgid "Pattern"
 msgstr "Patrón"
 
-#: lexifluent/library_window_actions.py:386 lexifluent/library_window_menus.py:45
+#: lexifluent/library_window_actions.py:388 lexifluent/library_window_menus.py:45
 msgid "Pause current pipeline"
 msgstr "Pausar el proceso actual"
 
@@ -2293,15 +2293,15 @@ msgstr "Tiempos compuestos"
 msgid "Phrase and clause order"
 msgstr "Orden de grupos de palabras y oraciones"
 
-#: lexifluent/library_window_actions.py:394 lexifluent/library_window_menus.py:31
+#: lexifluent/library_window_actions.py:396 lexifluent/library_window_menus.py:31
 msgid "Pin selected channel"
 msgstr "Fijar el canal seleccionado"
 
-#: lexifluent/library_window_actions.py:427
+#: lexifluent/library_window_actions.py:429
 msgid "Pin to quick access"
 msgstr "Fijar en el acceso rápido"
 
-#: lexifluent/library_window_actions.py:406
+#: lexifluent/library_window_actions.py:408
 msgid "Pinned channels"
 msgstr "Canales fijados"
 
@@ -2925,13 +2925,13 @@ msgstr ""
 "Reinicia la biblioteca para aplicar el idioma de la interfaz. Los ejercicios usan los idiomas del"
 " par seleccionado."
 
-#: lexifluent/library_window_actions.py:170
+#: lexifluent/library_window_actions.py:172
 msgid "Restart the library to apply the interface language. Your progress and current work are saved."
 msgstr ""
 "Reinicia la biblioteca para aplicar el idioma de la interfaz. Se han guardado tu progreso y el "
 "trabajo en curso."
 
-#: lexifluent/library_window_actions.py:386
+#: lexifluent/library_window_actions.py:388
 msgid "Resume current pipeline"
 msgstr "Reanudar el proceso actual"
 
@@ -2958,7 +2958,7 @@ msgstr "Reanudando el proceso interrumpido…"
 msgid "Resuming · {value}"
 msgstr "Reanudando · {value}"
 
-#: lexifluent/library_window_actions.py:162
+#: lexifluent/library_window_actions.py:164
 #, python-brace-format
 msgid "Retention · Removed {pruned:,} dated remote-only video(s)"
 msgstr "Conservación · Se eliminaron {pruned:,} vídeos antiguos sin archivos locales"
@@ -3147,7 +3147,7 @@ msgstr ""
 "Selecciona el nombre de un proveedor para consultar los detalles actuales del plan. Cada perfil "
 "necesita una clave de su proveedor."
 
-#: lexifluent/library_gui.py:697 lexifluent/library_gui.py:718 lexifluent/library_window_actions.py:406
+#: lexifluent/library_gui.py:697 lexifluent/library_gui.py:718 lexifluent/library_window_actions.py:408
 msgid "Select a tracked channel first."
 msgstr "Selecciona primero un canal que sigas."
 
@@ -3406,7 +3406,7 @@ msgstr "Estado"
 msgid "Stop"
 msgstr "Detener"
 
-#: lexifluent/library_gui.py:697 lexifluent/library_window_actions.py:434
+#: lexifluent/library_gui.py:697 lexifluent/library_window_actions.py:436
 #: lexifluent/library_window_menus.py:34
 msgid "Stop tracking"
 msgstr "Dejar de seguir"
@@ -3750,11 +3750,11 @@ msgstr "Escribe la frase reformulada en neerlandés…"
 msgid "Typed"
 msgstr "Escrito"
 
-#: lexifluent/library_window_actions.py:427
+#: lexifluent/library_window_actions.py:429
 msgid "Unpin from quick access"
 msgstr "Quitar del acceso rápido"
 
-#: lexifluent/library_window_actions.py:394
+#: lexifluent/library_window_actions.py:396
 msgid "Unpin selected channel"
 msgstr "Desfijar el canal seleccionado"
 
@@ -3787,7 +3787,7 @@ msgstr ""
 msgid "Use text-to-speech profiles in Practice → Configure voices."
 msgstr "Usa los perfiles de síntesis de voz en Práctica → Configurar voces."
 
-#: lexifluent/library_app.py:70
+#: lexifluent/library_app.py:91
 msgid "Use the open window or the system tray icon."
 msgstr "Usa la ventana abierta o el icono del área de notificación."
 
@@ -4244,7 +4244,7 @@ msgstr "de koning (tercera persona del singular)"
 msgid "grammar"
 msgstr "gramática"
 
-#: lexifluent/library_app.py:69
+#: lexifluent/library_app.py:90
 msgid "lexifluent is already running"
 msgstr "lexifluent ya se está ejecutando"
 
@@ -4655,7 +4655,7 @@ msgstr[1] "{visible:,} de {count:,} vídeos"
 msgid "{words} distinct words"
 msgstr "{words} palabras distintas"
 
-#: lexifluent/library_gui.py:375 lexifluent/library_window_actions.py:380
+#: lexifluent/library_gui.py:375 lexifluent/library_window_actions.py:382
 msgid "Ⅱ  Pause"
 msgstr "Ⅱ  Pausar"
 
@@ -4663,7 +4663,7 @@ msgstr "Ⅱ  Pausar"
 msgid "Ⅱ Pipeline paused"
 msgstr "Ⅱ Proceso en pausa"
 
-#: lexifluent/library_gui.py:366 lexifluent/library_window_actions.py:372
+#: lexifluent/library_gui.py:366 lexifluent/library_window_actions.py:374
 msgid "↓  Download"
 msgstr "↓  Descargar"
 
@@ -4675,7 +4675,7 @@ msgstr "↻  Comprobar ahora"
 msgid "↻  Regenerate"
 msgstr "↻  Volver a generar"
 
-#: lexifluent/library_window_actions.py:372
+#: lexifluent/library_window_actions.py:374
 msgid "↻  Repair"
 msgstr "↻  Reparar"
 
@@ -4700,7 +4700,7 @@ msgstr "▦  Todos los vídeos"
 msgid "▶  Play"
 msgstr "▶  Reproducir"
 
-#: lexifluent/library_window_actions.py:372 lexifluent/library_window_actions.py:380
+#: lexifluent/library_window_actions.py:374 lexifluent/library_window_actions.py:382
 msgid "▶  Resume"
 msgstr "▶  Reanudar"
 
@@ -4729,7 +4729,7 @@ msgstr "▶ Más despacio"
 msgid "◆ {title} · Marked watched"
 msgstr "◆ {title} · Marcado como visto"
 
-#: lexifluent/library_window_actions.py:370
+#: lexifluent/library_window_actions.py:372
 msgid "○  Queued"
 msgstr "○  En cola"
 
@@ -4738,7 +4738,7 @@ msgstr "○  En cola"
 msgid "○ Channel queued · {label}"
 msgstr "○ Canal en cola · {label}"
 
-#: lexifluent/library_window_actions.py:368
+#: lexifluent/library_window_actions.py:370
 msgid "●  Processing"
 msgstr "●  En proceso"
 
