@@ -15,6 +15,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from lexifluent import ai_profiles
 from lexifluent import cfg
 from lexifluent import cli
 from lexifluent import library_artifacts
@@ -104,6 +105,22 @@ class TranscriptionReviewTests(unittest.TestCase):
             self.assertFalse(payload["store"])
             self.assertTrue(payload["text"]["format"]["strict"])
             self.assertNotIn("previous_response_id", payload)
+
+    def test_cloudflare_retries_incomplete_batch_as_two_validated_groups(self) -> None:
+        """Cover both cues after a bad Gemma reply, then publish the unchanged transcript."""
+
+        source = self._source + "2\n00:00:03,000 --> 00:00:04,000\nAnother sentence.\n\n"
+        self._pair.sidecar.write_text(source, encoding="utf-8")
+        self._pair.sync_archive()
+        profile = ai_profiles.Profile.edited("Workers", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-key")
+        args = argparse.Namespace(language="en", _ai_settings=ai_profiles.Settings((profile,), text_id=profile.id))
+        self._review = review.TranscriptionReview(self._pair, args)
+        self._review.begin()
+        api = self._run({"edits": [], "reviewed_cues": [1]}, {"edits": []}, {"edits": []})
+        requested = [json.loads(call.args[1]["input"])["editable_cues"] for call in api.call_args_list]
+        self.assertEqual(requested, [[1, 2], [1], [2]])
+        self.assertTrue(self._pair.ready())
+        self.assertEqual(self._pair.sidecar.read_text(encoding="utf-8"), source)
 
     def test_clean_or_uncertain_batch_stays_identical_without_verification(self) -> None:
         """Do not manufacture corrections; e.g. uncertainty costs only the initial request."""

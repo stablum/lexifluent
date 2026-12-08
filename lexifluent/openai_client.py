@@ -119,7 +119,7 @@ def _chat_request(args: argparse.Namespace, profile: ai_profiles.Profile, payloa
             schema = json.dumps(fmt["schema"], ensure_ascii=False, separators=(",", ":"))
             guidance = ("\nReturn only a JSON object with the requested results. "
                         "Use the following JSON Schema to structure the result. Do not copy the schema.\n")
-            messages[:] = [{"role": "system", "content": (instructions or "") + guidance + schema}, messages[-1]]
+            body["messages"] = [{"role": "system", "content": (instructions or "") + guidance + schema}, messages[-1]]
             body["response_format"] = {"type": "json_object"}
     else:
         if fmt:

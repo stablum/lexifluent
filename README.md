@@ -998,9 +998,10 @@ completed clips until the primary SRT is ready. A retry reuses completed
 clips for unchanged audio, model, and language. Provider limits and billing
 follow the selected account's plan. A provider error leaves the work
 retryable and keeps the selected provider. For Gemma on Cloudflare, subtitle
-review and translation use at most 12 cues per request. Lexifluent requests
-JSON with thinking disabled and caps request waits before handing the work
-back to the queue.
+review uses at most six cues per request and translation uses at most 12.
+A malformed or incomplete review reply is retried in two smaller groups.
+Lexifluent requests JSON with thinking disabled and caps request waits
+before handing the work back to the queue.
 
 Profile names, provider choices, and active selections are shared across
 language pairs in the app-wide SQLite settings. API keys are held by the

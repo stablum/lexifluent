@@ -25,6 +25,7 @@ from lexifluent import yield_files
 
 
 BATCH_CUES = 40
+_CLOUDFLARE_REVIEW_CUES = 6
 CONTEXT_CUES = 3
 _WORD = re.compile(r"[^\W\d_]+(?:['’\-][^\W\d_]+)*")
 _TEXT = re.compile(
@@ -304,17 +305,21 @@ def _audio_match(cue: srt.SubtitleCue, edit: Edit) -> transcription_audio.Match 
     return transcription_audio.Match(cue, phrase)
 
 
+class _ReviewResponseError(RuntimeError):
+    """Report an untrusted reply, for example missing cue IDs in a Gemma review."""
+
+
 def _parse(output: str, key: str) -> list[dict]:
     """Require complete response structure; e.g. a malformed audit never counts as a clean batch."""
 
     try:
         data = json.loads(output)
     except json.JSONDecodeError as exc:
-        raise RuntimeError("Invalid transcription review JSON") from exc
+        raise _ReviewResponseError("Invalid transcription review JSON") from exc
     proposal_keys = {"edits", "formatting", "reviewed_cues"}
     keys = proposal_keys if key in proposal_keys else {key}
     if not isinstance(data, dict) or set(data) != keys or not isinstance(data[key], list):
-        raise RuntimeError(f"Transcription review must contain a {key} list")
+        raise _ReviewResponseError(f"Transcription review must contain a {key} list")
     return data[key]
 
 
@@ -422,6 +427,8 @@ class TranscriptionReview:
         self._path = pending_path(pair.archive)
         self._audio = audio
         self._dutch = opts.is_dutch_language(args.language)
+        profile = ai_profiles.text_profile(args)
+        self._cloudflare = profile is not None and profile.provider == ai_profiles.Provider.CLOUDFLARE
 
     def begin(self) -> None:
         """Snapshot the unedited source before making API calls; e.g. --force-transcription-review."""
@@ -438,9 +445,7 @@ class TranscriptionReview:
     def _policy(self) -> dict:
         """Fingerprint settings that affect cached decisions; e.g. switching models restarts the audit."""
 
-        profile = ai_profiles.text_profile(self._args)
-        cloudflare = profile is not None and profile.provider == ai_profiles.Provider.CLOUDFLARE
-        batch_cues = min(BATCH_CUES, ai_profiles.CLOUDFLARE_TEXT_CUES) if cloudflare else BATCH_CUES
+        batch_cues = min(BATCH_CUES, _CLOUDFLARE_REVIEW_CUES) if self._cloudflare else BATCH_CUES
         return {"version": 7, "batch_cues": batch_cues,
                 "model": getattr(self._args, "openai_translation_model", cfg.DEFAULT_OPENAI_TRANSLATION_MODEL),
                 "reasoning": getattr(self._args, "openai_reasoning_effort", cfg.DEFAULT_OPENAI_TRANSLATION_REASONING),
@@ -464,7 +469,7 @@ class TranscriptionReview:
             "spacing between tokens, facts and sentence boundaries. Leave uncertain cues unchanged."
         )
         if not verification:
-            instructions += " After reviewing every editable cue, set reviewed_cues to the editable_cues array."
+            instructions += f" After reviewing every editable cue, set reviewed_cues to {document['editable_cues']}."
         if verification:
             instructions += (
                 "\nIndependently verify each candidate under the policy above. Candidate reasons may be wrong. "
@@ -527,7 +532,7 @@ class TranscriptionReview:
         batch_cues = state["policy"]["batch_cues"]
         for start in range(state["next_cue"], len(cues) + 1, batch_cues):
             targets = range(start, min(start + batch_cues, len(cues) + 1))
-            batch, fmt_batch = self._batch(cues, targets, audio_checks)
+            batch, fmt_batch = self._review_batch(cues, targets, audio_checks)
             corrected_cues = {edit.cue for edit in [*edits, *batch]}
             if len(corrected_cues) > _edit_limit(cues):
                 print("Rejected verified word corrections: transcript edit limit exceeded.", flush=True)
@@ -614,6 +619,21 @@ class TranscriptionReview:
                     raise RuntimeError("Missing audio evidence for a transcription checkpoint edit")
         state.setdefault("audio_checks", checks)
 
+    def _review_batch(self, cues: list[srt.SubtitleCue], targets: range,
+                      audio_checks: dict[str, str | None]) -> tuple[list[Edit], list[FormatEdit]]:
+        """Retry invalid Cloudflare output in two smaller groups before committing the full batch."""
+
+        try:
+            return self._batch(cues, targets, audio_checks)
+        except _ReviewResponseError:
+            if not self._cloudflare or len(targets) < 2:
+                raise
+            print("Cloudflare returned incomplete review data; retrying with smaller groups.", flush=True)
+        mid = targets.start + len(targets) // 2
+        left, left_fmt = self._batch(cues, range(targets.start, mid), audio_checks)
+        right, right_fmt = self._batch(cues, range(mid, targets.stop), audio_checks)
+        return left + right, left_fmt + right_fmt
+
     def _batch(self, cues: list[srt.SubtitleCue], targets: range,
                audio_checks: dict[str, str | None]) -> tuple[list[Edit], list[FormatEdit]]:
         """Review chronological cues with read-only neighbors; e.g. errors across sentence fragments."""
@@ -631,7 +651,7 @@ class TranscriptionReview:
         output = self._request(document)
         covered = _parse(output, "reviewed_cues")
         if any(type(idx) is not int for idx in covered) or sorted(covered) != list(targets):
-            raise RuntimeError("Transcription review did not cover every requested cue exactly once")
+            raise _ReviewResponseError("Transcription review did not cover every requested cue exactly once")
         proposed = _edits(_parse(output, "edits"), Edit)
         if not self._dutch:
             proposed = []  # The lexical and acoustic verifiers below rely on Dutch rules.
