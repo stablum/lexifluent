@@ -193,7 +193,14 @@ class ProviderRequestTests(unittest.TestCase):
                 """Materialize a fake ffmpeg clip for the multipart body."""
                 command[-1].write_bytes(b"synthetic upload")
 
-            first = {"segments": [{"start": 2, "end": 4, "text": "Een."}]}
+            intro = " ".join((
+                "It is Tuesday, the eighth of December. I'm meteorologist Brian Shields here in Europe.",
+                "We are watching a change as winter begins, with some above average temperatures.",
+                "We are tracking the influence from El Nino, as well as snow and rain on the move.",
+                "We have a lot to cover about the temperatures as we work our way toward Christmas.",
+                "We are going to cover all of that in the video. Now let's take a look at the setup.",
+            ))
+            first = {"segments": [{"start": 2, "end": 30.96, "text": intro}]}
             second = {"segments": [{"start": 5, "end": 7, "text": "Twee."}]}
             with mock.patch.object(pipeline.media, "extract_audio", side_effect=extract), \
                     mock.patch.object(pipeline.media, "probe_duration_ms", return_value=300_000), \
@@ -213,7 +220,17 @@ class ProviderRequestTests(unittest.TestCase):
             self.assertIn(b"synthetic upload", send.call_args.args[0].body)
             self.assertFalse(list((root / "subtitles").glob("*.cloud-asr.json")))
             cues = srt.parse_srt(video.with_suffix(".srt").read_text(encoding="utf-8"))
-            self.assertEqual([cue.start_ms for cue in cues], [2_000, 242_500])
+            self.assertEqual(cues[0].start_ms, 2_000)
+            self.assertEqual(cues[-1].start_ms, 242_500)
+            opening = cues[:-1]
+            self.assertGreater(len(opening), 1)
+            self.assertEqual(" ".join(cue.text for cue in opening), intro)
+            self.assertEqual(opening[-1].end_ms, 35_960)  # Includes the configured gap extension.
+            for left, right in zip(opening, opening[1:]):
+                self.assertEqual(left.end_ms, right.start_ms)
+            for cue in opening:
+                self.assertLessEqual(srt.wrap_subtitle_text(cue.text, args.compact_line_width).count("\n"), 1)
+                self.assertLessEqual(min(cue.end_ms, 30_960) - cue.start_ms, 9_000)
 
     def test_cloudflare_whisper_uses_timed_native_response(self):
         """Workers AI receives base64 audio and returns seconds under result."""

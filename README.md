@@ -995,7 +995,10 @@ from corrections that require audio confirmation.
 
 Hosted Whisper uploads extracted audio in overlapping clips and saves
 completed clips until the primary SRT is ready. Strong matches at the
-boundaries join duplicated speech once. A retry reuses completed
+boundaries join duplicated speech once. Long hosted segments are split
+at phrase boundaries into up to two lines before review and translation.
+Internal split times are estimated within the original segment. Cue
+compaction also keeps merged cues within two lines. A retry reuses completed
 clips for unchanged audio, model, and language. Provider limits and billing
 follow the selected account's plan. A provider error leaves the work
 retryable and keeps the selected provider. For Gemma on Cloudflare, subtitle

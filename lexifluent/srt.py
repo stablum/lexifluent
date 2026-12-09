@@ -345,6 +345,8 @@ def may_merge_cues(first: SubtitleCue, second: SubtitleCue, args: argparse.Names
         return False
     if len(combined_text) > args.compact_max_chars:
         return False
+    if wrap_subtitle_text(combined_text, args.compact_line_width).count("\n") >= 2:
+        return False
     if cue_reading_speed(combined_text, first.start_ms, second.end_ms) > args.compact_max_cps:
         return False
 
@@ -399,6 +401,45 @@ def wrap_subtitle_text(text: str, line_width: int) -> str:
             break_on_hyphens=False,
         )
     )
+
+
+def split_long_cue(cue: SubtitleCue, args: argparse.Namespace) -> list[SubtitleCue]:
+    """Break a long ASR segment at phrase boundaries without losing words.
+
+    Example: split a 29-second hosted segment before translation.
+    """
+    duration = cue.end_ms - cue.start_ms
+    if duration < 2:
+        return [cue]
+    if duration <= args.compact_max_duration * 1000 and (
+        len(cue.text) <= args.compact_max_chars
+        and wrap_subtitle_text(cue.text, args.compact_line_width).count("\n") < 2
+    ):
+        return [cue]
+
+    midpoint = len(cue.text) / 2
+    boundaries = list(re.finditer(r"\S+(\s+)(?=\S)", cue.text))
+    if not boundaries:
+        return [cue]
+
+    def distance(boundary: re.Match[str]) -> float:
+        """Favor nearby punctuation over cutting a phrase midstream."""
+        word = boundary[0].rstrip()
+        score = abs(boundary.start(1) - midpoint)
+        if len(word) > 3 and STRONG_PUNCTUATION_RE.search(word):
+            return score - min(12, midpoint / 4)
+        if word.endswith((",", ";", ":")):
+            return score - min(6, midpoint / 8)
+        return score
+
+    boundary = min(boundaries, key=distance)
+    cut = boundary.start(1)
+    # With segment-only ASR, estimate the internal timestamp by the text position.
+    elapsed = round(duration * (cut + boundary.end(1)) / (2 * len(cue.text)))
+    split_ms = cue.start_ms + min(duration - 1, max(1, elapsed))
+    left = SubtitleCue(cue.start_ms, split_ms, cue.text[:cut])
+    right = SubtitleCue(split_ms, cue.end_ms, cue.text[boundary.end(1):])
+    return split_long_cue(left, args) + split_long_cue(right, args)
 
 
 def render_srt(cues: list[SubtitleCue], args: argparse.Namespace) -> str:

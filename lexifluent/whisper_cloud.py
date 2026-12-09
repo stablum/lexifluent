@@ -168,8 +168,10 @@ def transcribe(audio: Path, target: Path, checkpoint: Path, args: argparse.Names
             yield_files.atomic_write(checkpoint, json.dumps({"identity": identity, "chunks": completed}))
     cues = [cue._replace(end_ms=min(cue.end_ms, duration)) for cue in _join_clips(completed)
             if cue.start_ms < duration]
+    # Keep clip joining and checkpoint reuse on the original provider segments.
+    display_cues = sorted(part for cue in cues for part in srt.split_long_cue(cue, args))
     with yield_files.staged_path(target) as stage:
-        stage.write_text(srt.render_srt(cues, args), encoding="utf-8")
+        stage.write_text(srt.render_srt(display_cues, args), encoding="utf-8")
         if issue := srt.file_issue(stage):
             checkpoint.unlink(missing_ok=True)
             raise RuntimeError(f"Hosted Whisper subtitles {issue}.")
