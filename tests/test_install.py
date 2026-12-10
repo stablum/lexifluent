@@ -1,7 +1,9 @@
 """Verify that installed engines are opt-in and cloud exercises run in the base environment."""
 
 import json
+import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,7 +11,9 @@ from unittest import mock
 
 from tools import desktop
 from tools import install
+from lexifluent import cfg
 from lexifluent import listening_tts
+from lexifluent import pipeline
 from lexifluent import practice
 from lexifluent import practice_generate
 from lexifluent import sound_pairs
@@ -17,6 +21,35 @@ from lexifluent import sound_pairs
 
 class InstallationTests(unittest.TestCase):
     """Exercise upgrades and cloud fallback without downloading optional engines."""
+
+    def test_windows_uses_local_app_data_when_videos_rejects_a_new_library(self) -> None:
+        """Reuse the writable root after Windows reports blocked creation as a missing path."""
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            preferred = root / "Videos" / "yt-whisper-subs"
+            fallback = root / "Local" / "lexifluent" / "data"
+            explicit = root / "Selected Library"
+            mkdir = type(preferred).mkdir
+
+            def restricted_mkdir(path: Path, *args, **kwargs) -> None:
+                """Simulate Controlled Folder Access blocking the configured Videos root."""
+
+                if path == preferred:
+                    raise FileNotFoundError("Windows blocked this folder")
+                mkdir(path, *args, **kwargs)
+
+            with (
+                mock.patch.object(sys, "platform", "win32"),
+                mock.patch.dict(os.environ, {"LOCALAPPDATA": str(root / "Local")}),
+                mock.patch.object(cfg, "DEFAULT_OUTPUT_DIR", preferred),
+            ):
+                with mock.patch.object(type(preferred), "mkdir", autospec=True, side_effect=restricted_mkdir):
+                    self.assertEqual(pipeline.resolve_output_dir(str(explicit)), explicit)
+                    self.assertEqual(pipeline.resolve_output_dir(None), fallback)
+                    self.assertTrue(fallback.is_dir())
+                preferred.mkdir(parents=True)
+                self.assertEqual(pipeline.resolve_output_dir(None), fallback)
 
     def test_upgrades_keep_selected_extras_and_failed_sync_keeps_settings(self) -> None:
         """Piper and CPU Whisper survive a repeat install, e.g. after pulling an updated lockfile."""

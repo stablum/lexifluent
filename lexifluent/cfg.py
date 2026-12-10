@@ -5,7 +5,11 @@ Example: `cfg.DEFAULT_OUTPUT_DIR` points at the normal yield root.
 
 from __future__ import annotations
 
+import os
+import sys
 from pathlib import Path
+
+import lexifluent
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 CLI_SCRIPT = PROJECT_DIR / "lexifluent_cli.py"
@@ -73,6 +77,26 @@ DEFAULT_SUBPROCESS_SILENCE_SECONDS = 60.0
 AUDIO_FORMAT_CHOICES = ("opus", "m4a", "mp3")
 MEDIA_SUFFIXES = (".mkv", ".mp4", ".webm")
 YT_DLP_JS_RUNTIMES = ("deno", "node")
+
+
+def default_output_dir() -> Path:
+    """Choose a writable root for a new library, e.g. when Windows protects Videos."""
+
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    if sys.platform != "win32" or not local_app_data:
+        return DEFAULT_OUTPUT_DIR
+    app_data = Path(local_app_data) / lexifluent.APP_NAME / "data"
+    if app_data.is_dir():
+        return app_data
+    if DEFAULT_OUTPUT_DIR.is_dir():
+        return DEFAULT_OUTPUT_DIR
+    try:
+        DEFAULT_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    except (PermissionError, FileNotFoundError):
+        # Windows Controlled Folder Access can report a blocked creation as a missing path.
+        app_data.mkdir(parents=True, exist_ok=True)
+        return app_data
+    return DEFAULT_OUTPUT_DIR
 
 
 def output_scratch_dir(out_dir: Path) -> Path:

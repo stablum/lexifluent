@@ -43,7 +43,7 @@ def main() -> int:
                          ai_profiles.Provider.GROQ: 40}.get(profile.provider)
                 if limit:
                     args.openai_translation_chunk_cues = min(args.openai_translation_chunk_cues or limit, limit)
-    except (ValueError, sqlite3.Error) as exc:
+    except (OSError, ValueError, sqlite3.Error) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     log_path = runlog.resolve_log_path(args, out_dir)

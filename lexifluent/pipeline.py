@@ -628,7 +628,7 @@ def resolve_output_dir(out_dir: str | None) -> Path:
 
     if out_dir:
         return Path(out_dir).expanduser().resolve()
-    return cfg.DEFAULT_OUTPUT_DIR.resolve()
+    return cfg.default_output_dir().resolve()
 
 
 def run_pipeline(args: argparse.Namespace, paths: dict[str, Path], out_dir: Path, log_path: Path) -> int:

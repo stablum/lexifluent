@@ -339,6 +339,10 @@ menu. The installer checks that Python and Qt can start before creating the
 shortcut. It keeps the terminal open if installation fails. The log lives at
 `%LOCALAPPDATA%\lexifluent\logs\install.log`.
 
+When Windows blocks creation of the default library in Videos, Lexifluent uses
+`%LOCALAPPDATA%\lexifluent\data` for the new library and reuses it on later
+launches. Use `--out-dir` to choose another folder explicitly.
+
 To pass install options or run from an existing PowerShell terminal, use:
 
 ```powershell
