@@ -5,6 +5,7 @@ Example: `library_bootstrap.main()` is called by the `.pyw` launcher.
 
 from __future__ import annotations
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -17,8 +18,14 @@ def main() -> int:
     Example: `raise SystemExit(main())` from `lexifluent.pyw`.
     """
 
-    proc.configure_stdio()
     paths = proc.venv_paths()
+    if sys.platform == "win32" and sys.stderr is None:
+        from lexifluent import windows_startup
+
+        cmd = windows_startup.launch_args(paths["venv_dir"], sys.argv[1:])
+        kwargs = proc.child_process_kwargs(proc.ChildWindow.VISIBLE)
+        return subprocess.run(cmd, check=False, **kwargs).returncode
+    proc.configure_stdio()
     if not paths["python"].is_file():
         print("Install lexifluent first with `uv sync --locked` from the project directory.", file=sys.stderr)
         return 1

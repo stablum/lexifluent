@@ -33,10 +33,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Open the lexifluent language-learning app.")
     parser.add_argument("--out-dir", help="Output root shared with the subtitle CLI.")
     parser.add_argument(
-        "--start-hidden",
+        "--check-startup",
         action="store_true",
-        help=argparse.SUPPRESS,
+        help="Verify that the desktop runtime can initialize and exit.",
     )
+    parser.add_argument("--start-hidden", action="store_true", help=argparse.SUPPRESS)
     return parser.parse_args(argv)
 
 
@@ -64,9 +65,14 @@ def main(argv: list[str] | None = None) -> int:
     """
 
     proc.configure_stdio()
+    report_in_launcher = os.environ.pop("LEXIFLUENT_WINDOWS_LAUNCHER", "") == "1"
     args = parse_args(argv)
-    _prepare_keyring_prompts()
+    if not args.check_startup:
+        _prepare_keyring_prompts()
     qt_app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv[:1])
+    if args.check_startup:
+        print(f"Desktop runtime OK (Qt platform: {qt_app.platformName()}).")
+        return 0
     qt_app.setApplicationName(lexifluent.APP_NAME)
     qt_app.setOrganizationName(lexifluent.APP_NAME)
     qt_app.setQuitOnLastWindowClosed(False)
@@ -88,6 +94,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
     except Exception as exc:
+        if report_in_launcher:
+            raise
         QtWidgets.QMessageBox.critical(None, i18n.tr("Could not open lexifluent"), str(exc))
         return 1
 

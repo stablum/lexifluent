@@ -92,9 +92,15 @@ def main(argv: list[str] | None = None) -> int:
     if result.returncode:
         return result.returncode
     yield_files.atomic_write(path, json.dumps(options._asdict(), indent=2) + "\n")
+    if args.desktop:
+        try:
+            desktop.check_runtime(paths)
+            desktop.register(paths)
+        except (RuntimeError, subprocess.SubprocessError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
     print("Installed " + (", ".join(options.extras()) if options.extras() else "the base app for hosted inference") + ".")
     if args.desktop:
-        desktop.register(paths)
         print("Open lexifluent from your application menu.")
     missing = [exe for exe in ("ffmpeg", "ffprobe", "mpv") if not shutil.which(exe)]
     if not any(map(shutil.which, cfg.YT_DLP_JS_RUNTIMES)):

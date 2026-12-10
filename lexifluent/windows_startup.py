@@ -5,6 +5,7 @@ Example: `windows_startup.set_enabled(True, output_root)` registers the GUI.
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -33,12 +34,10 @@ def supported() -> bool:
 
 
 def launch_command(out_dir: Path, paths: dict[str, Path] | None = None) -> str:
-    """Build the quoted console-free command stored in the Windows Run key.
-
-    Example: `launch_command(Path("D:/Videos"))` includes `--start-hidden`.
-    """
+    """Keep the Windows Run command short, e.g. to reopen a spaced path in the tray."""
 
     managed = paths or proc.venv_paths()
+    # Run entries have a 260-character limit. The .pyw entry invokes diagnostics as needed.
     argv = [
         str(managed["python_gui"].resolve()),
         str((cfg.PROJECT_DIR / "lexifluent.pyw").resolve()),
@@ -47,6 +46,18 @@ def launch_command(out_dir: Path, paths: dict[str, Path] | None = None) -> str:
         "--start-hidden",
     ]
     return subprocess.list2cmdline(argv)
+
+
+def launch_args(venv: Path, args: list[str]) -> list[str]:
+    """Launch outside Python to surface native failures, e.g. from the Start menu."""
+
+    system_root = Path(os.environ.get("SystemRoot", r"C:\Windows"))
+    powershell = system_root / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    script = cfg.PROJECT_DIR / "tools/launch-windows.ps1"
+    return [
+        str(powershell), "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden",
+        "-ExecutionPolicy", "Bypass", "-File", str(script), str(venv.resolve()), *args,
+    ]
 
 
 def registered_command() -> str | None:

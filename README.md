@@ -330,7 +330,13 @@ user directory when it is missing.
 
 ### Windows
 
-Run this in PowerShell, then open **lexifluent** from the Start menu.
+Lexifluent requires 64-bit Windows 10 version 1809 (build 17763) or later.
+Double-click `install.cmd` to install, then open **lexifluent** from the Start
+menu. The installer checks that Python and Qt can start before creating the
+shortcut. It keeps the terminal open if installation fails. The log lives at
+`%LOCALAPPDATA%\lexifluent\logs\install.log`.
+
+To pass install options or run from an existing PowerShell terminal, use:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
@@ -4684,6 +4690,26 @@ For a real API smoke test, use a tiny SRT and the `.env` file. Keep it tiny to
 avoid unnecessary cost.
 
 ## Troubleshooting
+
+### Windows installation or startup fails
+
+Open `%LOCALAPPDATA%\lexifluent\logs` in File Explorer. `install.log` records
+the latest Windows install attempt. `startup.log` records the latest failed
+launch from the new Start menu shortcut, including errors raised before Qt can
+open a window. If a launch is still in progress, its output is in a
+`startup-*.log` file in the same folder. If you moved the checkout, run
+`install.cmd` in its new location to refresh the shortcut.
+
+To check the desktop runtime without opening your library, run this from the
+checkout in PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe -X faulthandler -m lexifluent --check-startup
+```
+
+If the log reports a missing Microsoft Visual C++ runtime DLL, install the
+[Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/)
+for your system architecture and rerun `install.cmd`.
 
 ### The terminal prompt does not return after closing the library window
 

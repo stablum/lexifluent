@@ -40,13 +40,21 @@ class InstallationTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(install.proc.os.environ, {
             "UV_PROJECT_ENVIRONMENT": str(Path(tmp) / "venv"),
-        }), mock.patch.object(install.subprocess, "run") as run, mock.patch.object(desktop, "register") as register:
+        }), mock.patch.object(install.subprocess, "run") as run, \
+                mock.patch.object(desktop, "check_runtime") as check_runtime, \
+                mock.patch.object(desktop, "register") as register:
             run.return_value = subprocess.CompletedProcess([], 1)
             self.assertEqual(install.main(["--desktop"]), 1)
+            check_runtime.assert_not_called()
             register.assert_not_called()
             run.return_value = subprocess.CompletedProcess([], 0)
             self.assertEqual(install.main(["--desktop", "--no-desktop"]), 0)
+            check_runtime.assert_not_called()
             register.assert_not_called()
+            check_runtime.side_effect = RuntimeError("Qt failed")
+            self.assertEqual(install.main(["--desktop"]), 1)
+            register.assert_not_called()
+            check_runtime.side_effect = None
             self.assertEqual(install.main(["--desktop"]), 0)
             self.assertEqual(register.call_args.args[0]["venv_dir"], Path(tmp) / "venv")
 

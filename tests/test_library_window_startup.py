@@ -7,14 +7,18 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import textwrap
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from lexifluent import cfg
 from lexifluent import proc
+from lexifluent import windows_startup
 
 
 _PROBE = textwrap.dedent('''\
@@ -99,6 +103,40 @@ class WindowStartupTests(unittest.TestCase):
                 self.assertEqual(before["native_visible"], policy is proc.ChildWindow.VISIBLE)
                 self.assertTrue(after["qt_visible"])
                 self.assertTrue(after["native_visible"])
+
+    def test_windows_launcher_shows_qt_and_logs_an_early_exception(self) -> None:
+        """Run the actual shortcut command from a spaced checkout, including a failed import."""
+
+        with tempfile.TemporaryDirectory(prefix="Lexifluent launcher ") as tmp:
+            root = Path(tmp)
+            scripts = root / "tools"
+            scripts.mkdir()
+            shutil.copyfile(cfg.PROJECT_DIR / "tools/launch-windows.ps1", scripts / "launch-windows.ps1")
+            failure = "import sys\nif '--fail-probe' in sys.argv:\n    raise RuntimeError('startup fixture failed')\n"
+            (scripts / "desktop.py").write_text(failure + _PROBE, encoding="utf-8")
+            kwargs = proc.child_process_kwargs(proc.ChildWindow.VISIBLE)
+            kwargs["env"].update({
+                "LOCALAPPDATA": str(root),
+                "PYTHONPATH": str(cfg.PROJECT_DIR),
+                "QT_QPA_PLATFORM": "windows",
+            })
+            log = root / "lexifluent/logs/startup.log"
+            with mock.patch.object(windows_startup.cfg, "PROJECT_DIR", root):
+                cmd = windows_startup.launch_args(Path(sys.prefix), ["--check-startup"])
+                missing = windows_startup.launch_args(root / "Missing venv", ["--check-startup"])
+
+            probe = subprocess.run(cmd, **kwargs, capture_output=True, timeout=30, check=True)
+            before, _after = json.loads(probe.stdout)
+            self.assertTrue(before["native_visible"])
+            self.assertFalse(log.exists())
+
+            result = subprocess.run([*cmd, "--fail-probe"], **kwargs, capture_output=True, timeout=30, check=False)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("RuntimeError: startup fixture failed", log.read_text(encoding="utf-8-sig"))
+
+            result = subprocess.run(missing, **kwargs, capture_output=True, timeout=30, check=False)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("The managed Python interpreter is missing", log.read_text(encoding="utf-8-sig"))
 
 
 if __name__ == "__main__":
