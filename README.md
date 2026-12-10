@@ -328,6 +328,9 @@ the installer from that directory. Both installers use [uv](https://docs.astral.
 to install Python and the locked base app. They can install uv into your
 user directory when it is missing.
 
+The base app includes the [Polars compatibility runtime](https://docs.pola.rs/user-guide/installation/#legacy-cpu)
+so the desktop app can start on x86-64 CPUs without AVX2, including AMD FX processors.
+
 ### Windows
 
 Lexifluent requires 64-bit Windows 10 version 1809 (build 17763) or later.

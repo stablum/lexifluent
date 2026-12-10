@@ -1,6 +1,6 @@
 [project]
 name = "lexifluent"
-version = "0.7.32"
+version = "0.7.33"
 requires-python = ">=3.14,<3.15"
 dependencies = [
     "yt-dlp[default]",
@@ -9,7 +9,7 @@ dependencies = [
     "psutil",
     "pydantic>=2.12,<3",
     "fsrs==6.3.1",
-    "polars>=1.30,<2",
+    "polars[rtcompat]>=1.44.2,<2",
     "numpy>=2,<3",
     "rapidfuzz>=3.14,<4",
     "Babel>=2.17,<3",

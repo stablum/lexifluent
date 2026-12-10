@@ -44,6 +44,10 @@ jobs:
           test -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/lexifluent.desktop"
       - name: Check that local runtimes are absent
         run: uv run --no-sync python -c "from importlib.util import find_spec; assert not any(map(find_spec, ('piper', 'torch', 'whisper', 'huggingface_hub')))"
+      - name: Check Polars on the compatibility runtime
+        env:
+          POLARS_FORCE_PKG: compat
+        run: uv run --no-sync python -c "import polars; assert polars.Series([1, 2]).sum() == 3"
       - name: Check the CLI and desktop practice
         run: |
           uv run --no-sync python -m lexifluent --help
