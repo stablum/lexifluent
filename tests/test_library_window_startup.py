@@ -24,6 +24,7 @@ from lexifluent import windows_startup
 _PROBE = textwrap.dedent('''\
     import ctypes
     import json
+    import sys
     from ctypes import wintypes
     from PySide6 import QtCore, QtWidgets
     from lexifluent import library_window_support
@@ -33,6 +34,7 @@ _PROBE = textwrap.dedent('''\
 
     user32 = ctypes.WinDLL("user32")
     user32.IsWindowVisible.argtypes = [wintypes.HWND]
+    user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
     app = QtWidgets.QApplication([])
     app.setQuitOnLastWindowClosed(False)
     window = Window()
@@ -49,6 +51,9 @@ _PROBE = textwrap.dedent('''\
 
     def restore():
         """Invoke the real tray action; e.g. recover an inherited SW_HIDE startup."""
+        if "--hide-native" in sys.argv:
+            # Some Qt/Windows builds show the first window despite inherited SW_HIDE.
+            user32.ShowWindow(int(window.winId()), 0)  # SW_HIDE
         inspect()
         window._show_window()
 
@@ -88,8 +93,11 @@ class WindowStartupTests(unittest.TestCase):
                 # Use a fresh Windows backend even when the main suite is offscreen.
                 kwargs["env"]["QT_QPA_PLATFORM"] = "windows"
                 kwargs["stdin"] = subprocess.DEVNULL
+                cmd = [str(gui_python), "-c", _PROBE]
+                if policy is proc.ChildWindow.HIDDEN:
+                    cmd.append("--hide-native")
                 result = subprocess.run(
-                    [str(gui_python), "-c", _PROBE],
+                    cmd,
                     **kwargs,
                     capture_output=True,
                     text=True,
