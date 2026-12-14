@@ -14,6 +14,7 @@ import sys
 from PySide6 import QtWidgets
 
 import lexifluent
+from lexifluent import library_theme
 from lexifluent import i18n
 from lexifluent import language_pairs
 from lexifluent import library_language_pairs
@@ -82,6 +83,7 @@ def main(argv: list[str] | None = None) -> int:
             registry = language_pairs.Registry(out_dir)
             sessions = library_language_pairs.Sessions(registry, proc.venv_paths(), qt_app)
             library_locale.install(qt_app, sessions.settings.setting("ui_language", "en"))
+            library_theme.apply_size(library_theme.saved_size(sessions.settings))
             window = sessions.window(registry.active)
             start_in_tray = args.start_hidden and QtWidgets.QSystemTrayIcon.isSystemTrayAvailable()
             if not start_in_tray:

@@ -8,6 +8,7 @@ from typing import NamedTuple
 from PySide6 import QtCore
 from PySide6 import QtWidgets
 
+from lexifluent import library_theme
 from lexifluent import cfg
 from lexifluent import download_prefs
 from lexifluent import i18n
@@ -36,6 +37,7 @@ class SettingsValues(NamedTuple):
     playback: playback.PlaybackPrefs = playback.PlaybackPrefs.defaults()
     practice_reminders: library_practice_reminders.ReminderPrefs = library_practice_reminders.ReminderPrefs()
     ui_language: str = "en"
+    ui_font_size: int = library_theme.BASE_SIZE
 
 
 def page_layout(page: QtWidgets.QWidget) -> QtWidgets.QVBoxLayout:
@@ -76,6 +78,11 @@ class SettingsPage(QtWidgets.QWidget):
             self._language.addItem(name, code)
         self._language.setToolTip(i18n.tr("Restart the library to apply the interface language. Exercise languages follow the selected pair."))
         form.addRow(i18n.tr("Interface language"), self._language)
+        self._font_size = QtWidgets.QSpinBox()
+        self._font_size.setObjectName("uiFontSize")
+        self._font_size.setRange(library_theme.BASE_SIZE, library_theme.MAX_SIZE)
+        self._font_size.setSuffix(" pt")
+        form.addRow(i18n.tr("Interface font size"), self._font_size)
         self._hours = QtWidgets.QDoubleSpinBox()
         self._hours.setRange(0.25, 168)
         self._hours.setDecimals(2)
@@ -163,6 +170,7 @@ class SettingsPage(QtWidgets.QWidget):
         buttons.rejected.connect(self.cancel_requested)
         fields = QtWidgets.QWidget()
         fields.setObjectName("settingsFields")
+        form.addRow(note)
         fields.setLayout(form)
         scroll = QtWidgets.QScrollArea()
         scroll.setObjectName("settingsScroll")
@@ -170,7 +178,6 @@ class SettingsPage(QtWidgets.QWidget):
         scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
         scroll.setWidget(fields)
         layout.addWidget(scroll, 1)
-        layout.addWidget(note)
         layout.addWidget(buttons)
         self.load(values)
 
@@ -178,6 +185,7 @@ class SettingsPage(QtWidgets.QWidget):
         """Replace the draft with saved controls, e.g. after Cancel."""
 
         self._playback = values.playback
+        self._font_size.setValue(values.ui_font_size)
         self._language.setCurrentIndex(self._language.findData(i18n.normalize(values.ui_language)))
         self._hours.setValue(values.check_hours)
         self._watched.setValue(values.watch.percent)
@@ -195,7 +203,7 @@ class SettingsPage(QtWidgets.QWidget):
         self._practice_reminders.load(values.practice_reminders)
         self.saved_values = self.values()
 
-    def refresh_shared(self, language: str, startup: bool) -> None:
+    def refresh_shared(self, language: str, startup: bool, font_size: int) -> None:
         """Reflect changes made in another pair while retaining any edits in this tab."""
 
         saved = self.saved_values
@@ -204,7 +212,9 @@ class SettingsPage(QtWidgets.QWidget):
             self._language.setCurrentIndex(self._language.findData(language))
         if self._startup.isChecked() == saved.start_with_windows:
             self._startup.setChecked(startup)
-        self.saved_values = saved._replace(ui_language=language, start_with_windows=startup)
+        if self._font_size.value() == saved.ui_font_size:
+            self._font_size.setValue(font_size)
+        self.saved_values = saved._replace(ui_language=language, start_with_windows=startup, ui_font_size=font_size)
 
     def values(self) -> SettingsValues:
         """Return all edited settings as one compositional value.
@@ -229,4 +239,5 @@ class SettingsPage(QtWidgets.QWidget):
             playback=self._playback._replace(seek_seconds=self._seek.value()),
             practice_reminders=self._practice_reminders.values(),
             ui_language=self._language.currentData(),
+            ui_font_size=self._font_size.value(),
         )

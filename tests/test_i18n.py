@@ -25,6 +25,7 @@ from lexifluent import library_locale
 from lexifluent import library_practice
 from lexifluent import library_voice_controls
 from lexifluent import library_settings
+from lexifluent import library_theme
 from lexifluent import practice_service
 from lexifluent import practice_tracks
 
@@ -165,6 +166,37 @@ class WidgetTests(unittest.TestCase):
         for button in editor._quick.findChildren(QtWidgets.QPushButton):
             button.click()
         editor.deleteLater()
+
+    def test_font_size_is_shared_and_reversible(self) -> None:
+        """Save a larger size, e.g. keep a pending edit in another language pair."""
+
+        current = library_settings.SettingsValues(4, "", True, False, 50, "")
+        page = library_settings.SettingsPage(current)
+        self.addCleanup(page.deleteLater)
+        self.addCleanup(library_theme.apply_size, library_theme.BASE_SIZE)
+        library_theme.style_widget(page, library_theme.STYLE)
+        field = page.findChild(QtWidgets.QSpinBox, "uiFontSize")
+        field.ensurePolished()
+        self.assertEqual(field.font().pointSize(), 10)
+        field.setValue(20)
+        self.assertEqual(field.font().pointSize(), 10)
+        window = mock.Mock()
+        window._service.db = self.db
+        window._app_db = self.db
+        window._service.apply_retention.return_value = 0
+        library_gui.LibraryWindow._save_settings(window, page.values(), current)
+        self.assertEqual(field.font().pointSize(), 20)
+        self.assertEqual(library_theme.saved_size(library_db.LibraryDb(self.db.path)), 20)
+        page.load(page.values())
+        page.refresh_shared("en", False, 14)
+        self.assertEqual(field.value(), 14)
+        field.setValue(17)
+        page.refresh_shared("en", False, 16)
+        self.assertEqual(field.value(), 17)
+        page.load(page.saved_values)
+        self.assertEqual(field.value(), 16)
+        library_theme.apply_size(10)
+        self.assertEqual(field.font().pointSize(), 10)
 
     @mock.patch("lexifluent.library_window_actions.QtWidgets.QMessageBox.information")
     def test_saving_language_persists_without_restarting_work(self, notice) -> None:

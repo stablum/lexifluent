@@ -239,7 +239,7 @@ class LibraryWindow(
         self.setWindowTitle(f"{lexifluent.APP_NAME} v{version}")
         self.resize(1480, 900)
         self.setMinimumSize(1050, 650)
-        self.setStyleSheet(library_theme.STYLE)
+        library_theme.style_widget(self, library_theme.STYLE)
         central = QtWidgets.QWidget()
         root = QtWidgets.QHBoxLayout(central)
         root.setContentsMargins(0, 0, 0, 0)
@@ -342,6 +342,7 @@ class LibraryWindow(
         if active and self._settings is not None:
             self._settings.refresh_shared(
                 self._app_db.setting("ui_language", "en"), windows_startup.is_enabled(self._app_root),
+                library_theme.saved_size(self._app_db),
             )
 
     def _build_sidebar(self) -> tuple[QtWidgets.QFrame, QtWidgets.QListWidget]:
@@ -352,7 +353,7 @@ class LibraryWindow(
 
         sidebar = QtWidgets.QFrame()
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(library_theme.SIDEBAR_WIDTH)
+        library_theme.size_sidebar(sidebar)
         layout = QtWidgets.QVBoxLayout(sidebar)
         layout.setContentsMargins(16, 20, 16, 16)
         channels = library_channels.ChannelList()

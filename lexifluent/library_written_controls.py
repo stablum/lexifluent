@@ -10,6 +10,7 @@ from PySide6 import QtCore
 from PySide6 import QtGui
 from PySide6 import QtWidgets
 
+from lexifluent import library_theme
 from lexifluent import i18n
 from lexifluent import library_practice_labels
 from lexifluent import library_practice_controls as controls
@@ -75,7 +76,7 @@ class SentenceMeaning(QtWidgets.QWidget):
         self._label = QtWidgets.QLabel()
         self._label.setTextFormat(QtCore.Qt.TextFormat.PlainText)
         self._label.setWordWrap(True)
-        self._label.setStyleSheet("font-size: 15pt; color: #91d9ef;")
+        library_theme.style_widget(self._label, "font-size: 15pt; color: #91d9ef;")
         self._label.setAttribute(QtCore.Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         layout = QtWidgets.QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -143,35 +144,35 @@ class WritingCard(controls.ContinueSurface):
 
         super().__init__()
         self._source = source if source is not None else QtWidgets.QLabel()
-        self._source.setStyleSheet("font-size: 23pt; font-weight: 600; color: #ffd166; padding: 12px 0;")
+        library_theme.style_widget(self._source, "font-size: 23pt; font-weight: 600; color: #ffd166; padding: 12px 0;")
         self.meaning = SentenceMeaning()
         self._target = QtWidgets.QLabel()
-        self._target.setStyleSheet("font-size: 13pt; color: #c4a1ff;")
+        library_theme.style_widget(self._target, "font-size: 13pt; color: #c4a1ff;")
         self._instruction = QtWidgets.QLabel()
-        self._instruction.setStyleSheet("font-size: 14pt; color: #dce6f2;")
+        library_theme.style_widget(self._instruction, "font-size: 14pt; color: #dce6f2;")
         self.editor = editor if editor is not None else SentenceEdit()
         self.editor.setPlaceholderText(i18n.tr('Type the transformed Dutch sentence…'))
         self.editor.setAccessibleName(i18n.tr('Your transformed Dutch sentence'))
-        self.editor.setStyleSheet("font-size: 18pt; padding: 12px; border-radius: 8px; background: #1c2431; "
+        library_theme.style_widget(self.editor, "font-size: 18pt; padding: 12px; border-radius: 8px; background: #1c2431; "
                                  "color: #eef2f7; border: 1px solid #42536c; selection-background-color: #356198;")
         self.editor.setMinimumHeight(120)
         self.editor.setMaximumHeight(180)
         self.editor.submitted.connect(self.submitted)
         self._verdict = QtWidgets.QLabel()
-        self._verdict.setStyleSheet("font-size: 14pt; font-weight: 600;")
+        library_theme.style_widget(self._verdict, "font-size: 14pt; font-weight: 600;")
         self._audio_heading = QtWidgets.QLabel(i18n.tr('Model answer · Read aloud'))
-        self._audio_heading.setStyleSheet("font-size: 12pt; color: #b8c7d9;")
+        library_theme.style_widget(self._audio_heading, "font-size: 12pt; color: #b8c7d9;")
         self._audio_heading.hide()
         self._correction = QtWidgets.QLabel()
-        self._correction.setStyleSheet("font-size: 20pt; font-weight: 600; color: #83e5af;")
+        library_theme.style_widget(self._correction, "font-size: 20pt; font-weight: 600; color: #83e5af;")
         self._personal_correction = QtWidgets.QLabel()
-        self._personal_correction.setStyleSheet("font-size: 14pt; color: #dce6f2;")
+        library_theme.style_widget(self._personal_correction, "font-size: 14pt; color: #dce6f2;")
         self._translation = QtWidgets.QLabel()
-        self._translation.setStyleSheet("font-size: 15pt; color: #91d9ef;")
+        library_theme.style_widget(self._translation, "font-size: 15pt; color: #91d9ef;")
         self._targets = QtWidgets.QLabel()
-        self._targets.setStyleSheet("font-size: 12pt; color: #c4a1ff;")
+        library_theme.style_widget(self._targets, "font-size: 12pt; color: #c4a1ff;")
         self._details = QtWidgets.QLabel()
-        self._details.setStyleSheet("font-size: 12pt; color: #c4d5e9;")
+        library_theme.style_widget(self._details, "font-size: 12pt; color: #c4d5e9;")
         body = QtWidgets.QVBoxLayout(self)
         body.setContentsMargins(12, 12, 12, 12)
         body.setSpacing(16)

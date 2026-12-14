@@ -83,9 +83,8 @@ class PracticeNav(QtWidgets.QScrollArea):
         tabs.currentChanged.connect(self._selected)
         tabs.tabBar().hide()
         self.setObjectName('practiceNav')
-        self.setFixedWidth(library_theme.SIDEBAR_WIDTH)
+        library_theme.size_sidebar(self)
         self.setWidgetResizable(True)
-        self.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         sidebar = QtWidgets.QWidget()
         sidebar.setObjectName('practiceNavItems')
         self.setWidget(sidebar)
@@ -96,12 +95,12 @@ class PracticeNav(QtWidgets.QScrollArea):
             if group_idx:
                 layout.addSpacing(10)
             label = QtWidgets.QLabel(title.upper())
-            label.setStyleSheet("color:#9cacc1;font-size:9pt;font-weight:600;padding-left:9px;")
+            library_theme.style_widget(label, "color:#9cacc1;font-size:9pt;font-weight:600;padding-left:9px;")
             if group_idx == 0:
                 heading = QtWidgets.QHBoxLayout()
                 heading.addWidget(label, 1)
                 today = QtWidgets.QLabel(i18n.tr('Today'))
-                today.setStyleSheet('color:#9cacc1;font-size:9pt;padding-right:6px;')
+                library_theme.style_widget(today, 'color:#9cacc1;font-size:9pt;padding-right:6px;')
                 heading.addWidget(today)
                 layout.addLayout(heading)
             else:

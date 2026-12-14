@@ -202,6 +202,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 
 | Area | Default |
 | --- | --- |
+| Interface font size | 10 pt by default, adjustable up to 20 pt in Settings |
 | Library/practice interface language | English by default. Dutch, French, Italian, German and Spanish are also available in Settings. Changes apply on restart. |
 | Output root | `~/Videos/yt-whisper-subs` |
 | Pipeline scratch directory | `.tmp` under the configured output root |
@@ -1072,6 +1073,14 @@ curricula are available in Dutch–English.
 The subtitle pipeline uses the selected Whisper language for transcription and
 OpenAI for non-English reference subtitles. Word capture and sentence ordering
 are tuned for text with spaces between words.
+
+### Interface Font Size
+
+In **Settings → Interface font size**, choose a size from **10 to 20 pt** and
+select **Save**. Text in the library, settings, and practice screens changes
+immediately across language pairs. Headings and exercise prompts scale with
+the base size. Choose **10 pt** to restore the original size. The preference
+survives a restart and leaves mpv video subtitles unchanged.
 
 ### Interface Languages
 

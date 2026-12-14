@@ -9,6 +9,7 @@ from PySide6 import QtCore
 from PySide6 import QtGui
 from PySide6 import QtWidgets
 
+from lexifluent import library_theme
 from lexifluent import i18n
 from lexifluent import cfg
 from lexifluent import library_artifacts
@@ -104,6 +105,7 @@ class WindowActionsMixin:
             library_notifications.NotificationPrefs.load(self._service.db),
             playback=self._service.playback_prefs(),
             practice_reminders=library_practice_reminders.ReminderPrefs.load(self._service.db),
+            ui_font_size=library_theme.saved_size(self._app_db),
             ui_language=self._app_db.setting("ui_language", "en"),
         )
 
@@ -121,6 +123,9 @@ class WindowActionsMixin:
             values.cookies_from_browser.strip() != current.cookies_from_browser.strip()
         )
         self._service.db.set_setting("check_hours", values.check_hours)
+        if values.ui_font_size != current.ui_font_size:
+            self._app_db.set_setting("ui_font_size", values.ui_font_size)
+            library_theme.apply_size(values.ui_font_size)
         if language_changed:
             self._app_db.set_setting("ui_language", values.ui_language)
         self._service.db.set_setting("cookies_from_browser", values.cookies_from_browser)

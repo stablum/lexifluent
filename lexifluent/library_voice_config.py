@@ -12,6 +12,7 @@ from PySide6 import QtCore
 from PySide6 import QtGui
 from PySide6 import QtWidgets
 
+from lexifluent import library_theme
 from lexifluent import i18n
 from lexifluent import library_voice_controls
 from lexifluent import library_workers
@@ -115,7 +116,7 @@ class VoiceDialog(QtWidgets.QDialog):
         layout.addLayout(preview)
         layout.addWidget(self._status)
         layout.addWidget(buttons)
-        self.setStyleSheet("QLineEdit,QComboBox,QSpinBox,QDoubleSpinBox,QPushButton {font-size:11pt;} "
+        library_theme.style_widget(self, "QLineEdit,QComboBox,QSpinBox,QDoubleSpinBox,QPushButton {font-size:11pt;} "
                            "QLabel {font-size:10pt;} QListWidget {font-size:12pt;} QLineEdit {padding:5px;}")
 
     def _append(self, preset) -> None:

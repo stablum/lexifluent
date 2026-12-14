@@ -141,6 +141,13 @@ class _Table(QtWidgets.QTableWidget):
         self.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
         self.horizontalHeader().setSectionResizeMode(stretch, QtWidgets.QHeaderView.ResizeMode.Stretch)
 
+    def changeEvent(self, event: QtCore.QEvent) -> None:
+        """Keep single-line rows readable, e.g. after changing the interface font."""
+
+        super().changeEvent(event)
+        if event.type() == QtCore.QEvent.Type.FontChange:
+            self.verticalHeader().setDefaultSectionSize(max(29, self.fontMetrics().height() + 6))
+
     def fill(self, rows: Sequence[Sequence[str | QtWidgets.QTableWidgetItem]], sort_col: int) -> None:
         """Replace one snapshot, for example totals after changing the date range."""
 

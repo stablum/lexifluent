@@ -8,6 +8,7 @@ import html
 from PySide6 import QtCore
 from PySide6 import QtWidgets
 
+from lexifluent import library_theme
 from lexifluent import i18n
 from lexifluent import comprehension as comp
 from lexifluent import library_comprehension_audio
@@ -31,12 +32,12 @@ class PassagePane(QtWidgets.QWidget):
         self.title = QtWidgets.QLabel()
         self.title.setWordWrap(True)
         self.title.setTextFormat(QtCore.Qt.TextFormat.PlainText)
-        self.title.setStyleSheet('font-size:18pt;font-weight:600;color:#ffd166;')
+        library_theme.style_widget(self.title, 'font-size:18pt;font-weight:600;color:#ffd166;')
         self.audio = library_comprehension_audio.Narration(db, audio)
         self.browser = QtWidgets.QTextBrowser()
         self.browser.setOpenExternalLinks(False)
         self.browser.setAccessibleName(i18n.tr('Reading passage'))
-        self.browser.setStyleSheet('font-size:15pt;padding:10px;background:#1b202a;border:1px solid #384356;border-radius:8px;')
+        library_theme.style_widget(self.browser, 'font-size:15pt;padding:10px;background:#1b202a;border:1px solid #384356;border-radius:8px;')
         self.reveal = QtWidgets.QPushButton(i18n.tr('View transcript'))
         self.reveal.setAutoDefault(False)
         self.reveal.clicked.connect(self._reveal)
@@ -107,7 +108,8 @@ class PassagePane(QtWidgets.QWidget):
         """Escape every model-supplied string before rich rendering; e.g. an angle bracket in the story cannot become an interactive link."""
 
         genre = html.escape(i18n.tr(comp.GENRES[self._content['genre']]))
-        paragraphs = ''.join(f"<p><span style='color:#8fa2b9;font-size:10pt'>{idx}</span> {html.escape(text)}</p>"
+        number = library_theme.scaled("color:#8fa2b9;font-size:10pt")
+        paragraphs = ''.join(f"<p><span style='{number}'>{idx}</span> {html.escape(text)}</p>"
                              for idx, text in enumerate(self._content['paragraphs'], 1))
         self.browser.setHtml(f'<p style="color:#a9b9cc">{genre}</p>{paragraphs}')
 

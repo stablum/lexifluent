@@ -8,6 +8,7 @@ import secrets
 from PySide6 import QtCore
 from PySide6 import QtWidgets
 
+from lexifluent import library_theme
 from lexifluent import ai_profiles
 from lexifluent import i18n
 from lexifluent import language_pairs
@@ -42,7 +43,7 @@ class Strength(QtWidgets.QWidget):
         title = QtWidgets.QLabel(definition["label"])
         title.setStyleSheet("font-weight:600")
         note = QtWidgets.QLabel(poles)
-        note.setStyleSheet("color:#9cacc1;font-size:9pt")
+        library_theme.style_widget(note, "color:#9cacc1;font-size:9pt")
         note.setWordWrap(True)
         reset = QtWidgets.QToolButton()
         reset.setText("↺")
@@ -158,7 +159,7 @@ class VoiceEditor(QtWidgets.QWidget):
         self._groups.setFixedWidth(190)
         self._groups.setWordWrap(True)
         self._groups.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self._groups.setStyleSheet("QListWidget {font-size:10pt;padding:0;} QListWidget::item {padding:4px 6px;margin:0;}")
+        library_theme.style_widget(self._groups, "QListWidget {font-size:10pt;padding:0;} QListWidget::item {padding:4px 6px;margin:0;}")
         self._pages = QtWidgets.QStackedWidget()
         self._groups.currentRowChanged.connect(self._pages.setCurrentIndex)
         styles = QtWidgets.QHBoxLayout(self._tabs)

@@ -53,7 +53,7 @@ class TrayBalloon(QtWidgets.QDialog):
         self._pair = pair
         self.setObjectName("trayBalloon")
         self.setAttribute(QtCore.Qt.WidgetAttribute.WA_ShowWithoutActivating)
-        self.setStyleSheet(library_theme.STYLE)
+        library_theme.style_widget(self, library_theme.STYLE)
         self._duration_ms = 0
         self._timer = QtCore.QTimer(self)
         self._timer.setSingleShot(True)

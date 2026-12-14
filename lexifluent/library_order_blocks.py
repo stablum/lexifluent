@@ -4,6 +4,7 @@ import math
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
+from lexifluent import library_theme
 from lexifluent import i18n
 
 
@@ -85,10 +86,8 @@ class _Tiles(QtWidgets.QListWidget):
         self.setMaximumHeight(117)
         self.setMinimumHeight(82)
         self.setItemDelegate(_Delegate(self))
-        self.setStyleSheet("QListWidget {background:#171f2d;border:1px solid #40516a;border-radius:8px;padding:5px;}")
-        font = self.font()
-        font.setPointSize(12)
-        self.setFont(font)
+        library_theme.style_widget(self, "QListWidget {font-size:12pt;background:#171f2d;border:1px solid #40516a;border-radius:8px;padding:5px;}")
+
         self.itemClicked.connect(self._toggle)
 
     def _toggle(self, item) -> None:

@@ -11,6 +11,7 @@ from PySide6 import QtCore
 from PySide6 import QtGui
 from PySide6 import QtWidgets
 
+from lexifluent import library_theme
 from lexifluent import i18n
 from lexifluent import library_written_controls as written
 
@@ -93,8 +94,9 @@ def tooltip_html(matching: list[Mark]) -> str:
     for group in groups.values():
         heading = html.escape(group["correction"])
         notes = "<br>".join(html.escape(note) for note in group["notes"].values() if note)
-        description = "<br><span style='font-size:12pt'>" + notes + "</span>" if notes else ""
-        parts.append("<tr><td><span style='font-size:18pt;font-weight:600;color:#83e5af'>"
+        detail = library_theme.scaled("<br><span style='font-size:12pt'>")
+        description = detail + notes + "</span>" if notes else ""
+        parts.append(library_theme.scaled("<tr><td><span style='font-size:18pt;font-weight:600;color:#83e5af'>")
                      + heading + "</span>" + description + "</td></tr>")
     # QTextDocument supports table width and explicit breaks, but ignores a div's CSS max-width.
     return "<table width='440' cellspacing='0' cellpadding='0'>" + "<tr><td height='10'></td></tr>".join(parts) + "</table>"
@@ -249,7 +251,7 @@ class QuestionRail(QtWidgets.QListWidget):
         self.setAccessibleName(name or (i18n.tr('Questions and corrections') if comprehension else i18n.tr('Sentence question history')))
         self.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.NoSelection)
         self.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.setStyleSheet("QListWidget {background:#171e29;border:0;border-radius:8px;font-size:12pt;} "
+        library_theme.style_widget(self, "QListWidget {background:#171e29;border:0;border-radius:8px;font-size:12pt;} "
                           "QListWidget::item {padding:9px 4px;border-radius:5px;} "
                           "QListWidget::item:selected {background:#33465e;border:1px solid #93b4db;}")
         self.itemClicked.connect(lambda item: self.chosen.emit(item.data(QtCore.Qt.ItemDataRole.UserRole)))

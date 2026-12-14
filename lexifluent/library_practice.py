@@ -12,6 +12,7 @@ from functools import partial
 from PySide6 import QtCore
 from PySide6 import QtWidgets
 
+from lexifluent import library_theme
 from lexifluent import i18n
 from lexifluent import library_checks
 from lexifluent import library_practice_activity
@@ -185,7 +186,7 @@ class PracticeView(QtWidgets.QWidget):
         layout.setSpacing(0)
         layout.addWidget(self._nav)
         layout.addLayout(content, 1)
-        self.setStyleSheet(_STYLE)
+        library_theme.style_widget(self, _STYLE)
         QtWidgets.QApplication.instance().aboutToQuit.connect(self._shutdown)
 
     def _arrange_tracking(self) -> None:

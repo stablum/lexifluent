@@ -10,6 +10,7 @@ from PySide6 import QtCore
 from PySide6 import QtWidgets
 import shiboken6
 
+from lexifluent import library_theme
 from lexifluent import i18n
 from lexifluent import language_pairs
 from lexifluent import library_sentences
@@ -101,13 +102,13 @@ class ListeningCard(library_sentences.SentenceCard):
         self._audio_note = QtWidgets.QLabel()
         self._audio_note.setWordWrap(True)
         self._audio_note.setTextFormat(QtCore.Qt.TextFormat.PlainText)
-        self._audio_note.setStyleSheet("font-size:12pt;color:#b8c7d9;")
+        library_theme.style_widget(self._audio_note, "font-size:12pt;color:#b8c7d9;")
         self._controls = QtWidgets.QWidget()
         layout = QtWidgets.QHBoxLayout(self._controls)
         layout.setContentsMargins(0, 0, 0, 0)
         for button in (self._replay, self._slow, self._stop):
             button.setAutoDefault(False)
-            button.setStyleSheet("font-size:14pt;padding:10px 18px;")
+            library_theme.style_widget(button, "font-size:14pt;padding:10px 18px;")
             layout.addWidget(button)
         layout.addStretch()
         self.layout().insertWidget(1, self._controls)

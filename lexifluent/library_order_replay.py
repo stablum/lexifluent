@@ -4,6 +4,7 @@ from math import pi, sin
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
+from lexifluent import library_theme
 from lexifluent import i18n
 from lexifluent import library_order_blocks as blocks
 
@@ -81,9 +82,7 @@ class _Canvas(QtWidgets.QWidget):
         size = QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Preferred)
         size.setHeightForWidth(True)
         self.setSizePolicy(size)
-        font = self.font()
-        font.setPointSize(12)
-        self.setFont(font)
+        library_theme.style_widget(self, "font-size:12pt;")
 
     def set_order(self, bank, colors, submitted, solution) -> None:
         """Remember exact submitted and verified sequences, including unused and omitted blocks."""

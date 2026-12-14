@@ -1,9 +1,64 @@
 """Central stylesheet for the native dark library interface.
 
-Example: `window.setStyleSheet(library_theme.STYLE)`.
+Example: `library_theme.style_widget(window, library_theme.STYLE)`.
 """
 
+import re
+
+from PySide6 import QtWidgets
+
 SIDEBAR_WIDTH = 245
+BASE_SIZE = 10
+MAX_SIZE = 20
+_FONT_SIZE = re.compile(r"font-size:\s*(\d+)pt")
+
+
+def saved_size(db) -> int:
+    """Reject invalid shared preferences, e.g. a manually edited SQLite value."""
+
+    try:
+        size = int(db.setting("ui_font_size", str(BASE_SIZE)))
+    except (ValueError, TypeError):
+        return BASE_SIZE
+    return size if BASE_SIZE <= size <= MAX_SIZE else BASE_SIZE
+
+
+def size_sidebar(widget: QtWidgets.QWidget) -> None:
+    """Give longer captions extra space, e.g. in practice navigation."""
+
+    size = QtWidgets.QApplication.instance().property("uiFontSize") or BASE_SIZE
+    widget.setProperty("fontSidebar", True)
+    widget.setFixedWidth(SIDEBAR_WIDTH + 12 * (size - BASE_SIZE))
+
+
+def scaled(style: str) -> str:
+    """Preserve the type hierarchy, e.g. scale practice prompts with ordinary labels."""
+
+    app = QtWidgets.QApplication.instance()
+    size = app.property("uiFontSize") if app else None
+    if not size or size == BASE_SIZE:
+        return style
+    return _FONT_SIZE.sub(lambda m: f"font-size: {round(int(m[1]) * size / BASE_SIZE)}pt", style)
+
+
+def style_widget(widget: QtWidgets.QWidget, style: str) -> None:
+    """Keep the original stylesheet on its owner so repeated changes never compound."""
+
+    widget.setProperty("baseStyle", style)
+    widget.setStyleSheet(scaled(style))
+
+
+def apply_size(size: int) -> None:
+    """Update open windows across language pairs and seed future widgets at startup."""
+
+    app = QtWidgets.QApplication.instance()
+    app.setProperty("uiFontSize", size)
+    for widget in app.allWidgets():
+        if widget.property("fontSidebar"):
+            size_sidebar(widget)
+        if style := widget.property("baseStyle"):
+            widget.setStyleSheet(scaled(style))
+
 
 STYLE = """
 QMainWindow, QDialog { background: #171a21; color: #eef2f7; }
