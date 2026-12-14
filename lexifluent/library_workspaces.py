@@ -1,0 +1,207 @@
+"""Route library tabs and keep the first visit recoverable, e.g. opening Practice."""
+
+from functools import partial
+import traceback
+
+from PySide6 import QtCore, QtGui, QtWidgets
+
+from lexifluent import i18n
+from lexifluent import library_settings
+from lexifluent import library_vocabulary
+
+
+_LIBRARY_TAB, _PRACTICE_TAB, VOCABULARY_TAB, _SETTINGS_TAB, _AI_PROVIDERS_TAB, _RESOURCES_TAB = range(6)
+
+
+class PracticeOpening(QtWidgets.QWidget):
+    """Own loading and retry feedback until the exercise controls are ready."""
+
+    def __init__(self, parent) -> None:
+        """Keep errors selectable, e.g. copying a database error for diagnosis."""
+
+        super().__init__(parent)
+        self._timer = QtCore.QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.timeout.connect(self._run)
+        self._message = QtWidgets.QLabel()
+        self._message.setWordWrap(True)
+        self._message.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+        self._message.setTextFormat(QtCore.Qt.TextFormat.PlainText)
+        self._message.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
+        self._retry = QtWidgets.QPushButton(i18n.tr("Try again"))
+        self._retry.clicked.connect(lambda: self.start(self._load))
+        layout = QtWidgets.QVBoxLayout(self)
+        layout.addStretch()
+        layout.addWidget(self._message)
+        layout.addWidget(self._retry, alignment=QtCore.Qt.AlignmentFlag.AlignHCenter)
+        layout.addStretch()
+
+    def start(self, load) -> None:
+        """Let Qt paint the new tab before loading panels, e.g. on a cold start."""
+
+        self._load = load
+        self._message.setText(i18n.tr("Opening Practice…"))
+        self._retry.hide()
+        self._timer.start(0)
+
+    def _run(self) -> None:
+        """Paint even if the timer fires before the first queued update."""
+
+        self.repaint()
+        self._load()
+
+    def failed(self, exc: Exception) -> None:
+        """Show the cause inline, e.g. a locked catalog, without trapping navigation."""
+
+        reason = str(exc) or type(exc).__name__
+        self._message.setText(i18n.tr("Could not open Practice.") + "\n\n" + reason)
+        self._retry.show()
+        self._retry.setFocus()
+
+
+class WorkspacesMixin:
+    """Share tab routing between menus, keyboard shortcuts and reminder clicks."""
+
+    def _show_vocabulary(self) -> None:
+        """Reuse the vocabulary page so returning to it preserves the inspected occurrence."""
+
+        if self._vocabulary is None:
+            self._vocabulary = library_vocabulary.VocabularyView(self._service, self._workspaces)
+            self._vocabulary.play_requested.connect(self._play_word)
+            self._workspaces.addWidget(self._vocabulary)
+        self._select_workspace(VOCABULARY_TAB, self._vocabulary)
+
+    def _show_settings(self) -> None:
+        """Open the catalog preferences from the tab, menu, or notification balloon."""
+
+        if self._settings is None:
+            page = library_settings.SettingsPage(self._load_settings(), self._workspaces)
+            page.save_requested.connect(self._apply_settings)
+            page.cancel_requested.connect(lambda: page.load(self._load_settings()))
+            self._settings = page
+            self._workspaces.addWidget(page)
+        self._select_workspace(_SETTINGS_TAB, self._settings)
+
+    def _apply_settings(self) -> None:
+        """Keep the editor on screen and confirm when the preferences have been saved."""
+
+        page = self._settings
+        assert page is not None
+        if self._save_settings(page.values(), page.saved_values):
+            page.load(self._load_settings())
+            self._settings_saved()
+
+    def _show_ai_providers(self) -> None:
+        """Open the shared provider configuration, building its editor on the first visit."""
+
+        if self._ai_providers is None:
+            from lexifluent import library_ai_settings
+
+            page = library_ai_settings.ProfilesPage(self._app_db, self._workspaces)
+            page.saved.connect(self._settings_saved)
+            page.text_changed.connect(self.practice_changed)
+            self._ai_providers = page
+            self._workspaces.addWidget(page)
+        self._select_workspace(_AI_PROVIDERS_TAB, self._ai_providers)
+
+    def _settings_saved(self) -> None:
+        """Acknowledge a successful save while leaving the tab available for further edits."""
+
+        self.statusBar().showMessage(i18n.tr("Settings saved"), 5000)
+
+    def _show_resources(self) -> None:
+        """Open resource measurements without slowing down initial library startup."""
+
+        if self._resources is None:
+            from lexifluent import library_resources
+
+            self._resources = library_resources.ResourcesPage(
+                self._app_root, self._service.paths.get("venv_dir"), self._workspaces,
+            )
+            self._workspaces.addWidget(self._resources)
+        self._select_workspace(_RESOURCES_TAB, self._resources)
+
+    def _workspace_changed(self, idx: int) -> None:
+        """Route top tabs through the same entry points as their shortcuts and tray actions."""
+
+        show = (
+            self._show_library, self._show_practice, self._show_vocabulary,
+            self._show_settings, self._show_ai_providers, self._show_resources,
+        )[idx]
+        show()
+
+    def _select_workspace(self, idx: int, page: QtWidgets.QWidget) -> None:
+        """Select by widget so visiting Vocabulary first does not change Practice routing."""
+
+        with QtCore.QSignalBlocker(self._workspace_tabs):
+            self._workspace_tabs.setCurrentIndex(idx)
+        self._workspaces.setCurrentWidget(page)
+        self._ui.metadata_status.setVisible(idx == _LIBRARY_TAB)
+        self._ui.check_status.setVisible(idx == _LIBRARY_TAB)
+        if not self.isActiveWindow() or not self.isVisible() or self.isMinimized():
+            self._show_window()
+
+    def _show_library(self) -> None:
+        """Return to the same catalog view; e.g. Escape leaves the current practice round in place."""
+
+        self._select_workspace(_LIBRARY_TAB, self._workspaces.widget(_LIBRARY_TAB))
+
+    def _show_practice(self, activity: bool = False, *, sequence: bool = False) -> None:
+        """Show feedback before first use and preserve the current question on return."""
+
+        if self._practice is not None:
+            self._select_workspace(_PRACTICE_TAB, self._practice)
+            if activity or sequence:
+                self._practice.show_page(activity, sequence=sequence)
+            self._notifications.snooze_practice()
+            return
+        if self._opening is None:
+            self._opening = PracticeOpening(self._workspaces)
+            self._workspaces.addWidget(self._opening)
+        opening = self._opening
+        self._select_workspace(_PRACTICE_TAB, opening)
+        opening.start(partial(self._open_practice, activity, sequence))
+
+    def _open_practice(self, activity: bool, sequence: bool) -> None:
+        """Commit a usable page only after initialization, e.g. retry a failed catalog read."""
+
+        opening = self._opening
+        if self._quitting or self._workspaces.currentWidget() is not opening:
+            return
+        page = None
+        try:
+            from lexifluent import library_practice
+
+            page = library_practice.PracticeView(self._service)
+            page.activity_changed.connect(self._notifications.check_practice)
+            page.activity_changed.connect(self.practice_changed)
+            page.preparation_requested.connect(self.practice_changed)
+            page.voice_changed.connect(self.voice_changed)
+            page.show_page(activity, sequence=sequence)
+        except Exception as exc:
+            if page is not None:
+                page.deleteLater()
+            opening.failed(exc)
+            self._ui.trace.append_message(traceback.format_exc())
+            return
+        self._practice = page
+        self._workspaces.addWidget(page)
+        self._workspaces.setCurrentWidget(page)
+        self._workspaces.removeWidget(opening)
+        self._opening = None
+        opening.deleteLater()
+        self._notifications.snooze_practice()
+
+    def _practice_in_foreground(self) -> bool:
+        """Defer reminders only while the Practice tab is visible in the foreground window."""
+
+        return self._workspace_tabs.currentIndex() == _PRACTICE_TAB and self.isActiveWindow() and not self.isMinimized()
+
+    def keyPressEvent(self, event: QtGui.QKeyEvent) -> None:
+        """Let Escape return to Library after the focused control handles its own keys."""
+
+        if event.key() == QtCore.Qt.Key.Key_Escape and self._workspace_tabs.currentIndex() != _LIBRARY_TAB:
+            self._show_library()
+            event.accept()
+        else:
+            super().keyPressEvent(event)

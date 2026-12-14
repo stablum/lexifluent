@@ -11,11 +11,12 @@ from contextlib import ExitStack, redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from PySide6 import QtWidgets
+from PySide6 import QtCore, QtTest, QtWidgets
 
 from tests import practice_fixtures
 from lexifluent import ai_profiles
 from lexifluent import library_ai_settings
+from lexifluent import library_locale
 from lexifluent import app, language_pairs, library_artifacts, library_db, library_language_pairs
 from lexifluent import library_pipeline, library_practice, library_practice_ready, library_types
 from lexifluent import openai_translate, pipeline, playback, practice, practice_service, practice_stats
@@ -317,6 +318,56 @@ class LanguagePairTests(unittest.TestCase):
                 self.assertEqual(app.main(), 0)
                 self.assertEqual(run.call_args.args[0]._ai_settings, settings)
 
+    def test_italian_practice_opens_after_retry(self) -> None:
+        """Click Esercizi with an empty English catalog and recover from a failed first load."""
+
+        qt = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+        library_locale.install(qt, "it")
+        self.addCleanup(library_locale.install, qt, "en")
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(vocabulary_worker.VocabularyService, "resume"),
+            mock.patch.object(library_practice_ready.PracticeReady, "check"),
+        ):
+            registry = language_pairs.Registry(Path(tmp))
+            registry.select(language_pairs.LanguagePair.parse("en-it"))
+            sessions = library_language_pairs.Sessions(registry, {"python": Path(sys.executable)}, qt)
+            window = sessions.window(registry.active)
+            window.setAttribute(QtCore.Qt.WidgetAttribute.WA_DontShowOnScreen)
+            window.show()
+            qt.processEvents()
+            tabs = window._workspace_tabs
+            try:
+                tabs.setCurrentIndex(1)
+                opening = window._workspaces.currentWidget()
+                self.assertEqual(opening._message.text(), "Apertura degli esercizi…")
+                tabs.setCurrentIndex(0)
+                qt.processEvents()
+                self.assertIsNone(window._practice)
+                with mock.patch.object(library_practice, "PracticeView", side_effect=RuntimeError("test error")):
+                    QtTest.QTest.mouseClick(tabs, QtCore.Qt.MouseButton.LeftButton, pos=tabs.tabRect(1).center())
+                    qt.processEvents()
+                self.assertIn("test error", opening._message.text())
+                self.assertTrue(opening._retry.isVisible())
+                opening._retry.click()
+                qt.processEvents()
+                view = window._practice
+                self.assertIsNotNone(view)
+                self.assertIs(window._workspaces.currentWidget(), view)
+                quiz = view._tabs.currentWidget()
+                self.assertTrue(quiz.isVisible())
+                deadline = time.monotonic() + 10
+                while quiz._empty is None and time.monotonic() < deadline:
+                    QtTest.QTest.qWait(20)
+                self.assertIsNotNone(quiz._empty, quiz._prompt.text())
+                self.assertEqual(quiz._empty.reason, "no_words")
+            finally:
+                window._prepare_to_quit()
+                window.hide()
+                QtCore.QThreadPool.globalInstance().waitForDone(10000)
+                window.deleteLater()
+                qt.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
+
     def test_native_pair_menu_retains_windows_and_restores_selection(self) -> None:
         """Switch via a native action while keeping the existing window's search state."""
 
@@ -346,6 +397,7 @@ class LanguagePairTests(unittest.TestCase):
             self.assertEqual(language_pairs.Registry(base).active, _PAIR)
             with mock.patch.object(library_practice.PracticeView, "showEvent"):
                 other._show_practice()
+                app.processEvents()
             tabs = other._practice._tabs
             self.assertIn("English → French", tabs.tabText(library_practice.Page.WORD_NL_EN))
             for page in (library_practice.Page.SOUND, library_practice.Page.LISTENING, library_practice.Page.LISTEN_COMPREHENSION):

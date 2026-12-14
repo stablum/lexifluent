@@ -187,7 +187,8 @@ class WindowRuntimeMixin(library_window_menus.MenusMixin):
 
             self._media_active = False
             self._media_task = None
-            self.refresh()
+            if not self._quitting:
+                self.refresh()
 
         def failed(message: str, _trace: str) -> None:
             """Keep a filesystem scan failure visible without repeated reads.

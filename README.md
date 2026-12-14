@@ -1064,6 +1064,13 @@ also isolates cached subtitle and chapter files when the same video appears in
 multiple pairs. Standalone CLI runs use a separate cache keyed by source language
 and Whisper task. Each opened catalog gets the same startup backup policy.
 
+On the first visit to **Practice** in each language pair, the tab shows
+**Opening Practice…** while loading the exercise controls. The word quiz then
+reports when it checks saved exercises and vocabulary, waits for background
+preparation, or loads a prepared round. If there are no eligible words, it
+explains how to get started. If the page cannot open, the tab shows the error and **Try again**.
+The activity log includes technical details for troubleshooting.
+
 Additional pairs support subtitles, bilingual chapters, clickable vocabulary,
 word quizzes, sentence translation, word and phrase ordering, reading
 comprehension, and practice history. Sound quizzes, dictation, narrated
@@ -4468,7 +4475,8 @@ High-level groups:
 | `lexifluent.library_video_queue` | Visible duplicate-safe FIFO admission for selected video pipelines above the single worker lane. |
 | `lexifluent.library_window_support` | Serialized controllable heavy-work scheduling, recovery UI, independent playback, metadata pacing, tray, and shutdown. |
 | `lexifluent.library_theme` | Central native dark stylesheet and chapter-pane presentation. |
-| `lexifluent.library_gui` | Main native window, tab routing, catalog layout, and widget wiring. |
+| `lexifluent.library_gui` | Main native window, catalog layout, and widget wiring. |
+| `lexifluent.library_workspaces` | Tab routing, lazy loading, and Practice opening feedback and retry. |
 | `lexifluent.library_bootstrap` / `library_app` | Interruptible managed Qt runtime bootstrap and desktop entry point. |
 | `lexifluent.windows_startup` | Exact per-user HKCU Run registration and safely quoted quiet-tray launch command. |
 

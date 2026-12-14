@@ -452,6 +452,7 @@ class TrayNotificationTests(unittest.TestCase):
         self.assertTrue(self._notifier._balloon.isVisible())
         activity = next(action for action in window._tray_menu.actions() if action.text() == "Practice activity…")
         activity.trigger()
+        self._wait_for(lambda: window._practice is not None)
         self.assertFalse(self._notifier._balloon.isVisible())
         self.assertGreater(float(self._service.db.setting("practice_snooze_until", "0")), time.time() + 3 * 3600)
         view = window._practice
@@ -537,6 +538,7 @@ class TrayNotificationTests(unittest.TestCase):
 
         activity = next(action for action in window._tray_menu.actions() if action.text() == 'Practice activity…')
         activity.trigger()
+        self._wait_for(lambda: window._practice is not None)
         self.assertIs(window._workspaces.currentWidget(), window._practice)
         self.assertFalse(view._timer.isActive())
         modifiers = QtCore.Qt.KeyboardModifier.ControlModifier | QtCore.Qt.KeyboardModifier.ShiftModifier

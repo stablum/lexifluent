@@ -243,6 +243,7 @@ class WordQuiz(QtWidgets.QWidget):
         self._autostart_pending = False
         self._empty = None
         self._idle(i18n.tr('Preparing your round…'), '', i18n.tr('Preparing…'))
+        self._status.setText(i18n.tr("Checking saved exercises and vocabulary…"))
         self._controls.setEnabled(False)
         self._bar.setRange(0, 0)
         self._bar.show()

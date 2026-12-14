@@ -30,6 +30,7 @@ from lexifluent import library_types as types
 from lexifluent import library_views as views
 from lexifluent import library_video_queue
 from lexifluent import library_window_support
+from lexifluent import library_workspaces
 from lexifluent import library_window_actions
 from lexifluent import library_widgets
 from lexifluent import library_workers
@@ -37,8 +38,6 @@ from lexifluent import library_vocabulary
 from lexifluent import pipeline_progress as progress
 from lexifluent import windows_startup
 
-
-_LIBRARY_TAB, _PRACTICE_TAB, _VOCABULARY_TAB, _SETTINGS_TAB, _AI_PROVIDERS_TAB, _RESOURCES_TAB = range(6)
 
 if TYPE_CHECKING:
     from lexifluent import library_ai_settings
@@ -109,6 +108,7 @@ class LibraryUi(NamedTuple):
 
 
 class LibraryWindow(
+    library_workspaces.WorkspacesMixin,
     library_removal_actions.RemovalActionsMixin,
     library_window_actions.WindowActionsMixin,
     library_chapter_actions.ChapterActionsMixin,
@@ -168,6 +168,7 @@ class LibraryWindow(
         self._playback_tasks: dict[int, library_workers.BackgroundTask] = {}
         self._quitting = False
         self._vocabulary: library_vocabulary.VocabularyView | None = None
+        self._opening: library_workspaces.PracticeOpening | None = None
         self._practice: library_practice.PracticeView | None = None
         self._settings: library_settings.SettingsPage | None = None
         self._ai_providers: library_ai_settings.ProfilesPage | None = None
@@ -478,123 +479,6 @@ class LibraryWindow(
         if app:
             app.aboutToQuit.connect(self._store_ui_layout)
 
-    def _show_vocabulary(self) -> None:
-        """Reuse the vocabulary page so returning to it preserves the inspected occurrence."""
-
-        if self._vocabulary is None:
-            self._vocabulary = library_vocabulary.VocabularyView(self._service, self._workspaces)
-            self._vocabulary.play_requested.connect(self._play_word)
-            self._workspaces.addWidget(self._vocabulary)
-        self._select_workspace(_VOCABULARY_TAB, self._vocabulary)
-
-    def _show_settings(self) -> None:
-        """Open the catalog preferences from the tab, menu, or notification balloon."""
-
-        if self._settings is None:
-            page = library_settings.SettingsPage(self._load_settings(), self._workspaces)
-            page.save_requested.connect(self._apply_settings)
-            page.cancel_requested.connect(lambda: page.load(self._load_settings()))
-            self._settings = page
-            self._workspaces.addWidget(page)
-        self._select_workspace(_SETTINGS_TAB, self._settings)
-
-    def _apply_settings(self) -> None:
-        """Keep the editor on screen and confirm when the preferences have been saved."""
-
-        page = self._settings
-        assert page is not None
-        if self._save_settings(page.values(), page.saved_values):
-            page.load(self._load_settings())
-            self._settings_saved()
-
-    def _show_ai_providers(self) -> None:
-        """Open the shared provider configuration, building its editor on the first visit."""
-
-        if self._ai_providers is None:
-            from lexifluent import library_ai_settings
-
-            page = library_ai_settings.ProfilesPage(self._app_db, self._workspaces)
-            page.saved.connect(self._settings_saved)
-            page.text_changed.connect(self.practice_changed)
-            self._ai_providers = page
-            self._workspaces.addWidget(page)
-        self._select_workspace(_AI_PROVIDERS_TAB, self._ai_providers)
-
-    def _settings_saved(self) -> None:
-        """Acknowledge a successful save while leaving the tab available for further edits."""
-
-        self.statusBar().showMessage(i18n.tr("Settings saved"), 5000)
-
-    def _show_resources(self) -> None:
-        """Open resource measurements without slowing down initial library startup."""
-
-        if self._resources is None:
-            from lexifluent import library_resources
-
-            self._resources = library_resources.ResourcesPage(
-                self._app_root, self._service.paths.get("venv_dir"), self._workspaces,
-            )
-            self._workspaces.addWidget(self._resources)
-        self._select_workspace(_RESOURCES_TAB, self._resources)
-
-    def _workspace_changed(self, idx: int) -> None:
-        """Route top tabs through the same entry points as their shortcuts and tray actions."""
-
-        show = (
-            self._show_library, self._show_practice, self._show_vocabulary,
-            self._show_settings, self._show_ai_providers, self._show_resources,
-        )[idx]
-        show()
-
-    def _select_workspace(self, idx: int, page: QtWidgets.QWidget) -> None:
-        """Select by widget so visiting Vocabulary first does not change Practice routing."""
-
-        with QtCore.QSignalBlocker(self._workspace_tabs):
-            self._workspace_tabs.setCurrentIndex(idx)
-        self._workspaces.setCurrentWidget(page)
-        self._ui.metadata_status.setVisible(idx == _LIBRARY_TAB)
-        self._ui.check_status.setVisible(idx == _LIBRARY_TAB)
-        if not self.isActiveWindow() or not self.isVisible() or self.isMinimized():
-            self._show_window()
-
-    def _show_library(self) -> None:
-        """Return to the same catalog view; e.g. Escape leaves the current practice round in place."""
-
-        self._select_workspace(_LIBRARY_TAB, self._workspaces.widget(_LIBRARY_TAB))
-
-    def _show_practice(self, activity: bool = False, *, sequence: bool = False) -> None:
-        """Open the embedded page, optionally routing a reminder to Activity or Full practice."""
-
-        self._notifications.snooze_practice()
-        if self._practice is None:
-            # Import and build on first use to keep quiet startup and Library browsing light.
-            from lexifluent import library_practice
-
-            self._practice = library_practice.PracticeView(self._service, self._workspaces)
-            self._workspaces.addWidget(self._practice)
-            self._practice.activity_changed.connect(self._notifications.check_practice)
-            self._practice.activity_changed.connect(self.practice_changed)
-            self._practice.preparation_requested.connect(self.practice_changed)
-            self._practice.voice_changed.connect(self.voice_changed)
-            self._practice.show_page(activity, sequence=sequence)
-        elif activity or sequence:
-            self._practice.show_page(activity, sequence=sequence)
-        self._select_workspace(_PRACTICE_TAB, self._practice)
-
-    def _practice_in_foreground(self) -> bool:
-        """Defer reminders only while the Practice tab is visible in the foreground window."""
-
-        return self._workspace_tabs.currentIndex() == _PRACTICE_TAB and self.isActiveWindow() and not self.isMinimized()
-
-    def keyPressEvent(self, event: QtGui.QKeyEvent) -> None:
-        """Let Escape return to Library after the focused control handles its own keys."""
-
-        if event.key() == QtCore.Qt.Key.Key_Escape and self._workspace_tabs.currentIndex() != _LIBRARY_TAB:
-            self._show_library()
-            event.accept()
-        else:
-            super().keyPressEvent(event)
-
     def _play_word(self, event: dict) -> None:
         """Replay the captured event independently of table selection; e.g. from another video."""
 
@@ -657,7 +541,7 @@ class LibraryWindow(
         Example: View → Focus search makes keyboard filtering immediate.
         """
 
-        if self._workspace_tabs.currentIndex() == _VOCABULARY_TAB:
+        if self._workspace_tabs.currentIndex() == library_workspaces.VOCABULARY_TAB:
             self._vocabulary.focus_search()
             return
         self._show_library()

@@ -14,6 +14,7 @@ import uuid
 
 import psutil
 
+from lexifluent import i18n
 from lexifluent import practice
 from lexifluent import practice_tracks
 from lexifluent import task_cancel
@@ -208,7 +209,7 @@ def preparing(db, track: str, report):
 
     owner = f"{os.getpid()}:{psutil.Process().create_time()}:{uuid.uuid4().hex}"
     while not db.practice_prepare_claim(track, owner):
-        report('Finishing background preparation for this mode…')
+        report(i18n.tr("Waiting for background preparation to finish…"))
         time.sleep(.25)
     error, delay = '', 0
 
@@ -255,14 +256,14 @@ def serialized(kind: str, version: int, *, materialize: str | None = None):
                                 f"SELECT q.* FROM {kind}_questions q JOIN {kind}_presentations p ON p.question_id=q.id "
                                 "WHERE p.session_id=? ORDER BY p.ordinal", (session,))]
                         getattr(engine, materialize)(opts, rows, report)
-                    report("Using your ready round")
+                    report(i18n.tr("Loading your prepared round…"))
                     return session
                 if questions := db.practice_stock(practice_tracks.Track(track), opts, policy):
                     if materialize:
                         getattr(engine, materialize)(opts, questions, report)
                     if background:
                         return track
-                    report("Using your prepared round")
+                    report(i18n.tr("Loading your prepared round…"))
                     options = opts.model_dump(mode="json") if kind == "practice" else opts
                     return getattr(db, f"{kind}_create")(options, questions, practice.ReviewPolicy().document())
 
