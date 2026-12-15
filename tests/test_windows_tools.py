@@ -27,6 +27,7 @@ class ToolTests(unittest.TestCase):
         self._outside = self.enterContext(mock.patch.object(windows_tools, "_outside_path", return_value=None))
         self._refresh = self.enterContext(mock.patch.object(windows_tools, "refresh_path"))
         self._persist = self.enterContext(mock.patch.object(windows_tools, "_persist"))
+        self._probe_mpv = self.enterContext(mock.patch.object(windows_tools.mpv_process, "run"))
 
     def test_scoop_preferred_and_adds_extras(self) -> None:
         """A missing mpv needs extras while unrelated manual installs stay untouched."""
@@ -129,6 +130,7 @@ class ToolTests(unittest.TestCase):
         self._commands.update(uv="uv", ffmpeg="ffmpeg", ffprobe="ffprobe", mpv="mpv", deno="deno")
         windows_tools.install()
         self._run.assert_not_called()
+        self._probe_mpv.assert_called_once_with(["--no-config", "--version"], probe=True)
 
     def test_only_selected_tools_are_required_and_installed(self) -> None:
         """Installing Deno alone should work even if all other tools are absent."""
@@ -147,6 +149,7 @@ class ToolTests(unittest.TestCase):
             ["winget", "install", "--source", "winget", "--exact", "--id", "DenoLand.Deno"],
             check=False, silence_seconds=None,
         )
+        self._probe_mpv.assert_not_called()
 
     def test_partial_or_stale_install_is_protected(self) -> None:
         """Stop before installing over ffprobe or adding an invalid registry hint."""

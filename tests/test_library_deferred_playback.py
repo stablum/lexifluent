@@ -141,7 +141,7 @@ class DeferredPlaybackTests(unittest.TestCase):
         with (
             mock.patch.object(self._service, "play", play),
             mock.patch("lexifluent.proc.require_command"),
-            mock.patch("lexifluent.playback.proc.run") as run,
+            mock.patch("lexifluent.proc.run") as run,
         ):
             self._activate(video_id)
             self.assertEqual(len(self._players), 1)

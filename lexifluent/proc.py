@@ -25,6 +25,16 @@ from lexifluent import cfg
 _OUTPUT_POLL_SECONDS = 0.2
 
 
+class CommandFailed(RuntimeError):
+    """Keep the exit status available to callers such as mpv playback."""
+
+    def __init__(self, executable: str, returncode: int) -> None:
+        """Report a failed command, e.g. a decoder that returned 1."""
+
+        super().__init__(f"command failed with exit code {returncode}: {executable}")
+        self.returncode = returncode
+
+
 class ChildWindow(StrEnum):
     """Choose whether a child application's own window may be shown.
 
@@ -457,7 +467,7 @@ def run(
         result = subprocess.CompletedProcess(command, returncode, stdout=stdout_text)
 
     if check and result.returncode != 0:
-        raise RuntimeError(f"command failed with exit code {result.returncode}: {cmd[0]}")
+        raise CommandFailed(command[0], result.returncode)
     return result
 
 

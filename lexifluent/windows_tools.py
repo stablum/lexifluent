@@ -10,6 +10,7 @@ import subprocess
 from typing import NamedTuple
 
 from lexifluent import cfg
+from lexifluent import mpv_process
 from lexifluent import proc
 
 
@@ -289,6 +290,8 @@ def install(tools: tuple[str, ...] = _TOOLS) -> None:
     missing = [name for name in _binaries(tools) if not shutil.which(name)]
     if missing:
         raise RuntimeError(f"Missing from PATH: {', '.join(missing)}. Check the original installation and retry.")
+    if "mpv" in tools:
+        mpv_process.run(["--no-config", "--version"], probe=True)
 
 
 def main() -> None:

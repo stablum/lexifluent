@@ -1992,7 +1992,7 @@ msgstr "Levendig"
 msgid "Loading Whisper"
 msgstr "Whisper laden"
 
-#: lexifluent/practice_ready.py:287 lexifluent/practice_ready.py:295
+#: lexifluent/practice_ready.py:310 lexifluent/practice_ready.py:318
 msgid "Loading your prepared round…"
 msgstr "Voorbereide ronde laden…"
 
@@ -3874,7 +3874,7 @@ msgstr "Download starten…"
 msgid "Starting style"
 msgstr "Beginstijl"
 
-#: lexifluent/practice_round.py:132
+#: lexifluent/practice_round.py:142
 #, python-brace-format
 msgid "Starting with {ready} of {requested} checked exercises."
 msgstr "De ronde begint met {ready} van de {requested} gecontroleerde oefeningen."
@@ -4157,7 +4157,7 @@ msgstr "Deze werkwoordsvormen zijn nog niet aan herhaling toe. Probeer andere vo
 msgid "This order also works."
 msgstr "Deze volgorde is ook goed."
 
-#: lexifluent/practice_ready.py:42
+#: lexifluent/practice_ready.py:53
 msgid "This round is still being prepared."
 msgstr "Deze ronde wordt nog voorbereid."
 
@@ -4619,7 +4619,7 @@ msgstr "Beschikbare stemmen bij het oefenen"
 msgid "Waiting for Lexifluent to close…"
 msgstr "Wachten tot Lexifluent is afgesloten…"
 
-#: lexifluent/library_practice_ready.py:179 lexifluent/practice_ready.py:239
+#: lexifluent/library_practice_ready.py:185 lexifluent/practice_ready.py:256
 msgid "Waiting for background preparation to finish…"
 msgstr "Wachten tot de voorbereiding op de achtergrond klaar is…"
 
@@ -4943,6 +4943,17 @@ msgstr "ontbrekende tekst"
 #: lexifluent/library_settings.py:152
 msgid "mpv seek step"
 msgstr "mpv-spronggrootte"
+
+#: lexifluent/mpv_process.py:30
+#, python-brace-format
+msgid ""
+"mpv stopped with Windows error 0xC000001D (illegal CPU instruction).\n"
+"Player: {exe}\n"
+"On an older Intel or AMD PC, try the standard x86_64 build of mpv."
+msgstr ""
+"mpv is gestopt met Windows-fout 0xC000001D (ongeldige CPU-instructie).\n"
+"Speler: {exe}\n"
+"Probeer op een oudere Intel- of AMD-pc de standaardversie van mpv voor x86_64."
 
 #: lexifluent/library_window_support.py:81
 msgid "never"

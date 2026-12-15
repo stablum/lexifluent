@@ -1995,7 +1995,7 @@ msgstr "Animada"
 msgid "Loading Whisper"
 msgstr "Cargando Whisper"
 
-#: lexifluent/practice_ready.py:287 lexifluent/practice_ready.py:295
+#: lexifluent/practice_ready.py:310 lexifluent/practice_ready.py:318
 msgid "Loading your prepared round…"
 msgstr "Cargando la ronda ya preparada…"
 
@@ -3882,7 +3882,7 @@ msgstr "Iniciando la descarga…"
 msgid "Starting style"
 msgstr "Estilo inicial"
 
-#: lexifluent/practice_round.py:132
+#: lexifluent/practice_round.py:142
 #, python-brace-format
 msgid "Starting with {ready} of {requested} checked exercises."
 msgstr "La ronda comienza con {ready} de {requested} ejercicios verificados."
@@ -4168,7 +4168,7 @@ msgstr ""
 msgid "This order also works."
 msgstr "Este orden también es válido."
 
-#: lexifluent/practice_ready.py:42
+#: lexifluent/practice_ready.py:53
 msgid "This round is still being prepared."
 msgstr "Esta ronda todavía se está preparando."
 
@@ -4630,7 +4630,7 @@ msgstr "Voces disponibles durante la práctica"
 msgid "Waiting for Lexifluent to close…"
 msgstr "Esperando a que se cierre Lexifluent…"
 
-#: lexifluent/library_practice_ready.py:179 lexifluent/practice_ready.py:239
+#: lexifluent/library_practice_ready.py:185 lexifluent/practice_ready.py:256
 msgid "Waiting for background preparation to finish…"
 msgstr "Esperando a que termine la preparación en segundo plano…"
 
@@ -4951,6 +4951,17 @@ msgstr "falta texto"
 #: lexifluent/library_settings.py:152
 msgid "mpv seek step"
 msgstr "Intervalo de salto en mpv"
+
+#: lexifluent/mpv_process.py:30
+#, python-brace-format
+msgid ""
+"mpv stopped with Windows error 0xC000001D (illegal CPU instruction).\n"
+"Player: {exe}\n"
+"On an older Intel or AMD PC, try the standard x86_64 build of mpv."
+msgstr ""
+"mpv se cerró con el error de Windows 0xC000001D (instrucción de CPU no válida).\n"
+"Reproductor: {exe}\n"
+"En un PC antiguo con Intel o AMD, prueba la versión estándar de mpv para x86_64."
 
 #: lexifluent/library_window_support.py:81
 msgid "never"

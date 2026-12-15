@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lexifluent VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-15 17:04+0100\n"
+"POT-Creation-Date: 2026-12-15 19:46+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1933,7 +1933,7 @@ msgstr ""
 msgid "Loading Whisper"
 msgstr ""
 
-#: lexifluent/practice_ready.py:287 lexifluent/practice_ready.py:295
+#: lexifluent/practice_ready.py:310 lexifluent/practice_ready.py:318
 msgid "Loading your prepared round…"
 msgstr ""
 
@@ -3769,7 +3769,7 @@ msgstr ""
 msgid "Starting style"
 msgstr ""
 
-#: lexifluent/practice_round.py:132
+#: lexifluent/practice_round.py:142
 #, python-brace-format
 msgid "Starting with {ready} of {requested} checked exercises."
 msgstr ""
@@ -4043,7 +4043,7 @@ msgstr ""
 msgid "This order also works."
 msgstr ""
 
-#: lexifluent/practice_ready.py:42
+#: lexifluent/practice_ready.py:53
 msgid "This round is still being prepared."
 msgstr ""
 
@@ -4488,7 +4488,7 @@ msgstr ""
 msgid "Waiting for Lexifluent to close…"
 msgstr ""
 
-#: lexifluent/library_practice_ready.py:179 lexifluent/practice_ready.py:239
+#: lexifluent/library_practice_ready.py:185 lexifluent/practice_ready.py:256
 msgid "Waiting for background preparation to finish…"
 msgstr ""
 
@@ -4798,6 +4798,14 @@ msgstr ""
 
 #: lexifluent/library_settings.py:152
 msgid "mpv seek step"
+msgstr ""
+
+#: lexifluent/mpv_process.py:30
+#, python-brace-format
+msgid ""
+"mpv stopped with Windows error 0xC000001D (illegal CPU instruction).\n"
+"Player: {exe}\n"
+"On an older Intel or AMD PC, try the standard x86_64 build of mpv."
 msgstr ""
 
 #: lexifluent/library_window_support.py:81

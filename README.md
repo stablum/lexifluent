@@ -491,6 +491,9 @@ of each tool separately, including uv.
   If a registration exists but the executable cannot be located, setup reports
   the incomplete installation and avoids installing a duplicate. Portable
   files in arbitrary unregistered folders cannot be detected reliably.
+- When mpv is selected, setup runs the player with `--no-config --version`
+  after checking PATH. This can catch an incompatible build before the first
+  playback attempt. See [mpv exits with a Windows CPU error](#mpv-exits-with-a-windows-cpu-error).
 
 If an older installer asked you to put mpv on PATH, close Lexifluent and
 double-click **update.cmd** in your Git checkout. On version 0.7.39 or later,
@@ -5154,6 +5157,30 @@ checkout in Command Prompt or PowerShell:
 If the log reports a missing Microsoft Visual C++ runtime DLL, install the
 [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/)
 for your system architecture and rerun `install.cmd`.
+
+### mpv exits with a Windows CPU error
+
+Windows reports `3221225501` (`0xC000001D`) when a program executes an illegal
+CPU instruction. Lexifluent shows the player path and the error code. Older
+Intel and AMD processors without AVX2 need the standard x86_64 build of mpv.
+The [mpv Windows release](https://github.com/mpv-player/mpv/releases/latest)
+offers an **x86_64 (full)** archive. Shinchiro's plain `mpv-x86_64-*.7z`
+is another option. Its `x86_64-v3` archive requires newer CPU instructions.
+
+Run this in PowerShell to find the player and test whether it starts on its own:
+
+```powershell
+where.exe mpv.exe
+mpv.exe --no-config --version | Out-Host
+$LASTEXITCODE
+```
+
+If that test gives the same error, replace the incompatible player with the
+standard build and make its directory the first mpv entry on PATH. Quit
+Lexifluent from the tray, reopen it, and play the same downloaded video.
+If the version check succeeds but playback still crashes, look for the
+`mpv.exe` Application Error in Windows Event Viewer and note the faulting
+module.
 
 ### Linux installation or startup fails
 

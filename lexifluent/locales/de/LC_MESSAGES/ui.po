@@ -1997,7 +1997,7 @@ msgstr "Lebhaft"
 msgid "Loading Whisper"
 msgstr "Whisper wird geladen"
 
-#: lexifluent/practice_ready.py:287 lexifluent/practice_ready.py:295
+#: lexifluent/practice_ready.py:310 lexifluent/practice_ready.py:318
 msgid "Loading your prepared round…"
 msgstr "Vorbereitete Runde wird geladen…"
 
@@ -3891,7 +3891,7 @@ msgstr "Download startet …"
 msgid "Starting style"
 msgstr "Ausgangsstil"
 
-#: lexifluent/practice_round.py:132
+#: lexifluent/practice_round.py:142
 #, python-brace-format
 msgid "Starting with {ready} of {requested} checked exercises."
 msgstr "Die Runde beginnt mit {ready} von {requested} geprüften Übungen."
@@ -4174,7 +4174,7 @@ msgstr "Diese Verbformen sind noch nicht fällig. Probiere andere Formen oder ü
 msgid "This order also works."
 msgstr "Auch diese Reihenfolge ist richtig."
 
-#: lexifluent/practice_ready.py:42
+#: lexifluent/practice_ready.py:53
 msgid "This round is still being prepared."
 msgstr "Diese Runde wird noch vorbereitet."
 
@@ -4640,7 +4640,7 @@ msgstr "Verfügbare Stimmen für Übungen"
 msgid "Waiting for Lexifluent to close…"
 msgstr "Lexifluent wird geschlossen…"
 
-#: lexifluent/library_practice_ready.py:179 lexifluent/practice_ready.py:239
+#: lexifluent/library_practice_ready.py:185 lexifluent/practice_ready.py:256
 msgid "Waiting for background preparation to finish…"
 msgstr "Warten auf den Abschluss der Vorbereitung im Hintergrund…"
 
@@ -4965,6 +4965,17 @@ msgstr "Text fehlt"
 #: lexifluent/library_settings.py:152
 msgid "mpv seek step"
 msgstr "Sprungweite in mpv"
+
+#: lexifluent/mpv_process.py:30
+#, python-brace-format
+msgid ""
+"mpv stopped with Windows error 0xC000001D (illegal CPU instruction).\n"
+"Player: {exe}\n"
+"On an older Intel or AMD PC, try the standard x86_64 build of mpv."
+msgstr ""
+"mpv wurde mit Windows-Fehler 0xC000001D beendet (ungültige CPU-Instruktion).\n"
+"Player: {exe}\n"
+"Versuche auf einem älteren Intel- oder AMD-PC die Standardversion von mpv für x86_64."
 
 #: lexifluent/library_window_support.py:81
 msgid "never"

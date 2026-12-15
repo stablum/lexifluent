@@ -6,7 +6,7 @@ Example: `playback.play_video(video, [primary, english], prefs)`.
 from __future__ import annotations
 
 import argparse
-import os
+import contextlib
 import tempfile
 import threading
 from pathlib import Path
@@ -15,8 +15,8 @@ from typing import NamedTuple
 from lexifluent import cfg
 from lexifluent import language_pairs
 from lexifluent import mpv_ipc
+from lexifluent import mpv_process
 from lexifluent import playback_progress as progress
-from lexifluent import proc
 from lexifluent import srt
 from lexifluent import vocabulary_playback
 
@@ -380,19 +380,19 @@ def play_video(
 
     session = session or PlaybackSession()
     seek_script = Path(__file__).parent / "mpv_scripts" / "seek.lua"
-    cmd: list[str | os.PathLike[str]] = [
-        "mpv", "--sub-auto=no", f"--script={seek_script}",
+    args: list[str | Path] = [
+        "--sub-auto=no", f"--script={seek_script}",
         f"--script-opts-append=lexifluent_seek-seconds={prefs.seek_seconds:g}",
     ]
     monitor = None
     if session.observer or session.words:
         monitor = mpv_ipc.MpvMonitor(session.observer, client=session.words)
     if monitor:
-        cmd.append(monitor.mpv_option)
+        args.append(monitor.mpv_option)
     if session.chapter_path and session.chapter_path.exists():
-        cmd.append(f"--chapters-file={session.chapter_path}")
+        args.append(f"--chapters-file={session.chapter_path}")
     if session.start_seconds is not None:
-        cmd.append(f"--start={max(0.0, session.start_seconds):g}")
+        args.append(f"--start={max(0.0, session.start_seconds):g}")
     existing_srt_paths = [srt_path for srt_path in srt_paths if srt_path.exists()]
 
     temp_dir_context = None
@@ -406,34 +406,32 @@ def play_video(
 
         if session.words and subtitle_paths:
             script = session.words.prepare(existing_srt_paths, subtitle_paths, prefs)
-            cmd.append(f"--script={script}")
+            args.append(f"--script={script}")
 
         for subtitle_path in subtitle_paths:
-            cmd.append(f"--sub-file={subtitle_path}")
+            args.append(f"--sub-file={subtitle_path}")
 
         if existing_srt_paths:
-            cmd += [
+            args += [
                 "--sid=1",
                 f"--sub-color={mpv_subtitle_color(prefs.primary.color)}",
                 f"--sub-font-size={prefs.primary.font_size:g}",
                 f"--sub-pos={prefs.primary.position:g}",
             ]
         if prefs.dual_subs and len(existing_srt_paths) >= 2:
-            cmd += ["--secondary-sid=2", "--secondary-sub-ass-override=no"]
+            args += ["--secondary-sid=2", "--secondary-sub-ass-override=no"]
 
-        cmd.append(video_path)
-        if monitor:
-            if session.control:
-                video_key = session.observer.video_id if session.observer else session.words.source_key
-                session.control.activate(video_key, monitor)
-            try:
-                with monitor:
-                    proc.run(cmd, silence_seconds=None, window=proc.ChildWindow.VISIBLE)
-            finally:
-                if session.control:
-                    session.control.deactivate(monitor)
-        else:
-            proc.run(cmd, silence_seconds=None, window=proc.ChildWindow.VISIBLE)
+        args.append(video_path)
+        control = session.control
+        if monitor and control:
+            video_key = session.observer.video_id if session.observer else session.words.source_key
+            control.activate(video_key, monitor)
+        try:
+            with monitor if monitor else contextlib.nullcontext():
+                mpv_process.run(args)
+        finally:
+            if monitor and control:
+                control.deactivate(monitor)
     finally:
         if temp_dir_context is not None:
             temp_dir_context.__exit__(None, None, None)

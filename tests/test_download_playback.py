@@ -285,7 +285,7 @@ class PlaybackPrefsTests(unittest.TestCase):
             english.write_text("1\n00:00:00,000 --> 00:00:01,000\nHello\n", encoding="utf-8")
             self.assertEqual(playback.sidecar_subtitles(video, "en"), [english, primary])
 
-    @mock.patch("lexifluent.playback.proc.run")
+    @mock.patch("lexifluent.proc.run")
     def test_single_dutch_sidecar_is_explicitly_enabled(self, run: mock.Mock) -> None:
         """Override an mpv subtitles-off preference for a valid Dutch-only row.
 
@@ -304,7 +304,7 @@ class PlaybackPrefsTests(unittest.TestCase):
         self.assertIn("--sid=1", cmd)
         self.assertNotIn("--secondary-sid=2", cmd)
 
-    @mock.patch("lexifluent.playback.proc.run")
+    @mock.patch("lexifluent.proc.run")
     def test_mpv_uses_visible_application_policy(self, run: mock.Mock) -> None:
         """Keep mpv visible without weakening hidden background tools.
 
@@ -318,7 +318,22 @@ class PlaybackPrefsTests(unittest.TestCase):
             any(str(arg).startswith("--input-ipc-server=") for arg in run.call_args.args[0])
         )
 
-    @mock.patch("lexifluent.playback.proc.run")
+    @mock.patch("lexifluent.proc.run")
+    @mock.patch("lexifluent.mpv_process.shutil.which", return_value="C:/Media Player/mpv.exe")
+    def test_illegal_instruction_names_the_player(self, which: mock.Mock, run: mock.Mock) -> None:
+        """Explain the Windows crash even when the subprocess status is signed."""
+
+        exe = which.return_value
+        for code in (3221225501, -1073741795):
+            with self.subTest(code=code):
+                run.side_effect = proc.CommandFailed(exe, code)
+                with self.assertRaises(RuntimeError) as raised:
+                    playback.play_video(Path("video.mkv"), [], playback.PlaybackPrefs.defaults())
+                self.assertIn("0xC000001D", str(raised.exception))
+                self.assertIn(exe, str(raised.exception))
+                self.assertEqual(run.call_args.args[0][0], exe)
+
+    @mock.patch("lexifluent.proc.run")
     @mock.patch("lexifluent.playback.mpv_ipc.MpvMonitor")
     def test_observer_adds_ephemeral_ipc_at_launch(
         self,
@@ -560,7 +575,7 @@ class PlaybackChapterTests(unittest.TestCase):
     Example: `PlaybackChapterTests("test_launch_adds_chapters_and_exact_start_without_config_changes")`.
     """
 
-    @mock.patch("lexifluent.playback.proc.run")
+    @mock.patch("lexifluent.proc.run")
     def test_launch_adds_chapters_and_exact_start_without_config_changes(self, run: mock.Mock) -> None:
         """Load generated navigation only for this mpv process and seek locally.
 
