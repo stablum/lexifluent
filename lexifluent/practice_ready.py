@@ -39,6 +39,14 @@ _RETRY_SOON = 3
 _RECOVERABLE_REASONS = {"incomplete", "transient"}
 
 
+def upgrade_preparation_reasons(conn) -> None:
+    """Keep existing leases and backoff records when adding the failure reason."""
+
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(practice_preparation)")}
+    if "reason" not in columns:
+        conn.execute("ALTER TABLE practice_preparation ADD COLUMN reason TEXT NOT NULL DEFAULT ''")
+
+
 def first_retry(reason: str, failures: int) -> bool:
     """Recognize a recoverable first failure, e.g. a second shortfall should use normal backoff."""
 
@@ -64,8 +72,6 @@ class ReadyDbMixin:
         if "track" not in columns:
             conn.execute("DROP TABLE practice_preparation")
             conn.execute(SCHEMA)
-        elif "reason" not in columns:
-            conn.execute("ALTER TABLE practice_preparation ADD COLUMN reason TEXT NOT NULL DEFAULT ''")
         for kind in ("practice", "sentence"):
             name = f"idx_{kind}_active"
             row = conn.execute("SELECT sql FROM sqlite_master WHERE type='index' AND name=?", (name,)).fetchone()

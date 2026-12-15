@@ -1456,7 +1456,12 @@ That same test also fails unchanged on the preceding `0.6.9` commit.
 
 ### Automatic Database Backups
 
-Add future schema changes as new steps in `library_schema.py`.
+Add future schema changes as new steps in `library_schema.py`. Changes to the
+fresh-install schema also need a migration for catalogs already in use.
+The migration tests open a frozen catalog from a shipped release and compare
+its upgraded structure with a fresh catalog. Schema 3 adds the practice
+preparation failure reason to existing catalogs and preserves their rounds,
+answers, and preparation state.
 The app tracks the schema independently in each SQLite catalog. On first
 opening an older schema, it takes a verified snapshot of committed data,
 applies the pending migrations in one SQLite transaction, and checks foreign
