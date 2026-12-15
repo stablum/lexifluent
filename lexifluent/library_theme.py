@@ -1,11 +1,15 @@
-"""Central stylesheet for the native dark library interface.
+"""Apply the native library theme and sizing to running and new widgets.
 
 Example: `library_theme.style_widget(window, library_theme.STYLE)`.
 """
 
 import re
+import sqlite3
 
-from PySide6 import QtGui, QtWidgets
+from PySide6 import QtCore, QtGui, QtWidgets
+
+from lexifluent import i18n
+from lexifluent import library_colors
 
 SIDEBAR_WIDTH = 245
 BASE_SIZE = 10
@@ -14,18 +18,58 @@ MAX_SIZE = 20
 EXERCISE_SCALE_KEY = "exercise_scale"
 EXERCISE_SCALE_DEFAULT = 100
 EXERCISE_SCALE_RANGE = (75, 125)
+_THEME_KEY = "ui_theme"
+_ITEM_COLOR = QtCore.Qt.ItemDataRole.UserRole + 4
+_HEX_COLOR = re.compile(r"#[\da-fA-F]{6}\b")
+_HTML_STYLE = re.compile(r"""(?<=style=")[^"]*|(?<=style=')[^']*""")
 _FONT_SIZE = re.compile(r"font-size:\s*(\d+)pt")
 _PIXELS = re.compile(r"\b(\d+)px\b")
 
 
 def install(app: QtWidgets.QApplication) -> None:
-    """Pair text and surfaces before creating widgets, including detached combo popups."""
+    """Set up Fusion so standalone controls such as combo popups use the app palette."""
 
     # Native Windows styles can paint light system backgrounds despite a dark palette.
     app.setStyle("Fusion")
+    _set_palette(app, light=False)
+
+
+def _is_light() -> bool:
+    """Read the active appearance, defaulting to dark before an app is installed."""
+
+    app = QtWidgets.QApplication.instance()
+    return app is not None and app.property("lightTheme") is True
+
+
+def color(dark: str) -> QtGui.QColor:
+    """Resolve a paint color at draw time, e.g. for a practice chart axis."""
+
+    return QtGui.QColor(library_colors.LIGHT.get(dark, dark) if _is_light() else dark)
+
+
+def themed(style: str) -> str:
+    """Resolve stylesheet colors, e.g. in a correction tooltip generated on hover."""
+
+    if not _is_light():
+        return style
+    return _HEX_COLOR.sub(lambda match: library_colors.LIGHT.get(match[0].lower(), match[0]), style)
+
+
+def restore_theme(db) -> None:
+    """Load the desktop-wide appearance before opening the first language pair."""
+
+    light = db.setting(_THEME_KEY, "dark") == "light"
+    if light != _is_light():
+        apply_theme(light=light)
+
+
+def _set_palette(app: QtWidgets.QApplication, *, light: bool) -> None:
+    """Set native colors, for example before any workspace widgets exist."""
+
+    app.setProperty("lightTheme", light)
     role = QtGui.QPalette.ColorRole
-    palette = QtGui.QPalette(QtGui.QColor("#2b313c"), QtGui.QColor("#171a21"))
-    for surface, color in {
+    palette = QtGui.QPalette(color("#2b313c"), color("#171a21"))
+    for surface, hex_color in {
         role.Base: "#1c2028",
         role.AlternateBase: "#191d24",
         role.ToolTipBase: "#2b313c",
@@ -34,11 +78,79 @@ def install(app: QtWidgets.QApplication) -> None:
         role.LinkVisited: "#c4a1ff",
         role.PlaceholderText: "#aeb8c6",
     }.items():
-        palette.setColor(surface, QtGui.QColor(color))
+        palette.setColor(surface, color(hex_color))
     for text in (role.WindowText, role.Text, role.ButtonText, role.ToolTipText, role.HighlightedText):
-        palette.setColor(text, QtGui.QColor("#eef2f7"))
-        palette.setColor(QtGui.QPalette.ColorGroup.Disabled, text, QtGui.QColor("#9ba6b4"))
+        palette.setColor(text, color("#eef2f7"))
+        palette.setColor(QtGui.QPalette.ColorGroup.Disabled, text, color("#9ba6b4"))
     app.setPalette(palette)
+
+
+def apply_theme(*, light: bool) -> None:
+    """Recolor open controls in place, including the hidden language-pair windows."""
+
+    app = QtWidgets.QApplication.instance()
+    _set_palette(app, light=light)
+    for widget in app.allWidgets():
+        if isinstance(widget, ThemeButton):
+            widget.setChecked(light)
+        if style := widget.property("baseStyle"):
+            _apply_style(widget, style)
+        if markup := widget.property("themeHtml"):
+            rich_text(widget, markup)
+        if widget.property("themeItems"):
+            for idx in range(widget.count()):
+                item = widget.item(idx)
+                if dark := item.data(_ITEM_COLOR):
+                    item.setForeground(color(dark))
+        widget.update()
+
+
+class ThemeButton(QtWidgets.QToolButton):
+    """Expose the shared Light mode preference beside the workspace tabs."""
+
+    def __init__(self, db) -> None:
+        """Bind one click to a saved appearance, e.g. light mode across every pair."""
+
+        super().__init__()
+        self._db = db
+        self.setObjectName("themeToggle")
+        self.setText(i18n.tr("Light mode"))
+        self.setCheckable(True)
+        self.setChecked(_is_light())
+        self.clicked.connect(self._select)
+
+    def _select(self, light: bool) -> None:
+        """Persist the chosen mode before applying it to every window."""
+
+        try:
+            self._db.set_setting(_THEME_KEY, "light" if light else "dark")
+        except sqlite3.Error as exc:
+            self.setChecked(_is_light())
+            QtWidgets.QMessageBox.warning(self, i18n.tr("Could not save the theme"), str(exc))
+            return
+        apply_theme(light=light)
+
+
+def item_color(widget: QtWidgets.QListWidget, item: QtWidgets.QListWidgetItem, dark: str) -> None:
+    """Keep row accents, e.g. pinned channels, through a live appearance change."""
+
+    widget.setProperty("themeItems", True)
+    item.setData(_ITEM_COLOR, dark)
+    item.setForeground(color(dark))
+
+
+def rich_text(widget: QtWidgets.QLabel | QtWidgets.QTextBrowser, markup: str) -> None:
+    """Recolor inline styles and retain the original markup for a live switch."""
+
+    widget.setProperty("themeHtml", markup)
+    rendered = _HTML_STYLE.sub(lambda match: themed(match[0]), markup) if _is_light() else markup
+    if isinstance(widget, QtWidgets.QTextBrowser):
+        scroll = widget.verticalScrollBar()
+        position = scroll.value()
+        widget.setHtml(rendered)
+        scroll.setValue(position)
+    else:
+        QtWidgets.QLabel.setText(widget, rendered)
 
 
 def _saved_int(db, key: str, default: int, bounds: tuple[int, int]) -> int:
@@ -93,7 +205,7 @@ def _apply_style(widget: QtWidgets.QWidget, style: str) -> None:
     parent = widget
     while parent is not None and not parent.property("exerciseContent"):
         parent = parent.parentWidget()
-    widget.setStyleSheet(scaled(style, exercise=parent is not None))
+    widget.setStyleSheet(themed(scaled(style, exercise=parent is not None)))
 
 
 def style_widget(widget: QtWidgets.QWidget, style: str) -> None:
@@ -169,6 +281,10 @@ QTabBar#workspaceTabs::tab {
 QTabBar#workspaceTabs::tab:hover { background: #20252e; color: #ffffff; }
 QTabBar#workspaceTabs::tab:selected { background: #222b38; color: #ffffff; border-color: #63adfa; }
 QTabBar#workspaceTabs::tab:focus { color: #8fc7ff; }
+QToolButton#themeToggle { background: #2b313c; border: 1px solid #3a424f; border-radius: 6px; padding: 4px 9px; }
+QToolButton#themeToggle:hover { background: #353d49; }
+QToolButton#themeToggle:checked { background: #26364d; color: #8fc7ff; border-color: #649bd0; }
+QToolButton#themeToggle:focus { border-color: #4ea1f3; }
 QListWidget { background: transparent; border: 0; outline: 0; padding: 4px; }
 QListWidget::item { padding: 9px 10px; margin: 2px 0; border-radius: 6px; }
 QListWidget::item:selected { background: #26364d; color: #8fc7ff; }
@@ -190,7 +306,7 @@ QPushButton#practicePageButton:hover { background: #202936; }
 QPushButton#practicePageButton:checked { background: #26364d; color: #8fc7ff; }
 QPushButton#practicePageButton:focus { border-color: #649bd0; }
 QPushButton#dangerButton, QToolButton#dangerButton { background: #49292d; border-color: #87434b; color: #ffd9dc; font-weight: 600; }
-QPushButton#dangerButton:hover, QToolButton#dangerButton:hover { background: #633238; border-color: #b65661; color: white; }
+QPushButton#dangerButton:hover, QToolButton#dangerButton:hover { background: #633238; border-color: #b65661; color: #ffffff; }
 QPushButton#dangerButton:disabled, QToolButton#dangerButton:disabled { color: #8b676a; background: #2d2427; border-color: #493136; }
 QFrame#filterBar { background: #1e232c; border: 1px solid #303844; border-radius: 9px; }
 QLabel#filterEyebrow { color: #778292; font-size: 8pt; font-weight: 700; padding: 0 5px 0 2px; }
@@ -205,20 +321,20 @@ QToolBar#filterViews QToolButton {
 }
 QToolBar#filterViews QToolButton:hover { background: #303946; border-color: #485567; color: #e6edf5; }
 QToolBar#filterViews QToolButton:checked {
-  background: #254f78; border-color: #4ea1f3; color: #ffffff; font-weight: 600;
+  background: #254f78; border-color: #4ea1f3; color: white; font-weight: 600;
 }
 QToolBar#filterViews QToolButton:disabled { background: #20252d; border-color: #2b313b; color: #5f6875; }
 QToolBar#filterViews QToolButton#qt_toolbar_ext_button { background: transparent; border: 0; padding: 0; }
 QPushButton#clearFilters { background: transparent; border: 0; color: #8fc7ff; padding: 5px 7px; }
-QPushButton#clearFilters:hover { background: #293440; color: white; }
+QPushButton#clearFilters:hover { background: #293440; color: #ffffff; }
 QTreeWidget#whisperModels::item { padding: 0.24em 0.5em; }
 QTableView { background: #1c2028; alternate-background-color: #191d24; border: 1px solid #2d3440; border-radius: 8px; gridline-color: transparent; }
 QTableView::item { padding: 7px; border-bottom: 1px solid #262c35; }
-QTableView::item:selected { background: #294467; color: white; }
+QTableView::item:selected { background: #294467; color: #ffffff; }
 QHeaderView::section { background: #222730; color: #aeb8c6; border: 0; border-bottom: 1px solid #363e4a; padding: 8px; font-weight: 600; }
 QFrame#detailPanel { background: #20252e; border: 1px solid #2d3440; border-radius: 9px; }
 QFrame#chapterPanel { background: #1b2028; border-left: 1px solid #303844; }
-QLabel#detailTitle, QLabel#dialogHeading { font-size: 14pt; font-weight: 700; color: white; }
+QLabel#detailTitle, QLabel#dialogHeading { font-size: 14pt; font-weight: 700; color: #ffffff; }
 QLabel#detailFacts { color: #8fc7ff; }
 QTextEdit#detailError { color: #ff9393; background: #351f26; border: 1px solid #88404c; }
 QTextEdit#detailDescription {
@@ -265,7 +381,7 @@ QPushButton#chapterGenerate:hover { background: #352a3b; }
 QListWidget#chapterList { background: transparent; border: 0; padding: 0; }
 QListWidget#chapterList::item { padding: 7px 9px; margin: 1px 0; border-radius: 5px; }
 QListWidget#chapterList::item:hover { background: #29313c; }
-QListWidget#chapterList::item:selected { background: #3b3150; color: white; }
+QListWidget#chapterList::item:selected { background: #3b3150; color: #ffffff; }
 QDockWidget { color: #d8dee8; background: #151920; }
 QDockWidget::title { background: #20252e; padding: 7px 10px; border-top: 1px solid #303744; }
 QLabel#traceNote { color: #8f9aaa; }
@@ -281,5 +397,5 @@ QStatusBar { background: #11141a; color: #9ba6b4; border-top: 1px solid #2a303b;
 QMenu { background: #222730; border: 1px solid #3a424f; padding: 5px; }
 QMenu::item { padding: 7px 26px; border-radius: 4px; }
 QMenu::item:selected { background: #294467; }
-QToolTip { background: #2b313c; color: white; border: 1px solid #4b5564; }
+QToolTip { background: #2b313c; color: #ffffff; border: 1px solid #4b5564; }
 """

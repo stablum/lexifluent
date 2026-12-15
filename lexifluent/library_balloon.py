@@ -154,7 +154,7 @@ class TrayBalloon(QtWidgets.QDialog):
             body.append("</ul>")
         document = self._videos.document()
         scroll = self._videos.verticalScrollBar().value()
-        self._videos.setHtml("".join(body))
+        library_theme.rich_text(self._videos, "".join(body))
         document.setTextWidth(max(1, width - 52))
         height = min(limit, max(54, int(document.size().height()) + 12))
         self._videos.setMaximumHeight(height)

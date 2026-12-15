@@ -10,6 +10,7 @@ from PySide6 import QtGui
 from PySide6 import QtWidgets
 
 from lexifluent import i18n
+from lexifluent import library_theme
 
 
 _BLUE = "#63adfa"
@@ -74,7 +75,8 @@ class Ranking(QtWidgets.QFrame):
             meter.setTextVisible(False)
             meter.setRange(0, 1000)
             meter.setFixedHeight(8)
-            meter.setStyleSheet(
+            library_theme.style_widget(
+                meter,
                 f"QProgressBar {{ border: 0; border-radius: 3px; background: #303844; }}"
                 f"QProgressBar::chunk {{ border-radius: 3px; background: {color}; }}"
             )
@@ -149,13 +151,13 @@ class Timeline(QtWidgets.QWidget):
         painter = QtGui.QPainter(self)
         painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
         painter.setPen(QtCore.Qt.PenStyle.NoPen)
-        painter.setBrush(QtGui.QColor("#20252e"))
+        painter.setBrush(library_theme.color("#20252e"))
         painter.drawRoundedRect(self.rect(), 7, 7)
-        painter.setPen(QtGui.QColor("#eef2f7"))
+        painter.setPen(library_theme.color("#eef2f7"))
         painter.drawText(14, 23, self._title)
         peak = max((sum(bar.values) for bar in self._bars), default=0)
         if peak == 0:
-            painter.setPen(QtGui.QColor(_MUTED))
+            painter.setPen(library_theme.color(_MUTED))
             painter.drawText(self.rect(), QtCore.Qt.AlignmentFlag.AlignCenter, i18n.tr("No data for this view"))
             return
         self._draw_plot(painter, peak)
@@ -168,17 +170,17 @@ class Timeline(QtWidgets.QWidget):
         for idx, label in enumerate(self._legend):
             if not any(bar.values[idx] for bar in self._bars):
                 continue
-            painter.fillRect(x, 35, 8, 8, QtGui.QColor(_PALETTE[idx]))
-            painter.setPen(QtGui.QColor(_MUTED))
+            painter.fillRect(x, 35, 8, 8, library_theme.color(_PALETTE[idx]))
+            painter.setPen(library_theme.color(_MUTED))
             painter.drawText(x + 13, 43, label)
             x += metrics.horizontalAdvance(label) + 24
         left = max(metrics.horizontalAdvance(self._fmt(n)) for n in (peak, peak // 2, 0)) + 18
         plot = QtCore.QRectF(left, 58, max(1, self.width() - left - 15), self.height() - 88)
         for n in dict.fromkeys((peak, peak // 2, 0)):
             y = plot.bottom() - plot.height() * n / peak
-            painter.setPen(QtGui.QColor("#394352"))
+            painter.setPen(library_theme.color("#394352"))
             painter.drawLine(QtCore.QPointF(plot.left(), y), QtCore.QPointF(plot.right(), y))
-            painter.setPen(QtGui.QColor(_MUTED))
+            painter.setPen(library_theme.color(_MUTED))
             painter.drawText(8, round(y) + 4, self._fmt(n))
         step = plot.width() / len(self._bars)
         for idx, bar in enumerate(self._bars):
@@ -187,10 +189,10 @@ class Timeline(QtWidgets.QWidget):
             for n, color in zip(bar.values, _PALETTE):
                 height = plot.height() * n / peak
                 y -= height
-                painter.fillRect(QtCore.QRectF(x + step / 8, y, step * 0.75, height), QtGui.QColor(color))
+                painter.fillRect(QtCore.QRectF(x + step / 8, y, step * 0.75, height), library_theme.color(color))
             hint = "\n".join(f"{name} · {self._fmt(n)}" for name, n in zip(self._legend, bar.values, strict=True))
             self._hits.append((QtCore.QRectF(x, plot.top(), step, plot.height()), f"{bar.hint}\n{hint}"))
-        painter.setPen(QtGui.QColor(_MUTED))
+        painter.setPen(library_theme.color(_MUTED))
         painter.drawText(round(plot.left()), round(plot.bottom()) + 19, self._bars[0].label)
         if len(self._bars) > 1:
             label = self._bars[-1].label

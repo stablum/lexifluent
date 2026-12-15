@@ -164,10 +164,10 @@ class _Canvas(QtWidgets.QWidget):
 
         painter = QtGui.QPainter(self)
         painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-        painter.setPen(QtGui.QColor("#40516a"))
-        painter.setBrush(QtGui.QColor("#171f2d"))
+        painter.setPen(library_theme.color("#40516a"))
+        painter.setBrush(library_theme.color("#171f2d"))
         painter.drawRoundedRect(QtCore.QRectF(self.rect().adjusted(1, 1, -2, -2)), 8, 8)
-        painter.setPen(QtGui.QColor("#c8d8ea"))
+        painter.setPen(library_theme.color("#c8d8ea"))
         phase = i18n.tr('Submitted order') if self._t == 0 else i18n.tr('Correct order')
         if 0 < self._t < 1:
             phase = i18n.tr('Rearranging blocks…')
@@ -180,7 +180,7 @@ class _Canvas(QtWidgets.QWidget):
             painter.setOpacity(.34)
             painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
             for idx in self._after:
-                painter.setPen(QtGui.QPen(QtGui.QColor(self._colors[idx]), 1, QtCore.Qt.PenStyle.DashLine))
+                painter.setPen(QtGui.QPen(library_theme.color(self._colors[idx]), 1, QtCore.Qt.PenStyle.DashLine))
                 painter.drawRoundedRect(self._end[idx], 7, 7)
             painter.setOpacity(1)
         remove_first = .24 if len(self._after) < len(self._end) else 0.0

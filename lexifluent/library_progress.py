@@ -10,6 +10,7 @@ from PySide6 import QtGui
 from PySide6 import QtWidgets
 
 from lexifluent import i18n
+from lexifluent import library_theme
 from lexifluent import library_model
 from lexifluent import pipeline_progress as progress
 
@@ -56,8 +57,8 @@ class PipelineProgressDelegate(QtWidgets.QStyledItemDelegate):
             return
         rect = option.rect.adjusted(9, 4, -9, -4)
         selected = bool(option.state & QtWidgets.QStyle.StateFlag.State_Selected)
-        text_color = option.palette.highlightedText().color() if selected else QtGui.QColor("#e8edf4")
-        muted_color = QtGui.QColor("#a3adba") if not selected else text_color
+        text_color = option.palette.highlightedText().color() if selected else library_theme.color("#e8edf4")
+        muted_color = library_theme.color("#a3adba") if not selected else text_color
         state_colors = {
             progress.Stage.AVAILABLE: "#8fc7ff",
             progress.Stage.READY: "#71d99b",
@@ -70,7 +71,7 @@ class PipelineProgressDelegate(QtWidgets.QStyledItemDelegate):
             progress.Stage.LIVE_UNKNOWN: "#f3bd63",
         }
         if not selected and update.stage in state_colors:
-            muted_color = QtGui.QColor(state_colors[update.stage])
+            muted_color = library_theme.color(state_colors[update.stage])
 
         painter.save()
         painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
@@ -149,7 +150,7 @@ class PipelineProgressDelegate(QtWidgets.QStyledItemDelegate):
                 width = track.right() - x
             segment = QtCore.QRectF(x, track.top(), max(1.0, width), track.height())
             painter.setPen(QtCore.Qt.PenStyle.NoPen)
-            painter.setBrush(QtGui.QColor("#343b47"))
+            painter.setBrush(library_theme.color("#343b47"))
             painter.drawRoundedRect(segment, 2.5, 2.5)
 
             fill_ratio = min(1.0, max(0.0, (overall - start) / spec.weight))
@@ -160,12 +161,12 @@ class PipelineProgressDelegate(QtWidgets.QStyledItemDelegate):
                     color_name = "#ff7675"
                 elif paused:
                     color_name = "#d9a441"
-                color = QtGui.QColor(color_name)
+                color = library_theme.color(color_name)
                 painter.setBrush(color)
                 painter.drawRoundedRect(fill, 2.5, 2.5)
             if update.stage is spec.stage:
                 painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
-                painter.setPen(QtGui.QPen(QtGui.QColor(spec.color).lighter(135), 1.0))
+                painter.setPen(QtGui.QPen(library_theme.color(spec.color).lighter(135), 1.0))
                 painter.drawRoundedRect(segment.adjusted(0.5, 0.5, -0.5, -0.5), 2.5, 2.5)
 
             x += width + gap
@@ -196,8 +197,8 @@ class WatchedProgressDelegate(QtWidgets.QStyledItemDelegate):
         _paint_item_background(self, painter, option, index)
         rect = option.rect.adjusted(9, 4, -9, -4)
         selected = bool(option.state & QtWidgets.QStyle.StateFlag.State_Selected)
-        text_color = option.palette.highlightedText().color() if selected else QtGui.QColor("#dfe7f1")
-        fill_color = QtGui.QColor("#71d99b" if watched.completed else "#4ea1f3")
+        text_color = option.palette.highlightedText().color() if selected else library_theme.color("#dfe7f1")
+        fill_color = library_theme.color("#71d99b" if watched.completed else "#4ea1f3")
 
         painter.save()
         painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
@@ -210,7 +211,7 @@ class WatchedProgressDelegate(QtWidgets.QStyledItemDelegate):
         )
         track = QtCore.QRectF(rect.left(), rect.top() + 23, rect.width(), 8)
         painter.setPen(QtCore.Qt.PenStyle.NoPen)
-        painter.setBrush(QtGui.QColor("#343b47"))
+        painter.setBrush(library_theme.color("#343b47"))
         painter.drawRoundedRect(track, 3, 3)
         if watched.fraction:
             fill = QtCore.QRectF(

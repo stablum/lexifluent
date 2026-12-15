@@ -84,6 +84,7 @@ def main(argv: list[str] | None = None) -> int:
             registry = language_pairs.Registry(out_dir)
             sessions = library_language_pairs.Sessions(registry, proc.venv_paths(), qt_app)
             library_locale.install(qt_app, sessions.settings.setting("ui_language", "en"))
+            library_theme.restore_theme(sessions.settings)
             library_theme.apply_size(
                 library_theme.saved_size(sessions.settings),
                 exercise_scale=library_theme.saved_exercise_scale(sessions.settings),

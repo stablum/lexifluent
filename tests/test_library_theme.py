@@ -1,13 +1,16 @@
-"""Exercise dark library controls on a light desktop, e.g. Windows 10."""
+"""Exercise both library themes on an offscreen desktop."""
 
 import os
 import statistics
+import tempfile
 import unittest
+from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6 import QtGui, QtWidgets
+from PySide6 import QtCore, QtGui, QtTest, QtWidgets
 
+from lexifluent import library_db
 from lexifluent import library_theme
 
 
@@ -52,3 +55,54 @@ class LibraryThemeTests(unittest.TestCase):
                 fg = widget.palette().color(widget.foregroundRole())
                 self.assertLess(background, 100)
                 self.assertGreater(fg.lightness(), 200)
+        combo.hidePopup()
+        library_theme.apply_theme(light=True)
+        self.addCleanup(library_theme.apply_theme, light=False)
+        combo.showPopup()
+        for widget in (bar, menu, tabs, editor, combo.view()):
+            with self.subTest(light_control=type(widget).__name__):
+                frame = widget.grab().toImage()
+                self.assertFalse(frame.isNull())
+                background = frame.pixelColor(frame.width() - 3, frame.height() // 2).lightness()
+                self.assertGreater(background, 160)
+                self.assertLess(widget.palette().color(widget.foregroundRole()).lightness(), 110)
+
+    def test_toggle_keeps_open_widgets_and_restores_shared_preference(self):
+        """Click in one window and recolor cached controls without replacing a draft."""
+
+        app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+        library_theme.install(app)
+        self.addCleanup(library_theme.apply_theme, light=False)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "catalog.sqlite3"
+            db = library_db.LibraryDb(path)
+            db.initialize()
+            windows = [QtWidgets.QWidget(), QtWidgets.QWidget()]
+            first, second = [library_theme.ThemeButton(db) for _ in windows]
+            for window, toggle in zip(windows, (first, second), strict=True):
+                self.addCleanup(window.deleteLater)
+                QtWidgets.QVBoxLayout(window).addWidget(toggle)
+            windows[0].show()
+            editor = QtWidgets.QLineEdit(windows[1])
+            editor.setText("My answer")
+            label = QtWidgets.QLabel(windows[1])
+            library_theme.rich_text(label, '<span style="color:#ffd166">#ffd166</span>')
+            rail = QtWidgets.QListWidget(windows[1])
+            item = QtWidgets.QListWidgetItem("Correct", rail)
+            library_theme.item_color(rail, item, "#83e5af")
+            dark_accent = item.foreground().color()
+            self.assertFalse(first.isChecked())
+            QtTest.QTest.mouseClick(first, QtCore.Qt.MouseButton.LeftButton)
+            self.assertTrue(second.isChecked())
+            self.assertEqual(editor.text(), "My answer")
+            self.assertIn('color:#785205">#ffd166', label.text())
+            self.assertNotEqual(item.foreground().color(), dark_accent)
+
+            library_theme.apply_theme(light=False)
+            self.assertFalse(first.isChecked())
+            library_theme.restore_theme(library_db.LibraryDb(path))
+            self.assertTrue(first.isChecked())
+            QtTest.QTest.mouseClick(first, QtCore.Qt.MouseButton.LeftButton)
+            self.assertFalse(second.isChecked())
+            self.assertEqual(db.setting("ui_theme", ""), "dark")
+            self.assertEqual(item.foreground().color(), dark_accent)

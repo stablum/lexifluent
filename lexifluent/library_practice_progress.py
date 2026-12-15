@@ -14,6 +14,7 @@ from PySide6 import QtWidgets
 
 from lexifluent import library_practice_labels as labels
 from lexifluent import i18n
+from lexifluent import library_theme
 from lexifluent import language_pairs
 from lexifluent import practice
 from lexifluent import practice_score
@@ -58,13 +59,13 @@ class TrendChart(QtWidgets.QWidget):
 
         painter = QtGui.QPainter(self)
         painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-        painter.fillRect(self.rect(), QtGui.QColor("#1c212b"))
-        painter.setPen(QtGui.QColor("#edf2f8"))
+        painter.fillRect(self.rect(), library_theme.color("#1c212b"))
+        painter.setPen(library_theme.color("#edf2f8"))
         painter.drawText(18, 26, self._title)
         points = [point for series in self._series for point in series["points"]]
         self._hits = []
         if not points:
-            painter.setPen(QtGui.QColor("#99a6b8"))
+            painter.setPen(library_theme.color("#99a6b8"))
             painter.drawText(self.rect(), QtCore.Qt.AlignmentFlag.AlignCenter, self._empty_text)
             return
         plot = QtCore.QRectF(60, 55, max(1, self.width() - 90), max(1, self.height() - 95))
@@ -75,9 +76,9 @@ class TrendChart(QtWidgets.QWidget):
         top = 100 if self._percent else max(2, math.ceil(maximum / 2) * 2)
         for ratio in (0, 0.5, 1):
             y = plot.bottom() - plot.height() * ratio
-            painter.setPen(QtGui.QColor("#333c4a"))
+            painter.setPen(library_theme.color("#333c4a"))
             painter.drawLine(QtCore.QPointF(plot.left(), y), QtCore.QPointF(plot.right(), y))
-            painter.setPen(QtGui.QColor("#98a6b8"))
+            painter.setPen(library_theme.color("#98a6b8"))
             label = i18n.number(top * ratio, '.0f') + ("%" if self._percent else "")
             painter.drawText(QtCore.QRectF(2, y - 10, 50, 20), QtCore.Qt.AlignmentFlag.AlignRight, label)
         painter.drawText(QtCore.QRectF(plot.left(), plot.bottom() + 12, 120, 24), dates[0])
@@ -86,7 +87,7 @@ class TrendChart(QtWidgets.QWidget):
                              QtCore.Qt.AlignmentFlag.AlignRight, dates[-1])
         legend_x = 18
         for series_idx, series in enumerate(self._series):
-            pen = QtGui.QPen(QtGui.QColor(series["color"]), 2.5)
+            pen = QtGui.QPen(library_theme.color(series["color"]), 2.5)
             if series_idx:
                 pen.setStyle(QtCore.Qt.PenStyle.DashLine)
             painter.setPen(pen)

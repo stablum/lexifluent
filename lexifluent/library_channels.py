@@ -10,6 +10,7 @@ from PySide6 import QtGui
 from PySide6 import QtWidgets
 
 from lexifluent import i18n
+from lexifluent import library_theme
 from lexifluent import library_types as types
 
 
@@ -87,7 +88,7 @@ class ChannelList(QtWidgets.QListWidget):
         item.setText(i18n.tr('{title}\nChecking…', title=title) if checking else title)
         item.setIcon(self._spinner() if checking else QtGui.QIcon())
         color = "#8fc7ff" if checking else "#f1c75b" if channel.pinned else "#eef2f7"
-        item.setForeground(QtGui.QColor(color))
+        library_theme.item_color(self, item, color)
         tips = [channel.title, channel.url]
         if checking:
             tips.append(i18n.tr('Checking channel for new videos…'))
@@ -109,7 +110,7 @@ class ChannelList(QtWidgets.QListWidget):
         pixmap.fill(QtCore.Qt.GlobalColor.transparent)
         painter = QtGui.QPainter(pixmap)
         painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-        painter.setPen(QtGui.QPen(QtGui.QColor("#8fc7ff"), 4))
+        painter.setPen(QtGui.QPen(library_theme.color("#8fc7ff"), 4))
         painter.drawArc(QtCore.QRectF(5, 5, 22, 22), -self._angle * 16, 270 * 16)
         painter.end()
         return QtGui.QIcon(pixmap)

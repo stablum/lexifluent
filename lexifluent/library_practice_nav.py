@@ -51,16 +51,16 @@ class _ModeButton(QtWidgets.QPushButton):
         x, y = self.width() - 14, self.height() / 2
         point = QtCore.QPointF
         if self._resume:
-            painter.setPen(QtGui.QPen(QtGui.QColor('#8fc7ff'), 2))
+            painter.setPen(QtGui.QPen(library_theme.color('#8fc7ff'), 2))
             painter.drawPolyline([point(9, y - 4), point(13, y), point(9, y + 4)])
         if self._status in (activity.DayStatus.COMPLETED, activity.DayStatus.REPEATED):
-            painter.setPen(QtGui.QPen(QtGui.QColor('#75dba4'), 2))
+            painter.setPen(QtGui.QPen(library_theme.color('#75dba4'), 2))
             centers = (x - 3.5, x + 3.5) if self._status is activity.DayStatus.REPEATED else (x,)
             for center in centers:
                 painter.drawPolyline([point(center - 5, y), point(center - 1, y + 4), point(center + 5, y - 4)])
             return
         started = self._status is activity.DayStatus.STARTED
-        color = QtGui.QColor('#f1c75b' if started else '#77879b')
+        color = library_theme.color('#f1c75b' if started else '#77879b')
         painter.setPen(QtGui.QPen(color, 1.4))
         circle = QtCore.QRectF(x - 5, y - 5, 10, 10)
         painter.drawEllipse(circle)

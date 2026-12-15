@@ -63,7 +63,7 @@ class PassagePane(QtWidgets.QWidget):
         self.audio.stop()
         self._passage_id, self._content = None, None
         self.title.clear()
-        self.browser.clear()
+        library_theme.rich_text(self.browser, "")
         self.browser.hide()
         self.audio.hide()
         self.note.hide()
@@ -78,7 +78,7 @@ class PassagePane(QtWidgets.QWidget):
             self._passage_id = session['passage_id']
             self._content = self._db.comprehension_passage(self._passage_id)['content']
             self._revealed = self._direction == comp.Direction.READ
-            self.browser.clear()
+            library_theme.rich_text(self.browser, "")
         self._allowed = summary['submitted'] == summary['planned']
         listen = self._direction == comp.Direction.LISTEN
         self.audio.setVisible(listen)
@@ -110,7 +110,7 @@ class PassagePane(QtWidgets.QWidget):
         genre = html.escape(i18n.tr(comp.GENRES[self._content['genre']]))
         paragraphs = ''.join(f"<p><small style='color:#8fa2b9'>{idx}</small> {html.escape(text)}</p>"
                              for idx, text in enumerate(self._content['paragraphs'], 1))
-        self.browser.setHtml(f'<p style="color:#a9b9cc">{genre}</p>{paragraphs}')
+        library_theme.rich_text(self.browser, f'<p style="color:#a9b9cc">{genre}</p>{paragraphs}')
 
     def _reveal(self) -> None:
         """Require all immutable submissions before showing the transcript; e.g. a premature button signal reveals nothing."""

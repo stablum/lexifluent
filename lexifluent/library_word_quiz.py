@@ -13,6 +13,7 @@ from PySide6 import QtCore
 from PySide6 import QtWidgets
 
 from lexifluent import i18n
+from lexifluent import library_theme
 from lexifluent import library_practice_controls as controls
 from lexifluent import library_workers
 from lexifluent import practice
@@ -194,7 +195,7 @@ class WordQuiz(QtWidgets.QWidget):
         self._prompt.setText(title)
         self._context.message(message)
         self._result.clear()
-        self._result.setStyleSheet("")
+        library_theme.style_widget(self._result, "")
         self._details.setChecked(False)
         for widget in (self._bar, self._flag, self._cancel, self._unsure, self._answers, self._recall,
                        self._details, self._explanation):
@@ -345,12 +346,12 @@ class WordQuiz(QtWidgets.QWidget):
         listening = self._direction == practice.Direction.SOUND
         if listening:
             self._prompt.setText(i18n.tr('Which word did you hear?'))
-            self._context.clear()
+            self._context.message("")
         else:
             self._prompt.setText(row["content"]["prompt"])
             self._context.present(row)
         self._result.clear()
-        self._result.setStyleSheet("")
+        library_theme.style_widget(self._result, "")
         self._details.setChecked(False)
         self._details.hide()
         self._explanation.hide()
@@ -445,7 +446,8 @@ class WordQuiz(QtWidgets.QWidget):
         answer = row["content"]["answer"]
         gloss = f" — {row['content']['meaning']}" if self._direction == practice.Direction.SOUND else ""
         self._result.setText(f"{verdict} · {answer}{gloss}")
-        self._result.setStyleSheet("color: #9ae7b4;" if row["outcome"] == "correct" else "color: #ffd166;")
+        style = "color: #9ae7b4;" if row["outcome"] == "correct" else "color: #ffd166;"
+        library_theme.style_widget(self._result, style)
         explanation = row["content"]["explanation"]
         if row["outcome"] == "wrong" and selected is not None:
             explanation += "\n" + row["choices"][selected]["explanation"]
@@ -502,7 +504,7 @@ class WordQuiz(QtWidgets.QWidget):
             self._current["outcome"] = "invalid"
             self.activity_changed.emit()
             self._result.setText(i18n.tr('Question reported · excluded from grading'))
-            self._result.setStyleSheet("color: #c4d5e9;")
+            library_theme.style_widget(self._result, "color: #c4d5e9;")
             self._answers.shortcuts(False)
             self._answers.hide()
             self._recall.hide()

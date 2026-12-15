@@ -28,18 +28,18 @@ def chip_size(metrics, label: str, available: int) -> QtCore.QSize:
 def paint_chip(painter, rect, label, color, *, focused=False) -> None:
     """Keep bright text on dark tiles with a shared accent outline for each block."""
 
-    accent = QtGui.QColor(color)
-    base = QtGui.QColor("#192230")
+    accent = library_theme.color(color)
+    base = library_theme.color("#192230")
     # A subtle tint keeps each fill dark while the outline carries the identity.
     fill = QtGui.QColor.fromRgbF(*(dark * .88 + bright * .12 for dark, bright in zip(base.getRgbF(), accent.getRgbF(), strict=True)))
     painter.setPen(QtGui.QPen(accent, 2 if focused else 1.4))
     painter.setBrush(fill)
     painter.drawRoundedRect(rect, 7, 7)
     if focused:
-        painter.setPen(QtGui.QPen(QtGui.QColor("#edf5ff"), 1))
+        painter.setPen(QtGui.QPen(library_theme.color("#edf5ff"), 1))
         painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
         painter.drawRoundedRect(rect.adjusted(3, 3, -3, -3), 4, 4)
-    painter.setPen(QtGui.QColor("#f1f5fb"))
+    painter.setPen(library_theme.color("#f1f5fb"))
     inner = rect.adjusted(10, 0, -10, 0)
     flags = int(QtCore.Qt.AlignmentFlag.AlignCenter) | int(QtCore.Qt.TextFlag.TextWordWrap)
     painter.drawText(inner, flags, label)
@@ -355,7 +355,7 @@ class Moves(QtWidgets.QWidget):
 
         painter = QtGui.QPainter(self)
         painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-        painter.setPen(QtGui.QColor("#d7e2ee"))
+        painter.setPen(library_theme.color("#d7e2ee"))
         width = self.width()
         col, right = self._columns()
         painter.drawText(5, 18, i18n.tr('Your sentence'))
@@ -379,7 +379,7 @@ class Moves(QtWidgets.QWidget):
         path = QtGui.QPainterPath(start)
         x = (start.x() + end.x()) / 2
         path.cubicTo(QtCore.QPointF(x, start.y()), QtCore.QPointF(x, end.y()), end)
-        pen = QtGui.QPen(QtGui.QColor(color), 1.7)
+        pen = QtGui.QPen(library_theme.color(color), 1.7)
         if dashed:
             pen.setStyle(QtCore.Qt.PenStyle.DashLine)
         painter.setPen(pen)
@@ -389,6 +389,6 @@ class Moves(QtWidgets.QWidget):
         painter.drawLine(end, end + QtCore.QPointF(-6, 4))
         if 0 < self._t < 1:
             pos = path.pointAtPercent(self._t)
-            painter.setBrush(QtGui.QColor(color))
+            painter.setBrush(library_theme.color(color))
             radius = 4 + 3 * math.sin(math.pi * self._t)
             painter.drawEllipse(pos, radius, radius)

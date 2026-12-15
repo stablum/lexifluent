@@ -15,6 +15,7 @@ from PySide6 import QtGui
 from PySide6 import QtWidgets
 
 from lexifluent import i18n
+from lexifluent import library_theme
 from lexifluent import practice
 
 
@@ -32,7 +33,7 @@ class QuizContext(QtWidgets.QLabel):
     def message(self, text: str) -> None:
         """Render loading and empty messages as text; e.g. an API error containing angle brackets cannot become markup."""
 
-        self.setText(html.escape(text).replace("\n", "<br>"))
+        library_theme.rich_text(self, html.escape(text).replace("\n", "<br>"))
 
     def present(self, row: dict) -> None:
         """Highlight every full-word occurrence or reverse-answer gap; e.g. de never lights up the prefix in deze."""
@@ -55,7 +56,7 @@ class QuizContext(QtWidgets.QLabel):
                           html.escape(match.group()), "</span>"])
             end = match.end()
         parts.append(html.escape(text[end:]))
-        self.setText("".join(parts).replace("\n", "<br>"))
+        library_theme.rich_text(self, "".join(parts).replace("\n", "<br>"))
 
 
 class PracticeButton(QtWidgets.QPushButton):

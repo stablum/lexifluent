@@ -286,8 +286,11 @@ class LibraryWindow(
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         workspace_header = QtWidgets.QHBoxLayout()
+        workspace_header.setContentsMargins(0, 0, 8, 0)
+        workspace_header.setSpacing(6)
         workspace_header.addWidget(self._workspace_tabs)
         workspace_header.addStretch()
+        workspace_header.addWidget(library_theme.ThemeButton(self._app_db))
         self._pair_button = QtWidgets.QToolButton()
         self._pair_button.setAccessibleName(i18n.tr("Language pair"))
         self._pair_button.setToolTip(i18n.tr("Language to learn · reference language"))
@@ -611,7 +614,7 @@ class LibraryWindow(
             heading.setToolTip(i18n.tr('Show videos from pinned channels') if kind == 'pinned' else
                                i18n.tr('Show videos from other channels'))
             color = "#f1c75b" if kind == "pinned" else "#aeb8c6"
-            heading.setForeground(QtGui.QColor(color))
+            library_theme.item_color(widget, heading, color)
             widget.addItem(heading)
             for channel in channels:
                 widget.add_channel(channel)

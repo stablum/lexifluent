@@ -131,7 +131,7 @@ class VoiceEditor(QtWidgets.QWidget):
         details.addRow(i18n.tr('Reference speaker'), self._voice)
         note = QtWidgets.QLabel(i18n.tr('For a natural accent, choose a speaker or recording in the learning language.'))
         note.setWordWrap(True)
-        note.setStyleSheet("color:#b8c7d9;")
+        library_theme.style_widget(note, "color:#b8c7d9;")
         details.addRow(note)
         details.addRow(i18n.tr('Clone from recording'), ref_row)
         details.addRow(i18n.tr('Overall expression'), self._expression)

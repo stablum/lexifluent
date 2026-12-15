@@ -1108,9 +1108,9 @@ downloads.
 
 ## Native YouTube Library
 
-The desktop library uses Qt's Fusion style with a dark application palette.
-Menus, tabs, dropdowns, and text fields stay dark even when Windows uses a
-light theme. You can leave your Windows color settings unchanged.
+The desktop library uses Qt's Fusion style and opens in dark mode by default.
+Use [Light mode](#light-and-dark-mode) beside the workspace tabs to change
+the app's appearance.
 Use **YouTube Library**, **Vocabulary**, and **Practice** at the top to switch
 between videos, saved words, and exercises. Each uses the full main window
 and keeps its place when you switch, including the catalog filters, the open
@@ -1350,6 +1350,13 @@ curricula are available in Dutch–English.
 The subtitle pipeline uses the selected Whisper language for transcription and
 OpenAI for non-English reference subtitles. Word capture and sentence ordering
 are tuned for text with spaces between words.
+
+### Light and Dark Mode
+
+Select **Light mode** at the right of the workspace tabs to switch the desktop
+to a light theme. Select it again to return to dark. Dark is the default.
+The switch takes effect immediately and is remembered across language pairs
+and restarts.
 
 ### Interface Font Size
 

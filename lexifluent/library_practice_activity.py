@@ -13,6 +13,7 @@ from PySide6 import QtGui
 from PySide6 import QtWidgets
 
 from lexifluent import i18n
+from lexifluent import library_theme
 from lexifluent import language_pairs
 from lexifluent import library_practice_labels as labels
 from lexifluent import practice_activity
@@ -103,8 +104,8 @@ class ActivityChart(QtWidgets.QWidget):
 
         painter = QtGui.QPainter(self)
         painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-        painter.fillRect(self.rect(), QtGui.QColor("#1c212b"))
-        painter.setPen(QtGui.QColor("#d9e3ef"))
+        painter.fillRect(self.rect(), library_theme.color("#1c212b"))
+        painter.setPen(library_theme.color("#d9e3ef"))
         painter.drawText(12, 23, self._title)
         learning, reference = (code.upper() for code in self.pair)
         legend = ((f"{learning} → {reference}", "#66d9ef"), (f"{reference} → {learning}", "#ffd166"), (i18n.tr('Verbs'), "#c4a1ff"),
@@ -114,7 +115,7 @@ class ActivityChart(QtWidgets.QWidget):
         if dutch:
             legend += ((i18n.tr('Grammar practice'), grammar_color),)
         for idx, (text, color) in enumerate(legend):
-            painter.setPen(QtGui.QColor(color))
+            painter.setPen(library_theme.color(color))
             painter.drawText(12 + idx % 3 * 145, 44 + idx // 3 * 18, text)
         self._hits = []
         if not self._days:
@@ -124,9 +125,9 @@ class ActivityChart(QtWidgets.QWidget):
         maximum = max(2, 2 * math.ceil(max(row.answers for row in self._days) / 2))
         for value in (0, maximum // 2, maximum):
             y = plot.bottom() - plot.height() * value / maximum
-            painter.setPen(QtGui.QColor("#343f50"))
+            painter.setPen(library_theme.color("#343f50"))
             painter.drawLine(QtCore.QPointF(plot.left(), y), QtCore.QPointF(plot.right(), y))
-            painter.setPen(QtGui.QColor("#9fadc0"))
+            painter.setPen(library_theme.color("#9fadc0"))
             painter.drawText(QtCore.QRectF(0, y - 10, 29, 20), QtCore.Qt.AlignmentFlag.AlignRight, str(value))
         step = plot.width() / len(self._days)
         width = min(50, step * 0.6)
@@ -138,12 +139,12 @@ class ActivityChart(QtWidgets.QWidget):
                                  (row.grammar, grammar_color), (row.listening, "#83e5af"),
                                  (row.comprehension_read + row.comprehension_listen, '#f38cbb')):
                 height = plot.height() * count / maximum
-                painter.fillRect(QtCore.QRectF(center - width / 2, baseline - height, width, height), QtGui.QColor(color))
+                painter.fillRect(QtCore.QRectF(center - width / 2, baseline - height, width, height), library_theme.color(color))
                 baseline -= height
-            painter.setPen(QtGui.QColor("#f2f5fa"))
+            painter.setPen(library_theme.color("#f2f5fa"))
             painter.drawText(QtCore.QRectF(center - step / 2, baseline - 22, step, 20),
                              QtCore.Qt.AlignmentFlag.AlignCenter, str(row.answers))
-            painter.setPen(QtGui.QColor("#aebed1"))
+            painter.setPen(library_theme.color("#aebed1"))
             painter.drawText(QtCore.QRectF(center - step / 2, plot.bottom() + 7, step, 40),
                              QtCore.Qt.AlignmentFlag.AlignCenter, i18n.date_text(row.day, '%a\n%d %b'))
             slot = QtCore.QRectF(center - step / 2, plot.top(), step, plot.height() + 47)
@@ -151,7 +152,7 @@ class ActivityChart(QtWidgets.QWidget):
                 # The answer count sits above the bar, so include it in the selection frame.
                 slot.adjust(0, -24, 0, 0)
             if row.day == self._selected:
-                painter.setPen(QtGui.QPen(QtGui.QColor(_SELECTION_COLOR), 2))
+                painter.setPen(QtGui.QPen(library_theme.color(_SELECTION_COLOR), 2))
                 painter.drawRoundedRect(slot.adjusted(3, 0, -3, 0), 5, 5)
             self._hits.append((slot, _day_tooltip(row, self.pair)))
 
@@ -205,13 +206,13 @@ class ActivityCalendar(QtWidgets.QCalendarWidget):
             tint = "#232b38"
         painter.setOpacity(1 if day.month() == self.monthShown() and stamp <= self._today else 0.35)
         painter.setPen(QtCore.Qt.PenStyle.NoPen)
-        painter.setBrush(QtGui.QColor(tint))
+        painter.setBrush(library_theme.color(tint))
         painter.drawRoundedRect(tile, 5, 5)
         if day == self.selectedDate() or stamp == self._today:
-            painter.setPen(QtGui.QPen(QtGui.QColor(_SELECTION_COLOR if day == self.selectedDate() else "#66d9ef"), 2))
+            painter.setPen(QtGui.QPen(library_theme.color(_SELECTION_COLOR if day == self.selectedDate() else "#66d9ef"), 2))
             painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
             painter.drawRoundedRect(tile, 5, 5)
-        painter.setPen(QtGui.QColor("#e8f0f8"))
+        painter.setPen(library_theme.color("#e8f0f8"))
         painter.drawText(tile.adjusted(6, 3, -3, -3), QtCore.Qt.AlignmentFlag.AlignLeft, str(day.day()))
         if count:
             font = painter.font()

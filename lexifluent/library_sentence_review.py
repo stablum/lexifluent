@@ -92,6 +92,7 @@ def tooltip_html(matching: list[Mark]) -> str:
         group["notes"].setdefault(note_key, row.explanation)
     parts = []
     title = library_theme.scaled("<tr><td><span style='font-size:18pt;font-weight:600;color:#83e5af'>", exercise=True)
+    title = library_theme.themed(title)
     detail = library_theme.scaled("<br><span style='font-size:12pt'>", exercise=True)
     for group in groups.values():
         heading = html.escape(group["correction"])
@@ -132,6 +133,7 @@ class SourceLabel(QtWidgets.QLabel):
 
         self._plain = text
         self._marks = []
+        self.setProperty("themeHtml", None)
         self.setTextFormat(QtCore.Qt.TextFormat.PlainText)
         QtWidgets.QToolTip.hideText()
         super().setText(text)
@@ -151,7 +153,7 @@ class SourceLabel(QtWidgets.QLabel):
                         f'text-decoration:underline;font-weight:700">{text}</a>')
             parts.append(text)
         self.setTextFormat(QtCore.Qt.TextFormat.RichText)
-        super().setText("".join(parts))
+        library_theme.rich_text(self, "".join(parts))
 
     def _hover(self, link: str) -> None:
         """Use the same correction popup as the answer editor; e.g. hovering cleverest teaches the expected slimste."""
@@ -183,8 +185,20 @@ class ReviewEdit(written.SentenceEdit):
         """Style only audited evidence; e.g. red underlines and a warm background distinguish mistakes without relying on colour alone."""
 
         self.clear_marks()
+        self._marks = marks(self.toPlainText(), grade, direction)
+        self._paint_marks()
+
+    def changeEvent(self, event: QtCore.QEvent) -> None:
+        """Recolor visible marks, e.g. on a reviewed answer during a theme switch."""
+
+        super().changeEvent(event)
+        if event.type() == QtCore.QEvent.Type.PaletteChange and self.extraSelections():
+            self._paint_marks()
+
+    def _paint_marks(self) -> None:
+        """Keep error highlighting separate from the text and its undo history."""
+
         text = self.toPlainText()
-        self._marks = marks(text, grade, direction)
         selections = []
         for mark in self._marks:
             selection = QtWidgets.QTextEdit.ExtraSelection()
@@ -195,11 +209,11 @@ class ReviewEdit(written.SentenceEdit):
             cursor.setPosition(start)
             cursor.setPosition(end, QtGui.QTextCursor.MoveMode.KeepAnchor)
             selection.cursor = cursor
-            selection.format.setForeground(QtGui.QColor("#ffd166"))
-            selection.format.setBackground(QtGui.QColor("#59333b"))
+            selection.format.setForeground(library_theme.color("#ffd166"))
+            selection.format.setBackground(library_theme.color("#59333b"))
             selection.format.setFontWeight(QtGui.QFont.Weight.Bold)
             selection.format.setUnderlineStyle(QtGui.QTextCharFormat.UnderlineStyle.SingleUnderline)
-            selection.format.setUnderlineColor(QtGui.QColor("#ff8b9e"))
+            selection.format.setUnderlineColor(library_theme.color("#ff8b9e"))
             selections.append(selection)
         self.setExtraSelections(selections)
 
@@ -278,7 +292,7 @@ class QuestionRail(QtWidgets.QListWidget):
             unseen = bool(row["outcome"] in {"correct", "wrong"} or row.get('feedback_ready')) and row["viewed_at"] is None
             item = QtWidgets.QListWidgetItem(f"{pointer} {row['ordinal']:02} {symbol}{'•' if unseen else ''}")
             item.setData(QtCore.Qt.ItemDataRole.UserRole, row["id"])
-            item.setForeground(QtGui.QColor(color))
+            library_theme.item_color(self, item, color)
             consulted = i18n.tr(' · Not viewed yet') if unseen else (i18n.tr(' · Viewed') if row["viewed_at"] is not None else "")
             hint = i18n.tr('Question {ordinal} · {title}{consulted}', ordinal=row['ordinal'], title=title, consulted=consulted)
             item.setToolTip(hint + (f"\n{row['error']}" if row['error'] else ""))

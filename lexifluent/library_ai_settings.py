@@ -12,6 +12,7 @@ from lexifluent import ai_profiles
 from lexifluent import ai_probe
 from lexifluent import cfg
 from lexifluent import i18n
+from lexifluent import library_theme
 from lexifluent import library_settings
 from lexifluent import library_workers
 
@@ -70,7 +71,6 @@ class _ProviderGuide(QtWidgets.QDialog):
         browser.setAccessibleName(title)
         browser.setOpenExternalLinks(True)
         browser.document().setDocumentMargin(10)
-        browser.document().setDefaultStyleSheet("a { color: #8fc7ff; }")
         intro = i18n.tr("Select a provider name for current plan details. Each profile needs a key from its provider.")
         note = i18n.tr("Use text-to-speech profiles in Practice → Configure voices.")
         rows = [f"<p>{html.escape(intro)}</p>"]
@@ -80,10 +80,10 @@ class _ProviderGuide(QtWidgets.QDialog):
                      (i18n.tr("Transcription"), spec.speech_model),
                      (i18n.tr("Text to speech"), spec.tts_model))
             models = "<br>".join(html.escape(f"{role} ({model})") for role, model in roles if model)
-            rows.append(f'<p><b><a href="{html.escape(url)}">{html.escape(spec.label)}</a></b><br>'
+            rows.append(f'<p><b><a href="{html.escape(url)}" style="color:#8fc7ff">{html.escape(spec.label)}</a></b><br>'
                         f'{models}<br>{html.escape(i18n.tr(description))}</p>')
         rows.append(f"<p>{html.escape(note)}</p>")
-        browser.setHtml("".join(rows))
+        library_theme.rich_text(browser, "".join(rows))
         buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Close)
         buttons.rejected.connect(self.reject)
         layout = QtWidgets.QVBoxLayout(self)
