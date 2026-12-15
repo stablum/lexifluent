@@ -350,8 +350,8 @@ install and launch it. No terminal commands are required.
 | **update.cmd** | Pull the latest main branch and refresh the selected components. |
 | **repair-uv.cmd** | Check or install uv and repair its user PATH entry without reinstalling Lexifluent. |
 
-Run `launch.cmd` from Command Prompt to open Lexifluent in the background. The
-prompt returns after starting the launcher, and Windows opens no extra console.
+Run `launch.cmd` from Command Prompt to open Lexifluent. The launcher returns
+the prompt while Lexifluent runs in the background without a separate console.
 
 You can also open **lexifluent** from the Start menu after installation.
 The installer checks that Python and Qt can start before creating the

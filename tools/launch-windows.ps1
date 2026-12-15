@@ -1,5 +1,25 @@
+param([switch] $Detach)
+
 # Keep the diagnostics outside Python so a missing interpreter or Qt crash is visible.
 $ErrorActionPreference = 'Stop'
+if ($Detach) {
+    # Pass literal arguments (e.g. --out-dir 'C:\My Videos') to a process with no console.
+    $tokens = @($PSCommandPath) + $args
+    $literals = $tokens | ForEach-Object {
+        "'" + [Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($_) + "'"
+    }
+    $command = "& $($literals -join ' '); exit `$LASTEXITCODE"
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
+    $info = [Diagnostics.ProcessStartInfo]::new(
+        (Join-Path $PSHOME 'powershell.exe'),
+        "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand $encoded"
+    )
+    $info.UseShellExecute = $false
+    $info.CreateNoWindow = $true
+    [Diagnostics.Process]::Start($info).Dispose()
+    exit 0
+}
+
 $log = $null
 $pendingLog = $null
 $code = 1

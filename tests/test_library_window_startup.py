@@ -5,6 +5,7 @@ Example: `python -m unittest tests.test_library_window_startup` reproduces SW_HI
 
 from __future__ import annotations
 
+from contextlib import suppress
 import json
 import os
 import shutil
@@ -12,9 +13,12 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
+
+import psutil
 
 from lexifluent import cfg
 from lexifluent import proc
@@ -145,6 +149,56 @@ class WindowStartupTests(unittest.TestCase):
             result = subprocess.run(missing, **kwargs, capture_output=True, timeout=30, check=False)
             self.assertEqual(result.returncode, 1)
             self.assertIn("The managed Python interpreter is missing", log.read_text(encoding="utf-8-sig"))
+
+    def test_batch_launcher_returns_without_creating_a_console(self) -> None:
+        """Keep the command prompt usable while the app runs with spaced arguments."""
+
+        with tempfile.TemporaryDirectory(prefix="Lexifluent launcher ") as tmp:
+            root = Path(tmp)
+            scripts = root / "tools"
+            scripts.mkdir()
+            shutil.copyfile(cfg.PROJECT_DIR / "launch.cmd", root / "launch.cmd")
+            shutil.copyfile(cfg.PROJECT_DIR / "tools/launch-windows.ps1", scripts / "launch-windows.ps1")
+            (scripts / "desktop.py").write_text(textwrap.dedent('''\
+                import ctypes
+                import json
+                import sys
+                import time
+                from pathlib import Path
+                import psutil
+
+                probe = Path("probe.tmp")
+                console_window = ctypes.windll.kernel32.GetConsoleWindow
+                console_window.restype = ctypes.c_void_p
+                has_console = bool(console_window())
+                worker = next(p for p in psutil.Process().parents() if p.name() == "powershell.exe")
+                probe.write_text(json.dumps([worker.pid, has_console, sys.argv[2:]]), encoding="utf-8")
+                probe.rename("probe.json")
+                for _ in range(300):
+                    if Path("done").exists():
+                        break
+                    time.sleep(0.1)
+            '''), encoding="utf-8")
+            system = Path(os.environ["SystemRoot"]) / "System32"
+            env = os.environ | {"LOCALAPPDATA": tmp, "UV_PROJECT_ENVIRONMENT": sys.prefix}
+            args = ["--out-dir", str(root / "User's Video Library’s Folder"), "--start-hidden"]
+            cmd = [str(system / "cmd.exe"), "/d", "/c", "launch.cmd", *args]
+            probe = root / "probe.json"
+            try:
+                subprocess.run(cmd, cwd=root, env=env, timeout=15, check=True)
+                deadline = time.monotonic() + 10
+                while not probe.exists() and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                self.assertTrue(probe.exists(), "The detached launcher did not start Python")
+                _, has_console, forwarded = json.loads(probe.read_text(encoding="utf-8"))
+                self.assertFalse(has_console)
+                self.assertEqual(forwarded, args)
+            finally:
+                (root / "done").touch()
+                if probe.exists():
+                    pid, *_ = json.loads(probe.read_text(encoding="utf-8"))
+                    with suppress(psutil.NoSuchProcess):
+                        psutil.Process(pid).wait(timeout=10)
 
 
 if __name__ == "__main__":
