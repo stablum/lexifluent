@@ -2903,6 +2903,9 @@ This is an in-player Lua OSD, with no separate overlay application or browser.
 mpv still loads and times the subtitle tracks. When the displayed text differs
 from the prepared cue, the script can match it by timing. It measures word
 rectangles through mpv/libass and handles clicks inside the same window.
+Lexifluent gives mpv and its word script the same resolved subtitle filenames.
+This keeps the learning track interactive when Windows gives the temporary
+ASS file a short path such as `ADMINI~1`.
 Unsupported tracks continue using mpv's native display. Clicks outside words
 retain normal mpv behavior.
 `v` and `Alt+v` toggle the primary and secondary display; `Ctrl+Shift+v` switches

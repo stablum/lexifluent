@@ -405,6 +405,8 @@ def play_video(
             subtitle_paths = existing_srt_paths
 
         if session.words and subtitle_paths:
+            # mpv reports the supplied filename, including Windows short names.
+            subtitle_paths = [path.resolve() for path in subtitle_paths]
             script = session.words.prepare(existing_srt_paths, subtitle_paths, prefs)
             args.append(f"--script={script}")
 

@@ -45,7 +45,7 @@ class WordCapture:
         return self._source.key
 
     def prepare(self, srts: list[Path], loaded: list[Path], prefs: playback.PlaybackPrefs) -> Path:
-        """Share exact token indices and previous marks with Lua; e.g. SRT versus temporary ASS."""
+        """Share word indices with Lua using the same filenames passed to mpv."""
 
         marks = self._service.marks(self._source.key)
         tracks = []
@@ -61,7 +61,7 @@ class WordCapture:
                 payload["saved"] = [i + 1 for i, token in enumerate(cue.tokens)
                                     if (language, cue.start_ms, cue.text, token.start) in marks]
             style = prefs.primary if idx == 0 else prefs.secondary
-            tracks.append({"path": str(actual.resolve()), "cues": cues, "language": language,
+            tracks.append({"path": str(actual), "cues": cues, "language": language,
                            "style": {"color": style.color, "position": style.position,
                                      "font_size": style.font_size, "res_y": 720 if idx == 0 else 1080}})
         self._document = {"tracks": tracks, "dual": prefs.dual_subs}

@@ -20,6 +20,8 @@ from lexifluent import pipeline
 from lexifluent import playback
 from lexifluent import playback_progress as progress
 from lexifluent import proc
+from lexifluent import vocabulary
+from lexifluent import vocabulary_playback
 from lexifluent import youtube
 
 
@@ -317,6 +319,38 @@ class PlaybackPrefsTests(unittest.TestCase):
         self.assertFalse(
             any(str(arg).startswith("--input-ipc-server=") for arg in run.call_args.args[0])
         )
+
+    @mock.patch("lexifluent.mpv_process.run")
+    @mock.patch("lexifluent.playback.mpv_ipc.MpvMonitor")
+    def test_player_and_word_script_use_the_same_resolved_subtitles(
+        self, monitor: mock.Mock, run: mock.Mock,
+    ) -> None:
+        """Expand a Windows short ASS path before handing it to both consumers."""
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            video = root / "sample.mkv"
+            source = vocabulary.Source.local(video)
+            primary, reference = root / "sample.srt", root / "sample.it.srt"
+            primary.write_text("1\n00:00:00,000 --> 00:00:01,000\nHello\n", encoding="utf-8")
+            reference.write_text("1\n00:00:00,000 --> 00:00:01,000\nCiao\n", encoding="utf-8")
+            short = root / "ADMINI~1" / "sample.secondary.ass"
+            full = root / "Administrator" / short.name
+            service = mock.Mock()
+            service.marks.return_value = set()
+            capture = vocabulary_playback.WordCapture(service, source, "en", reference="it")
+            session = playback.PlaybackSession(words=capture)
+            with (
+                mock.patch.object(playback, "dual_subtitle_playback_paths", return_value=[reference, short]),
+                mock.patch.object(Path, "resolve", autospec=True, side_effect=lambda path: full if path == short else path),
+            ):
+                playback.play_video(video, [reference, primary], playback.PlaybackPrefs.defaults(), session)
+                send = mock.Mock()
+                monitor.call_args.kwargs["client"].connected(send)
+            tracks = send.call_args.args[2]["tracks"]
+            self.assertEqual([track["path"] for track in tracks], [str(reference), str(full)])
+            for track in tracks:
+                self.assertIn(f"--sub-file={track['path']}", run.call_args.args[0])
 
     @mock.patch("lexifluent.proc.run")
     @mock.patch("lexifluent.mpv_process.shutil.which", return_value="C:/Media Player/mpv.exe")
