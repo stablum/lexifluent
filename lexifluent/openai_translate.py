@@ -219,41 +219,50 @@ class OpenAISrtTranslator:
             translated_texts = [None] * len(self._source_cues)
 
         chunks = self._chunks(chunk_size)
+        blocked = []
+        ready = sum(chunk.complete_in(translated_texts) for chunk in chunks)
         print(
             f"OpenAI translation will use {len(chunks)} chunks "
             f"of up to {chunk_size} cues; checkpoint: {checkpoint.path}"
         )
 
         for chunk in chunks:
-            progress.emit(
-                progress.Stage.TRANSLATING,
-                (chunk.number - 1) / chunk.total,
-                f"Translating subtitles · chunk {chunk.number}/{chunk.total}",
-            )
             if chunk.complete_in(translated_texts):
                 print(f"Reusing completed OpenAI translation chunk {chunk.number}/{chunk.total}.")
-                progress.emit(
-                    progress.Stage.TRANSLATING,
-                    chunk.number / chunk.total,
-                    f"Translation · {chunk.number}/{chunk.total} chunks ready",
-                )
                 continue
 
-            translated_texts[chunk.start : chunk.end] = self._translate_reviewed(chunk, context_cues)
+            progress.emit(
+                progress.Stage.TRANSLATING, ready / chunk.total,
+                f"Translating subtitles · chunk {chunk.number}/{chunk.total}",
+            )
+            try:
+                texts = self._translate_reviewed(chunk, context_cues, ready=ready)
+            except translation_review.SemanticReviewFailed as exc:
+                blocked.append((chunk.label, exc))
+                print(f"{exc} Continuing to check later chunks.", flush=True)
+                continue
+            translated_texts[chunk.start : chunk.end] = texts
             checkpoint.save(translated_texts)
+            ready += 1
             progress.emit(
                 progress.Stage.TRANSLATING,
-                chunk.number / chunk.total,
-                f"Translation · {chunk.number}/{chunk.total} chunks ready",
+                ready / chunk.total,
+                f"Translation · {ready}/{chunk.total} chunks ready",
             )
 
+        if blocked:
+            first = blocked[0][1]
+            if len(blocked) == 1:
+                raise first
+            labels = ", ".join(label for label, _ in blocked)
+            raise translation_review.SemanticReviewFailed(f"{first} Chunks still needing repair: {labels}.")
         missing_indexes = [index + 1 for index, text in enumerate(translated_texts) if text is None]
         if missing_indexes:
             raise RuntimeError(f"OpenAI translation checkpoint is incomplete at cues: {missing_indexes[:10]}")
 
         return [text for text in translated_texts if text is not None]
 
-    def _translate_reviewed(self, chunk: TranslationChunk, context_cues: int) -> list[str]:
+    def _translate_reviewed(self, chunk: TranslationChunk, context_cues: int, *, ready: int) -> list[str]:
         """Finish structural and semantic checks before exposing chunk text; e.g. a checkpoint save."""
 
         print(f"Translating OpenAI subtitle {chunk.label}...")
@@ -267,7 +276,7 @@ class OpenAISrtTranslator:
             previous_context=context[0], next_context=context[1],
         )
         progress.emit(
-            progress.Stage.TRANSLATING, (chunk.number - 1) / chunk.total,
+            progress.Stage.TRANSLATING, ready / chunk.total,
             f"Checking translation · chunk {chunk.number}/{chunk.total}",
         )
         reviewer = translation_review.TranslationReview(self._args)

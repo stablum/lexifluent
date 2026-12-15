@@ -14,6 +14,10 @@ from lexifluent import openai_client
 from lexifluent import srt
 
 
+class TranslationResponseError(RuntimeError):
+    """Report an unusable cue response separately from provider or transport failures."""
+
+
 class ParseResult(NamedTuple):
     """Partial parse result that lets incomplete chunks be repaired cheaply.
 
@@ -50,13 +54,13 @@ class ParseResult(NamedTuple):
         return [text for text in self.texts if text is not None]
 
 
-def response_format() -> dict[str, object]:
+def response_format(expected_count: int | None = None) -> dict[str, object]:
     """Return the strict JSON schema requested from the Responses API.
 
     Example: `response_format()`.
     """
 
-    return {
+    fmt = {
         "type": "json_schema",
         "name": "srt_translation",
         "strict": True,
@@ -80,6 +84,11 @@ def response_format() -> dict[str, object]:
             },
         },
     }
+    if expected_count is not None:
+        entries = fmt["schema"]["properties"]["translations"]
+        entries.update(minItems=expected_count, maxItems=expected_count)
+        entries["items"]["properties"]["index"].update(minimum=1, maximum=expected_count)
+    return fmt
 
 
 def payload(args: argparse.Namespace, prompt: str) -> dict[str, object]:
@@ -106,11 +115,11 @@ def collect(output_text: str, expected_count: int) -> ParseResult:
     try:
         payload = json.loads(openai_client.strip_json_code_fence(output_text))
     except json.JSONDecodeError as exc:
-        raise RuntimeError(f"OpenAI returned invalid translation JSON: {exc}") from exc
+        raise TranslationResponseError(f"OpenAI returned invalid translation JSON: {exc}") from exc
 
     translations = payload.get("translations") if isinstance(payload, dict) else None
     if not isinstance(translations, list):
-        raise RuntimeError("OpenAI translation JSON is missing a translations list.")
+        raise TranslationResponseError("OpenAI translation JSON is missing a translations list.")
 
     texts: list[str | None] = [None] * expected_count
     seen: set[int] = set()
@@ -160,12 +169,12 @@ def parse(output_text: str, expected_count: int) -> list[str]:
     result = collect(output_text, expected_count)
     if not result.complete or result.errors:
         message = "; ".join(result.errors) if result.errors else "OpenAI returned incomplete translations."
-        raise RuntimeError(
+        raise TranslationResponseError(
             f"{message} Missing cue(s): {openai_client.format_index_list(result.missing_indexes)}."
         )
     texts = result.complete_texts()
     if len(texts) != expected_count:
-        raise RuntimeError(f"OpenAI returned {len(texts)} usable translations for {expected_count} subtitle cues.")
+        raise TranslationResponseError(f"OpenAI returned {len(texts)} usable translations for {expected_count} subtitle cues.")
     return texts
 
 

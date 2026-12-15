@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from itertools import groupby
 
 from lexifluent import ai_profiles
 from lexifluent import openai_client
@@ -65,6 +66,14 @@ _INSTRUCTIONS = (
 )
 
 
+class SemanticReviewFailed(RuntimeError):
+    """Keep a confirmed bad chunk out of the checkpoint while other chunks can still be checked."""
+
+
+class _IncompleteConfirmation(RuntimeError):
+    """Keep a candidate unapproved when the adjudicator omits or duplicates a verdict."""
+
+
 class TranslationReview:
     """Keep review, targeted correction and bounded retries together; e.g. repair a cue swap."""
 
@@ -80,7 +89,7 @@ class TranslationReview:
         self, cues: list[srt.SubtitleCue], texts: list[str], *,
         context: tuple[str, str] = ("", ""), label: str = "subtitle chunk",
     ) -> list[str]:
-        """Require a clean review before returning, with at most two repairs; e.g. before checkpointing."""
+        """Require independent approval before returning, e.g. retry a confirmed Workers AI finding once."""
 
         texts = list(texts)
         indexes = list(range(1, len(cues) + 1))
@@ -92,23 +101,58 @@ class TranslationReview:
             for idx, reason in sorted(issues.items()):
                 print(f"Semantic issue in {label}, local cue {idx}: {reason}", flush=True)
             if attempt == MAX_REPAIRS:
-                if self._cloudflare:
-                    issues = self._confirm(cues, texts, context, sorted(issues))
-                    if not issues:
-                        print(f"Semantic confirmation passed for {label}.", flush=True)
-                        return texts
-                indexes = openai_client.format_index_list(sorted(issues))
-                raise RuntimeError(
-                    f"Subtitle semantic review still failed for {label}, local cue(s) {indexes}, "
-                    f"after {MAX_REPAIRS} corrections. No translated SRT was published; "
-                    "previously reviewed chunks remain reusable. See the run log for details."
-                )
+                break
             print(f"Correcting spans around {len(issues)} flagged cue(s) in {label} · "
                   f"attempt {attempt + 1}/{MAX_REPAIRS}...", flush=True)
             texts = self._repair(cues, texts, issues, context)
             # Recheck changed cues and an unchanged guard on either side, with the full local context.
             indexes = span_indexes(issues, len(cues), radius=2)
-        raise AssertionError("unreachable semantic review state")
+
+        attempts = f"{MAX_REPAIRS} corrections"
+        if self._cloudflare:
+            issues = self._confirm(cues, texts, context, sorted(issues))
+            if issues:
+                texts, issues = self._repair_confirmed(cues, texts, context, issues, label)
+                attempts += " and one focused repair"
+            if not issues:
+                print(f"Semantic confirmation passed for {label}.", flush=True)
+                return texts
+        for idx, reason in sorted(issues.items()):
+            print(f"Unresolved semantic issue in {label}, local cue {idx}: {reason}", flush=True)
+        indexes = openai_client.format_index_list(sorted(issues))
+        raise SemanticReviewFailed(
+            f"Subtitle semantic review still failed for {label}, local cue(s) {indexes}, "
+            f"after {attempts}. The replacement SRT is held until review passes. "
+            "Previously reviewed chunks remain reusable. See the run log for details."
+        )
+
+    def _repair_confirmed(
+        self, cues: list[srt.SubtitleCue], texts: list[str], context: tuple[str, str],
+        issues: dict[int, str], label: str,
+    ) -> tuple[list[str], dict[int, str]]:
+        """Retranslate grounded failures in separate spans, then recheck each edit and its boundary."""
+
+        alignments = {idx: reason for idx, reason in issues.items() if reason.startswith("alignment:")}
+        targets = sorted(set(issues) | set(span_indexes(alignments, len(cues))))
+        repaired = texts
+        for _, run in groupby(enumerate(targets), key=lambda item: item[1] - item[0]):
+            span = [idx for _, idx in run]
+            findings = {idx: issues[idx] for idx in span if idx in issues}
+            print(f"Focused semantic repair in {label}, local cue(s) {openai_client.format_index_list(span)}.", flush=True)
+            try:
+                repaired = self._repair(cues, repaired, findings, context, targets=span)
+            except (response.TranslationResponseError, openai_client.StructuredOutputError) as exc:
+                print(f"Focused semantic repair returned unusable subtitles for {label}. {exc}", flush=True)
+        changed = {idx: "" for idx in targets if repaired[idx - 1] != texts[idx - 1]}
+        if not changed:
+            return texts, issues
+        indexes = span_indexes(changed, len(cues))
+        remaining = {idx: reason for idx, reason in issues.items() if idx not in indexes}
+        try:
+            return repaired, remaining | self._confirm(cues, repaired, context, indexes)
+        except (_IncompleteConfirmation, openai_client.StructuredOutputError) as exc:
+            print(f"Focused semantic repair could not be verified for {label}. {exc}", flush=True)
+            return texts, issues
 
     def _audit(
         self, cues: list[srt.SubtitleCue], texts: list[str], context: tuple[str, str], indexes: list[int],
@@ -179,7 +223,7 @@ class TranslationReview:
         output = json.loads(openai_client.response_output_text(result))
         decisions = output["decisions"]
         if sorted(item["index"] for item in decisions) != indexes:
-            raise RuntimeError("Subtitle semantic confirmation requires one verdict per requested cue.")
+            raise _IncompleteConfirmation("Subtitle semantic confirmation requires one verdict per requested cue.")
         confirmed = {}
         for item in decisions:
             if not item["material_error"]:
@@ -191,24 +235,28 @@ class TranslationReview:
             translation_match = bool(translation) and translation in row["translation"]
             if ((kind == "omission" and source_match) or (kind == "addition" and translation_match)
                     or (kind in {"meaning", "alignment"} and source_match and translation_match)):
-                confirmed[idx] = f"{kind}: {item['reason']}"
+                evidence = ", ".join(f"{field} {span!r}" for field, span in (
+                    ("source", source if source_match else ""),
+                    ("translation", translation if translation_match else ""),
+                ) if span)
+                confirmed[idx] = f"{kind}: {item['reason']} ({evidence})"
             else:
                 print(f"Semantic confirmation found no matching evidence for cue {idx}.", flush=True)
         return confirmed
 
     def _repair(
         self, cues: list[srt.SubtitleCue], texts: list[str], issues: dict[int, str],
-        context: tuple[str, str],
+        context: tuple[str, str], *, targets: list[int] | None = None,
     ) -> list[str]:
         """Repair flagged cues and immediate neighbors together; e.g. undo a clause crossing a boundary."""
 
         # Adjacent cues share sentence fragments; repairing one side alone can perpetuate a shift.
-        indexes = span_indexes(issues, len(cues))
-        targets = []
+        indexes = targets if targets is not None else span_indexes(issues, len(cues))
+        rows = []
         for repair_idx, idx in enumerate(indexes, 1):
             problems = [f"Original chunk cue {bad_idx}: {reason}"
                         for bad_idx, reason in issues.items() if abs(idx - bad_idx) <= 1]
-            targets.append({
+            rows.append({
                 "index": repair_idx, "chunk_index": idx, "source": cues[idx - 1].text,
                 "previous_translation": texts[idx - 1], "problems_in_this_span": problems,
             })
@@ -230,14 +278,19 @@ class TranslationReview:
             "index identifies its output slot. Keep incomplete fragments incomplete. "
             + fragment_rules(self._pair) +
             "Each output index refers only to the same target index. "
-            f"Return exactly {len(targets)} translations with indexes 1 through {len(targets)}, "
+            f"Return exactly {len(rows)} translations with indexes 1 through {len(rows)}, "
             "as {\"translations\":[{\"index\":1,\"text\":\"...\"}]}. No timestamps.\n"
         )
-        document = {"targets": targets, "unchanged_neighbors": neighbors, "outside_source_context": list(context)}
+        if targets is not None:
+            prompt = (prompt.rstrip() + " The listed errors were confirmed with exact evidence. Translate the flagged targets afresh "
+                      "from their original text. Correct their meaning while keeping unfaulted neighbors that fit.\n")
+        document = {"targets": rows, "unchanged_neighbors": neighbors, "outside_source_context": list(context)}
         payload = response.payload(self._args, prompt + json.dumps(document, ensure_ascii=False))
+        if targets is not None:
+            payload["text"] = {"format": response.response_format(len(rows))}
         result = openai_client.responses_api_request(self._args, payload)
-        openai_client.print_usage(result, label="semantic correction")
-        corrected = response.parse(openai_client.response_output_text(result), len(targets))
+        openai_client.print_usage(result, label="focused semantic correction" if targets is not None else "semantic correction")
+        corrected = response.parse(openai_client.response_output_text(result), len(rows))
         texts = list(texts)
         for idx, text in zip(indexes, corrected, strict=True):
             texts[idx - 1] = text

@@ -308,7 +308,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | OpenAI translation model | `gpt-6-luna` |
 | OpenAI reasoning effort | `medium` |
 | Primary transcription review | enabled for new `transcribe` output; same Luna model/effort; 40 cues plus 3 neighbors per side; explicit cue coverage and independent verification of candidates |
-| Subtitle semantic review | same model/effort; batches of up to `40` cues, at most `2` correction rounds |
+| Subtitle semantic review | same model/effort; batches of up to `40` cues, up to `2` standard corrections and one focused repair for confirmed Workers AI findings |
 | Practice question generation and quality review | `gpt-6-luna`, reasoning `medium` |
 | Verb transformations and diagnostic correction | same dedicated practice model; 10 exercises, configurable 1–50 |
 | Verb forms | infinitive, subject and indicative tense; 10 exercises, configurable 1–50; checked forms graded locally |
@@ -1281,9 +1281,11 @@ original schema locally. Authentication and quota errors are reported directly.
 Word and sentence batches constrain response counts and target IDs before
 generation. The quiz still sends well-formed questions for independent review
 when other questions in the batch have invalid choices.
-Request waits are capped before work returns to the queue. Persistent translation findings
-get one independent confirmation with exact cue evidence before they can
-block publication. Each cue can preserve an unfinished phrase from the source.
+Request waits are capped before work returns to the queue. After the two
+standard corrections, Workers AI confirms persistent translation findings
+against exact cue evidence. Confirmed findings get one source-first repair in
+small spans. The app checks revised cues and their neighbors again before saving
+the chunk. Each cue can preserve an unfinished phrase from the source.
 
 Profile names, provider choices, and active selections are shared across
 language pairs in the app-wide SQLite settings. API keys are held by the
@@ -2511,12 +2513,12 @@ The contract is:
     correction share a split-predicate rule, permitting harmless active/passive
     phrasing while preserving each cue's facts, tense and fragment boundaries.
     Their new texts and an unchanged guard cue on either side are reviewed again;
-    the other texts retain their original review. There are at most two correction
-    rounds per translation chunk. Unresolved errors or malformed/unavailable
-    reviews stop the run before replacing the English SRT. Passed chunks remain
-    reusable and the run log identifies unresolved local indexes and reasons.
-    Richer repair context does not change the acceptance rules or invalidate
-    already-reviewed chunks, so a normal retry reuses them without retranslating.
+    the other texts retain their original review. After two standard corrections
+    per chunk, Workers AI independently confirms remaining findings and attempts
+    one focused repair. Unresolved findings hold the replacement SRT while the
+    pipeline checks later chunks and saves those that pass. A normal retry reuses
+    checked chunks, including chunks after a blocked one. The run log identifies
+    unresolved local cue indexes and reasons.
 14. The script renders a new English SRT by pairing each translated text with the
    original source cue start and end timestamps.
 
@@ -5184,6 +5186,14 @@ effort explicitly. For the default `gpt-6-luna` model, use one of:
 ```text
 none, low, medium, high, xhigh, max
 ```
+
+### Subtitle semantic review still failed for a chunk
+
+This means the final review still had a substantive finding after correction.
+Retry the same video normally. Keep the provider, language pair, and source
+subtitles the same to reuse checked chunks from the partial translation file.
+The run log under `logs` in the output directory gives each blocked chunk's
+local cue numbers and the reviewer's reason.
 
 ### OpenAI connection reset or timeout
 

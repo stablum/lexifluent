@@ -40,6 +40,15 @@ def review(indexes: list[int], *bad: int) -> dict:
     }
 
 
+def confirmation(index: int, source: str = "", translation: str = "") -> dict:
+    """Simulate a clean verdict or an evidenced difference, e.g. 'Een.' rendered as 'Wrong.'."""
+
+    wrong = bool(source and translation)
+    return {"index": index, "material_error": wrong, "kind": "meaning" if wrong else "none",
+            "source_span": source, "translation_span": translation,
+            "reason": "Different meaning." if wrong else "Faithful."}
+
+
 class ReviewFlowTests(unittest.TestCase):
     """Use the real renderer and checkpoints around a queued provider; e.g. a failed second chunk."""
 
@@ -122,16 +131,66 @@ class ReviewFlowTests(unittest.TestCase):
 
         profile = ai_profiles.Profile.edited("Workers", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-key")
         self._args._ai_settings = ai_profiles.Settings((profile,), text_id=profile.id)
-        with self.assertRaisesRegex(RuntimeError, "after 2 corrections"):
+        with self.assertRaisesRegex(RuntimeError, "after 2 corrections and one focused repair"):
             self._run(
                 translations("Wrong.", "Two.", "Three.", "Four."), review([1, 2, 3, 4], 1),
                 translations("Still wrong.", "Two."), review([1, 2, 3], 1),
                 translations("Wrong again.", "Two."), review([1, 2, 3], 1),
-                {"decisions": [{"index": 1, "material_error": True, "kind": "meaning",
-                                "source_span": "Een.", "translation_span": "Wrong again.",
-                                "reason": "The translation omits the number one."}]},
+                {"decisions": [confirmation(1, "Een.", "Wrong again.")]}, translations("Wrong again."),
             )
         self.assertFalse(self._dst.exists())
+
+    def test_cloudflare_repairs_confirmed_finding_before_publication(self) -> None:
+        """Give an independently confirmed finding one targeted repair and verify the edited boundary."""
+
+        profile = ai_profiles.Profile.edited("Workers", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-key")
+        self._args._ai_settings = ai_profiles.Settings((profile,), text_id=profile.id)
+        self._run(
+            translations("Wrong.", "Two.", "Three.", "Four."), review([1, 2, 3, 4], 1),
+            translations("Still wrong.", "Two."), review([1, 2, 3], 1),
+            translations("Wrong again.", "Two."), review([1, 2, 3], 1),
+            {"decisions": [confirmation(1, "Een.", "Wrong again.")]}, translations("One."),
+            {"decisions": [confirmation(1), confirmation(2)]},
+        )
+        request = self._api.call_args_list[-2].args[1]
+        repair = json.loads(request["input"].split("\n", 1)[1])
+        self.assertEqual([row["chunk_index"] for row in repair["targets"]], [1])
+        self.assertIn("source 'Een.'", repair["targets"][0]["problems_in_this_span"][0])
+        guard = json.loads(self._api.call_args.args[1]["input"])["review"]
+        self.assertEqual([row["index"] for row in guard], [1, 2])
+        self.assertEqual([cue.text for cue in srt.parse_srt(self._dst.read_text())], ["One.", "Two.", "Three.", "Four."])
+
+    def test_unresolved_chunk_does_not_prevent_later_checkpoint(self) -> None:
+        """Resume only the rejected chunk after independently approving later subtitles."""
+
+        self._args.openai_translation_chunk_cues = 2
+        with self.assertRaisesRegex(translation_review.SemanticReviewFailed, "chunk 1/2"):
+            self._run(
+                translations("Wrong.", "Two."), review([1, 2], 1),
+                translations("Wrong.", "Two."), review([1, 2], 1),
+                translations("Wrong.", "Two."), review([1, 2], 1),
+                translations("Three.", "Four."), review([1, 2]),
+            )
+        self.assertEqual(self._api.call_count, 8)
+        path = openai_translate.openai_translation_checkpoint_path(self._dst)
+        self.assertEqual(json.loads(path.read_text())["translations"], [None, None, "Three.", "Four."])
+        self.assertFalse(self._dst.exists())
+        self._run(translations("One.", "Two."), review([1, 2]))
+        self.assertFalse(path.exists())
+        self.assertEqual([cue.text for cue in srt.parse_srt(self._dst.read_text())], ["One.", "Two.", "Three.", "Four."])
+
+    def test_focused_repair_keeps_unchanged_grounded_findings(self) -> None:
+        """An unrelated successful repair does not clear an untouched confirmed error."""
+
+        texts = ["Wrong.", "Two.", "Three.", "Also wrong."]
+        replies = [translations("One."), translations("Also wrong."),
+                   {"decisions": [confirmation(1), confirmation(2)]}]
+        api = mock.Mock(side_effect=[{"output_text": json.dumps(reply)} for reply in replies])
+        reviewer = translation_review.TranslationReview(self._args)
+        with mock.patch.object(openai_client, "responses_api_request", api), contextlib.redirect_stdout(io.StringIO()):
+            repaired, issues = reviewer._repair_confirmed(self._cues, texts, ("", ""), {1: "meaning: wrong", 4: "meaning: wrong"}, "chunk")
+        self.assertEqual(repaired, ["One.", "Two.", "Three.", "Also wrong."])
+        self.assertEqual(issues, {4: "meaning: wrong"})
 
     def test_resume_reuses_only_reviewed_chunks(self) -> None:
         """Retain a passed chunk while a later correction fails; e.g. resume without paying for it again."""
