@@ -6,6 +6,7 @@ Example: `python -m unittest tests.test_library_widgets`.
 from __future__ import annotations
 
 import os
+import sys
 import tempfile
 import threading
 import unittest
@@ -17,6 +18,7 @@ from unittest import mock
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6 import QtCore  # noqa: E402
+from PySide6 import QtTest  # noqa: E402
 from PySide6 import QtWidgets  # noqa: E402
 
 from lexifluent import chapters  # noqa: E402
@@ -26,6 +28,7 @@ from lexifluent import library_db  # noqa: E402
 from lexifluent import library_gui  # noqa: E402
 from lexifluent import library_metadata_db  # noqa: E402
 from lexifluent import library_model  # noqa: E402
+from lexifluent import library_service  # noqa: E402
 from lexifluent import library_types as types  # noqa: E402
 from lexifluent import library_window_support  # noqa: E402
 from lexifluent import library_settings  # noqa: E402
@@ -1066,6 +1069,40 @@ class TrayLifetimeTests(unittest.TestCase):
         self.assertIs(window._tray_menu.parent(), window)
         self.assertIs(tray.contextMenu(), window._tray_menu)
         self.assertIn("Quit", [action.text() for action in window._tray_menu.actions()])
+
+    @mock.patch.object(QtWidgets.QApplication, "quit")
+    def test_header_quit_exits_when_window_close_hides_to_tray(self, quit_app: mock.Mock) -> None:
+        """Click the header power button with the same tray preference as window close."""
+
+        with tempfile.TemporaryDirectory() as tmp:
+            service = library_service.LibraryService(Path(tmp), {"python": Path(sys.executable)})
+            service.db.set_setting("minimize_to_tray", True)
+            service.db.set_setting("tray_hint_shown", True)
+            with mock.patch.object(service.vocabulary, "resume"):
+                window = library_gui.LibraryWindow(service)
+            try:
+                window.set_pair_menu(lambda: None)
+                window.show()
+                button = window.findChild(QtWidgets.QToolButton, "quitButton")
+                self.assertTrue(button.isVisible())
+                self.assertGreater(button.x(), window._pair_button.x())
+                self.assertFalse(button.icon().isNull())
+                self.assertIn(button.defaultAction(), window._tray_menu.actions())
+                self.assertIn(button.defaultAction(), window.menuBar().actions()[0].menu().actions())
+
+                with mock.patch.object(window._tray, "isVisible", return_value=True):
+                    window.close()
+                self.assertFalse(window.isVisible())
+                quit_app.assert_not_called()
+
+                window.show()
+                QtTest.QTest.mouseClick(button, QtCore.Qt.MouseButton.LeftButton)
+                self.assertTrue(window._quitting)
+                quit_app.assert_called_once_with()
+            finally:
+                window._prepare_to_quit()
+                window.deleteLater()
+                self._app.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
 
     @mock.patch.object(QtWidgets.QApplication, "quit")
     def test_explicit_quit_hides_tray_and_stops_workers(self, quit_app: mock.Mock) -> None:

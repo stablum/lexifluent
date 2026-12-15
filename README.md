@@ -1110,7 +1110,8 @@ downloads.
 
 The desktop library uses Qt's Fusion style and opens in dark mode by default.
 Use the [sun or moon button](#light-and-dark-mode) beside the language pair
-to change the app's appearance.
+to change the app's appearance. Select the **Quit** power button to the right
+of the language pair to exit the app.
 Use **YouTube Library**, **Vocabulary**, and **Practice** at the top to switch
 between videos, saved words, and exercises. Each uses the full main window
 and keeps its place when you switch, including the catalog filters, the open
@@ -5132,9 +5133,10 @@ launcher from a WSL terminal.
 
 Closing the main window hides the library in the system tray by default so
 scheduled channel checks continue. That is a running application, so a terminal
-launcher correctly remains attached. Choose **lexifluent → Quit**, use **Quit**
-from the tray menu, or disable **Keep checking when the window is closed** in
-Settings for a normal exit. If it was launched from a terminal,
+launcher correctly remains attached. Select the **Quit** power button to the
+right of the language pair, choose **lexifluent → Quit**, or use **Quit** from
+the tray menu. To make the window's close button exit the app, disable
+**Keep checking when the window is closed** in Settings. From a terminal,
 **Ctrl+C** is also supported: version `0.2.5` and newer terminate the managed
 `pythonw.exe` child, avoid leaving an orphan tray process, and return exit code
 `130` to the shell.

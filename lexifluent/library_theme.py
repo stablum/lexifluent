@@ -5,6 +5,7 @@ Example: `library_theme.style_widget(window, library_theme.STYLE)`.
 
 import re
 import sqlite3
+from contextlib import contextmanager
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
@@ -20,6 +21,7 @@ EXERCISE_SCALE_KEY = "exercise_scale"
 EXERCISE_SCALE_DEFAULT = 100
 EXERCISE_SCALE_RANGE = (75, 125)
 _THEME_KEY = "ui_theme"
+_HEADER_ICON_SIZE = QtCore.QSize(18, 18)
 _ITEM_COLOR = QtCore.Qt.ItemDataRole.UserRole + 4
 _HEX_COLOR = re.compile(r"#[\da-fA-F]{6}\b")
 _HTML_STYLE = re.compile(r"""(?<=style=")[^"]*|(?<=style=')[^']*""")
@@ -94,6 +96,8 @@ def apply_theme(*, light: bool) -> None:
     for widget in app.allWidgets():
         if isinstance(widget, ThemeButton):
             widget._sync_theme(light)
+        elif isinstance(widget, QuitButton):
+            widget._sync_icon()
         if style := widget.property("baseStyle"):
             _apply_style(widget, style)
         if markup := widget.property("themeHtml"):
@@ -106,6 +110,21 @@ def apply_theme(*, light: bool) -> None:
         widget.update()
 
 
+@contextmanager
+def _header_icon_canvas():
+    """Paint a crisp, palette-aware glyph for header controls such as Quit."""
+
+    pixmap = QtGui.QPixmap(_HEADER_ICON_SIZE * 2)
+    pixmap.setDevicePixelRatio(2)
+    pixmap.fill(QtCore.Qt.GlobalColor.transparent)
+    with QtGui.QPainter(pixmap) as painter:
+        painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        pen = QtGui.QPen(color("#eef2f7"), 1.5)
+        pen.setCapStyle(QtCore.Qt.PenCapStyle.RoundCap)
+        painter.setPen(pen)
+        yield pixmap, painter
+
+
 class ThemeButton(QtWidgets.QToolButton):
     """Offer the other theme as a sun or moon beside the workspace tabs."""
 
@@ -116,7 +135,7 @@ class ThemeButton(QtWidgets.QToolButton):
         self._db = db
         self.setObjectName("themeToggle")
         self.setAccessibleName(i18n.tr("Light mode"))
-        self.setIconSize(QtCore.QSize(18, 18))
+        self.setIconSize(_HEADER_ICON_SIZE)
         self.setCheckable(True)
         self._sync_theme(_is_light())
         self.clicked.connect(self._select)
@@ -127,27 +146,18 @@ class ThemeButton(QtWidgets.QToolButton):
         self.setChecked(light)
         tip = i18n.tr("Switch to dark mode") if light else i18n.tr("Switch to light mode")
         self.setToolTip(tip)
-        pixmap = QtGui.QPixmap(self.iconSize() * 2)
-        pixmap.setDevicePixelRatio(2)
-        pixmap.fill(QtCore.Qt.GlobalColor.transparent)
-        painter = QtGui.QPainter(pixmap)
-        painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-        ink = color("#eef2f7")
-        if light:
-            disc, cutout = QtGui.QPainterPath(), QtGui.QPainterPath()
-            disc.addEllipse(2.5, 2.5, 13, 13)
-            cutout.addEllipse(7, 0, 11, 11)
-            painter.fillPath(disc.subtracted(cutout), ink)
-        else:
-            pen = QtGui.QPen(ink, 1.5)
-            pen.setCapStyle(QtCore.Qt.PenCapStyle.RoundCap)
-            painter.setPen(pen)
-            painter.translate(9, 9)
-            painter.drawEllipse(QtCore.QPointF(), 3.1, 3.1)
-            for _ in range(8):
-                painter.drawLine(QtCore.QLineF(0, -5.8, 0, -7.5))
-                painter.rotate(45)
-        painter.end()
+        with _header_icon_canvas() as (pixmap, painter):
+            if light:
+                disc, cutout = QtGui.QPainterPath(), QtGui.QPainterPath()
+                disc.addEllipse(2.5, 2.5, 13, 13)
+                cutout.addEllipse(7, 0, 11, 11)
+                painter.fillPath(disc.subtracted(cutout), painter.pen().color())
+            else:
+                painter.translate(9, 9)
+                painter.drawEllipse(QtCore.QPointF(), 3.1, 3.1)
+                for _ in range(8):
+                    painter.drawLine(QtCore.QLineF(0, -5.8, 0, -7.5))
+                    painter.rotate(45)
         self.setIcon(QtGui.QIcon(pixmap))
 
     def _select(self, light: bool) -> None:
@@ -160,6 +170,28 @@ class ThemeButton(QtWidgets.QToolButton):
             QtWidgets.QMessageBox.warning(self, i18n.tr("Could not save the theme"), str(exc))
             return
         apply_theme(light=light)
+
+
+class QuitButton(QtWidgets.QToolButton):
+    """Make the shared Quit action available as a power button in the header."""
+
+    def __init__(self, action: QtGui.QAction) -> None:
+        """Use the menu action's label and activation, e.g. for keyboard access."""
+
+        super().__init__()
+        self.setObjectName("quitButton")
+        self.setDefaultAction(action)
+        self.setAccessibleName(action.text())
+        self.setIconSize(_HEADER_ICON_SIZE)
+        self._sync_icon()
+
+    def _sync_icon(self) -> None:
+        """Redraw the power glyph so it stays legible when the palette changes."""
+
+        with _header_icon_canvas() as (pixmap, painter):
+            painter.drawArc(QtCore.QRectF(3, 3.5, 12, 12), 125 * 16, 290 * 16)
+            painter.drawLine(QtCore.QLineF(9, 2, 9, 8))
+        self.setIcon(QtGui.QIcon(pixmap))
 
 
 def item_color(widget: QtWidgets.QListWidget, item: QtWidgets.QListWidgetItem, dark: str) -> None:
@@ -312,10 +344,11 @@ QTabBar#workspaceTabs::tab {
 QTabBar#workspaceTabs::tab:hover { background: #20252e; color: #ffffff; }
 QTabBar#workspaceTabs::tab:selected { background: #222b38; color: #ffffff; border-color: #63adfa; }
 QTabBar#workspaceTabs::tab:focus { color: #8fc7ff; }
-QToolButton#themeToggle { background: #2b313c; border: 1px solid #3a424f; border-radius: 6px; padding: 5px 6px; }
+QToolButton#themeToggle, QToolButton#quitButton { background: #2b313c; border: 1px solid #3a424f; border-radius: 6px; padding: 5px 6px; }
 QToolButton#themeToggle:hover { background: #353d49; }
+QToolButton#quitButton:hover { background: #49292d; }
 QToolButton#themeToggle:checked { background: #26364d; color: #8fc7ff; border-color: #649bd0; }
-QToolButton#themeToggle:focus { border-color: #4ea1f3; }
+QToolButton#themeToggle:focus, QToolButton#quitButton:focus { border-color: #4ea1f3; }
 QListWidget { background: transparent; border: 0; outline: 0; padding: 4px; }
 QListWidget::item { padding: 9px 10px; margin: 2px 0; border-radius: 6px; }
 QListWidget::item:selected { background: #26364d; color: #8fc7ff; }

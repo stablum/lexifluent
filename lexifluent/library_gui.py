@@ -297,6 +297,7 @@ class LibraryWindow(
         self._pair_button.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
         self._pair_button.hide()
         workspace_header.addWidget(self._pair_button)
+        workspace_header.addWidget(library_theme.QuitButton(self._quit_action))
         layout.addLayout(workspace_header)
         layout.addWidget(self._workspaces, 1)
         self.setCentralWidget(shell)

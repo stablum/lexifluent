@@ -3,6 +3,8 @@
 Example: the menu opens the Settings tab and the tray can open Practice directly.
 """
 
+from functools import cached_property
+
 from PySide6 import QtCore
 from PySide6 import QtGui
 from PySide6 import QtWidgets
@@ -14,6 +16,14 @@ from lexifluent import i18n
 class MenusMixin:
     """Keep action construction cohesive; e.g. shortcuts and localized captions are defined beside their menu entries."""
 
+    @cached_property
+    def _quit_action(self) -> QtGui.QAction:
+        """Share graceful shutdown across the header, app menu and tray menu."""
+
+        action = QtGui.QAction(i18n.tr('Quit'), self)
+        action.triggered.connect(self._quit)
+        return action
+
     def _build_menus(self) -> None:
         """Expose less-frequent channel, settings, and quit actions natively.
 
@@ -24,8 +34,7 @@ class MenusMixin:
         app_menu.addAction(i18n.tr('Settings…'), self._show_settings)
         app_menu.addAction(i18n.tr("Configure AI providers…"), self._show_ai_providers)
         app_menu.addSeparator()
-        quit_action = app_menu.addAction(i18n.tr('Quit'))
-        quit_action.triggered.connect(self._quit)
+        app_menu.addAction(self._quit_action)
         channel_menu = self.menuBar().addMenu(i18n.tr('Channel'))
         channel_menu.addAction(i18n.tr('Track channel…'), self._add_channel)
         self._pin_channel_action = channel_menu.addAction(i18n.tr('Pin selected channel'), self._toggle_channel_pin)
@@ -106,7 +115,7 @@ class MenusMixin:
         menu.addAction(i18n.tr('Practice activity…'), lambda: self._show_practice(True))
         menu.addAction(i18n.tr('Check now'), self.check_now)
         menu.addSeparator()
-        menu.addAction(i18n.tr('Quit'), self._quit)
+        menu.addAction(self._quit_action)
         self._tray_menu = menu
         tray.setContextMenu(menu)
         tray.activated.connect(self._tray_activated)
