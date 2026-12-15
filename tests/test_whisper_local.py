@@ -6,14 +6,17 @@ Example: `python -m unittest tests.test_whisper_local`.
 from __future__ import annotations
 
 import argparse
+import io
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from lexifluent import whisper_local
+from lexifluent import pipeline_progress as progress
 from lexifluent import srt
+from lexifluent import whisper_local
 
 
 class WhisperLaunchTests(unittest.TestCase):
@@ -21,6 +24,40 @@ class WhisperLaunchTests(unittest.TestCase):
 
     Example: `WhisperLaunchTests("test_launch_enables_anti_loop_decoding")`.
     """
+
+    @mock.patch.dict(os.environ, {progress.ENV_VIDEO_ID: "vid"})
+    @mock.patch("lexifluent.whisper_local.remove_invalid_whisper_model_cache")
+    @mock.patch("lexifluent.whisper_local.proc.run")
+    def test_desktop_whisper_reports_decoded_frames(self, run: mock.Mock, _cache: mock.Mock) -> None:
+        """Forward GUI-only Whisper progress in the caller's stage, e.g. for speech translation."""
+        def generate(cmd, *, env_overrides, output_filter) -> None:
+            """Act like the installed Whisper CLI using the configured tqdm record format."""
+            self.assertEqual(cmd[cmd.index("--verbose") + 1], "False")
+            fmt = env_overrides["TQDM_BAR_FORMAT"]
+            self.assertTrue(fmt.endswith("\n"))
+            for unit, done, total in (("iB", 50, 100), ("frames", 1250, 5000), ("frames", 3500, 5000)):
+                line = fmt.format(unit=unit, n=done, total=total).strip()
+                self.assertEqual(output_filter(line), line)
+            output_filter("Whisper frames 9/0")
+            tmp = Path(cmd[cmd.index("--output_dir") + 1])
+            (tmp / "video.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nHallo\n", encoding="utf-8")
+
+        run.side_effect = generate
+        args = argparse.Namespace(task="transcribe", language="nl", model="turbo", device="cpu")
+        stage = progress.Stage.TRANSLATING
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            root = Path(tmp)
+            whisper_local.run_whisper(
+                root / "video.opus", root / "video.srt", root, {"whisper": Path("whisper")}, args,
+                stage=stage, task="translate",
+            )
+        events = [event for line in out.getvalue().splitlines() if (event := progress.parse(line))]
+        self.assertTrue(all(event.video_id == "vid" and event.stage is stage for event in events))
+        self.assertEqual([event.fraction for event in events], [0.0, 0.0, 0.25, 0.70, 1.0])
+        self.assertEqual(
+            [event.label for event in events],
+            ["Loading Whisper", "Model download · 50%", "Translating · 25%", "Translating · 70%", "Checking audio gaps"],
+        )
 
     @mock.patch("lexifluent.whisper_local.remove_invalid_whisper_model_cache")
     @mock.patch("lexifluent.whisper_local.proc.run")

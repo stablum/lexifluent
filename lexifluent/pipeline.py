@@ -518,6 +518,7 @@ class PipelineRunner:
             self._dirs.subs,
             self._paths,
             self._args,
+            stage=progress.Stage.TRANSLATING,
             task="translate",
             language=self._args.language,
             model=opts.whisper_translation_model(self._args),

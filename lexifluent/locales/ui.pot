@@ -614,6 +614,10 @@ msgstr ""
 msgid "Checking"
 msgstr ""
 
+#: lexifluent/whisper_local.py:127
+msgid "Checking audio gaps"
+msgstr ""
+
 #: lexifluent/library_written.py:386
 msgid "Checking cancelled."
 msgstr ""
@@ -1092,7 +1096,7 @@ msgstr ""
 msgid "Creating bilingual chapters…"
 msgstr ""
 
-#: lexifluent/pipeline_progress.py:65
+#: lexifluent/pipeline_progress.py:66
 msgid "Creating chapters"
 msgstr ""
 
@@ -1219,7 +1223,7 @@ msgstr ""
 msgid "Downloaded videos ready to play"
 msgstr ""
 
-#: lexifluent/pipeline_progress.py:61
+#: lexifluent/pipeline_progress.py:62
 msgid "Downloading"
 msgstr ""
 
@@ -1362,7 +1366,7 @@ msgstr ""
 msgid "Extracted audio"
 msgstr ""
 
-#: lexifluent/pipeline_progress.py:62
+#: lexifluent/pipeline_progress.py:63
 msgid "Extracting audio"
 msgstr ""
 
@@ -1404,7 +1408,7 @@ msgstr ""
 msgid "Filtered video actions"
 msgstr ""
 
-#: lexifluent/pipeline_progress.py:66
+#: lexifluent/pipeline_progress.py:67
 msgid "Finalizing"
 msgstr ""
 
@@ -1893,6 +1897,10 @@ msgctxt "voice style"
 msgid "Lively"
 msgstr ""
 
+#: lexifluent/whisper_local.py:74
+msgid "Loading Whisper"
+msgstr ""
+
 #: lexifluent/practice_ready.py:287 lexifluent/practice_ready.py:295
 msgid "Loading your prepared round…"
 msgstr ""
@@ -2046,6 +2054,11 @@ msgstr ""
 
 #: lexifluent/library_written_controls.py:164
 msgid "Model answer · Read aloud"
+msgstr ""
+
+#: lexifluent/whisper_local.py:40
+#, python-brace-format
+msgid "Model download · {value:.0%}"
 msgstr ""
 
 #: lexifluent/library_resources.py:47
@@ -2709,7 +2722,7 @@ msgstr ""
 msgid "Prepare new text"
 msgstr ""
 
-#: lexifluent/pipeline_progress.py:60
+#: lexifluent/pipeline_progress.py:61
 msgid "Preparing"
 msgstr ""
 
@@ -3665,7 +3678,7 @@ msgstr ""
 msgid "Speech unavailable: "
 msgstr ""
 
-#: lexifluent/pipeline_progress.py:63
+#: lexifluent/pipeline_progress.py:64
 msgid "Speech-to-text"
 msgstr ""
 
@@ -4109,7 +4122,7 @@ msgstr ""
 msgid "Translated subtitle archives"
 msgstr ""
 
-#: lexifluent/pipeline_progress.py:64
+#: lexifluent/pipeline_progress.py:65
 msgid "Translating"
 msgstr ""
 
@@ -4922,6 +4935,11 @@ msgstr ""
 #: lexifluent/library_pipeline_text.py:44
 #, python-brace-format
 msgid "{label} · overall {overall:.0%}"
+msgstr ""
+
+#: lexifluent/whisper_local.py:43
+#, python-brace-format
+msgid "{label} · {value:.0%}"
 msgstr ""
 
 #: lexifluent/sentence_practice.py:47

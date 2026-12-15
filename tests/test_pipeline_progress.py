@@ -39,21 +39,18 @@ class PipelineProgressTests(unittest.TestCase):
         self.assertEqual(progress.overall_fraction(paused), 0.42)
         self.assertEqual(progress.overall_fraction(interrupted), 0.42)
 
-    def test_tool_output_advances_only_its_current_stage(self) -> None:
-        """Interpret real tool percentages without guessing across phase boundaries.
+    def test_download_output_advances_only_its_current_stage(self) -> None:
+        """Interpret yt-dlp percentages only while the download stage is active.
 
-        Example: Whisper's tqdm line advances speech-to-text, not download.
+        Example: trailing yt-dlp records cannot reset a later stage.
         """
 
         downloading = progress.make("abc", progress.Stage.DOWNLOADING)
-        update = progress.derive_tool_update("[download]  27.4% of 50MiB", downloading)
+        update = progress.derive_download_update("[download]  27.4% of 50MiB", downloading)
         self.assertIsNotNone(update)
         self.assertAlmostEqual(update.fraction, 0.274)
         transcribing = progress.make("abc", progress.Stage.TRANSCRIBING)
-        update = progress.derive_tool_update(" 42%|████ | 420/1000 [00:03]", transcribing)
-        self.assertIsNotNone(update)
-        self.assertEqual(update.fraction, 0.42)
-        self.assertIsNone(progress.derive_tool_update("[download] 90%", transcribing))
+        self.assertIsNone(progress.derive_download_update("[download] 90%", transcribing))
 
     def test_cli_emit_is_opt_in(self) -> None:
         """Keep direct CLI interaction byte-for-byte free of GUI protocol records.

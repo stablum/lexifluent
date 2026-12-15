@@ -17,6 +17,7 @@ from types import TracebackType
 from lexifluent import cfg
 from lexifluent import chapters
 from lexifluent import download_prefs
+from lexifluent import i18n
 from lexifluent import language_pairs
 from lexifluent import library_db
 from lexifluent import library_types as types
@@ -132,6 +133,7 @@ class PipelineDownloader:
         child_kwargs = proc.isolated_process_kwargs(cwd=work_dir)
         child_env = dict(child_kwargs["env"])
         child_env[progress.ENV_VIDEO_ID] = record.meta.identity.video_id
+        child_env[progress.ENV_UI_LANGUAGE] = i18n.language()
         child_kwargs["env"] = child_env
         current = progress.make(record.meta.identity.video_id, progress.Stage.QUEUED)
         report(progress.encode(current))
@@ -162,7 +164,7 @@ class PipelineDownloader:
                             current = update
                             report(message)
                             continue
-                        if update := progress.derive_tool_update(message, current):
+                        if update := progress.derive_download_update(message, current):
                             current = update
                             report(progress.encode(update))
                         output_tail.append(message)

@@ -634,6 +634,10 @@ msgstr "Controleer werkwoordsvorm"
 msgid "Checking"
 msgstr "Controleren"
 
+#: lexifluent/whisper_local.py:127
+msgid "Checking audio gaps"
+msgstr "Audiogaten controleren"
+
 #: lexifluent/library_written.py:386
 msgid "Checking cancelled."
 msgstr "Controle geannuleerd."
@@ -1125,7 +1129,7 @@ msgstr ""
 msgid "Creating bilingual chapters…"
 msgstr "Tweetalige hoofdstukken maken…"
 
-#: lexifluent/pipeline_progress.py:65
+#: lexifluent/pipeline_progress.py:66
 msgid "Creating chapters"
 msgstr "Hoofdstukken maken"
 
@@ -1252,7 +1256,7 @@ msgstr "Gedownloade video's"
 msgid "Downloaded videos ready to play"
 msgstr "Gedownloade video's die klaar zijn om af te spelen"
 
-#: lexifluent/pipeline_progress.py:61
+#: lexifluent/pipeline_progress.py:62
 msgid "Downloading"
 msgstr "Downloaden"
 
@@ -1402,7 +1406,7 @@ msgstr "Extra inhoud"
 msgid "Extracted audio"
 msgstr "Geëxtraheerde audio"
 
-#: lexifluent/pipeline_progress.py:62
+#: lexifluent/pipeline_progress.py:63
 msgid "Extracting audio"
 msgstr "Audio extraheren"
 
@@ -1444,7 +1448,7 @@ msgstr "Vul het bepaalde lidwoord in."
 msgid "Filtered video actions"
 msgstr "Acties voor gefilterde video's"
 
-#: lexifluent/pipeline_progress.py:66
+#: lexifluent/pipeline_progress.py:67
 msgid "Finalizing"
 msgstr "Afronden"
 
@@ -1952,6 +1956,10 @@ msgctxt "voice style"
 msgid "Lively"
 msgstr "Levendig"
 
+#: lexifluent/whisper_local.py:74
+msgid "Loading Whisper"
+msgstr "Whisper laden"
+
 #: lexifluent/practice_ready.py:287 lexifluent/practice_ready.py:295
 msgid "Loading your prepared round…"
 msgstr "Voorbereide ronde laden…"
@@ -2108,6 +2116,11 @@ msgstr "Model"
 #: lexifluent/library_written_controls.py:164
 msgid "Model answer · Read aloud"
 msgstr "Modelantwoord · Voorlezen"
+
+#: lexifluent/whisper_local.py:40
+#, python-brace-format
+msgid "Model download · {value:.0%}"
+msgstr "Model downloaden · {value:.0%}"
 
 #: lexifluent/library_resources.py:47
 msgid "Model downloads"
@@ -2789,7 +2802,7 @@ msgstr "Nieuwe ronde voorbereiden"
 msgid "Prepare new text"
 msgstr "Nieuwe tekst voorbereiden"
 
-#: lexifluent/pipeline_progress.py:60
+#: lexifluent/pipeline_progress.py:61
 msgid "Preparing"
 msgstr "Voorbereiden"
 
@@ -3770,7 +3783,7 @@ msgstr "Spraak niet beschikbaar"
 msgid "Speech unavailable: "
 msgstr "Spraak niet beschikbaar: "
 
-#: lexifluent/pipeline_progress.py:63
+#: lexifluent/pipeline_progress.py:64
 msgid "Speech-to-text"
 msgstr "Spraak naar tekst"
 
@@ -4227,7 +4240,7 @@ msgstr "Vertaal de hele zin naar het {target}."
 msgid "Translated subtitle archives"
 msgstr "Archieven met vertaalde ondertitels"
 
-#: lexifluent/pipeline_progress.py:64
+#: lexifluent/pipeline_progress.py:65
 msgid "Translating"
 msgstr "Vertalen"
 
@@ -5076,6 +5089,11 @@ msgstr ""
 #, python-brace-format
 msgid "{label} · overall {overall:.0%}"
 msgstr "{label} · totaal {overall:.0%}"
+
+#: lexifluent/whisper_local.py:43
+#, python-brace-format
+msgid "{label} · {value:.0%}"
+msgstr "{label} · {value:.0%}"
 
 #: lexifluent/sentence_practice.py:47
 #, python-brace-format

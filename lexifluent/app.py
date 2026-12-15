@@ -5,11 +5,13 @@ Example: `app.main()` is used by both the script and `python -m`.
 
 from __future__ import annotations
 
+import os
 import sqlite3
 import sys
 
 from lexifluent import ai_profiles
 from lexifluent import cli
+from lexifluent import i18n
 from lexifluent import language_pairs
 from lexifluent import library_db
 from lexifluent import opts
@@ -28,6 +30,8 @@ def main() -> int:
     """
 
     proc.configure_stdio()
+    if locale := os.environ.get(progress.ENV_UI_LANGUAGE):
+        i18n.configure(locale)
     args = cli.parse_args()
     try:
         if args.install_tools and not (args.url or args.video_file):

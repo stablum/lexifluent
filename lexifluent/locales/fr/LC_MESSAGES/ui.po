@@ -635,6 +635,10 @@ msgstr "Vérifier la forme verbale"
 msgid "Checking"
 msgstr "Vérification"
 
+#: lexifluent/whisper_local.py:127
+msgid "Checking audio gaps"
+msgstr "Vérification des blancs audio"
+
 #: lexifluent/library_written.py:386
 msgid "Checking cancelled."
 msgstr "Vérification annulée."
@@ -1132,7 +1136,7 @@ msgstr ""
 msgid "Creating bilingual chapters…"
 msgstr "Création des chapitres bilingues…"
 
-#: lexifluent/pipeline_progress.py:65
+#: lexifluent/pipeline_progress.py:66
 msgid "Creating chapters"
 msgstr "Création des chapitres"
 
@@ -1259,7 +1263,7 @@ msgstr "Vidéos téléchargées"
 msgid "Downloaded videos ready to play"
 msgstr "Vidéos téléchargées prêtes à lire"
 
-#: lexifluent/pipeline_progress.py:61
+#: lexifluent/pipeline_progress.py:62
 msgid "Downloading"
 msgstr "Téléchargement"
 
@@ -1410,7 +1414,7 @@ msgstr "Contenu ajouté"
 msgid "Extracted audio"
 msgstr "Audio extrait"
 
-#: lexifluent/pipeline_progress.py:62
+#: lexifluent/pipeline_progress.py:63
 msgid "Extracting audio"
 msgstr "Extraction audio"
 
@@ -1452,7 +1456,7 @@ msgstr "Complétez avec l’article défini."
 msgid "Filtered video actions"
 msgstr "Actions sur les vidéos filtrées"
 
-#: lexifluent/pipeline_progress.py:66
+#: lexifluent/pipeline_progress.py:67
 msgid "Finalizing"
 msgstr "Finalisation"
 
@@ -1961,6 +1965,10 @@ msgctxt "voice style"
 msgid "Lively"
 msgstr "Vivant"
 
+#: lexifluent/whisper_local.py:74
+msgid "Loading Whisper"
+msgstr "Chargement de Whisper"
+
 #: lexifluent/practice_ready.py:287 lexifluent/practice_ready.py:295
 msgid "Loading your prepared round…"
 msgstr "Chargement de la série déjà préparée…"
@@ -2117,6 +2125,11 @@ msgstr "Modèle"
 #: lexifluent/library_written_controls.py:164
 msgid "Model answer · Read aloud"
 msgstr "Réponse type · Lire à voix haute"
+
+#: lexifluent/whisper_local.py:40
+#, python-brace-format
+msgid "Model download · {value:.0%}"
+msgstr "Téléchargement du modèle · {value:.0%}"
 
 #: lexifluent/library_resources.py:47
 msgid "Model downloads"
@@ -2802,7 +2815,7 @@ msgstr "Préparer une nouvelle série"
 msgid "Prepare new text"
 msgstr "Préparer un nouveau texte"
 
-#: lexifluent/pipeline_progress.py:60
+#: lexifluent/pipeline_progress.py:61
 msgid "Preparing"
 msgstr "Préparation"
 
@@ -3790,7 +3803,7 @@ msgstr "Lecture audio indisponible"
 msgid "Speech unavailable: "
 msgstr "Audio indisponible : "
 
-#: lexifluent/pipeline_progress.py:63
+#: lexifluent/pipeline_progress.py:64
 msgid "Speech-to-text"
 msgstr "Transcription"
 
@@ -4251,7 +4264,7 @@ msgstr "Traduisez toute la phrase en {target}."
 msgid "Translated subtitle archives"
 msgstr "Archives des traductions"
 
-#: lexifluent/pipeline_progress.py:64
+#: lexifluent/pipeline_progress.py:65
 msgid "Translating"
 msgstr "Traduction"
 
@@ -5093,6 +5106,11 @@ msgstr ""
 #, python-brace-format
 msgid "{label} · overall {overall:.0%}"
 msgstr "{label} · total {overall:.0%}"
+
+#: lexifluent/whisper_local.py:43
+#, python-brace-format
+msgid "{label} · {value:.0%}"
+msgstr "{label} · {value:.0%}"
 
 #: lexifluent/sentence_practice.py:47
 #, python-brace-format

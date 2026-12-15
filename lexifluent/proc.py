@@ -389,6 +389,7 @@ def run(
     quiet: bool = False,
     timeout: float | None = None,
     output_filter: Callable[[str], str] | None = None,
+    env_overrides: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Execute a command while preserving live output in the run log.
 
@@ -401,10 +402,18 @@ def run(
         print(f"> {command_text(cmd)}")
     command = [str(part) for part in cmd]
 
-    if capture_stdout and not stream_stdout and timeout is None and output_filter is None:
+    from lexifluent import task_cancel
+
+    control = task_cancel.current()
+    capture_only = capture_stdout and not stream_stdout and timeout is None and output_filter is None
+    isolated = not capture_only and (control or timeout is not None)
+    kwargs = isolated_process_kwargs(window) if isolated else child_process_kwargs(window)
+    if env_overrides:
+        kwargs["env"].update(env_overrides)
+    if capture_only:
         result = subprocess.run(
             command,
-            **child_process_kwargs(window),
+            **kwargs,
             check=False,
             text=True,
             encoding="utf-8",
@@ -413,10 +422,6 @@ def run(
             stderr=subprocess.STDOUT,
         )
     else:
-        from lexifluent import task_cancel
-
-        control = task_cancel.current()
-        kwargs = isolated_process_kwargs(window) if control or timeout is not None else child_process_kwargs(window)
         process = subprocess.Popen(
             command,
             **kwargs,

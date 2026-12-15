@@ -1729,14 +1729,15 @@ status is not split across unrelated UI elements. A table refresh keeps only
 active or paused in-memory pipeline labels; completed labels are rebuilt from
 the current catalog and local file state.
 
-Percentages are sourced where the underlying tool exposes meaningful progress:
-yt-dlp supplies download percentage, Whisper's frame progress supplies
-speech-to-text or audio-translation percentage, and OpenAI subtitle translation
-reports completed chunks. Short stages without a trustworthy percentage show
-their active segment and label without inventing one. The right-hand percentage
-is a weighted indication of the whole pipeline, not an ETA. Skipped or reused
-stages advance immediately. A failed run preserves the reached position in red
-instead of falling back to zero; hovering the cell shows its diagnostic label.
+yt-dlp supplies the video download percentage. While local Whisper works, the
+row and status bar show model loading or download, the percentage of audio
+frames decoded for speech-to-text or audio translation, and the check for
+missing speech in subtitle gaps. Frame updates fill the corresponding segment
+as they arrive. Hosted Whisper reports which audio clip it is processing,
+and OpenAI subtitle translation reports completed chunks. The right-hand
+percentage measures the weighted progress of the whole pipeline. Skipped or
+reused stages advance immediately. A failed run preserves the position reached
+in red, and hovering over the cell shows its diagnostic label.
 
 The status bar mirrors the current fine-grained stage without being overwritten
 by noisy subprocess lines. Those lines still flow, timestamped, into the
@@ -5228,12 +5229,13 @@ prints CUDA runtime version `13.0`, and reports `True` for
 
 ### Whisper prints no transcript lines
 
-The wrapper now reports long periods where Whisper is alive but silent. A single
-heartbeat can be normal while CUDA initializes or the model loads, and repeated
-heartbeats can happen when Whisper buffers transcript output while it works. If
-heartbeat lines continue for a long time with no GPU or CPU activity, press
-Ctrl-C once so the wrapper can terminate the child process, then rerun. The run
-log will show the last command and heartbeat timing.
+In the desktop app, Whisper reports decoded frames during the main pass. See
+the video row or status bar for the speech-to-text percentage and the activity
+trace for frame counts. Updates come after Whisper finishes processing an audio
+window. The activity trace and CLI run log also record when a subprocess is
+still running after a long period without output, which can occur while CUDA
+initializes or the model loads. In the CLI, press Ctrl-C once to terminate a
+run if the heartbeat repeats for a long time with no GPU or CPU activity.
 
 ### Whisper reports `UnicodeEncodeError`
 

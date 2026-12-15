@@ -14,6 +14,8 @@ import tempfile
 from pathlib import Path
 
 from lexifluent import cfg
+from lexifluent import i18n
+from lexifluent import pipeline_progress as progress
 from lexifluent import proc
 from lexifluent import srt
 from lexifluent import whisper_gaps
@@ -22,6 +24,25 @@ from lexifluent import yield_files
 
 MISSING = "Local Whisper for {device} is not installed."
 INSTALL = "install-whisper.cmd" if os.name == "nt" else "./install.sh --whisper"
+_PROGRESS_LINE = re.compile(r"Whisper (?P<unit>frames|iB) (?P<done>\d+)/(?P<total>\d+)")
+
+
+def _report_progress(line: str, stage: progress.Stage) -> str:
+    """Forward this Whisper run's measured progress, e.g. frames decoded, and keep its trace line."""
+    match = _PROGRESS_LINE.fullmatch(line)
+    if not match:
+        return line
+    done, total = int(match["done"]), int(match["total"])
+    if not total or done > total:
+        return line
+    fraction = done / total
+    if match["unit"] == "iB":
+        label = i18n.tr('Model download · {value:.0%}', value=fraction)
+        progress.emit(stage, 0.0, label)
+    else:
+        label = i18n.tr('{label} · {value:.0%}', label=i18n.tr(progress.stage_label(stage)), value=fraction)
+        progress.emit(stage, fraction, label)
+    return line
 
 
 def missing(error: str) -> bool:
@@ -37,6 +58,7 @@ def run_whisper(
     paths: dict[str, Path],
     args: argparse.Namespace,
     *,
+    stage: progress.Stage = progress.Stage.TRANSCRIBING,
     task: str | None = None,
     language: str | None = None,
     model: str | None = None,
@@ -49,6 +71,7 @@ def run_whisper(
     task = task or args.task
     language = args.language if language is None else language
     model = model or args.model
+    progress.emit(stage, 0.0, i18n.tr('Loading Whisper'))
     remove_invalid_whisper_model_cache(paths, model)
     if not model_path(model).is_file():
         mb = round(model_bytes(model) / 1_000_000)  # Decimal megabytes.
@@ -81,12 +104,27 @@ def run_whisper(
     with tempfile.TemporaryDirectory(prefix="whisper-", dir=subs_dir) as tmp_dir:
         tmp_output_dir = Path(tmp_dir)
         whisper_cmd += ["--output_dir", tmp_output_dir]
-        proc.run(whisper_cmd)
+        if os.environ.get(progress.ENV_VIDEO_ID):
+            # Whisper's non-verbose mode enables frame counts. A newline flushes each
+            # tqdm update to the pipe before the next decode window has to finish.
+            env = {
+                "TQDM_BAR_FORMAT": "Whisper {unit} {n}/{total}\n",
+                "TQDM_MININTERVAL": "0.5",
+                "TQDM_MINITERS": "1",
+            }
+            proc.run(
+                [*whisper_cmd, "--verbose", "False"],
+                env_overrides=env,
+                output_filter=lambda line: _report_progress(line, stage),
+            )
+        else:
+            proc.run(whisper_cmd)
 
         generated_srt = tmp_output_dir / f"{audio_path.stem}.srt"
         if issue := srt.file_issue(generated_srt):
             raise RuntimeError(f"Whisper finished, but its subtitles {issue}: {generated_srt}")
 
+        progress.emit(stage, 1.0, i18n.tr('Checking audio gaps'))
         whisper_gaps.recover(generated_srt, whisper_cmd, args)
         yield_files.atomic_copy(generated_srt, srt_path)
 

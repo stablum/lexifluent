@@ -14,6 +14,7 @@ from typing import NamedTuple
 
 from lexifluent import i18n
 ENV_VIDEO_ID = "LEXIFLUENT_PROGRESS_VIDEO_ID"
+ENV_UI_LANGUAGE = "LEXIFLUENT_PROGRESS_UI_LANGUAGE"
 PREFIX = "@@yt-whisper-progress "
 
 
@@ -67,7 +68,6 @@ STAGE_SPECS = (
 )
 _WORK_SPECS = {spec.stage: spec for spec in STAGE_SPECS}
 _DOWNLOAD_PERCENT = re.compile(r"\[download\]\s+(?P<pct>\d{1,3}(?:\.\d+)?)%", re.IGNORECASE)
-_WHISPER_PERCENT = re.compile(r"(?P<pct>\d{1,3})%\|[^|]*\|")
 
 
 class Update(NamedTuple):
@@ -217,23 +217,14 @@ def active(update: Update | None) -> bool:
     return bool(update and update.stage in {Stage.QUEUED, *_WORK_SPECS})
 
 
-def derive_tool_update(message: str, current: Update | None) -> Update | None:
-    """Recover trustworthy yt-dlp and Whisper percentages from tool output.
+def derive_download_update(message: str, current: Update) -> Update | None:
+    """Recover yt-dlp percentages while the download stage is active.
 
     Example: a `[download] 25%` record advances the download segment.
     """
 
-    if not current:
-        return None
     match = _DOWNLOAD_PERCENT.search(message) if current.stage is Stage.DOWNLOADING else None
     if match:
         fraction = float(match.group("pct")) / 100
         return make(current.video_id, current.stage, fraction, f"Downloading · {fraction:.0%}")
-    if current.stage not in {Stage.TRANSCRIBING, Stage.TRANSLATING}:
-        return None
-    match = _WHISPER_PERCENT.search(message)
-    if not match:
-        return None
-    fraction = float(match.group("pct")) / 100
-    action = "Speech-to-text" if current.stage is Stage.TRANSCRIBING else "Translating speech"
-    return make(current.video_id, current.stage, fraction, f"{action} · {fraction:.0%}")
+    return None
