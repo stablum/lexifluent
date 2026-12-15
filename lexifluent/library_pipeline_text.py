@@ -35,13 +35,19 @@ def status(update: progress.Update | None, error: str | None) -> progress.Update
     return update
 
 
+def caption(update: progress.Update) -> str:
+    """Include live activity in plain-text views, e.g. the status bar and the accessible table text."""
+    label = i18n.tr(update.label)
+    return f"{label} · {update.detail}" if update.detail else label
+
+
 def tooltip(update: progress.Update, error: str | None, live: progress.Update | None) -> str:
     """Preserve the retry time alongside actionable help, e.g. when Whisper is absent."""
 
     if update.stage is progress.Stage.LIVE_UNKNOWN:
         return i18n.tr('Current availability could not be confirmed. Double-click to check again.')
     overall = progress.overall_fraction(update)
-    text = i18n.tr('{label} · overall {overall:.0%}', label=i18n.tr(update.label), overall=overall)
+    text = i18n.tr('{label} · overall {overall:.0%}', label=caption(update), overall=overall)
     if update.stage is progress.Stage.INTERRUPTED and error:
         if live and live.label != update.label:
             text = live.label

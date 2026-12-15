@@ -483,7 +483,7 @@ class VideoTableModel(QtCore.QAbstractTableModel):
                 if not update:
                     return None
                 if role == QtCore.Qt.ItemDataRole.DisplayRole:
-                    return i18n.tr(update.label)
+                    return pipeline_text.caption(update)
                 return progress.overall_fraction(update)
             if column == WATCHED_COLUMN:
                 watched = self.watched_at(index.row())

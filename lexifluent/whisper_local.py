@@ -19,30 +19,12 @@ from lexifluent import pipeline_progress as progress
 from lexifluent import proc
 from lexifluent import srt
 from lexifluent import whisper_gaps
+from lexifluent import whisper_progress
 from lexifluent import yield_files
 
 
 MISSING = "Local Whisper for {device} is not installed."
 INSTALL = "install-whisper.cmd" if os.name == "nt" else "./install.sh --whisper"
-_PROGRESS_LINE = re.compile(r"Whisper (?P<unit>frames|iB) (?P<done>\d+)/(?P<total>\d+)")
-
-
-def _report_progress(line: str, stage: progress.Stage) -> str:
-    """Forward this Whisper run's measured progress, e.g. frames decoded, and keep its trace line."""
-    match = _PROGRESS_LINE.fullmatch(line)
-    if not match:
-        return line
-    done, total = int(match["done"]), int(match["total"])
-    if not total or done > total:
-        return line
-    fraction = done / total
-    if match["unit"] == "iB":
-        label = i18n.tr('Model download · {value:.0%}', value=fraction)
-        progress.emit(stage, 0.0, label)
-    else:
-        label = i18n.tr('{label} · {value:.0%}', label=i18n.tr(progress.stage_label(stage)), value=fraction)
-        progress.emit(stage, fraction, label)
-    return line
 
 
 def missing(error: str) -> bool:
@@ -112,10 +94,14 @@ def run_whisper(
                 "TQDM_MININTERVAL": "0.5",
                 "TQDM_MINITERS": "1",
             }
+            worker = Path(__file__).with_name("whisper_worker.py")
+            monitor = whisper_progress.Monitor(stage)
             proc.run(
-                [*whisper_cmd, "--verbose", "False"],
+                [paths["python"], worker, *whisper_cmd[1:], "--verbose", "False"],
                 env_overrides=env,
-                output_filter=lambda line: _report_progress(line, stage),
+                output_filter=monitor.observe,
+                silence_seconds=whisper_progress.HEARTBEAT_SECONDS,
+                on_silence=monitor.heartbeat,
             )
         else:
             proc.run(whisper_cmd)

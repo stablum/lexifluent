@@ -80,19 +80,22 @@ class Update(NamedTuple):
     stage: Stage
     fraction: float | None
     label: str
+    detail: str = ""
 
 
 _last_emitted: Update | None = None
 
 
-def make(video_id: str, stage: Stage, fraction: float | None = None, label: str | None = None) -> Update:
+def make(
+    video_id: str, stage: Stage, fraction: float | None = None, label: str | None = None, *, detail: str = "",
+) -> Update:
     """Build a normalized update with a consistent default stage label.
 
     Example: `make("id", Stage.QUEUED)` labels the row `Queued`.
     """
 
     normalized = None if fraction is None else min(1.0, max(0.0, float(fraction)))
-    return Update(video_id, stage, normalized, label or stage_label(stage))
+    return Update(video_id, stage, normalized, label or stage_label(stage), detail)
 
 
 def stage_label(stage: Stage) -> str:
@@ -131,6 +134,7 @@ def encode(update: Update) -> str:
         "stage": update.stage.value,
         "fraction": update.fraction,
         "label": update.label,
+        "detail": update.detail,
     }
     return PREFIX + json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
 
@@ -150,12 +154,13 @@ def parse(message: str) -> Update | None:
             Stage(payload["stage"]),
             payload.get("fraction"),
             str(payload["label"]),
+            detail=str(payload["detail"]),
         )
     except (KeyError, TypeError, ValueError, json.JSONDecodeError):
         return None
 
 
-def emit(stage: Stage, fraction: float | None = None, label: str | None = None) -> None:
+def emit(stage: Stage, fraction: float | None = None, label: str | None = None, *, detail: str = "") -> None:
     """Print an event only when a GUI parent requested structured progress.
 
     Example: normal CLI runs call `emit(...)` without changing their output.
@@ -165,7 +170,7 @@ def emit(stage: Stage, fraction: float | None = None, label: str | None = None) 
     video_id = os.environ.get(ENV_VIDEO_ID)
     if not video_id:
         return
-    _last_emitted = make(video_id, stage, fraction, label)
+    _last_emitted = make(video_id, stage, fraction, label, detail=detail)
     print(encode(_last_emitted), flush=True)
 
 

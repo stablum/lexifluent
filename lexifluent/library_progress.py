@@ -79,7 +79,8 @@ class PipelineProgressDelegate(QtWidgets.QStyledItemDelegate):
         label_font.setPointSizeF(max(8.0, label_font.pointSizeF() - 0.5))
         painter.setFont(label_font)
         painter.setPen(text_color if progress.active(update) else muted_color)
-        label_rect = QtCore.QRect(rect.left(), rect.top(), rect.width() - 44, 19)
+        line_height = 16 if update.detail else 19
+        label_rect = QtCore.QRect(rect.left(), rect.top(), rect.width() - 44, line_height)
         label = painter.fontMetrics().elidedText(
             i18n.tr(update.label),
             QtCore.Qt.TextElideMode.ElideRight,
@@ -98,14 +99,21 @@ class PipelineProgressDelegate(QtWidgets.QStyledItemDelegate):
         show_percent = update.fraction is not None or update.stage in terminal
         if show_percent:
             painter.setPen(muted_color)
-            percent_rect = QtCore.QRect(rect.right() - 42, rect.top(), 42, 19)
+            percent_rect = QtCore.QRect(rect.right() - 42, rect.top(), 42, line_height)
             painter.drawText(
                 percent_rect,
                 QtCore.Qt.AlignmentFlag.AlignRight | QtCore.Qt.AlignmentFlag.AlignVCenter,
                 i18n.number(overall, '.0%'),
             )
 
-        track = QtCore.QRectF(rect.left(), rect.top() + 23, rect.width(), 8)
+        track_top, track_height = 23, 8
+        if update.detail:
+            painter.setPen(muted_color)
+            detail_rect = QtCore.QRect(rect.left(), rect.top() + line_height, rect.width(), line_height)
+            detail = painter.fontMetrics().elidedText(update.detail, QtCore.Qt.TextElideMode.ElideRight, rect.width())
+            painter.drawText(detail_rect, QtCore.Qt.AlignmentFlag.AlignLeft | QtCore.Qt.AlignmentFlag.AlignVCenter, detail)
+            track_top, track_height = 34, 6
+        track = QtCore.QRectF(rect.left(), rect.top() + track_top, rect.width(), track_height)
         self._paint_segments(painter, track, update, overall)
         painter.restore()
 

@@ -28,16 +28,34 @@ class WhisperLaunchTests(unittest.TestCase):
     @mock.patch.dict(os.environ, {progress.ENV_VIDEO_ID: "vid"})
     @mock.patch("lexifluent.whisper_local.remove_invalid_whisper_model_cache")
     @mock.patch("lexifluent.whisper_local.proc.run")
-    def test_desktop_whisper_reports_decoded_frames(self, run: mock.Mock, _cache: mock.Mock) -> None:
-        """Forward GUI-only Whisper progress in the caller's stage, e.g. for speech translation."""
-        def generate(cmd, *, env_overrides, output_filter) -> None:
-            """Act like the installed Whisper CLI using the configured tqdm record format."""
+    def test_desktop_whisper_reports_activity_and_eta(self, run: mock.Mock, _cache: mock.Mock) -> None:
+        """Show work before the first finished window and estimate time from completed audio."""
+        clock = mock.Mock()
+        clock.monotonic.return_value = 10.0
+
+        def generate(cmd, *, env_overrides, output_filter, silence_seconds, on_silence) -> None:
+            """Model a three-minute CPU decode of the first window without sleeping."""
+            self.assertEqual(cmd[1].name, "whisper_worker.py")
             self.assertEqual(cmd[cmd.index("--verbose") + 1], "False")
             fmt = env_overrides["TQDM_BAR_FORMAT"]
             self.assertTrue(fmt.endswith("\n"))
-            for unit, done, total in (("iB", 50, 100), ("frames", 1250, 5000), ("frames", 3500, 5000)):
-                line = fmt.format(unit=unit, n=done, total=total).strip()
-                self.assertEqual(output_filter(line), line)
+            self.assertEqual(silence_seconds, 5)
+            output_filter(fmt.format(unit="iB", n=50, total=100).strip())
+            output_filter(fmt.format(unit="frames", n=0, total=66817).strip())
+            output_filter("Whisper encoding 5/32")
+            for now in range(15, 190, 5):
+                clock.monotonic.return_value = now
+                on_silence()
+            clock.monotonic.return_value = 190
+            output_filter("Whisper decoding 19")
+            output_filter("Whisper aligning")
+            output_filter("Whisper aligning 12/32")
+            output_filter("Whisper frames 2590/66817")
+            clock.monotonic.return_value = 1090  # The job was suspended between reports.
+            on_silence()
+            clock.monotonic.return_value = 1091
+            output_filter("Whisper frames 5180/66817")
+            output_filter("Whisper frames 66817/66817")
             output_filter("Whisper frames 9/0")
             tmp = Path(cmd[cmd.index("--output_dir") + 1])
             (tmp / "video.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nHallo\n", encoding="utf-8")
@@ -45,19 +63,28 @@ class WhisperLaunchTests(unittest.TestCase):
         run.side_effect = generate
         args = argparse.Namespace(task="transcribe", language="nl", model="turbo", device="cpu")
         stage = progress.Stage.TRANSLATING
-        with tempfile.TemporaryDirectory() as tmp, mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch("sys.stdout", new_callable=io.StringIO) as out,
+            mock.patch("lexifluent.whisper_progress.time", clock),
+        ):
             root = Path(tmp)
+            paths = {"whisper": Path("whisper"), "python": Path("python")}
             whisper_local.run_whisper(
-                root / "video.opus", root / "video.srt", root, {"whisper": Path("whisper")}, args,
+                root / "video.opus", root / "video.srt", root, paths, args,
                 stage=stage, task="translate",
             )
         events = [event for line in out.getvalue().splitlines() if (event := progress.parse(line))]
         self.assertTrue(all(event.video_id == "vid" and event.stage is stage for event in events))
-        self.assertEqual([event.fraction for event in events], [0.0, 0.0, 0.25, 0.70, 1.0])
-        self.assertEqual(
-            [event.label for event in events],
-            ["Loading Whisper", "Model download · 50%", "Translating · 25%", "Translating · 70%", "Checking audio gaps"],
-        )
+        self.assertIn("Model download · 50%", [event.label for event in events])
+        before_frames = [event.detail for event in events if event.fraction == 0]
+        self.assertIn("Encoding 5/32 · No update for 5s", before_frames)
+        self.assertIn("Decode step 19", before_frames)
+        self.assertIn("Aligning words", before_frames)
+        self.assertIn("Alignment layer 12/32", before_frames)
+        estimated = [(event.fraction, event.detail) for event in events if 0 < event.fraction < 1]
+        self.assertEqual(estimated, [(2590 / 66817, "≈ 75 min left"), (5180 / 66817, "≈ 36 min left")])
+        self.assertEqual(events[-1], progress.make("vid", stage, 1, "Checking audio gaps"))
 
     @mock.patch("lexifluent.whisper_local.remove_invalid_whisper_model_cache")
     @mock.patch("lexifluent.whisper_local.proc.run")

@@ -1732,12 +1732,20 @@ the current catalog and local file state.
 yt-dlp supplies the video download percentage. While local Whisper works, the
 row and status bar show model loading or download, the percentage of audio
 frames decoded for speech-to-text or audio translation, and the check for
-missing speech in subtitle gaps. Frame updates fill the corresponding segment
-as they arrive. Hosted Whisper reports which audio clip it is processing,
-and OpenAI subtitle translation reports completed chunks. The right-hand
-percentage measures the weighted progress of the whole pipeline. Skipped or
-reused stages advance immediately. A failed run preserves the position reached
-in red, and hovering over the cell shows its diagnostic label.
+missing speech in subtitle gaps. The frame percentage advances at the end of
+each window of up to about 30 seconds of audio. Between those updates, the
+second line shows encoder layers, decoder steps, or word alignment. If the
+subprocess is quiet, the line shows how long ago it last reported activity.
+Once Whisper has processed some audio, the same line shows an approximate
+number of minutes left for the main Whisper pass, based on the speed of
+completed audio. The estimate updates as windows finish and can change with
+speech density and decoding retries.
+
+Hosted Whisper reports which audio clip it is processing, and OpenAI subtitle
+translation reports completed chunks. The right-hand percentage measures the
+weighted progress of the whole pipeline. Skipped or reused stages advance
+immediately. A failed run preserves the position reached in red, and hovering
+over the cell shows its diagnostic label.
 
 The status bar mirrors the current fine-grained stage without being overwritten
 by noisy subprocess lines. Those lines still flow, timestamped, into the
@@ -5229,13 +5237,13 @@ prints CUDA runtime version `13.0`, and reports `True` for
 
 ### Whisper prints no transcript lines
 
-In the desktop app, Whisper reports decoded frames during the main pass. See
-the video row or status bar for the speech-to-text percentage and the activity
-trace for frame counts. Updates come after Whisper finishes processing an audio
-window. The activity trace and CLI run log also record when a subprocess is
-still running after a long period without output, which can occur while CUDA
-initializes or the model loads. In the CLI, press Ctrl-C once to terminate a
-run if the heartbeat repeats for a long time with no GPU or CPU activity.
+In the desktop app, the video row and status bar show Whisper's current work
+even before the first window finishes. On a slow CPU, that window can take
+minutes. The activity trace records the raw frame, layer, and decoder counts
+for diagnosis. The standalone CLI run log reports when a subprocess has been
+quiet for a long period, which can occur while CUDA initializes or the model
+loads. In the CLI, press Ctrl-C once to terminate a run if the heartbeat
+repeats for a long time with no GPU or CPU activity.
 
 ### Whisper reports `UnicodeEncodeError`
 

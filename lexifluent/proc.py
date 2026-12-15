@@ -317,6 +317,7 @@ def _stream_process_output(
     quiet: bool = False,
     timeout: float | None = None,
     output_filter: Callable[[str], str] | None = None,
+    on_silence: Callable[[], None] | None = None,
 ) -> tuple[int, str | None]:
     """Drain subprocess output while reporting long periods with no text.
 
@@ -353,8 +354,10 @@ def _stream_process_output(
             now = time.monotonic()
             silent_for = now - last_output_time
             if silence_limit > 0 and silent_for >= silence_limit:
-                print(f"[subprocess still running; no output for {silent_for:.0f}s]")
-                sys.stdout.flush()
+                if on_silence:
+                    on_silence()
+                else:
+                    print(f"[subprocess still running; no output for {silent_for:.0f}s]", flush=True)
                 last_output_time = now
             continue
 
@@ -390,6 +393,7 @@ def run(
     timeout: float | None = None,
     output_filter: Callable[[str], str] | None = None,
     env_overrides: dict[str, str] | None = None,
+    on_silence: Callable[[], None] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Execute a command while preserving live output in the run log.
 
@@ -405,7 +409,8 @@ def run(
     from lexifluent import task_cancel
 
     control = task_cancel.current()
-    capture_only = capture_stdout and not stream_stdout and timeout is None and output_filter is None
+    observe_output = stream_stdout or output_filter is not None or on_silence is not None
+    capture_only = capture_stdout and not observe_output and timeout is None
     isolated = not capture_only and (control or timeout is not None)
     kwargs = isolated_process_kwargs(window) if isolated else child_process_kwargs(window)
     if env_overrides:
@@ -440,6 +445,7 @@ def run(
                     quiet=quiet or (capture_stdout and not stream_stdout),
                     timeout=timeout,
                     output_filter=output_filter,
+                    on_silence=on_silence,
                 )
         except BaseException as exc:
             if isinstance(exc, subprocess.TimeoutExpired) or (control and control.cancelled):

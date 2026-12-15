@@ -15,8 +15,9 @@ from PySide6 import QtGui
 from PySide6 import QtWidgets
 
 from lexifluent import ai_profiles
-from lexifluent import i18n
 from lexifluent import cfg
+from lexifluent import i18n
+from lexifluent import library_pipeline_text as pipeline_text
 from lexifluent import library_window_menus
 from lexifluent import library_workers
 from lexifluent import playback_progress
@@ -571,7 +572,7 @@ class WindowRuntimeMixin(library_window_menus.MenusMixin):
             terminal = {progress.Stage.READY, progress.Stage.FAILED, progress.Stage.CANCELLED}
             if update.fraction is not None or update.stage in terminal:
                 percent = i18n.tr(' · {value:.0%} overall', value=progress.overall_fraction(update))
-            self.statusBar().showMessage(f"{i18n.tr(update.label)}{percent} · {title}")
+            self.statusBar().showMessage(f"{pipeline_text.caption(update)}{percent} · {title}")
             stage_key = (update.video_id, update.stage)
             if stage_key != self._reported_stage_key:
                 self._ui.trace.append_message(f"◆ {title} · {update.label}")
