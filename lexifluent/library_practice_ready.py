@@ -12,10 +12,12 @@ import time
 
 from PySide6 import QtCore
 
+from lexifluent import i18n
 from lexifluent import language_pairs
 from lexifluent import library_workers
 from lexifluent import listening_voices
 from lexifluent import practice_ready
+from lexifluent import practice_round
 from lexifluent import practice_sequence
 from lexifluent import practice_tracks
 from lexifluent import pronunciation_stock
@@ -23,8 +25,12 @@ from lexifluent import task_cancel
 from lexifluent import verb_forms
 
 
+_AUDIO_TRACKS = {practice_tracks.Track.SOUND, practice_tracks.Track.LISTENING,
+                 practice_tracks.Track.LISTEN_COMPREHENSION}
+
+
 class PracticeReady(QtCore.QObject):
-    """Prepare two destinations concurrently with per-track ownership and backoff; e.g. slow verb generation cannot block both sentence directions."""
+    """Keep the next exercises ready with bounded workers and one lease per destination."""
 
     changed = QtCore.Signal()
     _candidate = QtCore.Signal(object)
@@ -40,19 +46,20 @@ class PracticeReady(QtCore.QObject):
         self._rescan = False
         self._stopped = False
         self._active = True
+        self._provider_revision = 0
         speech_enabled = not self._custom
         self._speech = pronunciation_stock.Stock(db) if speech is None and speech_enabled else speech
         self._speech_task = None
         self._speech_retry = 0.0
         self._verb_index = None
         self._pool = QtCore.QThreadPool(self)
-        self._pool.setMaxThreadCount(2)
+        self._pool.setMaxThreadCount(4)
         self._candidate.connect(self._schedule, QtCore.Qt.ConnectionType.QueuedConnection)
         self._timer = QtCore.QTimer(self)
         self._timer.setInterval(5000)
         self._timer.timeout.connect(self.check)
         self._timer.start()
-        QtCore.QTimer.singleShot(1000, self, self.check)
+        QtCore.QTimer.singleShot(0, self, self.check)
 
     def _requests(self) -> list[tuple]:
         """Resolve each destination's own preferences; e.g. reading and writing lengths can differ without hiding a direction in an options menu."""
@@ -79,8 +86,7 @@ class PracticeReady(QtCore.QObject):
         for track in practice_tracks.for_pair(self._db.pair):
             if track.kind not in self._modes:
                 continue
-            if not can_speak and track in {practice_tracks.Track.SOUND, practice_tracks.Track.LISTENING,
-                                            practice_tracks.Track.LISTEN_COMPREHENSION}:
+            if not can_speak and track in _AUDIO_TRACKS:
                 continue
             defaults, engine = self._modes[track.kind]
             if self._custom and track.direction and track.direction != defaults.direction:
@@ -96,7 +102,7 @@ class PracticeReady(QtCore.QObject):
             except ValueError:
                 opts = defaults
             if track.direction:
-                opts = opts.model_copy(update={"direction": track.direction})
+                opts = opts.model_copy(update={"direction": type(defaults.direction)(track.direction.value)})
             elif track.variant:
                 opts = opts.model_copy(update={"variant": track.variant})
             requests.append((track, opts, engine))
@@ -107,8 +113,15 @@ class PracticeReady(QtCore.QObject):
         """Keep one spare once practice is underway; e.g. unopened paid rounds are consumed before another is prepared."""
 
         status = self._db.practice_prepare_status(track.value)
-        if max(status["next_at"], status["lease_until"]) > time.time():
+        now = time.time()
+        if status["next_at"] > now:
             return False
+        if status["lease_until"] > now and practice_ready.owner_alive(status["owner"]):
+            return False
+        return self._missing(track, opts, engine, fresh=fresh)
+
+    def _missing(self, track, opts, engine, *, fresh: bool) -> bool:
+        """Check actual cache coverage independently of scheduling delays; e.g. a leased job may still be writing a round."""
         if track.kind == 'comprehension':
             return engine.needs(opts, fresh=fresh)
         if fresh and track.kind == "practice" and (refill := engine.refill_needed(track, opts)) is not None:
@@ -127,20 +140,60 @@ class PracticeReady(QtCore.QObject):
             return False
         if fresh:
             return True
-        active = getattr(self._db, track.kind + "_active")
-        scope = track.session_filter
-        session = active(scope[1]) if scope else active()
-        if session:
+        if session := self._active_round(track):
             summary = getattr(self._db, track.kind + "_summary")(session)
             answered = summary.get("submitted", summary["correct"] + summary["wrong"])
             if not answered and self._db.practice_session_matches(track.kind, session, opts):
                 return False
         return True
 
+    def load_round(self, track, opts, engine, report, *, fresh: bool) -> str:
+        """Join automatic preparation before the panel loads its round, e.g. on first sidebar entry."""
+        if self._needs_vocab(track, opts) and not self._db.practice_has_candidates():
+            raise practice_round.NothingToPractice("no_words", i18n.tr('Save some words with translations first.'))
+        if track in _AUDIO_TRACKS and not listening_voices.available(self._db):
+            raise RuntimeError(i18n.tr('Choose an available voice in Configure voices.'))
+        provider_revision = self._provider_revision
+        waiting = False
+        while self._missing(track, opts, engine, fresh=fresh):
+            if self._stopped or not self._active:
+                raise task_cancel.CancelledError()
+            if provider_revision != self._provider_revision:
+                raise practice_ready.RoundNotReady()
+            if fresh:
+                cursor = practice_sequence.Cursor.read(self._db)
+                if cursor is None or track not in cursor.remaining:
+                    raise task_cancel.CancelledError()
+            if control := task_cancel.current():
+                control.checkpoint()
+            status = self._db.practice_prepare_status(track.value)
+            if status["next_at"] > time.time() and status["error"]:
+                if reason := status.get("reason"):
+                    raise practice_round.NothingToPractice(reason, status["error"])
+                raise RuntimeError(status["error"])
+            if not waiting:
+                report(i18n.tr('Waiting for background preparation to finish…'))
+                waiting = True
+            time.sleep(.25)
+        if fresh and track.kind == "practice":
+            return engine.refill(opts, report, cached_only=True)
+        return engine.start(opts, report, cached_first=True, fresh=fresh, cached_only=True)
+
+    @staticmethod
+    def _needs_vocab(track, opts) -> bool:
+        """Identify the modes built from personal vocabulary, e.g. passages can use an empty word list."""
+        return track.kind != "comprehension" and (track.kind != "verb" or opts.source == "vocabulary")
+
+    def _active_round(self, track) -> str | None:
+        """Check whether a mode has work to resume, e.g. a translation in the selected direction."""
+        active = getattr(self._db, track.kind + "_active")
+        scope = track.session_filter
+        return active(scope[1]) if scope else active()
+
     def _prepare_track(self, track, opts, engine, fresh: bool, report) -> None:
         """Fill the run's pending round or a regular spare, keeping each track's preparation lease."""
 
-        report("Preparing " + track.label.replace("\n", " · "))
+        report("Preparing " + track.label_for(self._db.pair).replace("\n", " · "))
         try:
             if fresh:
                 cursor = practice_sequence.Cursor.read(self._db)
@@ -164,14 +217,23 @@ class PracticeReady(QtCore.QObject):
         cursor = practice_sequence.Cursor.read(self._db)
         waiting = (track for track in cursor.remaining if not cursor.round_for(self._db, track)) if cursor else ()
         pending = {track: idx for idx, track in enumerate(waiting)}
-        if not (pending or self._db.practice_has_candidates() or self._db.verb_has_history()):
-            return
-        requests = sorted(self._requests(), key=lambda request: pending.get(request[0], len(practice_tracks.Track)))
+        has_vocab = self._db.practice_has_candidates()
+        requests = [request for request in self._requests() if request[0] not in busy
+                    and (has_vocab or not self._needs_vocab(*request[:2]))]
+
+        def priority(request):
+            """Queue guided rounds in order, then fill unopened modes before topping up active rounds."""
+            track = request[0]
+            if track in pending:
+                return 0, pending[track]
+            return 1, bool(self._active_round(track))
+
+        requests.sort(key=priority)
         for track, opts, engine in requests:
             if control := task_cancel.current():
                 control.checkpoint()
             fresh = track in pending
-            if track not in busy and self._needed(track, opts, engine, fresh=fresh):
+            if self._needed(track, opts, engine, fresh=fresh):
                 yield track, opts, engine, fresh
 
     def prepare(self, report) -> None:
@@ -257,6 +319,12 @@ class PracticeReady(QtCore.QObject):
         self._speech_retry = 0
         if self._speech_task:
             self._speech_task.cancel()
+        self.check()
+
+    def provider_changed(self) -> None:
+        """Reopen failed preparation after AI setup, e.g. saving the first text profile."""
+        self._provider_revision += 1
+        self._db.practice_prepare_reconsider_failures()
         self.check()
 
     @QtCore.Slot()

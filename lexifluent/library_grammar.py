@@ -149,8 +149,9 @@ class GrammarPanel(library_written.WrittenPanel):
         self._run.pending = True
         self.activate()
 
-    def _prepare(self, *, cached_first: bool = False, early: bool = False, fresh: bool = False) -> None:
-        """Build a bounded local round, or let the learner opt into early review."""
+    def _prepare(self, *, cached_first: bool = False, early: bool = False, fresh: bool = False,
+                 automatic: bool = False) -> None:
+        """Build a bounded local round when opened, e.g. start grammar without a background AI job."""
 
         if not self._active:
             return

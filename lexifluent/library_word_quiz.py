@@ -39,6 +39,7 @@ class WordQuiz(QtWidgets.QWidget):
         self._session = db.practice_active(direction.value)
         self._current = self._task = self._empty = None
         self.before_question = None
+        self.load_round = None
         self._started = 0.0
         self._autostart_pending = True
         self._fresh = False
@@ -60,7 +61,7 @@ class WordQuiz(QtWidgets.QWidget):
         if not self._practicing or self._task:
             return
         if round_id is None:
-            self._prepare(fresh=True)
+            self._prepare(fresh=True, automatic=True)
         else:
             if self._session != round_id:
                 self._session, self._current, self._autostart_pending = round_id, None, True
@@ -227,9 +228,10 @@ class WordQuiz(QtWidgets.QWidget):
         if self._session:
             self._advance()
         else:
-            self._prepare(cached_first=True)
+            self._prepare(cached_first=True, automatic=True)
 
-    def _prepare(self, *, cached_first: bool = False, early: bool = False, fresh: bool = False) -> None:
+    def _prepare(self, *, cached_first: bool = False, early: bool = False, fresh: bool = False,
+                 automatic: bool = False) -> None:
         """Prepare automatically without freezing the question surface; e.g. the first open reuses approved choices."""
 
         if self._task or self._closed:
@@ -256,6 +258,8 @@ class WordQuiz(QtWidgets.QWidget):
             """Return normal empty states as data; e.g. all caught up is not a network failure."""
 
             try:
+                if automatic and self.load_round:
+                    return self.load_round(opts, self._engine, report, fresh=refill)
                 if refill:
                     return self._engine.refill(opts, report)
                 return self._engine.start(opts, report, cached_first=cached_first)

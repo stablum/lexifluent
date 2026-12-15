@@ -35,6 +35,7 @@ class Panel(QtWidgets.QWidget):
         self._started, self._finished, self._closed = 0.0, False, False
         self._fresh = False
         self.before_question = None
+        self.load_round = None
         self._counter = QtWidgets.QLabel()
         self._options = self._round_options()
         self._prompt = QtWidgets.QLabel()
@@ -144,7 +145,7 @@ class Panel(QtWidgets.QWidget):
         if self._round:
             self._open_question()
         else:
-            self._new()
+            self._new(automatic=True)
 
     def enter_sequence(self, round_id: str | None) -> None:
         """Prepare new blocks or resume the guided round's saved board."""
@@ -152,12 +153,12 @@ class Panel(QtWidgets.QWidget):
         if not self.isVisible() or self._task:
             return
         if round_id is None:
-            self._new(fresh=True)
+            self._new(fresh=True, automatic=True)
         else:
             self._round, self._finished = round_id, False
             self.activate()
 
-    def _new(self, *, fresh: bool = False) -> None:
+    def _new(self, *, fresh: bool = False, automatic: bool = False) -> None:
         """Load a matching spare through the normal worker without replacing a saved round on failure."""
 
         if self._closed or self._task:
@@ -171,7 +172,15 @@ class Panel(QtWidgets.QWidget):
         self._again.hide()
         self._cancel.show()
         self._options.setEnabled(False)
-        task = library_workers.BackgroundTask(lambda report: self._engine.start(opts, report))
+        fresh = self._fresh
+
+        def prepare(report):
+            """Load the checked blocks once the scheduled round is available."""
+            if automatic and self.load_round:
+                return self.load_round(opts, self._engine, report, fresh=fresh)
+            return self._engine.start(opts, report)
+
+        task = library_workers.BackgroundTask(prepare)
         self._task = task
         task.signals.progress.connect(self._hint.setText)
         task.signals.finished.connect(self._prepared)

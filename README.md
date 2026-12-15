@@ -227,7 +227,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Dutch grammar practice | Mixed or focused rounds with up to 8 gaps by default (configurable 1–20), local feedback and independent spaced review |
 | Sentence generation, audit and correction | same dedicated `gpt-6-luna` / `medium` practice model; varied life contexts and word forms |
 | Word order and Phrase and clause order | 10 questions each, configurable 1–30, with 2 extra blocks per question, configurable 0–4 |
-| Ready practice rounds | twelve generated destinations with two background workers and one bounded standby per mode. Grammar rounds are assembled locally on entry. |
+| Ready practice rounds | up to twelve generated destinations with four background workers and one bounded standby per mode. Grammar rounds are assembled locally on entry. |
 | Listening | Dutch dictation; 10 questions, configurable 1–50; the Dutch transcript and English meaning stay hidden until feedback |
 | Practice voice | one saved preset per language pair for dictation, listening comprehension, and read-aloud. Choose local Piper or ZONOS3-Mini, or cloud-based Speechify or Cartesia. |
 | Optional pronunciation | **Read aloud** in text-based exercises. **Auto-read** is off initially and remembered across practice modes. |
@@ -2766,16 +2766,21 @@ Switching direction does not end the other direction's round, replace its
 choices, or lose a typed draft. Progress and Activity remain in the separate
 Tracking group. The direction dropdowns have been removed from round options.
 
-While the library is open or in the tray, preparation starts shortly after
-startup. It prioritizes the last selected destination and runs at most **two
-background jobs concurrently**, so one slow category cannot block all the others.
+While the library is open or in the tray, preparation starts as soon as the
+selected language pair opens. Reading and listening passages can be prepared
+even before you save vocabulary. Word and sentence exercises based on personal
+vocabulary start when suitable words are available. The library runs up to
+**four background jobs concurrently** and fills unopened destinations before
+making another round for a mode you can already resume.
 It checks for missing stock in the worker pool every five seconds and after
 practice activity or a job finishes. One check runs at a time, with repeated
 requests combined into one follow-up. Catalog reads and audio-file verification
 can proceed while the quiz shows its result. Saved preferences apply per destination; shared
 previous preferences supply first-use defaults. Default word rounds explicitly
 include their required ten-term length, so startup cannot fail before beginning
-preparation. Preparation uses the configured practice model and API credentials.
+preparation. Preparation uses the selected AI text profile, including Workers
+AI when configured. Saving a different text profile retries failed preparation
+without waiting for the earlier provider's cooldown.
 Starting or restarting Full practice wakes these workers immediately and gives
 unopened modes of that run priority in sequence order. Grammar assembles its
 rounds locally when opened.
@@ -2825,9 +2830,11 @@ assemble a full round preserves current progress and all approved cache entries.
 Incomplete, never-shown active rounds are returned to cache during startup;
 shown or answered rounds retain their history.
 
-Foreground and background preparation share a **SQLite lease per destination**.
-Opening a direction while its background job is running waits for that same
-result rather than issuing duplicate requests. Leases renew on real work, reclaim
+Automatic entry from the sidebar or Full practice loads a saved or prepared
+round. If you reach a destination while its round is still being prepared, the
+page joins background work and opens as soon as the cache is ready. You can
+continue in another mode while it finishes. Preparation shares a **SQLite lease
+per destination**. Leases renew on real work, reclaim
 dead owners using PID and birth time, and can only be released by the current
 owner. Provider or quality failures retain their diagnostic and use bounded
 exponential background backoff: two minutes, four, eight, sixteen, then at most
@@ -3011,7 +3018,8 @@ the order shown in Practice:
 the rest of the run right away. You can practise the first round while the
 library prepares and caches later rounds and their listening audio in the
 background. Opening a mode directly from the sidebar uses the same prepared
-round. If preparation is still underway, that mode joins the existing work.
+round. For example, an Italian speaker learning English can use the Italian →
+English quiz while the app prepares later English exercises.
 Each round starts at question one with its configured length. For
 example, if you submitted five answers in a 15-question English → Dutch Word
 quiz, the background refill carries over its ten eligible unanswered prompts and

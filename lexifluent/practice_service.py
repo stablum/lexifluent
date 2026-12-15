@@ -42,7 +42,8 @@ class PracticeService:
         build = practice_round.Build(opts=opts, report=report, cached_first=cached_first, background=background)
         return self._build(build, spare=background and not fresh)
 
-    def refill(self, opts: practice.RoundOptions, report: Callable[[str], None], *, background: bool = False) -> str:
+    def refill(self, opts: practice.RoundOptions, report: Callable[[str], None], *, background: bool = False,
+               cached_only: bool = False) -> str:
         """Reuse unanswered prompts first, e.g. carry ten forward and fill five slots with other words."""
 
         track = practice_tracks.Track.for_options("practice", opts)
@@ -56,9 +57,11 @@ class PracticeService:
                         return track.value
                     progress(i18n.tr('Ready · {len} distinct terms', len=len(stock)))
                     return self._db.practice_create(opts.model_dump(mode="json"), stock, practice.ReviewPolicy().document())
+                if cached_only:
+                    raise practice_ready.RoundNotReady()
                 build = practice_round.Build(opts=opts, report=progress, cached_first=True, background=background)
                 return self._build(build, previous)
-        return self.start(opts, report, cached_first=True, background=background, fresh=True)
+        return self.start(opts, report, cached_first=True, background=background, fresh=True, cached_only=cached_only)
 
     def refill_needed(self, track: practice_tracks.Track, opts: practice.RoundOptions) -> bool | None:
         """Check the exact replacement; None means the regular standby can serve this round."""

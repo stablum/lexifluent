@@ -73,7 +73,7 @@ class ComprehensionService:
                 return session
         return None
 
-    def start(self, opts: comp.Options, report, *, cached_first=True, background=False, fresh=False) -> str:
+    def start(self, opts: comp.Options, report, *, cached_first=True, background=False, fresh=False, cached_only=False) -> str:
         """Prepare exactly the requested two question counts under shared ownership; e.g. a failed narrator never purchases a replacement passage."""
 
         track = 'comprehension:' + opts.direction.value
@@ -92,6 +92,8 @@ class ComprehensionService:
                 return ready['id'] if background else self._db.comprehension_use_ready(ready['id'], opts)
             if background and not fresh and self._untouched_match(active, opts):
                 return active
+            if cached_only:
+                raise practice_ready.RoundNotReady()
             session = self._reserve(opts, progress)
             passage_id = self._db.comprehension_session(session)['passage_id']
             self.prepare_media(passage_id, opts, progress)

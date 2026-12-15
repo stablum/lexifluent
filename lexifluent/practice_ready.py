@@ -27,9 +27,18 @@ CREATE TABLE IF NOT EXISTS practice_preparation (
     lease_until REAL NOT NULL DEFAULT 0,
     next_at REAL NOT NULL DEFAULT 0,
     error TEXT NOT NULL DEFAULT '',
+    reason TEXT NOT NULL DEFAULT '',
     failures INTEGER NOT NULL DEFAULT 0
 );
 """
+
+
+class RoundNotReady(RuntimeError):
+    """Keep cache-only entry from generating, e.g. if another process consumes its standby."""
+
+    def __init__(self) -> None:
+        """Report a recoverable cache miss, e.g. after changing the round settings."""
+        super().__init__(i18n.tr('This round is still being prepared.'))
 
 
 class ReadyDbMixin:
@@ -43,6 +52,8 @@ class ReadyDbMixin:
         if "track" not in columns:
             conn.execute("DROP TABLE practice_preparation")
             conn.execute(SCHEMA)
+        elif "reason" not in columns:
+            conn.execute("ALTER TABLE practice_preparation ADD COLUMN reason TEXT NOT NULL DEFAULT ''")
         for kind in ("practice", "sentence"):
             name = f"idx_{kind}_active"
             row = conn.execute("SELECT sql FROM sqlite_master WHERE type='index' AND name=?", (name,)).fetchone()
@@ -89,7 +100,7 @@ class ReadyDbMixin:
             cursor = conn.execute("UPDATE practice_preparation SET lease_until=? WHERE track=? AND owner=?", (time.time() + 900, track, owner))
             return cursor.rowcount == 1
 
-    def practice_prepare_done(self, track: str, owner: str, error: str, *, delay: int = 0) -> None:
+    def practice_prepare_done(self, track: str, owner: str, error: str, *, delay: int = 0, reason: str = "") -> None:
         """Release ownership with persistent failure backoff; e.g. a provider outage cannot trigger paid retries every minute."""
 
         with self._connect() as conn:
@@ -98,8 +109,8 @@ class ReadyDbMixin:
                 return
             failures = row[0] + 1 if error and not delay else 0
             backoff = min(1800, 120 * 2 ** min(failures - 1, 4)) if failures else delay
-            conn.execute("UPDATE practice_preparation SET owner=NULL,lease_until=0,next_at=?,error=?,failures=? WHERE track=? AND owner=?",
-                         (time.time() + backoff, error[:2000], failures, track, owner))
+            conn.execute("UPDATE practice_preparation SET owner=NULL,lease_until=0,next_at=?,error=?,reason=?,failures=? "
+                         "WHERE track=? AND owner=?", (time.time() + backoff, error[:2000], reason, failures, track, owner))
 
     def practice_prepare_status(self, track: str) -> dict:
         """Read readiness without doing work; e.g. startup respects a failed request's cooldown after a restart."""
@@ -113,6 +124,11 @@ class ReadyDbMixin:
 
         with self._connect() as conn:
             conn.execute("UPDATE practice_preparation SET next_at=0 WHERE track=? AND owner IS NULL", (track,))
+
+    def practice_prepare_reconsider_failures(self) -> None:
+        """Clear backoff from an earlier provider, e.g. after the learner saves their first profile."""
+        with self._connect() as conn:
+            conn.execute("UPDATE practice_preparation SET next_at=0,failures=0 WHERE owner IS NULL AND failures>0")
 
     def practice_ready(self, kind: str, opts, policy: dict) -> str | None:
         """Reuse a matching unexposed round; e.g. prefetch never marks a question shown or shuffles its saved choices."""
@@ -211,7 +227,7 @@ def preparing(db, track: str, report):
     while not db.practice_prepare_claim(track, owner):
         report(i18n.tr("Waiting for background preparation to finish…"))
         time.sleep(.25)
-    error, delay = '', 0
+    error, reason, delay = '', '', 0
 
     def progress(message):
         """Renew only the current lease at worker milestones; e.g. a cancelled task cannot publish readiness for another owner."""
@@ -225,12 +241,13 @@ def preparing(db, track: str, report):
     except Exception as exc:
         from lexifluent import practice_round
 
-        error = '' if isinstance(exc, task_cancel.CancelledError) else str(exc)
-        healthy = isinstance(exc, practice_round.NothingToPractice) and exc.reason in {'not_due', 'no_words', 'not_enough'}
-        delay = 60 if healthy else 0
+        error = '' if isinstance(exc, (task_cancel.CancelledError, RoundNotReady)) else str(exc)
+        if isinstance(exc, practice_round.NothingToPractice):
+            reason = exc.reason
+            delay = 60 if reason in {'not_due', 'no_words', 'not_enough'} else 0
         raise
     finally:
-        db.practice_prepare_done(track, owner, error, delay=delay)
+        db.practice_prepare_done(track, owner, error, delay=delay, reason=reason)
 
 
 def serialized(kind: str, version: int, *, materialize: str | None = None):
@@ -240,7 +257,7 @@ def serialized(kind: str, version: int, *, materialize: str | None = None):
         """Preserve the service signature for normal callers; e.g. injected providers still exercise real coordination."""
 
         @functools.wraps(fn)
-        def prepare(engine, opts, report, *, background: bool = False, **kwargs):
+        def prepare(engine, opts, report, *, background: bool = False, cached_only: bool = False, **kwargs):
             """Wait cooperatively and reuse ready work; e.g. cancellation cannot unlock another worker's generation lease."""
 
             db = engine._db
@@ -267,6 +284,8 @@ def serialized(kind: str, version: int, *, materialize: str | None = None):
                     options = opts.model_dump(mode="json") if kind == "practice" else opts
                     return getattr(db, f"{kind}_create")(options, questions, practice.ReviewPolicy().document())
 
+                if cached_only:
+                    raise RoundNotReady()
                 return fn(engine, opts, progress, background=background, **kwargs)
 
         prepare.prompt_version = version

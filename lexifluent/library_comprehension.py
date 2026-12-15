@@ -48,6 +48,7 @@ class Panel(QtWidgets.QWidget):
         self._engine = engine or comprehension_service.ComprehensionService(db)
         self._run, self._task = Run(), None
         self.before_question = None
+        self.load_round = None
         self._view = library_comprehension_view.View(db, self._direction, self._engine.audio)
         self._view.source.read_requested.connect(self.passage_requested)
         self._checks = library_checks.Checks.shared(db, kind='comprehension')
@@ -89,7 +90,7 @@ class Panel(QtWidgets.QWidget):
         if not self.isVisible() or self._task:
             return
         if round_id is None:
-            self._new(cached=False, fresh=True)
+            self._new(cached=False, fresh=True, automatic=True)
         else:
             if self._run.session != round_id:
                 self._run.session, self._run.row, self._run.phase = round_id, None, 'ready'
@@ -114,7 +115,7 @@ class Panel(QtWidgets.QWidget):
         if self._run.session:
             self._resume()
         else:
-            self._new(cached=True)
+            self._new(cached=True, automatic=True)
 
     def _resume(self) -> None:
         """Prefer saved navigation, then unfinished work or unseen feedback; e.g. reopening cannot silently mark a correction viewed."""
@@ -133,7 +134,7 @@ class Panel(QtWidgets.QWidget):
         self._jump(row['id']) if row else self._summary()
         self._checks.resume(self._engine)
 
-    def _new(self, *, cached: bool = False, fresh: bool = False) -> None:
+    def _new(self, *, cached: bool = False, fresh: bool = False, automatic: bool = False) -> None:
         """Prepare privately in a worker and replace only after success; e.g. a reviewer outage leaves the previous session and draft intact."""
 
         if self._task or self._run.closed:
@@ -167,6 +168,8 @@ class Panel(QtWidgets.QWidget):
             """Show quality failures separately from transport or audio failures."""
 
             try:
+                if automatic and self.load_round:
+                    return self.load_round(opts, self._engine, report, fresh=fresh)
                 return self._engine.start(opts, report, cached_first=cached and not fresh, fresh=fresh)
             except (comp.DraftRejected, comp.AuditIncomplete) as err:
                 return err

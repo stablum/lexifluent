@@ -86,6 +86,7 @@ class WrittenPanel(QtWidgets.QWidget):
         self._run = _Run(session=mode.ops.active())
         self._task: library_workers.BackgroundTask | None = None
         self.before_question = None
+        self.load_round = None
         self._view = mode.view
         layout = QtWidgets.QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -122,7 +123,7 @@ class WrittenPanel(QtWidgets.QWidget):
         if self._task:
             self._run.restart_after_grade = round_id is None and self._run.operation == "grade"
         elif round_id is None:
-            self._prepare(cached_first=True, fresh=True)
+            self._prepare(cached_first=True, fresh=True, automatic=True)
         else:
             if self._run.session != round_id:
                 self._run.session, self._run.row, self._run.pending = round_id, None, True
@@ -145,7 +146,7 @@ class WrittenPanel(QtWidgets.QWidget):
         if self._run.session:
             self._advance()
         else:
-            self._prepare(cached_first=True)
+            self._prepare(cached_first=True, automatic=True)
 
     def _idle(self, title: str, message: str, action: str) -> None:
         """Show a recoverable resting state; e.g. completion does not silently generate another paid round."""
@@ -164,7 +165,8 @@ class WrittenPanel(QtWidgets.QWidget):
         self._view.action.setDefault(False)
         self._view.action.show()
 
-    def _prepare(self, *, cached_first: bool = False, early: bool = False, fresh: bool = False) -> None:
+    def _prepare(self, *, cached_first: bool = False, early: bool = False, fresh: bool = False,
+                 automatic: bool = False) -> None:
         """Prepare checked content off the GUI thread; e.g. generation failure preserves an earlier round."""
 
         if self._task or self._run.closed:
@@ -175,6 +177,7 @@ class WrittenPanel(QtWidgets.QWidget):
         self._db.set_setting(self._mode.settings_key, opts.model_dump_json())
         if early:
             opts = opts.model_copy(update={"include_early": True})
+        fresh = self._run.fresh
         self._run.pending = False
         self._run.empty = ""
         self._idle(i18n.tr('Preparing {value}…', value=self._mode.label.lower()),
@@ -184,6 +187,8 @@ class WrittenPanel(QtWidgets.QWidget):
             """Return healthy empty states as data; e.g. incompatible filters are different from a network failure."""
 
             try:
+                if automatic and self.load_round:
+                    return self.load_round(opts, self._engine, report, fresh=fresh)
                 return self._engine.start(opts, report, cached_first=cached_first)
             except practice_round.NothingToPractice as empty:
                 return empty
@@ -335,7 +340,7 @@ class WrittenPanel(QtWidgets.QWidget):
         self.activity_changed.emit()
         if self._run.restart_after_grade:
             self._run.restart_after_grade = False
-            self._prepare(cached_first=True, fresh=True)
+            self._prepare(cached_first=True, fresh=True, automatic=True)
 
     def _action(self) -> None:
         """Route the primary action from saved state; e.g. a retry grades the same immutable sentence."""
@@ -361,7 +366,7 @@ class WrittenPanel(QtWidgets.QWidget):
         if self._run.operation == "grade" and self._run.row:
             if self._run.restart_after_grade:
                 self._run.restart_after_grade = False
-                self._prepare(cached_first=True, fresh=True)
+                self._prepare(cached_first=True, fresh=True, automatic=True)
                 return
             self._view.card.message(i18n.tr('Could not check your answer. Your first attempt is saved.\n{message}', message=message))
             self._view.action.setText(i18n.tr('Retry checking'))

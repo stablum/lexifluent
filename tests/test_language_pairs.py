@@ -5,6 +5,7 @@ import io
 import json
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from contextlib import ExitStack, redirect_stderr, redirect_stdout
@@ -13,13 +14,15 @@ from unittest import mock
 
 from PySide6 import QtCore, QtTest, QtWidgets
 
-from tests import practice_fixtures
+from tests import comprehension_fixtures, practice_fixtures
+from lexifluent import ai_http
 from lexifluent import ai_profiles
 from lexifluent import library_ai_settings
 from lexifluent import library_locale
 from lexifluent import app, language_pairs, library_artifacts, library_db, library_language_pairs
 from lexifluent import library_pipeline, library_practice, library_practice_ready, library_types
 from lexifluent import openai_translate, pipeline, playback, practice, practice_service, practice_stats
+from lexifluent import practice_tracks
 from lexifluent import vocabulary, vocabulary_playback, vocabulary_translate, vocabulary_worker
 from lexifluent import yield_files
 
@@ -381,6 +384,91 @@ class LanguagePairTests(unittest.TestCase):
                 window._prepare_to_quit()
                 window.hide()
                 QtCore.QThreadPool.globalInstance().waitForDone(10000)
+                window.deleteLater()
+                qt.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
+
+    def test_english_passage_prefetch_uses_workers_ai_before_italian_sidebar_entry(self) -> None:
+        """Use Workers AI on a fresh English–Italian catalog, then join its existing audit from the sidebar."""
+        qt = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+        profile = ai_profiles.Profile.edited("Workers AI", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-token")
+        settings = ai_profiles.Settings((profile,), profile.id)
+        opts = comprehension_fixtures.options()
+        provider = comprehension_fixtures.Provider()
+        audit_started, release = threading.Event(), threading.Event()
+        passage = None
+
+        def respond(request, **_kwargs):
+            """Mock the HTTP response while checking the actual account route, prompt and saved text model."""
+            nonlocal passage
+            data = json.loads(request.body)
+            self.assertEqual(request.url, profile.api_root() + "/v1/chat/completions")
+            self.assertEqual(data["model"], profile.spec.text_model)
+            self.assertIn("Learning language: English. Reference language: Italian.", data["messages"][0]["content"])
+            name = data["response_format"]["json_schema"]["name"]
+            if name == "passage":
+                document = json.loads(data["messages"][1]["content"])
+                self.assertEqual(document["words"], [])
+                passage = provider.generate(document)
+                result = passage
+            else:
+                self.assertEqual(name, "audit")
+                audit_started.set()
+                self.assertTrue(release.wait(10))
+                result = provider.audit(passage, opts.level)
+            return {"choices": [{"message": {"content": result.model_dump_json()}, "finish_reason": "stop"}]}
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(ai_profiles, "_library_settings", settings),
+            mock.patch.object(ai_profiles, "load", return_value=settings),
+            mock.patch.object(ai_profiles.provider_credentials, "get", return_value="test-token"),
+            mock.patch("lexifluent.listening_voices.available", return_value=False),
+            mock.patch.object(vocabulary_worker.VocabularyService, "resume"),
+            mock.patch.object(ai_http.Request, "send", autospec=True, side_effect=respond) as send,
+        ):
+            registry = language_pairs.Registry(Path(tmp))
+            pair = language_pairs.LanguagePair.parse("en-it")
+            registry.select(pair)
+            sessions = library_language_pairs.Sessions(registry, {"python": Path(sys.executable)}, qt)
+            window = sessions.window(pair)
+            db = window._service.db
+            track = practice_tracks.Track.READ_COMPREHENSION
+            db.set_setting(track.settings_key, opts.model_dump_json())
+            preparation = window._practice_preparation
+            window.setAttribute(QtCore.Qt.WidgetAttribute.WA_DontShowOnScreen)
+            window.show()
+            try:
+                deadline = time.monotonic() + 10
+                while not audit_started.is_set() and time.monotonic() < deadline:
+                    QtTest.QTest.qWait(20)
+                self.assertTrue(audit_started.is_set(), db.practice_prepare_status(track.value))
+                self.assertIsNone(window._practice)
+                self.assertIsNone(db.comprehension_active("read"))
+
+                window._show_practice()
+                qt.processEvents()
+                view = window._practice
+                view._nav._buttons.button(library_practice.Page.READ_COMPREHENSION).click()
+                qt.processEvents()
+                panel = view._tabs.currentWidget()
+                self.assertIsNotNone(panel._task)
+                self.assertEqual(send.call_count, 2)
+                release.set()
+                deadline = time.monotonic() + 10
+                while panel._run.row is None and time.monotonic() < deadline:
+                    QtTest.QTest.qWait(20)
+                self.assertIsNotNone(panel._run.row, db.practice_prepare_status(track.value))
+                self.assertEqual(len(provider.generated), 1)
+                self.assertEqual(send.call_count, 2)
+                self.assertEqual(db.comprehension_summary(panel.round_id)["submitted"], 0)
+            finally:
+                release.set()
+                preparation.stop()
+                preparation._pool.waitForDone(10000)
+                window._prepare_to_quit()
+                window.hide()
+                QtCore.QThreadPool.globalInstance().waitForDone(10000)
+                sessions.deleteLater()
                 window.deleteLater()
                 qt.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
 

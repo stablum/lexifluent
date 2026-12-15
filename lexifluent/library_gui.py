@@ -124,12 +124,14 @@ class LibraryWindow(
     """
 
     practice_changed = QtCore.Signal()
+    practice_provider_changed = QtCore.Signal()
     voice_changed = QtCore.Signal()
 
     def __init__(self, service: library_service.LibraryService, *, app_settings=None, pipeline_lane=None) -> None:
         super().__init__()
         self._service = service
         self._pipeline_lane = pipeline_lane
+        self._practice_preparation = None
         self._app_db, self._app_root = app_settings or (service.db, service.out_dir)
         self._pool = QtCore.QThreadPool(self)
         self._pool.setMaxThreadCount(1)

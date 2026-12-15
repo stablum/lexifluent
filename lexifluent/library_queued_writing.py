@@ -67,7 +67,7 @@ class QueuedWriting(library_written.WrittenPanel):
             if not any(row["shown_at"] is not None for row in active):
                 self._run.session = self._db.written_unseen_session(self._track) or self._run.session
         if not self._run.session:
-            self._prepare(cached_first=True)
+            self._prepare(cached_first=True, automatic=True)
             return
         try:
             cursor = json.loads(self._db.setting(self._mode.settings_key.removesuffix("_options") + "_cursor", "{}"))

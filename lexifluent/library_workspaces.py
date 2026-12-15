@@ -140,7 +140,7 @@ class WorkspacesMixin:
             ),
         )
         page.saved.connect(self._settings_saved)
-        page.text_changed.connect(self.practice_changed)
+        page.text_changed.connect(self.practice_provider_changed)
         self._ai_providers = page
         self._provider_opening = None
         return page
@@ -208,7 +208,7 @@ class WorkspacesMixin:
 
         from lexifluent import library_practice
 
-        page = library_practice.PracticeView(self._service)
+        page = library_practice.PracticeView(self._service, preparation=self._practice_preparation)
         try:
             page.activity_changed.connect(self._notifications.check_practice)
             page.activity_changed.connect(self.practice_changed)

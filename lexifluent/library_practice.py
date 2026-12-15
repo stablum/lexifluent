@@ -87,7 +87,7 @@ class PracticeView(QtWidgets.QWidget):
     voice_changed = QtCore.Signal()
     preparation_requested = QtCore.Signal()
 
-    def __init__(self, service, parent=None, *, engine=None) -> None:
+    def __init__(self, service, parent=None, *, engine=None, preparation=None) -> None:
         """Construct direct practice destinations with one native page state; e.g. each direction keeps its draft when another is selected."""
 
         super().__init__(parent)
@@ -144,6 +144,8 @@ class PracticeView(QtWidgets.QWidget):
             panel.round_prepared.connect(partial(self._sequence.bind, track))
             panel.round_reviewed.connect(partial(self._sequence.reviewed, track))
             panel.round_reviewed.connect(self._schedule_nav_refresh)
+            if preparation and track != practice_tracks.Track.GRAMMAR:
+                panel.load_round = partial(preparation.load_round, track)
             if page in self._spoken:
                 panel.before_question = partial(self._pronunciation.before_question, track)
                 panel.speech_changed.connect(partial(self._offer_pronunciation, page))
@@ -236,6 +238,7 @@ class PracticeView(QtWidgets.QWidget):
         if idx in self._panels:
             track = list(practice_tracks.Track)[idx]
             self._db.set_setting("practice_last_track", track.value)
+            self.preparation_requested.emit()
             if idx in self._spoken:
                 self._pronunciation.bind_round(track, self._panels[idx].round_id)
             if not self._enter_sequence_track(track):

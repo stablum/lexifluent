@@ -4,6 +4,7 @@ Example: ready questions survive app restarts and count only when actually shown
 """
 
 import concurrent.futures
+import functools
 import json
 import os
 import tempfile
@@ -27,8 +28,10 @@ from lexifluent import practice_round
 from lexifluent import library_db
 from lexifluent import library_practice_ready
 from lexifluent import library_practice_sequence
+from lexifluent import library_sentences
 from lexifluent import listening_tts
 from lexifluent import practice
+from lexifluent import practice_ready
 from lexifluent import practice_tracks
 from lexifluent import practice_activity
 from lexifluent import practice_service
@@ -433,7 +436,7 @@ class ReadyTests(unittest.TestCase):
     def test_native_controller_fills_without_showing_or_answering(self) -> None:
         """Exercise the actual Qt worker and completion signal; e.g. the first ready round exists before any Practice dialog."""
 
-        db, _, _, _, ready = self._case("sentence")
+        db, provider, engine, opts, ready = self._case("sentence")
         completed = []
         ready.changed.connect(lambda: completed.append(True))
         ready.check()
@@ -444,8 +447,59 @@ class ReadyTests(unittest.TestCase):
         self.assertTrue(completed)
         self.assertFalse(ready._tasks)
         self.assertIsNone(db.sentence_active())
-        self.assertEqual(len(self._stock(db, ready._modes["sentence"][1], ready._modes["sentence"][0])), 2)
+        self.assertEqual(len(self._stock(db, engine, opts)), opts.count)
         self.assertEqual(practice_activity.read(db).answers, 0)
+        calls = len(provider.calls)
+        panel = library_sentences.SentencePanel(db, direction=opts.direction, engine=engine)
+        self.addCleanup(panel.shutdown)
+        self.addCleanup(panel.close)
+        track = practice_tracks.Track.for_options("sentence", opts)
+        panel.load_round = mock.Mock(wraps=functools.partial(ready.load_round, track))
+        panel.show()
+        deadline = time.monotonic() + 10
+        while panel._run.row is None and time.monotonic() < deadline:
+            QtTest.QTest.qWait(20)
+        self.assertIsNotNone(panel._run.row)
+        panel.load_round.assert_called_once()
+        self.assertEqual(len(provider.calls), calls)
+
+    def test_unopened_track_takes_priority_over_a_spare_for_current_quiz(self) -> None:
+        """Answer the first question and start the next mode before spending capacity on a spare quiz."""
+        db, _, sentence_engine, sentence_opts, _ = self._case("sentence")
+        quiz_engine = practice_service.PracticeService(db, practice_fixtures.FakeGenerator())
+        quiz_opts = practice.RoundOptions(direction=practice.Direction.NL_EN, count=2)
+        quiz = quiz_engine.start(quiz_opts, lambda _: None)
+        question = db.practice_current(quiz)
+        db.practice_answer(question["id"], question["correct_idx"], False, 120)
+        db.set_setting("practice_last_track", practice_tracks.Track.WORD_NL_EN.value)
+        db.set_setting(practice_tracks.Track.WORD_NL_EN.settings_key, quiz_opts.model_dump_json())
+        ready = library_practice_ready.PracticeReady(db, modes={
+            "practice": (quiz_opts, quiz_engine), "sentence": (sentence_opts, sentence_engine),
+        })
+        self.addCleanup(self._stop, ready)
+        self.assertEqual([request[0] for request in ready._pending()],
+                         [practice_tracks.Track.SENTENCE_EN_NL, practice_tracks.Track.WORD_NL_EN])
+
+    def test_provider_change_wakes_a_round_in_backoff(self) -> None:
+        """Save a working text provider before the earlier authentication failure's cooldown ends."""
+        db, provider, engine, opts, ready = self._case("practice")
+        track = practice_tracks.Track.WORD_NL_EN
+        provider.available = False
+        ready.prepare(lambda _: None)
+        self.assertGreater(db.practice_prepare_status(track.value)["next_at"], time.time())
+        provider.available = True
+        ready.provider_changed()
+        deadline = time.monotonic() + 10
+        while not self._stock(db, engine, opts) and time.monotonic() < deadline:
+            QtTest.QTest.qWait(20)
+        self.assertEqual(len(self._stock(db, engine, opts)), opts.count)
+
+    def test_cache_only_entry_cannot_generate_an_unprepared_round(self) -> None:
+        """Leave missing stock to the scheduler, e.g. if another app window consumed it first."""
+        _, provider, engine, opts, _ = self._case("practice")
+        with self.assertRaises(practice_ready.RoundNotReady):
+            engine.start(opts, lambda _: None, cached_only=True)
+        self.assertEqual(provider.calls, [])
 
     def test_slow_readiness_leaves_qt_responsive_and_combines_repeated_wakes(self) -> None:
         """Drive the UI during a blocked readiness check and require at most one follow-up for repeated wakes."""

@@ -62,7 +62,9 @@ class Sessions(QtCore.QObject):
             for checks in library_checks.Checks.for_catalog(service.db):
                 checks.resume()
             preparation = library_practice_ready.PracticeReady(service.db, self)
+            window._practice_preparation = preparation
             window.practice_changed.connect(preparation.check)
+            window.practice_provider_changed.connect(preparation.provider_changed)
             window.voice_changed.connect(preparation.voice_changed)
             self.parent().aboutToQuit.connect(preparation.stop)
             self._sessions[pair] = (window, preparation)
