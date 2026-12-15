@@ -22,6 +22,40 @@ from lexifluent import sound_pairs
 class InstallationTests(unittest.TestCase):
     """Exercise upgrades and cloud fallback without downloading optional engines."""
 
+    @unittest.skipUnless(sys.platform == "win32", "Windows PowerShell")
+    def test_windows_uv_path(self) -> None:
+        """Exercise the installer's PATH merge without editing the test user's registry."""
+
+        script = r"""
+        $ErrorActionPreference = 'Stop'
+        . .\tools\windows-uv.ps1
+        $bin = Join-Path $env:USERPROFILE '.local\bin'
+        $other = '%USERPROFILE%\Other tools;C:\Program Files\Tools'
+        foreach ($raw in @('', $other, "$other;")) {
+            $expected = if ($raw) { "$other;$bin" } else { $bin }
+            $merged = Add-LexifluentUvDirectory $raw $bin
+            if ($merged -cne $expected) { throw "Incorrect PATH: $merged" }
+            if ((Add-LexifluentUvDirectory $merged $bin) -cne $merged) { throw 'Duplicate entry' }
+        }
+        foreach ($raw in @('%USERPROFILE%\.LOCAL\bin\', ('"' + $bin + '"'), "$other;$bin;C:\more")) {
+            if ((Add-LexifluentUvDirectory $raw $bin) -cne $raw) { throw "Rewrote $raw" }
+        }
+        """
+        subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
+                       cwd=cfg.PROJECT_DIR, check=True)
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows desktop launcher")
+    def test_launch_without_uv_on_path(self) -> None:
+        """Check the real desktop runtime from another directory, e.g. after a fresh install."""
+
+        with tempfile.TemporaryDirectory() as tmp:
+            system = Path(os.environ["SystemRoot"]) / "System32"
+            env = os.environ | {"PATH": str(system), "LOCALAPPDATA": tmp, "UV_PROJECT_ENVIRONMENT": sys.prefix}
+            cmd = [str(system / "cmd.exe"), "/d", "/c", str(cfg.PROJECT_DIR / "launch.cmd"), "--check-startup"]
+            result = subprocess.run(cmd, cwd=tmp, env=env, capture_output=True, text=True, timeout=60)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("Desktop runtime OK", result.stdout)
+
     def test_windows_uses_local_app_data_when_videos_rejects_a_new_library(self) -> None:
         """Reuse the writable root after Windows reports blocked creation as a missing path."""
 

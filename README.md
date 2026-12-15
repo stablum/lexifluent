@@ -335,8 +335,18 @@ so the desktop app can start on x86-64 CPUs without AVX2, including AMD FX proce
 ### Windows
 
 Lexifluent requires 64-bit Windows 10 version 1809 (build 17763) or later.
-Double-click `install.cmd` to install, then open **lexifluent** from the Start
-menu. The installer checks that Python and Qt can start before creating the
+Extract the whole archive first. In File Explorer, double-click **launch.cmd**
+to open Lexifluent. If the Python environment is missing, choose **Y** to
+install and launch it. No terminal commands are required.
+
+| Double-click | Purpose |
+| --- | --- |
+| **launch.cmd** | Open the desktop app directly, even when Windows cannot find uv. |
+| **install.cmd** | Install or refresh the app and its Start menu shortcut. |
+| **repair-uv.cmd** | Check or install uv and repair its user PATH entry without reinstalling Lexifluent. |
+
+You can also open **lexifluent** from the Start menu after installation.
+The installer checks that Python and Qt can start before creating the
 shortcut. It keeps the terminal open if installation fails. The log lives at
 `%LOCALAPPDATA%\lexifluent\logs\install.log`.
 
@@ -4714,6 +4724,18 @@ For a real API smoke test, use a tiny SRT and the `.env` file. Keep it tiny to
 avoid unnecessary cost.
 
 ## Troubleshooting
+
+### Windows cannot find uv after installation
+
+Double-click **repair-uv.cmd** in the extracted Lexifluent folder. Close all
+terminal windows and reopen Windows Terminal from Start. If necessary, sign
+out of Windows and back in. The optional check `uv --version` works in both
+PowerShell and Command Prompt.
+
+Starting with 0.7.37, the Windows installer and repair action add the local
+uv folder (`%USERPROFILE%\.local\bin`) to the current user's PATH when using
+that copy of uv. They preserve existing entries and do not change the system
+PATH. If uv is already provided elsewhere, such as by WinGet, they reuse it.
 
 ### Windows installation or startup fails
 

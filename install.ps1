@@ -22,7 +22,7 @@ try {
     $stage = 'Find or install uv'
     $uvBin = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.local\bin'
     $env:PATH = "$uvBin;$env:PATH"
-    if (-not (Get-Command uv -CommandType Application -ErrorAction SilentlyContinue)) {
+    if (-not (Get-Command uv.exe -CommandType Application -ErrorAction SilentlyContinue)) {
         Write-Host 'Downloading uv...'
         $uvSetup = Join-Path ([IO.Path]::GetTempPath()) "lexifluent-uv-$([guid]::NewGuid()).ps1"
         $previousInstallDir = $env:UV_UNMANAGED_INSTALL
@@ -42,7 +42,19 @@ try {
             Remove-Item -LiteralPath $uvSetup -ErrorAction SilentlyContinue
         }
     }
-    $uv = (Get-Command uv -CommandType Application).Source
+    $uv = (Get-Command uv.exe -CommandType Application).Source
+    $stage = 'Verify uv'
+    $version = & $uv --version
+    if ($LASTEXITCODE -ne 0) { throw "Cannot run $uv. Exit code $LASTEXITCODE." }
+    Write-Host "$version ($uv)"
+    Add-Content -LiteralPath $log -Encoding UTF8 -Value "$version ($uv)"
+    if ($uv -eq (Join-Path $uvBin 'uv.exe')) {
+        $stage = 'Configure uv on the Windows user PATH'
+        . (Join-Path $PSScriptRoot 'tools\windows-uv.ps1')
+        Register-LexifluentUv $uvBin
+        Write-Host 'uv is on your user PATH. Reopen any existing terminals to use it.'
+    }
+    if ($args.Count -eq 1 -and $args[0] -eq '--uv-only') { exit 0 }
 
     $stage = 'Install Python and Lexifluent'
     # uv writes progress to stderr even on success. Use its exit code on PowerShell 5.1.
