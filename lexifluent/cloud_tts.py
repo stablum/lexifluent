@@ -13,6 +13,22 @@ from lexifluent import resource_usage
 from lexifluent import yield_files
 
 
+_CARTESIA_HEADERS = (("Cartesia-Version", "2026-08-14"),)
+
+
+def check_access(profile: ai_profiles.Profile) -> None:
+    """Verify voice catalog access without choosing a voice or generating billable speech."""
+
+    headers = _CARTESIA_HEADERS if profile.provider == ai_profiles.Provider.CARTESIA else ()
+    req = ai_http.Request(f"{profile.api_root()}/voices?limit=1", profile.spec.label, profile.api_key(),
+                          b"", method="GET", extra_headers=headers, work=ai_http.Work(resource_usage.Kind.SPEECH))
+    data = json.loads(req.send_bytes(timeout=20, retries=0))
+    if isinstance(data, dict):
+        data = data.get("voices", data.get("data"))
+    if not isinstance(data, list):
+        raise ValueError("Invalid voice catalog")
+
+
 _LANGUAGES = {
     ai_profiles.Provider.SPEECHIFY: frozenset("""
         ar be bn bs my ca zh hr cs da nl en fi fr ka de el gu he hi hu id it ja kk ko ms mr ne
@@ -95,5 +111,5 @@ class Speech:
                 "generation_config": {"speed": max(0.6, pace), "volume": max(0.5, volume)}}
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
         req = ai_http.Request(self._spec.base_url + "/tts/bytes", self._spec.label, token, body,
-                              extra_headers=(("Cartesia-Version", "2026-08-14"),), work=work)
+                              extra_headers=_CARTESIA_HEADERS, work=work)
         return req.send_bytes(timeout=45, retries=1)

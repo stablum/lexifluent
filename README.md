@@ -1057,10 +1057,9 @@ selected and no OpenAI environment key is available, the video warning
 offers **Configure AI providers…**. This opens the same tab, where the
 **Translation, review, and practice** selector identifies the missing setup.
 
-In **Saved provider profiles**,
-add a profile with a name, provider, and API key. Cloudflare also
-needs your account ID and an API token with Workers AI access. You can save
-several accounts with the same provider. In **Active providers**, use the
+In **Saved provider profiles**, choose **Add profile…** and enter a name and a
+provider. Most providers require an API key. Cloudflare needs your account ID
+and an API token with Workers AI access. In **Active providers**, use the
 dropdowns to choose which profile handles each role and see the model it uses.
 Choose **Save** in AI providers to apply the selections to new work across
 all language pairs. The message beside **Save** shows unsaved changes,
@@ -1069,6 +1068,21 @@ The form temporarily locks during background saves. A failure keeps your
 draft available for another attempt. The success message confirms local
 storage. The provider checks the key when you use it.
 
+Use **Test provider…** to check a saved account, an unsaved edit or the
+OpenAI environment key without processing a video. Choose the account
+and role, then click **Run test**. The active text provider appears first.
+The test leaves provider selections and stored credentials unchanged.
+
+- Text generation requests a short `OK` reply from the configured model.
+- Hosted transcription sends one second of generated silence and checks
+  for a valid transcription response. No microphone or library media is used.
+- Speechify and Cartesia check access to the voice catalog. To check a
+  particular voice, use **Practice → Configure voices**.
+
+The test runs in the background. Text and transcription requests can use
+provider quota or incur charges. The result applies to the selected role.
+A successful test does not save the profile. Choose **Save** to keep changes.
+
 In **Add profile…** or **Edit profile…**, choose **Compare providers…** beside
 the provider selector to see which jobs each API supports, free allowances,
 card and account requirements, and links to current plan details.
@@ -1076,11 +1090,23 @@ card and account requirements, and links to current plan details.
 | Provider | Transcription | Translation, review, chapters, vocabulary, and practice | Practice speech |
 | --- | --- | --- | --- |
 | OpenAI | — | GPT-6 Luna | — |
+| Claude subscription | — | Claude Haiku 5.5 | — |
 | FreeModel | — | GPT-6 Luna | — |
 | Groq | Hosted Whisper Large v3 Turbo | Qwen 3.8 27B | — |
 | Cloudflare Workers AI | Hosted Whisper Large v3 Turbo | Gemma 4 26B A4B | — |
 | Speechify | — | — | Simba 3.5 |
 | Cartesia | — | — | Sonic 3.6 |
+
+For **Claude subscription**, install the current
+[native Claude Code CLI](https://code.claude.com/docs/en/setup) and run
+`claude auth login` in a terminal. Choose your
+paid Claude account in the browser. Add a **Claude subscription** profile,
+select it under **Translation, review, and practice**, and click **Save**.
+The profile uses the current local Claude Code sign-in and shares its
+[subscription usage limits](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan).
+Lexifluent sends each text request in a fresh Claude Code session with tools
+and session history disabled. For CLI runs, use `--library-ai` to select the
+same saved profile.
 
 Select **Local Whisper** to show the local model and CPU or NVIDIA CUDA
 settings. Selecting a cloud transcription profile shows its hosted model.

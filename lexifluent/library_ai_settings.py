@@ -9,6 +9,7 @@ from PySide6 import QtGui
 from PySide6 import QtWidgets
 
 from lexifluent import ai_profiles
+from lexifluent import ai_probe
 from lexifluent import cfg
 from lexifluent import i18n
 from lexifluent import library_settings
@@ -21,6 +22,11 @@ _GUIDE = {
         i18n.mark("Uses OpenAI API billing. Eligible accounts that opt in to share API traffic can receive daily "
                   "tokens with a positive API balance."),
         "https://help.openai.com/en/articles/10306912-sharing-feedback-evaluation-and-fine-tuning-data-and-api-inputs-and-outputs-with-openai",
+    ),
+    ai_profiles.Provider.CLAUDE: (
+        i18n.mark("Install Claude Code and run claude auth login with your paid Claude plan. "
+                  "Haiku uses the plan's usage limits."),
+        "https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan",
     ),
     ai_profiles.Provider.FREEMODEL: (
         i18n.mark("Free includes 1 million tokens every 30 days. Verify through Telegram to create an API key. "
@@ -87,6 +93,15 @@ class _ProviderGuide(QtWidgets.QDialog):
 
 # Each language pair has its own form but all publish to the same credential store.
 _SAVE_LOCK = threading.Lock()
+
+
+def _feedback(label: QtWidgets.QLabel, message: str, state: str) -> None:
+    """Apply the theme for the current operation, e.g. clear a red error on retry."""
+
+    label.setObjectName(f"provider_{state}")
+    label.style().unpolish(label)
+    label.style().polish(label)
+    label.setText(message)
 
 
 class ProfilesPage(QtWidgets.QWidget):
@@ -157,6 +172,9 @@ class ProfilesPage(QtWidgets.QWidget):
         self._feedback.setWordWrap(True)
         self._feedback.setTextFormat(QtCore.Qt.TextFormat.PlainText)
         footer = QtWidgets.QHBoxLayout()
+        self._test = QtWidgets.QPushButton(i18n.tr("Test provider…"))
+        self._test.clicked.connect(self._test_provider)
+        footer.addWidget(self._test)
         footer.addWidget(self._feedback, 1)
         footer.addWidget(buttons)
         layout.addLayout(footer)
@@ -210,10 +228,8 @@ class ProfilesPage(QtWidgets.QWidget):
         self._saving = state == "saving"
         self._editor.setEnabled(not self._saving)
         self._buttons.setEnabled(not self._saving)
-        self._feedback.setObjectName(f"provider_{state}")
-        self._feedback.style().unpolish(self._feedback)
-        self._feedback.style().polish(self._feedback)
-        self._feedback.setText(message)
+        self._test.setEnabled(not self._saving)
+        _feedback(self._feedback, message, state)
 
     def _draft_changed(self) -> None:
         """Replace a previous confirmation as soon as the user edits another setting."""
@@ -221,6 +237,18 @@ class ProfilesPage(QtWidgets.QWidget):
         if not self._saving:
             dirty = self.values()[0] != self._saved
             self._notice(i18n.tr("Unsaved changes") if dirty else "")
+
+    def _test_provider(self) -> None:
+        """Test the current form, e.g. verify a replacement key before committing it."""
+
+        settings, keys = self.values()
+        choices = ai_probe.targets(settings, self._has_key)
+        if not choices:
+            self._notice(i18n.tr("Add a provider profile before running a test."), "error")
+            return
+        dialog = _TestDialog(choices, keys, self)
+        dialog.exec()
+        dialog.deleteLater()
 
     def _save(self) -> None:
         """Serialize vault writes off the GUI thread while keeping the draft intact."""
@@ -407,6 +435,74 @@ class ProfilesPage(QtWidgets.QWidget):
         return settings, keys
 
 
+class _TestDialog(QtWidgets.QDialog):
+    """Run a single explicit check, e.g. transcription with an unsaved Groq profile."""
+
+    def __init__(self, targets: list[ai_probe.Target], keys: dict[str, str], parent):
+        """Explain the sample before the user authorizes a request."""
+
+        super().__init__(parent)
+        self.setWindowTitle(i18n.tr("Test provider"))
+        self._keys = keys
+        self._choice = QtWidgets.QComboBox()
+        for target in targets:
+            self._choice.addItem(target.label, target)
+        self._description = QtWidgets.QLabel()
+        self._result = QtWidgets.QLabel()
+        layout = QtWidgets.QVBoxLayout(self)
+        layout.addWidget(self._choice)
+        for label in (self._description, self._result):
+            label.setWordWrap(True)
+            label.setTextFormat(QtCore.Qt.TextFormat.PlainText)
+            label.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
+            layout.addWidget(label)
+        buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Close)
+        buttons.rejected.connect(self.reject)
+        self._run = buttons.addButton(i18n.tr("Run test"), QtWidgets.QDialogButtonBox.ButtonRole.ActionRole)
+        self._run.clicked.connect(self._start)
+        layout.addWidget(buttons)
+        self._choice.currentIndexChanged.connect(self._reset)
+        self._reset()
+        self.resize(max(480, self.sizeHint().width()), self.fontMetrics().height() * 12)
+
+    def _reset(self) -> None:
+        """Discard the last result when switching accounts or roles."""
+
+        self._description.setText(self._choice.currentData().description)
+        self._result.clear()
+
+    def _start(self) -> None:
+        """Run off the GUI thread with a snapshot of the form's draft credentials."""
+
+        target, keys = self._choice.currentData(), self._keys
+        self._choice.setEnabled(False)
+        self._run.setEnabled(False)
+        _feedback(self._result, i18n.tr("Testing provider…"), "saving")
+        task = library_workers.BackgroundTask(lambda _: target.run(keys))
+        task.signals.finished.connect(self._finished)
+        task.signals.failed.connect(self._failed)
+        QtCore.QThreadPool.globalInstance().start(task)
+
+    @QtCore.Slot(object)
+    def _finished(self, message: str) -> None:
+        """Show a successful check without marking the profile as saved."""
+
+        self._show_result(i18n.tr("Test passed."), message, "success")
+
+    @QtCore.Slot(str, str)
+    def _failed(self, message: str, _trace: str) -> None:
+        """Keep diagnostic traces out of the result, e.g. for rejected credentials."""
+
+        self._show_result(i18n.tr("Test failed."), message, "error")
+
+    def _show_result(self, title: str, message: str, state: str) -> None:
+        """Keep the result visible and allow another check in the same dialog."""
+
+        _feedback(self._result, f"{title} {message}", state)
+        self._choice.setEnabled(True)
+        self._run.setEnabled(True)
+
+
 class _ProfileDialog(QtWidgets.QDialog):
     """Enter an account once, then reuse it for the provider's available models."""
 
@@ -445,6 +541,9 @@ class _ProfileDialog(QtWidgets.QDialog):
         self._form.addRow(i18n.tr("Text to speech"), self._tts_model)
         self._form.addRow(i18n.tr("Cloudflare account ID"), self._account)
         self._form.addRow(i18n.tr("API key"), self._key)
+        self._signin = QtWidgets.QLabel(i18n.tr(_GUIDE[ai_profiles.Provider.CLAUDE][0]))
+        self._signin.setWordWrap(True)
+        self._form.addRow(self._signin)
         buttons = QtWidgets.QDialogButtonBox(
             QtWidgets.QDialogButtonBox.StandardButton.Ok | QtWidgets.QDialogButtonBox.StandardButton.Cancel,
         )
@@ -464,15 +563,18 @@ class _ProfileDialog(QtWidgets.QDialog):
             label.setText(model)
             self._form.setRowVisible(label, bool(model))
         self._form.setRowVisible(self._account, provider == ai_profiles.Provider.CLOUDFLARE)
+        self._form.setRowVisible(self._key, spec.requires_key)
+        self._form.setRowVisible(self._signin, provider == ai_profiles.Provider.CLAUDE)
         reuse = self._previous is not None and self._previous.provider == provider
         self._key.setPlaceholderText(i18n.tr("Leave blank to keep the saved key") if reuse else "")
 
     def values(self) -> tuple[ai_profiles.Profile, str]:
         """Validate one profile and return its new key separately from its metadata."""
 
-        key = self._key.text().strip()
+        provider = ai_profiles.Provider(self._provider.currentData())
+        key = self._key.text().strip() if ai_profiles.SPECS[provider].requires_key else ""
         profile = ai_profiles.Profile.edited(
-            self._name.text(), ai_profiles.Provider(self._provider.currentData()), self._account.text(), key,
+            self._name.text(), provider, self._account.text(), key,
             previous=self._previous,
         )
         return profile, key

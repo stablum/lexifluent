@@ -36,9 +36,10 @@ def _groq_request(profile: ai_profiles.Profile, language: str, audio: bytes) -> 
         f'{prefix}Content-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode()
         for name, value in fields.items()
     ]
+    ext, mime = ("wav", "audio/wav") if audio.startswith(b"RIFF") else ("mp3", "audio/mpeg")
     parts.extend((
-        f'{prefix}Content-Disposition: form-data; name="file"; filename="clip.mp3"\r\n'
-        'Content-Type: audio/mpeg\r\n\r\n'.encode(),
+        f'{prefix}Content-Disposition: form-data; name="file"; filename="clip.{ext}"\r\n'
+        f'Content-Type: {mime}\r\n\r\n'.encode(),
         audio,
         f"\r\n--{boundary}--\r\n".encode(),
     ))
@@ -55,6 +56,15 @@ def _cloudflare_request(profile: ai_profiles.Profile, language: str, audio: byte
         payload["language"] = language
     return ai_http.Request(f"{profile.api_root()}/run/{profile.spec.speech_model}", profile.spec.label,
                            profile.api_key(), json.dumps(payload).encode())
+
+
+def transcribe_clip(profile: ai_profiles.Profile, language: str, audio: bytes, work: ai_http.Work,
+                    *, timeout: float = 180, retries: int = 2) -> list:
+    """Use the same timed response validation for real clips and silent connection tests."""
+
+    build = _groq_request if profile.provider == ai_profiles.Provider.GROQ else _cloudflare_request
+    req = build(profile, language, audio)._replace(work=work)
+    return _segments(req.send(timeout=timeout, retries=retries), profile.provider)
 
 
 def _segments(document: dict, provider: ai_profiles.Provider) -> list:
@@ -149,7 +159,6 @@ def transcribe(audio: Path, target: Path, checkpoint: Path, args: argparse.Names
     completed = _read_checkpoint(checkpoint, identity)
     if len(completed) > chunks:
         completed = []
-    build_request = _groq_request if profile.provider == ai_profiles.Provider.GROQ else _cloudflare_request
     with tempfile.TemporaryDirectory(prefix="yt-whisper-cloud-") as directory:
         clip = Path(directory) / "clip.mp3"
         for idx in range(len(completed), chunks):
@@ -161,9 +170,8 @@ def transcribe(audio: Path, target: Path, checkpoint: Path, args: argparse.Names
             proc.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{offset / 1000:.3f}",
                       "-i", audio, "-t", f"{span / 1000:.3f}", "-vn", "-ac", "1", "-ar", "16000",
                       "-c:a", "libmp3lame", "-b:a", "48k", clip])
-            req = build_request(profile, args.language, clip.read_bytes())
-            req = req._replace(work=ai_http.Work(resource_usage.Kind.TRANSCRIPTION, profile.spec.speech_model, audio_ms=span))
-            segments = _segments(req.send(timeout=180, retries=2), profile.provider)
+            work = ai_http.Work(resource_usage.Kind.TRANSCRIPTION, profile.spec.speech_model, audio_ms=span)
+            segments = transcribe_clip(profile, args.language, clip.read_bytes(), work)
             completed.append(_cues(segments, offset, start, end))
             yield_files.atomic_write(checkpoint, json.dumps({"identity": identity, "chunks": completed}))
     cues = [cue._replace(end_ms=min(cue.end_ms, duration)) for cue in _join_clips(completed)

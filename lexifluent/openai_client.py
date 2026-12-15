@@ -13,6 +13,7 @@ import jsonschema
 from lexifluent import ai_http
 from lexifluent import ai_profiles
 from lexifluent import cfg
+from lexifluent import claude_code
 
 
 def api_key(args: argparse.Namespace) -> str:
@@ -40,6 +41,20 @@ def responses_api_request(args: argparse.Namespace, payload: dict[str, object]) 
         root = ai_profiles.SPECS[ai_profiles.Provider.OPENAI].base_url
         return _request(args, f"{root}/responses", "OpenAI", api_key(args), payload)
     payload = payload | {"model": profile.spec.text_model}
+    if profile.provider == ai_profiles.Provider.CLAUDE:
+        timeout = getattr(args, "openai_timeout", cfg.DEFAULT_OPENAI_TIMEOUT)
+        data = claude_code.infer(profile.spec, payload, timeout=timeout)
+        if fmt := payload.get("text", {}).get("format"):
+            document = data.get("structured_output")
+            validator = jsonschema.Draft202012Validator(fmt["schema"])
+            if document is None or not validator.is_valid(document):
+                raise StructuredOutputError("Claude Haiku did not return valid structured JSON.")
+            output = json.dumps(document, ensure_ascii=False)
+        else:
+            output = data.get("result")
+            if not isinstance(output, str) or not output.strip():
+                raise StructuredOutputError("Claude Haiku did not return complete text.")
+        return {"output_text": output, "usage": data["usage"], "provider": profile.spec.label}
     root = profile.api_root()
     if profile.provider in {ai_profiles.Provider.OPENAI, ai_profiles.Provider.FREEMODEL}:
         return _request(args, f"{root}/responses", profile.spec.label, profile.api_key(), payload)
@@ -77,6 +92,8 @@ def _chat_request(args: argparse.Namespace, profile: ai_profiles.Profile, payloa
     """Translate the app's prompt and schema to Groq Chat Completions."""
 
     body = {"model": payload["model"], "messages": _messages(payload)}
+    if limit := payload.get("max_output_tokens"):
+        body["max_completion_tokens"] = limit
     if fmt := payload.get("text", {}).get("format"):
         schema = {k: v for k, v in fmt.items() if k != "type"}
         if schema.get("strict") and not _strict_objects(schema["schema"]):
@@ -267,7 +284,7 @@ def print_usage(data: dict[str, object], *, label: str | None = None) -> None:
         return
 
     suffix = f" for {label}" if label else ""
-    print(f"OpenAI token usage{suffix}: " + ", ".join(parts))
+    print(f"{data.get('provider', 'OpenAI')} token usage{suffix}: " + ", ".join(parts))
 
 
 def strip_json_code_fence(text: str) -> str:

@@ -15,6 +15,7 @@ from PySide6 import QtWidgets
 
 from lexifluent import ai_http
 from lexifluent import ai_profiles as profiles
+from lexifluent import claude_code
 from lexifluent import cli
 from lexifluent import i18n
 from lexifluent import library_ai_settings
@@ -93,7 +94,7 @@ class ProviderRequestTests(unittest.TestCase):
                   "properties": {"ok": {"type": "boolean"}}, "required": ["ok"]}
         payload = {"model": "default", "instructions": "Translate", "input": "Hallo.",
                    "text": {"format": {"type": "json_schema", "name": "cue", "schema": schema, "strict": True}}}
-        for provider in (key for key, spec in profiles.SPECS.items() if spec.text_model):
+        for provider in (key for key, spec in profiles.SPECS.items() if spec.text_model and spec.requires_key):
             with self.subTest(provider=provider):
                 profile = _profile(provider)
                 settings = profiles.Settings((profile,), profile.id)
@@ -125,6 +126,64 @@ class ProviderRequestTests(unittest.TestCase):
                 else:
                     self.assertTrue(req.url.endswith("/v1/responses"))
                     self.assertEqual(actual["text"]["format"]["schema"], schema)
+
+    def test_claude_subscription_routes_structured_text_without_a_key(self):
+        """Drive Haiku with native CLI auth and validate the original cue schema."""
+
+        schema = {
+            "type": "object", "additionalProperties": False, "required": ["cues"],
+            "properties": {"cues": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 2}},
+        }
+        payload = {"model": "default", "instructions": "Translate", "input": "Hallo. Dag.",
+                   "text": {"format": {"type": "json_schema", "schema": schema}}}
+        profile = _profile(profiles.Provider.CLAUDE, key="")
+        settings = profiles.Settings((profile,), profile.id)
+        args = argparse.Namespace(_ai_settings=settings)
+        auth = {"loggedIn": True, "authMethod": "claude.ai", "apiProvider": "firstParty", "subscriptionType": "pro"}
+        response = {"subtype": "success", "structured_output": {"cues": ["Hello.", "Bye."]},
+                    "usage": {"input_tokens": 10, "cache_read_input_tokens": 3, "output_tokens": 5}}
+        with tempfile.TemporaryDirectory() as tmp:
+            db = library_db.LibraryDb(Path(tmp) / "catalog.sqlite3")
+            db.initialize()
+            with mock.patch.object(profiles.provider_credentials, "put") as put:
+                profiles.save(db, settings, {})
+                self.assertEqual(profiles.load(db).text, profile)
+                put.assert_not_called()
+            executable = Path(tmp) / "claude"
+            executable.touch()
+            with mock.patch.object(claude_code.shutil, "which", return_value=str(executable)), \
+                    mock.patch.object(claude_code, "_run", side_effect=[(0, auth), (0, response)]) as run:
+                result = openai_client.responses_api_request(args, payload)
+            self.assertEqual(json.loads(result["output_text"]), response["structured_output"])
+            self.assertEqual(result["usage"]["input_tokens"], 13)
+            self.assertEqual(run.call_args_list[0].args[0][1:], ["auth", "status"])
+            cmd = run.call_args.args[0]
+            self.assertEqual(cmd[cmd.index("--model") + 1], "claude-haiku-5-5")
+            self.assertEqual(cmd[cmd.index("--tools") + 1], "")
+            self.assertEqual(run.call_args.kwargs["prompt"], payload["input"])
+            grammar = json.loads(cmd[cmd.index("--json-schema") + 1])
+            self.assertEqual(grammar["properties"]["cues"]["minItems"], 1)
+
+            response["structured_output"] = {"cues": ["Hello."]}
+            with mock.patch.object(claude_code.shutil, "which", return_value=str(executable)), \
+                    mock.patch.object(claude_code, "_run", side_effect=[(0, auth), (0, response)]), \
+                    self.assertRaises(openai_client.StructuredOutputError):
+                openai_client.responses_api_request(args, payload)
+
+    def test_claude_subscription_rejects_api_billing(self):
+        """Reject a CLI signed in to Console before it receives any subtitle text."""
+
+        profile = _profile(profiles.Provider.CLAUDE, key="")
+        args = argparse.Namespace(_ai_settings=profiles.Settings((profile,), profile.id))
+        auth = {"loggedIn": True, "authMethod": "api_key", "apiProvider": "firstParty"}
+        with tempfile.TemporaryDirectory() as tmp:
+            executable = Path(tmp) / "claude"
+            executable.touch()
+            with mock.patch.object(claude_code.shutil, "which", return_value=str(executable)), \
+                    mock.patch.object(claude_code, "_run", return_value=(0, auth)) as run, \
+                    self.assertRaisesRegex(ai_http.RequestError, "claude auth login"):
+                openai_client.responses_api_request(args, {"input": "Hallo."})
+            run.assert_called_once()
 
     def test_cloudflare_retries_invalid_schema_through_one_named_result(self):
         """A syntactically valid but incomplete review must pass the same contract on retry."""
@@ -270,6 +329,23 @@ class ProviderRequestTests(unittest.TestCase):
 
 class ProfileEditorTests(unittest.TestCase):
     """Keep the text and transcription choices independent in the native editor."""
+
+    def test_claude_profile_editor_uses_subscription_login(self):
+        """Switch a draft to Claude and verify the hidden API key is discarded."""
+
+        app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+        dialog = library_ai_settings._ProfileDialog(None, None)
+        self.addCleanup(dialog.deleteLater)
+        dialog._name.setText("My Claude plan")
+        dialog._key.setText("unused-test-key")
+        dialog._provider.setCurrentIndex(dialog._provider.findData(profiles.Provider.CLAUDE))
+        app.processEvents()
+        profile, key = dialog.values()
+        self.assertEqual(profile.provider, profiles.Provider.CLAUDE)
+        self.assertFalse(dialog._form.isRowVisible(dialog._key))
+        self.assertTrue(dialog._form.isRowVisible(dialog._signin))
+        self.assertEqual(dialog._text_model.text(), "claude-haiku-5-5")
+        self.assertEqual((profile.credential, key), ("", ""))
 
     def test_selects_two_profiles_and_returns_to_local(self):
         """Only speech-capable profiles appear alongside Local Whisper."""

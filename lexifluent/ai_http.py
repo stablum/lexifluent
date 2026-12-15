@@ -24,6 +24,10 @@ class RequestError(RuntimeError):
         self.status = status
 
 
+class NetworkError(RequestError):
+    """Distinguish a transport failure from a bad response, e.g. in a provider test."""
+
+
 class Work(NamedTuple):
     """Describe what is submitted, for example a 90-second hosted Whisper clip."""
 
@@ -43,6 +47,7 @@ class Request(NamedTuple):
     content_type: str = "application/json"
     extra_headers: tuple[tuple[str, str], ...] = ()
     work: Work = Work()
+    method: str = "POST"
 
     def send(self, *, timeout: float, retries: int) -> dict:
         """Return a JSON object or surface a sanitized, provider-specific error."""
@@ -82,7 +87,8 @@ class Request(NamedTuple):
         """Retry transient failures and count attempts that did not return usable HTTP bodies."""
 
         headers = dict(self.extra_headers) | {"Authorization": f"Bearer {self.token}", "Content-Type": self.content_type}
-        req = request.Request(self.url, data=self.body, headers=headers, method="POST")
+        req = request.Request(self.url, data=self.body if self.method == "POST" else None,
+                              headers=headers, method=self.method)
         for attempt in range(retries + 1):
             retry_after = None
             try:
@@ -105,7 +111,7 @@ class Request(NamedTuple):
                 resources.record(self.work.kind, self.provider, self.work.model, attempts=1)
                 status = self._redact(str(getattr(exc, "reason", exc)))
                 if attempt == retries:
-                    raise RequestError(f"{self.provider} request failed: {status}") from None
+                    raise NetworkError(f"{self.provider} request failed: {status}") from None
             delay = _delay(attempt, retry_after)
             print(f"{self.provider} request failed ({status}); retrying {attempt + 1}/{retries} in {delay:g}s...")
             time.sleep(delay)

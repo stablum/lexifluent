@@ -61,6 +61,7 @@ class Provider(StrEnum):
     """Identify a provider independently from user-chosen profile names."""
 
     OPENAI = "openai"
+    CLAUDE = "claude"
     FREEMODEL = "freemodel"
     GROQ = "groq"
     CLOUDFLARE = "cloudflare"
@@ -76,6 +77,7 @@ class ProviderSpec(NamedTuple):
     text_model: str
     speech_model: str = ""
     tts_model: str = ""
+    requires_key: bool = True
 
 
 # Keep Gemma requests small enough to preserve cue coverage.
@@ -83,6 +85,7 @@ CLOUDFLARE_TEXT_CUES = 12
 
 SPECS = {
     Provider.OPENAI: ProviderSpec("OpenAI", "https://api.openai.com/v1", cfg.DEFAULT_OPENAI_TRANSLATION_MODEL),
+    Provider.CLAUDE: ProviderSpec("Claude subscription", "", "claude-haiku-5-5", requires_key=False),
     Provider.FREEMODEL: ProviderSpec("FreeModel", "https://freemodel.in/v1", cfg.DEFAULT_OPENAI_TRANSLATION_MODEL),
     Provider.GROQ: ProviderSpec("Groq", "https://api.groq.com/openai/v1", "qwen/qwen3.8-27b", "whisper-large-v3-turbo"),
     Provider.CLOUDFLARE: ProviderSpec(
@@ -117,11 +120,16 @@ class Profile(NamedTuple):
                 raise ValueError("Enter the 32-character Cloudflare account ID.")
         else:
             account_id = ""
-        if key and (not key.isascii() or any(char.isspace() for char in key)):
-            raise ValueError("The API key must be a single line without spaces.")
-        if not key and (previous is None or previous.provider != provider):
-            raise ValueError("Enter an API key for this provider.")
-        credential = uuid4().hex if key else previous.credential
+        credential = ""
+        if SPECS[provider].requires_key:
+            if key and (not key.isascii() or any(char.isspace() for char in key)):
+                raise ValueError("The API key must be a single line without spaces.")
+            if key:
+                credential = uuid4().hex
+            elif previous is not None and previous.provider == provider:
+                credential = previous.credential
+            else:
+                raise ValueError("Enter an API key for this provider.")
         return cls(previous.id if previous else uuid4().hex, name, provider, account_id, credential)
 
     @property
@@ -221,8 +229,8 @@ def load(store: _Store) -> Settings:
 def save(store: _Store, settings: Settings, keys: dict[str, str]) -> None:
     """Publish profile references after the new keys have been saved to the vault."""
 
-    before = {profile.credential for profile in load(store).profiles}
-    after = {profile.credential for profile in settings.profiles}
+    before = {profile.credential for profile in load(store).profiles if profile.credential}
+    after = {profile.credential for profile in settings.profiles if profile.credential}
     data = settings._asdict() | {"profiles": [profile._asdict() for profile in settings.profiles]}
     added = []
     try:
@@ -246,14 +254,14 @@ def use_library_settings(settings: Settings) -> None:
 
 
 @contextmanager
-def snapshot(settings: Settings | None = None) -> Iterator[None]:
-    """Keep one provider selection across a background task's related requests."""
+def snapshot(settings: Settings | None = None, *, draft_keys: dict[str, str] | None = None) -> Iterator[None]:
+    """Isolate a task's providers and keys, e.g. test an edit without saving it."""
 
     if settings is None and _task_settings.get() is not None:
         yield
         return
     token = _task_settings.set(settings or _library_settings)
-    keys = _task_keys.set({})
+    keys = _task_keys.set(dict(draft_keys or {}))
     try:
         yield
     finally:
