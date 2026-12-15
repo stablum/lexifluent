@@ -171,8 +171,14 @@ class PracticeReady(QtCore.QObject):
             if control := task_cancel.current():
                 control.checkpoint()
             status = self._db.practice_prepare_status(track.value)
-            if status["next_at"] > time.time() and status["error"]:
-                if reason := status.get("reason"):
+            reason = status.get("reason", "")
+            retrying = practice_ready.first_retry(reason, status.get("failures", 0))
+            now = time.time()
+            cooling_down = status["next_at"] > now and status["error"] and not retrying
+            if cooling_down and not (status["lease_until"] > now and practice_ready.owner_alive(status["owner"])):
+                if reason == "incomplete":
+                    raise practice_round.NothingToPractice("no_questions", status["error"])
+                if reason and reason != "transient":
                     raise practice_round.NothingToPractice(reason, status["error"])
                 raise RuntimeError(status["error"])
             if not waiting:

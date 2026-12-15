@@ -3049,11 +3049,14 @@ page joins background work and opens as soon as the cache is ready. You can
 continue in another mode while it finishes. Preparation shares a **SQLite lease
 per destination**. Leases renew on real work, reclaim
 dead owners using PID and birth time, and can only be released by the current
-owner. Provider or quality failures retain their diagnostic and use bounded
-exponential background backoff: two minutes, four, eight, sixteen, then at most
-thirty minutes. Explicit retries can run sooner. All-caught-up states are healthy
-and checked again after a minute. Cancellation preserves paid approvals and does
-not impose a failure cooldown after restart.
+owner. After a first incomplete checked round or a temporary provider failure,
+background preparation gets one quick automatic retry with its approved
+exercises intact. If you already opened the mode, it keeps waiting for that
+retry. Persistent errors use bounded exponential background backoff, starting
+at two minutes and capped at thirty minutes. Authentication and quota errors
+use the normal cooldown immediately. Explicit retries can run sooner.
+All-caught-up states are healthy and checked again after a minute. Cancellation
+preserves paid approvals and does not impose a failure cooldown after restart.
 
 The first fill, changed settings, insufficient eligible targets or an unavailable
 model can still require preparation. An untouched or in-progress round always

@@ -24,6 +24,7 @@ from tests import listening_fixtures
 from tests import practice_fixtures
 from tests import sentence_fixtures
 from tests import verb_fixtures
+from lexifluent import ai_http
 from lexifluent import practice_round
 from lexifluent import library_db
 from lexifluent import library_practice_ready
@@ -391,6 +392,43 @@ class ReadyTests(unittest.TestCase):
         provider.available = True
         self.assertIsNotNone(engine.start(opts, lambda _: None))
         self.assertEqual(db.practice_prepare_status("sentence:en_nl")["error"], "")
+
+    def test_sidebar_waits_for_one_fast_retry_of_a_temporary_failure(self) -> None:
+        """Join a scheduled retry after HTTP 503; e.g. a second 503 surfaces without a retry loop."""
+
+        for recovers in (True, False):
+            with self.subTest(recovers=recovers):
+                db, provider, engine, opts, ready = self._case("sentence")
+                track = practice_tracks.Track.for_options("sentence", opts)
+                ready._timer.stop()
+                waiting = threading.Event()
+                original = provider.generate
+                replies = [ai_http.RequestError("Test HTTP 503", status=503)]
+                replies.append(mock.DEFAULT if recovers else ai_http.RequestError("Test HTTP 503", status=503))
+                with (
+                    mock.patch.object(provider, "generate", wraps=original, side_effect=replies) as generate,
+                    concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool,
+                ):
+                    ready.prepare(lambda _: None)
+                    status = db.practice_prepare_status(track.value)
+                    self.assertTrue(practice_ready.first_retry(status["reason"], status["failures"]))
+                    self.assertLessEqual(status["next_at"], time.time() + 3)
+                    result = pool.submit(ready.load_round, track, opts, engine, lambda _: waiting.set(), fresh=False)
+                    try:
+                        self.assertTrue(waiting.wait(5), "entry should wait instead of surfacing the first failure")
+                        # Make the next scheduler pass due without relying on the GUI clock.
+                        db.practice_prepare_reconsider(track.value)
+                        ready.prepare(lambda _: None)
+                        if recovers:
+                            self.assertEqual(db.sentence_summary(result.result(5))["planned"], opts.count)
+                            self.assertEqual(db.practice_prepare_status(track.value)["error"], "")
+                        else:
+                            with self.assertRaisesRegex(RuntimeError, "Test HTTP 503"):
+                                result.result(5)
+                            self.assertGreater(db.practice_prepare_status(track.value)["next_at"], time.time() + 110)
+                        self.assertEqual(generate.call_count, 2)
+                    finally:
+                        ready.stop()
 
     def test_stale_lease_recovery_never_unlocks_the_new_owner(self) -> None:
         """Recover abandoned preparations safely; e.g. a late worker cannot release a replacement worker's lease."""

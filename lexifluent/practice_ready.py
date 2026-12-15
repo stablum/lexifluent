@@ -14,8 +14,10 @@ import uuid
 
 import psutil
 
+from lexifluent import ai_http
 from lexifluent import ai_profiles
 from lexifluent import i18n
+from lexifluent import openai_client
 from lexifluent import practice
 from lexifluent import practice_tracks
 from lexifluent import task_cancel
@@ -32,6 +34,15 @@ CREATE TABLE IF NOT EXISTS practice_preparation (
     failures INTEGER NOT NULL DEFAULT 0
 );
 """
+
+_RETRY_SOON = 3
+_RECOVERABLE_REASONS = {"incomplete", "transient"}
+
+
+def first_retry(reason: str, failures: int) -> bool:
+    """Recognize a recoverable first failure, e.g. a second shortfall should use normal backoff."""
+
+    return failures == 1 and reason in _RECOVERABLE_REASONS
 
 
 class RoundNotReady(RuntimeError):
@@ -109,7 +120,10 @@ class ReadyDbMixin:
             if row is None:
                 return
             failures = row[0] + 1 if error and not delay else 0
-            backoff = min(1800, 120 * 2 ** min(failures - 1, 4)) if failures else delay
+            if first_retry(reason, failures):
+                backoff = _RETRY_SOON
+            else:
+                backoff = min(1800, 120 * 2 ** min(failures - 1, 4)) if failures else delay
             conn.execute("UPDATE practice_preparation SET owner=NULL,lease_until=0,next_at=?,error=?,reason=?,failures=? "
                          "WHERE track=? AND owner=?", (time.time() + backoff, error[:2000], reason, failures, track, owner))
 
@@ -256,9 +270,15 @@ def preparing(db, track: str, report):
         from lexifluent import practice_round
 
         error = '' if isinstance(exc, (task_cancel.CancelledError, RoundNotReady)) else str(exc)
-        if isinstance(exc, practice_round.NothingToPractice):
+        if isinstance(exc, practice_round.IncompleteRound):
+            reason = "incomplete"
+        elif isinstance(exc, practice_round.NothingToPractice):
             reason = exc.reason
             delay = 60 if reason in {'not_due', 'no_words', 'not_enough'} else 0
+        elif isinstance(exc, (ai_http.NetworkError, openai_client.StructuredOutputError)) or (
+            isinstance(exc, ai_http.RequestError) and exc.status in {408, 500, 502, 503, 504}
+        ):
+            reason = "transient"
         raise
     finally:
         db.practice_prepare_done(track, owner, error, delay=delay, reason=reason)

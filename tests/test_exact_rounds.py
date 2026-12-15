@@ -104,10 +104,11 @@ class ExactRoundTests(unittest.TestCase):
         self.provider.calls.clear()
         self.provider._accepted = 0
         self.provider.accept_limit = 1
-        with self.assertRaises(practice_round.NothingToPractice) as failure:
+        with self.assertRaises(practice_round.IncompleteRound) as failure:
             self.engine.start(self.opts,lambda _:None)
         self.assertEqual(sum(map(len,self.provider.calls)),70)
         self.assertEqual(failure.exception.reason,"no_questions")
+        self.assertIn("1 of 35", str(failure.exception))
         self.assertNotIn("70",str(failure.exception))
         self.assertEqual(self.db.practice_active(),old)
         self.provider.accept_limit = None

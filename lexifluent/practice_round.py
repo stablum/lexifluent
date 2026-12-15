@@ -22,6 +22,16 @@ class NothingToPractice(ValueError):
         self.reason = reason
 
 
+class IncompleteRound(NothingToPractice):
+    """Keep a quality shortfall recoverable, for example when only eight of ten questions pass review."""
+
+    def __init__(self, ready: int, requested: int) -> None:
+        """Report a shortfall after draft work and preserve the ordinary round error title."""
+
+        message = f"Only {ready} of {requested} exercises passed review. Your progress and approved exercises are saved."
+        super().__init__("no_questions", message)
+
+
 class Plan(pd.BaseModel):
     """Inject domain selection and checked-content strategies; e.g. words, verb targets and sentence anchors retain their own identities."""
 
@@ -116,7 +126,7 @@ class Build(pd.BaseModel):
             return list(ready.values())
         if self._deferred:
             raise self._deferred
-        raise NothingToPractice("no_questions", "Could not prepare a full checked round. Your progress and approved questions are saved. Please try again.")
+        raise IncompleteRound(len(ready), self.opts.count)
 
     def options_for(self, questions: list[dict]):
         """Store the actual size for this round, e.g. two checked items when five were requested."""
