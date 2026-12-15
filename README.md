@@ -375,11 +375,19 @@ checks the origin of each tool separately, including uv.
   stops setup without switching managers. For uv installed by Lexifluent,
   the bootstrap checks its saved executable hash before updating an older
   version to the project's pinned version.
-- Manual, held or unidentified installations are left alone. If a tool was
-  installed manually, add its folder to PATH before setup. Windows registration
-  and common install folders are also checked for missing commands. A
-  detected installation outside PATH stops setup to avoid a second copy.
-  Portable files in arbitrary unregistered folders cannot be detected reliably.
+- Manual, held or unidentified tools are kept in place. Setup searches common
+  installation folders and Windows registrations for missing commands. When
+  it finds the executable, it adds its directory to the current user's PATH
+  and makes it available immediately. It checks again after package updates.
+  If a registration exists but the executable cannot be located, setup reports
+  the incomplete installation and avoids installing a duplicate. Portable
+  files in arbitrary unregistered folders cannot be detected reliably.
+
+If an older installer asked you to put mpv on PATH, close Lexifluent and
+double-click **update.cmd** in your Git checkout. On version 0.7.39 or later,
+**install.cmd** also repairs the paths of existing tools without requesting
+package upgrades. Reopen any terminals that were already running to pick up
+the new PATH. The desktop launcher reads the saved paths on startup.
 
 To set up tools from the installed subtitle CLI without processing a video,
 run `.\.venv\Scripts\python.exe lexifluent_cli.py --install-tools` in the

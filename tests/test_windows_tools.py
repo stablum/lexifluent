@@ -25,7 +25,8 @@ class ToolTests(unittest.TestCase):
         self._run.return_value.returncode = 0
         self.enterContext(mock.patch.object(shutil, "which", side_effect=self._commands.get))
         self._outside = self.enterContext(mock.patch.object(windows_tools, "_outside_path", return_value=None))
-        self._refresh = self.enterContext(mock.patch.object(windows_tools, "_refresh_path"))
+        self._refresh = self.enterContext(mock.patch.object(windows_tools, "refresh_path"))
+        self._persist = self.enterContext(mock.patch.object(windows_tools, "_persist"))
 
     def test_scoop_preferred_and_adds_extras(self) -> None:
         """A missing mpv needs extras while unrelated manual installs stay untouched."""
@@ -129,8 +130,8 @@ class ToolTests(unittest.TestCase):
         windows_tools.install()
         self._run.assert_not_called()
 
-    def test_partial_or_off_path_install_is_protected(self) -> None:
-        """Stop before installing over ffprobe or a registered but unreachable mpv."""
+    def test_partial_or_stale_install_is_protected(self) -> None:
+        """Stop before installing over ffprobe or adding an invalid registry hint."""
 
         self._commands.update(scoop="scoop", uv="uv", ffprobe="ffprobe")
         with self.assertRaisesRegex(RuntimeError, "ffprobe"):
@@ -140,6 +141,70 @@ class ToolTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "mpv.exe"):
             windows_tools.install()
         self._run.assert_not_called()
+        self._persist.assert_not_called()
+
+    def test_repair_existing_mpv(self) -> None:
+        """A real mpv outside PATH should become available without any package install."""
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "My Player"
+            folder.mkdir()
+            mpv = folder / "mpv.exe"
+            mpv.touch()
+            self._commands.update(scoop="scoop", uv="uv", ffmpeg="ffmpeg", ffprobe="ffprobe", deno="deno")
+            self._outside.return_value = mpv
+
+            def which(name):
+                """Look up mpv in the current process only, e.g. before reopening a terminal."""
+
+                if name == "mpv" and str(folder) in os.get_exec_path():
+                    return str(mpv)
+                return self._commands.get(name)
+
+            env = dict(os.environ, PATH="original")
+            with mock.patch.object(os, "environ", env), mock.patch.object(shutil, "which", side_effect=which):
+                windows_tools.install()
+                windows_tools.install()
+                self.assertEqual(os.get_exec_path(), ["original", str(folder)])
+            self._persist.assert_called_once_with(mpv)
+            self._run.assert_not_called()
+
+    def test_registry_hints_must_resolve_to_the_requested_file(self) -> None:
+        """Read a quoted icon, App Paths command or installation directory without running it."""
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "Media Player"
+            folder.mkdir()
+            exe = folder / "mpv.exe"
+            exe.touch()
+            for entry in ({"InstallLocation": tmp, "DisplayIcon": f'"{exe}",0'},
+                          {"AppPath": f'"{exe}" "%1"'}, {"UninstallString": f'"{folder / "remove.exe"}" /S'}):
+                self.assertEqual(windows_tools._registered_exe("mpv", entry), exe)
+            self.assertIsNone(windows_tools._registered_exe("deno", {"DisplayIcon": str(exe)}))
+
+    def test_new_ffmpeg_folder_also_exposes_ffprobe(self) -> None:
+        """Repair a missing PATH after WinGet extracts both binaries to the same folder."""
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            for name in ("ffmpeg.exe", "ffprobe.exe"):
+                (folder / name).touch()
+            self._commands.update(winget="winget", uv="uv", mpv="mpv", deno="deno")
+            self._outside.side_effect = lambda name: folder / f"{name}.exe" if self._run.called else None
+
+            def which(name):
+                """Model the Windows lookup after the new folder becomes visible."""
+
+                if name in ("ffmpeg", "ffprobe") and str(folder) in os.get_exec_path():
+                    return str(folder / f"{name}.exe")
+                return self._commands.get(name)
+
+            with mock.patch.object(os, "environ", dict(os.environ, PATH="original")), mock.patch.object(
+                shutil, "which", side_effect=which,
+            ):
+                windows_tools.install()
+            self._persist.assert_called_once_with(folder / "ffmpeg.exe")
+            self.assertEqual(self._run.call_count, 1)
 
     def test_standalone(self) -> None:
         """Allow installation without a URL, e.g. from install-tools.cmd."""

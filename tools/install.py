@@ -12,6 +12,7 @@ from tools import desktop
 from tools import upgrade_checkout
 from lexifluent import cfg
 from lexifluent import proc
+from lexifluent import windows_tools
 from lexifluent import yield_files
 
 
@@ -95,8 +96,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.desktop:
         try:
             desktop.check_runtime(paths)
+            if sys.platform == "win32":
+                windows_tools.repair_path()
             desktop.register(paths)
-        except (RuntimeError, subprocess.SubprocessError) as exc:
+        except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
             print(str(exc), file=sys.stderr)
             return 1
     print("Installed " + (", ".join(options.extras()) if options.extras() else "the base app for hosted inference") + ".")

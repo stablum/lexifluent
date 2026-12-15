@@ -28,6 +28,7 @@ try {
     $uvVersion = '0.13.13'
     $receipt = Join-Path $env:LOCALAPPDATA 'lexifluent\uv.sha256'
     $existing = Get-Command uv.exe -CommandType Application -ErrorAction SilentlyContinue
+    $other = $null
     $refreshLocal = $false
     # Never replace an unrelated standalone uv merely because it uses the same folder.
     if ($installTools -and $existing -and $existing.Source -eq (Join-Path $uvBin 'uv.exe') -and
@@ -39,7 +40,10 @@ try {
     if (-not $existing) {
         . (Join-Path $PSScriptRoot 'tools\windows-uv.ps1')
         $other = Find-LexifluentUv
-        if ($other) { throw "Found uv outside PATH at $other. Restore it to PATH with its original installer." }
+        if ($other) {
+            $env:PATH += ';' + (Split-Path -Parent $other)
+            $existing = Get-Command uv.exe -CommandType Application
+        }
     }
     if (-not $existing -or $refreshLocal) {
         Write-Host 'Downloading uv...'
@@ -67,13 +71,12 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Cannot run $uv. Exit code $LASTEXITCODE." }
     Write-Host "$version ($uv)"
     Add-Content -LiteralPath $log -Encoding UTF8 -Value "$version ($uv)"
-    if ($uv -eq (Join-Path $uvBin 'uv.exe')) {
-        if (-not $existing -or $refreshLocal) {
-            Set-Content -LiteralPath $receipt -Encoding ASCII -Value (Get-FileHash -LiteralPath $uv).Hash
-        }
+    if ((-not $existing -or $refreshLocal) -and $uv -eq (Join-Path $uvBin 'uv.exe')) {
+        Set-Content -LiteralPath $receipt -Encoding ASCII -Value (Get-FileHash -LiteralPath $uv).Hash
+    }
+    if ($other -or $uv -eq (Join-Path $uvBin 'uv.exe')) {
         $stage = 'Configure uv on the Windows user PATH'
-        . (Join-Path $PSScriptRoot 'tools\windows-uv.ps1')
-        Register-LexifluentUv $uvBin
+        & (Join-Path $PSScriptRoot 'tools\windows-path.ps1') -Executable $uv
         Write-Host 'uv is on your user PATH. Reopen any existing terminals to use it.'
     }
     if ($args.Count -eq 1 -and $args[0] -eq '--uv-only') { exit 0 }

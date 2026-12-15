@@ -96,8 +96,10 @@ def _launch() -> int:
     """Start the installed desktop app from its menu entry, for example under WSLg."""
 
     from lexifluent import library_bootstrap
+    from lexifluent import windows_tools
 
     os.environ["UV_PROJECT_ENVIRONMENT"] = sys.argv.pop(1)
+    windows_tools.refresh_path()
     os.environ["PATH"] = str(Path.home() / ".local/bin") + os.pathsep + os.environ.get("PATH", "")
     return library_bootstrap.main()
 

@@ -5,8 +5,10 @@ import os
 import re
 from pathlib import Path
 import shutil
+import subprocess
 from typing import NamedTuple
 
+from lexifluent import cfg
 from lexifluent import proc
 
 
@@ -14,7 +16,7 @@ _PACKAGES = {"uv": "astral-sh.uv", "ffmpeg": "Gyan.FFmpeg", "mpv": "shinchiro.mp
 _NO_UPDATE = 0x8A15002B  # WinGet APPINSTALLER_CLI_ERROR_UPDATE_NOT_APPLICABLE
 
 
-def _refresh_path() -> None:
+def refresh_path() -> None:
     """Keep process overrides and pick up new WinGet paths before starting mpv."""
 
     if os.name != "nt":
@@ -96,66 +98,135 @@ def _owner(path: Path, tool: str) -> Package | None:
     return None
 
 
-def _registered(tool: str) -> str | None:
-    """Treat registered programs as present even without PATH, e.g. a manual mpv installer."""
+def _registered_exe(tool: str, values: dict[str, str]) -> Path | None:
+    """Resolve actual files from registry hints, e.g. a quoted icon path with an index."""
+
+    for key in ("AppPath", "InstallLocation", "DisplayIcon", "UninstallString", "QuietUninstallString"):
+        raw = values.get(key)
+        if not isinstance(raw, str) or not raw.strip():
+            continue
+        value = os.path.expandvars(raw.strip())
+        if key == "InstallLocation":
+            folder = Path(value.strip('"'))
+        else:
+            match = re.match(r'^"?(.+?\.exe)(?:"|,|\s|$)', value, re.IGNORECASE)
+            if not match:
+                continue
+            folder = Path(match[1]).parent
+        if folder.is_absolute():
+            for base in (folder, folder / "bin"):
+                exe = base / f"{tool}.exe"
+                if exe.is_file():
+                    return exe
+    return None
+
+
+def _registered(tool: str, family: str) -> Path | str | None:
+    """Look past incomplete entries, e.g. a display name without an install folder."""
 
     if os.name != "nt":
         return None
     import winreg
 
     base = r"Software\Microsoft\Windows\CurrentVersion"
+    hint = None
+    for app in (rf"Applications\{tool}.exe", tool):
+        try:
+            command = winreg.QueryValue(winreg.HKEY_CLASSES_ROOT, rf"{app}\shell\open\command")
+            if exe := _registered_exe(tool, {"AppPath": command}):
+                return exe
+        except FileNotFoundError:
+            pass
     for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
         try:
             path = winreg.QueryValue(hive, rf"{base}\App Paths\{tool}.exe")
-            if path:
-                return path
+            if exe := _registered_exe(tool, {"AppPath": path}):
+                return exe
+            hint = path or hint
         except FileNotFoundError:
             pass
         try:
             with winreg.OpenKey(hive, base + r"\Uninstall") as apps:
-                for idx in range(winreg.QueryInfoKey(apps)[0]):
-                    key = winreg.EnumKey(apps, idx)
-                    if key.lower().startswith(_PACKAGES[tool].lower() + "_"):
-                        return key
-                    try:
-                        with winreg.OpenKey(apps, key) as entry:
-                            title, _ = winreg.QueryValueEx(entry, "DisplayName")
-                    except (FileNotFoundError, PermissionError):
-                        continue
-                    if re.match(rf"^{tool}(?:$|[\s-])", title, re.IGNORECASE):
-                        return title
+                keys = [winreg.EnumKey(apps, idx) for idx in range(winreg.QueryInfoKey(apps)[0])]
         except FileNotFoundError:
-            pass
-    return None
+            continue
+        for key in keys:
+            try:
+                with winreg.OpenKey(hive, base + "\\Uninstall\\" + key) as entry:
+                    values = dict(winreg.EnumValue(entry, idx)[:2] for idx in range(winreg.QueryInfoKey(entry)[1]))
+            except (FileNotFoundError, PermissionError):
+                continue
+            title = values.get("DisplayName", "")
+            known = key.lower().startswith(_PACKAGES[family].lower() + "_")
+            if known or re.match(rf"^{family}(?:$|[\s-])", str(title), re.IGNORECASE):
+                if exe := _registered_exe(tool, values):
+                    return exe
+                hint = title or key
+    return hint
 
 
 def _outside_path(tool: str) -> Path | str | None:
-    """Guard against duplicates after a stale PATH, e.g. a portable mpv copy."""
+    """Prefer stable aliases, e.g. a Scoop shim over the current version's directory."""
 
+    family = "ffmpeg" if tool == "ffprobe" else tool
     local = Path(os.getenv("LOCALAPPDATA", Path.home() / "AppData/Local"))
     programs = Path(os.getenv("ProgramFiles", "C:/Program Files"))
-    roots = [programs / tool, local / "Programs" / tool, Path.home() / f".{tool}", Path("C:/") / tool]
-    bins = [Path.home() / ".local/bin", local / "Microsoft/WinGet/Links",
+    roots = [programs / family, local / "Programs" / family, Path.home() / f".{family}", Path("C:/") / family]
+    if x86 := os.getenv("ProgramFiles(x86)"):
+        roots.append(Path(x86) / family)
+    bins = [Path.home() / ".local/bin", local / "Microsoft/WinGet/Links", programs / "WinGet/Links",
             Path(os.getenv("ChocolateyInstall", "C:/ProgramData/chocolatey")) / "bin"]
     for root in _scoop_roots():
         bins.append(root / "shims")
-        roots.append(root / "apps" / tool / "current")
+        roots.append(root / "apps" / family / "current")
     for root in roots:
         bins.extend([root, root / "bin"])
     for folder in bins:
-        for name in (("ffmpeg", "ffprobe") if tool == "ffmpeg" else (tool,)):
-            if (exe := folder / f"{name}.exe").is_file():
-                return exe
+        if (exe := folder / f"{tool}.exe").is_file():
+            return exe
     for root in (local / "Microsoft/WinGet/Packages", programs / "WinGet/Packages"):
-        for package in root.glob(f"{_PACKAGES[tool]}_*"):
+        for package in root.glob(f"{_PACKAGES[family]}_*"):
             if exe := next(package.rglob(f"{tool}.exe"), None):
                 return exe
-    return _registered(tool)
+    return _registered(tool, family)
+
+
+def _persist(exe: Path) -> None:
+    """Share the bootstrap's user PATH writer, e.g. preserve unexpanded Windows variables."""
+
+    system = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    script = cfg.PROJECT_DIR / "tools/windows-path.ps1"
+    cmd = [system, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-Executable", exe]
+    if subprocess.run(cmd, check=False).returncode:
+        raise RuntimeError(f"Could not save the user PATH entry for {exe}.")
+
+
+def repair_path() -> dict[str, str]:
+    """Expose installed tools immediately and for future launches, e.g. after a WinGet upgrade."""
+
+    refresh_path()
+    unresolved = {}
+    for tool in (*_PACKAGES, "ffprobe"):
+        if shutil.which(tool):
+            continue
+        found = _outside_path(tool)
+        if isinstance(found, str):
+            unresolved[tool] = found
+        elif found is not None:
+            if not found.is_absolute() or found.name.lower() != f"{tool}.exe" or not found.is_file():
+                raise RuntimeError(f"Invalid executable for {tool}: {found}")
+            _persist(found)
+            os.environ["PATH"] = os.pathsep.join([*os.get_exec_path(), str(found.parent)])
+            if not shutil.which(tool):
+                raise RuntimeError(f"Windows could not resolve {tool} after adding {found.parent}.")
+            print(f"Added {found.parent} to your user PATH for {tool}.", flush=True)
+    return unresolved
 
 
 def _plan() -> list[tuple[str, Package]]:
     """Plan each package separately before changes, e.g. protect a partial FFmpeg install."""
 
+    unresolved = repair_path()
     plan = []
     for tool, identifier in _PACKAGES.items():
         exe = shutil.which(tool)
@@ -166,11 +237,11 @@ def _plan() -> list[tuple[str, Package]]:
                 continue
             plan.append(("update", package))
             continue
-        existing = _outside_path(tool)
+        existing = unresolved.get(tool)
         if tool == "ffmpeg":
-            existing = existing or shutil.which("ffprobe")
+            existing = existing or shutil.which("ffprobe") or unresolved.get("ffprobe")
         if existing:
-            raise RuntimeError(f"Found {existing}. Make {tool} available on PATH before retrying to avoid duplicates.")
+            raise RuntimeError(f"Found {existing}, but {tool}.exe is missing. Repair the original installation to avoid a duplicate.")
         if shutil.which("scoop"):
             plan.append(("install", Package("scoop", tool)))
         elif shutil.which("winget"):
@@ -183,7 +254,6 @@ def _plan() -> list[tuple[str, Package]]:
 def install() -> None:
     """Use each tool's own manager and prefer Scoop only for missing programs."""
 
-    _refresh_path()
     for action, package in _plan():
         manager, name = package.manager, package.name
         exe = shutil.which(manager)
@@ -206,7 +276,7 @@ def install() -> None:
             code = result.returncode & 0xFFFFFFFF  # Windows HRESULT as an unsigned 32-bit value.
             if code and not (verb == "upgrade" and code == _NO_UPDATE):
                 raise RuntimeError(f"WinGet failed for {name} (exit code {result.returncode}).")
-    _refresh_path()
+    repair_path()
     missing = [name for name in (*_PACKAGES, "ffprobe") if not shutil.which(name)]
     if missing:
         raise RuntimeError(f"Missing from PATH: {', '.join(missing)}. Check the original installation and retry.")

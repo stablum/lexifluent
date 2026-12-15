@@ -28,17 +28,17 @@ class InstallationTests(unittest.TestCase):
 
         script = r"""
         $ErrorActionPreference = 'Stop'
-        . .\tools\windows-uv.ps1
+        . .\tools\windows-path.ps1
         $bin = Join-Path $env:USERPROFILE '.local\bin'
         $other = '%USERPROFILE%\Other tools;C:\Program Files\Tools'
         foreach ($raw in @('', $other, "$other;")) {
             $expected = if ($raw) { "$other;$bin" } else { $bin }
-            $merged = Add-LexifluentUvDirectory $raw $bin
+            $merged = Add-LexifluentDirectory $raw $bin
             if ($merged -cne $expected) { throw "Incorrect PATH: $merged" }
-            if ((Add-LexifluentUvDirectory $merged $bin) -cne $merged) { throw 'Duplicate entry' }
+            if ((Add-LexifluentDirectory $merged $bin) -cne $merged) { throw 'Duplicate entry' }
         }
         foreach ($raw in @('%USERPROFILE%\.LOCAL\bin\', ('"' + $bin + '"'), "$other;$bin;C:\more")) {
-            if ((Add-LexifluentUvDirectory $raw $bin) -cne $raw) { throw "Rewrote $raw" }
+            if ((Add-LexifluentDirectory $raw $bin) -cne $raw) { throw "Rewrote $raw" }
         }
         """
         subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
@@ -102,7 +102,8 @@ class InstallationTests(unittest.TestCase):
             self.assertEqual(run.call_args.args[0][-2:], ["--extra", "whisper-cuda"])
             self.assertEqual(json.loads(path.read_text(encoding="utf-8")), {"piper": True, "whisper": "cpu"})
 
-    def test_installer_registers_desktop_only_after_sync(self) -> None:
+    @mock.patch.object(install.windows_tools, "repair_path")
+    def test_installer_registers_desktop_only_after_sync(self, repair) -> None:
         """Publish a shortcut after the interpreter exists, e.g. a failed sync leaves the menu alone."""
 
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(install.proc.os.environ, {
@@ -123,6 +124,8 @@ class InstallationTests(unittest.TestCase):
             register.assert_not_called()
             check_runtime.side_effect = None
             self.assertEqual(install.main(["--desktop"]), 0)
+            if sys.platform == "win32":
+                repair.assert_called_once()
             self.assertEqual(register.call_args.args[0]["venv_dir"], Path(tmp) / "venv")
 
     def test_missing_piper_runtime_does_not_download_voice_weights(self) -> None:
