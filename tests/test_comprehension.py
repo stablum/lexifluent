@@ -272,6 +272,20 @@ class ComprehensionTests(unittest.TestCase):
         self.assertEqual(len(self.provider.audited), 1)
         self.assertFalse(self.provider.repaired)
 
+    def test_exact_quote_can_recover_its_unique_paragraph(self):
+        """Correct a misplaced paragraph number while leaving invented or ambiguous quotes for review."""
+
+        passage = self.provider.generate({"options": self.opts.model_dump(mode="json"), "words": []})
+        wrong, ambiguous, missing = [question.evidence[0] for question in passage.questions]
+        wrong.paragraph = ambiguous.paragraph = missing.paragraph = 3
+        passage.paragraphs[1] += " De proef blijft open."
+        passage.paragraphs[0] += " De proef blijft open."
+        ambiguous.quote = "De proef blijft open."
+        missing.quote = "Dit citaat komt nergens voor."
+        fixed = passage.locate_evidence()
+        self.assertEqual([q.evidence[0].paragraph for q in fixed.questions], [1, 3, 3])
+        self.assertEqual(wrong.paragraph, 3)
+
     def test_bad_evidence_is_repaired_before_independent_review(self):
         """Replace a bad quote on a fixed passage before asking the auditor to solve it."""
 

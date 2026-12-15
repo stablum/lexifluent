@@ -100,7 +100,9 @@ class Generator(practice_ai.StructuredGenerator):
             'tests the meaning of that word. When previous_rejection is supplied, write a fresh exercise with a different '
             'scenario and apply the lesson from that review. Give each question a distinct, directly supported answer.'
         )
-        return self._request(comp.Passage, prompt, document, timeout=180)
+        count = document['options']['mc'] + document['options']['open']
+        passage = self._draft_batch(comp.Passage, comp.Question, "key", range(1, count + 1))
+        return self._request(passage, prompt, document, timeout=180).locate_evidence()
 
     def audit(self, passage: comp.Passage, level: comp.Level) -> comp.Audit:
         """Solve choices blind before comparing their keys locally; e.g. the writer cannot simply rubber-stamp its proposed answer."""
@@ -133,7 +135,8 @@ class Generator(practice_ai.StructuredGenerator):
             'even if the passage is unsuitable. Return no extra keys. Explain problems '
             f'precisely in <learning>. {level_check}'
         )
-        return self._request(comp.Audit, prompt, document, timeout=120)
+        verdicts = self._draft_batch(comp.Audit, comp.AuditQuestion, "key", [q.key for q in passage.questions])
+        return self._request(verdicts, prompt, document, timeout=120)
 
     def repair_questions(self, passage: comp.Passage, rejected: tuple[comp.QuestionIssue, ...], level: comp.Level) -> comp.Passage:
         """Repair explanations, evidence or question content without rewriting the source."""
@@ -151,8 +154,9 @@ class Generator(practice_ai.StructuredGenerator):
         if guidance := BEGINNER_GUIDANCE.get(level):
             prompt += f' Match the language, questions and explanations to CEFR {level}. {guidance}'
         document = dict(passage=passage.model_dump(), review=[item.model_dump() for item in rejected])
-        result = self._request(comp.QuestionRepairs, prompt, document, timeout=120)
-        return result.apply(passage, rejected)
+        repairs = self._draft_batch(comp.QuestionRepairs, comp.Question, "key", [item.key for item in rejected])
+        result = self._request(repairs, prompt, document, timeout=120)
+        return result.apply(passage, rejected).locate_evidence()
 
     def grade(self, document: dict) -> comp.Grade:
         """Score each frozen criterion without conflating grammar and comprehension; e.g. a misspelled but clear idea can retain content credit."""

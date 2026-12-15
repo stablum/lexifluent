@@ -79,7 +79,7 @@ class StockDbMixin:
         return track.value
 
     def practice_stock(self, track: practice_tracks.Track, opts, policy: dict, *,
-                       refill_key: str | None = None, allow_refills: bool = False) -> list[dict]:
+                       refill_key: str | None = None, allow_refills: bool = False, allow_short: bool = False) -> list[dict]:
         """Read matching, still-approved questions in stored order; e.g. a disputed question cannot remain playable in a ready round."""
 
         kind = track.kind
@@ -91,7 +91,11 @@ class StockDbMixin:
                 return []
             options = json.loads(row[0])
             saved_refill = options.pop("_refill", None)
-            if options != opts.model_dump(mode="json") or (not allow_refills and saved_refill != refill_key):
+            expected = opts.model_dump(mode="json")
+            count = options.get("count")
+            if allow_short and type(count) is int and 0 < count < opts.count:
+                expected["count"] = count
+            if options != expected or (not allow_refills and saved_refill != refill_key):
                 return []
             # Verb mode is part of the grammar target key, while session and stock lookups are scoped by variant.
             fields = ",CASE t.structure WHEN 'forms' THEN 'forms' ELSE '' END AS variant" if kind == "verb" else ""
@@ -99,7 +103,7 @@ class StockDbMixin:
             rows = conn.execute(f"SELECT q.*,p.display_json{fields} FROM {kind}_stock_questions p "
                                 f"JOIN {kind}_questions q ON q.id=p.question_id {join}"
                                 "WHERE p.direction=? ORDER BY p.ordinal", (direction,)).fetchall()
-            valid = len(rows) == opts.count and all(row["flagged_at"] is None and (not scope or row[scope[0]] == scope[1])
+            valid = len(rows) == expected["count"] and all(row["flagged_at"] is None and (not scope or row[scope[0]] == scope[1])
                                                    and all(row[key] == value for key, value in policy.items()) for row in rows)
             return [{**dict(row), **json.loads(row["display_json"])} for row in rows] if valid else []
 

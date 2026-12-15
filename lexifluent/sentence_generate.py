@@ -9,6 +9,7 @@ from typing import Protocol
 
 import pydantic as pd
 
+from lexifluent import ai_http, ai_profiles, openai_client
 from lexifluent import practice
 from lexifluent import sentence_practice as sentences
 from lexifluent import vocabulary_learning as learning
@@ -168,8 +169,6 @@ class SentenceGenerator(learning.LearningGenerator):
             selected = {word.word_id for word in row.words}
             words = [word for word in plan["words"] if word["word_id"] in selected]
             questions[f"q_{row.anchor_word_id}"] = {"plan": dict(plan, words=words), "draft": row.model_dump()}
-        fields = {key: (sentences.AuditDecision, ...) for key in questions}
-        schema = pd.create_model("SentenceAudit", __base__=practice.Content, **fields)
         audit = {"direction": document["direction"], "questions": questions}
         prompt = _RULES + self._dutch_rules() + _MEANING + (
             "Independently audit EVERY question in its own required q_ID response slot. Each slot evaluates its "
@@ -191,27 +190,43 @@ class SentenceGenerator(learning.LearningGenerator):
             "register and life context. If in doubt mark invalid with a concrete reason; do not silently repair it. "
             "If response_error is present, repeat the audit using EVERY required slot and the exact response schema."
         )
+        profile = ai_profiles.text_profile(self._args)
+        repair_links = profile is not None and profile.provider == ai_profiles.Provider.CLOUDFLARE
+        checked = {}
         for attempt in range(2):
+            fields = {key: (sentences.AuditDecision, ...) for key in audit["questions"]}
+            schema = pd.create_model("SentenceAudit", __base__=practice.Content, **fields)
             try:
                 review = self._request(schema, prompt, audit)
-                break
-            except ValueError as exc:
+            except (ValueError, openai_client.StructuredOutputError) as exc:
                 if attempt:
+                    if checked:
+                        break
                     raise ValueError("The sentence quality review was incomplete after retry. Your existing round is preserved.") from exc
                 audit["response_error"] = str(exc)[:1200]
-        checked = []
-        for row in batch.questions:
-            decision = getattr(review, f"q_{row.anchor_word_id}")
-            valid, reason = decision.valid, decision.reason
-            if valid:
-                try:
-                    decision.check(row)
-                except ValueError as exc:
-                    valid, reason = False, str(exc)
-            links = decision.links if valid else []
-            verdict = sentences.Verdict(anchor_word_id=row.anchor_word_id, valid=valid, reason=reason, links=links)
-            checked.append({"draft": row.model_dump(), "verdict": verdict.model_dump()})
-        return checked
+                continue
+            except ai_http.RequestError:
+                if checked:
+                    break
+                raise
+            missing = {}
+            for key, question in audit["questions"].items():
+                draft = sentences.Draft.model_validate(question["draft"])
+                decision = getattr(review, key)
+                valid, reason = decision.valid, decision.reason
+                if valid:
+                    try:
+                        decision.check(draft)
+                    except ValueError as exc:
+                        valid, reason = False, str(exc)
+                        missing[key] = reason
+                links = decision.links if valid else []
+                verdict = sentences.Verdict(anchor_word_id=draft.anchor_word_id, valid=valid, reason=reason, links=links)
+                checked[key] = {"draft": question["draft"], "verdict": verdict.model_dump()}
+            if not (repair_links and missing):
+                break
+            audit = {**audit, "questions": {key: questions[key] for key in missing}, "response_error": missing}
+        return list(checked.values())
 
     def grade(self, document: dict) -> sentences.Grade:
         """Grade meaning, natural grammar and specific vocabulary forms; e.g. synonyms are allowed but lost superlatives are corrected."""

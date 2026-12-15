@@ -6,7 +6,7 @@ Example: reading and listening share an audited story but keep independent attem
 import enum
 import json
 import re
-from typing import Literal
+from typing import Literal, Self
 
 import pydantic as pd
 
@@ -145,6 +145,19 @@ class Passage(practice.Content):
     paragraphs: list[str] = pd.Field(min_length=2, max_length=10)
     targets: list[Target] = pd.Field(max_length=20)
     questions: list[Question] = pd.Field(min_length=1, max_length=30)
+
+    def locate_evidence(self) -> Self:
+        """Correct a misplaced paragraph number when the exact quotation identifies one source uniquely."""
+
+        passage = self.model_copy(deep=True)
+        for question in passage.questions:
+            for item in question.evidence:
+                if item.paragraph <= len(self.paragraphs) and item.quote in self.paragraphs[item.paragraph - 1]:
+                    continue
+                matches = [idx for idx, text in enumerate(self.paragraphs, 1) if item.quote in text]
+                if len(matches) == 1:
+                    item.paragraph = matches[0]
+        return passage
 
     def check(self, opts: Options, candidate_ids: set[int]) -> None:
         """Check the requested shape and collect question defects for focused repair, e.g. a wrong quote."""

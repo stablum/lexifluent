@@ -14,6 +14,7 @@ import uuid
 
 import psutil
 
+from lexifluent import ai_profiles
 from lexifluent import i18n
 from lexifluent import practice
 from lexifluent import practice_tracks
@@ -219,6 +220,16 @@ def question_policy(engine) -> dict:
     return dict(model=provider.model, reasoning=provider.reasoning, prompt_version=engine.start.prompt_version)
 
 
+def allows_short_round(db, track: practice_tracks.Track, *, fresh: bool = False) -> bool:
+    """Allow short first rounds during Workers AI recovery while protecting replacements and resumable work."""
+
+    if fresh or track.kind not in {"practice", "sentence", "word_order"} or not ai_profiles.using_workers_ai():
+        return False
+    if track.variant:
+        return db.word_order_resume(track.variant) is None
+    return getattr(db, f"{track.kind}_active")(track.direction.value) is None
+
+
 @contextlib.contextmanager
 def preparing(db, track: str, report):
     """Share generation ownership, cancellation and cooldown across round shapes; e.g. a passage audit cannot race a second foreground request."""
@@ -261,10 +272,10 @@ def serialized(kind: str, version: int, *, materialize: str | None = None):
             """Wait cooperatively and reuse ready work; e.g. cancellation cannot unlock another worker's generation lease."""
 
             db = engine._db
-            track = practice_tracks.Track.for_options(kind, opts).value
+            track = practice_tracks.Track.for_options(kind, opts)
             provider = engine._provider
             policy = {"model": provider.model, "reasoning": provider.reasoning, "prompt_version": version}
-            with preparing(db, track, report) as progress:
+            with preparing(db, track.value, report) as progress:
                 # Recheck under ownership: the learner may have opened a round while this job waited.
                 if session := db.practice_ready(kind, opts, policy):
                     if materialize:
@@ -275,13 +286,17 @@ def serialized(kind: str, version: int, *, materialize: str | None = None):
                         getattr(engine, materialize)(opts, rows, report)
                     report(i18n.tr("Loading your prepared round…"))
                     return session
-                if questions := db.practice_stock(practice_tracks.Track(track), opts, policy):
+                short = allows_short_round(db, track, fresh=kwargs.get("fresh", False))
+                if questions := db.practice_stock(track, opts, policy, allow_short=short):
                     if materialize:
                         getattr(engine, materialize)(opts, questions, report)
                     if background:
-                        return track
+                        return track.value
                     report(i18n.tr("Loading your prepared round…"))
-                    options = opts.model_dump(mode="json") if kind == "practice" else opts
+                    from lexifluent import practice_round
+
+                    actual = practice_round.sized_options(opts, len(questions), report)
+                    options = actual.model_dump(mode="json") if kind == "practice" else actual
                     return getattr(db, f"{kind}_create")(options, questions, practice.ReviewPolicy().document())
 
                 if cached_only:

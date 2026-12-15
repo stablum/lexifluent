@@ -350,6 +350,9 @@ install and launch it. No terminal commands are required.
 | **update.cmd** | Pull the latest main branch and refresh the selected components. |
 | **repair-uv.cmd** | Check or install uv and repair its user PATH entry without reinstalling Lexifluent. |
 
+Run `launch.cmd` from Command Prompt to open Lexifluent in the background. The
+prompt returns after starting the launcher, and Windows opens no extra console.
+
 You can also open **lexifluent** from the Start menu after installation.
 The installer checks that Python and Qt can start before creating the
 shortcut. It keeps the terminal open if installation fails. The log lives at
@@ -2855,6 +2858,13 @@ For both listening modes, ordinary prefetch checks the recordings for the
 round you can resume first. A fresh Full practice round gives its own
 recordings priority.
 
+With Workers AI, a first word quiz, sentence round, dictation or ordering
+round can open with fewer exercises if only some pass review. The round shows
+its actual question count and keeps your saved round size for next time.
+Full practice and replacements for resumable rounds still require the selected
+length. If there are no checked exercises to open, the app leaves the mode
+available for retry.
+
 Question-based standby selection uses the same adaptive probabilities, due/new balance and
 filters as ordinary preparation. A standalone spare prefers other eligible targets
 and excludes questions assigned to the active round. Full practice can reuse
@@ -3145,6 +3155,9 @@ The practice model proposes two real, similar-sounding words and independently
 reviews the three choices. Where eSpeak supports the learning language, a local
 pronunciation check rejects identical pronunciations and choices too far apart in sound. Background preparation
 caches approved choices and the selected voice’s target recordings.
+For Dutch–English Sound alike with Workers AI, saved words in built-in Dutch
+minimal-pair sets can use those checked choices offline. Other saved words still
+use generated and independently checked choices.
 
 ### Adaptive Vocabulary Practice
 
@@ -3278,8 +3291,8 @@ restores the same choices without counting another presentation.
 unanswered questions as failures. Preparation can finish while you browse the
 catalog, and a ready question waits until you return. Cancelling preparation
 waits cooperatively for the current API call. A failed replacement preparation
-preserves the old round and offers **Resume round**. A failed preparation creates
-no partial round, though already approved question content remains cached.
+preserves the old round and offers **Resume round**. Already approved question
+content remains cached for the next attempt.
 
 Opening **Activity** directly never starts generation or counts a question. If
 you switch to statistics during preparation, the ready round waits until the
@@ -3885,7 +3898,9 @@ blocks and early vocabulary review.
 
 An independent solver evaluates each shuffled bank before the question is
 cached. It rejects ambiguous extra blocks and records valid alternate orders
-that use the same set of blocks. **Check answer** grades locally. For a wrong
+that use the same set of blocks. The displayed source sentence is assembled
+from the solver-approved tiles, including when the solver confirms a different
+order of the same tiles. **Check answer** grades locally. For a wrong
 answer, the dark, color-outlined blocks move along curved paths within **Your
 sentence**, starting in your submitted order. Extra blocks move out and
 missing blocks slide in. Replay the movement or scrub through it with the
@@ -4926,7 +4941,9 @@ vocabulary. It covers both word quiz directions, typed recall, Sound alike,
 verb transformations and forms, both sentence translation directions,
 dictation, word and phrase ordering, and reading and listening comprehension.
 It also tests mixed and focused Dutch grammar rounds locally. The battery uses
-temporary catalogs and silent audio fixtures for the listening exercises.
+temporary catalogs and silent audio fixtures for the listening exercises. It
+prints the actual number of checked exercises for rounds that can open with
+fewer items, and checks the built-in Sound alike recovery without a text request.
 Live requests use the quota of the saved Cloudflare profile.
 
 Use the command below from a Linux or Debian WSL checkout with Lexifluent
@@ -4959,16 +4976,16 @@ PATH. If uv is already provided elsewhere, such as by WinGet, they reuse it.
 
 Open `%LOCALAPPDATA%\lexifluent\logs` in File Explorer. `install.log` records
 the latest Windows install attempt. `startup.log` records the latest failed
-launch from the new Start menu shortcut, including errors raised before Qt can
-open a window. If a launch is still in progress, its output is in a
+launch from `launch.cmd` or the Start menu shortcut, including errors raised
+before Qt can open a window. If a launch is still in progress, its output is in a
 `startup-*.log` file in the same folder. If you moved the checkout, run
 `install.cmd` in its new location to refresh the shortcut.
 
 To check the desktop runtime without opening your library, run this from the
-checkout in PowerShell:
+checkout in Command Prompt or PowerShell:
 
 ```powershell
-.\.venv\Scripts\python.exe -X faulthandler -m lexifluent --check-startup
+.\launch.cmd --check-startup
 ```
 
 If the log reports a missing Microsoft Visual C++ runtime DLL, install the

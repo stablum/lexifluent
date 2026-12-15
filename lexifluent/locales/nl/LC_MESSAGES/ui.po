@@ -534,7 +534,7 @@ msgstr "Huidige bewerking annuleren…"
 msgid "Cancelling · {value}"
 msgstr "Annuleren · {value}"
 
-#: lexifluent/practice_service.py:98
+#: lexifluent/practice_service.py:102
 msgid "Capture words from the subtitles in mpv and let their translations finish first."
 msgstr "Sla woorden uit de ondertitels in mpv op en wacht tot ze vertaald zijn."
 
@@ -646,7 +646,7 @@ msgstr "Kanalen controleren…"
 msgid "Checking saved exercises and vocabulary…"
 msgstr "Opgeslagen oefeningen en woordenschat controleren…"
 
-#: lexifluent/comprehension_service.py:225
+#: lexifluent/comprehension_service.py:226
 msgid "Checking your answer and the meanings of words used…"
 msgstr "Je antwoord en de betekenis van gebruikte woorden beoordelen…"
 
@@ -654,11 +654,11 @@ msgstr "Je antwoord en de betekenis van gebruikte woorden beoordelen…"
 msgid "Checking your sentence…"
 msgstr "Je zin controleren…"
 
-#: lexifluent/sentence_service.py:195
+#: lexifluent/sentence_service.py:204
 msgid "Checking your transcription…"
 msgstr "Je transcriptie controleren…"
 
-#: lexifluent/sentence_service.py:203
+#: lexifluent/sentence_service.py:212
 msgid "Checking your translation…"
 msgstr "Je vertaling controleren…"
 
@@ -699,7 +699,7 @@ msgstr "Kies een API-profiel en voer een stem-ID in."
 msgid "Choose an answer"
 msgstr "Kies een antwoord"
 
-#: lexifluent/library_practice_ready.py:158
+#: lexifluent/library_practice_ready.py:159
 msgid "Choose an available voice in Configure voices."
 msgstr "Kies een beschikbare stem bij Stemmen instellen."
 
@@ -1672,7 +1672,7 @@ msgstr "Onvolledig"
 msgid "Incomplete · {resolved}"
 msgstr "Onvolledig · {resolved}"
 
-#: lexifluent/comprehension_service.py:243
+#: lexifluent/comprehension_service.py:244
 msgid "Independently checking new word meanings…"
 msgstr "Nieuwe woordbetekenissen onafhankelijk controleren…"
 
@@ -1927,7 +1927,7 @@ msgctxt "voice style"
 msgid "Lively"
 msgstr "Levendig"
 
-#: lexifluent/practice_ready.py:276 lexifluent/practice_ready.py:283
+#: lexifluent/practice_ready.py:287 lexifluent/practice_ready.py:295
 msgid "Loading your prepared round…"
 msgstr "Voorbereide ronde laden…"
 
@@ -2295,7 +2295,7 @@ msgstr "Voor dit onderwerp staan geen oefeningen klaar voor herhaling."
 msgid "No removable downloads or generated files matched the captured filters."
 msgstr "Geen verwijderbare downloads of gegenereerde bestanden gevonden voor de vastgelegde filters."
 
-#: lexifluent/practice_service.py:118
+#: lexifluent/practice_service.py:122
 msgid "No terms are due yet. Try the other direction, capture more words, or enable early review."
 msgstr ""
 "Er zijn nog geen woorden te herhalen. Probeer de andere richting, sla meer woorden op of schakel "
@@ -2768,11 +2768,11 @@ msgstr "Nieuwe tekst voorbereiden"
 msgid "Preparing"
 msgstr "Voorbereiden"
 
-#: lexifluent/comprehension_service.py:199
+#: lexifluent/comprehension_service.py:200
 msgid "Preparing a passage with exactly the requested questions…"
 msgstr "Tekst met precies de gevraagde vragen voorbereiden…"
 
-#: lexifluent/comprehension_service.py:211
+#: lexifluent/comprehension_service.py:212
 msgid "Preparing and checking speech clips…"
 msgstr "Spraakfragmenten voorbereiden en controleren…"
 
@@ -2780,12 +2780,12 @@ msgstr "Spraakfragmenten voorbereiden en controleren…"
 msgid "Preparing and checking your exercises."
 msgstr "Je oefeningen worden voorbereid en gecontroleerd."
 
-#: lexifluent/practice_service.py:212
+#: lexifluent/practice_service.py:221
 #, python-brace-format
 msgid "Preparing and checking {len} choices…"
 msgstr "{len} antwoordopties voorbereiden en controleren…"
 
-#: lexifluent/sentence_service.py:134
+#: lexifluent/sentence_service.py:139
 #, python-brace-format
 msgid "Preparing and checking {len} sentence pairs…"
 msgstr "{len} zinsparen voorbereiden en controleren…"
@@ -2808,7 +2808,7 @@ msgstr "De beoordeling wordt voorbereid…"
 msgid "Preparing listening audio…"
 msgstr "Luisteraudio voorbereiden…"
 
-#: lexifluent/library_word_order.py:171 lexifluent/word_order_service.py:77
+#: lexifluent/library_word_order.py:171 lexifluent/word_order_service.py:83
 msgid "Preparing sentence builds…"
 msgstr "Zinsbouwoefeningen voorbereiden…"
 
@@ -3034,7 +3034,7 @@ msgstr "Klaar voor een volledige oefensessie?"
 msgid "Ready to play"
 msgstr "Klaar om af te spelen"
 
-#: lexifluent/practice_service.py:58 lexifluent/practice_service.py:141
+#: lexifluent/practice_service.py:62 lexifluent/practice_service.py:145
 #, python-brace-format
 msgid "Ready · {len} distinct terms"
 msgstr "Klaar · {len} unieke woorden"
@@ -3356,7 +3356,7 @@ msgstr "Wachtende correcties bekijken"
 msgid "Review the explanation"
 msgstr "Bekijk de uitleg"
 
-#: lexifluent/comprehension_service.py:150
+#: lexifluent/comprehension_service.py:151
 msgid "Revising questions flagged by the independent review…"
 msgstr "Vragen uit de onafhankelijke controle worden aangepast…"
 
@@ -3403,7 +3403,7 @@ msgstr "Test starten"
 msgid "SHOW"
 msgstr "TOON"
 
-#: lexifluent/sentence_service.py:45
+#: lexifluent/sentence_service.py:47
 msgid "Save and translate some vocabulary words before sentence practice."
 msgstr "Sla enkele woorden op met hun vertaling voordat je zinnen oefent."
 
@@ -3411,7 +3411,7 @@ msgstr "Sla enkele woorden op met hun vertaling voordat je zinnen oefent."
 msgid "Save cancelled. Changes are still unsaved."
 msgstr "Opslaan geannuleerd. De wijzigingen zijn nog niet opgeslagen."
 
-#: lexifluent/library_practice_ready.py:156 lexifluent/word_order_service.py:35
+#: lexifluent/library_practice_ready.py:157 lexifluent/word_order_service.py:37
 msgid "Save some words with translations first."
 msgstr "Sla eerst enkele woorden op met hun vertaling."
 
@@ -3447,7 +3447,7 @@ msgstr "Gecontroleerde werkwoorden opslaan…"
 msgid "Saving correction…"
 msgstr "Correctie opslaan…"
 
-#: lexifluent/sentence_service.py:218
+#: lexifluent/sentence_service.py:227
 msgid "Saving sentence and vocabulary feedback…"
 msgstr "Feedback over zin en woordenschat opslaan…"
 
@@ -3795,6 +3795,11 @@ msgstr "Download starten…"
 msgid "Starting style"
 msgstr "Beginstijl"
 
+#: lexifluent/practice_round.py:132
+#, python-brace-format
+msgid "Starting with {ready} of {requested} checked exercises."
+msgstr "De ronde begint met {ready} van de {requested} gecontroleerde oefeningen."
+
 #: lexifluent/verb_practice.py:59
 msgid "Statement"
 msgstr "Mededeling"
@@ -4012,7 +4017,7 @@ msgstr "Het geselecteerde cloud-API-profiel ontbreekt. Werk de stem bij via Stem
 msgid "The sentence you heard"
 msgstr "De zin die je hoorde"
 
-#: lexifluent/comprehension_service.py:167 lexifluent/library_comprehension.py:155
+#: lexifluent/comprehension_service.py:168 lexifluent/library_comprehension.py:155
 msgid "The text and all questions are independently checked."
 msgstr "De tekst en alle vragen worden onafhankelijk gecontroleerd."
 
@@ -4065,7 +4070,7 @@ msgstr "Deze werkwoordsvormen zijn nog niet aan herhaling toe. Probeer andere vo
 msgid "This order also works."
 msgstr "Deze volgorde is ook goed."
 
-#: lexifluent/practice_ready.py:41
+#: lexifluent/practice_ready.py:42
 msgid "This round is still being prepared."
 msgstr "Deze ronde wordt nog voorbereid."
 
@@ -4360,7 +4365,7 @@ msgstr ""
 "Gebruikt OpenAI API-facturering. Accounts die in aanmerking komen en API-verkeer delen, kunnen "
 "dagelijks tokens krijgen met een positief API-tegoed."
 
-#: lexifluent/practice_service.py:222
+#: lexifluent/practice_service.py:233
 msgid "Using previously checked choices while generation is unavailable."
 msgstr "Eerder gecontroleerde antwoordopties gebruiken terwijl genereren niet beschikbaar is."
 
@@ -4523,7 +4528,7 @@ msgstr "Stem klaar: {value}. Kies Luisteren om af te spelen."
 msgid "Voices available during practice"
 msgstr "Beschikbare stemmen bij het oefenen"
 
-#: lexifluent/library_practice_ready.py:178 lexifluent/practice_ready.py:228
+#: lexifluent/library_practice_ready.py:179 lexifluent/practice_ready.py:239
 msgid "Waiting for background preparation to finish…"
 msgstr "Wachten tot de voorbereiding op de achtergrond klaar is…"
 
@@ -4783,7 +4788,7 @@ msgstr "Je opgeslagen woorden staan klaar voor je eerste oefening."
 msgid "Your sentence"
 msgstr "Jouw zin"
 
-#: lexifluent/sentence_service.py:63
+#: lexifluent/sentence_service.py:65
 msgid "Your sentence targets and writing reviews are not due yet. Try early practice if you wish."
 msgstr ""
 "Je zinsoefeningen en schrijfherhalingen zijn nog niet aan de beurt. Probeer eventueel vroeg "
@@ -5055,7 +5060,7 @@ msgstr ""
 "{len:,} woorden · {sum:,} klikken · {sum3:,} woordverwarringen · verrijking: {pending} wachtend, "
 "{failed} mislukt"
 
-#: lexifluent/sentence_service.py:95
+#: lexifluent/sentence_service.py:100
 #, python-brace-format
 msgid "{len} checked sentences ready"
 msgstr "{len} gecontroleerde zinnen klaar"

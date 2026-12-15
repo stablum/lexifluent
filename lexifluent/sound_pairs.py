@@ -10,6 +10,7 @@ from pathlib import Path
 from rapidfuzz import distance
 
 from lexifluent import cfg
+from lexifluent import practice
 from lexifluent import proc
 
 
@@ -30,6 +31,31 @@ AUDIT = (
     "explanation. Reject contrasts neutralized in common regional varieties because learners can switch voices. "
     "Give a concrete reason for rejection."
 )
+
+# Common Dutch words with a single audible contrast. Kept small enough to review by hand.
+_NEIGHBOURS = {
+    **{word: (group, "first") for group in (
+        ("kaart", "baard", "taart"), ("kat", "mat", "rat"), ("boot", "noot", "poot"),
+        ("raam", "naam", "faam"), ("bak", "dak", "pak"), ("vis", "mis", "wis"),
+        ("boek", "doek", "hoek"), ("boom", "room", "zoom"), ("huis", "muis", "buis"),
+    ) for word in group},
+    **{word: (("liep", "lief", "lied"), "last") for word in ("liep", "lief", "lied")},
+}
+
+
+def reviewed(lookup_id: int, surface: str) -> dict | None:
+    """Use a reviewed Dutch sound group, e.g. kaart, baard and taart differ at the start."""
+
+    term = surface.strip().casefold()
+    if neighbours := _NEIGHBOURS.get(term):
+        group, position = neighbours
+        explanation = f"Listen for the {position} sound in each word."
+        distractors = [practice.Distractor(text=word, kind="other", explanation=f"{word.capitalize()} has a different {position} sound.")
+                       for word in group if word != term]
+        draft = practice.Draft(lookup_id=lookup_id, explanation=explanation, distractors=distractors)
+        verdict = practice.Verdict(lookup_id=lookup_id, valid=True, reason="Reviewed Dutch pronunciation group")
+        return {"draft": draft.model_dump(), "verdict": verdict.model_dump()}
+    return None
 
 
 def transcribe(words: list[str], language: str) -> dict[str, str]:

@@ -60,17 +60,30 @@ class Extra(practice.Content):
     why: str = pd.Field(min_length=3, max_length=450)
 
 
-class Draft(practice.Content):
-    """Store a complex sentence as movable phrases, e.g. a verb separate from its subject."""
+class Proposal(practice.Content):
+    """Receive the source sentence once as tiles, e.g. a finite verb separate from its subject."""
 
     word_id: int
     english: str = pd.Field(min_length=12, max_length=330)
-    dutch: str = pd.Field(min_length=12, max_length=330)
     tiles: list[str] = pd.Field(min_length=4, max_length=10)
     extras: list[Extra] = pd.Field(max_length=4)
     pattern: str
     explanation: str = pd.Field(min_length=16, max_length=850)
     target_form: str = pd.Field(min_length=1, max_length=80)
+
+    def as_draft(self, language: str) -> "Draft":
+        """Build the displayed sentence from its tiles, including sentence-initial Dutch IJ."""
+
+        text = " ".join(self.tiles).rstrip(".!? ")
+        initial = 2 if language == "nl" and text.casefold().startswith("ij") else 1
+        sentence = text[:initial].upper() + text[initial:] + "."
+        return Draft(dutch=sentence, **self.model_dump(exclude={"dutch"}))
+
+
+class Draft(Proposal):
+    """Keep the verified full sentence for review, e.g. replay or read-aloud after solving."""
+
+    dutch: str = pd.Field(min_length=12, max_length=330)
 
     @property
     def bank(self) -> list[str]:
@@ -99,8 +112,8 @@ class Draft(practice.Content):
             raise ValueError("Each block needs distinct, readable text")
         if phrases:
             lengths = [len(label.split()) for label in labels]
-            if min(lengths) < 2 or sum(length >= 4 for length in lengths[:len(self.tiles)]) < 2:
-                raise ValueError("Use multiword constituents throughout, with at least two solution blocks of four words or more")
+            if min(lengths) < 2 or sum(length >= 3 for length in lengths[:len(self.tiles)]) < 2:
+                raise ValueError("Use multiword constituents throughout, with at least two solution blocks of three words or more")
         if normalized(self.dutch) != normalized(" ".join(self.tiles)):
             raise ValueError("The source blocks do not reconstruct the learning-language sentence")
         if not re.search(rf"(?<!\w){re.escape(self.target_form.strip())}(?!\w)", self.dutch, re.I):
@@ -110,7 +123,7 @@ class Draft(practice.Content):
 class Drafts(practice.Content):
     """Return each proposed question with its selected vocabulary identity."""
 
-    questions: list[Draft]
+    questions: list[Proposal]
 
 
 class Verdict(practice.Content):
@@ -120,6 +133,19 @@ class Verdict(practice.Content):
     valid: bool
     reason: str
     orders: list[list[int]] = pd.Field(max_length=24)
+
+    def align(self, draft: Draft, language: str) -> tuple[Draft, "Verdict"]:
+        """Adopt a blind-solved order of the intended tiles, e.g. a valid clause placement the writer missed."""
+
+        expected = list(range(len(draft.tiles)))
+        if (not self.valid or not self.orders or expected in self.orders
+                or any(sorted(order) != expected for order in self.orders)):
+            return draft, self
+        order = self.orders[0]
+        tiles = [draft.tiles[idx] for idx in order]
+        positions = {idx: pos for pos, idx in enumerate(order)}
+        verdict = self.model_copy(update={"orders": [[positions[idx] for idx in alt] for alt in self.orders]})
+        return draft.model_copy(update={"tiles": tiles}).as_draft(language), verdict
 
     def check(self, draft: Draft) -> None:
         """A decoy in any valid reconstruction disqualifies the exercise."""

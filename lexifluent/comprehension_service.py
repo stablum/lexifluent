@@ -12,6 +12,7 @@ from lexifluent import i18n
 from lexifluent import comprehension as comp
 from lexifluent import comprehension_audio
 from lexifluent import comprehension_generate
+from lexifluent import openai_client
 from lexifluent import practice
 from lexifluent import practice_ready
 from lexifluent import word_select
@@ -150,7 +151,7 @@ class ComprehensionService:
             report(i18n.tr('Revising questions flagged by the independent review…'))
             try:
                 fixed = self._provider.repair_questions(passage, exc.questions, opts.level)
-            except ValueError as err:
+            except (ValueError, openai_client.StructuredOutputError) as err:
                 raise comp.DraftRejected(f'{exc}\n{err}') from err
             pid = self._db.comprehension_cache(fixed, opts, words, self.policy, replaces=(row['id'], str(exc)))
         try:
@@ -169,7 +170,7 @@ class ComprehensionService:
             try:
                 verdict = self._provider.audit(passage, opts.level)
                 self._db.comprehension_approve(passage_id, verdict)
-            except (comp.AuditIncomplete, pd.ValidationError) as exc:
+            except (comp.AuditIncomplete, pd.ValidationError, openai_client.StructuredOutputError) as exc:
                 if attempt:
                     raise comp.AuditIncomplete('The independent passage review was incomplete.') from exc
             else:
@@ -199,7 +200,7 @@ class ComprehensionService:
         report(i18n.tr('Preparing a passage with exactly the requested questions…'))
         try:
             passage = self._provider.generate(document)
-        except pd.ValidationError as exc:
+        except (pd.ValidationError, openai_client.StructuredOutputError) as exc:
             raise comp.DraftRejected('The generated round has an invalid structure.') from exc
         pid = self._db.comprehension_cache(passage, opts, words, self.policy)
         return self._db.comprehension_passage(pid)

@@ -16,7 +16,7 @@ _TILES = {
     ),
     word_order.Variant.PHRASES: (
         "Return 4–7 substantial <learning> blocks in canonical order. Every block, including extras, must have at least two words. "
-        "At least two correct blocks must have four or more words. Use coherent constituents such as a full noun phrase, "
+        "At least two correct blocks must have three or more words. Use coherent constituents such as a full noun phrase, "
         "a time or reason phrase, an intact short subordinate or relative clause, or a main-clause predicate. "
         "Keep conjunctions with their clauses. Give the learner real clause or constituent placement to solve, such as "
         "fronting with an inverted main clause, a relative clause following its antecedent, or the position of a reason clause. "
@@ -40,10 +40,9 @@ class Generator(practice_ai.StructuredGenerator):
             "Mix contexts and avoid the recently shown examples. "
             + _TILES[opts.variant] +
             "Preserve necessary internal commas and ordinary lexical capitalization in the tiles. Omit capitalization "
-            "added solely by sentence position, and leave terminal punctuation off the tiles. Include the correctly "
-            "capitalized and punctuated full <learning> sentence as dutch, and the <reference> prompt as english. "
-            "Make dutch by joining the final solution tiles in order. Verify that it contains the exact same words "
-            "in the same order, including articles and particles. "
+            "added solely by sentence position, and leave terminal punctuation off the tiles. Write a statement. "
+            "The solution tiles will become the full <learning> sentence. Include every word, including articles and particles. "
+            "Use english for the complete <reference> prompt. "
             "Each tile must be distinct even ignoring case and punctuation. "
             "Return exactly the specified number of distinct extra tiles. Use plausible distractors at the requested "
             "block size, but never ones usable in a faithful <learning> reconstruction. "
@@ -51,7 +50,8 @@ class Generator(practice_ai.StructuredGenerator):
             "teach the crucial word-order rules using the actual <learning> clauses. If quality_feedback is provided, fix it."
         )
         document = {"targets": targets, "extra_tiles_per_question": opts.extras}
-        return self._request(word_order.Drafts, prompt, document, timeout=130).questions
+        drafts = self._draft_batch(word_order.Drafts, word_order.Proposal, "word_id", [row["word_id"] for row in targets])
+        return [item.as_draft(self.pair.learning) for item in self._request(drafts, prompt, document, timeout=130).questions]
 
     def audit(self, proposals: list[tuple[dict, word_order.Draft]], variant: word_order.Variant) -> list[word_order.Verdict]:
         """Solve shuffled banks without seeing intended order, membership, or the writer's explanation."""

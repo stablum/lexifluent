@@ -269,12 +269,18 @@ def snapshot(settings: Settings | None = None, *, draft_keys: dict[str, str] | N
         _task_settings.reset(token)
 
 
-def text_profile(args: argparse.Namespace) -> Profile | None:
+def text_profile(args: argparse.Namespace | None = None) -> Profile | None:
     """Resolve the current text provider from a pipeline or GUI task snapshot."""
 
     settings = getattr(args, "_ai_settings", None) or _task_settings.get() or _library_settings
     return settings.text
 
+
+def using_workers_ai() -> bool:
+    """Apply Workers AI recovery to the current text selection, e.g. a practice preparation job."""
+
+    profile = text_profile()
+    return profile is not None and profile.provider == Provider.CLOUDFLARE
 
 def speech_profile(args: argparse.Namespace) -> Profile | None:
     """Read the fixed speech selection for a library-owned pipeline."""

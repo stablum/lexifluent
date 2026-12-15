@@ -113,6 +113,22 @@ class OrderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verdict.check(word_order.Draft.model_validate_json(row["body_json"]))
 
+    def test_blind_solver_can_reorder_the_same_tiles(self):
+        """Store the verified order and its remapped IDs while continuing to reject decoys."""
+
+        original = self.provider.audit
+
+        def rebase(proposals, variant):
+            """Confirm just the alternate ordering from the fixture solver."""
+            return [item.model_copy(update={"orders": [item.orders[1]]}) for item in original(proposals, variant)]
+
+        with mock.patch.object(self.provider, "audit", side_effect=rebase):
+            session = self.engine.start(word_order.Options(count=1), lambda _: None)
+        row = self.db.word_order_current(session)
+        draft = word_order.Draft.model_validate_json(row["body_json"])
+        self.assertEqual(draft.tiles[2], "als het regent")
+        self.assertEqual(self.db.word_order_answer(row["id"], [0, 1, 2, 3, 4], 900)["outcome"], "correct")
+
     def test_variants_consume_independent_stock_and_keep_both_rounds(self):
         """Practice clauses without stopping a word round or mixing the two progress histories."""
 
