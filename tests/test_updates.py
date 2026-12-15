@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+from lexifluent import library_updates
 from lexifluent import releases
 from tools import install
 from tools import upgrade_checkout
@@ -51,3 +52,50 @@ class Updates(unittest.TestCase):
                     with self.assertRaisesRegex(RuntimeError, "does not match"):
                         upgrade_checkout.advance(root)
                     self.assertFalse(any(call.args[1] == "merge" for call in git.call_args_list))
+
+    def test_desktop_update_only_requests_shutdown_after_launch(self) -> None:
+        """Check cancellation, launch failure and the successful Windows handoff."""
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / ".git").mkdir()
+            (root / "update.cmd").touch()
+            window = mock.Mock()
+            release = releases.Release("0.8.1")
+            dialog = library_updates.QtWidgets.QMessageBox
+            buttons = dialog.StandardButton
+            with (
+                mock.patch.object(library_updates.cfg, "PROJECT_DIR", root),
+                mock.patch.object(library_updates.sys, "platform", "win32"),
+                mock.patch.object(subprocess, "CREATE_NEW_CONSOLE", 0x10, create=True),
+                mock.patch.object(dialog, "question", return_value=buttons.Cancel) as question,
+                mock.patch.object(dialog, "warning") as warn,
+                mock.patch.object(subprocess, "Popen") as launch,
+            ):
+                self.assertFalse(library_updates.offer_install(window, release))
+                launch.assert_not_called()
+                question.return_value = buttons.Yes
+                launch.side_effect = OSError("console unavailable")
+                self.assertFalse(library_updates.offer_install(window, release))
+                warn.assert_called_once()
+                launch.side_effect = None
+                self.assertTrue(library_updates.offer_install(window, release))
+                self.assertEqual(launch.call_args.kwargs["cwd"], root)
+                self.assertEqual(launch.call_args.kwargs["creationflags"], 0x10)
+                self.assertIn("Wait-Process", launch.call_args.args[0][-1])
+                self.assertIn(r".\update.cmd", launch.call_args.args[0][-1])
+
+    def test_desktop_update_opens_instructions_for_source_archive(self) -> None:
+        """Keep the desktop open when the source has no Git checkout to update."""
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "update.cmd").touch()
+            release = releases.Release("0.8.1")
+            with (
+                mock.patch.object(library_updates.cfg, "PROJECT_DIR", root),
+                mock.patch.object(library_updates.sys, "platform", "win32"),
+                mock.patch.object(library_updates.QtGui.QDesktopServices, "openUrl") as open_url,
+            ):
+                self.assertFalse(library_updates.offer_install(mock.Mock(), release))
+                self.assertEqual(open_url.call_args.args[0].toString(), release.url)

@@ -151,7 +151,7 @@ The desktop app supports this workflow:
 6. Optionally run the unchanged one-video subtitle pipeline for videos first
    discovered after a channel's initial baseline check.
 7. Double-click downloaded videos to open the same English-first dual-subtitle
-   `mpv` view used by the CLI.
+   `mpv` view used by the CLI and resume unfinished videos from catalog progress.
 8. Track furthest watched position and automatic watched status for library-launched
    playback without changing the user's mpv configuration.
 9. Queue multiple selected videos for serial download, repair, resume, or chapter
@@ -424,7 +424,11 @@ draft so you can retry.
 The desktop app checks GitHub version tags in the background shortly after
 startup and once a day while it is open. A newer stable version adds an
 **Update available** action next to the installed version in the status bar.
-Select it to open these instructions. Network failures are quiet.
+On Windows, select it in a Git checkout to confirm that Lexifluent should quit
+and run **update.cmd**. The updater opens a console, waits for the desktop and
+its tray icon to exit, and shows installation progress. Once it finishes,
+open Lexifluent again. On Linux and in Windows source archives, selecting the
+notice opens these instructions. Network failures are quiet.
 
 On Windows, quit Lexifluent (including its tray icon) and double-click
 **update.cmd** in a Git checkout. It runs `git pull --ff-only origin main`
@@ -1671,13 +1675,13 @@ is known. Marked entries join the Watched filter immediately, and their status
 survives restart, removal, redownload, and later playback. The action is disabled
 for entries already watched.
 
-Tracking uses a unique local JSON IPC named pipe supplied on that single mpv
-command line. It does not edit `mpv.conf`, pass `--no-config`, or interfere with
-`save-position-on-quit`. The endpoint disappears with the player process.
-Existing mpv watch-later files are not bulk-imported because their hashed
-filenames do not reliably distinguish never-watched from completed videos.
-Opening a resumable video from the library immediately teaches the catalog its
-resumed position.
+Tracking uses a unique local JSON IPC endpoint for each mpv process. When you
+double-click an unfinished download or choose **Play**, Lexifluent passes its
+saved catalog timestamp to mpv. This works with progress recorded before the
+update and on installations where mpv has never saved its own playback
+position. Chapter and vocabulary jumps use their requested timestamp. When
+there is no catalog resume point, mpv can still use its own watch-later
+bookmark. Your mpv configuration stays in place.
 
 ### Existing Downloads And Metadata Backfill
 

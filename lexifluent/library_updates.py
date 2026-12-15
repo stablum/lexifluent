@@ -1,9 +1,48 @@
-"""Check for stable releases away from the Qt event loop."""
+"""Check for stable releases and hand off installation to the checkout updater."""
 
-from PySide6 import QtCore
+import os
+from pathlib import Path
+import subprocess
+import sys
 
+from PySide6 import QtCore, QtGui, QtWidgets
+
+from lexifluent import cfg
+from lexifluent import i18n
 from lexifluent import library_workers
 from lexifluent import releases
+
+
+def offer_install(window: QtWidgets.QWidget, release: releases.Release) -> bool:
+    """Return whether the desktop should quit after opening the updater console."""
+
+    root = cfg.PROJECT_DIR
+    script = root / "update.cmd"
+    if sys.platform != "win32" or not (root / ".git").exists() or not script.is_file():
+        QtGui.QDesktopServices.openUrl(QtCore.QUrl(release.url))
+        return False
+
+    buttons = QtWidgets.QMessageBox.StandardButton
+    answer = QtWidgets.QMessageBox.question(
+        window, i18n.tr("Update {version} available", version=release.version),
+        i18n.tr("Quit Lexifluent and run the updater now?"), buttons.Yes | buttons.Cancel, buttons.Cancel,
+    )
+    if answer != buttons.Yes:
+        return False
+
+    system = Path(os.environ.get("SystemRoot", r"C:\Windows"))
+    powershell = system / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    # Wait for the process to release its workers and Python DLLs before changing the environment.
+    command = f"Wait-Process -Id {os.getpid()} -ErrorAction SilentlyContinue; & .\\{script.name}; exit $LASTEXITCODE"
+    try:
+        subprocess.Popen(
+            [str(powershell), "-NoProfile", "-NonInteractive", "-Command", command],
+            cwd=root, creationflags=subprocess.CREATE_NEW_CONSOLE,
+        )
+    except OSError as exc:
+        QtWidgets.QMessageBox.warning(window, i18n.tr("Could not start the updater"), str(exc))
+        return False
+    return True
 
 
 class UpdateCheck(QtCore.QObject):

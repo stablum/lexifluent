@@ -532,7 +532,7 @@ class LibraryService(
         *,
         start_seconds: float | None = None,
     ) -> None:
-        """Open a downloaded record through the exact shared mpv policy.
+        """Resume a downloaded video from the catalog unless a start time is requested.
 
         Example: `service.play(video_id, report, start_seconds=90)` jumps to a chapter.
         """
@@ -540,6 +540,14 @@ class LibraryService(
         record = self.db.video(video_id)
         if not record or not record.local or not record.local.path.exists():
             raise RuntimeError("download this video before playing it")
+        saved = record.playback
+        if start_seconds is None and saved and saved.completed_at is None:
+            position = saved.position_seconds
+            duration = saved.duration_seconds or record.meta.details.duration
+            if 0 < position < (duration or math.inf):
+                policy = self.db.watch_policy()
+                if not playback_progress.make(video_id, position, duration, policy=policy).completed:
+                    start_seconds = position
         proc.require_command("mpv")
         srts = playback.sidecar_subtitles(record.local.path, self.db.pair.reference)
 

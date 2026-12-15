@@ -24,6 +24,7 @@ from lexifluent import library_service  # noqa: E402
 from lexifluent import library_types as types  # noqa: E402
 from lexifluent import output_lock  # noqa: E402
 from lexifluent import pipeline_progress as progress  # noqa: E402
+from lexifluent import playback_progress  # noqa: E402
 from lexifluent import task_cancel  # noqa: E402
 
 
@@ -128,6 +129,35 @@ class DeferredPlaybackTests(unittest.TestCase):
         for suffix in ("srt", "en.srt"):
             (video_dir / f"{video_id}.{suffix}").write_text(cue, encoding="utf-8")
         self._service.scan_local()
+
+    def test_double_click_passes_saved_catalog_position_to_mpv(self) -> None:
+        """Resume from SQLite without needing an mpv bookmark, e.g. at 15%."""
+
+        video_id = "aaaaaaaaaaa"
+        self._make_ready(video_id)
+        self._service.db.record_playback(playback_progress.make(video_id, 13.5, 90))
+        self._window.refresh()
+        play = library_service.LibraryService.play.__get__(self._service)
+        with (
+            mock.patch.object(self._service, "play", play),
+            mock.patch("lexifluent.proc.require_command"),
+            mock.patch("lexifluent.playback.proc.run") as run,
+        ):
+            self._activate(video_id)
+            self.assertEqual(len(self._players), 1)
+            self._players.pop().run()
+            cmd = run.call_args.args[0]
+            self.assertIn("--start=13.5", cmd)
+
+            self._window._play_chapter(0)
+            self._players.pop().run()
+            self.assertIn("--start=0", run.call_args.args[0])
+
+            self._service.db.mark_watched(video_id)
+            self._window.refresh()
+            self._activate(video_id)
+            self._players.pop().run()
+            self.assertFalse(any(str(arg).startswith("--start=") for arg in run.call_args.args[0]))
 
     def test_repeated_activation_plays_once_despite_selection_and_filter_changes(self) -> None:
         """Keep initial processing silent and pin one later playback request to its ID.
