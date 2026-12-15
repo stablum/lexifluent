@@ -52,7 +52,7 @@ def _history(db) -> tuple[list[dict], list[dict], list[dict], set[int]]:
             "GROUP BY s.id ORDER BY s.created_at DESC")]
         saved = {row[0] for row in conn.execute(
             f"SELECT DISTINCT l.word_id FROM ({vocabulary_db.OCCURRENCES}) e "
-            "JOIN vocab_lookups l ON l.id=e.lookup_id JOIN vocab_words w ON w.id=l.word_id WHERE w.language='nl'"
+            "JOIN vocab_lookups l ON l.id=e.lookup_id JOIN vocab_words w ON w.id=l.word_id WHERE w.language=learning_language()"
         )}
     return rows, states, rounds, saved
 

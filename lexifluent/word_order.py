@@ -102,9 +102,9 @@ class Draft(practice.Content):
             if min(lengths) < 2 or sum(length >= 4 for length in lengths[:len(self.tiles)]) < 2:
                 raise ValueError("Use multiword constituents throughout, with at least two solution blocks of four words or more")
         if normalized(self.dutch) != normalized(" ".join(self.tiles)):
-            raise ValueError("The source blocks do not reconstruct the Dutch sentence")
+            raise ValueError("The source blocks do not reconstruct the learning-language sentence")
         if not re.search(rf"(?<!\w){re.escape(self.target_form.strip())}(?!\w)", self.dutch, re.I):
-            raise ValueError("The saved vocabulary form is missing from the Dutch sentence")
+            raise ValueError("The saved vocabulary form is missing from the learning-language sentence")
 
 
 class Drafts(practice.Content):

@@ -38,20 +38,20 @@ class ComprehensionReviewDbMixin:
             conn.execute('BEGIN IMMEDIATE')
             raw = conn.execute(schema.PRESENTATION + ' WHERE p.id=?', (presentation_id,)).fetchone()
             if raw is None or raw['shown_at'] is None:
-                raise ValueError('Open eerst de vraag.')
+                raise ValueError('Open the question before answering.')
             if raw['answer_text'] is not None:
                 return self._comprehension_row(raw)
             if raw['status'] != 'active' or raw['flagged_at'] is not None:
-                raise ValueError('Deze ronde is niet meer actief.')
+                raise ValueError('This round has ended.')
             question = comp.Question.model_validate_json(raw['body_json'])
             idx = answer if isinstance(answer, int) and not isinstance(answer, bool) else None
             if question.kind == 'mc':
                 if idx not in range(4):
-                    raise ValueError('Kies één antwoord.')
+                    raise ValueError('Choose one answer.')
                 text = question.choices[idx].text
             else:
                 if not isinstance(answer, str) or not 1 <= len(answer.strip()) <= 4000:
-                    raise ValueError('Schrijf een antwoord van 1–4000 tekens.')
+                    raise ValueError('Write an answer of 1–4000 characters.')
                 text = answer.strip()
             conn.execute('UPDATE comprehension_presentations SET answer_text=?,selected_idx=?,answered_at=?,elapsed_ms=? WHERE id=?',
                          (text, idx, time.time(), max(0, elapsed_ms), presentation_id))
@@ -106,11 +106,11 @@ class ComprehensionReviewDbMixin:
             conn.execute('BEGIN IMMEDIATE')
             raw = conn.execute(schema.PRESENTATION + ' WHERE p.id=?', (presentation_id,)).fetchone()
             if raw is None or raw['answer_text'] is None:
-                raise ValueError('Het antwoord is nog niet ingediend.')
+                raise ValueError('Submit your answer before checking it.')
             if raw['outcome'] is not None:
                 return self._comprehension_row(raw)
             if raw['flagged_at'] is not None:
-                raise ValueError('Deze tekst is gemeld.')
+                raise ValueError('This passage was reported.')
             row = dict(raw)
             question = comp.Question.model_validate_json(row['body_json'])
             grade.check(row['answer_text'], question)

@@ -1,4 +1,4 @@
-"""Define grounded Dutch passage exercises and criterion-based feedback.
+"""Define grounded passage exercises and criterion-based feedback.
 
 Example: reading and listening share an audited story but keep independent attempts and progress.
 """
@@ -13,6 +13,9 @@ import pydantic as pd
 from lexifluent import i18n
 from lexifluent import practice
 from lexifluent import vocabulary_learning as learning
+
+
+EXACT_MATCH = 'approved_exact_match'
 
 
 class Direction(str, enum.Enum):
@@ -72,7 +75,7 @@ class Options(pd.BaseModel):
         """Require a bounded real round; e.g. zero open questions is valid when multiple-choice questions remain."""
 
         if not 1 <= self.mc + self.open <= 30:
-            raise ValueError("Kies samen 1–30 vragen.")
+            raise ValueError(i18n.tr('Choose a total of 1–30 questions.'))
         return self
 
     @property
@@ -147,22 +150,22 @@ class Passage(practice.Content):
         """Check the requested shape and collect question defects for focused repair, e.g. a wrong quote."""
 
         if len(self.paragraphs) != opts.paragraphs or any(len(p.split()) < opts.level.min_paragraph_words for p in self.paragraphs):
-            raise DraftRejected("Het aantal alinea's of de tekstlengte klopt niet.")
+            raise DraftRejected("The passage has the wrong paragraph count or length.")
         if sum(q.kind == "mc" for q in self.questions) != opts.mc or sum(q.kind == "open" for q in self.questions) != opts.open:
-            raise DraftRejected("Het aantal meerkeuzevragen en open vragen klopt niet.")
+            raise DraftRejected("The multiple-choice or open question count does not match the request.")
         if opts.genre != "mixed" and self.genre != opts.genre:
-            raise DraftRejected("De tekstsoort klopt niet.")
+            raise DraftRejected("The passage genre does not match the request.")
         target_ids = {t.word_id for t in self.targets}
         if len(target_ids) > opts.words:
-            raise DraftRejected(f"De tekst gebruikt meer dan {opts.words} gekozen woorden.")
+            raise DraftRejected(f"The passage uses more than {opts.words} selected words.")
         if target_ids - candidate_ids or len(self.targets) != len(target_ids):
-            raise DraftRejected("De tekst verwijst naar onbekende of dubbele woordenschat.")
+            raise DraftRejected("The passage refers to unknown or duplicate vocabulary targets.")
         text = "\n\n".join(self.paragraphs)
         for target in self.targets:
             if any(not form.strip() or not re.search(r"(?<!\w)" + re.escape(form) + r"(?!\w)", text, re.I) for form in target.forms):
-                raise DraftRejected("Een opgegeven woordvorm staat niet in de tekst.")
+                raise DraftRejected("A reported word form is missing from the passage.")
         if {q.key for q in self.questions} != set(range(1, opts.count + 1)):
-            raise DraftRejected("Vraagnummers ontbreken of zijn dubbel.")
+            raise DraftRejected("Question numbers are missing or duplicated.")
         issues = []
         for q in self.questions:
             if issue := self._question_issue(q, target_ids):
@@ -174,19 +177,19 @@ class Passage(practice.Content):
         """Identify a local violation, e.g. repeated options cannot pass independent review."""
 
         if len(q.word_ids) != len(set(q.word_ids)) or set(q.word_ids) - target_ids:
-            return "Een vraag verwijst naar onbekende of dubbele woordenschat."
+            return "The question refers to unknown or duplicate vocabulary targets."
         for item in q.evidence:
             if item.paragraph > len(self.paragraphs) or item.quote not in self.paragraphs[item.paragraph - 1]:
-                return "Een bewijsplaats staat niet in de genoemde alinea."
+                return "An evidence quote is missing from its stated paragraph."
         if q.kind == "mc":
             if len(q.choices) != 4 or q.correct_idx not in range(4) or q.rubric:
-                return "Een meerkeuzevraag heeft vier keuzes en één antwoord nodig."
+                return "A multiple-choice question needs four choices and one correct answer."
             if len({c.text.casefold().strip() for c in q.choices}) != 4:
-                return "Dubbele antwoordkeuzes."
+                return "Answer choices are duplicated."
         elif q.choices or q.correct_idx is not None or not 1 <= len(q.rubric) <= 5:
-            return "Een open vraag heeft vaste beoordelingscriteria nodig."
+            return "An open question needs fixed scoring criteria."
         if len({c.key for c in q.rubric}) != len(q.rubric):
-            return "Dubbele beoordelingscriteria."
+            return "Scoring criteria are duplicated."
         return None
 
 
@@ -218,7 +221,7 @@ class DraftRejected(ValueError):
     def from_questions(cls, questions: tuple[QuestionIssue, ...]) -> DraftRejected:
         """Keep question numbers in the diagnostic, e.g. a later audit can identify a repeat defect."""
 
-        reason = "\n".join(f"Vraag {q.key}: {q.explanation}" for q in questions)
+        reason = "\n".join(f"Question {q.key}: {q.explanation}" for q in questions)
         return cls(reason, questions)
 
 
@@ -238,10 +241,10 @@ class Audit(practice.Content):
         expected = {q.key: q for q in passage.questions}
         verdicts = {q.key: q for q in self.questions}
         if verdicts.keys() != expected.keys() or len(verdicts) != len(self.questions):
-            raise AuditIncomplete("De onafhankelijke tekstcontrole is niet volledig geslaagd.")
+            raise AuditIncomplete("The reviewer omitted or duplicated question decisions.")
         unsupported = {key: set(q.unsupported_word_ids) for key, q in verdicts.items()}
         if any(ids.difference(expected[key].word_ids) for key, ids in unsupported.items()):
-            raise AuditIncomplete("De tekstcontrole verwijst naar onbekende woordlabels.")
+            raise AuditIncomplete("The reviewer referred to unknown vocabulary targets.")
         if self.passage_issue.strip():
             raise DraftRejected(self.passage_issue)
         rejected = tuple(q for q in self.questions if not q.valid or q.answer_idx != expected[q.key].correct_idx)
@@ -261,10 +264,10 @@ class QuestionRepairs(practice.Content):
         replacements = {q.key: q for q in self.questions}
         wanted = {q.key for q in rejected}
         if replacements.keys() != wanted or len(self.questions) != len(wanted):
-            raise ValueError("De reparatie mist afgekeurde vragen of bevat extra vragen.")
+            raise ValueError("The repair omitted rejected questions or added unrelated ones.")
         questions = [replacements.get(q.key, q) for q in passage.questions]
         if any(old.kind != new.kind for old, new in zip(passage.questions, questions, strict=True)):
-            raise ValueError("De reparatie veranderde de gevraagde vraagsoorten.")
+            raise ValueError("The repair changed the requested question types.")
         return passage.model_copy(update={'questions': questions})
 
 
@@ -285,7 +288,7 @@ class WordResult(practice.Content):
 
 
 class Error(practice.Content):
-    """Localize a Dutch correction for hover feedback; e.g. a valid word with the wrong meaning remains distinct from spelling."""
+    """Locate a correction for hover feedback, e.g. highlight a wrong word in the submitted text."""
 
     kind: Literal['meaning', 'grammar', 'spelling', 'word_order', 'omission', 'extra', 'other']
     evidence: str
@@ -294,7 +297,7 @@ class Error(practice.Content):
 
 
 class Grade(practice.Content):
-    """Correct Dutch writing separately from content understanding; e.g. a correct idea with an article error retains comprehension credit."""
+    """Grade writing and understanding separately, e.g. a correct idea retains credit despite an article error."""
 
     confident: bool
     criteria: list[CriterionResult]
@@ -310,13 +313,13 @@ class Grade(practice.Content):
         """Ground all grading in the frozen rubric and actual answer; e.g. uncertain grading never advances shared review state."""
 
         if not self.confident or not self.corrected.strip():
-            raise ValueError("De beoordeling is onvoldoende zeker; je antwoord blijft bewaard.")
+            raise ValueError("The assessment is uncertain. Your answer is saved.")
         if {c.key for c in self.criteria} != {c.key for c in question.rubric} or len(self.criteria) != len(question.rubric):
-            raise ValueError("De beoordelaar heeft niet alle criteria afzonderlijk beoordeeld.")
+            raise ValueError("The reviewer did not assess every criterion separately.")
         if {w.word_id for w in self.words} != set(question.word_ids) or len(self.words) != len(question.word_ids):
-            raise ValueError("De woordbeoordeling is onvolledig.")
+            raise ValueError("The review did not assess every selected word.")
         if any(e.evidence and e.evidence.casefold() not in answer.casefold() for e in self.errors):
-            raise ValueError('Een foutmarkering staat niet in het ingediende antwoord.')
+            raise ValueError('A marked error is missing from the submitted answer.')
         learning.Corrections(vocabulary=self.vocabulary).check(self.learning_document(answer))
 
     @property

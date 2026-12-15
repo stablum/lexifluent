@@ -1,4 +1,4 @@
-"""Show Dutch comprehension trends, partial credit and shared word evidence.
+"""Show comprehension trends, partial credit and shared word evidence.
 
 Example: an improving content score remains visible before every complete answer becomes correct.
 """
@@ -14,6 +14,7 @@ from lexifluent import comprehension as comp
 from lexifluent import comprehension_stats
 from lexifluent import library_practice_progress as charts
 from lexifluent import library_practice_tables
+from lexifluent import practice
 
 
 def percent(value) -> str:
@@ -23,7 +24,7 @@ def percent(value) -> str:
 
 
 class Progress(QtWidgets.QWidget):
-    """Keep understanding and Dutch writing denominators visible; e.g. an article error does not lower content comprehension."""
+    """Show writing and understanding separately, e.g. article mistakes leave content scores intact."""
 
     def __init__(self, db, direction) -> None:
         """Construct read-only charts without preparing exercises; e.g. opening tracking never spends model tokens."""
@@ -90,7 +91,7 @@ class Progress(QtWidgets.QWidget):
                           i18n.tr('Multiple choice') if r['kind'] == 'mc' else i18n.tr('Open'), i18n.tr(comp.SKILLS[r['skill']]), percent(r['score']),
                           i18n.tr('Reported') if r['outcome'] == 'invalid' else '—' if r['language_correct'] is None else i18n.tr('Yes') if r['language_correct'] else i18n.tr('No'), r['prompt'], r['answer_text']] for r in data['answers']])
         self._tables.fill('Skills', [[i18n.tr(comp.SKILLS[r['skill']]), r['answers'], r['correct'], percent(r['score'])] for r in data['skills']])
-        self._tables.fill('Words', [[r['lemma'], 'NL → EN' if r['direction'] == 'nl_en' else 'EN → NL', r['assessed'], r['failures'],
+        self._tables.fill('Words', [[r['lemma'], practice.Direction(r['direction']).label_for(self._db.pair), r['assessed'], r['failures'],
                           percent(r['accuracy']), i18n.date_text(datetime.fromtimestamp(r['due_at']), '%d-%m %H:%M') if r['due_at'] else '—'] for r in data['words']])
         errors = []
         for row in data['errors']:

@@ -141,7 +141,7 @@ class ComprehensionDbMixin(comprehension_review_db.ComprehensionReviewDbMixin):
             conn.execute('BEGIN IMMEDIATE')
             row = conn.execute('SELECT validation_json,flagged_at FROM comprehension_passages WHERE id=?', (passage_id,)).fetchone()
             if row is None or row['validation_json'] is None or row['flagged_at'] is not None:
-                raise ValueError('Deze tekst is niet goedgekeurd.')
+                raise ValueError('The passage has not passed review.')
             questions = conn.execute('SELECT id,kind FROM comprehension_questions WHERE passage_id=? ORDER BY ordinal', (passage_id,))
             remaining, selected = {'mc': opts.mc, 'open': opts.open}, []
             for question in questions:
@@ -150,7 +150,7 @@ class ComprehensionDbMixin(comprehension_review_db.ComprehensionReviewDbMixin):
                     remaining[kind] -= 1
                     selected.append(question['id'])
             if any(remaining.values()):
-                raise ValueError('De ronde bevat niet het gevraagde aantal vragen.')
+                raise ValueError('The round is missing some requested questions.')
             now = time.time()
             if not background:
                 conn.execute("UPDATE comprehension_sessions SET status='stopped',finished_at=? WHERE direction=? AND status='active'", (now, opts.direction.value))
@@ -170,7 +170,7 @@ class ComprehensionDbMixin(comprehension_review_db.ComprehensionReviewDbMixin):
             conn.execute("UPDATE comprehension_sessions SET status='stopped',finished_at=? WHERE direction=? AND status='active'", (time.time(), opts.direction.value))
             cursor = conn.execute("UPDATE comprehension_sessions SET status='active',options_json=? WHERE id=? AND status='ready'", (opts.model_dump_json(), session_id))
             if cursor.rowcount != 1:
-                raise ValueError('Deze voorbereide ronde is al geopend.')
+                raise ValueError('This prepared round has already been opened.')
         return session_id
 
     @staticmethod
@@ -202,7 +202,7 @@ class ComprehensionDbMixin(comprehension_review_db.ComprehensionReviewDbMixin):
         with self._connect() as conn:
             row = conn.execute(schema.PRESENTATION + ' WHERE p.id=?', (presentation_id,)).fetchone()
             if row is None or row['flagged_at'] is not None or (row['status'] != 'active' and row['shown_at'] is None):
-                raise ValueError('Deze vraag is niet beschikbaar.')
+                raise ValueError('This question is unavailable.')
             now = time.time()
             conn.execute('UPDATE comprehension_presentations SET shown_at=COALESCE(shown_at,?) WHERE id=?', (now, presentation_id))
             conn.execute('UPDATE comprehension_sessions SET shown_at=COALESCE(shown_at,?) WHERE id=?', (now, row['session_id']))

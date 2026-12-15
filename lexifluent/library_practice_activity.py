@@ -118,7 +118,8 @@ class ActivityChart(QtWidgets.QWidget):
         painter.fillRect(self.rect(), QtGui.QColor("#1c212b"))
         painter.setPen(QtGui.QColor("#d9e3ef"))
         painter.drawText(12, 23, self._title)
-        legend = (("NL → EN", "#66d9ef"), ("EN → NL", "#ffd166"), (i18n.tr('Verbs'), "#c4a1ff"),
+        learning, reference = (code.upper() for code in self.pair)
+        legend = ((f"{learning} → {reference}", "#66d9ef"), (f"{reference} → {learning}", "#ffd166"), (i18n.tr('Verbs'), "#c4a1ff"),
                   (i18n.tr('Sentences'), "#ffac78"), (i18n.tr('Listening'), "#83e5af"), (i18n.tr('Comprehension'), "#f38cbb"))
         grammar_color = "#9cbbff"
         dutch = self.pair.learning == "nl"

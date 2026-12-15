@@ -171,7 +171,7 @@ class ComprehensionService:
                 self._db.comprehension_approve(passage_id, verdict)
             except (comp.AuditIncomplete, pd.ValidationError) as exc:
                 if attempt:
-                    raise comp.AuditIncomplete('De onafhankelijke tekstcontrole is niet volledig geslaagd.') from exc
+                    raise comp.AuditIncomplete('The independent passage review was incomplete.') from exc
             else:
                 return
 
@@ -200,7 +200,7 @@ class ComprehensionService:
         try:
             passage = self._provider.generate(document)
         except pd.ValidationError as exc:
-            raise comp.DraftRejected('De gegenereerde ronde heeft een ongeldige structuur.') from exc
+            raise comp.DraftRejected('The generated round has an invalid structure.') from exc
         pid = self._db.comprehension_cache(passage, opts, words, self.policy)
         return self._db.comprehension_passage(pid)
 
@@ -216,12 +216,12 @@ class ComprehensionService:
 
         row = self._db.comprehension_get(presentation_id)
         if row['answer_text'] is None:
-            raise ValueError('Dien eerst je antwoord in.')
+            raise ValueError('Submit your answer before checking it.')
         if row['outcome'] is not None:
             return row
         question = comp.Question.model_validate(row['content'])
         if question.kind != 'open':
-            raise ValueError('Meerkeuzevragen worden lokaal beoordeeld.')
+            raise ValueError('Multiple-choice questions are graded when submitted.')
         report(i18n.tr('Checking your answer and the meanings of words used…'))
         exact = verb_practice.normalized(row['answer_text']) == verb_practice.normalized(question.answer)
         grade = self._db.comprehension_proposal(presentation_id)
@@ -229,14 +229,14 @@ class ComprehensionService:
         if grade is not None:
             exact = False
         elif exact:
-            grade = comp.Grade(confident=True, criteria=[comp.CriterionResult(key=c.key, met=True, explanation=c.text) for c in question.rubric],
-                               language_correct=True, corrected=row['answer_text'], corrected_english='', explanation='Het antwoord voldoet aan alle criteria.',
-                               words=[comp.WordResult(word_id=wid, correct=True, explanation='Goedgekeurd antwoord.') for wid in question.word_ids], errors=[], vocabulary=[])
+            grade = comp.Grade(confident=True, criteria=[comp.CriterionResult(key=c.key, met=True, explanation='') for c in question.rubric],
+                               language_correct=True, corrected=row['answer_text'], corrected_english='', explanation='',
+                               words=[comp.WordResult(word_id=wid, correct=True, explanation='') for wid in question.word_ids], errors=[], vocabulary=[])
         else:
             passage = self._db.comprehension_passage(row['passage_id'])['content']
             grade = self._provider.grade(dict(paragraphs=passage['paragraphs'], question=question.model_dump(), learner_answer=row['answer_text']))
         grade.check(row['answer_text'], question)
-        policy = policy or dict(model='approved_exact_match' if exact else self._provider.model,
+        policy = policy or dict(model=comp.EXACT_MATCH if exact else self._provider.model,
                                 reasoning='none' if exact else self._provider.reasoning, version=comprehension_generate.GRADE_VERSION)
         self._db.comprehension_proposed(presentation_id, grade, policy)
         if grade.vocabulary:

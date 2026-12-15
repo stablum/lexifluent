@@ -230,10 +230,10 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Sentence generation, audit and correction | same dedicated `gpt-6-luna` / `medium` practice model; varied life contexts and word forms |
 | Word order and Phrase and clause order | 10 questions each, configurable 1–30, with 2 extra blocks per question, configurable 0–4 |
 | Ready practice rounds | up to twelve generated destinations with four background workers and one bounded standby per mode. Grammar rounds are assembled locally on entry. |
-| Listening | Dutch dictation; 10 questions, configurable 1–50; the Dutch transcript and English meaning stay hidden until feedback |
+| Listening | Dictation in the learning language; 10 questions, configurable 1–50; the transcript and reference translation stay hidden until feedback |
 | Practice voice | one saved preset per language pair for dictation, listening comprehension, and read-aloud. Choose local Piper or ZONOS3-Mini, or cloud-based Speechify or Cartesia. |
 | Optional pronunciation | **Read aloud** in text-based exercises. **Auto-read** is off initially and remembered across practice modes. |
-| Comprehension | Reading/listening comprehension (Leesbegrip/Luisterbegrip in Dutch UI); A1, A2, B1, B2 (default), or C1; 5 paragraphs, 5 four-choice and 3 open questions by default; learning content and feedback in Dutch |
+| Comprehension | Reading/listening comprehension in the learning language; A1, A2, B1, B2 (default), or C1; 5 paragraphs, 5 four-choice and 3 open questions by default |
 | Comprehension narration | normal and slow clips for the selected local or cloud voice. Switch voices on the same passage and see the transcript and feedback after submitting all answers. |
 | Shared vocabulary learning | word quizzes, translation, verb word-choice corrections and evidenced open comprehension answers share meaning reviews; dictation has its own review schedule and can discover unassessed vocabulary |
 | Vocabulary accretion | independent background lane; up to 12 discoveries per batch; cached positive/negative analyses; positive proposals independently verified before publication |
@@ -1226,8 +1226,10 @@ For **English · Italian**, Italian → English translation presents Italian and
 expects English. Dictation reads English and reveals its Italian translation
 with the correction. Sentence generation and its independent review check the
 language of each side. Lexifluent rebuilds older prepared sentence rounds under
-these checks and keeps submitted answers in the catalog. The supplied Dutch
-verb curricula are available in Dutch–English.
+these checks and keeps submitted answers in the catalog. Activity and
+comprehension history use the selected pair for direction labels. Vocabulary
+coverage counts saved words in the current learning language. The supplied
+Dutch verb curricula are available in Dutch–English.
 The subtitle pipeline uses the selected Whisper language for transcription and
 OpenAI for non-English reference subtitles. Word capture and sentence ordering
 are tuned for text with spaces between words.

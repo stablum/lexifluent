@@ -55,6 +55,18 @@ class ComprehensionTests(unittest.TestCase):
         row = next(row for row in self.db.comprehension_history(session) if row['kind'] == kind)
         return self.db.comprehension_open(row['id'])
 
+    def test_exact_open_answer_uses_the_passage_rubric_without_fixed_feedback(self):
+        """Give full local credit using the approved criteria and no fixed-language explanation."""
+
+        row = self._open(self._start(), kind='open')
+        self.db.comprehension_submit(row['id'], row['content']['answer'], 1000)
+        with mock.patch.object(self.provider, 'grade', side_effect=AssertionError('Unexpected provider request')):
+            result = self.engine.check(row['id'], lambda _: None)
+        self.assertEqual(result['model'], comp.EXACT_MATCH)
+        self.assertEqual(result['score'], 1)
+        self.assertEqual(result['grade']['explanation'], '')
+        self.assertEqual([item['key'] for item in result['grade']['criteria']], [item['key'] for item in row['content']['rubric']])
+
     def test_standby_is_consumed_once_without_api_calls_or_practice_exposure(self):
         """Reuse checked text after restart; e.g. opening a ready round still works with both providers unavailable."""
 
@@ -149,7 +161,7 @@ class ComprehensionTests(unittest.TestCase):
 
         audit = self.provider.audit
         with mock.patch.object(self.provider, 'audit', side_effect=lambda passage, level: audit(passage, level).model_copy(update={'questions': []})):
-            with self.assertRaisesRegex(comp.AuditIncomplete, 'niet volledig'):
+            with self.assertRaisesRegex(comp.AuditIncomplete, 'was incomplete'):
                 self._start()
         self.assertEqual(len(self.provider.audited), 2)
         self.assertEqual(self.db.comprehension_passage(1)['error'], '')
@@ -288,7 +300,7 @@ class ComprehensionTests(unittest.TestCase):
 
         self.assertEqual(len(self.provider.generated), 1)
         self.assertEqual(len(self.provider.audited), 1)
-        self.assertIn('bewijsplaats', self.provider.repaired[0][0].explanation)
+        self.assertIn('evidence quote', self.provider.repaired[0][0].explanation)
         self.assertEqual(self._open(session)['content']['evidence'][0]['quote'], quote)
 
     def test_passage_works_without_eligible_vocabulary(self):
@@ -314,7 +326,7 @@ class ComprehensionTests(unittest.TestCase):
         pid = self.db.comprehension_session(session)['passage_id']
         passage = comp.Passage.model_validate(self.db.comprehension_passage(pid)['content'])
         passage.targets = [comp.Target(word_id=wid, forms=['gemeente']) for wid in ids[:6]]
-        with self.assertRaisesRegex(comp.DraftRejected, 'meer dan 5'):
+        with self.assertRaisesRegex(comp.DraftRejected, 'more than 5'):
             passage.check(opts, set(ids))
 
     def test_audit_outage_reuses_its_saved_draft(self):
@@ -512,7 +524,7 @@ class ComprehensionTests(unittest.TestCase):
         source = self.db.comprehension_passage(self.db.comprehension_session(session)['passage_id'])
         passage = comp.Passage.model_validate(source['content'])
         passage.questions[0].evidence[0].quote = 'Deze zin staat nergens in de tekst.'
-        with self.assertRaisesRegex(ValueError, 'bewijsplaats'):
+        with self.assertRaisesRegex(ValueError, 'evidence quote'):
             passage.check(self.opts, {t.word_id for t in passage.targets})
 
     def test_concurrent_modalities_reserve_different_passages_from_shared_drafts(self):

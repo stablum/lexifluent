@@ -1,4 +1,4 @@
-"""Native Dutch comprehension options and mixed-format question cards.
+"""Native comprehension options and mixed-format question cards.
 
 Example: a multiple-choice answer uses the same guarded continuation as a corrected open response.
 """
@@ -114,7 +114,7 @@ class Options(QtWidgets.QWidget):
 
 
 class Card(written.WritingCard):
-    """Render Dutch choices or an open response with shared hover corrections; e.g. the private English metadata never reaches labels."""
+    """Render choices and open responses in the passage language, e.g. hover corrections use the submitted wording."""
 
     chosen = QtCore.Signal(int)
 
@@ -155,17 +155,22 @@ class Card(written.WritingCard):
                 self.editor.setPlainText(draft)
 
     def feedback(self, row) -> None:
-        """Reveal supported content, rubric points and minimal Dutch corrections; e.g. grammar problems remain separate from comprehension credit."""
+        """Show the rubric and relevant corrections, e.g. exact answers need only the approved criteria."""
 
         grade, q = row['grade'], row['content']
+        exact = row['model'] == comp.EXACT_MATCH
+        explanation = '' if exact else grade['explanation']
         self.show_feedback(written.Feedback(correct=row['score'] == 1, corrected=grade['corrected'], translation='',
-                                            explanation=grade['explanation'], errors=[]))
+                                            explanation=explanation, errors=[]))
         title = i18n.tr('Well understood') if row['score'] == 1 else i18n.tr('Partly understood') if row['score'] else i18n.tr('Review the explanation')
         language = '' if row['language_correct'] is None else i18n.tr(' · language correct') if row['language_correct'] else i18n.tr(' · language errors corrected')
         self._verdict.setText(i18n.tr('{title} · comprehension {score:.0%}{language}', title=title, score=row['score'], language=language))
-        details = [grade['explanation']]
+        details = [explanation] if explanation else []
         criteria = {c['key']: c['text'] for c in q['rubric']}
-        details.extend(f"{'✓' if c['met'] else '✕'} {criteria[c['key']]} — {c['explanation']}" for c in grade.get('criteria', []))
+        for item in grade.get('criteria', []):
+            line = f"{'✓' if item['met'] else '✕'} {criteria[item['key']]}"
+            note = item['explanation']
+            details.append(f"{line} — {note}" if note and not exact else line)
         details.extend(f"{e['evidence'] or i18n.tr('Missing')} → {e['correction']}\n{e['explanation']}" for e in grade.get('errors', []))
         details.extend(i18n.tr('Paragraph {paragraph}: ‘{quote}’', paragraph=e['paragraph'], quote=e['quote']) for e in grade['evidence'])
         self._details.setText('\n\n'.join(details))
