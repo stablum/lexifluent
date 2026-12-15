@@ -3,10 +3,26 @@ $ErrorActionPreference = 'Stop'
 $previousPath = $env:PATH
 $previousProtocol = [Net.ServicePointManager]::SecurityProtocol
 $log = $null
-$stage = 'Open the install log'
+$stage = 'Select setup components'
 $code = 1
 Push-Location -LiteralPath $PSScriptRoot
 try {
+    . (Join-Path $PSScriptRoot 'tools\windows-setup.ps1')
+    $paths = Get-LexifluentSetupPaths
+    $menu = $args -contains '--component-menu'
+    $windows = $null
+    $selection = $null
+    if ($menu) {
+        $selection = Show-LexifluentSetup $paths
+        if ($null -eq $selection) { exit 0 }
+        $windows = $selection.windows
+    } elseif ($args -contains '--refresh-tools') {
+        $windows = Get-LexifluentWindowsSelection $paths
+    } elseif ($args -contains '--install-tools') {
+        $windows = Get-LexifluentWindowsSelection $paths -Defaults
+    }
+
+    $stage = 'Open the install log'
     $logDir = Join-Path $env:LOCALAPPDATA 'lexifluent\logs'
     $null = [IO.Directory]::CreateDirectory($logDir)
     $log = Join-Path $logDir 'install.log'
@@ -24,14 +40,13 @@ try {
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     $machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
     $env:PATH = "$env:PATH;$userPath;$machinePath;$uvBin"
-    $installTools = $args -contains '--install-tools'
     $uvVersion = '0.13.13'
     $receipt = Join-Path $env:LOCALAPPDATA 'lexifluent\uv.sha256'
     $existing = Get-Command uv.exe -CommandType Application -ErrorAction SilentlyContinue
     $other = $null
     $refreshLocal = $false
     # Never replace an unrelated standalone uv merely because it uses the same folder.
-    if ($installTools -and $existing -and $existing.Source -eq (Join-Path $uvBin 'uv.exe') -and
+    if ($windows -and $existing -and $existing.Source -eq (Join-Path $uvBin 'uv.exe') -and
         (Test-Path -LiteralPath $receipt) -and
         (Get-Content -LiteralPath $receipt -Raw).Trim() -eq (Get-FileHash -LiteralPath $existing.Source).Hash) {
         $current = & $existing.Source --version
@@ -82,26 +97,44 @@ try {
     if ($args.Count -eq 1 -and $args[0] -eq '--uv-only') { exit 0 }
 
     $stage = 'Install Python and Lexifluent'
-    $options = @($args | Where-Object { $_ -ne '--install-tools' })
+    $options = @($args | Where-Object { $_ -notin '--install-tools', '--component-menu', '--refresh-tools' })
+    $shortcut = if ($windows -and -not $windows.shortcut) { '--no-desktop' } else { '--desktop' }
+    if ($selection) {
+        $piper = if ($selection.piper) { '--piper' } else { '--no-piper' }
+        $options += @($piper, '--whisper', $selection.whisper)
+    }
     # uv writes progress to stderr even on success. Use its exit code on PowerShell 5.1.
     & {
         $ErrorActionPreference = 'Continue'
         $PSNativeCommandUseErrorActionPreference = $false
-        & $uv run --no-project --python 3.14 python -m tools.install --desktop @args 2>&1
+        & $uv run --no-project --python 3.14 python -m tools.install $shortcut @args 2>&1
     } @options | ForEach-Object {
         Write-Host $_
         Add-Content -LiteralPath $log -Encoding UTF8 -Value $_.ToString()
     }
     $code = $LASTEXITCODE
     if ($code -ne 0) { throw "The installer exited with code $code." }
-    if ($installTools) {
+    if ($windows.tools) {
         # Release uv.exe before its package manager attempts to replace it.
         $stage = 'Install or update Windows tools'
-        $venv = if ($env:UV_PROJECT_ENVIRONMENT) { $env:UV_PROJECT_ENVIRONMENT } else { '.venv' }
-        $python = Join-Path $venv 'Scripts\python.exe'
-        & $python lexifluent_cli.py --install-tools
+        $tools = @($windows.tools)
+        & $paths.Python -m lexifluent.windows_tools @tools
         $code = $LASTEXITCODE
         if ($code -ne 0) { throw "Video tools setup failed with code $code. Retry with install-tools.cmd." }
+    }
+    if ($selection.zonos) {
+        $stage = 'Install ZONOS3-Mini'
+        & $paths.Python -m lexifluent.zonos_install
+        $code = $LASTEXITCODE
+        if ($code -ne 0) { throw "ZONOS3-Mini setup failed with code $code." }
+    }
+    if ($selection) {
+        $stage = 'Save selected Windows components'
+        Save-LexifluentWindowsSelection $paths $selection.windows
+        Write-Host ''
+        Write-Host 'Selected components are ready. Open launch.cmd to start Lexifluent.' -ForegroundColor Cyan
+        Write-Host 'Press any key to close this window.'
+        $null = Read-LexifluentSetupKey
     }
 } catch {
     $message = "${stage}: $($_.Exception.Message)"

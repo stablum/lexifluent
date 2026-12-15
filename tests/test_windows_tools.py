@@ -130,6 +130,24 @@ class ToolTests(unittest.TestCase):
         windows_tools.install()
         self._run.assert_not_called()
 
+    def test_only_selected_tools_are_required_and_installed(self) -> None:
+        """Installing Deno alone should work even if all other tools are absent."""
+
+        self._commands["winget"] = "winget"
+
+        def finish(cmd, **kwargs):
+            """Expose Deno after its own installer completes."""
+
+            self._commands["deno"] = "deno"
+            return subprocess.CompletedProcess(cmd, 0)
+
+        self._run.side_effect = finish
+        windows_tools.install(("deno",))
+        self._run.assert_called_once_with(
+            ["winget", "install", "--source", "winget", "--exact", "--id", "DenoLand.Deno"],
+            check=False, silence_seconds=None,
+        )
+
     def test_partial_or_stale_install_is_protected(self) -> None:
         """Stop before installing over ffprobe or adding an invalid registry hint."""
 
@@ -241,7 +259,7 @@ class UpdateTests(unittest.TestCase):
             git("init", "-b", "main")
             for version in ("first", "second"):
                 shutil.copyfile(cfg.PROJECT_DIR / "update.cmd", origin / "update.cmd")
-                (origin / "install-tools.cmd").write_text(f"@echo {version}>result.txt\nexit /b 0\n")
+                (origin / "install.cmd").write_text(f"@echo {version} %*>result.txt\nexit /b 0\n")
                 git("add", ".")
                 git("commit", "-m", version)
                 if version == "first":
@@ -249,8 +267,8 @@ class UpdateTests(unittest.TestCase):
             cmd = ["cmd.exe", "/d", "/c", "update.cmd"]
             result = subprocess.run(cmd, cwd=checkout, input=b"x", capture_output=True, timeout=30)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertEqual((checkout / "result.txt").read_text().strip(), "second")
-            (checkout / "install-tools.cmd").write_text("@echo unexpected>result.txt\n")
+            self.assertEqual((checkout / "result.txt").read_text().strip(), "second --refresh-tools")
+            (checkout / "install.cmd").write_text("@echo unexpected>result.txt\n")
             result = subprocess.run(cmd, cwd=checkout, input=b"x", capture_output=True, timeout=30)
             self.assertNotEqual(result.returncode, 0)
-            self.assertEqual((checkout / "result.txt").read_text().strip(), "second")
+            self.assertEqual((checkout / "result.txt").read_text().strip(), "second --refresh-tools")

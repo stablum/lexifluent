@@ -24,6 +24,48 @@ class InstallationTests(unittest.TestCase):
     """Exercise upgrades and cloud fallback without downloading optional engines."""
 
     @unittest.skipUnless(sys.platform == "win32", "Windows PowerShell")
+    def test_windows_setup_confirms_choices_before_persisting_them(self) -> None:
+        """Drive the console menu without installers, e.g. cancel after toggling Piper."""
+
+        script = r"""
+        $ErrorActionPreference = 'Stop'
+        . .\tools\windows-setup.ps1
+        function Clear-Host {}
+        function Read-LexifluentSetupKey { $keys.Dequeue() }
+        $paths = Get-LexifluentSetupPaths
+        $keys = [Collections.Generic.Queue[string]]::new([string[]]@('Spacebar', 'Escape'))
+        if (Show-LexifluentSetup $paths) { throw 'Cancel returned a selection' }
+        if (Test-Path -LiteralPath $paths.Windows) { throw 'Cancel wrote preferences' }
+        $keys = [Collections.Generic.Queue[string]]::new([string[]]@(
+            'Spacebar', 'DownArrow', 'RightArrow', 'RightArrow', 'DownArrow', 'Spacebar',
+            'DownArrow', 'DownArrow', 'Spacebar', 'DownArrow', 'Spacebar', 'DownArrow',
+            'Spacebar', 'DownArrow', 'Enter'
+        ))
+        $selection = Show-LexifluentSetup $paths
+        if ($selection.piper -or $selection.whisper -ne 'cpu' -or -not $selection.zonos) {
+            throw 'Unexpected selection of local engines'
+        }
+        if ($selection.windows.shortcut -or ($selection.windows.tools -join ',') -ne 'uv,mpv') {
+            throw 'Unexpected selection of Windows components'
+        }
+        if (Test-Path -LiteralPath $paths.Windows) { throw 'The menu wrote preferences itself' }
+        Save-LexifluentWindowsSelection $paths $selection.windows
+        Save-LexifluentWindowsSelection $paths $selection.windows
+        $saved = Get-LexifluentWindowsSelection $paths
+        if ($saved.shortcut -or ($saved.tools -join ',') -ne 'uv,mpv') {
+            throw 'The updater did not recover the confirmed selection'
+        }
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            env = os.environ | {"UV_PROJECT_ENVIRONMENT": str(Path(tmp) / ".new env")}
+            result = subprocess.run(
+                ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
+                cwd=cfg.PROJECT_DIR, env=env, capture_output=True, timeout=30,
+            )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(b"Install selected", result.stdout)
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows PowerShell")
     def test_windows_uv_path(self) -> None:
         """Exercise the installer's PATH merge without editing the test user's registry."""
 

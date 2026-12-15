@@ -25,8 +25,10 @@ rem Parse the whole block before Git can replace this script.
         pause
         exit /b 1
     )
-    call ".\install-tools.cmd"
+    call ".\install.cmd" --refresh-tools
     if errorlevel 1 exit /b 1
+    echo Lexifluent is ready. Open launch.cmd to start.
+    pause
     exit /b 0
 )
 :failed

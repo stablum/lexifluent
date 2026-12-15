@@ -40,7 +40,7 @@ class Options(NamedTuple):
         return subprocess.run(cmd, check=False).returncode
 
 
-def _installed_options(python: Path) -> Options:
+def installed_options(python: Path) -> Options:
     """Recover the existing Piper and Whisper selections when no receipt exists."""
 
     if not python.is_file():
@@ -89,7 +89,7 @@ def main(argv: list[str] | None = None) -> int:
         saved = Options()
     else:
         try:
-            saved = _installed_options(paths["python"])
+            saved = installed_options(paths["python"])
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             print(f"Could not read the installed engines: {exc}. Choose --piper or --no-piper and --whisper explicitly.",
                   file=sys.stderr)

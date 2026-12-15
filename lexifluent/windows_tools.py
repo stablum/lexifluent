@@ -1,5 +1,6 @@
 """Install Windows video dependencies, e.g. before the first YouTube download."""
 
+import argparse
 import json
 import os
 import re
@@ -13,6 +14,7 @@ from lexifluent import proc
 
 
 _PACKAGES = {"uv": "astral-sh.uv", "ffmpeg": "Gyan.FFmpeg", "mpv": "shinchiro.mpv", "deno": "DenoLand.Deno"}
+_TOOLS = tuple(_PACKAGES)
 _NO_UPDATE = 0x8A15002B  # WinGet APPINSTALLER_CLI_ERROR_UPDATE_NOT_APPLICABLE
 
 
@@ -201,12 +203,18 @@ def _persist(exe: Path) -> None:
         raise RuntimeError(f"Could not save the user PATH entry for {exe}.")
 
 
-def repair_path() -> dict[str, str]:
+def _binaries(tools: tuple[str, ...]) -> tuple[str, ...]:
+    """Include the companion executable when selecting FFmpeg, e.g. for duration checks."""
+
+    return (*tools, "ffprobe") if "ffmpeg" in tools else tools
+
+
+def repair_path(tools: tuple[str, ...] = _TOOLS) -> dict[str, str]:
     """Expose installed tools immediately and for future launches, e.g. after a WinGet upgrade."""
 
     refresh_path()
     unresolved = {}
-    for tool in (*_PACKAGES, "ffprobe"):
+    for tool in _binaries(tools):
         if shutil.which(tool):
             continue
         found = _outside_path(tool)
@@ -223,12 +231,13 @@ def repair_path() -> dict[str, str]:
     return unresolved
 
 
-def _plan() -> list[tuple[str, Package]]:
+def _plan(tools: tuple[str, ...] = _TOOLS) -> list[tuple[str, Package]]:
     """Plan each package separately before changes, e.g. protect a partial FFmpeg install."""
 
-    unresolved = repair_path()
+    unresolved = repair_path(tools)
     plan = []
-    for tool, identifier in _PACKAGES.items():
+    for tool in tools:
+        identifier = _PACKAGES[tool]
         exe = shutil.which(tool)
         if exe:
             package = _owner(Path(exe), tool)
@@ -251,10 +260,10 @@ def _plan() -> list[tuple[str, Package]]:
     return plan
 
 
-def install() -> None:
+def install(tools: tuple[str, ...] = _TOOLS) -> None:
     """Use each tool's own manager and prefer Scoop only for missing programs."""
 
-    for action, package in _plan():
+    for action, package in _plan(tools):
         manager, name = package.manager, package.name
         exe = shutil.which(manager)
         if not exe:
@@ -276,7 +285,23 @@ def install() -> None:
             code = result.returncode & 0xFFFFFFFF  # Windows HRESULT as an unsigned 32-bit value.
             if code and not (verb == "upgrade" and code == _NO_UPDATE):
                 raise RuntimeError(f"WinGet failed for {name} (exit code {result.returncode}).")
-    repair_path()
-    missing = [name for name in (*_PACKAGES, "ffprobe") if not shutil.which(name)]
+    repair_path(tools)
+    missing = [name for name in _binaries(tools) if not shutil.which(name)]
     if missing:
         raise RuntimeError(f"Missing from PATH: {', '.join(missing)}. Check the original installation and retry.")
+
+
+def main() -> None:
+    """Apply the Windows setup menu's confirmed package list, e.g. only mpv."""
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("tools", nargs="+", choices=_TOOLS)
+    args = parser.parse_args()
+    try:
+        install(tuple(dict.fromkeys(args.tools)))
+    except (OSError, RuntimeError) as exc:
+        parser.exit(1, f"{exc}\n")
+
+
+if __name__ == "__main__":
+    main()

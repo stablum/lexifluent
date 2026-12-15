@@ -344,8 +344,8 @@ install and launch it. No terminal commands are required.
 | **launch.cmd** | Open the desktop app directly, even when Windows cannot find uv. |
 | **install.cmd** | Install or refresh the app and its Start menu shortcut. |
 | **install-whisper.cmd** | Install local Whisper with automatic GPU detection. |
-| **install-tools.cmd** | Install or refresh Lexifluent with Windows video tools, including Deno. |
-| **update.cmd** | Pull the latest main branch and refresh the installation and video tools. |
+| **install-tools.cmd** | Choose and install optional engines and Windows tools from an interactive menu. |
+| **update.cmd** | Pull the latest main branch and refresh the selected components. |
 | **repair-uv.cmd** | Check or install uv and repair its user PATH entry without reinstalling Lexifluent. |
 
 You can also open **lexifluent** from the Start menu after installation.
@@ -363,10 +363,22 @@ To pass install options or run from an existing PowerShell terminal, use:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-For video, double-click **install-tools.cmd** (equivalent to
-`install.cmd --install-tools`). It syncs the selected Python engines and
-installs or updates FFmpeg (including ffprobe), mpv and Deno. Windows setup
-checks the origin of each tool separately, including uv.
+Close Lexifluent, including its tray icon, and double-click **install-tools.cmd**.
+Use **Up/Down** to move, **Space** to toggle a component, and **Left/Right**
+to choose **Off**, **Auto**, **CPU**, or **CUDA** for Whisper. Choose
+**Install selected** and press **Enter** to start setup. **Esc** cancels
+before installation. Python and uv support the base app.
+
+The menu starts with the existing Piper and Whisper settings. A fresh setup
+selects Piper, FFmpeg, mpv, Deno, and the Start menu shortcut. Select ZONOS3-Mini
+to build its local voice engine if Visual Studio C++ Build Tools and Rust are
+already installed. Setting Piper or Whisper to **Off** removes that Python
+engine from Lexifluent’s environment. Clearing a video tool skips its
+installation and updates, leaving any existing copy in place.
+
+To skip the menu and refresh all Windows video tools and the saved Python
+engines, run `install.cmd --install-tools`. Windows setup checks the origin
+of each tool separately, including uv.
 
 - If a tool is missing, Scoop is preferred. The extras bucket is added if
   needed for mpv. Without Scoop, setup uses WinGet from Microsoft's App
@@ -432,12 +444,12 @@ notice opens these instructions. Network failures are quiet.
 
 On Windows, quit Lexifluent (including its tray icon) and double-click
 **update.cmd** in a Git checkout. It runs `git pull --ff-only origin main`
-on main, then runs the updated **install-tools.cmd** even when Git is already
-up to date. It stops before installation if Git fails or tracked files have
-local changes. Python packages follow the pulled `uv.lock`, preserving your
-Piper and Whisper selections. If setup fails after pulling, retry with
-**install-tools.cmd**. For a first update from a version without these scripts,
-use `git pull` once.
+on main, then refreshes the app and selected Windows tools even when Git is
+already up to date. It stops before installation if Git fails or tracked
+files have local changes. Python packages follow the pulled `uv.lock`.
+Updates reuse your saved Piper, Whisper, video tool, and shortcut selections.
+If setup fails after pulling, retry with **install-tools.cmd**. For a first
+update from a version without these scripts, use `git pull` once.
 
 To update an existing Git checkout to the latest stable tag instead, quit lexifluent from the **lexifluent** menu or
 the tray, then run the installer with `--update` from the project folder.
