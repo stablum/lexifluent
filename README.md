@@ -9,6 +9,8 @@ and **Resources** to inspect storage, transfers, and AI usage. Launch it with
 `lexifluent.pyw`. The [language pair selector](#language-pairs) switches
 catalogs and exercises without restarting.
 
+[Install on Windows](#windows) or [install on Linux and WSL](#linux-and-wsl).
+
 `lexifluent_cli.py` runs the subtitle pipeline from a terminal. It accepts
 YouTube URLs or local video files, transcribes audio with local or hosted
 Whisper, and can review subtitles, translate them, generate bilingual chapters,
@@ -406,30 +408,51 @@ To set up tools from the installed subtitle CLI without processing a video,
 run `.\.venv\Scripts\python.exe lexifluent_cli.py --install-tools` in the
 project directory. You can also supply a video to continue into the pipeline.
 
-### Linux and Debian WSL
+### Linux and WSL
 
-On Debian or Ubuntu, install the system packages for video, Qt and the
-desktop keyring. Run these commands inside Debian when using WSL and
-keep the project checkout inside the Linux home directory.
+Extract the whole [source archive](https://github.com/stablum/lexifluent/tags)
+or clone the repository into a folder you want to keep. Open a terminal in
+that folder and run setup as your desktop user.
 
 ```sh
-sudo apt update
-sudo apt install curl ffmpeg mpv gnome-keyring dbus-user-session \
-  libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 \
-  libxcb-cursor0 libpulse0 libfontconfig1 libva-drm2 libva-x11-2
 sh ./install.sh
 ```
 
-For other Linux distributions, install the equivalent system packages through
-your package manager before running the installer. Install [Deno](https://docs.deno.com/runtime/getting_started/installation/)
-for YouTube in `~/.local/bin` or another directory on your desktop session's
-`PATH`. Open **lexifluent** from the application menu. You can also use
-`uv run --no-sync python -m lexifluent` from the checkout. WSL needs
-WSLg for the desktop window and audio. When saving a provider token for the
-first time, Debian may ask you to create a default keyring. Choose a password
-for the local keyring in the system prompt. On later saves, unlock the
-keyring if prompted. If saving fails, the AI providers tab keeps your
-draft so you can retry.
+Press **Enter** for the recommended setup, type a component's number to change
+it, or type **Q** to cancel. A fresh setup selects Piper for local voices,
+Qt and keyring libraries, FFmpeg, mpv, YouTube download support, and an
+application-menu shortcut. Whisper starts **Off**. Press **2** to cycle
+through **Auto**, **CPU**, **CUDA**, and **Off**. **Auto** checks for a usable
+NVIDIA GPU and falls back to CPU. You can rerun the menu to change your choices.
+Select **ZONOS3-Mini** to build its local voice engine if you already have
+C/C++ build tools and Rust installed.
+
+On Debian, Ubuntu, Fedora, Arch, and derivatives using the same package
+manager, setup reuses existing tools and asks for `sudo` when selected system
+packages are missing. It installs Deno in `~/.local/bin` when needed for
+YouTube and reuses a supported Deno or Node already on your PATH. If uv is
+missing, setup uses curl or wget to install it for your account.
+
+On other distributions, install FFmpeg (including `ffprobe`), mpv, a Secret
+Service keyring such as GNOME Keyring, and the equivalent Qt runtime libraries
+from your package manager. The [Qt requirements](https://doc.qt.io/qt-6/linux-requirements.html)
+list the X11/XCB dependencies. The locked PySide6 wheels require glibc 2.34
+or newer on x86-64 and 2.39 or newer on ARM64. Fedora's default
+`ffmpeg-free` has fewer codecs. Setup reuses an existing full FFmpeg build.
+
+Open **lexifluent** from the application menu, or run `sh ./launch.sh` from
+the project folder. The launcher uses the installed Python environment
+directly. If you move the folder, rerun setup there to refresh the menu entry.
+For unattended setup on a supported distribution, use
+`sh ./install.sh --install-tools --yes` with passwordless sudo for missing
+packages. Plain `sh ./install.sh` without a terminal refreshes the locked app
+and saved Python engines. Add `--no-desktop` to skip shortcut registration.
+
+For WSL, run setup inside the Linux distribution, keep the project under its
+Linux home directory, and use WSLg for the window and audio. For hosted
+providers, unlock the desktop keyring when saving your first API key. Create
+a default keyring if prompted. The AI providers tab keeps your draft if
+saving fails so you can retry after unlocking the keyring.
 
 ### First launch and updates
 
@@ -4902,6 +4925,17 @@ checkout in PowerShell:
 If the log reports a missing Microsoft Visual C++ runtime DLL, install the
 [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/)
 for your system architecture and rerun `install.cmd`.
+
+### Linux installation or startup fails
+
+Open `${XDG_STATE_HOME:-$HOME/.local/state}/lexifluent/logs`. The latest
+installer transcript is `install.log`, and the latest failed app launch
+is `startup.log`. For a desktop check that leaves your library closed, run
+`sh ./launch.sh --check-startup` in the project folder from your graphical
+session. If Qt reports a missing library, rerun `sh ./install.sh --install-tools`
+or install the equivalent libraries from your distribution. If Qt cannot
+connect to the display under WSL, check that WSLg is running and open the
+launcher from a WSL terminal.
 
 ### The terminal prompt does not return after closing the library window
 

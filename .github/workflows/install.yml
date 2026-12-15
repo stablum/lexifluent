@@ -23,11 +23,6 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.13"
-      - name: Install Linux Qt libraries
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 libpulse0 libfontconfig1 libva-drm2 libva-x11-2
       - name: Run the Windows installer
         if: runner.os == 'Windows'
         shell: powershell
@@ -40,8 +35,12 @@ jobs:
       - name: Run the Linux installer
         if: runner.os == 'Linux'
         run: |
-          sh ./install.sh
+          sh ./install.sh --install-tools --yes
           test -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/lexifluent.desktop"
+          command -v ffmpeg ffprobe mpv
+          sudo apt-get install -y xvfb xauth desktop-file-utils
+          desktop-file-validate "${XDG_DATA_HOME:-$HOME/.local/share}/applications/lexifluent.desktop"
+          QT_QPA_PLATFORM=xcb xvfb-run -a sh ./launch.sh --check-startup
       - name: Check that local runtimes are absent
         run: uv run --no-sync python -c "from importlib.util import find_spec; assert not any(map(find_spec, ('piper', 'torch', 'whisper', 'huggingface_hub')))"
       - name: Check Polars on the compatibility runtime
@@ -53,4 +52,4 @@ jobs:
           uv run --no-sync python -m lexifluent --help
           uv run --no-sync python lexifluent.pyw --help
           uv run --no-sync python lexifluent_cli.py --help
-          uv run --no-sync python -m unittest tests.test_install tests.test_windows_startup tests.test_windows_tools tests.test_updates tests.test_catalog_migrations tests.test_library_bootstrap tests.test_library_window_startup tests.test_language_pairs tests.test_cloud_tts tests.test_ai_profiles tests.test_resources
+          uv run --no-sync python -m unittest tests.test_install tests.test_windows_startup tests.test_windows_tools tests.test_updates tests.test_download_playback tests.test_catalog_migrations tests.test_library_bootstrap tests.test_library_window_startup tests.test_language_pairs tests.test_cloud_tts tests.test_ai_profiles tests.test_resources

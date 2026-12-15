@@ -110,13 +110,16 @@ class DownloadMode(StrEnum):
 
 
 def yt_dlp_js_runtime_args() -> list[str]:
-    """Select the first installed JavaScript runtime supported by yt-dlp.
+    """Let yt-dlp choose a supported version, e.g. fall back to Node when Deno is too old.
 
     Example: an installed Node returns `["--js-runtimes", "node"]`.
     """
 
-    runtime = next((name for name in cfg.YT_DLP_JS_RUNTIMES if shutil.which(name)), None)
-    return ["--js-runtimes", runtime] if runtime else []
+    args = []
+    for name in cfg.YT_DLP_JS_RUNTIMES:
+        if shutil.which(name):
+            args.extend(("--js-runtimes", name))
+    return args
 
 
 def clean_output_line(line: str) -> str:

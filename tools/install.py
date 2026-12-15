@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from tools import desktop
+from tools import linux_setup
 from tools import upgrade_checkout
 from tools import whisper_device
 from lexifluent import cfg
@@ -40,6 +41,28 @@ class Options(NamedTuple):
         return subprocess.run(cmd, check=False).returncode
 
 
+def _sync(args: argparse.Namespace, saved: Options, python: Path) -> int:
+    """Sync and save a usable engine selection, e.g. switch failed CUDA setup to CPU."""
+    device = args.whisper or saved.whisper
+    if args.whisper == "auto":
+        print("Checking NVIDIA CUDA support for Whisper...", flush=True)
+        device = "cuda" if whisper_device.probe(Path(sys.executable)) else "cpu"
+        print(f"Whisper auto-detection selected {device.upper()}.", flush=True)
+    options = Options(saved.piper if args.piper is None else args.piper, device)
+    if code := options.sync():
+        return code
+    if args.whisper == "auto" and device == "cuda":
+        print("Testing Whisper's CUDA runtime with PyTorch...", flush=True)
+        if not whisper_device.probe(python, verify=True):
+            print("CUDA test failed. Installing CPU Whisper instead.", flush=True)
+            options = options._replace(whisper="cpu")
+            if code := options.sync():
+                return code
+    yield_files.atomic_write(cfg.install_receipt(), json.dumps(options._asdict(), indent=2) + "\n")
+    print("Installed " + (", ".join(options.extras()) if options.extras() else "the base app for hosted inference") + ".")
+    return 0
+
+
 def installed_options(python: Path) -> Options:
     """Recover the existing Piper and Whisper selections when no receipt exists."""
 
@@ -65,8 +88,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--piper", action=argparse.BooleanOptionalAction, help="Install or remove local Piper.")
     parser.add_argument("--whisper", nargs="?", const="auto", choices=("auto", "none", "cpu", "cuda"),
                         help="Install local Whisper. Detect CUDA or CPU when no device is specified.")
-    parser.add_argument("--desktop", action=argparse.BooleanOptionalAction, default=False,
+    parser.add_argument("--desktop", action=argparse.BooleanOptionalAction,
                         help="Register the desktop app in the current user's application menu.")
+    parser.set_defaults(linux_setup=False, component_menu=False, install_tools=False, zonos=False, yes=False)
+    if sys.platform == "linux":
+        parser.add_argument("--linux-setup", action="store_true", help=argparse.SUPPRESS)
+        parser.add_argument("--component-menu", action="store_true", help="Choose Linux setup components interactively.")
+        parser.add_argument("--install-tools", action="store_true", help="Install Linux desktop libraries and video tools.")
+        parser.add_argument("--zonos", action="store_true", help="Build ZONOS3-Mini with the existing C/C++ and Rust toolchain.")
+        parser.add_argument("--yes", action="store_true", help="Accept package manager prompts with --install-tools.")
     argv = sys.argv[1:] if argv is None else argv
     args = parser.parse_args(argv)
     if args.update:
@@ -83,33 +113,31 @@ def main(argv: list[str] | None = None) -> int:
             return 1
     paths = proc.venv_paths()
     path = cfg.install_receipt()
-    if path.exists():
-        saved = Options(**json.loads(path.read_text(encoding="utf-8")))
-    elif args.piper is not None and args.whisper is not None:
-        saved = Options()
-    else:
-        try:
+    try:
+        if path.exists():
+            saved = Options(**json.loads(path.read_text(encoding="utf-8")))
+        elif args.piper is not None and args.whisper is not None:
+            saved = Options()
+        else:
             saved = installed_options(paths["python"])
-        except (OSError, ValueError, subprocess.SubprocessError) as exc:
-            print(f"Could not read the installed engines: {exc}. Choose --piper or --no-piper and --whisper explicitly.",
-                  file=sys.stderr)
+    except (OSError, TypeError, ValueError, subprocess.SubprocessError) as exc:
+        print(f"Could not read the installed engines: {exc}. Check {path} or specify your engine choices.",
+              file=sys.stderr)
+        return 1
+
+    linux_choices = None
+    if args.linux_setup or args.component_menu or args.install_tools:
+        try:
+            fresh = not path.exists() and not paths["python"].is_file()
+            linux_choices = linux_setup.configure(args, saved.piper, saved.whisper, fresh=fresh)
+            if args.component_menu and linux_choices is None:
+                print("Setup cancelled.")
+                return 0
+        except (OSError, RuntimeError, subprocess.SubprocessError, ValueError) as exc:
+            print(f"Linux components setup failed: {exc}", file=sys.stderr)
             return 1
-    device = args.whisper or saved.whisper
-    if args.whisper == "auto":
-        print("Checking NVIDIA CUDA support for Whisper...", flush=True)
-        device = "cuda" if whisper_device.probe(Path(sys.executable)) else "cpu"
-        print(f"Whisper auto-detection selected {device.upper()}.", flush=True)
-    options = Options(saved.piper if args.piper is None else args.piper, device)
-    if code := options.sync():
+    if code := _sync(args, saved, paths["python"]):
         return code
-    if args.whisper == "auto" and device == "cuda":
-        print("Testing Whisper's CUDA runtime with PyTorch...", flush=True)
-        if not whisper_device.probe(paths["python"], verify=True):
-            print("CUDA test failed. Installing CPU Whisper instead.", flush=True)
-            options = options._replace(whisper="cpu")
-            if code := options.sync():
-                return code
-    yield_files.atomic_write(path, json.dumps(options._asdict(), indent=2) + "\n")
     if args.desktop:
         try:
             desktop.check_runtime(paths)
@@ -119,14 +147,24 @@ def main(argv: list[str] | None = None) -> int:
         except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
             print(str(exc), file=sys.stderr)
             return 1
-    print("Installed " + (", ".join(options.extras()) if options.extras() else "the base app for hosted inference") + ".")
+    if args.zonos:
+        cmd = [str(paths["python"]), "-m", "lexifluent.zonos_install"]
+        if code := subprocess.run(cmd, check=False, cwd=cfg.PROJECT_DIR).returncode:
+            print("ZONOS3-Mini setup failed. Resolve the build error and retry with ./install.sh --zonos.", file=sys.stderr)
+            return code
+    if linux_choices is not None:
+        yield_files.atomic_write(linux_setup.receipt(), json.dumps(linux_choices, indent=2) + "\n")
     if args.desktop:
         print("Open lexifluent from your application menu.")
     missing = [exe for exe in ("ffmpeg", "ffprobe", "mpv") if not shutil.which(exe)]
-    if not any(map(shutil.which, cfg.YT_DLP_JS_RUNTIMES)):
+    js = linux_setup.supported_js() if args.linux_setup else any(map(shutil.which, cfg.YT_DLP_JS_RUNTIMES))
+    if not js:
         missing.append("Deno or Node")
     if missing:
-        print("Video tools missing from PATH: " + ", ".join(missing) + ". See Quick Start in README.md.")
+        hint = "See Quick Start in README.md."
+        if args.linux_setup:
+            hint = "Run ./install.sh --install-tools or see Linux Quick Start in README.md."
+        print("Video tools missing or outdated: " + ", ".join(missing) + ". " + hint)
     return 0
 
 

@@ -11,6 +11,7 @@ from unittest import mock
 
 from tools import desktop
 from tools import install
+from tools import linux_setup
 from lexifluent import ai_profiles
 from lexifluent import cfg
 from lexifluent import listening_tts
@@ -22,6 +23,74 @@ from lexifluent import sound_pairs
 
 class InstallationTests(unittest.TestCase):
     """Exercise upgrades and cloud fallback without downloading optional engines."""
+
+    def test_linux_menu_commits_only_confirmed_choices(self) -> None:
+        """Cancel without syncing, then install and reuse an explicit selection on a clean environment."""
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.dict(os.environ, {"UV_PROJECT_ENVIRONMENT": str(Path(tmp) / "venv")}),
+            mock.patch.object(sys, "platform", "linux"),
+            mock.patch.object(linux_setup, "distro", return_value=linux_setup._DISTROS["debian"]),
+            mock.patch.object(linux_setup, "supported_js", return_value="deno"),
+            mock.patch.object(linux_setup, "_prepare") as prepare,
+            mock.patch.object(install.Options, "sync", return_value=0) as sync,
+            mock.patch.object(install.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run,
+            mock.patch("builtins.input", side_effect=["1", "q", "1", "2", "2", "5", "7", "8", ""]),
+        ):
+            args = ["--linux-setup", "--component-menu"]
+            self.assertEqual(install.main(args), 0)
+            prepare.assert_not_called()
+            sync.assert_not_called()
+            run.assert_not_called()
+            self.assertFalse(linux_setup.receipt().exists())
+            self.assertEqual(install.main(args), 0)
+            choice = json.loads(linux_setup.receipt().read_text(encoding="utf-8"))
+            self.assertEqual(choice, dict(desktop_libs=True, ffmpeg=True, mpv=False, deno=True, shortcut=False))
+            self.assertEqual(json.loads(cfg.install_receipt().read_text(encoding="utf-8")),
+                             dict(piper=False, whisper="cpu"))
+            self.assertEqual(prepare.call_args.args[0], choice)
+            self.assertEqual(run.call_args.args[0][1:], ["-m", "lexifluent.zonos_install"])
+            with mock.patch.object(desktop, "register") as register:
+                self.assertEqual(install.main(["--linux-setup"]), 0)
+                register.assert_not_called()
+            self.assertEqual(prepare.call_count, 1)
+            self.assertEqual(run.call_count, 1)
+
+    def test_linux_packages_reuse_tools_and_dont_switch_package_managers(self) -> None:
+        """Leave existing media tools in place and use the owning distro for missing ones."""
+        choice = dict(desktop_libs=False, ffmpeg=True, mpv=True, deno=True, shortcut=True)
+        with (
+            mock.patch.object(linux_setup.platform, "freedesktop_os_release",
+                              return_value={"ID": "ubuntu", "ID_LIKE": "debian"}),
+            mock.patch.object(linux_setup.shutil, "which", side_effect=lambda name: f"/usr/bin/{name}"),
+            mock.patch.object(linux_setup, "supported_js", return_value="node"),
+            mock.patch.object(linux_setup, "_install_system") as install_system,
+            mock.patch.object(linux_setup, "_install_deno") as install_deno,
+        ):
+            family = linux_setup.distro()
+            self.assertEqual(family.manager, "apt-get")
+            linux_setup._prepare(choice, family, yes=True)
+            install_system.assert_not_called()
+            install_deno.assert_not_called()
+        with (
+            mock.patch.object(linux_setup.shutil, "which", side_effect=[None, "/usr/bin/mpv", "/usr/bin/ffmpeg", "/usr/bin/ffprobe", "/usr/bin/mpv"]),
+            mock.patch.object(linux_setup.Packages, "missing", return_value=["ffmpeg"]) as missing,
+            mock.patch.object(linux_setup, "_install_system") as install_system,
+        ):
+            linux_setup._prepare(choice | {"deno": False}, family, yes=True)
+            missing.assert_called_once_with(["ffmpeg"])
+            install_system.assert_called_once_with("apt-get", ["ffmpeg"], yes=True)
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux desktop launcher")
+    def test_linux_launcher_reports_missing_environment(self) -> None:
+        """Leave actionable startup logs, e.g. after the checkout environment is removed."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = os.environ | {"XDG_STATE_HOME": tmp, "UV_PROJECT_ENVIRONMENT": str(root / "no environment")}
+            result = subprocess.run(["sh", cfg.PROJECT_DIR / "launch.sh", "--check-startup"], cwd=root,
+                                    env=env, capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("Run ./install.sh", (root / "lexifluent/logs/startup.log").read_text(encoding="utf-8"))
 
     @unittest.skipUnless(sys.platform == "win32", "Windows PowerShell")
     def test_windows_setup_confirms_choices_before_persisting_them(self) -> None:

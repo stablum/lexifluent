@@ -26,23 +26,27 @@ $link.Save()
 
 
 def check_runtime(paths: dict[str, Path]) -> None:
-    """Verify the Windows Qt platform before publishing a shortcut, e.g. after a fresh sync."""
+    """Verify Qt before publishing a shortcut, e.g. with the current Wayland display."""
 
-    if os.name != "nt":
-        return
-    print("Checking the Windows desktop runtime...", flush=True)
+    print("Checking the desktop runtime...", flush=True)
     cmd = [str(paths["python"]), "-X", "faulthandler", "-m", "lexifluent", "--check-startup"]
-    env = os.environ | {"QT_FORCE_STDERR_LOGGING": "1"}
+    env = os.environ | {"QT_FORCE_STDERR_LOGGING": "1", "UV_PROJECT_ENVIRONMENT": str(paths["venv_dir"])}
+    if sys.platform == "linux" and not any(env.get(name) for name in ("DISPLAY", "WAYLAND_DISPLAY", "QT_QPA_PLATFORM")):
+        print("No graphical session detected. Checking Qt offscreen.", flush=True)
+        env["QT_QPA_PLATFORM"] = "offscreen"
     try:
         result = subprocess.run(cmd, check=False, cwd=cfg.PROJECT_DIR, env=env, timeout=30)
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise RuntimeError(f"Could not check the Windows desktop runtime: {exc}") from exc
+        raise RuntimeError(f"Could not check the desktop runtime: {exc}") from exc
     if result.returncode:
-        code = result.returncode & 0xFFFFFFFF  # Windows process status is a 32-bit value.
-        raise RuntimeError(
-            f"The Windows desktop runtime failed to initialize (exit 0x{code:08X}). "
-            "See the diagnostic output above and the Windows troubleshooting section in README.md."
-        )
+        if os.name == "nt":
+            code = result.returncode & 0xFFFFFFFF  # Windows process status is a 32-bit value.
+            hint = "See Windows installation or startup fails in README.md."
+            status = f"0x{code:08X}"
+        else:
+            hint = "Run ./install.sh --install-tools to set up Qt libraries or see Linux troubleshooting in README.md."
+            status = str(result.returncode)
+        raise RuntimeError(f"The desktop runtime failed to initialize (exit {status}). {hint}")
 
 
 def register(paths: dict[str, Path]) -> None:
@@ -61,14 +65,13 @@ def register(paths: dict[str, Path]) -> None:
         subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _WINDOWS_SHORTCUT],
                        env=env, check=True)
         return
-    python = paths["python_gui"].absolute()
-    args = ["-m", "tools.desktop", str(paths["venv_dir"].absolute())]
+    args = [f"UV_PROJECT_ENVIRONMENT={paths['venv_dir'].absolute()}", "/bin/sh", str(root / "launch.sh")]
     data_home = Path(os.environ.get("XDG_DATA_HOME", ""))
     if not data_home.is_absolute():
         data_home = Path.home() / ".local/share"
     path = data_home / "applications" / f"{lexifluent.APP_NAME}.desktop"
     # GIO checks the executable before expanding %% field codes in arguments.
-    command = "/usr/bin/env " + " ".join(_exec_arg(arg) for arg in (str(python), *args))
+    command = "/usr/bin/env " + " ".join(_exec_arg(arg) for arg in args)
     entry = (
         "[Desktop Entry]\nType=Application\n"
         f"Name={lexifluent.APP_NAME}\nExec={command}\nPath={_desktop_value(str(root))}\n"
@@ -93,7 +96,7 @@ def _exec_arg(value: str) -> str:
 
 
 def _launch() -> int:
-    """Start the installed desktop app from its menu entry, for example under WSLg."""
+    """Start the Windows app from its menu entry with repaired tool paths."""
 
     from lexifluent import library_bootstrap
     from lexifluent import windows_tools

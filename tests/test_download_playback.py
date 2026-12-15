@@ -70,6 +70,11 @@ class DownloadCommandTests(unittest.TestCase):
 
         self.assertEqual(youtube.yt_dlp_js_runtime_args(), [])
 
+    @mock.patch("lexifluent.youtube.shutil.which", return_value="installed")
+    def test_yt_dlp_can_fall_back_to_node(self, _which: mock.Mock) -> None:
+        """Enable both installed runtimes so yt-dlp can skip an unsupported Deno version."""
+        self.assertEqual(youtube.yt_dlp_js_runtime_args(), ["--js-runtimes", "deno", "--js-runtimes", "node"])
+
     @mock.patch("lexifluent.youtube.proc.run")
     def test_download_retries_youtube_media_403_with_hls(self, run: mock.Mock) -> None:
         """Retry a rejected default media URL through YouTube's HLS client.
