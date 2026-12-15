@@ -203,15 +203,62 @@ class WidgetTests(unittest.TestCase):
         self.assertEqual(field.font().pointSize(), 20)
         self.assertEqual(library_theme.saved_size(library_db.LibraryDb(self.db.path)), 20)
         page.load(page.values())
-        page.refresh_shared("en", False, 14)
+        page.refresh_shared("en", False, 14, 100)
         self.assertEqual(field.value(), 14)
         field.setValue(17)
-        page.refresh_shared("en", False, 16)
+        page.refresh_shared("en", False, 16, 100)
         self.assertEqual(field.value(), 17)
         page.load(page.saved_values)
         self.assertEqual(field.value(), 16)
         library_theme.apply_size(10)
         self.assertEqual(field.font().pointSize(), 10)
+
+    def test_exercise_scale_is_scoped_shared_and_reversible(self) -> None:
+        """Shrink actual answer controls without changing navigation or discarding a typed draft."""
+
+        self.addCleanup(library_theme.apply_size, 10, exercise_scale=100)
+        current = library_settings.SettingsValues(4, "", True, False, 50, "")
+        settings = library_settings.SettingsPage(current)
+        engine = practice_service.PracticeService(self.db, practice_fixtures.FakeGenerator())
+        practice = library_practice.PracticeView(SimpleNamespace(db=self.db), engine=engine)
+        self.addCleanup(practice.deleteLater)
+        self.addCleanup(settings.deleteLater)
+        library_theme.style_widget(practice, library_theme.STYLE)
+        library_theme.style_widget(settings, library_theme.STYLE)
+        field = settings.findChild(QtWidgets.QSpinBox, "exerciseScale")
+        quiz = practice._panels[library_practice.Page.WORD_NL_EN]
+        choice = quiz.findChild(QtWidgets.QPushButton, "practiceChoice")
+        editor = practice._panels[library_practice.Page.SENTENCE_EN_NL]._view.card.editor
+        passage = practice._panels[library_practice.Page.READ_COMPREHENSION]._view.source.browser
+        nav = practice._nav.findChild(QtWidgets.QPushButton, "practicePageButton")
+        for widget in (choice, editor, passage, nav, field):
+            widget.ensurePolished()
+        editor.setPlainText("Een conceptantwoord.")
+        initial = choice.minimumHeight(), editor.minimumHeight()
+        field.setValue(75)
+        window = mock.Mock()
+        window._service.db = self.db
+        window._app_db = self.db
+        window._service.apply_retention.return_value = 0
+        library_gui.LibraryWindow._save_settings(window, settings.values(), current)
+        self.assertEqual(library_theme.saved_exercise_scale(library_db.LibraryDb(self.db.path)), 75)
+        self.assertEqual((choice.font().pointSize(), editor.font().pointSize(), passage.font().pointSize()), (13, 14, 11))
+        self.assertLess(choice.minimumHeight(), initial[0])
+        self.assertLess(editor.minimumHeight(), initial[1])
+        self.assertEqual((nav.font().pointSize(), field.font().pointSize()), (10, 10))
+        self.assertEqual(editor.toPlainText(), "Een conceptantwoord.")
+
+        settings.load(settings.values())
+        settings.refresh_shared("en", False, 10, 85)
+        self.assertEqual(field.value(), 85)
+        field.setValue(90)
+        settings.refresh_shared("en", False, 10, 100)
+        self.assertEqual(field.value(), 90)
+        settings.load(settings.saved_values)
+        self.assertEqual(field.value(), 100)
+        library_theme.apply_size(10, exercise_scale=100)
+        self.assertEqual((choice.minimumHeight(), editor.minimumHeight()), initial)
+        self.assertEqual(choice.font().pointSize(), 17)
 
     @mock.patch("lexifluent.library_window_actions.QtWidgets.QMessageBox.information")
     def test_saving_language_persists_without_restarting_work(self, notice) -> None:

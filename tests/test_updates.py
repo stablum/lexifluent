@@ -60,6 +60,7 @@ class Updates(unittest.TestCase):
             root = Path(folder)
             (root / ".git").mkdir()
             (root / "update.cmd").touch()
+            out_dir = root / "My video library"
             window = mock.Mock()
             release = releases.Release("0.8.1")
             dialog = library_updates.QtWidgets.QMessageBox
@@ -72,18 +73,21 @@ class Updates(unittest.TestCase):
                 mock.patch.object(dialog, "warning") as warn,
                 mock.patch.object(subprocess, "Popen") as launch,
             ):
-                self.assertFalse(library_updates.offer_install(window, release))
+                self.assertFalse(library_updates.offer_install(window, release, out_dir))
                 launch.assert_not_called()
                 question.return_value = buttons.Yes
                 launch.side_effect = OSError("console unavailable")
-                self.assertFalse(library_updates.offer_install(window, release))
+                self.assertFalse(library_updates.offer_install(window, release, out_dir))
                 warn.assert_called_once()
                 launch.side_effect = None
-                self.assertTrue(library_updates.offer_install(window, release))
+                self.assertTrue(library_updates.offer_install(window, release, out_dir))
                 self.assertEqual(launch.call_args.kwargs["cwd"], root)
                 self.assertEqual(launch.call_args.kwargs["creationflags"], 0x10)
-                self.assertIn("Wait-Process", launch.call_args.args[0][-1])
-                self.assertIn(r".\update.cmd", launch.call_args.args[0][-1])
+                self.assertEqual(launch.call_args.kwargs["env"]["LEXIFLUENT_UPDATE_OUT_DIR"], str(out_dir))
+                command = launch.call_args.args[0][-1]
+                self.assertIn("Wait-Process", command)
+                self.assertIn(r".\update.cmd --from-app", command)
+                self.assertIn(r".\tools\launch-windows.ps1 -Detach", command)
 
     def test_desktop_update_opens_instructions_for_source_archive(self) -> None:
         """Keep the desktop open when the source has no Git checkout to update."""
@@ -97,5 +101,5 @@ class Updates(unittest.TestCase):
                 mock.patch.object(library_updates.sys, "platform", "win32"),
                 mock.patch.object(library_updates.QtGui.QDesktopServices, "openUrl") as open_url,
             ):
-                self.assertFalse(library_updates.offer_install(mock.Mock(), release))
+                self.assertFalse(library_updates.offer_install(mock.Mock(), release, root))
                 self.assertEqual(open_url.call_args.args[0].toString(), release.url)

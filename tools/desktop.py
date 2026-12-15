@@ -1,4 +1,4 @@
-"""Register an application menu entry and launch it with the installed environment."""
+"""Register app shortcuts and launch them with the installed environment."""
 
 import os
 from pathlib import Path
@@ -13,15 +13,17 @@ from lexifluent import yield_files
 
 _WINDOWS_SHORTCUT = """
 $ErrorActionPreference = 'Stop'
-$programs = [Environment]::GetFolderPath('Programs', 'Create')
 $shell = New-Object -ComObject WScript.Shell
-$link = $shell.CreateShortcut((Join-Path $programs "$env:LEXIFLUENT_SHORTCUT_NAME.lnk"))
-$link.TargetPath = $env:LEXIFLUENT_SHORTCUT_EXE
-$link.Arguments = $env:LEXIFLUENT_SHORTCUT_ARGS
-$link.WorkingDirectory = $env:LEXIFLUENT_SHORTCUT_ROOT
-$link.IconLocation = $env:LEXIFLUENT_SHORTCUT_ICON
-$link.Description = 'Language learning with videos and subtitles'
-$link.Save()
+foreach ($folder in 'Programs', 'DesktopDirectory') {
+    $dir = [Environment]::GetFolderPath($folder, 'Create')
+    $link = $shell.CreateShortcut((Join-Path $dir "$env:LEXIFLUENT_SHORTCUT_NAME.lnk"))
+    $link.TargetPath = $env:LEXIFLUENT_SHORTCUT_EXE
+    $link.Arguments = $env:LEXIFLUENT_SHORTCUT_ARGS
+    $link.WorkingDirectory = $env:LEXIFLUENT_SHORTCUT_ROOT
+    $link.IconLocation = $env:LEXIFLUENT_SHORTCUT_ICON
+    $link.Description = 'Language learning with videos and subtitles'
+    $link.Save()
+}
 """
 
 
@@ -50,7 +52,7 @@ def check_runtime(paths: dict[str, Path]) -> None:
 
 
 def register(paths: dict[str, Path]) -> None:
-    """Create the current user's menu entry, e.g. after installing from a checkout with spaces in its path."""
+    """Create per-user shortcuts, e.g. after installing from a checkout with spaces in its path."""
 
     root = cfg.PROJECT_DIR
     if os.name == "nt":
@@ -96,7 +98,7 @@ def _exec_arg(value: str) -> str:
 
 
 def _launch() -> int:
-    """Start the Windows app from its menu entry with repaired tool paths."""
+    """Start the Windows app from a shortcut with repaired tool paths."""
 
     from lexifluent import library_bootstrap
     from lexifluent import windows_tools

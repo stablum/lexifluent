@@ -10,7 +10,11 @@ from PySide6 import QtGui, QtWidgets
 SIDEBAR_WIDTH = 245
 BASE_SIZE = 10
 MAX_SIZE = 20
+EXERCISE_SCALE_KEY = "exercise_scale"
+EXERCISE_SCALE_DEFAULT = 100
+EXERCISE_SCALE_RANGE = (75, 125)
 _FONT_SIZE = re.compile(r"font-size:\s*(\d+)pt")
+_PIXELS = re.compile(r"\b(\d+)px\b")
 
 
 def install(app: QtWidgets.QApplication) -> None:
@@ -36,14 +40,27 @@ def install(app: QtWidgets.QApplication) -> None:
     app.setPalette(palette)
 
 
-def saved_size(db) -> int:
-    """Reject invalid shared preferences, e.g. a manually edited SQLite value."""
+def _saved_int(db, key: str, default: int, bounds: tuple[int, int]) -> int:
+    """Reject invalid sizing preferences, e.g. a manually edited SQLite value."""
 
     try:
-        size = int(db.setting("ui_font_size", str(BASE_SIZE)))
+        value = int(db.setting(key, str(default)))
     except (ValueError, TypeError):
-        return BASE_SIZE
-    return size if BASE_SIZE <= size <= MAX_SIZE else BASE_SIZE
+        return default
+    low, high = bounds
+    return value if low <= value <= high else default
+
+
+def saved_size(db) -> int:
+    """Read the base interface font size, e.g. 10 pt on a fresh install."""
+
+    return _saved_int(db, "ui_font_size", BASE_SIZE, (BASE_SIZE, MAX_SIZE))
+
+
+def saved_exercise_scale(db) -> int:
+    """Read the size percentage shared by exercises in every language pair."""
+
+    return _saved_int(db, EXERCISE_SCALE_KEY, EXERCISE_SCALE_DEFAULT, EXERCISE_SCALE_RANGE)
 
 
 def size_sidebar(widget: QtWidgets.QWidget) -> None:
@@ -54,33 +71,59 @@ def size_sidebar(widget: QtWidgets.QWidget) -> None:
     widget.setFixedWidth(SIDEBAR_WIDTH + 12 * (size - BASE_SIZE))
 
 
-def scaled(style: str) -> str:
-    """Preserve the type hierarchy, e.g. scale practice prompts with ordinary labels."""
+def scaled(style: str, *, exercise: bool = False) -> str:
+    """Preserve the type hierarchy and scale exercise padding with its text."""
 
     app = QtWidgets.QApplication.instance()
-    size = app.property("uiFontSize") if app else None
-    if not size or size == BASE_SIZE:
-        return style
-    return _FONT_SIZE.sub(lambda m: f"font-size: {round(int(m[1]) * size / BASE_SIZE)}pt", style)
+    size = (app.property("uiFontSize") if app else None) or BASE_SIZE
+    percent = app.property("exerciseScale") if app and exercise else None
+    zoom = (percent or EXERCISE_SCALE_DEFAULT) / 100
+    font_scale = size / BASE_SIZE * zoom
+    if font_scale != 1:
+        style = _FONT_SIZE.sub(lambda m: f"font-size: {round(int(m[1]) * font_scale)}pt", style)
+    if zoom != 1:
+        style = _PIXELS.sub(lambda m: f"{round(int(m[1]) * zoom)}px", style)
+    return style
+
+
+def _apply_style(widget: QtWidgets.QWidget, style: str) -> None:
+    """Use exercise sizing only inside a registered exercise page."""
+
+    parent = widget
+    while parent is not None and not parent.property("exerciseContent"):
+        parent = parent.parentWidget()
+    widget.setStyleSheet(scaled(style, exercise=parent is not None))
 
 
 def style_widget(widget: QtWidgets.QWidget, style: str) -> None:
     """Keep the original stylesheet on its owner so repeated changes never compound."""
 
     widget.setProperty("baseStyle", style)
-    widget.setStyleSheet(scaled(style))
+    _apply_style(widget, style)
 
 
-def apply_size(size: int) -> None:
+def style_exercise(panel: QtWidgets.QWidget, style: str) -> None:
+    """Size an assembled exercise, including labels styled before they were parented."""
+
+    panel.setProperty("exerciseContent", True)
+    style_widget(panel, "QWidget { font-size: 10pt; }\n" + style)
+    for widget in panel.findChildren(QtWidgets.QWidget):
+        if style := widget.property("baseStyle"):
+            _apply_style(widget, style)
+
+
+def apply_size(size: int, *, exercise_scale: int | None = None) -> None:
     """Update open windows across language pairs and seed future widgets at startup."""
 
     app = QtWidgets.QApplication.instance()
     app.setProperty("uiFontSize", size)
+    if exercise_scale is not None:
+        app.setProperty("exerciseScale", exercise_scale)
     for widget in app.allWidgets():
         if widget.property("fontSidebar"):
             size_sidebar(widget)
         if style := widget.property("baseStyle"):
-            widget.setStyleSheet(scaled(style))
+            _apply_style(widget, style)
 
 
 STYLE = """
@@ -96,6 +139,7 @@ QGroupBox#notificationSettings::title, QGroupBox#practiceReminderSettings::title
 QGroupBox[providerSection="true"] { border: 1px solid #343b47; border-radius: 7px; margin-top: 12px; padding: 8px; }
 QGroupBox[providerSection="true"]::title { subcontrol-origin: margin; left: 10px; padding: 0 3px; font-weight: 600; }
 QLabel#practiceDay { font-size: 15pt; font-weight: 600; color: #ffffff; }
+QLabel#practiceStats { font-size: 12pt; color: #c4d5e9; padding: 12px 0; }
 QWidget { font-family: "Segoe UI"; font-size: 10pt; }
 QFrame#sidebar, QScrollArea#practiceNav { background: #11141a; border: 0; border-right: 1px solid #2a303b; }
 QWidget#practiceNavItems { background: #11141a; }

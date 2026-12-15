@@ -10,11 +10,12 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from lexifluent import cfg
 from lexifluent import i18n
 from lexifluent import library_workers
+from lexifluent import proc
 from lexifluent import releases
 
 
-def offer_install(window: QtWidgets.QWidget, release: releases.Release) -> bool:
-    """Return whether the desktop should quit after opening the updater console."""
+def offer_install(window: QtWidgets.QWidget, release: releases.Release, out_dir: Path) -> bool:
+    """Hand off to the Windows updater, reopening the same library after success."""
 
     root = cfg.PROJECT_DIR
     script = root / "update.cmd"
@@ -33,11 +34,30 @@ def offer_install(window: QtWidgets.QWidget, release: releases.Release) -> bool:
     system = Path(os.environ.get("SystemRoot", r"C:\Windows"))
     powershell = system / "System32/WindowsPowerShell/v1.0/powershell.exe"
     # Wait for the process to release its workers and Python DLLs before changing the environment.
-    command = f"Wait-Process -Id {os.getpid()} -ErrorAction SilentlyContinue; & .\\{script.name}; exit $LASTEXITCODE"
+    command = rf"""
+Wait-Process -Id {os.getpid()} -ErrorAction SilentlyContinue
+& .\{script.name} --from-app
+if ($LASTEXITCODE -ne 0) {{ exit $LASTEXITCODE }}
+Write-Host 'Reopening Lexifluent...'
+try {{
+    $ErrorActionPreference = 'Stop'
+    & .\tools\launch-windows.ps1 -Detach $env:UV_PROJECT_ENVIRONMENT --out-dir $env:LEXIFLUENT_UPDATE_OUT_DIR
+    if ($LASTEXITCODE -ne 0) {{ throw "Launcher exited with code $LASTEXITCODE." }}
+}} catch {{
+    Write-Host 'Lexifluent could not reopen. Open launch.cmd to try again.' -ForegroundColor Red
+    Write-Host $_
+    & $env:ComSpec /d /c pause
+    exit 1
+}}
+"""
+    env = os.environ | {
+        "UV_PROJECT_ENVIRONMENT": str(proc.venv_paths()["venv_dir"].resolve()),
+        "LEXIFLUENT_UPDATE_OUT_DIR": str(out_dir),
+    }
     try:
         subprocess.Popen(
-            [str(powershell), "-NoProfile", "-NonInteractive", "-Command", command],
-            cwd=root, creationflags=subprocess.CREATE_NEW_CONSOLE,
+            [str(powershell), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", command],
+            cwd=root, env=env, creationflags=subprocess.CREATE_NEW_CONSOLE,
         )
     except OSError as exc:
         QtWidgets.QMessageBox.warning(window, i18n.tr("Could not start the updater"), str(exc))

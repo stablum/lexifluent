@@ -228,7 +228,6 @@ class AnswerButtons(QtWidgets.QWidget):
         layout.setSpacing(12)
         for idx, button in enumerate(self._buttons):
             button.setObjectName("practiceChoice")
-            button.setMinimumHeight(82)
             button.setAutoDefault(False)
             button.clicked.connect(lambda _checked=False, choice=idx: self._select(choice))
             layout.addWidget(button)

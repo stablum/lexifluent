@@ -334,7 +334,7 @@ class LibraryWindow(
     def _install_update(self) -> None:
         """Use normal desktop shutdown after a successful updater handoff."""
 
-        if self._new_release and library_updates.offer_install(self, self._new_release):
+        if self._new_release and library_updates.offer_install(self, self._new_release, self._app_root):
             self._quit()
 
     def set_pair_menu(self, build) -> None:
@@ -354,7 +354,7 @@ class LibraryWindow(
         if active and self._settings is not None:
             self._settings.refresh_shared(
                 self._app_db.setting("ui_language", "en"), windows_startup.is_enabled(self._app_root),
-                library_theme.saved_size(self._app_db),
+                library_theme.saved_size(self._app_db), library_theme.saved_exercise_scale(self._app_db),
             )
 
     def _build_sidebar(self) -> tuple[QtWidgets.QFrame, QtWidgets.QListWidget]:

@@ -38,6 +38,7 @@ class SettingsValues(NamedTuple):
     practice_reminders: library_practice_reminders.ReminderPrefs = library_practice_reminders.ReminderPrefs()
     ui_language: str = "en"
     ui_font_size: int = library_theme.BASE_SIZE
+    exercise_scale: int = library_theme.EXERCISE_SCALE_DEFAULT
 
 
 def page_layout(page: QtWidgets.QWidget) -> QtWidgets.QVBoxLayout:
@@ -83,6 +84,13 @@ class SettingsPage(QtWidgets.QWidget):
         self._font_size.setRange(library_theme.BASE_SIZE, library_theme.MAX_SIZE)
         self._font_size.setSuffix(" pt")
         form.addRow(i18n.tr("Interface font size"), self._font_size)
+        self._exercise_scale = QtWidgets.QSpinBox()
+        self._exercise_scale.setObjectName("exerciseScale")
+        self._exercise_scale.setRange(*library_theme.EXERCISE_SCALE_RANGE)
+        self._exercise_scale.setSingleStep(5)
+        self._exercise_scale.setSuffix(" %")
+        self._exercise_scale.setToolTip(i18n.tr("Adjust the size of questions, answers, and feedback in Practice."))
+        form.addRow(i18n.tr("Exercise scale"), self._exercise_scale)
         self._hours = QtWidgets.QDoubleSpinBox()
         self._hours.setRange(0.25, 168)
         self._hours.setDecimals(2)
@@ -186,6 +194,7 @@ class SettingsPage(QtWidgets.QWidget):
 
         self._playback = values.playback
         self._font_size.setValue(values.ui_font_size)
+        self._exercise_scale.setValue(values.exercise_scale)
         self._language.setCurrentIndex(self._language.findData(i18n.normalize(values.ui_language)))
         self._hours.setValue(values.check_hours)
         self._watched.setValue(values.watch.percent)
@@ -203,7 +212,7 @@ class SettingsPage(QtWidgets.QWidget):
         self._practice_reminders.load(values.practice_reminders)
         self.saved_values = self.values()
 
-    def refresh_shared(self, language: str, startup: bool, font_size: int) -> None:
+    def refresh_shared(self, language: str, startup: bool, font_size: int, exercise_scale: int) -> None:
         """Reflect changes made in another pair while retaining any edits in this tab."""
 
         saved = self.saved_values
@@ -214,7 +223,11 @@ class SettingsPage(QtWidgets.QWidget):
             self._startup.setChecked(startup)
         if self._font_size.value() == saved.ui_font_size:
             self._font_size.setValue(font_size)
-        self.saved_values = saved._replace(ui_language=language, start_with_windows=startup, ui_font_size=font_size)
+        if self._exercise_scale.value() == saved.exercise_scale:
+            self._exercise_scale.setValue(exercise_scale)
+        self.saved_values = saved._replace(
+            ui_language=language, start_with_windows=startup, ui_font_size=font_size, exercise_scale=exercise_scale,
+        )
 
     def values(self) -> SettingsValues:
         """Return all edited settings as one compositional value.
@@ -240,4 +253,5 @@ class SettingsPage(QtWidgets.QWidget):
             practice_reminders=self._practice_reminders.values(),
             ui_language=self._language.currentData(),
             ui_font_size=self._font_size.value(),
+            exercise_scale=self._exercise_scale.value(),
         )

@@ -259,7 +259,9 @@ class UpdateTests(unittest.TestCase):
             git("init", "-b", "main")
             for version in ("first", "second"):
                 shutil.copyfile(cfg.PROJECT_DIR / "update.cmd", origin / "update.cmd")
-                (origin / "install.cmd").write_text(f"@echo {version} %*>result.txt\nexit /b 0\n")
+                (origin / "install.cmd").write_text(
+                    f"@if defined LEXIFLUENT_TEST_INSTALL_FAIL exit /b 27\n@echo {version} %*>result.txt\nexit /b 0\n"
+                )
                 git("add", ".")
                 git("commit", "-m", version)
                 if version == "first":
@@ -268,7 +270,19 @@ class UpdateTests(unittest.TestCase):
             result = subprocess.run(cmd, cwd=checkout, input=b"x", capture_output=True, timeout=30)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual((checkout / "result.txt").read_text().strip(), "second --refresh-tools")
+            self.assertIn(b"Open launch.cmd", result.stdout)
+
+            app_cmd = [*cmd, "--from-app"]
+            result = subprocess.run(app_cmd, cwd=checkout, stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertNotIn(b"Open launch.cmd", result.stdout)
+            self.assertNotIn(b"Press any key", result.stdout)
+
+            fail_env = os.environ | {"LEXIFLUENT_TEST_INSTALL_FAIL": "1"}
+            result = subprocess.run(app_cmd, cwd=checkout, env=fail_env, capture_output=True, timeout=30)
+            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+
             (checkout / "install.cmd").write_text("@echo unexpected>result.txt\n")
-            result = subprocess.run(cmd, cwd=checkout, input=b"x", capture_output=True, timeout=30)
+            result = subprocess.run(app_cmd, cwd=checkout, input=b"x", capture_output=True, timeout=30)
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual((checkout / "result.txt").read_text().strip(), "second --refresh-tools")

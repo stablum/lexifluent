@@ -44,8 +44,11 @@ _STYLE = """
 QLabel#practicePrompt { font-size: 30pt; font-weight: 600; color: #ffd166; padding: 10px; }
 QLabel#practiceContext { font-size: 13pt; color: #b8c7d9; padding: 6px; }
 QLabel#practiceResult { font-size: 15pt; font-weight: 600; color: #dce6f2; padding: 8px 0; }
-QLabel#practiceStats { font-size: 12pt; color: #c4d5e9; padding: 12px 0; }
-QPushButton#practiceChoice { font-size: 17pt; text-align: left; padding: 12px 22px; border: 2px solid #3a424f; border-radius: 10px; }
+QWidget#quizFeedback { min-height: 130px; }
+QPushButton#practiceChoice {
+  font-size: 17pt; text-align: left; min-height: 54px; padding: 12px 22px;
+  border: 2px solid #3a424f; border-radius: 10px;
+}
 QPushButton#practiceChoice[answerState=""]:pressed,
 QPushButton#practiceChoice[answerState="pending"] { background: #243f60; border-color: #83b6ef; color: #eaf4ff; }
 QPushButton#practiceChoice[answerState="correct"] { background: #214b3d; border: 2px solid #75dba4; color: #d2ffe5; }
@@ -150,6 +153,7 @@ class PracticeView(QtWidgets.QWidget):
                 panel.before_question = partial(self._pronunciation.before_question, track)
                 panel.speech_changed.connect(partial(self._offer_pronunciation, page))
             self._tabs.addTab(panel, track.label_for(self._db.pair))
+            library_theme.style_exercise(panel, _STYLE)
         self._arrange_tracking()
         short_labels = {Page.for_track(track): track.label_for(self._db.pair, compact=True) for track in tracks}
         groups = (
@@ -188,7 +192,6 @@ class PracticeView(QtWidgets.QWidget):
         layout.setSpacing(0)
         layout.addWidget(self._nav)
         layout.addLayout(content, 1)
-        library_theme.style_widget(self, _STYLE)
         QtWidgets.QApplication.instance().aboutToQuit.connect(self._shutdown)
 
     def _arrange_tracking(self) -> None:

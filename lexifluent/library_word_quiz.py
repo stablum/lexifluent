@@ -140,7 +140,7 @@ class WordQuiz(QtWidgets.QWidget):
             label.setTextFormat(QtCore.Qt.TextFormat.PlainText)
             label.setAttribute(QtCore.Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         feedback = QtWidgets.QWidget()
-        feedback.setMinimumHeight(130)
+        feedback.setObjectName("quizFeedback")
         feedback_layout = QtWidgets.QVBoxLayout(feedback)
         feedback_layout.setContentsMargins(0, 0, 0, 0)
         feedback_layout.addWidget(self._result)

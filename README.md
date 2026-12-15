@@ -205,6 +205,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Area | Default |
 | --- | --- |
 | Interface font size | 10 pt by default, adjustable up to 20 pt in Settings |
+| Exercise scale | 100% by default, adjustable from 75% to 125% in Settings |
 | Library/practice interface language | English by default. Dutch, French, Italian, German and Spanish are also available in Settings. Changes apply on restart. |
 | Output root | `~/Videos/yt-whisper-subs` |
 | Pipeline scratch directory | `.tmp` under the configured output root |
@@ -344,7 +345,7 @@ install and launch it. No terminal commands are required.
 | Double-click | Purpose |
 | --- | --- |
 | **launch.cmd** | Open the desktop app directly, even when Windows cannot find uv. |
-| **install.cmd** | Install or refresh the app and its Start menu shortcut. |
+| **install.cmd** | Install or refresh the app and its desktop and Start menu shortcuts. |
 | **install-whisper.cmd** | Install local Whisper with automatic GPU detection. |
 | **install-tools.cmd** | Choose and install optional engines and Windows tools from an interactive menu. |
 | **update.cmd** | Pull the latest main branch and refresh the selected components. |
@@ -353,10 +354,10 @@ install and launch it. No terminal commands are required.
 Run `launch.cmd` from Command Prompt to open Lexifluent. The launcher returns
 the prompt while Lexifluent runs in the background without a separate console.
 
-You can also open **lexifluent** from the Start menu after installation.
-The installer checks that Python and Qt can start before creating the
-shortcut. It keeps the terminal open if installation fails. The log lives at
-`%LOCALAPPDATA%\lexifluent\logs\install.log`.
+After installation, double-click **lexifluent** on your desktop or open it
+from the Start menu. The installer checks that Python and Qt can start before
+creating the shortcuts. It keeps the terminal open if installation fails. The
+log lives at `%LOCALAPPDATA%\lexifluent\logs\install.log`.
 
 When Windows blocks creation of the default library in Videos, Lexifluent uses
 `%LOCALAPPDATA%\lexifluent\data` for the new library and reuses it on later
@@ -375,11 +376,11 @@ to choose **Off**, **Auto**, **CPU**, or **CUDA** for Whisper. Choose
 before installation. Python and uv support the base app.
 
 The menu starts with the existing Piper and Whisper settings. A fresh setup
-selects Piper, FFmpeg, mpv, Deno, and the Start menu shortcut. Select ZONOS3-Mini
-to build its local voice engine if Visual Studio C++ Build Tools and Rust are
-already installed. Setting Piper or Whisper to **Off** removes that Python
-engine from Lexifluent’s environment. Clearing a video tool skips its
-installation and updates, leaving any existing copy in place.
+selects Piper, FFmpeg, mpv, Deno, and **App shortcuts** for the desktop and Start
+menu. Select ZONOS3-Mini to build its local voice engine if Visual Studio C++
+Build Tools and Rust are already installed. Setting Piper or Whisper to **Off**
+removes that Python engine from Lexifluent’s environment. Clearing a video tool
+skips its installation and updates, leaving any existing copy in place.
 
 To skip the menu and refresh all Windows video tools and the saved Python
 engines, run `install.cmd --install-tools`. Windows setup checks the origin
@@ -464,9 +465,11 @@ startup and once a day while it is open. A newer stable version adds an
 **Update available** action next to the installed version in the status bar.
 On Windows, select it in a Git checkout to confirm that Lexifluent should quit
 and run **update.cmd**. The updater opens a console, waits for the desktop and
-its tray icon to exit, and shows installation progress. Once it finishes,
-open Lexifluent again. On Linux and in Windows source archives, selecting the
-notice opens these instructions. Network failures are quiet.
+its tray icon to exit, and shows installation progress. After a successful
+update started from Lexifluent 0.7.56 or later, the console closes and the app
+automatically reopens the same library. If the update fails, the console shows
+the error. On Linux and in Windows source archives, selecting the notice opens
+these instructions. Network failures are quiet.
 
 On Windows, quit Lexifluent (including its tray icon) and double-click
 **update.cmd** in a Git checkout. It runs `git pull --ff-only origin main`
@@ -474,6 +477,7 @@ on main, then refreshes the app and selected Windows tools even when Git is
 already up to date. It stops before installation if Git fails or tracked
 files have local changes. Python packages follow the pulled `uv.lock`.
 Updates reuse your saved Piper, Whisper, video tool, and shortcut selections.
+After running **update.cmd** yourself, use **launch.cmd** to reopen the app.
 If setup fails after pulling, retry with **install-tools.cmd**. For a first
 update from a version without these scripts, use `git pull` once.
 
@@ -505,7 +509,7 @@ In the **AI providers** tab, choose a hosted
 transcription and text provider. Choose a cloud voice in **Practice →
 Configure voices**. Run the same installer again after updating the checkout
 or moving it. Add `--piper` or `--whisper` to install
-local engines. Add `--no-desktop` to skip registering a menu entry.
+local engines. Add `--no-desktop` to skip creating shortcuts.
 
 The window first opens the saved catalog, then scans local downloads in the
 background and refreshes the results. An overdue channel check and the
@@ -1260,6 +1264,13 @@ select **Save**. Text in the library, settings, and practice screens changes
 immediately across language pairs. Headings and exercise prompts scale with
 the base size. Choose **10 pt** to restore the original size. The preference
 survives a restart and leaves mpv video subtitles unchanged.
+
+In **Settings → Exercise scale**, choose **75% to 125%** and select **Save**.
+Choose a lower percentage to fit more of each question, its answer choices,
+and feedback on a smaller screen. The scale adjusts exercise text and spacing
+relative to the interface font size. It applies immediately across language
+pairs, leaves navigation and progress at the interface size, and is remembered
+after a restart. Choose **100%** for the standard exercise size.
 
 ### Interface Languages
 
@@ -4976,10 +4987,10 @@ PATH. If uv is already provided elsewhere, such as by WinGet, they reuse it.
 
 Open `%LOCALAPPDATA%\lexifluent\logs` in File Explorer. `install.log` records
 the latest Windows install attempt. `startup.log` records the latest failed
-launch from `launch.cmd` or the Start menu shortcut, including errors raised
+launch from `launch.cmd` or either Windows shortcut, including errors raised
 before Qt can open a window. If a launch is still in progress, its output is in a
 `startup-*.log` file in the same folder. If you moved the checkout, run
-`install.cmd` in its new location to refresh the shortcut.
+`install.cmd` in its new location to refresh the shortcuts.
 
 To check the desktop runtime without opening your library, run this from the
 checkout in Command Prompt or PowerShell:

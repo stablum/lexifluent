@@ -108,8 +108,7 @@ class PassagePane(QtWidgets.QWidget):
         """Escape every model-supplied string before rich rendering; e.g. an angle bracket in the story cannot become an interactive link."""
 
         genre = html.escape(i18n.tr(comp.GENRES[self._content['genre']]))
-        number = library_theme.scaled("color:#8fa2b9;font-size:10pt")
-        paragraphs = ''.join(f"<p><span style='{number}'>{idx}</span> {html.escape(text)}</p>"
+        paragraphs = ''.join(f"<p><small style='color:#8fa2b9'>{idx}</small> {html.escape(text)}</p>"
                              for idx, text in enumerate(self._content['paragraphs'], 1))
         self.browser.setHtml(f'<p style="color:#a9b9cc">{genre}</p>{paragraphs}')
 

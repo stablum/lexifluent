@@ -123,7 +123,9 @@ class Card(written.WritingCard):
 
         super().__init__(editor=library_sentence_review.ReviewEdit())
         self.choices = library_practice_controls.AnswerButtons(count=4, wrap=37)
-        library_theme.style_widget(self.choices, 'QPushButton {font-size:14pt;text-align:left;padding:10px 14px;}')
+        library_theme.style_widget(
+            self.choices, 'QPushButton {font-size:14pt;text-align:left;min-height:58px;padding:10px 14px;}',
+        )
         self.choices.selected.connect(self.chosen)
         self.layout().insertWidget(4, self.choices)
         library_theme.style_widget(self._source, 'font-size:20pt;font-weight:600;color:#ffd166;padding:8px 0;')

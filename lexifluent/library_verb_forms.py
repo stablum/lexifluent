@@ -16,10 +16,9 @@ class FormCard(written.WritingCard):
     def __init__(self) -> None:
         """Size the editor for a form such as ‘zijn aangekomen’."""
 
-        super().__init__()
+        super().__init__(compact=True)
         self.editor.setPlaceholderText(i18n.tr('Type the Dutch verb form…'))
         self.editor.setAccessibleName(i18n.tr('Your Dutch verb form'))
-        self.editor.setFixedHeight(64)
 
     def present(self, row: dict) -> None:
         """Give the conjugation target without requiring or revealing a sentence."""

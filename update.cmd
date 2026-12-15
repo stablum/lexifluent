@@ -1,7 +1,7 @@
 @echo off
 setlocal
 pushd "%~dp0" || exit /b 1
-echo Close Lexifluent before updating, including its tray icon.
+if /i not "%~1"=="--from-app" echo Close Lexifluent before updating, including its tray icon.
 if not exist ".git" (
     echo This folder is not a Git checkout. Download the latest release archive instead.
     goto failed
@@ -22,15 +22,17 @@ rem Parse the whole block before Git can replace this script.
     git pull --ff-only origin main
     if errorlevel 1 (
         echo Git pull failed. Installation skipped.
-        pause
-        exit /b 1
+        goto failed
     )
     call ".\install.cmd" --refresh-tools
-    if errorlevel 1 exit /b 1
+    rem Return failures outside the block so the PowerShell caller receives a nonzero exit code.
+    if errorlevel 1 goto install_failed
+    if /i "%~1"=="--from-app" exit /b 0
     echo Lexifluent is ready. Open launch.cmd to start.
     pause
     exit /b 0
 )
 :failed
 pause
+:install_failed
 exit /b 1

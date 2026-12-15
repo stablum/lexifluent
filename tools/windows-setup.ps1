@@ -61,7 +61,7 @@ function Show-LexifluentSetup($Paths) {
         @{ Name = 'mpv'; Hint = 'Playback with clickable subtitles'; Value = [int]('mpv' -in $windows.tools); Tool = 'mpv' }
         @{ Name = 'Deno'; Hint = 'YouTube download support'; Value = [int]('deno' -in $windows.tools); Tool = 'deno' }
         @{ Name = 'ZONOS3-Mini'; Hint = 'Local voice, requires C++ Build Tools and Rust'; Value = 0 }
-        @{ Name = 'Start menu shortcut'; Hint = 'Register Lexifluent for this Windows user'; Value = [int][bool]$windows.shortcut }
+        @{ Name = 'App shortcuts'; Hint = 'Create desktop and Start menu shortcuts'; Value = [int][bool]$windows.shortcut }
     )
     $pos = 0
     while ($true) {

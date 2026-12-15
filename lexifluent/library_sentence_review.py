@@ -91,13 +91,13 @@ def tooltip_html(matching: list[Mark]) -> str:
         note_key = " ".join(re.findall(r"\w+", row.explanation.casefold()))
         group["notes"].setdefault(note_key, row.explanation)
     parts = []
+    title = library_theme.scaled("<tr><td><span style='font-size:18pt;font-weight:600;color:#83e5af'>", exercise=True)
+    detail = library_theme.scaled("<br><span style='font-size:12pt'>", exercise=True)
     for group in groups.values():
         heading = html.escape(group["correction"])
         notes = "<br>".join(html.escape(note) for note in group["notes"].values() if note)
-        detail = library_theme.scaled("<br><span style='font-size:12pt'>")
         description = detail + notes + "</span>" if notes else ""
-        parts.append(library_theme.scaled("<tr><td><span style='font-size:18pt;font-weight:600;color:#83e5af'>")
-                     + heading + "</span>" + description + "</td></tr>")
+        parts.append(title + heading + "</span>" + description + "</td></tr>")
     # QTextDocument supports table width and explicit breaks, but ignores a div's CSS max-width.
     return "<table width='440' cellspacing='0' cellpadding='0'>" + "<tr><td height='10'></td></tr>".join(parts) + "</table>"
 

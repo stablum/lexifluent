@@ -30,8 +30,10 @@ jobs:
           QT_QPA_PLATFORM: windows
         run: |
           ./install.ps1
-          $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'lexifluent.lnk'
-          if (-not (Test-Path -LiteralPath $shortcut)) { throw "Shortcut missing: $shortcut" }
+          foreach ($folder in 'Programs', 'DesktopDirectory') {
+            $shortcut = Join-Path ([Environment]::GetFolderPath($folder)) 'lexifluent.lnk'
+            if (-not (Test-Path -LiteralPath $shortcut -PathType Leaf)) { throw "Shortcut missing: $shortcut" }
+          }
       - name: Run the Linux installer
         if: runner.os == 'Linux'
         run: |

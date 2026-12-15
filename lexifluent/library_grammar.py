@@ -87,11 +87,10 @@ class GrammarCard(written.WritingCard):
     def __init__(self) -> None:
         """Keep the editor sized for a word or short phrase."""
 
-        super().__init__()
+        super().__init__(compact=True)
         prompt = i18n.tr('Type the missing word or phrase')
         self.editor.setPlaceholderText(prompt)
         self.editor.setAccessibleName(prompt)
-        self.editor.setFixedHeight(64)
 
     def present(self, row: dict) -> None:
         """Restore draft text while keeping the answer hidden."""

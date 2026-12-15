@@ -106,6 +106,7 @@ class WindowActionsMixin:
             playback=self._service.playback_prefs(),
             practice_reminders=library_practice_reminders.ReminderPrefs.load(self._service.db),
             ui_font_size=library_theme.saved_size(self._app_db),
+            exercise_scale=library_theme.saved_exercise_scale(self._app_db),
             ui_language=self._app_db.setting("ui_language", "en"),
         )
 
@@ -125,7 +126,10 @@ class WindowActionsMixin:
         self._service.db.set_setting("check_hours", values.check_hours)
         if values.ui_font_size != current.ui_font_size:
             self._app_db.set_setting("ui_font_size", values.ui_font_size)
-            library_theme.apply_size(values.ui_font_size)
+        if values.exercise_scale != current.exercise_scale:
+            self._app_db.set_setting(library_theme.EXERCISE_SCALE_KEY, values.exercise_scale)
+        if (values.ui_font_size, values.exercise_scale) != (current.ui_font_size, current.exercise_scale):
+            library_theme.apply_size(values.ui_font_size, exercise_scale=values.exercise_scale)
         if language_changed:
             self._app_db.set_setting("ui_language", values.ui_language)
         self._service.db.set_setting("cookies_from_browser", values.cookies_from_browser)

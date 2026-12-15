@@ -139,7 +139,9 @@ class WritingCard(controls.ContinueSurface):
 
         return ''
 
-    def __init__(self, editor: SentenceEdit | None = None, source: QtWidgets.QLabel | None = None) -> None:
+    def __init__(
+        self, editor: SentenceEdit | None = None, source: QtWidgets.QLabel | None = None, *, compact: bool = False,
+    ) -> None:
         """Keep the answer area spacious and stable; e.g. show the original sentence above the rewrite."""
 
         super().__init__()
@@ -151,10 +153,11 @@ class WritingCard(controls.ContinueSurface):
         self._instruction = QtWidgets.QLabel()
         library_theme.style_widget(self._instruction, "font-size: 14pt; color: #dce6f2;")
         self.editor = editor if editor is not None else SentenceEdit()
+        # These heights exclude the 12px padding and 1px border on each side.
+        height = "min-height: 38px; max-height: 38px;" if compact else "min-height: 94px; max-height: 154px;"
         library_theme.style_widget(self.editor, "font-size: 18pt; padding: 12px; border-radius: 8px; background: #1c2431; "
-                                 "color: #eef2f7; border: 1px solid #42536c; selection-background-color: #356198;")
-        self.editor.setMinimumHeight(120)
-        self.editor.setMaximumHeight(180)
+                                 "color: #eef2f7; border: 1px solid #42536c; selection-background-color: #356198; "
+                                 + height)
         self.editor.submitted.connect(self.submitted)
         self._verdict = QtWidgets.QLabel()
         library_theme.style_widget(self._verdict, "font-size: 14pt; font-weight: 600;")
