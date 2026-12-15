@@ -104,7 +104,7 @@ class MpvVocabularyTests(unittest.TestCase):
             db.initialize()
             gate = threading.Event()
             service = vocabulary_worker.VocabularyService(db, FakeTranslator(gate), auditor=practice_fixtures.EmptyAuditor())
-            capture = vocabulary_playback.WordCapture(service, words.Source.local(video))
+            capture = vocabulary_playback.WordCapture(service, words.Source.local(video), "nl", reference="en")
             script = capture.prepare([en, nl], loaded, prefs)
             client = ProbeClient(capture, gate)
             log = root / "mpv.log"

@@ -112,10 +112,10 @@ def yield_signature(out_dir: Path, record: types.VideoRecord) -> str:
     video = record.local.path if record.local else None
     primary = video.with_suffix(".srt") if video else None
     pair = language_pairs.LanguagePair.at_root(out_dir)
-    english = language_pairs.subtitle_path(video, pair.reference) if video else None
+    reference = language_pairs.subtitle_path(video, pair.reference) if video else None
     chapter = chapters.ChapterFiles.for_video(out_dir, record.meta.identity.video_id).archive
     stale = _stale_yields(out_dir, record.meta.identity.video_id)
-    paths = (video, primary, english, chapter, *stale.values())
+    paths = (video, primary, reference, chapter, *stale.values())
     return json.dumps([_stamp(path) if path else None for path in paths], separators=(",", ":"))
 
 
@@ -133,33 +133,32 @@ def pipeline_issue(record: types.VideoRecord, pair: language_pairs.LanguagePair 
     if not video.is_file():
         return "video file is missing"
     primary = video.with_suffix(".srt")
-    english = language_pairs.subtitle_path(video, pair.reference)
-    learning = "Dutch" if pair.learning == "nl" else pair.learning
-    reference = "English" if pair.reference == "en" else pair.reference
+    translated = language_pairs.subtitle_path(video, pair.reference)
+    learning, reference = (language_pairs.language_name(code) for code in pair)
     if issue := srt.file_issue(primary):
         return f"{learning} subtitles {issue}"
-    if issue := srt.file_issue(english):
+    if issue := srt.file_issue(translated):
         return f"{reference} subtitles {issue}"
-    for issue, marker in _stale_yields(root, record.meta.identity.video_id).items():
+    for issue, marker in _stale_yields(root, record.meta.identity.video_id, pair).items():
         if marker.exists():
             return issue
     return None
 
 
-def _stale_yields(out_dir: Path, video_id: str) -> dict[str, Path]:
+def _stale_yields(out_dir: Path, video_id: str, pair: language_pairs.LanguagePair | None = None) -> dict[str, Path]:
     """Keep dependency markers visible to readiness, error cleanup, and the GUI.
 
     Example: syntactically valid old English remains a repairable Issue.
     """
 
     primary = out_dir / "subtitles" / f"{video_id}.srt"
-    reference = language_pairs.LanguagePair.at_root(out_dir).reference
-    english = language_pairs.subtitle_path(out_dir / "subtitles" / f"{video_id}.mkv", reference)
+    pair = pair or language_pairs.LanguagePair.at_root(out_dir)
+    translated = language_pairs.subtitle_path(out_dir / "subtitles" / f"{video_id}.mkv", pair.reference)
     chapter = chapters.ChapterFiles.for_video(out_dir, video_id).archive
     return {
         "transcription review needs completion": transcription_review.pending_path(primary),
         "primary subtitles need regeneration": yield_files.stale_path(primary),
-        f"{'English' if reference == 'en' else reference} subtitles need regeneration": yield_files.stale_path(english),
+        f"{language_pairs.language_name(pair.reference)} subtitles need regeneration": yield_files.stale_path(translated),
         "chapter plan needs regeneration": yield_files.stale_path(chapter),
     }
 
@@ -211,9 +210,9 @@ class ArtifactCache:
             return None
         video = record.local.path
         primary = video.with_suffix(".srt")
-        english = language_pairs.subtitle_path(video, self._pair.reference)
+        reference = language_pairs.subtitle_path(video, self._pair.reference)
         video_id = record.meta.identity.video_id
-        paths = (video, primary, english, *_stale_yields(self._out_dir, video_id).values())
+        paths = (video, primary, reference, *_stale_yields(self._out_dir, video_id, self._pair).values())
         stamp = tuple(_stamp(path) for path in paths)
         with self._lock:
             cached = self._issues.get(video_id)

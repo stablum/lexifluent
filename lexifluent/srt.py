@@ -227,13 +227,13 @@ def last_word(text: str) -> str:
     return words[-1].casefold() if words else ""
 
 
-def terminal_period_is_soft(first: str, second: str, args: argparse.Namespace, *, is_english: bool) -> bool:
+def terminal_period_is_soft(first: str, second: str, args: argparse.Namespace, *, is_reference: bool) -> bool:
     """Detect likely false sentence boundaries produced by Whisper.
 
-    Example: `terminal_period_is_soft("because.", "it", args, is_english=True)`.
+    Example: `terminal_period_is_soft("because.", "it", args, is_reference=True)`.
     """
 
-    if not opts.should_soften_period_boundaries(args, is_english=is_english):
+    if not opts.should_soften_period_boundaries(args, is_reference=is_reference):
         return False
     if not TERMINAL_PERIOD_RE.search(first.strip()):
         return False
@@ -320,17 +320,17 @@ def cue_text_for_merge(
     return normalize_subtitle_text([first, second])
 
 
-def may_merge_cues(first: SubtitleCue, second: SubtitleCue, args: argparse.Namespace, *, is_english: bool) -> bool:
+def may_merge_cues(first: SubtitleCue, second: SubtitleCue, args: argparse.Namespace, *, is_reference: bool) -> bool:
     """Apply the cue compaction constraints to a neighboring cue pair.
 
-    Example: `may_merge_cues(cue_a, cue_b, args, is_english=True)`.
+    Example: `may_merge_cues(cue_a, cue_b, args, is_reference=True)`.
     """
 
     gap_seconds = (second.start_ms - first.end_ms) / 1000
     if gap_seconds > args.compact_gap:
         return False
 
-    soft_period = terminal_period_is_soft(first.text, second.text, args, is_english=is_english)
+    soft_period = terminal_period_is_soft(first.text, second.text, args, is_reference=is_reference)
     if STRONG_PUNCTUATION_RE.search(first.text) and not soft_period:
         return False
 
@@ -353,10 +353,10 @@ def may_merge_cues(first: SubtitleCue, second: SubtitleCue, args: argparse.Names
     return True
 
 
-def compact_cues(cues: list[SubtitleCue], args: argparse.Namespace, *, is_english: bool = False) -> list[SubtitleCue]:
+def compact_cues(cues: list[SubtitleCue], args: argparse.Namespace, *, is_reference: bool = False) -> list[SubtitleCue]:
     """Merge fragmented adjacent cues while respecting readability constraints.
 
-    Example: `compact_cues(cues, args, is_english=False)`.
+    Example: `compact_cues(cues, args, is_reference=False)`.
     """
 
     if not cues:
@@ -366,8 +366,8 @@ def compact_cues(cues: list[SubtitleCue], args: argparse.Namespace, *, is_englis
     current = cues[0]
 
     for next_cue in cues[1:]:
-        if may_merge_cues(current, next_cue, args, is_english=is_english):
-            soft_period = terminal_period_is_soft(current.text, next_cue.text, args, is_english=is_english)
+        if may_merge_cues(current, next_cue, args, is_reference=is_reference):
+            soft_period = terminal_period_is_soft(current.text, next_cue.text, args, is_reference=is_reference)
             current = SubtitleCue(
                 start_ms=current.start_ms,
                 end_ms=next_cue.end_ms,

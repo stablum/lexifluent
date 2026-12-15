@@ -62,8 +62,8 @@ class YieldRecoveryFixture:
         self.yields = self.runner._build_yields(self.video, None)
         self.yields.primary.sidecar.write_bytes(b"\0")
         self.yields.primary.archive.write_bytes(b"\0")
-        self.yields.english.sidecar.write_text(cue("Old English"), encoding="utf-8")
-        self.yields.english.sync_archive()
+        self.yields.reference.sidecar.write_text(cue("Old English"), encoding="utf-8")
+        self.yields.reference.sync_archive()
         self.yields.chapters.write(self._plan("Old chapter"))
         self.enterContext(redirect_stdout(io.StringIO()))
         self.enterContext(mock.patch.object(pipeline.PipelineRunner, "_ensure_whisper_ready"))
@@ -132,15 +132,15 @@ class YieldRecoveryTests(YieldRecoveryFixture, unittest.TestCase):
                 self.runner.run()
         self.assertFalse(self.yields.all_ready())
         self.assertIsNone(self.yields.chapters.load())
-        self.assertIn("Old English", self.yields.english.sidecar.read_text())
+        self.assertIn("Old English", self.yields.reference.sidecar.read_text())
         with mock.patch.object(pipeline.openai_translate, "translate_srt_with_openai", side_effect=self._translate) as translate, mock.patch.object(pipeline.openai_chapters, "generate_chapters", side_effect=self._chapter) as generate:
             self.assertEqual(self._runner().run(), 0)
         self.whisper.assert_called_once()
         translate.assert_called_once()
         generate.assert_called_once()
         self.assertTrue(self.yields.all_ready())
-        self.assertIn("New English", self.yields.english.archive.read_text())
-        self.assertEqual(self.yields.chapters.load().chapters[0].english_title, "New chapter")
+        self.assertIn("New English", self.yields.reference.archive.read_text())
+        self.assertEqual(self.yields.chapters.load().chapters[0].reference_title, "New chapter")
 
     def test_chapter_failure_retries_chapters_without_retranslating(self) -> None:
         """Retain durable chapter invalidation after English has succeeded.
@@ -151,7 +151,7 @@ class YieldRecoveryTests(YieldRecoveryFixture, unittest.TestCase):
         with mock.patch.object(pipeline.openai_translate, "translate_srt_with_openai", side_effect=self._translate), mock.patch.object(pipeline.openai_chapters, "generate_chapters", side_effect=RuntimeError("chapter failed")):
             with self.assertRaisesRegex(RuntimeError, "chapter failed"):
                 self.runner.run()
-        self.assertTrue(self.yields.english.ready())
+        self.assertTrue(self.yields.reference.ready())
         self.assertFalse(self.yields.chapters.ready())
         with mock.patch.object(pipeline.openai_translate, "translate_srt_with_openai") as translate, mock.patch.object(pipeline.openai_chapters, "generate_chapters", side_effect=self._chapter) as generate:
             self.assertEqual(self._runner().run(), 0)
@@ -162,15 +162,15 @@ class YieldRecoveryTests(YieldRecoveryFixture, unittest.TestCase):
     def test_unrequested_dependents_remain_stale_after_primary_repair(self) -> None:
         """Preserve dependency invalidation even when a run skips those stages.
 
-        Example: `--no-english-for-dutch` cannot silently validate an old plan.
+        Example: `--no-reference-subs` cannot silently validate an old plan.
         """
 
-        self.args.english_for_dutch = False
+        self.args.reference_subs = False
         self.args.chapters = False
         self.assertEqual(self.runner.run(), 0)
-        self.assertFalse(self.yields.english.ready())
+        self.assertFalse(self.yields.reference.ready())
         self.assertFalse(self.yields.chapters.ready())
-        self.assertIn("Old English", self.yields.english.sidecar.read_text())
+        self.assertIn("Old English", self.yields.reference.sidecar.read_text())
 
     def test_stale_marker_invalidates_cached_gui_health(self) -> None:
         """Show pending regeneration despite unchanged, usable subtitle bytes.
@@ -183,7 +183,7 @@ class YieldRecoveryTests(YieldRecoveryFixture, unittest.TestCase):
             types.LocalMedia(self.video, 1, 5), None, None)
         cache = library_artifacts.ArtifactCache(self.root)
         self.assertIsNone(cache.issue(record))
-        self.yields.english.invalidate()
+        self.yields.reference.invalidate()
         self.assertEqual(cache.issue(record), "English subtitles need regeneration")
 
     def test_playback_releases_pipeline_write_ownership(self) -> None:
@@ -238,8 +238,8 @@ class SubtitleRepairTests(unittest.TestCase):
             pair.archive.write_text(cue("Current archive"), encoding="utf-8")
             subtitle_files.uncompacted_backup_path(pair.sidecar).write_text(cue("Old backup"), encoding="utf-8")
             args = test_subtitle_files.SubtitlePairTests()._args(compact_subs="all")
-            pair.hydrate("primary", args, is_english=False, force=False)
-            pair.ensure_compacted(args, is_english=False, label="primary", force=False)
+            pair.hydrate("primary", args, is_reference=False, force=False)
+            pair.ensure_compacted(args, is_reference=False, label="primary", force=False)
             self.assertTrue(pair.ready())
             self.assertIn("Current archive", pair.sidecar.read_text())
             self.assertIn("Current archive", pair.archive.read_text())

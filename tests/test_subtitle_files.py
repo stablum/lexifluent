@@ -34,13 +34,13 @@ class SubtitlePairTests(unittest.TestCase):
             archive_path.parent.mkdir(parents=True)
             archive_path.write_text(self._srt_text("Archive copy"), encoding="utf-8")
 
-            pair.hydrate("primary", self._args(compact_subs="none"), is_english=False, force=False)
+            pair.hydrate("primary", self._args(compact_subs="none"), is_reference=False, force=False)
             self.assertTrue(pair.ready())
             self.assertEqual(sidecar_path.read_text(encoding="utf-8"), archive_path.read_text(encoding="utf-8"))
 
             archive_path.unlink()
             sidecar_path.write_text(self._srt_text("Sidecar copy"), encoding="utf-8")
-            pair.hydrate("primary", self._args(compact_subs="none"), is_english=False, force=False)
+            pair.hydrate("primary", self._args(compact_subs="none"), is_reference=False, force=False)
             self.assertTrue(pair.ready())
             self.assertIn("Sidecar copy", archive_path.read_text(encoding="utf-8"))
 
@@ -66,7 +66,7 @@ class SubtitlePairTests(unittest.TestCase):
 
             changed = pair.ensure_compacted(
                 self._args(compact_subs="all"),
-                is_english=False,
+                is_reference=False,
                 label="primary",
                 force=False,
             )
@@ -107,12 +107,24 @@ class SubtitlePairTests(unittest.TestCase):
                               "2\n00:00:30,000 --> 00:00:31,000\nNext.\n", encoding="utf-8")
             args = self._args(compact_subs="none")
             args.subtitle_gap_extension = 5
-            pair.hydrate("primary", args, is_english=False, force=False)
+            pair.hydrate("primary", args, is_reference=False, force=False)
             self.assertEqual(srt.parse_srt(pair.sidecar.read_text(encoding="utf-8"))[0].end_ms, 6000)
             original = pair.sidecar.read_bytes()
-            pair.hydrate("primary", args, is_english=False, force=False)
+            pair.hydrate("primary", args, is_reference=False, force=False)
             self.assertEqual(pair.sidecar.read_bytes(), original)
             self.assertEqual(pair.archive.read_bytes(), original)
+
+    def test_false_period_word_lists_only_apply_to_english(self) -> None:
+        """Keep German cue punctuation even when a short word overlaps an English preposition."""
+
+        args = self._args(compact_subs='all')
+        args.compact_soft_periods = 'all'
+        args.language, args.reference_language = 'de', 'en'
+        self.assertFalse(srt.terminal_period_is_soft('So war es in.', 'Rom blieb ruhig.', args, is_reference=False))
+        self.assertTrue(srt.terminal_period_is_soft('We were in.', 'Rome for a week.', args, is_reference=True))
+        args.language, args.reference_language = 'en', 'de'
+        self.assertTrue(srt.terminal_period_is_soft('We were in.', 'Rome for a week.', args, is_reference=False))
+        self.assertFalse(srt.terminal_period_is_soft('So war es in.', 'Rom blieb ruhig.', args, is_reference=True))
 
     def _args(self, *, compact_subs: str) -> argparse.Namespace:
         """Build the option namespace used by subtitle pair transforms.
@@ -124,7 +136,7 @@ class SubtitlePairTests(unittest.TestCase):
             compact_subs=compact_subs,
             compact_primary_for_openai_translation=False,
             compact_soft_periods="none",
-            english_translation_provider="openai",
+            reference_translation_provider="openai",
             compact_gap=0.5,
             compact_max_duration=9.0,
             compact_max_chars=180,

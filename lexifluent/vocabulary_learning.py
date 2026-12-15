@@ -23,7 +23,7 @@ RULES = (
     "intended <learning> and <reference> surface spans as LISTS of exact substrings in the corrected bilingual pair, "
     "splitting separated verbs or particles when they occur. "
     "Never invent a contiguous phrase when its pieces are separated in the sentence. Also give the intended dictionary "
-    "lexeme: lowercase <learning> lemma, base <reference> meaning and an English part_of_speech label. "
+    "lexeme: lowercase <learning> lemma, base <reference> meaning and a part_of_speech tag such as noun or verb. "
     "If the learner used another REAL word with a DIFFERENT meaning, also give confused with its own dictionary "
     "lemma, meaning and part of speech. If the dictionary lemma is the same use confused=null. "
     "In nl_en a wrong <reference> word can likewise identify its genuine <learning> counterpart. "

@@ -58,7 +58,7 @@ class SentenceEdit(QtWidgets.QPlainTextEdit):
 
 
 class SentenceMeaning(QtWidgets.QWidget):
-    """Reveal cached source English in one action; e.g. the transformation answer stays hidden until submission."""
+    """Reveal the source translation in one action, e.g. the transformation answer stays hidden."""
 
     requested = QtCore.Signal()
 
@@ -68,7 +68,7 @@ class SentenceMeaning(QtWidgets.QWidget):
         super().__init__()
         self._text: str | None = None
         self._button = QtWidgets.QToolButton()
-        self._button.setText(i18n.tr('Show English · Alt+E'))
+        self._button.setText(i18n.tr('Show translation · Alt+E'))
         self._button.setCheckable(True)
         self._button.setFocusPolicy(QtCore.Qt.FocusPolicy.NoFocus)
         self._button.setAutoRepeat(False)
@@ -90,7 +90,7 @@ class SentenceMeaning(QtWidgets.QWidget):
         self._text = text
         self._button.setEnabled(True)
         self._button.setChecked(False)
-        self._button.setText(i18n.tr('Show English · Alt+E'))
+        self._button.setText(i18n.tr('Show translation · Alt+E'))
         self._label.clear()
         self._label.hide()
 
@@ -103,7 +103,7 @@ class SentenceMeaning(QtWidgets.QWidget):
     def _toggle(self, shown: bool) -> None:
         """Reveal immediately when available; e.g. newly prepared exercises need no extra API call."""
 
-        self._button.setText(i18n.tr('Hide English · Alt+E') if shown else i18n.tr('Show English · Alt+E'))
+        self._button.setText(i18n.tr('Hide translation · Alt+E') if shown else i18n.tr('Show translation · Alt+E'))
         self._label.setVisible(shown)
         if shown:
             self._label.setText(self._text or i18n.tr('Translating…'))
@@ -123,7 +123,7 @@ class SentenceMeaning(QtWidgets.QWidget):
 
         self._button.setChecked(False)
         self._button.setEnabled(True)
-        self._button.setText(i18n.tr('Retry English · Alt+E'))
+        self._button.setText(i18n.tr('Retry translation · Alt+E'))
         self._label.setText(i18n.tr('Could not translate: {message}', message=message))
         self._label.show()
 

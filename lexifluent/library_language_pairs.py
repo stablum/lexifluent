@@ -130,7 +130,7 @@ class Sessions(QtCore.QObject):
 class PairDialog(QtWidgets.QDialog):
     """Choose distinct learning and reference languages before opening a catalog."""
 
-    def __init__(self, parent, *, reference: str = "en") -> None:
+    def __init__(self, parent, *, reference: str) -> None:
         """Start with the current reference language so adding a new course takes one choice."""
 
         super().__init__(parent)

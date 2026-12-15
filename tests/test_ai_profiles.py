@@ -293,7 +293,7 @@ class ProviderRequestTests(unittest.TestCase):
             video = root / "example.mkv"
             video.touch()
             argv = ["lexifluent_cli.py", "--video-file", str(video), "--no-play",
-                    "--no-transcription-review", "--no-english-for-dutch"]
+                    "--no-transcription-review", "--no-reference-subs"]
             with mock.patch.object(sys, "argv", argv):
                 args = cli.parse_args()
             profile = _profile(profiles.Provider.GROQ)

@@ -126,9 +126,7 @@ class PipelineDownloader:
         Example: `_run(record, cmd, "Download", report)` keeps one protocol.
         """
 
-        cmd += ["--library-ai"]
-        if self._pair != language_pairs.DEFAULT:
-            cmd += ["--language", self._pair.learning, "--reference-language", self._pair.reference]
+        cmd += ["--library-ai", "--language", self._pair.learning, "--reference-language", self._pair.reference]
         work_dir = cfg.output_scratch_dir(self._out_dir)
         work_dir.mkdir(parents=True, exist_ok=True)
         child_kwargs = proc.isolated_process_kwargs(cwd=work_dir)

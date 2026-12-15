@@ -122,7 +122,7 @@ def seed_vocab(db, entries: list[dict]) -> list[int]:
         start = sentence.index(surface)
         token = vocabulary.Token(surface, start, start + len(surface))
         cue = vocabulary.Cue(1000, 5000, sentence, [token])
-        context = vocabulary.Context(entry.get("language", "nl"), cue, token, "", "", "")
+        context = vocabulary.Context(entry.get("language", "nl"), cue, token, "", "", "", db.pair.reference)
         key = entry.get("video", f"video:{idx}")
         source = vocabulary.Source(key, key, "Vocabulary verb source", f"https://youtu.be/{key}", f"{key}.mkv")
         selection = vocabulary.Selection(source, context, 2, time.time(), entry.get("event", f"capture:{idx}"))

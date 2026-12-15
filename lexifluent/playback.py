@@ -356,10 +356,10 @@ def dual_subtitle_playback_paths(
     return [srt_paths[0], secondary_ass, *srt_paths[2:]]
 
 
-def sidecar_subtitles(video_path: Path, reference: str = "en") -> list[Path]:
+def sidecar_subtitles(video_path: Path, reference: str) -> list[Path]:
     """Discover subtitle sidecars in reference-first playback order.
 
-    Example: `sidecar_subtitles(Path("abc.mkv"))`.
+    Example: `sidecar_subtitles(Path("abc.mkv"), "it")` finds the Italian sidecar.
     """
 
     translated = language_pairs.subtitle_path(video_path, reference)

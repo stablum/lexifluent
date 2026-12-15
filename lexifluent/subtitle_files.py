@@ -1,6 +1,6 @@
 """Subtitle sidecar/archive maintenance and file-level transforms.
 
-Example: `subtitle_files.SubtitlePair(sidecar, archive).hydrate("primary", args, is_english=False, force=False)`.
+Example: `subtitle_files.SubtitlePair(sidecar, archive).hydrate("primary", args, is_reference=False, force=False)`.
 """
 
 from __future__ import annotations
@@ -14,13 +14,13 @@ from lexifluent import srt
 from lexifluent import yield_files
 
 
-def compact_srt_content(content: str, args: argparse.Namespace, *, is_english: bool = False) -> str:
+def compact_srt_content(content: str, args: argparse.Namespace, *, is_reference: bool = False) -> str:
     """Compact parsed SRT content and render it back to normalized SRT.
 
-    Example: `compact_srt_content(text, args, is_english=True)`.
+    Example: `compact_srt_content(text, args, is_reference=True)`.
     """
 
-    return srt.render_srt(srt.compact_cues(srt.parse_srt(content), args, is_english=is_english), args)
+    return srt.render_srt(srt.compact_cues(srt.parse_srt(content), args, is_reference=is_reference), args)
 
 
 def extend_subtitle_gaps_srt_content(content: str, args: argparse.Namespace) -> tuple[str, bool]:
@@ -157,12 +157,12 @@ class SubtitlePair(NamedTuple):
         label: str,
         args: argparse.Namespace,
         *,
-        is_english: bool,
+        is_reference: bool,
         force: bool,
     ) -> None:
         """Repair absent or damaged subtitle copies before expensive generation.
 
-        Example: `pair.hydrate("primary", args, is_english=False, force=False)`.
+        Example: `pair.hydrate("primary", args, is_reference=False, force=False)`.
         """
 
         if force:
@@ -172,7 +172,7 @@ class SubtitlePair(NamedTuple):
         if not any(srt.file_is_usable(path) for path in self):
             for path in self:
                 restored = self._restore_from_uncompacted_backup(
-                    path, args, is_english=is_english, label=f"{label} {path.name}",
+                    path, args, is_reference=is_reference, label=f"{label} {path.name}",
                 )
                 if restored:
                     break
@@ -188,28 +188,28 @@ class SubtitlePair(NamedTuple):
         self,
         args: argparse.Namespace,
         *,
-        is_english: bool,
+        is_reference: bool,
         label: str,
         force: bool,
     ) -> bool:
         """Compact sidecar/archive subtitles and resync their durable copy.
 
-        Example: `pair.ensure_compacted(args, is_english=True, label="English", force=False)`.
+        Example: `pair.ensure_compacted(args, is_reference=True, label="English", force=False)`.
         """
 
-        if force or not opts.should_compact_subtitles(args, is_english=is_english):
+        if force or not opts.should_compact_subtitles(args, is_reference=is_reference):
             return False
 
         sidecar_changed = self._compact_file(
             self.sidecar,
             args,
-            is_english=is_english,
+            is_reference=is_reference,
             label=f"{label} sidecar",
         )
         archive_changed = self._compact_file(
             self.archive,
             args,
-            is_english=is_english,
+            is_reference=is_reference,
             label=f"{label} archive",
         )
         self._resync_existing()
@@ -245,7 +245,7 @@ class SubtitlePair(NamedTuple):
     ) -> bool:
         """Keep this pair's cue timings aligned to a reference SRT.
 
-        Example: `english_pair.align_timings_to(primary.sidecar, args, label="English", force=False)`.
+        Example: `reference_pair.align_timings_to(primary.sidecar, args, label="English", force=False)`.
         """
 
         if force:
@@ -266,16 +266,16 @@ class SubtitlePair(NamedTuple):
         self,
         args: argparse.Namespace,
         *,
-        is_english: bool,
+        is_reference: bool,
         label: str,
     ) -> None:
         """Apply final compaction/archive/gap-extension rules after generation.
 
-        Example: `pair.finalize(args, is_english=False, label="primary")`.
+        Example: `pair.finalize(args, is_reference=False, label="primary")`.
         """
 
-        if opts.should_compact_subtitles(args, is_english=is_english):
-            self.ensure_compacted(args, is_english=is_english, label=label, force=False)
+        if opts.should_compact_subtitles(args, is_reference=is_reference):
+            self.ensure_compacted(args, is_reference=is_reference, label=label, force=False)
         else:
             self.sync_archive()
 
@@ -311,12 +311,12 @@ class SubtitlePair(NamedTuple):
         path: Path,
         args: argparse.Namespace,
         *,
-        is_english: bool,
+        is_reference: bool,
         label: str,
     ) -> bool:
         """Rebuild an unusable subtitle from a usable uncompacted backup.
 
-        Example: `pair._restore_from_uncompacted_backup(path, args, is_english=False, label="primary")`.
+        Example: `pair._restore_from_uncompacted_backup(path, args, is_reference=False, label="primary")`.
         """
 
         if srt.file_is_usable(path):
@@ -327,8 +327,8 @@ class SubtitlePair(NamedTuple):
             return False
 
         backup_content = backup_path.read_text(encoding="utf-8-sig")
-        if opts.should_compact_subtitles(args, is_english=is_english):
-            restored_content = compact_srt_content(backup_content, args, is_english=is_english)
+        if opts.should_compact_subtitles(args, is_reference=is_reference):
+            restored_content = compact_srt_content(backup_content, args, is_reference=is_reference)
             action = "Rebuilt compacted"
         else:
             restored_content = backup_content.replace("\r\n", "\n").replace("\r", "\n")
@@ -344,17 +344,17 @@ class SubtitlePair(NamedTuple):
         print(f"{action} {label} subtitles from uncompacted backup: {path}")
         return True
 
-    def _compact_file(self, path: Path, args: argparse.Namespace, *, is_english: bool, label: str) -> bool:
+    def _compact_file(self, path: Path, args: argparse.Namespace, *, is_reference: bool, label: str) -> bool:
         """Compact one SRT file in place while preserving an uncompacted backup.
 
-        Example: `pair._compact_file(path, args, is_english=True, label="English")`.
+        Example: `pair._compact_file(path, args, is_reference=True, label="English")`.
         """
 
         if not srt.file_is_usable(path):
             return False
 
         original = path.read_text(encoding="utf-8-sig")
-        compacted = compact_srt_content(original, args, is_english=is_english)
+        compacted = compact_srt_content(original, args, is_reference=is_reference)
         if not compacted:
             return False
 

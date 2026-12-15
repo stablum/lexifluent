@@ -643,14 +643,14 @@ class PipelineReviewTests(recovery.YieldRecoveryFixture, unittest.TestCase):
         """Keep primary pending and resume its audit; e.g. no repeat transcription after an API outage."""
 
         with mock.patch.object(openai_client, "responses_api_request", side_effect=RuntimeError("review failed")), \
-                mock.patch.object(self.runner, "_generate_english_subs") as translate:
+                mock.patch.object(self.runner, "_generate_reference_subs") as translate:
             with self.assertRaisesRegex(RuntimeError, "review failed"):
                 self.runner.run()
         self.whisper.assert_called_once()
         translate.assert_not_called()
         self.assertFalse(self.yields.all_ready())
         self.assertTrue(review.pending_path(self.yields.primary.archive).exists())
-        with mock.patch.object(self.runner.__class__, "_generate_openai_english_subs",
+        with mock.patch.object(self.runner.__class__, "_generate_openai_reference_subs",
                                side_effect=self._finish_english), \
                 mock.patch.object(self.runner.__class__, "_generate_chapters", side_effect=self._finish_chapters):
             self.assertEqual(self._runner().run(), 0)
@@ -660,9 +660,9 @@ class PipelineReviewTests(recovery.YieldRecoveryFixture, unittest.TestCase):
     def _finish_english(self, *_args, **_kwargs) -> None:
         """Finalize a local English fixture; e.g. isolate source audit from translation transport."""
 
-        self._translate(None, self.yields.english.sidecar, None)
-        self.yields.english.sync_archive()
-        self.yields.english.complete()
+        self._translate(None, self.yields.reference.sidecar, None)
+        self.yields.reference.sync_archive()
+        self.yields.reference.complete()
 
     def _finish_chapters(self, *_args, **_kwargs) -> None:
         """Finalize a chapter fixture; e.g. confirm pending state no longer blocks the run."""
@@ -674,7 +674,7 @@ class PipelineReviewTests(recovery.YieldRecoveryFixture, unittest.TestCase):
 
         self.yields.primary.sidecar.write_text(recovery.cue("Dutch"), encoding="utf-8")
         self.yields.primary.sync_archive()
-        self.args.english_for_dutch = False
+        self.args.reference_subs = False
         self.args.chapters = False
         with mock.patch.object(openai_client, "responses_api_request", return_value={"output_text": '{"edits":[],"formatting":[],"reviewed_cues":[1]}'}) as api:
             self.assertEqual(self.runner.run(), 0)
@@ -683,14 +683,14 @@ class PipelineReviewTests(recovery.YieldRecoveryFixture, unittest.TestCase):
             self.assertEqual(self._runner().run(), 0)
             api.assert_called_once()
         self.whisper.assert_not_called()
-        self.assertFalse(self.yields.english.ready())
+        self.assertFalse(self.yields.reference.ready())
         self.assertFalse(self.yields.chapters.ready())
 
     def test_local_only_opt_out_skips_api(self) -> None:
-        """Retain a fully local transcription path; e.g. --no-transcription-review --no-english-for-dutch."""
+        """Retain a fully local transcription path; e.g. --no-transcription-review --no-reference-subs."""
 
         self.args.transcription_review = False
-        self.args.english_for_dutch = False
+        self.args.reference_subs = False
         self.args.chapters = False
         with mock.patch.object(openai_client, "responses_api_request") as api:
             self.assertEqual(self.runner.run(), 0)
@@ -740,7 +740,7 @@ class PipelineReviewTests(recovery.YieldRecoveryFixture, unittest.TestCase):
             """Assert chapters follow both successful subtitle stages; e.g. ready state is not premature."""
 
             self.assertEqual(srt.parse_srt(self.yields.primary.archive.read_text())[0].text, expected)
-            self.assertTrue(self.yields.english.ready())
+            self.assertTrue(self.yields.reference.ready())
             return self._chapter(source, files, args)
 
         with mock.patch.object(openai_client, "responses_api_request", side_effect=replies), \

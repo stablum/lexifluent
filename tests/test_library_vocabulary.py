@@ -48,7 +48,7 @@ class VocabularyViewTests(unittest.TestCase):
             text = f"Ik {surface} naar huis."
             token = words.Token(surface, 3, 3 + len(surface))
             cue = words.Cue(1000, 4000, text, [token])
-            ctx = words.Context("nl", cue, token, "", "", "I walked home.")
+            ctx = words.Context("nl", cue, token, "", "", "I walked home.", "en")
             source = words.Source(title, title, title, "https://youtu.be/example", str(root / "sample.mkv"))
             selection = words.Selection(source, ctx, 2, time.time() + idx, str(idx))
             self._service.db.save_word(selection, self._translator.cache_identity(ctx))

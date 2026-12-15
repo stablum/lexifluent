@@ -223,7 +223,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Verb transformations and diagnostic correction | same dedicated practice model; 10 exercises, configurable 1–50 |
 | Verb forms | infinitive, subject and indicative tense; 10 exercises, configurable 1–50; checked forms graded locally |
 | Verb sources | saved Dutch vocabulary plus 36 starter verbs; captured verbs receive extra priority |
-| Verb sentence meanings | Show English / Alt+E reveals the source; feedback includes corrected-sentence English |
+| Verb sentence meanings | Show translation / Alt+E reveals the source meaning; feedback includes the corrected sentence's translation |
 | Reverse word quiz | Three choices by default, with optional typed recall for the same saved words and review schedule |
 | Sentence translations | Both directions, English → Dutch by default. Round size 1–50 (default 10). Maximum 1–3 saved targets per sentence (default 2). |
 | Dutch grammar practice | Mixed or focused rounds with up to 8 gaps by default (configurable 1–20), local feedback and independent spaced review |
@@ -306,7 +306,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Library yield removal | selected video or captured filter matches; confirmed exact manifests; individual non-recursive unlinks; durable Removed state |
 | Library personal history | download/removal dates and watch progress survive retention and channel removal |
 | Channel auto-download baseline | future discoveries only; never the initial backlog |
-| Subtitle compaction mode | `english` |
+| Subtitle compaction mode | `reference` |
 | Compaction gap | `0.9` seconds |
 | Compaction max merged duration | `9.0` seconds |
 | Compaction max merged chars | `180` |
@@ -316,7 +316,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 
 One subtle default matters: when OpenAI English translation is enabled, the
 primary Dutch SRT is compacted before translation even though `--compact-subs`
-defaults to `english`. It is also gap-extended before translation. This exists
+defaults to `reference`. It is also gap-extended before translation. This exists
 so the OpenAI-translated English file has the same timestamps and cue count as
 the Dutch file that the user actually wants to read.
 
@@ -587,7 +587,7 @@ uv run --no-sync python lexifluent_cli.py --force "https://www.youtube.com/watch
 Regenerate only the English subtitle yield from the existing Dutch SRT:
 
 ```powershell
-uv run --no-sync python lexifluent_cli.py --force-english "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python lexifluent_cli.py --force-reference "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 Generate chapters while otherwise reusing existing yields:
@@ -605,7 +605,7 @@ uv run --no-sync python lexifluent_cli.py --force-chapters "https://www.youtube.
 Use local Whisper audio translation instead of OpenAI SRT translation:
 
 ```powershell
-uv run --no-sync python lexifluent_cli.py --english-translation-provider whisper "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python lexifluent_cli.py --reference-translation-provider whisper "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 Use a local video file:
@@ -823,7 +823,7 @@ using `--force`. For example, deleting only `*.en.srt` lets the script regenerat
 English translation from an existing primary SRT without re-downloading video or
 rerunning Whisper.
 
-`--force-english` is the supported shortcut for that common case. It keeps the
+`--force-reference` is the supported shortcut for that common case. It keeps the
 cached video, audio, and primary Dutch subtitles, then regenerates only the
 Dutch-to-English subtitle yield when English generation is enabled for the run.
 
@@ -1214,7 +1214,9 @@ have independent SQLite catalogs and media under
 list and last selection in `<output root>/library/language-pairs.json`. This layout
 also isolates cached subtitle and chapter files when the same video appears in
 multiple pairs. Standalone CLI runs use a separate cache keyed by source language
-and Whisper task. Each opened catalog gets the same startup backup policy.
+and Whisper task. With no reference track configured, standalone chapter titles
+and word glosses use the subtitle text's language. Each opened catalog gets the
+same startup backup policy.
 
 On the first visit to **Practice** in each language pair, the tab shows
 **Opening Practice…** while loading the exercise controls. The word quiz then
@@ -1233,8 +1235,11 @@ with the correction. Sentence generation and its independent review check the
 language of each side. Lexifluent rebuilds older prepared sentence rounds under
 these checks and keeps submitted answers in the catalog. Activity and
 comprehension history use the selected pair for direction labels. Vocabulary
-coverage counts saved words in the current learning language. The supplied
-Dutch verb curricula are available in Dutch–English.
+coverage counts saved words in the current learning language. Chapter titles,
+subtitle glosses, and dictation feedback follow the course languages. Dictation
+uses reference-language feedback when a translation catalog is available for
+that language and otherwise uses interface wording. The supplied Dutch verb
+curricula are available in Dutch–English.
 The subtitle pipeline uses the selected Whisper language for transcription and
 OpenAI for non-English reference subtitles. Word capture and sentence ordering
 are tuned for text with spaces between words.
@@ -2273,7 +2278,7 @@ uv run --no-sync python lexifluent_cli.py --force-transcription-review --no-play
 This invalidates existing English and chapters, regenerating those requested
 by the run. Omit `--chapters` if chapters are not wanted now. To keep new primary
 transcription fully local, use `--no-transcription-review` together with
-`--no-english-for-dutch` (or `--english-translation-provider whisper`) and omit
+`--no-reference-subs` (or `--reference-translation-provider whisper`) and omit
 `--chapters`. An API key is needed for the default review even when translation
 is local or disabled.
 
@@ -2282,27 +2287,28 @@ misses ambiguous, capitalized, very short or more distantly spelled word
 confusions. Similar spelling alone cannot prove similar pronunciation or the
 speaker's intent, and the two model judgments cannot guarantee correctness.
 
-## English Translation Modes
+## Reference Subtitle Translation Modes
 
-English subtitles are generated only when all of these are true:
+Reference subtitles are generated when all of these apply.
 
-- the internal `english_for_dutch` flag is true, which is the default and can be
-  disabled with `--no-english-for-dutch`
-- `--task transcribe`, which is the default
-- `--language` is recognized as Dutch (`nl`, `dutch`, or `nederlands`)
+- The run uses `--task transcribe`, which is the default.
+- The selected pair supplies a reference language. The default Dutch course
+  uses English when no reference is supplied.
+- Reference subtitle generation is enabled. `--no-reference-subs` disables it.
 
 Important: `--language auto` will not trigger the Dutch-to-English path, even if
 Whisper would have detected Dutch. This is intentional in the current code
 because the decision is made before Whisper runs.
 
-There are two English translation providers.
+OpenAI translates cue text to the selected reference language. Whisper audio
+translation supplies English output.
 
 ### Default: OpenAI SRT Translation
 
 The default is:
 
 ```text
---english-translation-provider openai
+--reference-translation-provider openai
 ```
 
 This mode does not translate from audio. Instead, it translates from the primary
@@ -2310,11 +2316,11 @@ SRT after primary compaction has occurred.
 
 The contract is:
 
-1. The Dutch SRT is parsed into cues.
-2. The complete compacted and gap-extended Dutch SRT is parsed into cues and
+1. The primary SRT is parsed into cues.
+2. The complete compacted and gap-extended primary SRT is parsed into cues and
    split into indexed cue-text JSON chunks when it is longer than the configured
    OpenAI chunk size.
-3. The prompt asks for natural idiomatic English.
+3. The prompt requests natural phrasing in the selected reference language.
 4. The prompt forbids merging, splitting, adding, or omitting cues.
 5. Each source cue is sent as an object with an explicit `index` and `text`, and
    the prompt tells the model to translate only that cue's text for the matching
@@ -2470,7 +2476,7 @@ it for a specific source.
 The same shared model/effort defaults also apply to word lookups and chapter
 generation; Practice retains its separate Luna policy. Existing finished English
 subtitles are reused as before. Restart the library to load new defaults; use
-`--force-english` to apply translation and semantic review to an existing video.
+`--force-reference` to apply translation and semantic review to an existing video.
 No bulk regeneration runs automatically.
 
 Semantic review is an AI-assisted quality check, not a proof of accuracy. It can
@@ -2523,7 +2529,7 @@ This is separate from any requests used to translate the subtitles.
 The older path is still available:
 
 ```text
---english-translation-provider whisper
+--reference-translation-provider whisper
 ```
 
 This runs Whisper again on the audio with:
@@ -2577,8 +2583,8 @@ cues and can remove a false terminal period before merging.
 Defaults:
 
 ```text
---compact-subs english
---compact-soft-periods english
+--compact-subs reference
+--compact-soft-periods reference
 --compact-gap 0.9
 --compact-max-duration 9.0
 --compact-max-chars 180
@@ -2586,7 +2592,7 @@ Defaults:
 --compact-line-width 50
 ```
 
-In normal non-OpenAI mode, `english` means "compact only English subtitles."
+In normal non-OpenAI mode, `reference` compacts only the configured reference subtitle track. The false-period word list applies only to English text.
 
 In default OpenAI mode, the script sets an internal flag so the primary Dutch
 SRT is also compacted first. After gap extension, this lets the translated
@@ -3407,7 +3413,7 @@ correction →**, **Enter**, or a click in the card background to continue to
 **Round reviewed**. In Full practice, continuing past the last correction
 opens the next mode.
 
-Use **Show English** or **Alt+E** to reveal/hide the original sentence's meaning
+Use **Show translation** or **Alt+E** to reveal/hide the original sentence's meaning
 without submitting an answer or losing the draft/focus. The requested transformed
 answer and its English meaning stay hidden until submission. Feedback shows the
 corrected Dutch sentence **and its English translation**, so a change of subject,
@@ -3415,7 +3421,7 @@ tense or situation is clear in both languages. Meanings are generated and audite
 with new questions, so revealing one is immediate and needs no additional request.
 An already-saved question without a source meaning gets background translation
 on its first reveal, cached separately without rewriting the original exercise;
-a failure offers **Retry English** and leaves the answer untouched.
+a failure offers **Retry translation** and leaves the answer untouched.
 
 **Verb round options** configures **1–50 exercises** (default **10**), an adaptive
 mixed syllabus or a particular tense/mood, a subject, a sentence situation, and
@@ -4290,9 +4296,9 @@ tiny, base, small, medium, large, large-v2, large-v3, turbo
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `--no-english-for-dutch` | off | Disable automatic English subtitles for Dutch input. |
-| `--english-translation-provider openai|whisper` | `openai` | Select OpenAI SRT translation or Whisper audio translation. |
-| `--english-model MODEL` | conditional | Whisper model for the `whisper` provider only. |
+| `--no-reference-subs` | off | Disable reference subtitles for the selected language pair. |
+| `--reference-translation-provider openai|whisper` | `openai` | Select OpenAI SRT translation or Whisper audio translation. |
+| `--whisper-translation-model MODEL` | conditional | Whisper model for the `whisper` provider only. |
 | `--openai-translation-model MODEL` | `gpt-6-luna` | Model shared by transcription review, OpenAI SRT translation/review, word lookups and chapter generation. |
 | `--openai-reasoning-effort EFFORT` | `medium` | Reasoning effort shared by transcription review, translation/review, word lookups and chapters. |
 | `--openai-timeout SECONDS` | `900` | API request timeout. |
@@ -4356,9 +4362,9 @@ Colors must be `#RRGGBB` or `#RRGGBBAA`.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `--compact-subs english|all|none` | `english` | Which subtitles to compact. |
+| `--compact-subs reference|all|none` | `reference` | Which subtitles to compact. |
 | `--no-compact-subs` | off | Same as `--compact-subs none`. |
-| `--compact-soft-periods english|all|none` | `english` | Allow likely false periods to be mergeable. |
+| `--compact-soft-periods reference|all|none` | `reference` | Allow likely false periods in English text to be mergeable. |
 | `--no-compact-soft-periods` | off | Same as `--compact-soft-periods none`. |
 | `--compact-gap FLOAT` | `0.9` | Maximum cue gap that may merge. |
 | `--compact-max-duration FLOAT` | `9.0` | Maximum merged cue duration. |
@@ -4372,7 +4378,7 @@ Colors must be `#RRGGBB` or `#RRGGBBAA`.
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `--force` | off | Re-download URL videos and regenerate subtitles. |
-| `--force-english` | off | Regenerate only the English subtitle yield from existing primary subtitles when possible. |
+| `--force-reference` | off | Regenerate only the reference subtitles from existing primary subtitles when possible. |
 | `--force-chapters` | off | Regenerate only chapters from existing subtitles when possible. |
 | `--install-tools` | off | Install missing uv, FFmpeg, mpv and Deno, and update recognized packages through their original manager. Can run without a source. |
 
@@ -4890,7 +4896,7 @@ and skipping ordinary short pauses. Run them without CUDA with:
 Check compaction routing for default OpenAI mode:
 
 ```powershell
-python -c "import argparse; from lexifluent import opts; args=argparse.Namespace(compact_subs='english', english_translation_provider='openai', compact_primary_for_openai_translation=True); print(opts.should_compact_subtitles(args, is_english=False)); print(opts.should_compact_subtitles(args, is_english=True))"
+python -c "import argparse; from lexifluent import opts; args=argparse.Namespace(compact_subs='reference', reference_translation_provider='openai', compact_primary_for_openai_translation=True); print(opts.should_compact_subtitles(args, is_reference=False)); print(opts.should_compact_subtitles(args, is_reference=True))"
 ```
 
 Expected output:
@@ -5143,13 +5149,13 @@ VIDEO_ID.mkv
 Unsupported URL shapes may not yield a video ID, in which case no cache hit is
 used.
 
-### I want only to regenerate English subtitles
+### Regenerate the reference subtitles only
 
 Avoid `--force` if you do not want to redownload the URL video or rerun
-Whisper. Use `--force-english` instead:
+Whisper. Use `--force-reference` instead:
 
 ```powershell
-uv run --no-sync python lexifluent_cli.py --force-english "https://www.youtube.com/watch?v=VIDEO_ID"
+uv run --no-sync python lexifluent_cli.py --force-reference "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 The script should reuse the video and primary subtitles, then regenerate
@@ -5214,7 +5220,7 @@ This repository is licensed under the GNU General Public License version 3. See
 - `--language auto` does not trigger automatic English-for-Dutch translation.
 - Existing `.en.srt` files are reusable regardless of whether they were produced
   by Whisper or OpenAI, provided they parse and do not contain a detected long
-  repeated phrase loop and have no durable stale marker. Use `--force-english`
+  repeated phrase loop and have no durable stale marker. Use `--force-reference`
   or `--force` for other semantic translation problems.
 - The YouTube `.info.json` sidecar does not yet record subtitle-generation
   provenance such as Whisper/OpenAI models, prompt version, or compaction

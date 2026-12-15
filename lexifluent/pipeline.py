@@ -82,8 +82,8 @@ class RunYields(NamedTuple):
     video: Path
     audio: Path
     primary: subtitle_files.SubtitlePair
-    english: subtitle_files.SubtitlePair
-    make_english: bool
+    reference: subtitle_files.SubtitlePair
+    make_reference: bool
     chapters: chapters.ChapterFiles
     make_chapters: bool
 
@@ -93,10 +93,10 @@ class RunYields(NamedTuple):
         Example: `if run_yields.all_ready(): ...`.
         """
 
-        english_ready = (not self.make_english) or self.english.ready()
+        reference_ready = (not self.make_reference) or self.reference.ready()
         chapters_ready = (not self.make_chapters) or self.chapters.ready()
         review_done = not transcription_review.pending_path(self.primary.archive).exists()
-        return self.video.exists() and self.primary.ready() and review_done and english_ready and chapters_ready
+        return self.video.exists() and self.primary.ready() and review_done and reference_ready and chapters_ready
 
     def srt_paths(self) -> list[Path]:
         """Return subtitle sidecars in the playback order expected by mpv.
@@ -105,8 +105,8 @@ class RunYields(NamedTuple):
         """
 
         paths = []
-        if self.make_english:
-            paths.append(self.english.sidecar)
+        if self.make_reference:
+            paths.append(self.reference.sidecar)
         paths.append(self.primary.sidecar)
         return paths
 
@@ -122,9 +122,9 @@ class RunYields(NamedTuple):
         print(f"Log:   {log_path}")
         print(f"SRT:   {self.primary.sidecar}")
         print(f"Archive SRT: {self.primary.archive}")
-        if self.make_english:
-            print(f"Reference SRT: {self.english.sidecar}")
-            print(f"Reference Archive SRT: {self.english.archive}")
+        if self.make_reference:
+            print(f"Reference SRT: {self.reference.sidecar}")
+            print(f"Reference Archive SRT: {self.reference.archive}")
         if self.make_chapters or self.chapters.ready():
             print(f"Chapters: {self.chapters.archive}")
 
@@ -141,9 +141,9 @@ class RunYields(NamedTuple):
         print(f"Log:   {log_path}")
         print(f"Subs:  {self.primary.sidecar}")
         print(f"Archive Subs: {self.primary.archive}")
-        if self.make_english:
-            print(f"Reference Subs: {self.english.sidecar}")
-            print(f"Reference Archive Subs: {self.english.archive}")
+        if self.make_reference:
+            print(f"Reference Subs: {self.reference.sidecar}")
+            print(f"Reference Archive Subs: {self.reference.archive}")
         if self.chapters.ready():
             print(f"Chapters: {self.chapters.archive}")
 
@@ -198,7 +198,7 @@ class PipelineRunner:
         if (
             run_yields.all_ready()
             and not self._args.force
-            and not self._force_english(run_yields)
+            and not self._force_reference(run_yields)
             and not self._force_chapters(run_yields)
             and not review_requested
         ):
@@ -210,15 +210,17 @@ class PipelineRunner:
         review_source_ready = review_pending and all(srt.file_is_usable(path) for path in run_yields.primary)
         need_primary_generation = self._args.force or (not run_yields.primary.ready() and not review_source_ready)
         if need_primary_generation or review_requested or review_pending:
-            run_yields.english.invalidate()
+            pair = opts.language_pair(self._args)
+            if pair.learning != pair.reference:
+                run_yields.reference.invalidate()
             run_yields.chapters.invalidate()
-        need_english_generation = run_yields.make_english and (
-            (not run_yields.english.ready()) or self._args.force or self._force_english(run_yields)
+        need_reference_generation = run_yields.make_reference and (
+            (not run_yields.reference.ready()) or self._args.force or self._force_reference(run_yields)
         )
-        if need_english_generation:
+        if need_reference_generation:
             run_yields.chapters.invalidate()
         need_whisper = (need_primary_generation and self._cloud is None) or (
-            need_english_generation and not opts.uses_openai_english_translation(self._args)
+            need_reference_generation and not opts.uses_openai_reference_translation(self._args)
         )
 
         if need_whisper:
@@ -240,10 +242,10 @@ class PipelineRunner:
             progress.emit(progress.Stage.TRANSCRIBING, 1.0, "Checking transcription")
             review.run()
 
-        if run_yields.make_english:
-            self._generate_english_subs(run_yields, regenerate=need_primary_generation)
+        if run_yields.make_reference:
+            self._generate_reference_subs(run_yields, regenerate=need_primary_generation)
         if run_yields.make_chapters:
-            subtitles_changed = need_primary_generation or need_english_generation
+            subtitles_changed = need_primary_generation or need_reference_generation
             self._generate_chapters(run_yields, regenerate=subtitles_changed)
 
         progress.emit(progress.Stage.FINALIZING, 0.0, "Finalizing files")
@@ -341,15 +343,14 @@ class PipelineRunner:
             sidecar=subtitle_base.with_suffix(".srt"),
             archive=self._dirs.subs / f"{video_base}.srt",
         )
-        has_reference = bool(getattr(self._args, "reference_language", None)) or opts.is_dutch_language(self._args.language)
-        make_english = self._args.english_for_dutch and self._args.task == "transcribe" and has_reference
+        pair = opts.language_pair(self._args)
+        make_reference = self._args.reference_subs and self._args.task == "transcribe" and pair.learning != pair.reference
         self._args.compact_primary_for_openai_translation = (
-            make_english and opts.uses_openai_english_translation(self._args)
+            make_reference and opts.uses_openai_reference_translation(self._args)
         )
-        reference = opts.reference_language(self._args)
-        english_pair = subtitle_files.SubtitlePair(
-            sidecar=language_pairs.subtitle_path(subtitle_base.with_stem(video_base), reference),
-            archive=language_pairs.subtitle_path(self._dirs.subs / f"{video_base}.mkv", reference),
+        reference_pair = subtitle_files.SubtitlePair(
+            sidecar=language_pairs.subtitle_path(subtitle_base.with_stem(video_base), pair.reference),
+            archive=language_pairs.subtitle_path(self._dirs.subs / f"{video_base}.mkv", pair.reference),
         )
         audio_path = self._dirs.audio / f"{video_base}.{self._args.audio_format}"
         chapter_files = chapters.ChapterFiles.in_directory(self._dirs.chapters, video_base)
@@ -357,8 +358,8 @@ class PipelineRunner:
             video=video_path,
             audio=audio_path,
             primary=primary_pair,
-            english=english_pair,
-            make_english=make_english,
+            reference=reference_pair,
+            make_reference=make_reference,
             chapters=chapter_files,
             make_chapters=bool(getattr(self._args, "chapters", False)),
         )
@@ -369,20 +370,20 @@ class PipelineRunner:
         Example: `self._prepare_existing_subtitles(run_yields)`.
         """
 
-        run_yields.primary.hydrate("primary", self._args, is_english=False, force=self._args.force)
-        if run_yields.make_english:
-            run_yields.english.hydrate(opts.reference_language(self._args), self._args, is_english=True, force=self._args.force)
+        run_yields.primary.hydrate("primary", self._args, is_reference=False, force=self._args.force)
+        if run_yields.make_reference:
+            run_yields.reference.hydrate(opts.reference_language(self._args), self._args, is_reference=True, force=self._args.force)
 
         if transcription_review.pending_path(run_yields.primary.archive).exists():
             return  # Pending review owns exact text spans; defer further normalization.
 
         # Finalization already compacted and extended generated cues. Repeating it
         # moves end times again and invalidates translation checkpoints on every retry.
-        if not run_yields.make_english or yield_files.stale_path(run_yields.english.archive).exists():
+        if not run_yields.make_reference or yield_files.stale_path(run_yields.reference.archive).exists():
             return
 
-        if opts.uses_openai_english_translation(self._args):
-            run_yields.english.align_timings_to(
+        if opts.uses_openai_reference_translation(self._args):
+            run_yields.reference.align_timings_to(
                 run_yields.primary.sidecar,
                 self._args,
                 label=opts.reference_language(self._args),
@@ -440,7 +441,7 @@ class PipelineRunner:
                 run_yields.audio, run_yields.primary.sidecar, self._dirs.subs, self._paths, self._args,
             )
         run_yields.primary.accept_sidecar_replacement()
-        run_yields.primary.finalize(self._args, is_english=False, label="primary")
+        run_yields.primary.finalize(self._args, is_reference=False, label="primary")
         if self._args.task == "transcribe" and self._args.transcription_review:
             transcription_review.TranscriptionReview(run_yields.primary, self._args).begin()
         else:
@@ -449,34 +450,34 @@ class PipelineRunner:
         checkpoint.unlink(missing_ok=True)
         progress.emit(progress.Stage.TRANSCRIBING, 1.0, "Speech-to-text complete")
 
-    def _generate_english_subs(self, run_yields: RunYields, *, regenerate: bool = False) -> None:
+    def _generate_reference_subs(self, run_yields: RunYields, *, regenerate: bool = False) -> None:
         """Generate or reuse English subtitles with the selected provider.
 
-        Example: `self._generate_english_subs(run_yields, regenerate=True)` follows new Dutch cues.
+        Example: `self._generate_reference_subs(run_yields, regenerate=True)` follows regenerated primary cues.
         """
 
         if (
-            run_yields.english.ready()
+            run_yields.reference.ready()
             and not regenerate
             and not self._args.force
-            and not self._force_english(run_yields)
+            and not self._force_reference(run_yields)
         ):
             print()
-            print("Reference subtitle file already exists. Use --force-english or --force to regenerate.")
+            print("Reference subtitle file already exists. Use --force-reference or --force to regenerate.")
             return
 
-        if opts.uses_openai_english_translation(self._args):
-            self._generate_openai_english_subs(run_yields)
+        if opts.uses_openai_reference_translation(self._args):
+            self._generate_openai_reference_subs(run_yields)
         else:
-            self._generate_whisper_english_subs(run_yields)
+            self._generate_whisper_translation(run_yields)
 
-    def _generate_openai_english_subs(self, run_yields: RunYields) -> None:
+    def _generate_openai_reference_subs(self, run_yields: RunYields) -> None:
         """Translate primary cue text through OpenAI while preserving timings.
 
-        Example: `self._generate_openai_english_subs(run_yields)`.
+        Example: `self._generate_openai_reference_subs(run_yields)`.
         """
 
-        run_yields.english.invalidate()
+        run_yields.reference.invalidate()
         if not srt.file_is_usable(run_yields.primary.sidecar):
             raise RuntimeError("primary subtitles are required before OpenAI translation can run.")
 
@@ -485,43 +486,43 @@ class PipelineRunner:
         progress.emit(progress.Stage.TRANSLATING, 0.0, "Preparing translation")
         openai_translate.translate_srt_with_openai(
             run_yields.primary.sidecar,
-            run_yields.english.sidecar,
+            run_yields.reference.sidecar,
             self._args,
         )
-        run_yields.english.accept_sidecar_replacement()
-        run_yields.english.align_timings_to(
+        run_yields.reference.accept_sidecar_replacement()
+        run_yields.reference.align_timings_to(
             run_yields.primary.sidecar,
             self._args,
             label=opts.reference_language(self._args),
             force=False,
         )
-        run_yields.english.complete()
+        run_yields.reference.complete()
         progress.emit(progress.Stage.TRANSLATING, 1.0, "Translation complete")
 
-    def _generate_whisper_english_subs(self, run_yields: RunYields) -> None:
+    def _generate_whisper_translation(self, run_yields: RunYields) -> None:
         """Generate English subtitles with Whisper's audio translation task.
 
-        Example: `self._generate_whisper_english_subs(run_yields)`.
+        Example: `self._generate_whisper_translation(run_yields)`.
         """
 
         print()
         print(f"Generating English subtitles from {self._args.language} audio...")
-        run_yields.english.invalidate()
+        run_yields.reference.invalidate()
         progress.emit(progress.Stage.TRANSLATING, 0.0, "Preparing speech translation")
         media.extract_audio(run_yields.video, run_yields.audio, self._args.audio_format, self._args.force)
         whisper_local.run_whisper(
             run_yields.audio,
-            run_yields.english.sidecar,
+            run_yields.reference.sidecar,
             self._dirs.subs,
             self._paths,
             self._args,
             task="translate",
             language=self._args.language,
-            model=opts.english_model(self._args),
+            model=opts.whisper_translation_model(self._args),
         )
-        run_yields.english.accept_sidecar_replacement()
-        run_yields.english.finalize(self._args, is_english=True, label="English")
-        run_yields.english.complete()
+        run_yields.reference.accept_sidecar_replacement()
+        run_yields.reference.finalize(self._args, is_reference=True, label="English")
+        run_yields.reference.complete()
         progress.emit(progress.Stage.TRANSLATING, 1.0, "Speech translation complete")
 
     def _generate_chapters(self, run_yields: RunYields, *, regenerate: bool = False) -> None:
@@ -544,13 +545,14 @@ class PipelineRunner:
         print("Creating bilingual topic chapters with OpenAI...")
         run_yields.chapters.invalidate()
         progress.emit(progress.Stage.CHAPTERING, 0.0, "Reading timestamped transcript")
-        english_path = run_yields.english.sidecar if run_yields.english.ready() else None
+        pair = opts.language_pair(self._args)
+        reference_path = run_yields.reference.sidecar if pair.learning != pair.reference and run_yields.reference.ready() else None
         duration_ms = media.probe_duration_ms(run_yields.video)
         source = openai_chapters.ChapterSource(
             video_id=run_yields.video.stem,
-            primary_language=self._args.language,
+            pair=pair,
             primary_srt=run_yields.primary.sidecar,
-            english_srt=english_path,
+            reference_srt=reference_path,
             duration_ms=duration_ms,
         )
         chapter_set = openai_chapters.generate_chapters(
@@ -571,13 +573,13 @@ class PipelineRunner:
         if not self._args.keep_audio:
             media.remove_audio(run_yields.audio)
 
-    def _force_english(self, run_yields: RunYields) -> bool:
+    def _force_reference(self, run_yields: RunYields) -> bool:
         """Check whether only the English subtitle yield should be regenerated.
 
-        Example: `self._force_english(run_yields)` inside skip logic.
+        Example: `self._force_reference(run_yields)` inside skip logic.
         """
 
-        return run_yields.make_english and bool(getattr(self._args, "force_english", False))
+        return run_yields.make_reference and bool(getattr(self._args, "force_reference", False))
 
     def _force_chapters(self, run_yields: RunYields) -> bool:
         """Check whether only the chapter plan should be regenerated.
@@ -608,9 +610,8 @@ class PipelineRunner:
             identity = known.meta.identity
             source = vocabulary.Source(f"youtube:{identity.video_id}", identity.video_id, identity.title,
                                        identity.url, str(run_yields.video.resolve()))
-        capture = vocabulary_playback.WordCapture(
-            service, source, self._args.language, reference=opts.reference_language(self._args),
-        )
+        pair = opts.language_pair(self._args)
+        capture = vocabulary_playback.WordCapture(service, source, pair.learning, reference=pair.reference)
         try:
             service.resume()
             playback.play_video(

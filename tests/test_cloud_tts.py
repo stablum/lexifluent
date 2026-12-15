@@ -95,6 +95,6 @@ class CloudSpeechTests(unittest.TestCase):
 
         content = {"dutch": "我喝茶。", "english": "Je bois du thé.",
                    "words": [{"word_id": 1, "dutch_forms": ["茶"], "features": ["base"]}]}
-        grade = listening_grade.grade("我喝", content, language="zh")
+        grade = listening_grade.grade("我喝", content, pair=language_pairs.LanguagePair.parse("zh-en"))
         self.assertEqual(grade.errors[0].source_forms, ["茶"])
         self.assertEqual(grade.corrected_meaning, "Je bois du thé.")

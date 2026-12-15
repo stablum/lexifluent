@@ -8,10 +8,18 @@ import re
 import unicodedata
 
 from lexifluent import sentence_practice as sentences
+from lexifluent import i18n
+from lexifluent import language_pairs
 from lexifluent import verb_practice
 
 
-VERSION = 1
+VERSION = 2
+
+
+def feedback_note(reference: str) -> str:
+    """Explain dictation credit in the reference language, e.g. Italian in an English course."""
+
+    return i18n.tr('The transcript shows the words you heard. Word credit measures transcription accuracy.', locale=reference)
 
 
 def _tokens(text: str, *, unspaced: bool = False) -> list[tuple[str, int, int]]:
@@ -31,10 +39,11 @@ def _tokens(text: str, *, unspaced: bool = False) -> list[tuple[str, int, int]]:
             if (value := verb_practice.normalized(match.group()))]
 
 
-def grade(answer: str, content: dict, *, language: str = "nl") -> sentences.Grade:
+def grade(answer: str, content: dict, *, pair: language_pairs.LanguagePair = language_pairs.DEFAULT) -> sentences.Grade:
     """Give exact word-level credit and localized mismatches; e.g. one missed supporting word does not fail every saved target."""
 
-    unspaced = language in {"bo", "ja", "km", "lo", "my", "th", "yue", "zh"}
+    reference = pair.reference
+    unspaced = pair.learning in {"bo", "ja", "km", "lo", "my", "th", "yue", "zh"}
     expected, typed = _tokens(content["dutch"], unspaced=unspaced), _tokens(answer, unspaced=unspaced)
     x, y = [row[0] for row in expected], [row[0] for row in typed]
     matcher = difflib.SequenceMatcher(a=x, b=y, autojunk=False)
@@ -50,7 +59,8 @@ def grade(answer: str, content: dict, *, language: str = "nl") -> sentences.Grad
             found &= any(span <= matched for span in spans)
             indices.update(set.union(*spans) if spans else set())
         targets[word["word_id"]] = indices
-        explanation = "Spoken target transcribed correctly." if found else "Listen again to this target's spoken form."
+        explanation = (i18n.tr('Spoken word transcribed correctly.', locale=reference) if found else
+                       i18n.tr('Listen again to this word.', locale=reference))
         words.append(sentences.WordResult(word_id=word["word_id"], meaning_correct=found, target_used=found,
                                          form_correct=True if found else None, explanation=explanation,
                                          forms=[sentences.FormResult(feature=feat, correct=True if found else None,
@@ -64,17 +74,16 @@ def grade(answer: str, content: dict, *, language: str = "nl") -> sentences.Grad
         evidence = answer[typed[c][1]:typed[d - 1][2]] if c < d else ""
         affected = [key for key in failed if targets[key] & set(range(a, b))]
         errors.append(sentences.Error(kind={"delete": "omission", "insert": "extra_content", "replace": "transcription"}[tag],
-                                      word_ids=affected, evidence=evidence, correction=source or "Remove this extra text.",
+                                      word_ids=affected, evidence=evidence, correction=source or i18n.tr('Remove this extra text.', locale=reference),
                                       source_forms=[source] if source else [],
-                                      explanation="Write the words that were spoken; capitalization and sentence punctuation are ignored."))
+                                      explanation=i18n.tr('Write the words you heard. Capitalization and sentence punctuation do not affect your score.', locale=reference)))
     covered = {key for error in errors for key in error.word_ids}
     if failed - covered or len(errors) > 15:
         errors = [sentences.Error(kind="other", word_ids=sorted(failed), evidence=answer,
                                   correction=content["dutch"], source_forms=[content["dutch"]],
-                                  explanation="Compare your transcription with the spoken sentence, including every saved target.")]
+                                  explanation=i18n.tr('Compare your transcription with every word of the spoken sentence.', locale=reference))]
     result = sentences.Grade(confident=True, correct=not errors, corrected=answer if not errors else content["dutch"],
                              corrected_meaning=content["english"], words=words, errors=errors, vocabulary=[],
-                             explanation="The transcript shows the sentence you heard. The translation below gives its meaning. "
-                                         "Word credit here measures transcription, rather than a separate meaning test.")
+                             explanation=feedback_note(reference))
     result.check(answer, content, "listen_nl")
     return result

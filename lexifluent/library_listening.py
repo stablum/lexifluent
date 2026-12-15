@@ -16,6 +16,7 @@ from lexifluent import language_pairs
 from lexifluent import library_sentences
 from lexifluent import library_workers
 from lexifluent import library_written_controls as written
+from lexifluent import listening_grade
 from lexifluent import listening_glosses
 from lexifluent import listening_tts
 from lexifluent import listening_voices
@@ -244,14 +245,15 @@ class ListeningCard(library_sentences.SentenceCard):
         self._audio_note.setText(i18n.tr('Listen again if you need to.'))
 
     def feedback(self, row: dict) -> None:
-        """Reveal the transcript and English only in feedback, e.g. hover a misheard phrase for its meaning."""
+        """Reveal the transcript and reference translation after submission, e.g. on hover."""
 
-        super().feedback(row)
+        grade = dict(row['grade'], explanation=listening_grade.feedback_note(self._db.pair.reference))
+        super().feedback(dict(row, grade=grade))
         self._source.setText(i18n.tr('The sentence you heard'))
         self._audio_note.setText(i18n.tr('Listen again while comparing your transcription.'))
 
     def _annotate(self, row: dict, *, lookup: bool = True) -> None:
-        """Put English beneath each Dutch correction, e.g. a typo can show meeting room."""
+        """Show a reference-language gloss beneath a spoken correction, e.g. for a misheard word."""
 
         grade = row["grade"]
         errors = grade["errors"]
@@ -270,7 +272,12 @@ class ListeningCard(library_sentences.SentenceCard):
                 if self._gloss_task is None:
                     self._fetch_glosses(row, missing)
                 notes.update(dict.fromkeys(missing, i18n.tr('Translating…')))
-        hover_errors = [dict(error, explanation=notes.get(error["correction"], "")) for error in errors]
+        hover_errors = []
+        for error in errors:
+            correction = error['correction']
+            if error['kind'] == 'extra_content':
+                correction = i18n.tr('Remove this extra text.', locale=self._db.pair.reference)
+            hover_errors.append(dict(error, correction=correction, explanation=notes.get(error['correction'], '')))
         self.editor.annotate(dict(grade, errors=hover_errors), row["direction"])
 
     def _fetch_glosses(self, row: dict, spans: list[str]) -> None:

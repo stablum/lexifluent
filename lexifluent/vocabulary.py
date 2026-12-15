@@ -1,6 +1,6 @@
 """Describe immutable subtitle occurrences without depending on Qt or a player.
 
-Example: `Transcript.load(path, 'nl').context(0, 2)` identifies one exact word.
+Example: `Transcript.load(path, 'es').context(0, 2, target_language='it')` identifies one exact word.
 """
 
 from __future__ import annotations
@@ -66,8 +66,8 @@ class Context(NamedTuple):
     token: Token
     before: str
     after: str
-    english: str
-    target_language: str = "en"
+    reference_hint: str
+    target_language: str
 
     @property
     def surface(self) -> str:
@@ -81,7 +81,7 @@ class Context(NamedTuple):
         return {
             "language": self.language, "target_language": self.target_language, "word": self.surface,
             "sentence": self.cue.text, "span": [self.token.start, self.token.end],
-            "before": self.before, "after": self.after, "english": self.english,
+            "before": self.before, "after": self.after, "english": self.reference_hint,
         }
 
 
@@ -156,7 +156,7 @@ class Transcript:
             cues.append(Cue(cue.start_ms, cue.end_ms, text, tokens))
         return cls(language, cues)
 
-    def context(self, cue_idx: int, token_idx: int, english: Transcript | None = None) -> Context:
+    def context(self, cue_idx: int, token_idx: int, reference: Transcript | None = None, *, target_language: str) -> Context:
         """Bind a token to its source sentence and two neighbors; e.g. split verbs."""
 
         cue = self.cues[cue_idx]
@@ -166,11 +166,11 @@ class Transcript:
         before = " ".join(item.text for item in self.cues[max(0, cue_idx - 2):cue_idx])
         after = " ".join(item.text for item in self.cues[cue_idx + 1:cue_idx + 3])
         translated = ""
-        if english and english is not self:
-            overlaps = [item.text for item in english.cues
+        if reference and reference is not self:
+            overlaps = [item.text for item in reference.cues
                         if item.start_ms < cue.end_ms and item.end_ms > cue.start_ms]
             translated = " ".join(overlaps)
-        return Context(self.language, cue, token, before, after, translated)
+        return Context(self.language, cue, token, before, after, translated, target_language)
 
     def payload(self) -> list[dict[str, object]]:
         """Give Lua authoritative indices and word spans; e.g. no duplicate tokenizer."""

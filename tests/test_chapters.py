@@ -12,6 +12,7 @@ import unittest
 from pathlib import Path
 
 from lexifluent import chapters
+from lexifluent import language_pairs
 from lexifluent import openai_chapters
 from lexifluent import openai_client
 from lexifluent import srt
@@ -48,9 +49,9 @@ class ChapterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             primary = root / "video.srt"
-            english = root / "video.en.srt"
-            primary.write_text(self._hour_srt("Onderwerp"), encoding="utf-8")
-            english.write_text(self._hour_srt("Topic"), encoding="utf-8")
+            reference = root / "video.it.srt"
+            primary.write_text(self._hour_srt("Tema"), encoding="utf-8")
+            reference.write_text(self._hour_srt("Argomento"), encoding="utf-8")
             files = chapters.ChapterFiles.for_video(root, "video")
             observed_payloads: list[dict[str, object]] = []
 
@@ -65,15 +66,15 @@ class ChapterTests(unittest.TestCase):
                 items = [
                     {
                         "segment_index": index,
-                        "primary_title": f"Onderwerp {number}",
-                        "english_title": f"Topic {number}",
+                        "primary_title": f"Tema {number}",
+                        "reference_title": f"Argomento {number}",
                     }
                     for number, index in enumerate(range(1, 114, 8), start=1)
                 ]
                 return {"output_text": json.dumps({"chapters": items})}
 
             openai_client.responses_api_request = request
-            source = openai_chapters.ChapterSource("video", "nl", primary, english)
+            source = openai_chapters.ChapterSource("video", language_pairs.LanguagePair.parse('es-it'), primary, reference)
             chapter_set = openai_chapters.generate_chapters(source, files, self._args())
 
             self.assertEqual(openai_chapters.chapter_count(3_600_000), 15)
@@ -88,6 +89,11 @@ class ChapterTests(unittest.TestCase):
             self.assertNotIn("conversation", payload)
             self.assertNotIn("previous_response_id", payload)
             self.assertTrue(payload["text"]["format"]["strict"])
+            self.assertIn('primary_title naturally in Spanish (es)', payload['input'])
+            self.assertIn('reference_title in Italian (it)', payload['input'])
+            self.assertIn('"reference":"Argomento ', payload['input'])
+            self.assertNotIn('english_title', json.dumps(payload))
+            self.assertEqual(chapter_set.chapters[0].reference_title, 'Argomento 1')
 
     def test_invalid_plan_is_repaired_with_a_fresh_request(self) -> None:
         """Retry once when the model returns too few chapters or a bad first index.
@@ -101,13 +107,13 @@ class ChapterTests(unittest.TestCase):
             primary.write_text(self._hour_srt("Onderwerp"), encoding="utf-8")
             files = chapters.ChapterFiles.for_video(root, "video")
             responses = [
-                {"chapters": [{"segment_index": 2, "primary_title": "Fout", "english_title": "Wrong"}]},
+                {"chapters": [{"segment_index": 2, "primary_title": "Fout", "reference_title": "Wrong"}]},
                 {
                     "chapters": [
                         {
                             "segment_index": index,
                             "primary_title": f"Deel {number}",
-                            "english_title": f"Part {number}",
+                            "reference_title": f"Part {number}",
                         }
                         for number, index in enumerate(range(1, 114, 8), start=1)
                     ]
@@ -126,12 +132,35 @@ class ChapterTests(unittest.TestCase):
                 return {"output_text": json.dumps(responses.pop(0))}
 
             openai_client.responses_api_request = request
-            source = openai_chapters.ChapterSource("video", "nl", primary, None)
+            source = openai_chapters.ChapterSource("video", language_pairs.DEFAULT, primary, None)
             chapter_set = openai_chapters.generate_chapters(source, files, self._args())
 
             self.assertEqual(len(chapter_set.chapters), 15)
             self.assertEqual(len(prompts), 2)
             self.assertIn("previous plan was unusable", prompts[1])
+
+    def test_standalone_chapters_reuse_the_primary_title(self) -> None:
+        """Keep a single Spanish title if the provider supplies an unrelated reference title."""
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            primary = root / 'video.srt'
+            primary.write_text('1\n00:00:00,000 --> 00:00:10,000\nUna caminata por Madrid.\n', encoding='utf-8')
+            pair = language_pairs.LanguagePair('es', 'es')
+            source = openai_chapters.ChapterSource('video', pair, primary, None)
+            files = chapters.ChapterFiles.for_video(root, 'video')
+
+            def request(_args, payload):
+                """Supply an unwanted translation to exercise the single-language path."""
+
+                self.assertIn('Use the same title in both fields', payload['input'])
+                items = [dict(segment_index=1, primary_title='Una caminata', reference_title='A walk')]
+                return {'output_text': json.dumps({'chapters': items})}
+
+            openai_client.responses_api_request = request
+            chapter, = openai_chapters.generate_chapters(source, files, self._args()).chapters
+            self.assertEqual((chapter.primary_title, chapter.reference_title), ('Una caminata', 'Una caminata'))
+            self.assertNotIn('A walk', files.mpv.read_text(encoding='utf-8'))
 
     def test_ffmetadata_is_bilingual_and_escaped(self) -> None:
         """Render safe mpv chapters without rewriting the downloaded container.

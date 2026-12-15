@@ -68,22 +68,22 @@ def parse_args() -> argparse.Namespace:
              "regenerate dependent yields.",
     )
     parser.add_argument(
-        "--english-model",
+        "--whisper-translation-model",
         choices=cfg.MODEL_CHOICES,
         help=(
-            "Whisper model for Dutch-to-English audio translation when "
-            "--english-translation-provider whisper is used. Defaults to medium "
+            "Whisper model for audio translation into English when "
+            "--reference-translation-provider whisper is used. Defaults to medium "
             "when --model is turbo, otherwise defaults to --model."
         ),
     )
     parser.add_argument(
-        "--english-translation-provider",
+        "--reference-translation-provider",
         choices=("openai", "whisper"),
         default="openai",
         help=(
-            "How Dutch-to-English subtitles are generated. The default, openai, sends the "
+            "How reference subtitles are generated. The default, openai, sends the "
             "primary cue text to the OpenAI Responses API in bounded indexed chunks and preserves exact cue timings. "
-            "Use whisper for the previous local audio translation path."
+            "Use whisper for local audio translation into English."
         ),
     )
     parser.add_argument(
@@ -234,19 +234,18 @@ def parse_args() -> argparse.Namespace:
         help="Re-download URL videos and regenerate subtitles even if yields already exist.",
     )
     parser.add_argument(
-        "--force-english",
+        "--force-reference",
         action="store_true",
         help=(
-            "Regenerate the Dutch-to-English subtitle yield without forcing the video download "
-            "or primary Dutch Whisper transcription."
+            "Regenerate the reference subtitles using the existing video and primary transcription when available."
         ),
     )
     parser.add_argument(
-        "--no-english-for-dutch",
-        dest="english_for_dutch",
+        "--no-reference-subs",
+        dest="reference_subs",
         action="store_false",
         default=True,
-        help="Do not create an additional English .en.srt when --language is Dutch.",
+        help="Disable generation of the reference subtitle track for the selected language pair.",
     )
     parser.add_argument(
         "--no-dual-subs",
@@ -311,11 +310,11 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--compact-subs",
-        choices=("english", "all", "none"),
-        default="english",
+        choices=("reference", "all", "none"),
+        default="reference",
         help=(
-            "Compact fragmented SRT cues after generation and on existing files. Default: english. "
-            "When OpenAI English translation is enabled, the primary SRT is also compacted first "
+            "Compact fragmented SRT cues after generation and on existing files. Default: reference. "
+            "When OpenAI reference translation is enabled, the primary SRT is also compacted first "
             "so translation uses those exact cue timings."
         ),
     )
@@ -328,10 +327,10 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--compact-soft-periods",
-        choices=("english", "all", "none"),
+        choices=("reference", "all", "none"),
         default=cfg.DEFAULT_COMPACT_SOFT_PERIODS,
         help=(
-            "Treat likely false period boundaries as mergeable during compaction. "
+            "Allow compaction to merge cues at likely false periods in English text. "
             f"Default: {cfg.DEFAULT_COMPACT_SOFT_PERIODS}."
         ),
     )
@@ -415,7 +414,7 @@ def parse_args() -> argparse.Namespace:
         args.language, args.reference_language = pair
         if args.task != "transcribe":
             parser.error("--reference-language requires --task transcribe")
-        if args.english_translation_provider == "whisper" and pair.reference != "en":
+        if args.reference_translation_provider == "whisper" and pair.reference != "en":
             parser.error("Whisper audio translation only supports English output")
     elif args.language is None or opts.is_dutch_language(args.language):
         args.language = language_pairs.DEFAULT.learning

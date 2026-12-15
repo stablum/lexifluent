@@ -12,6 +12,7 @@ from unittest import mock
 
 from tests import listening_fixtures as audio
 from tests import sentence_fixtures as fixtures
+from lexifluent import language_pairs
 from lexifluent import library_db
 from lexifluent import library_schema
 from lexifluent import listening_tts
@@ -137,6 +138,17 @@ class ListeningTests(unittest.TestCase):
                 self.assertTrue(grade.errors)
         grade = listening_grade.grade(fixtures.DUTCH.replace("buurman", "vriend"), content)
         self.assertTrue(all(word.correct for word in grade.words))
+
+    def test_dictation_feedback_follows_the_reference_language(self) -> None:
+        """Use Italian feedback and meaning when checking English dictation locally."""
+
+        pair = language_pairs.LanguagePair.parse('en-it')
+        content = {'dutch': 'The train arrived early.', 'english': 'Il treno è arrivato in anticipo.',
+                   'words': [{'word_id': 1, 'dutch_forms': ['train'], 'features': ['singular']}]}
+        grade = listening_grade.grade('The train arrived early yesterday.', content, pair=pair)
+        self.assertEqual(grade.corrected_meaning, 'Il treno è arrivato in anticipo.')
+        self.assertIn('La trascrizione mostra', grade.explanation)
+        self.assertEqual(grade.errors[0].correction, 'Rimuovi questo testo in più.')
 
     def test_startup_removes_legacy_dictation_reviews_from_meaning_cards(self) -> None:
         """Upgrade recorded answers, e.g. preserve the dictation lapse while removing it from English meaning review."""

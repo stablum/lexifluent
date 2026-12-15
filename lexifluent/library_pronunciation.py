@@ -115,7 +115,7 @@ class Controls(QtWidgets.QWidget):
         self._wake = QtCore.QTimer(self)
         self._wake.setSingleShot(True)
         self._wake.timeout.connect(self._repeat)
-        label = i18n.tr('Auto-read Dutch') if db.pair.learning == "nl" else i18n.tr('Auto-read')
+        label = i18n.tr('Auto-read')
         self._auto = QtWidgets.QCheckBox(label)
         self._auto.setChecked(db.setting(SETTING, '0') == '1')
         self._auto.toggled.connect(self._toggle)

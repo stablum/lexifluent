@@ -37,12 +37,18 @@ def normalize(code: str) -> str:
     return base if base in LANGUAGES else "en"
 
 
+def _translations(code: str) -> gettext.NullTranslations:
+    """Share UI and feedback catalogs, e.g. Italian feedback under an English interface."""
+
+    return gettext.translation("ui", LOCALE_DIR, languages=[code], fallback=True)
+
+
 def configure(code: str) -> None:
     """Load a shipped catalog before constructing widgets; e.g. restart into French."""
 
     global _language, _catalog
     _language = normalize(code)
-    _catalog = gettext.translation("ui", LOCALE_DIR, languages=[_language], fallback=True)
+    _catalog = _translations(_language)
 
 
 def mark(source: str, *, ctx: str | None = None) -> str:
@@ -79,11 +85,12 @@ class _Formatter(string.Formatter):
 _formatter = _Formatter()
 
 
-def tr(source: str, *, ctx: str | None = None, **values) -> str:
-    """Translate a complete message before interpolation; e.g. a title can move around `{count}`."""
+def tr(source: str, *, ctx: str | None = None, locale: str | None = None, **values) -> str:
+    """Translate in the interface or an available course locale, e.g. Italian dictation feedback."""
 
     # ctx is the gettext context: Clear as an action differs from Clear as a voice style.
-    text = _catalog.pgettext(ctx, source) if ctx else _catalog.gettext(source)
+    catalog = _translations(locale) if locale in LANGUAGES else _catalog
+    text = catalog.pgettext(ctx, source) if ctx else catalog.gettext(source)
     return _formatter.vformat(text, (), values) if values else text
 
 

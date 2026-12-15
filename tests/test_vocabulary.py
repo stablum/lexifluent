@@ -60,7 +60,7 @@ class VocabularyTests(unittest.TestCase):
         """Build a capture from authoritative tokens; e.g. repeated `liep` in two videos."""
 
         media = words.Source(f"youtube:{source}", source, f"Video {source}", f"https://youtu.be/{source}", "video.mkv")
-        return words.Selection(media, self._transcript.context(cue, token), 2.75, time.time(), event_id)
+        return words.Selection(media, self._transcript.context(cue, token, target_language="en"), 2.75, time.time(), event_id)
 
     def _save(self, event_id: str, source: str = "first") -> dict:
         """Use the production context cache key; e.g. different videos can share one lookup."""
@@ -91,12 +91,12 @@ class VocabularyTests(unittest.TestCase):
     def test_unicode_and_repeated_token_offsets_are_exact(self) -> None:
         """Disambiguate duplicate words and accents; e.g. select the second `liep`."""
 
-        ctx = self._transcript.context(0, 2)
+        ctx = self._transcript.context(0, 2, target_language="en")
         self.assertEqual(ctx.surface, "liep")
         self.assertEqual(ctx.token.start, 9)
-        self.assertEqual(self._transcript.context(1, 2).surface, "geïnteresseerd")
+        self.assertEqual(self._transcript.context(1, 2, target_language="en").surface, "geïnteresseerd")
         self.assertEqual(words.normalized("HÉÉL"), words.normalized("héél"))
-        first = self._translator.cache_identity(self._transcript.context(0, 1))
+        first = self._translator.cache_identity(self._transcript.context(0, 1, target_language="en"))
         self.assertNotEqual(first, self._translator.cache_identity(ctx))
 
     def test_failed_translation_preserves_click_and_can_be_retried(self) -> None:
@@ -188,7 +188,7 @@ class VocabularyTests(unittest.TestCase):
         service = mock.Mock()
         service.marks.return_value = set()
         source = self._selection("a").source
-        capture = vocabulary_playback.WordCapture(service, source)
+        capture = vocabulary_playback.WordCapture(service, source, "nl", reference="en")
         capture.prepare([self._path], [self._path], playback.PlaybackPrefs.defaults())
         send = mock.Mock()
         capture.connected(send)
@@ -206,13 +206,17 @@ class VocabularyTests(unittest.TestCase):
         """Use the existing client and no media paths; e.g. translate a selected token only."""
 
         request.return_value = {"output_text": json.dumps(MEANING._asdict())}
-        ctx = self._transcript.context(0, 2)
+        ctx = self._transcript.context(0, 2, target_language='it')._replace(reference_hint='Andai a casa.')
         result = self._translator.translate(ctx.document())
         payload = request.call_args.args[1]
         self.assertEqual(result, MEANING)
         self.assertTrue(payload["text"]["format"]["strict"])
         self.assertFalse(payload["store"])
-        self.assertEqual(json.loads(payload["input"])["span"], [9, 13])
+        sent = json.loads(payload["input"])
+        self.assertEqual(sent["span"], [9, 13])
+        self.assertEqual(sent['reference_text'], 'Andai a casa.')
+        self.assertNotIn('english', sent)
+        self.assertIn('lemma_meaning and note in Italian', payload['instructions'])
         self.assertNotIn("video.mkv", json.dumps(payload))
         request.return_value = {"output_text": '{"meaning":"walked"}'}
         with self.assertRaises(ValueError):

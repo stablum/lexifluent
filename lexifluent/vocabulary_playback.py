@@ -1,6 +1,6 @@
 """Connect trusted subtitle indices to launch-scoped mpv script messages.
 
-Example: `WordCapture(service, source).prepare(srts, loaded, prefs)` enables clicking.
+Example: `WordCapture(service, source, "es", reference="it")` enables Spanish vocabulary capture with Italian meanings.
 """
 
 from __future__ import annotations
@@ -24,8 +24,8 @@ class WordCapture:
     """Bind each player to one immutable video source; e.g. never use GUI selection state."""
 
     def __init__(
-        self, service: vocabulary_worker.VocabularyService, source: words.Source, language: str = "nl", *,
-        reference: str = "en",
+        self, service: vocabulary_worker.VocabularyService, source: words.Source, language: str, *,
+        reference: str,
     ) -> None:
         """Give this player's events a unique replay identity; e.g. two simultaneous videos."""
 
@@ -96,8 +96,7 @@ class WordCapture:
                 raise ValueError("invalid word selection indices")
             transcript = self._tracks[data["track"] - 1]
             hint = next((track for track in self._tracks if track.language == self._reference), None)
-            ctx = transcript.context(data["cue"] - 1, data["token"] - 1, hint)
-            ctx = ctx._replace(target_language=self._reference)
+            ctx = transcript.context(data["cue"] - 1, data["token"] - 1, hint, target_language=self._reference)
             position = data["position"]
             if type(position) not in {float, int} or not math.isfinite(position) or position < 0:
                 raise ValueError("invalid playback position")

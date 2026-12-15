@@ -304,7 +304,7 @@ class DetailPanel(QtWidgets.QFrame):
         self._generate.setText(i18n.tr('↻  Regenerate'))
         for chapter in chapter_set.chapters:
             timestamp = openai_chapters.format_time(chapter.start_ms)
-            text = f"{timestamp:>7}    {chapter.primary_title}\n          {chapter.english_title}"
+            text = f"{timestamp:>7}    {chapter.primary_title}\n          {chapter.reference_title}"
             item = QtWidgets.QListWidgetItem(text)
             item.setData(QtCore.Qt.ItemDataRole.UserRole, chapter.start_ms / 1000)
             item.setToolTip(i18n.tr('Jump to {timestamp}', timestamp=timestamp))

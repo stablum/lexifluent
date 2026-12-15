@@ -22,6 +22,7 @@ from lexifluent import library_locale
 from lexifluent import app, language_pairs, library_artifacts, library_db, library_language_pairs
 from lexifluent import library_pipeline, library_practice, library_practice_ready, library_types
 from lexifluent import openai_translate, pipeline, playback, practice, practice_service, practice_stats
+from lexifluent import opts
 from lexifluent import practice_tracks
 from lexifluent import vocabulary, vocabulary_playback, vocabulary_translate, vocabulary_worker
 from lexifluent import yield_files
@@ -100,18 +101,24 @@ class LanguagePairTests(unittest.TestCase):
             video.parent.mkdir(parents=True)
             video.touch()
             args = argparse.Namespace(language="en", reference_language="fr", audio_format="opus",
-                                      english_for_dutch=True, task="transcribe", chapters=True)
+                                      reference_subs=True, task="transcribe", chapters=True)
             runner = pipeline.PipelineRunner(args, {}, root, root / "log")
             yields = runner._build_yields(video, video.stem)
-            self.assertTrue(yields.make_english)
-            self.assertEqual(yields.english.sidecar.suffixes, [".fr", ".srt"])
+            self.assertTrue(yields.make_reference)
+            self.assertEqual(yields.reference.sidecar.suffixes, [".fr", ".srt"])
             yields.primary.sidecar.write_text(_SRT.format(line="A slim volume."), encoding="utf-8")
-            yields.english.sidecar.write_text(_SRT.format(line="Un mince volume."), encoding="utf-8")
+            yields.reference.sidecar.write_text(_SRT.format(line="Un mince volume."), encoding="utf-8")
             meta = library_types.VideoMeta(library_types.VideoIdentity(video.stem, "https://youtu.be/aaaaaaaaaaa", "Example"),
                                            library_types.VideoOrigin("Channel", None, None),
                                            library_types.VideoDetails(None, None, "", None, None))
             record = library_types.VideoRecord(meta, None, 0, library_types.LocalMedia(video, 0, 0), None, None)
-            self.assertIsNone(library_artifacts.ArtifactCache(root).issue(record))
+            artifacts = library_artifacts.ArtifactCache(root)
+            self.assertIsNone(artifacts.issue(record))
+            yields.reference.sync_archive()
+            yields.reference.invalidate()
+            self.assertEqual(artifacts.issue(record), 'French subtitles need regeneration')
+            yields.reference.complete()
+            self.assertIsNone(artifacts.issue(record))
             downloader = library_pipeline.PipelineDownloader(Path(sys.executable), root)
             with (
                 mock.patch("lexifluent.library_pipeline.proc.isolated_process_kwargs",
@@ -133,6 +140,15 @@ class LanguagePairTests(unittest.TestCase):
             self.assertEqual(saved["english"], "Un mince volume.")
             prompt = openai_translate.openai_translation_prompt("[]", 1, pair=_PAIR)
             self.assertIn("language en into natural, concise language fr", prompt)
+
+    def test_standalone_language_roles_follow_the_subtitle_text(self) -> None:
+        """Use Spanish glosses for standalone Spanish and English labels for Whisper translation output."""
+
+        self.assertEqual(opts.language_pair(argparse.Namespace(language='es')), ('es', 'es'))
+        self.assertEqual(opts.language_pair(argparse.Namespace(language='auto')), ('auto', 'auto'))
+        self.assertEqual(opts.language_pair(argparse.Namespace(language='es', task='translate')), ('en', 'en'))
+        self.assertEqual(opts.language_pair(argparse.Namespace(language='es', reference_language='it')), ('es', 'it'))
+        self.assertEqual(opts.language_pair(argparse.Namespace(language='nl')), language_pairs.DEFAULT)
 
     def test_cli_validates_the_pair_before_accessing_its_output_root(self) -> None:
         """Reject missing flags and invalid catalog paths before creating any yields."""
@@ -240,6 +256,7 @@ class LanguagePairTests(unittest.TestCase):
             self.assertEqual(sidecar.parent, root / "local-subtitles")
             self.assertEqual(sidecar.read_text(encoding="utf-8"), spanish)
             self.assertEqual((root / "subtitles" / sidecar.name).read_text(encoding="utf-8"), spanish)
+            self.assertEqual(list((root / 'subtitles').glob('*.srt.stale')), [])
             self.assertEqual(video.with_suffix(".srt").read_text(encoding="utf-8"), dutch)
             self.assertEqual(dutch_archive.read_text(encoding="utf-8"), dutch)
 

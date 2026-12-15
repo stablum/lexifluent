@@ -494,7 +494,7 @@ class VerbFlowTests(unittest.TestCase):
         self.provider.available = False
         card.meaning._button.click()
         self._wait(lambda: not self.panel._help_tasks)
-        self.assertIn("Retry English", card.meaning._button.text())
+        self.assertIn("Retry translation", card.meaning._button.text())
         self.assertEqual(card.editor.toPlainText(), "My unfinished sentence")
         self.assertEqual(practice_activity.read(self.db).answers, 0)
         self.provider.available = True

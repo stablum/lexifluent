@@ -24,7 +24,7 @@ class Chapter(NamedTuple):
 
     start_ms: int
     primary_title: str
-    english_title: str
+    reference_title: str
 
 
 class ChapterSet(NamedTuple):
@@ -106,7 +106,9 @@ class ChapterFiles(NamedTuple):
             "model": chapter_set.model,
             "generated_at": chapter_set.generated_at,
             "duration_ms": chapter_set.duration_ms,
-            "chapters": [chapter._asdict() for chapter in chapter_set.chapters],
+            # Keep the archive's published field names while the chapter model uses language roles.
+            "chapters": [{"start_ms": chapter.start_ms, "primary_title": chapter.primary_title,
+                          "english_title": chapter.reference_title} for chapter in chapter_set.chapters],
         }
         json_text = json.dumps(document, ensure_ascii=False, indent=2) + "\n"
         yield_files.atomic_write(self.archive, json_text)
@@ -177,7 +179,7 @@ def parse_document(text: str) -> ChapterSet:
             Chapter(
                 start_ms=item["start_ms"],
                 primary_title=item["primary_title"],
-                english_title=item["english_title"],
+                reference_title=item["english_title"],
             )
             for item in raw_chapters
             if isinstance(item, dict)
@@ -226,7 +228,7 @@ def validate_chapter_set(chapter_set: ChapterSet) -> None:
             raise RuntimeError("chapter timestamps must be integer milliseconds")
         if chapter.start_ms <= previous or chapter.start_ms >= chapter_set.duration_ms:
             raise RuntimeError("chapter timestamps must be increasing and within the video")
-        if not _clean_title(chapter.primary_title) or not _clean_title(chapter.english_title):
+        if not _clean_title(chapter.primary_title) or not _clean_title(chapter.reference_title):
             raise RuntimeError("chapter titles must be non-empty strings")
         previous = chapter.start_ms
 
@@ -245,8 +247,8 @@ def render_ffmetadata(chapter_set: ChapterSet) -> str:
             else chapter_set.duration_ms
         )
         primary = _clean_title(chapter.primary_title)
-        english = _clean_title(chapter.english_title)
-        title = primary if primary.casefold() == english.casefold() else f"{primary}  •  {english}"
+        reference = _clean_title(chapter.reference_title)
+        title = primary if primary.casefold() == reference.casefold() else f"{primary}  •  {reference}"
         lines.extend(
             [
                 "",

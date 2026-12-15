@@ -193,11 +193,12 @@ class SentenceService:
         content = row["content"]
         if row["direction"] == "listen_nl":
             report(i18n.tr('Checking your transcription…'))
-            grade = listening_grade.grade(row["answer_text"], content, language=self._db.pair.learning)
+            grade = listening_grade.grade(row["answer_text"], content, pair=self._db.pair)
             return self._db.sentence_grade(presentation_id, grade, {"model": "local_dictation_alignment", "reasoning": "none",
                                                                   "grade_version": listening_grade.VERSION})
         answer_key = "dutch" if row["direction"] == "en_nl" else "english"
         source_key = "english" if row["direction"] == "en_nl" else "dutch"
+        answer_language = self._db.pair.learning if row["direction"] == "en_nl" else self._db.pair.reference
         # Approved alternatives may replace a saved lexeme with a synonym, which still needs per-word assessment.
         exact = verb_practice.normalized(row["answer_text"]) == verb_practice.normalized(content[answer_key])
         report(i18n.tr('Checking your translation…'))
@@ -205,7 +206,7 @@ class SentenceService:
             words = []
             for item in content["words"]:
                 forms = [sentences.FormResult(feature=key,
-                                              correct=None if row["direction"] == "nl_en" and key == "adjective_ending" else True,
+                                              correct=None if answer_language == "en" and key == "adjective_ending" else True,
                                               explanation="Approved translation. Features absent in the answer language are unassessable.")
                          for key in item["features"]]
                 form_correct = True if any(value.correct for value in forms) else None

@@ -1,6 +1,6 @@
 """Small policy helpers derived from parsed command-line options.
 
-Example: `opts.should_compact_subtitles(args, is_english=False)`.
+Example: `opts.should_compact_subtitles(args, is_reference=False)`.
 """
 
 from __future__ import annotations
@@ -34,16 +34,26 @@ def is_dutch_language(language: str | None) -> bool:
 
 
 def reference_language(args: argparse.Namespace) -> str:
-    """Resolve the translation target, including the default English subtitle."""
+    """Resolve the reference language, e.g. use source-language glosses for standalone Spanish."""
 
-    return getattr(args, "reference_language", None) or "en"
+    primary = primary_subtitle_language(args)
+    default_ref = language_pairs.DEFAULT.reference if primary == language_pairs.DEFAULT.learning else primary
+    return getattr(args, "reference_language", None) or default_ref
+
+
+def primary_subtitle_language(args: argparse.Namespace) -> str:
+    """Identify the text language, e.g. Whisper's audio translation writes English subtitles."""
+
+    if getattr(args, "task", "transcribe") == "translate":
+        return "en"
+    language = getattr(args, "language", None) or language_pairs.DEFAULT.learning
+    return language_pairs.DEFAULT.learning if is_dutch_language(language) else language.casefold()
 
 
 def language_pair(args: argparse.Namespace) -> language_pairs.LanguagePair:
     """Provide subtitle prompt roles, including the default Dutch–English policy."""
 
-    learning = getattr(args, "language", "nl")
-    return language_pairs.LanguagePair("nl" if is_dutch_language(learning) else learning, reference_language(args))
+    return language_pairs.LanguagePair(primary_subtitle_language(args), reference_language(args))
 
 
 def output_root(args: argparse.Namespace, base: Path) -> Path:
@@ -73,54 +83,52 @@ def output_root(args: argparse.Namespace, base: Path) -> Path:
     return requested.root(base) if requested is not None else base
 
 
-def english_model(args: argparse.Namespace) -> str:
+def whisper_translation_model(args: argparse.Namespace) -> str:
     """Choose the local Whisper model used for audio translation.
 
-    Example: `english_model(args)` returns `medium` when the main model is `turbo`.
+    Example: `whisper_translation_model(args)` returns `medium` when the main model is `turbo`.
     """
 
-    if args.english_model:
-        return args.english_model
+    if args.whisper_translation_model:
+        return args.whisper_translation_model
     if args.model == "turbo":
         return "medium"
     return args.model
 
 
-def uses_openai_english_translation(args: argparse.Namespace) -> bool:
-    """Check whether English generation is the cue-text OpenAI path.
+def uses_openai_reference_translation(args: argparse.Namespace) -> bool:
+    """Check whether the reference subtitles come from cue-text translation.
 
-    Example: `uses_openai_english_translation(args)`.
+    Example: `uses_openai_reference_translation(args)`.
     """
 
-    return getattr(args, "english_translation_provider", "openai") == "openai"
+    return getattr(args, "reference_translation_provider", "openai") == "openai"
 
 
-def should_compact_subtitles(args: argparse.Namespace, *, is_english: bool) -> bool:
-    """Centralize compaction routing so primary and English cues stay aligned.
+def should_compact_subtitles(args: argparse.Namespace, *, is_reference: bool) -> bool:
+    """Centralize compaction routing so primary and reference cues stay aligned.
 
-    Example: `should_compact_subtitles(args, is_english=True)`.
+    Example: `should_compact_subtitles(args, is_reference=True)`.
     """
 
     if args.compact_subs == "none":
         return False
-    if is_english and uses_openai_english_translation(args):
+    if is_reference and uses_openai_reference_translation(args):
         return False
-    if not is_english and getattr(args, "compact_primary_for_openai_translation", False):
+    if not is_reference and getattr(args, "compact_primary_for_openai_translation", False):
         return True
     if args.compact_subs == "all":
         return True
-    return is_english
+    return is_reference
 
 
-def should_soften_period_boundaries(args: argparse.Namespace, *, is_english: bool) -> bool:
-    """Gate heuristic period removal behind one option-aware decision point.
+def should_soften_period_boundaries(args: argparse.Namespace, *, is_reference: bool) -> bool:
+    """Apply the English word-list heuristic only to English subtitles.
 
-    Example: `should_soften_period_boundaries(args, is_english=False)`.
+    Example: `should_soften_period_boundaries(args, is_reference=False)`.
     """
 
     mode = getattr(args, "compact_soft_periods", cfg.DEFAULT_COMPACT_SOFT_PERIODS)
-    if mode == "none":
-        return False
-    if mode == "all":
-        return True
-    return is_english
+    language = reference_language(args) if is_reference else primary_subtitle_language(args)
+    english = language.casefold() in {"en", "english"}
+    return english and (mode == "all" or (mode == "reference" and is_reference))
