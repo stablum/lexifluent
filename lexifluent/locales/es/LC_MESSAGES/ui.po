@@ -502,7 +502,7 @@ msgctxt "voice style"
 msgid "Calm"
 msgstr "Calmada"
 
-#: lexifluent/library_written_controls.py:302
+#: lexifluent/library_written_controls.py:300
 msgid "Cancel"
 msgstr "Cancelar"
 
@@ -612,7 +612,7 @@ msgstr ""
 msgid "Check now"
 msgstr "Comprobar ahora"
 
-#: lexifluent/library_written.py:54 lexifluent/library_written_controls.py:296
+#: lexifluent/library_written.py:54 lexifluent/library_written_controls.py:294
 msgid "Check sentence"
 msgstr "Comprobar frase"
 
@@ -931,7 +931,7 @@ msgstr "Copiar todo"
 #: lexifluent/library_sentence_progress.py:39 lexifluent/library_sentence_progress.py:40
 #: lexifluent/library_sentence_progress.py:42 lexifluent/library_verb_progress.py:35
 #: lexifluent/library_verb_progress.py:36 lexifluent/library_verb_progress.py:39
-#: lexifluent/library_word_quiz.py:444 lexifluent/library_written_controls.py:236
+#: lexifluent/library_word_quiz.py:444 lexifluent/library_written_controls.py:234
 msgid "Correct"
 msgstr "Correcto"
 
@@ -949,7 +949,7 @@ msgstr "Corrección"
 msgid "Correction failed. Your answer is saved; retry the correction."
 msgstr "No se pudo corregir. Tu respuesta está guardada. Vuelve a intentar la corrección."
 
-#: lexifluent/library_written_controls.py:242
+#: lexifluent/library_written_controls.py:240
 #, python-brace-format
 msgid ""
 "Correction for your answer\n"
@@ -2095,7 +2095,7 @@ msgstr "Variado"
 msgid "Model"
 msgstr "Modelo"
 
-#: lexifluent/library_written_controls.py:163
+#: lexifluent/library_written_controls.py:161
 msgid "Model answer · Read aloud"
 msgstr "Respuesta modelo · Leer en voz alta"
 
@@ -2338,7 +2338,7 @@ msgstr "Sin evaluar"
 msgid "Not quite"
 msgstr "Casi"
 
-#: lexifluent/library_written_controls.py:236
+#: lexifluent/library_written_controls.py:234
 msgid "Not quite · here is the correction"
 msgstr "Casi · aquí tienes la corrección"
 
@@ -2781,10 +2781,6 @@ msgstr "Preparar un texto nuevo"
 msgid "Preparing"
 msgstr "Preparando"
 
-#: lexifluent/library_word_order.py:237
-msgid "Preparing Dutch speech…"
-msgstr "Preparando el habla en neerlandés…"
-
 #: lexifluent/comprehension_service.py:199
 msgid "Preparing a passage with exactly the requested questions…"
 msgstr "Preparando un texto con las preguntas solicitadas…"
@@ -2811,6 +2807,10 @@ msgstr "Preparando y revisando {len} pares de frases…"
 #, python-brace-format
 msgid "Preparing and checking {len} verb exercises…"
 msgstr "Preparando y revisando {len} ejercicios de verbos…"
+
+#: lexifluent/library_word_order.py:237
+msgid "Preparing audio…"
+msgstr "Preparando el audio…"
 
 #: lexifluent/library_comprehension_controls.py:183
 msgid "Preparing correction…"
@@ -3229,7 +3229,7 @@ msgstr "Volver a escuchar la palabra"
 msgid "Report exercise"
 msgstr "Reportar el ejercicio"
 
-#: lexifluent/library_written_controls.py:300
+#: lexifluent/library_written_controls.py:298
 msgid "Report exercise / correction"
 msgstr "Reportar el ejercicio o la corrección"
 
@@ -4274,7 +4274,7 @@ msgstr "Escribe la palabra o expresión que falta"
 msgid "Type the sentence you hear…"
 msgstr "Escribe la frase que oigas…"
 
-#: lexifluent/library_written_controls.py:154
+#: lexifluent/library_verb_controls.py:115
 msgid "Type the transformed Dutch sentence…"
 msgstr "Escribe la frase reformulada en neerlandés…"
 
@@ -4496,7 +4496,7 @@ msgstr "Visualizaciones"
 msgid "Vocabulary"
 msgstr "Vocabulario"
 
-#: lexifluent/library_written_controls.py:250
+#: lexifluent/library_written_controls.py:248
 msgid "Vocabulary review: "
 msgstr "Repaso de vocabulario: "
 
@@ -4810,7 +4810,7 @@ msgstr "Tu texto está listo"
 msgid "Your transcription"
 msgstr "Tu transcripción"
 
-#: lexifluent/library_written_controls.py:155
+#: lexifluent/library_verb_controls.py:116
 msgid "Your transformed Dutch sentence"
 msgstr "Tu frase reformulada en neerlandés"
 
@@ -4843,7 +4843,7 @@ msgstr "gramática"
 msgid "lexifluent is already running"
 msgstr "lexifluent ya se está ejecutando"
 
-#: lexifluent/library_written_controls.py:255
+#: lexifluent/library_written_controls.py:253
 msgid "missing text"
 msgstr "falta texto"
 

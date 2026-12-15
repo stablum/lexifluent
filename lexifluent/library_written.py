@@ -281,7 +281,7 @@ class WrittenPanel(QtWidgets.QWidget):
         self._input_changed()
         if row["answer_text"] is not None:
             self._view.card.message(i18n.tr('Your first attempt is saved. Retry checking it to get the correction.'))
-        self.speech_changed.emit(row['id'], self._view.card.dutch_speech(row))
+        self.speech_changed.emit(row['id'], self._view.card.learning_speech(row))
 
     def _input_changed(self) -> None:
         """Enable checking only for bounded nonempty input; e.g. whitespace cannot become a failed attempt."""
@@ -336,7 +336,7 @@ class WrittenPanel(QtWidgets.QWidget):
         self._view.action.setDefault(self._active)
         if self._active:
             self._view.action.setFocus()
-        self.speech_changed.emit(row['id'], self._view.card.dutch_speech(row))
+        self.speech_changed.emit(row['id'], self._view.card.learning_speech(row))
         self.activity_changed.emit()
         if self._run.restart_after_grade:
             self._run.restart_after_grade = False

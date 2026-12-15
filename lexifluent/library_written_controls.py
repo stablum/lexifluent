@@ -134,8 +134,8 @@ class WritingCard(controls.ContinueSurface):
 
     submitted = QtCore.Signal()
 
-    def dutch_speech(self, row: dict) -> str:
-        """Opt in explicitly to visible Dutch text, e.g. a generic writing card reads nothing."""
+    def learning_speech(self, row: dict) -> str:
+        """Read visible learning text when available, e.g. a generic writing card reads nothing."""
 
         return ''
 
@@ -151,8 +151,6 @@ class WritingCard(controls.ContinueSurface):
         self._instruction = QtWidgets.QLabel()
         library_theme.style_widget(self._instruction, "font-size: 14pt; color: #dce6f2;")
         self.editor = editor if editor is not None else SentenceEdit()
-        self.editor.setPlaceholderText(i18n.tr('Type the transformed Dutch sentence…'))
-        self.editor.setAccessibleName(i18n.tr('Your transformed Dutch sentence'))
         library_theme.style_widget(self.editor, "font-size: 18pt; padding: 12px; border-radius: 8px; background: #1c2431; "
                                  "color: #eef2f7; border: 1px solid #42536c; selection-background-color: #356198;")
         self.editor.setMinimumHeight(120)

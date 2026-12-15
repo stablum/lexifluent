@@ -1222,8 +1222,12 @@ Additional pairs support subtitles, bilingual chapters, clickable vocabulary,
 word quizzes, sentence translation, word and phrase ordering, reading
 comprehension, and practice history. Sound quizzes, dictation, narrated
 comprehension, and read-aloud use the learning language with a compatible voice.
-Dictation feedback uses the pair's reference language. The supplied Dutch verb
-curricula are available in Dutch–English.
+For **English · Italian**, Italian → English translation presents Italian and
+expects English. Dictation reads English and reveals its Italian translation
+with the correction. Sentence generation and its independent review check the
+language of each side. Lexifluent rebuilds older prepared sentence rounds under
+these checks and keeps submitted answers in the catalog. The supplied Dutch
+verb curricula are available in Dutch–English.
 The subtitle pipeline uses the selected Whisper language for transcription and
 OpenAI for non-English reference subtitles. Word capture and sentence ordering
 are tuned for text with spaces between words.

@@ -10,6 +10,8 @@ import time
 import uuid
 
 from lexifluent import sentence_review_db
+from lexifluent import sentence_generate
+from lexifluent import language_pairs
 from lexifluent import written_review_db
 from lexifluent import vocabulary_db
 
@@ -24,6 +26,17 @@ LEFT JOIN sentence_feedback_views v ON v.presentation_id=p.id
 
 class SentenceDbMixin(sentence_review_db.SentenceReviewDbMixin):
     """Own durable sentence lifecycle; e.g. resuming a pending answer needs no language-provider call."""
+
+    def _sentence_retire_old_rounds(self, conn) -> None:
+        """Retire mixed-language rounds with unanswered old prompts, preserving submitted work for review."""
+
+        if self.pair != language_pairs.DEFAULT:
+            conn.execute(
+                "UPDATE sentence_sessions AS s SET status='stopped',finished_at=? WHERE s.status='active' AND EXISTS ("
+                "SELECT 1 FROM sentence_presentations p JOIN sentence_questions q ON q.id=p.question_id "
+                "WHERE p.session_id=s.id AND p.outcome IS NULL AND p.answer_text IS NULL AND q.prompt_version<?)",
+                (time.time(), sentence_generate.ROLE_PROMPT_VERSION),
+            )
 
     def sentence_pool(self, opts, policy: dict) -> list[dict]:
         """Consume unseen approved pairs across random companion/context plans; e.g. reopening cannot strand a paid unused sentence."""
@@ -89,15 +102,16 @@ class SentenceDbMixin(sentence_review_db.SentenceReviewDbMixin):
             SELECT q.id,l.word_id AS anchor_word_id,q.body_json,MAX(p.shown_at) AS last_shown
             FROM sentence_questions q JOIN sentence_presentations p ON p.question_id=q.id
             JOIN sentence_question_words w ON w.question_id=q.id JOIN vocab_lookups l ON l.id=w.lookup_id
-            WHERE p.shown_at IS NOT NULL AND q.flagged_at IS NULL AND q.direction=?
+            WHERE p.shown_at IS NOT NULL AND q.flagged_at IS NULL AND q.direction=? AND q.prompt_version>=?
               AND l.word_id IN (SELECT value FROM json_each(?)) GROUP BY q.id,l.word_id
         ), ranked AS (
             SELECT *,ROW_NUMBER() OVER(PARTITION BY anchor_word_id ORDER BY last_shown DESC,id DESC) AS rank FROM seen
         ) SELECT anchor_word_id,body_json FROM ranked WHERE rank<=3 ORDER BY anchor_word_id,rank
         """
         result = {}
+        min_version = 0 if self.pair == language_pairs.DEFAULT else sentence_generate.ROLE_PROMPT_VERSION
         with self._connect() as conn:
-            for row in conn.execute(sql, (direction, json.dumps(word_ids))):
+            for row in conn.execute(sql, (direction, min_version, json.dumps(word_ids))):
                 body = json.loads(row["body_json"])
                 result.setdefault(row["anchor_word_id"], []).append({key: body[key] for key in ("dutch", "english")})
         return result

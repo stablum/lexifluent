@@ -146,8 +146,8 @@ class SentenceCard(written.WritingCard):
                                             hint=f"{direction.label_for(self._pair)}  ·  {i18n.tr(sentences.SCENES[row['scene']])}",
                                             instruction=i18n.tr('Translate the whole sentence into {target}.', target=target), draft=row["answer_text"]))
 
-    def dutch_speech(self, row: dict) -> str:
-        """Read the Dutch source or the cached model answer after grading."""
+    def learning_speech(self, row: dict) -> str:
+        """Read the learning-language source or the cached model answer after grading."""
 
         if row['outcome'] == 'invalid':
             return ''
@@ -164,7 +164,7 @@ class SentenceCard(written.WritingCard):
         score = sentence_score.partial(row["answer_text"], grade["corrected"])
         targets = [f"{' … '.join(word['dutch_forms'])} — {' … '.join(word['english_forms'])}" for word in row["content"]["words"]]
         self.show_feedback(written.Feedback(correct=grade["correct"], corrected=grade["corrected"],
-                                            spoken_answer=self.dutch_speech(row) if row["direction"] == practice.Direction.EN_NL else "",
+                                            spoken_answer=self.learning_speech(row) if row["direction"] == practice.Direction.EN_NL else "",
                                             translation=grade["corrected_meaning"], explanation=grade["explanation"],
                                             errors=grade["errors"], targets=i18n.tr('Practised: ') + ";  ".join(targets),
                                             vocabulary=grade.get("vocabulary", []), summary=i18n.tr('Partial score: {score:.0%}', score=score)))

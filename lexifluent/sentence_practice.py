@@ -106,7 +106,7 @@ class Draft(practice.Content):
         if self.scene not in SCENES or (not plan["allow_context_change"] and self.scene != plan["scene"]):
             raise ValueError("The sentence changed its requested life context")
         for row in self.words:
-            for language, text, forms in (("Dutch", self.dutch, row.dutch_forms), ("English", self.english, row.english_forms)):
+            for language, text, forms in (("learning", self.dutch, row.dutch_forms), ("reference", self.english, row.english_forms)):
                 for form in forms:
                     if not form.strip() or form.casefold() not in text.casefold():
                         raise ValueError(f"The {language} evidence {form!r} for word {row.word_id} is absent from its sentence; use exact substrings.")
@@ -145,23 +145,23 @@ class AuditDecision(Decision):
     def check(self, draft: Draft) -> None:
         """Check that accepted links exist and cover both texts; e.g. a fabricated counterpart cannot pass."""
 
-        for language in ("dutch", "english"):
-            text = getattr(draft, language)
+        for field, role in (("dutch", "learning"), ("english", "reference")):
+            text = getattr(draft, field)
             covered = set()
             for link in self.links:
-                for fragment in getattr(link, language):
+                for fragment in getattr(link, field):
                     fragment = fragment.strip()
                     if not re.search(r"\w", fragment):
-                        raise ValueError(f"A {language.capitalize()} audit fragment contains no words.")
+                        raise ValueError(f"A {role} language audit fragment contains no words.")
                     pattern = rf"(?<!\w){re.escape(fragment)}(?!\w)"
                     matches = list(re.finditer(pattern, text, re.IGNORECASE))
                     if not matches:
-                        raise ValueError(f"The {language.capitalize()} audit fragment {fragment!r} is absent from its sentence.")
+                        raise ValueError(f"The {role} language audit fragment {fragment!r} is absent from its sentence.")
                     for match in matches:
                         covered.update(range(match.start(), match.end()))
             missing = [word.group() for word in re.finditer(r"\w+", text) if word.start() not in covered]
             if missing:
-                raise ValueError(f"{language.capitalize()} details without a matched counterpart: {' '.join(missing)}.")
+                raise ValueError(f"{role.capitalize()} language details without a matched counterpart: {' '.join(missing)}.")
 
 
 class Verdict(AuditDecision):

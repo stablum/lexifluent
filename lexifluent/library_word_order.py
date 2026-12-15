@@ -234,7 +234,7 @@ class Panel(QtWidgets.QWidget):
         """Render an existing draft or unacknowledged feedback from the catalog."""
 
         if self.before_question and not self.before_question(self._round, self.activate):
-            self._idle(i18n.tr('Preparing Dutch speech…'), '')
+            self._idle(i18n.tr('Preparing audio…'), '')
             self._again.hide()
             return
         self._row = self._db.word_order_current(self._round)

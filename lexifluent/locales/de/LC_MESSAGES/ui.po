@@ -502,7 +502,7 @@ msgctxt "voice style"
 msgid "Calm"
 msgstr "Ruhig"
 
-#: lexifluent/library_written_controls.py:302
+#: lexifluent/library_written_controls.py:300
 msgid "Cancel"
 msgstr "Abbrechen"
 
@@ -612,7 +612,7 @@ msgstr ""
 msgid "Check now"
 msgstr "Jetzt prüfen"
 
-#: lexifluent/library_written.py:54 lexifluent/library_written_controls.py:296
+#: lexifluent/library_written.py:54 lexifluent/library_written_controls.py:294
 msgid "Check sentence"
 msgstr "Satz prüfen"
 
@@ -929,7 +929,7 @@ msgstr "Alles kopieren"
 #: lexifluent/library_sentence_progress.py:39 lexifluent/library_sentence_progress.py:40
 #: lexifluent/library_sentence_progress.py:42 lexifluent/library_verb_progress.py:35
 #: lexifluent/library_verb_progress.py:36 lexifluent/library_verb_progress.py:39
-#: lexifluent/library_word_quiz.py:444 lexifluent/library_written_controls.py:236
+#: lexifluent/library_word_quiz.py:444 lexifluent/library_written_controls.py:234
 msgid "Correct"
 msgstr "Richtig"
 
@@ -947,7 +947,7 @@ msgstr "Korrektur"
 msgid "Correction failed. Your answer is saved; retry the correction."
 msgstr "Korrektur fehlgeschlagen. Deine Antwort ist gespeichert. Starte die Korrektur erneut."
 
-#: lexifluent/library_written_controls.py:242
+#: lexifluent/library_written_controls.py:240
 #, python-brace-format
 msgid ""
 "Correction for your answer\n"
@@ -2099,7 +2099,7 @@ msgstr "Gemischt"
 msgid "Model"
 msgstr "Modell"
 
-#: lexifluent/library_written_controls.py:163
+#: lexifluent/library_written_controls.py:161
 msgid "Model answer · Read aloud"
 msgstr "Musterantwort · Vorlesen"
 
@@ -2345,7 +2345,7 @@ msgstr "Nicht bewertet"
 msgid "Not quite"
 msgstr "Nicht ganz richtig"
 
-#: lexifluent/library_written_controls.py:236
+#: lexifluent/library_written_controls.py:234
 msgid "Not quite · here is the correction"
 msgstr "Nicht ganz richtig · hier ist die Korrektur"
 
@@ -2788,10 +2788,6 @@ msgstr "Neuen Text vorbereiten"
 msgid "Preparing"
 msgstr "Vorbereitung läuft"
 
-#: lexifluent/library_word_order.py:237
-msgid "Preparing Dutch speech…"
-msgstr "Niederländische Sprachausgabe wird vorbereitet …"
-
 #: lexifluent/comprehension_service.py:199
 msgid "Preparing a passage with exactly the requested questions…"
 msgstr "Ein Text mit genau den gewünschten Fragen wird vorbereitet …"
@@ -2818,6 +2814,10 @@ msgstr "{len} Satzpaare werden vorbereitet und geprüft …"
 #, python-brace-format
 msgid "Preparing and checking {len} verb exercises…"
 msgstr "{len} Verbübungen werden vorbereitet und geprüft …"
+
+#: lexifluent/library_word_order.py:237
+msgid "Preparing audio…"
+msgstr "Audio wird vorbereitet…"
 
 #: lexifluent/library_comprehension_controls.py:183
 msgid "Preparing correction…"
@@ -3240,7 +3240,7 @@ msgstr "Wort erneut anhören"
 msgid "Report exercise"
 msgstr "Übung melden"
 
-#: lexifluent/library_written_controls.py:300
+#: lexifluent/library_written_controls.py:298
 msgid "Report exercise / correction"
 msgstr "Übung / Korrektur melden"
 
@@ -4281,7 +4281,7 @@ msgstr "Gib das fehlende Wort oder die fehlende Wortgruppe ein"
 msgid "Type the sentence you hear…"
 msgstr "Tippe den Satz ein, den du hörst…"
 
-#: lexifluent/library_written_controls.py:154
+#: lexifluent/library_verb_controls.py:115
 msgid "Type the transformed Dutch sentence…"
 msgstr "Gib den umformulierten niederländischen Satz ein …"
 
@@ -4506,7 +4506,7 @@ msgstr "Aufrufe"
 msgid "Vocabulary"
 msgstr "Wortschatz"
 
-#: lexifluent/library_written_controls.py:250
+#: lexifluent/library_written_controls.py:248
 msgid "Vocabulary review: "
 msgstr "Wortschatzwiederholung: "
 
@@ -4822,7 +4822,7 @@ msgstr "Dein Text ist bereit"
 msgid "Your transcription"
 msgstr "Deine Transkription"
 
-#: lexifluent/library_written_controls.py:155
+#: lexifluent/library_verb_controls.py:116
 msgid "Your transformed Dutch sentence"
 msgstr "Dein umformulierter niederländischer Satz"
 
@@ -4855,7 +4855,7 @@ msgstr "Grammatik"
 msgid "lexifluent is already running"
 msgstr "lexifluent läuft bereits"
 
-#: lexifluent/library_written_controls.py:255
+#: lexifluent/library_written_controls.py:253
 msgid "missing text"
 msgstr "Text fehlt"
 

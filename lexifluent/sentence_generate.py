@@ -14,8 +14,9 @@ from lexifluent import sentence_practice as sentences
 from lexifluent import vocabulary_learning as learning
 
 
-PROMPT_VERSION = 2
-GRADE_VERSION = 5
+ROLE_PROMPT_VERSION = 3  # First bilingual policy with explicit language roles in the provider request.
+PROMPT_VERSION = ROLE_PROMPT_VERSION
+GRADE_VERSION = 6
 _MEANING = (
     "Preserve every detail in both directions, including supporting details outside the saved vocabulary: "
     "who did what to whom, where, when, how, why, and any condition, qualifier, negation, or quantity. "
@@ -37,6 +38,8 @@ _RULES = (
     "form when lexical or grammatical restrictions require it. "
     "Use comfortable everyday surrounding vocabulary so the target concepts remain central. Both sentences must "
     "express the SAME complete meaning, subject, tense, modality, number and degree, in natural phrasing. "
+    "The dutch sentence must be entirely in <learning> and the english sentence entirely in <reference>. "
+    "Keep these field roles fixed regardless of the question direction. "
 )
 _DUTCH_RULES = (
     "In Dutch choose the correct perfect auxiliary, including zijn for motion toward a destination versus hebben "
@@ -170,7 +173,9 @@ class SentenceGenerator(learning.LearningGenerator):
             "complete draft against the matching plan, NOT one verdict per vocabulary word. Do not merge slots "
             "even when questions share target words. Approve only natural, accurate bilingual pairs with ALL saved target "
             "senses faithfully represented, correct word/form evidence and feature tags, valid target-language "
-            "alternatives and accurate explanations. Each alternative must preserve the whole source meaning too. "
+            "alternatives and accurate explanations. Explicitly identify the language of each sentence and reject a draft "
+            "if the languages are swapped or a sentence is in a different language, even if the texts are equivalent. "
+            "Each alternative must preserve the whole source meaning and be in the requested answer language. "
             "For approval, return links covering every word of the <learning> and <reference> main sentences. Each link uses "
             "exact substrings from each side for one short equivalent unit of meaning. Attach function words to "
             "their phrases and use multiple fragments when a construction is split. Align supporting details "

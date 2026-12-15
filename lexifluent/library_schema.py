@@ -264,6 +264,7 @@ class SchemaDbMixin:
 
         self._word_sync(conn, set())
         self._practice_check_rounds(conn)
+        self._sentence_retire_old_rounds(conn)
         if self.pair.learning == "nl":
             grammar_db.seed(conn)
 

@@ -504,7 +504,7 @@ msgctxt "voice style"
 msgid "Calm"
 msgstr "Rustig"
 
-#: lexifluent/library_written_controls.py:302
+#: lexifluent/library_written_controls.py:300
 msgid "Cancel"
 msgstr "Annuleren"
 
@@ -614,7 +614,7 @@ msgstr ""
 msgid "Check now"
 msgstr "Nu controleren"
 
-#: lexifluent/library_written.py:54 lexifluent/library_written_controls.py:296
+#: lexifluent/library_written.py:54 lexifluent/library_written_controls.py:294
 msgid "Check sentence"
 msgstr "Zin controleren"
 
@@ -929,7 +929,7 @@ msgstr "Alles kopiëren"
 #: lexifluent/library_sentence_progress.py:39 lexifluent/library_sentence_progress.py:40
 #: lexifluent/library_sentence_progress.py:42 lexifluent/library_verb_progress.py:35
 #: lexifluent/library_verb_progress.py:36 lexifluent/library_verb_progress.py:39
-#: lexifluent/library_word_quiz.py:444 lexifluent/library_written_controls.py:236
+#: lexifluent/library_word_quiz.py:444 lexifluent/library_written_controls.py:234
 msgid "Correct"
 msgstr "Goed"
 
@@ -947,7 +947,7 @@ msgstr "Correctie"
 msgid "Correction failed. Your answer is saved; retry the correction."
 msgstr "Beoordeling mislukt. Je antwoord is bewaard; probeer de beoordeling opnieuw."
 
-#: lexifluent/library_written_controls.py:242
+#: lexifluent/library_written_controls.py:240
 #, python-brace-format
 msgid ""
 "Correction for your answer\n"
@@ -2092,7 +2092,7 @@ msgstr "Afwisselend"
 msgid "Model"
 msgstr "Model"
 
-#: lexifluent/library_written_controls.py:163
+#: lexifluent/library_written_controls.py:161
 msgid "Model answer · Read aloud"
 msgstr "Modelantwoord · Voorlezen"
 
@@ -2337,7 +2337,7 @@ msgstr "Niet beoordeeld"
 msgid "Not quite"
 msgstr "Niet helemaal"
 
-#: lexifluent/library_written_controls.py:236
+#: lexifluent/library_written_controls.py:234
 msgid "Not quite · here is the correction"
 msgstr "Niet helemaal · hier is de correctie"
 
@@ -2780,10 +2780,6 @@ msgstr "Nieuwe tekst voorbereiden"
 msgid "Preparing"
 msgstr "Voorbereiden"
 
-#: lexifluent/library_word_order.py:237
-msgid "Preparing Dutch speech…"
-msgstr "Nederlandse spraak voorbereiden…"
-
 #: lexifluent/comprehension_service.py:199
 msgid "Preparing a passage with exactly the requested questions…"
 msgstr "Tekst met precies de gevraagde vragen voorbereiden…"
@@ -2810,6 +2806,10 @@ msgstr "{len} zinsparen voorbereiden en controleren…"
 #, python-brace-format
 msgid "Preparing and checking {len} verb exercises…"
 msgstr "{len} werkwoordoefeningen voorbereiden en controleren…"
+
+#: lexifluent/library_word_order.py:237
+msgid "Preparing audio…"
+msgstr "Audio voorbereiden…"
 
 #: lexifluent/library_comprehension_controls.py:183
 msgid "Preparing correction…"
@@ -3228,7 +3228,7 @@ msgstr "Woord opnieuw afspelen"
 msgid "Report exercise"
 msgstr "Meld oefening"
 
-#: lexifluent/library_written_controls.py:300
+#: lexifluent/library_written_controls.py:298
 msgid "Report exercise / correction"
 msgstr "Oefening / correctie melden"
 
@@ -4262,7 +4262,7 @@ msgstr "Typ het ontbrekende woord of de ontbrekende woordgroep"
 msgid "Type the sentence you hear…"
 msgstr "Typ de zin die je hoort…"
 
-#: lexifluent/library_written_controls.py:154
+#: lexifluent/library_verb_controls.py:115
 msgid "Type the transformed Dutch sentence…"
 msgstr "Typ de herschreven Nederlandse zin…"
 
@@ -4485,7 +4485,7 @@ msgstr "Weergaven"
 msgid "Vocabulary"
 msgstr "Woordenschat"
 
-#: lexifluent/library_written_controls.py:250
+#: lexifluent/library_written_controls.py:248
 msgid "Vocabulary review: "
 msgstr "Woordenschatcontrole: "
 
@@ -4800,7 +4800,7 @@ msgstr "Je tekst staat klaar"
 msgid "Your transcription"
 msgstr "Je transcriptie"
 
-#: lexifluent/library_written_controls.py:155
+#: lexifluent/library_verb_controls.py:116
 msgid "Your transformed Dutch sentence"
 msgstr "Jouw herschreven Nederlandse zin"
 
@@ -4833,7 +4833,7 @@ msgstr "grammatica"
 msgid "lexifluent is already running"
 msgstr "lexifluent is al geopend"
 
-#: lexifluent/library_written_controls.py:255
+#: lexifluent/library_written_controls.py:253
 msgid "missing text"
 msgstr "ontbrekende tekst"
 

@@ -14,10 +14,14 @@ from unittest import mock
 import numpy as np
 
 from tests import sentence_fixtures as fixtures
+from tests import verb_fixtures
+from lexifluent import language_pairs
 from lexifluent import practice_round
 from lexifluent import library_db
 from lexifluent import practice
 from lexifluent import practice_activity
+from lexifluent import practice_ready
+from lexifluent import practice_tracks
 from lexifluent import sentence_generate
 from lexifluent import sentence_practice as sentences
 from lexifluent import sentence_select
@@ -461,6 +465,76 @@ class SentenceTests(unittest.TestCase):
         self.assertEqual(self.db.sentence_summary(session)["shown"], 0)
         with self.db._connect() as conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM sentence_questions").fetchone()[0], 3)
+
+
+class SentenceLanguageTests(unittest.TestCase):
+    """Exercise the English-learning Italian course at the provider and cache boundaries."""
+
+    pair = language_pairs.LanguagePair.parse("en-it")
+
+    @mock.patch("lexifluent.openai_client.responses_api_request")
+    def test_generation_and_audit_use_explicit_language_roles(self, request) -> None:
+        """Let the provider see English and Italian role names in all directions, including dictation."""
+
+        en, it = "I have a red bicycle.", "Ho una bicicletta rossa."
+        plan = dict(anchor_word_id=1, scene="shopping", allow_context_change=False, max_words=1,
+                    words=[dict(word_id=1, surface="bicycle", meaning="bicicletta")],
+                    recent_sentences=[dict(dutch="The Dutch flag is red.", english="La bandiera olandese è rossa.")])
+        word = dict(word_id=1, learning_forms=["bicycle"], reference_forms=["bicicletta"],
+                    features=["singular"], explanation="Bicycle significa bicicletta.")
+        for direction, role in [(sentences.Direction.EN_NL, "reference_to_learning"),
+                                (sentences.Direction.NL_EN, "learning_to_reference"),
+                                (sentences.Direction.LISTEN, "reference_to_learning")]:
+            with self.subTest(direction=direction):
+                draft = dict(anchor_word_id=1, scene="shopping", learning_text=en, reference_text=it, words=[word],
+                             alternatives=[it if direction == sentences.Direction.NL_EN else en], explanation="Una frase al presente.")
+                audit = {"q_1": dict(valid=True, reason="Correct languages", links=[dict(learning_text=[en], reference_text=[it])])}
+                request.reset_mock()
+                request.side_effect = [{"output_text": json.dumps(doc)} for doc in ({"questions": [draft]}, audit)]
+                result, = sentence_generate.SentenceGenerator(pair=self.pair).generate([plan], direction, [])
+                self.assertEqual((result["draft"]["dutch"], result["draft"]["english"]), (en, it))
+                self.assertTrue(result["verdict"]["valid"])
+                generate, review = [call.args[1] for call in request.call_args_list]
+                for payload in (generate, review):
+                    self.assertIn("Use English in learning_text", payload["instructions"])
+                    self.assertIn("Italian in reference_text", payload["instructions"])
+                    schema = payload["text"]["format"]["schema"]
+                    self.assertNotIn('"dutch"', json.dumps(schema))
+                    self.assertNotIn('"english"', json.dumps(schema))
+                    self.assertEqual(json.loads(payload["input"])["direction"], role)
+                self.assertIn("languages are swapped", review["instructions"])
+                previous = json.loads(generate["input"])["plans"][0]["recent_sentences"][0]
+                self.assertEqual(previous["learning_text"], "The Dutch flag is red.")
+
+    def test_old_sentence_stock_and_unfinished_round_are_retired(self) -> None:
+        """Keep old answer history while skipping unchecked-language prompts on reopening the pair."""
+
+        with tempfile.TemporaryDirectory() as tmp:
+            db = library_db.LibraryDb(self.pair.root(Path(tmp)) / "library" / "catalog.sqlite3")
+            db.initialize()
+            verb_fixtures.seed_vocab(db, [
+                dict(language="en", surface="red", lemma="red", meaning="rosso", sentence="My bicycle is red.", pos="adjective"),
+                dict(language="en", surface="bicycle", lemma="bicycle", meaning="bicicletta", sentence="I have a bicycle.", pos="noun"),
+            ])
+            engine = sentence_service.SentenceService(db, fixtures.SimpleSentenceProvider())
+            opts = fixtures.options().model_copy(update={"count": 2})
+            session = engine.start(opts, lambda _: None)
+            row = db.sentence_current(session)
+            db.sentence_submit(row["id"], row["content"]["dutch"], 1000)
+            engine.check(row["id"], lambda _: None)
+            track = practice_tracks.Track.SENTENCE_EN_NL
+            policy = practice_ready.question_policy(engine)
+            with db._connect() as conn:
+                rows = [dict(item) for item in conn.execute("SELECT id FROM sentence_questions ORDER BY id")]
+                conn.execute("UPDATE sentence_questions SET prompt_version=?", (policy["prompt_version"] - 1,))
+            db.practice_stage("sentence", opts, rows)
+
+            db.initialize()
+
+            self.assertIsNone(db.sentence_active(opts.direction.value))
+            self.assertEqual(db.practice_stock(track, opts, policy), [])
+            self.assertEqual(db.sentence_get(row["id"])["answer_text"], row["content"]["dutch"])
+            self.assertEqual(db.sentence_summary(session)["correct"], 1)
 
 
 if __name__ == "__main__":

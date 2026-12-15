@@ -40,7 +40,7 @@ class FormCard(written.WritingCard):
         self.show_feedback(written.Feedback(correct=grade["correct"], corrected=grade["corrected"],
                                             translation="", explanation=grade["explanation"], errors=[]))
 
-    def dutch_speech(self, row: dict) -> str:
+    def learning_speech(self, row: dict) -> str:
         """Offer the cached model form once the learner has answered."""
 
         return row["grade"]["corrected"] if row["grade"] and row["outcome"] != "invalid" else ""

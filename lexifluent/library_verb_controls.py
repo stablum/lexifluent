@@ -112,6 +112,8 @@ class VerbCard(written.WritingCard):
     def present(self, row: dict) -> None:
         """Expose the source and locally owned transformation requirements; e.g. the target answer stays hidden."""
 
+        self.editor.setPlaceholderText(i18n.tr('Type the transformed Dutch sentence…'))
+        self.editor.setAccessibleName(i18n.tr('Your transformed Dutch sentence'))
         self.show_question(written.Question(source=row["content"]["source"],
                                             hint=f"{row['lemma']}  ·  {verbs.target_label(row)}",
                                             instruction=row["content"]["instruction"], draft=row["answer_text"],
@@ -122,11 +124,11 @@ class VerbCard(written.WritingCard):
 
         grade = row["grade"]
         self.show_feedback(written.Feedback(correct=grade["correct"], corrected=grade["corrected"],
-                                            spoken_answer=self.dutch_speech(row),
+                                            spoken_answer=self.learning_speech(row),
                                             translation=grade["corrected_english"], explanation=grade["explanation"],
                                             errors=grade["errors"], vocabulary=grade.get("vocabulary", [])))
 
-    def dutch_speech(self, row: dict) -> str:
+    def learning_speech(self, row: dict) -> str:
         """Read the example before writing and the transformed sentence in feedback."""
 
         if row['outcome'] == 'invalid':

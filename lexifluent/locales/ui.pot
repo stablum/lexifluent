@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lexifluent VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-15 14:16+0100\n"
+"POT-Creation-Date: 2026-12-15 14:34+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -486,7 +486,7 @@ msgctxt "voice style"
 msgid "Calm"
 msgstr ""
 
-#: lexifluent/library_written_controls.py:302
+#: lexifluent/library_written_controls.py:300
 msgid "Cancel"
 msgstr ""
 
@@ -594,7 +594,7 @@ msgstr ""
 msgid "Check now"
 msgstr ""
 
-#: lexifluent/library_written.py:54 lexifluent/library_written_controls.py:296
+#: lexifluent/library_written.py:54 lexifluent/library_written_controls.py:294
 msgid "Check sentence"
 msgstr ""
 
@@ -902,7 +902,7 @@ msgstr ""
 #: lexifluent/library_sentence_progress.py:39 lexifluent/library_sentence_progress.py:40
 #: lexifluent/library_sentence_progress.py:42 lexifluent/library_verb_progress.py:35
 #: lexifluent/library_verb_progress.py:36 lexifluent/library_verb_progress.py:39
-#: lexifluent/library_word_quiz.py:444 lexifluent/library_written_controls.py:236
+#: lexifluent/library_word_quiz.py:444 lexifluent/library_written_controls.py:234
 msgid "Correct"
 msgstr ""
 
@@ -920,7 +920,7 @@ msgstr ""
 msgid "Correction failed. Your answer is saved; retry the correction."
 msgstr ""
 
-#: lexifluent/library_written_controls.py:242
+#: lexifluent/library_written_controls.py:240
 #, python-brace-format
 msgid ""
 "Correction for your answer\n"
@@ -2029,7 +2029,7 @@ msgstr ""
 msgid "Model"
 msgstr ""
 
-#: lexifluent/library_written_controls.py:163
+#: lexifluent/library_written_controls.py:161
 msgid "Model answer · Read aloud"
 msgstr ""
 
@@ -2262,7 +2262,7 @@ msgstr ""
 msgid "Not quite"
 msgstr ""
 
-#: lexifluent/library_written_controls.py:236
+#: lexifluent/library_written_controls.py:234
 msgid "Not quite · here is the correction"
 msgstr ""
 
@@ -2698,10 +2698,6 @@ msgstr ""
 msgid "Preparing"
 msgstr ""
 
-#: lexifluent/library_word_order.py:237
-msgid "Preparing Dutch speech…"
-msgstr ""
-
 #: lexifluent/comprehension_service.py:199
 msgid "Preparing a passage with exactly the requested questions…"
 msgstr ""
@@ -2727,6 +2723,10 @@ msgstr ""
 #: lexifluent/verb_service.py:129
 #, python-brace-format
 msgid "Preparing and checking {len} verb exercises…"
+msgstr ""
+
+#: lexifluent/library_word_order.py:237
+msgid "Preparing audio…"
 msgstr ""
 
 #: lexifluent/library_comprehension_controls.py:183
@@ -3140,7 +3140,7 @@ msgstr ""
 msgid "Report exercise"
 msgstr ""
 
-#: lexifluent/library_written_controls.py:300
+#: lexifluent/library_written_controls.py:298
 msgid "Report exercise / correction"
 msgstr ""
 
@@ -4142,7 +4142,7 @@ msgstr ""
 msgid "Type the sentence you hear…"
 msgstr ""
 
-#: lexifluent/library_written_controls.py:154
+#: lexifluent/library_verb_controls.py:115
 msgid "Type the transformed Dutch sentence…"
 msgstr ""
 
@@ -4354,7 +4354,7 @@ msgstr ""
 msgid "Vocabulary"
 msgstr ""
 
-#: lexifluent/library_written_controls.py:250
+#: lexifluent/library_written_controls.py:248
 msgid "Vocabulary review: "
 msgstr ""
 
@@ -4658,7 +4658,7 @@ msgstr ""
 msgid "Your transcription"
 msgstr ""
 
-#: lexifluent/library_written_controls.py:155
+#: lexifluent/library_verb_controls.py:116
 msgid "Your transformed Dutch sentence"
 msgstr ""
 
@@ -4691,7 +4691,7 @@ msgstr ""
 msgid "lexifluent is already running"
 msgstr ""
 
-#: lexifluent/library_written_controls.py:255
+#: lexifluent/library_written_controls.py:253
 msgid "missing text"
 msgstr ""
 

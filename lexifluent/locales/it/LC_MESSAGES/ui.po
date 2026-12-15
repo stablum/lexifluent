@@ -506,7 +506,7 @@ msgctxt "voice style"
 msgid "Calm"
 msgstr "Calmo"
 
-#: lexifluent/library_written_controls.py:302
+#: lexifluent/library_written_controls.py:300
 msgid "Cancel"
 msgstr "Annulla"
 
@@ -616,7 +616,7 @@ msgstr ""
 msgid "Check now"
 msgstr "Controlla ora"
 
-#: lexifluent/library_written.py:54 lexifluent/library_written_controls.py:296
+#: lexifluent/library_written.py:54 lexifluent/library_written_controls.py:294
 msgid "Check sentence"
 msgstr "Verifica frase"
 
@@ -933,7 +933,7 @@ msgstr "Copia tutto"
 #: lexifluent/library_sentence_progress.py:39 lexifluent/library_sentence_progress.py:40
 #: lexifluent/library_sentence_progress.py:42 lexifluent/library_verb_progress.py:35
 #: lexifluent/library_verb_progress.py:36 lexifluent/library_verb_progress.py:39
-#: lexifluent/library_word_quiz.py:444 lexifluent/library_written_controls.py:236
+#: lexifluent/library_word_quiz.py:444 lexifluent/library_written_controls.py:234
 msgid "Correct"
 msgstr "Corretto"
 
@@ -951,7 +951,7 @@ msgstr "Correzione"
 msgid "Correction failed. Your answer is saved; retry the correction."
 msgstr "Correzione non riuscita. La risposta è salvata; riprova la correzione."
 
-#: lexifluent/library_written_controls.py:242
+#: lexifluent/library_written_controls.py:240
 #, python-brace-format
 msgid ""
 "Correction for your answer\n"
@@ -2096,7 +2096,7 @@ msgstr "Misto"
 msgid "Model"
 msgstr "Modello"
 
-#: lexifluent/library_written_controls.py:163
+#: lexifluent/library_written_controls.py:161
 msgid "Model answer · Read aloud"
 msgstr "Risposta modello · Leggi ad alta voce"
 
@@ -2339,7 +2339,7 @@ msgstr "Non valutato"
 msgid "Not quite"
 msgstr "Non proprio"
 
-#: lexifluent/library_written_controls.py:236
+#: lexifluent/library_written_controls.py:234
 msgid "Not quite · here is the correction"
 msgstr "Non proprio · ecco la correzione"
 
@@ -2782,10 +2782,6 @@ msgstr "Prepara nuovo testo"
 msgid "Preparing"
 msgstr "Preparazione"
 
-#: lexifluent/library_word_order.py:237
-msgid "Preparing Dutch speech…"
-msgstr "Preparazione della voce olandese…"
-
 #: lexifluent/comprehension_service.py:199
 msgid "Preparing a passage with exactly the requested questions…"
 msgstr "Preparazione di un brano con esattamente le domande richieste…"
@@ -2812,6 +2808,10 @@ msgstr "Preparazione e verifica di {len} coppie di frasi…"
 #, python-brace-format
 msgid "Preparing and checking {len} verb exercises…"
 msgstr "Preparazione e verifica di {len} esercizi sui verbi…"
+
+#: lexifluent/library_word_order.py:237
+msgid "Preparing audio…"
+msgstr "Preparazione dell’audio…"
 
 #: lexifluent/library_comprehension_controls.py:183
 msgid "Preparing correction…"
@@ -3230,7 +3230,7 @@ msgstr "Riascolta la parola"
 msgid "Report exercise"
 msgstr "Segnala esercizio"
 
-#: lexifluent/library_written_controls.py:300
+#: lexifluent/library_written_controls.py:298
 msgid "Report exercise / correction"
 msgstr "Segnala esercizio / correzione"
 
@@ -4274,7 +4274,7 @@ msgstr "Digita la parola o l’espressione mancante"
 msgid "Type the sentence you hear…"
 msgstr "Digita la frase che senti…"
 
-#: lexifluent/library_written_controls.py:154
+#: lexifluent/library_verb_controls.py:115
 msgid "Type the transformed Dutch sentence…"
 msgstr "Digita la frase olandese trasformata…"
 
@@ -4494,7 +4494,7 @@ msgstr "Visualizzazioni"
 msgid "Vocabulary"
 msgstr "Vocabolario"
 
-#: lexifluent/library_written_controls.py:250
+#: lexifluent/library_written_controls.py:248
 msgid "Vocabulary review: "
 msgstr "Revisione del vocabolario: "
 
@@ -4805,7 +4805,7 @@ msgstr "Il testo è pronto"
 msgid "Your transcription"
 msgstr "La tua trascrizione"
 
-#: lexifluent/library_written_controls.py:155
+#: lexifluent/library_verb_controls.py:116
 msgid "Your transformed Dutch sentence"
 msgstr "La tua frase olandese trasformata"
 
@@ -4838,7 +4838,7 @@ msgstr "grammatica"
 msgid "lexifluent is already running"
 msgstr "lexifluent è già in esecuzione"
 
-#: lexifluent/library_written_controls.py:255
+#: lexifluent/library_written_controls.py:253
 msgid "missing text"
 msgstr "testo mancante"
 
