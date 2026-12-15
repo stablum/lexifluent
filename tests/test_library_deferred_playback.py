@@ -18,6 +18,7 @@ from PySide6 import QtCore  # noqa: E402
 from PySide6 import QtWidgets  # noqa: E402
 
 from tests import test_library as fixtures  # noqa: E402
+from lexifluent import ai_profiles, cfg, i18n  # noqa: E402
 from lexifluent import library_gui  # noqa: E402
 from lexifluent import library_service  # noqa: E402
 from lexifluent import library_types as types  # noqa: E402
@@ -318,6 +319,47 @@ class DeferredPlaybackTests(unittest.TestCase):
         self._window._prepare_to_quit()
         self._tasks[0].run()
         self.assertEqual([job.video_id for job in self._service.db.pipeline_jobs()], ["bbbbbbbbbbb"])
+
+    def test_provider_recovery_from_saved_error(self) -> None:
+        """Recover from a failed first visit without keys, including a stored OpenAI warning."""
+
+        self.addCleanup(i18n.configure, i18n.language())
+        i18n.configure("it")
+        self.enterContext(mock.patch.dict(os.environ, {"OPENAI_API_KEY": ""}))
+        self.enterContext(mock.patch.object(cfg, "DEFAULT_OPENAI_ENV_FILE", self._root / "absent"))
+        window = self._window
+        window.setAttribute(QtCore.Qt.WidgetAttribute.WA_DontShowOnScreen)
+        video_id = "aaaaaaaaaaa"
+        self._service.db.set_download_error(video_id, "Translation failed: OPENAI_API_KEY is not set.")
+        window.refresh()
+        window._restore_video_selection(video_id)
+        catalog = window._ui.catalog
+        model = catalog.model
+        row = model.row_for(video_id)
+        model.set_progress(progress.make(video_id, progress.Stage.INTERRUPTED, 0.6, "Retry 16:00"))
+        self.assertIn("provider IA", model.progress_at(row).label)
+        self.assertIn("16:00", model.index(row, 0).data(QtCore.Qt.ItemDataRole.ToolTipRole))
+        self.assertNotIn("OPENAI_API_KEY", catalog.detail._error.toPlainText())
+        self.assertIn("Traduzione", catalog.detail._error.toPlainText())
+        catalog.detail._providers.click()
+        opening = window._workspaces.currentWidget()
+        self.assertIn("Apertura", opening._message.text())
+        window._workspace_tabs.setCurrentIndex(0)
+        self._app.processEvents()
+        self.assertIsNone(window._ai_providers)
+        with mock.patch.object(ai_profiles, "load", side_effect=RuntimeError("test database locked")):
+            window._workspace_tabs.setCurrentIndex(4)
+            self._app.processEvents()
+        self.assertIn("test database locked", opening._message.text())
+        self.assertFalse(opening._retry.isHidden())
+        opening._retry.click()
+        self._app.processEvents()
+        page = window._ai_providers
+        self.assertIs(window._workspaces.currentWidget(), page)
+        self.assertIn("Nessun provider", page._text.currentText())
+        self.assertTrue(page._form.isRowVisible(page._setup))
+        self.assertFalse(page._form.isRowVisible(page._text_model))
+        self.assertTrue(page._list.isHidden())
 
     def test_retry_replaces_stale_whisper_warning(self) -> None:
         """Exercise a timer retry, reselection during speech-to-text, and a different failure."""

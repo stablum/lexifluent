@@ -99,6 +99,9 @@ QLabel#practiceDay { font-size: 15pt; font-weight: 600; color: #ffffff; }
 QWidget { font-family: "Segoe UI"; font-size: 10pt; }
 QFrame#sidebar, QScrollArea#practiceNav { background: #11141a; border: 0; border-right: 1px solid #2a303b; }
 QWidget#practiceNavItems { background: #11141a; }
+QLabel#provider_success { color: #83e5b3; font-weight: 600; }
+QLabel#provider_error { color: #ff9393; font-weight: 600; }
+QLabel#provider_saving, QLabel#provider_info { color: #9dcfff; }
 QLabel#statLabel, QLabel#settingsNote { color: #8f9aaa; }
 QFrame#resourceCard { background: #20252e; border: 1px solid #303844; border-radius: 7px; }
 QLabel#resourceChartTitle { color: #eef2f7; font-weight: 600; }

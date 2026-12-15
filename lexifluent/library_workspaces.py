@@ -13,13 +13,15 @@ from lexifluent import library_vocabulary
 _LIBRARY_TAB, _PRACTICE_TAB, VOCABULARY_TAB, _SETTINGS_TAB, _AI_PROVIDERS_TAB, _RESOURCES_TAB = range(6)
 
 
-class PracticeOpening(QtWidgets.QWidget):
-    """Own loading and retry feedback until the exercise controls are ready."""
+class WorkspaceOpening(QtWidgets.QWidget):
+    """Own loading and retry feedback until a tab is ready."""
 
-    def __init__(self, parent) -> None:
+    def __init__(self, parent, loading: str, failure: str) -> None:
         """Keep errors selectable, e.g. copying a database error for diagnosis."""
 
         super().__init__(parent)
+        self._loading = loading
+        self._failure = failure
         self._timer = QtCore.QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.timeout.connect(self._run)
@@ -40,7 +42,7 @@ class PracticeOpening(QtWidgets.QWidget):
         """Let Qt paint the new tab before loading panels, e.g. on a cold start."""
 
         self._load = load
-        self._message.setText(i18n.tr("Opening Practice…"))
+        self._message.setText(self._loading)
         self._retry.hide()
         self._timer.start(0)
 
@@ -54,7 +56,7 @@ class PracticeOpening(QtWidgets.QWidget):
         """Show the cause inline, e.g. a locked catalog, without trapping navigation."""
 
         reason = str(exc) or type(exc).__name__
-        self._message.setText(i18n.tr("Could not open Practice.") + "\n\n" + reason)
+        self._message.setText(self._failure + "\n\n" + reason)
         self._retry.show()
         self._retry.setFocus()
 
@@ -94,20 +96,54 @@ class WorkspacesMixin:
     def _show_ai_providers(self) -> None:
         """Open the shared provider configuration, building its editor on the first visit."""
 
-        if self._ai_providers is None:
-            from lexifluent import library_ai_settings
-
-            page = library_ai_settings.ProfilesPage(
-                self._app_db, self._workspaces,
-                pipeline_busy=lambda: self._active_video_id is not None or (
-                    self._pipeline_lane is not None and self._pipeline_lane.locked()
-                ),
+        if self._ai_providers is not None:
+            self._select_workspace(_AI_PROVIDERS_TAB, self._ai_providers)
+            return
+        if self._provider_opening is None:
+            self._provider_opening = WorkspaceOpening(
+                self._workspaces, i18n.tr("Opening AI providers…"), i18n.tr("Could not open AI providers."),
             )
-            page.saved.connect(self._settings_saved)
-            page.text_changed.connect(self.practice_changed)
-            self._ai_providers = page
+            self._workspaces.addWidget(self._provider_opening)
+        self._start_opening(_AI_PROVIDERS_TAB, self._provider_opening, self._open_providers)
+
+    def _start_opening(self, idx: int, opening: WorkspaceOpening, build) -> None:
+        """Share deferred loading and failure handling across the Practice and AI providers tabs."""
+
+        def load() -> None:
+            """Skip stale callbacks, e.g. when the user has already switched tabs."""
+
+            if self._quitting or self._workspaces.currentWidget() is not opening:
+                return
+            try:
+                page = build()
+            except Exception as exc:
+                opening.failed(exc)
+                self._ui.trace.append_message(traceback.format_exc())
+                return
             self._workspaces.addWidget(page)
-        self._select_workspace(_AI_PROVIDERS_TAB, self._ai_providers)
+            self._workspaces.setCurrentWidget(page)
+            self._workspaces.removeWidget(opening)
+            opening.deleteLater()
+
+        self._select_workspace(idx, opening)
+        opening.start(load)
+
+    def _open_providers(self) -> QtWidgets.QWidget:
+        """Publish only a working form so a failed import or database read can be retried."""
+
+        from lexifluent import library_ai_settings
+
+        page = library_ai_settings.ProfilesPage(
+            self._app_db,
+            pipeline_busy=lambda: self._active_video_id is not None or (
+                self._pipeline_lane is not None and self._pipeline_lane.locked()
+            ),
+        )
+        page.saved.connect(self._settings_saved)
+        page.text_changed.connect(self.practice_changed)
+        self._ai_providers = page
+        self._provider_opening = None
+        return page
 
     def _settings_saved(self) -> None:
         """Acknowledge a successful save while leaving the tab available for further edits."""
@@ -161,41 +197,31 @@ class WorkspacesMixin:
             self._notifications.snooze_practice()
             return
         if self._opening is None:
-            self._opening = PracticeOpening(self._workspaces)
+            self._opening = WorkspaceOpening(
+                self._workspaces, i18n.tr("Opening Practice…"), i18n.tr("Could not open Practice."),
+            )
             self._workspaces.addWidget(self._opening)
-        opening = self._opening
-        self._select_workspace(_PRACTICE_TAB, opening)
-        opening.start(partial(self._open_practice, activity, sequence))
+        self._start_opening(_PRACTICE_TAB, self._opening, partial(self._open_practice, activity, sequence))
 
-    def _open_practice(self, activity: bool, sequence: bool) -> None:
+    def _open_practice(self, activity: bool, sequence: bool) -> QtWidgets.QWidget:
         """Commit a usable page only after initialization, e.g. retry a failed catalog read."""
 
-        opening = self._opening
-        if self._quitting or self._workspaces.currentWidget() is not opening:
-            return
-        page = None
-        try:
-            from lexifluent import library_practice
+        from lexifluent import library_practice
 
-            page = library_practice.PracticeView(self._service)
+        page = library_practice.PracticeView(self._service)
+        try:
             page.activity_changed.connect(self._notifications.check_practice)
             page.activity_changed.connect(self.practice_changed)
             page.preparation_requested.connect(self.practice_changed)
             page.voice_changed.connect(self.voice_changed)
             page.show_page(activity, sequence=sequence)
-        except Exception as exc:
-            if page is not None:
-                page.deleteLater()
-            opening.failed(exc)
-            self._ui.trace.append_message(traceback.format_exc())
-            return
+        except Exception:
+            page.deleteLater()
+            raise
         self._practice = page
-        self._workspaces.addWidget(page)
-        self._workspaces.setCurrentWidget(page)
-        self._workspaces.removeWidget(opening)
         self._opening = None
-        opening.deleteLater()
         self._notifications.snooze_practice()
+        return page
 
     def _practice_in_foreground(self) -> bool:
         """Defer reminders only while the Practice tab is visible in the foreground window."""

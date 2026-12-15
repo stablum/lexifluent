@@ -4,16 +4,57 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from enum import StrEnum
+from pathlib import Path
 from typing import NamedTuple, Protocol
 from uuid import uuid4
 
 from lexifluent import cfg
+from lexifluent import i18n
 from lexifluent import provider_credentials
+
+
+NO_TEXT_PROVIDER = i18n.mark("No AI text provider configured")
+
+
+def environment_key(path: str | os.PathLike[str] | None) -> str:
+    """Check only the OpenAI fallback without importing secrets into the UI process environment."""
+
+    if key := os.environ.get("OPENAI_API_KEY", "").strip():
+        return key
+    if not path:
+        return ""
+    try:
+        lines = Path(path).expanduser().read_text(encoding="utf-8-sig").splitlines()
+    except FileNotFoundError:
+        return ""
+    for line in lines:
+        name, sep, value = line.strip().removeprefix("export ").partition("=")
+        if sep and name.strip() == "OPENAI_API_KEY":
+            value = value.strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+                return value[1:-1].strip()
+            return value
+    return ""
+
+
+def missing_text(error: str) -> bool:
+    """Identify unconfigured text jobs, including failures already saved in the catalog."""
+
+    return NO_TEXT_PROVIDER in error or "OPENAI_API_KEY is not set" in error or i18n.tr(NO_TEXT_PROVIDER) in error
+
+
+def setup_help() -> str:
+    """Guide a user with only transcription set up to the separate text selector."""
+
+    action = i18n.tr("In {tab}, add or select a profile for {role} and save.",
+                     tab=i18n.tr("AI providers"), role=i18n.tr("Translation, review, and practice"))
+    return f"{i18n.tr(NO_TEXT_PROVIDER)}. {action}"
 
 
 class Provider(StrEnum):

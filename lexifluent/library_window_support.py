@@ -14,6 +14,7 @@ from PySide6 import QtCore
 from PySide6 import QtGui
 from PySide6 import QtWidgets
 
+from lexifluent import ai_profiles
 from lexifluent import i18n
 from lexifluent import cfg
 from lexifluent import library_window_menus
@@ -348,6 +349,8 @@ class WindowRuntimeMixin(library_window_menus.MenusMixin):
             self.refresh()
             self._ui.trace.append_message(f"✗ {label} · {message}")
             self._ui.trace.append_message(trace)
+            if ai_profiles.missing_text(message):
+                message = ai_profiles.setup_help()
             if not retry_pipeline:
                 box = QtWidgets.QMessageBox(
                     QtWidgets.QMessageBox.Icon.Critical,

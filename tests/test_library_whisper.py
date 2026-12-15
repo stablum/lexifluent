@@ -8,7 +8,7 @@ from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6 import QtWidgets
+from PySide6 import QtCore, QtWidgets
 
 from lexifluent import ai_profiles, cfg, library_ai_settings, library_whisper, whisper_local
 
@@ -82,10 +82,13 @@ class ModelTests(unittest.TestCase):
         with mock.patch.object(ai_profiles, "save") as save, mock.patch.object(ai_profiles, "use_library_settings"):
             page._save()
             save.assert_not_called()
+            self.assertIn('cancelled', page._feedback.text())
             self.assertIn("medium", self.question.call_args.args[2])
             self.assertIn("4 B", self.question.call_args.args[2])
             self.question.return_value = self.buttons.Save
             page._save()
+            self.assertTrue(QtCore.QThreadPool.globalInstance().waitForDone(5000))
+            self.app.processEvents()
             save.assert_called_once()
             self.assertFalse(whisper_local.model_path("medium").exists())
             self.db.setting.return_value = '{"local_model":"medium"}'
@@ -93,5 +96,7 @@ class ModelTests(unittest.TestCase):
             whisper_local.model_path("turbo").write_bytes(b"123456")
             page._model.setCurrentText("turbo")
             page._save()
+            self.assertTrue(QtCore.QThreadPool.globalInstance().waitForDone(5000))
+            self.app.processEvents()
             self.question.assert_not_called()
             self.assertEqual(save.call_count, 2)

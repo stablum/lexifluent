@@ -11,6 +11,7 @@ from PySide6 import QtCore
 from PySide6 import QtGui
 from PySide6 import QtWidgets
 
+from lexifluent import ai_profiles
 from lexifluent import i18n
 from lexifluent import chapters
 from lexifluent import cfg
@@ -132,6 +133,7 @@ class DetailPanel(QtWidgets.QFrame):
     Example: `detail.set_record(record, chapter_set)` updates the inspector.
     """
 
+    providers_requested = QtCore.Signal()
     chapter_activated = QtCore.Signal(float)
     generate_requested = QtCore.Signal()
 
@@ -158,6 +160,9 @@ class DetailPanel(QtWidgets.QFrame):
         self._error.setReadOnly(True)
         self._error.setMaximumHeight(self.fontMetrics().lineSpacing() * 4 + 12)
         self._error.hide()
+        self._providers = QtWidgets.QPushButton(i18n.tr("Configure AI providers…"))
+        self._providers.clicked.connect(self.providers_requested)
+        self._providers.hide()
         self._description = QtWidgets.QTextEdit()
         self._description.setReadOnly(True)
         self._description.setAcceptRichText(False)
@@ -179,7 +184,10 @@ class DetailPanel(QtWidgets.QFrame):
         self._description.setObjectName("detailDescription")
         info_layout.addWidget(self._title)
         info_layout.addWidget(self._facts)
-        info_layout.addWidget(self._error)
+        alert = QtWidgets.QHBoxLayout()
+        alert.addWidget(self._error, 1)
+        alert.addWidget(self._providers)
+        info_layout.addLayout(alert)
         info_layout.addWidget(self._description, 1)
 
         chapter_panel = QtWidgets.QFrame()
@@ -211,6 +219,7 @@ class DetailPanel(QtWidgets.QFrame):
         layout.addWidget(chapter_panel)
         self._downloaded = False
         self._busy = False
+        self._provider_error = False
         self._generate.setEnabled(False)
 
     def set_record(
@@ -225,11 +234,13 @@ class DetailPanel(QtWidgets.QFrame):
 
         self._chapters.clear()
         self._downloaded = bool(record and record.downloaded)
+        error = record.download_error if record else None
+        self._provider_error = bool(error and ai_profiles.missing_text(error))
+        self._error.setPlainText(library_pipeline_text.error_text(error) if error else "")
+        self._sync_alert()
         if not record:
             self._title.setText(i18n.tr('Select a video'))
             self._facts.clear()
-            self._error.clear()
-            self._error.hide()
             self._description.clear()
             self._chapter_heading.setText(i18n.tr('CHAPTERS'))
             self._chapter_hint.setText(i18n.tr('Select a downloaded video'))
@@ -248,9 +259,6 @@ class DetailPanel(QtWidgets.QFrame):
             if record.history.removed_at is not None:
                 label = i18n.tr('Video + yields removed') if record.removed else i18n.tr('Previously removed')
                 facts.append(f"{label} {library_model.format_timestamp(record.history.removed_at)}")
-        error = record.download_error
-        self._error.setPlainText(library_pipeline_text.error_text(error) if error else "")
-        self._error.setVisible(bool(error) and not self._busy)
         self._facts.setText("  ·  ".join(facts))
         self._description.setPlainText(meta.details.description.strip() or meta.identity.url)
         self._render_chapters(chapter_set)
@@ -262,9 +270,15 @@ class DetailPanel(QtWidgets.QFrame):
         """
 
         self._busy = busy
-        # The selected record is a snapshot from before the retry began.
-        self._error.setVisible(not busy and not self._error.document().isEmpty())
+        self._sync_alert()
         self._update_generate_action()
+
+    def _sync_alert(self) -> None:
+        """Hide both the warning and its action during a new attempt on this video."""
+
+        visible = not self._busy and not self._error.document().isEmpty()
+        self._error.setVisible(visible)
+        self._providers.setVisible(visible and self._provider_error)
 
     def _render_chapters(self, chapter_set: chapters.ChapterSet | None) -> None:
         """Populate bilingual jump rows or explain how to create them.

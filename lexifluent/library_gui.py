@@ -168,7 +168,8 @@ class LibraryWindow(
         self._playback_tasks: dict[int, library_workers.BackgroundTask] = {}
         self._quitting = False
         self._vocabulary: library_vocabulary.VocabularyView | None = None
-        self._opening: library_workspaces.PracticeOpening | None = None
+        self._opening: library_workspaces.WorkspaceOpening | None = None
+        self._provider_opening: library_workspaces.WorkspaceOpening | None = None
         self._practice: library_practice.PracticeView | None = None
         self._settings: library_settings.SettingsPage | None = None
         self._ai_providers: library_ai_settings.ProfilesPage | None = None
@@ -462,6 +463,7 @@ class LibraryWindow(
         self._ui.header.cancel.clicked.connect(self._cancel_active_task)
         self._ui.header.play.clicked.connect(self._play_selected)
         self._ui.catalog.detail.generate_requested.connect(self._generate_chapters_selected)
+        self._ui.catalog.detail.providers_requested.connect(self._show_ai_providers)
         self._ui.catalog.detail.chapter_activated.connect(self._play_chapter)
         self._ui.catalog.channels.currentItemChanged.connect(self._channel_filter_changed)
         self._ui.catalog.channels.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)

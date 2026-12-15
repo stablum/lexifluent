@@ -523,7 +523,9 @@ pass `--library-ai`. For local transcription, install Whisper with `--whisper`.
 The CLI uses the installed runtime by default. Override with `--device cpu`
 or `--device cuda` when supported.
 
-For transcription review, OpenAI translation, or chapters, create a `.env` file next to the script:
+For transcription review, translation or chapters, select a text provider
+in **AI providers** and pass `--library-ai` for CLI runs. To use OpenAI directly
+instead, create a `.env` file next to the script:
 
 ```dotenv
 OPENAI_API_KEY=sk-...
@@ -1045,13 +1047,27 @@ and numeric totals.
 
 ### AI Providers
 
-Open the **AI providers** tab. In **Saved provider profiles**,
+The **AI providers** tab opens without a profile or API key. On the first
+visit it shows a loading message. If the editor cannot open, the tab shows
+the cause and a **Try again** button. Diagnostic details go to the activity trace.
+
+Local Whisper handles speech recognition. Translation, review, chapters and
+AI-generated exercises also need a text provider. If no text profile is
+selected and no OpenAI environment key is available, the video warning
+offers **Configure AI providers…**. This opens the same tab, where the
+**Translation, review, and practice** selector identifies the missing setup.
+
+In **Saved provider profiles**,
 add a profile with a name, provider, and API key. Cloudflare also
 needs your account ID and an API token with Workers AI access. You can save
 several accounts with the same provider. In **Active providers**, use the
 dropdowns to choose which profile handles each role and see the model it uses.
 Choose **Save** in AI providers to apply the selections to new work across
-all language pairs.
+all language pairs. The message beside **Save** shows unsaved changes,
+saving progress, success, cancellation, failure or that nothing changed.
+The form temporarily locks during background saves. A failure keeps your
+draft available for another attempt. The success message confirms local
+storage. The provider checks the key when you use it.
 
 In **Add profile…** or **Edit profile…**, choose **Compare providers…** beside
 the provider selector to see which jobs each API supports, free allowances,

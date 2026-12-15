@@ -3,6 +3,7 @@
 import argparse
 import base64
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -34,6 +35,26 @@ def _profile(provider, name="Test", key="fake-test-key"):
 
 class ProfileStorageTests(unittest.TestCase):
     """Use a real SQLite catalog and stub the system vault."""
+
+    def test_text_setup_and_env_fallback(self):
+        """A missing fallback points to the text role while a configured key still works."""
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ):
+            os.environ.pop("OPENAI_API_KEY", None)
+            path = Path(tmp) / ".env"
+            args = argparse.Namespace(openai_env_file=path, library_ai=True)
+            with self.assertRaises(RuntimeError) as caught:
+                openai_client.api_key(args)
+            message = str(caught.exception)
+            self.assertIn("AI providers", message)
+            self.assertIn("Translation, review, and practice", message)
+            self.assertNotIn("OPENAI_API_KEY", message)
+            self.assertFalse(profiles.missing_text("OpenAI authentication failed (HTTP 401)"))
+            path.write_text('# example\nexport OPENAI_API_KEY="test-value"\n', encoding="utf-8-sig")
+            self.assertEqual(openai_client.api_key(args), "test-value")
+            self.assertNotIn("OPENAI_API_KEY", os.environ)
+            os.environ["OPENAI_API_KEY"] = "override"
+            self.assertEqual(openai_client.api_key(args), "override")
 
     def test_roundtrip_replaces_key_and_never_serializes_it(self):
         """A renamed profile retains selection while its key can be rotated."""

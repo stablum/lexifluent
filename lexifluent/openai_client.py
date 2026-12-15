@@ -7,8 +7,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
-from pathlib import Path
 
 import jsonschema
 
@@ -17,60 +15,16 @@ from lexifluent import ai_profiles
 from lexifluent import cfg
 
 
-def strip_env_quotes(value: str) -> str:
-    """Remove simple dotenv quote wrappers from a value.
-
-    Example: `strip_env_quotes(value)`.
-    """
-
-    value = value.strip()
-    if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
-        return value[1:-1]
-    return value
-
-
-def load_env_file(path: str | os.PathLike[str] | None) -> None:
-    """Load a tiny dotenv subset without adding another runtime dependency.
-
-    Example: `load_env_file(".env")`.
-    """
-
-    if not path:
-        return
-
-    env_path = Path(path).expanduser()
-    if not env_path.exists():
-        return
-
-    for raw_line in env_path.read_text(encoding="utf-8-sig").splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("#"):
-            continue
-        if line.startswith("export "):
-            line = line[len("export ") :].lstrip()
-        if "=" not in line:
-            continue
-
-        key, value = line.split("=", 1)
-        key = key.strip()
-        if not key:
-            continue
-        os.environ.setdefault(key, strip_env_quotes(value))
-
-
 def api_key(args: argparse.Namespace) -> str:
-    """Resolve the OpenAI API key from env or the configured env file.
+    """Explain how to choose a text provider when the environment fallback is empty."""
 
-    Example: `api_key(args)`.
-    """
-
-    load_env_file(getattr(args, "openai_env_file", cfg.DEFAULT_OPENAI_ENV_FILE))
-    key = os.environ.get("OPENAI_API_KEY", "").strip()
+    path = getattr(args, "openai_env_file", cfg.DEFAULT_OPENAI_ENV_FILE)
+    key = ai_profiles.environment_key(path)
     if not key:
-        raise RuntimeError(
-            "OPENAI_API_KEY is not set. Add it to the .env file next to this script "
-            "or set it in the environment."
-        )
+        message = ai_profiles.setup_help()
+        if getattr(args, "library_ai", None) is False:
+            message += " For CLI use, pass --library-ai after setup or set OPENAI_API_KEY for OpenAI."
+        raise RuntimeError(message)
     return key
 
 
