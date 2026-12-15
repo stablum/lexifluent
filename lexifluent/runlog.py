@@ -10,6 +10,7 @@ import json
 import sys
 import time
 from pathlib import Path
+from threading import Lock
 
 from lexifluent import media
 from lexifluent import proc
@@ -19,12 +20,13 @@ from lexifluent import youtube
 class TeeStream:
     """Mirror writes to a console stream and a UTF-8 log file.
 
-    Example: `sys.stdout = TeeStream(sys.stdout, log_file)`.
+    Example: the run logger gives stdout and stderr the same lock.
     """
 
-    def __init__(self, primary, log_file) -> None:
+    def __init__(self, primary, log_file, lock: Lock) -> None:
         self.primary = primary
         self.log_file = log_file
+        self._lock = lock
         self.encoding = getattr(primary, "encoding", "utf-8")
         self.errors = getattr(primary, "errors", "replace")
 
@@ -34,9 +36,10 @@ class TeeStream:
         Example: `tee.write("hello")`.
         """
 
-        written = self.primary.write(text)
-        self.log_file.write(text)
-        return written
+        with self._lock:
+            written = self.primary.write(text)
+            self.log_file.write(text)
+            return written
 
     def flush(self) -> None:
         """Flush both streams so long-running tools appear live.
@@ -44,8 +47,9 @@ class TeeStream:
         Example: `tee.flush()` after progress output.
         """
 
-        self.primary.flush()
-        self.log_file.flush()
+        with self._lock:
+            self.primary.flush()
+            self.log_file.flush()
 
     def isatty(self) -> bool:
         """Expose terminal-ness from the primary stream.
@@ -86,8 +90,9 @@ class RunLogger:
         self.log_file = self.log_path.open("a", encoding="utf-8", newline="")
         self.stdout = sys.stdout
         self.stderr = sys.stderr
-        sys.stdout = TeeStream(self.stdout, self.log_file)
-        sys.stderr = TeeStream(self.stderr, self.log_file)
+        lock = Lock()  # Workers AI request threads can write to the same TextIOWrapper.
+        sys.stdout = TeeStream(self.stdout, self.log_file, lock)
+        sys.stderr = TeeStream(self.stderr, self.log_file, lock)
         return self.log_path
 
     def __exit__(self, exc_type, exc, traceback) -> None:

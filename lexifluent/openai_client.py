@@ -16,6 +16,9 @@ from lexifluent import cfg
 from lexifluent import claude_code
 
 
+_STRUCTURED_RETRY_STATUSES = {None, 400, 408, 422, 500, 502, 503, 504}
+
+
 def api_key(args: argparse.Namespace) -> str:
     """Explain how to choose a text provider when the environment fallback is empty."""
 
@@ -128,15 +131,38 @@ def _cloudflare_request(args: argparse.Namespace, profile: ai_profiles.Profile, 
     original = schema["schema"]
     validator = jsonschema.Draft202012Validator(original)
     grammar = _cloudflare_grammar(original)
+    prefer_function = grammar is not None and fmt.get("prefer_function", False)
+
+    def named_result() -> dict:
+        """Read the verdicts or rows from a function's arguments without executing it."""
+
+        fn = {"name": name, "description": "Submit the requested results.", "parameters": grammar,
+              "strict": schema.get("strict", False)}
+        named = body | {"tools": [{"type": "function", "function": fn}],
+                        "tool_choice": {"type": "function", "function": {"name": name}}, "parallel_tool_calls": False}
+        data = _request(args, url, label, key, named, provider=profile.provider, single_attempt=True)
+        return _validate_cloudflare_result(_chat_result(data, label, function=name), validator)
+
+    if prefer_function:
+        try:
+            return named_result()
+        except StructuredOutputError:
+            pass
+        except ai_http.RequestError as exc:
+            if exc.status not in _STRUCTURED_RETRY_STATUSES:
+                raise
+        print(f"{label} did not return valid {name} data. Retrying once with a JSON schema.", flush=True)
+
     if grammar is not None:
         native = body | {"response_format": {"type": "json_schema", "json_schema": schema | {"schema": grammar}}}
         try:
             data = _request(args, url, label, key, native, provider=profile.provider, single_attempt=True)
             return _validate_cloudflare_result(_chat_result(data, label), validator)
         except StructuredOutputError:
-            pass
+            if prefer_function:
+                raise
         except ai_http.RequestError as exc:
-            if exc.status not in {None, 400, 408, 422, 500, 502, 503, 504}:
+            if prefer_function or exc.status not in _STRUCTURED_RETRY_STATUSES:
                 raise
             if "failed to compile json grammar" in str(exc).casefold():
                 grammar = None
@@ -151,13 +177,7 @@ def _cloudflare_request(args: argparse.Namespace, profile: ai_profiles.Profile, 
         return _validate_cloudflare_result(_chat_result(data, label), validator)
 
     print(f"{label} did not return valid {name} data. Retrying once as a named function result.", flush=True)
-    # This function is a response envelope. Lexifluent only reads the arguments.
-    fn = {"name": name, "description": "Submit the requested results.", "parameters": grammar,
-          "strict": schema.get("strict", False)}
-    named = body | {"tools": [{"type": "function", "function": fn}],
-                    "tool_choice": {"type": "function", "function": {"name": name}}, "parallel_tool_calls": False}
-    data = _request(args, url, label, key, named, provider=profile.provider, single_attempt=True)
-    return _validate_cloudflare_result(_chat_result(data, label, function=name), validator)
+    return named_result()
 
 
 def _cloudflare_grammar(schema: dict) -> dict | None:

@@ -11,6 +11,7 @@ import io
 import json
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -25,6 +26,7 @@ from lexifluent import srt
 from lexifluent import subtitle_files
 from lexifluent import transcription_audio
 from lexifluent import transcription_review as review
+from lexifluent import transcription_review_api as review_api
 from lexifluent import yield_files
 from tests import test_library as fixtures
 from tests import test_yield_recovery as recovery
@@ -119,8 +121,45 @@ class TranscriptionReviewTests(unittest.TestCase):
         api = self._run({"edits": [], "reviewed_cues": [1]}, {"edits": []}, {"edits": []})
         requested = [json.loads(call.args[1]["input"])["editable_cues"] for call in api.call_args_list]
         self.assertEqual(requested, [[1, 2], [1], [2]])
+        for call, indexes in zip(api.call_args_list, requested, strict=True):
+            coverage = call.args[1]["text"]["format"]["schema"]["properties"]["reviewed_cues"]
+            self.assertEqual(coverage["items"]["enum"], indexes)
+            self.assertEqual((coverage["minItems"], coverage["maxItems"]), (len(indexes), len(indexes)))
         self.assertTrue(self._pair.ready())
         self.assertEqual(self._pair.sidecar.read_text(encoding="utf-8"), source)
+
+    def test_cloudflare_prefetch_keeps_checkpoints_in_cue_order(self) -> None:
+        """Finish the second proposal first while the first batch still owns the checkpoint."""
+
+        cues = [srt.SubtitleCue(i * 2000, i * 2000 + 1000, f"This is cue {i + 1}.") for i in range(13)]
+        source = srt.render_srt(cues, argparse.Namespace(compact_line_width=50))
+        self._pair.sidecar.write_text(source, encoding="utf-8")
+        self._pair.sync_archive()
+        profile = ai_profiles.Profile.edited("Workers", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-key")
+        settings = ai_profiles.Settings((profile,), text_id=profile.id)
+        second = threading.Event()
+        path = review.pending_path(self._pair.archive)
+
+        def request(_args, payload):
+            """Hold cues 1–6 until 7–12 are already reviewed, then fail the second batch."""
+
+            indexes = json.loads(payload["input"])["editable_cues"]
+            self.assertEqual(ai_profiles.text_profile(), profile)
+            if indexes[0] == 1:
+                self.assertTrue(second.wait(5), "the next proposal should start while cue 1 is waiting")
+            elif indexes[0] == 7:
+                self.assertEqual(json.loads(path.read_text())["next_cue"], 1)
+                second.set()
+                raise RuntimeError("second batch unavailable")
+            return {"output_text": json.dumps({"edits": [], "formatting": [], "reviewed_cues": indexes})}
+
+        with ai_profiles.snapshot(settings), mock.patch.object(openai_client, "responses_api_request", side_effect=request):
+            reviewer = review.TranscriptionReview(self._pair, argparse.Namespace(language="en"))
+            reviewer.begin()
+            with self.assertRaisesRegex(RuntimeError, "second batch unavailable"):
+                reviewer.run()
+            self.assertEqual(json.loads(path.read_text())["next_cue"], 7)
+            self.assertEqual(self._pair.sidecar.read_text(encoding="utf-8"), source)
 
     def test_cloudflare_discards_bad_suggestion_after_confirming_coverage(self) -> None:
         """Keep reviewed cue text when a Gemma proposal is malformed."""
@@ -148,6 +187,7 @@ class TranscriptionReviewTests(unittest.TestCase):
         verify = api.call_args.args[1]
         self.assertIn("one verdict per candidate", verify["instructions"])
         self.assertNotIn("reviewed_cues", verify["instructions"])
+        self.assertTrue(verify["text"]["format"]["prefer_function"])
         self.assertTrue(self._pair.ready())
         self.assertEqual(self._pair.sidecar.read_text(encoding="utf-8"), self._source)
 
@@ -178,7 +218,7 @@ class TranscriptionReviewTests(unittest.TestCase):
                                       ("hem", "hen"), ("mij", "bij"), ("nee", "neef"),
                                       ("wil", "wit"), ("their", "there")):
             cues = [srt.SubtitleCue(0, 1000, original)]
-            candidate = review.Edit(**edit(word=1, original=original, replacement=replacement))
+            candidate = review_api.Edit(**edit(word=1, original=original, replacement=replacement))
             self.assertIsNotNone(review._word_rejection(candidate, cues, range(1, 2)))
 
     def test_duplicate_cue_edits_are_all_rejected(self) -> None:
@@ -273,7 +313,7 @@ class TranscriptionReviewTests(unittest.TestCase):
             ("Warewet", "Warenwet"),
         ):
             with self.subTest(original=original, replacement=replacement):
-                proposal = review.Edit(**edit(word=1, original=original, replacement=replacement))
+                proposal = review_api.Edit(**edit(word=1, original=original, replacement=replacement))
                 cues = [srt.SubtitleCue(0, 1000, original)]
                 self.assertIsNotNone(review._word_rejection(proposal, cues, range(1, 2)))
 
@@ -293,7 +333,7 @@ class TranscriptionReviewTests(unittest.TestCase):
             ("woord", "baard", False),
         ):
             with self.subTest(original=original, replacement=replacement):
-                candidate = review.Edit(**edit(word=1, original=original, replacement=replacement))
+                candidate = review_api.Edit(**edit(word=1, original=original, replacement=replacement))
                 cues = [srt.SubtitleCue(0, 1000, original)]
                 self.assertEqual(review._word_rejection(candidate, cues, range(1, 2)) is None, allowed)
 
@@ -319,7 +359,7 @@ class TranscriptionReviewTests(unittest.TestCase):
                  ("middelig", "middelig gebruik", "middelengebruik")]
         for text, original, replacement in cases:
             with self.subTest(text=text, replacement=replacement):
-                candidate = review.Edit(**edit(word=1, original=original, replacement=replacement))
+                candidate = review_api.Edit(**edit(word=1, original=original, replacement=replacement))
                 cues = [srt.SubtitleCue(0, 1000, text)]
                 self.assertIsNotNone(review._word_rejection(candidate, cues, range(1, 2)))
 
@@ -412,7 +452,7 @@ class TranscriptionReviewTests(unittest.TestCase):
         for original, replacement, confidence in candidates:
             with self.subTest(original=original, confidence=confidence):
                 cues = [srt.SubtitleCue(0, 1000, f"We hebben {original} gespeeld.")]
-                candidate = review.Edit(**edit(word=3, original=original, replacement=replacement, confidence=confidence))
+                candidate = review_api.Edit(**edit(word=3, original=original, replacement=replacement, confidence=confidence))
                 self.assertIsNotNone(review._word_rejection(candidate, cues, range(1, 2)))
 
     def test_audio_completes_partial_split_and_prioritizes_verified_span(self) -> None:
@@ -448,7 +488,7 @@ class TranscriptionReviewTests(unittest.TestCase):
         """Scope expansion stays within a single exact split phrase."""
 
         cues = [srt.SubtitleCue(0, 3000, "vooral heel stoïs, zijn urenlang op pad")]
-        proposal = review.Edit(**edit(word=3, original="stoïs", replacement="stoïcijns"))
+        proposal = review_api.Edit(**edit(word=3, original="stoïs", replacement="stoïcijns"))
         self.assertEqual(review._complete_split(proposal, cues, range(1, 2)), proposal)
 
     def test_focused_repair_cannot_pick_between_identical_anchors(self) -> None:
@@ -456,7 +496,7 @@ class TranscriptionReviewTests(unittest.TestCase):
 
         phrase = "vooral heel stoïs zijn urenlang"
         cue = srt.SubtitleCue(0, 6000, f"{phrase}, {phrase}")
-        proposal = review.Edit(**edit(word=3, original="stoïs zijn", replacement="stoïcijns", confidence="needs_audio"))
+        proposal = review_api.Edit(**edit(word=3, original="stoïs zijn", replacement="stoïcijns", confidence="needs_audio"))
         self.assertIsNone(review._audio_match(cue, proposal))
 
     def test_resume_preserves_audio_evidence_and_budget(self) -> None:
@@ -581,7 +621,7 @@ class TranscriptionReviewTests(unittest.TestCase):
                  ("het doet pijn", "Het doet lijden")]
         for original, replacement in cases:
             with self.subTest(original=original, replacement=replacement):
-                fmt = review.FormatEdit(1, original, replacement, "Claimed cleanup.")
+                fmt = review_api.FormatEdit(1, original, replacement, "Claimed cleanup.")
                 self.assertFalse(review._format_safe(fmt, [srt.SubtitleCue(0, 1000, original)], range(1, 2)))
 
     def test_formatting_alone_is_independently_verified(self) -> None:

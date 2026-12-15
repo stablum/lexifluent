@@ -221,6 +221,33 @@ class ProviderRequestTests(unittest.TestCase):
         self.assertNotIn("response_format", second)
         self.assertEqual([call.kwargs["retries"] for call in send.call_args_list], [0, 0])
 
+    def test_cloudflare_can_start_with_a_named_result(self):
+        """Use one call for a valid function reply and one schema retry for incomplete coverage."""
+
+        profile = _profile(profiles.Provider.CLOUDFLARE)
+        args = argparse.Namespace(_ai_settings=profiles.Settings((profile,), profile.id))
+        fmt = translation_review.review_format([5, 6]) | {"prefer_function": True}
+        payload = {"model": "default", "input": "Review", "text": {"format": fmt}}
+        answer = '{"reviewed_indexes":[5,6],"issues":[]}'
+        native = {"choices": [{"message": {"content": answer}, "finish_reason": "stop"}]}
+        for valid in (True, False):
+            output = answer if valid else '{"reviewed_indexes":[5,5],"issues":[]}'
+            tool = {"type": "function", "function": {"name": fmt["name"], "arguments": output}}
+            named = {"choices": [{"message": {"tool_calls": [tool]}, "finish_reason": "tool_calls"}]}
+            with (
+                self.subTest(valid=valid),
+                mock.patch.object(profiles.provider_credentials, "get", return_value="fake-test-key"),
+                mock.patch.object(ai_http.Request, "send", autospec=True, side_effect=[named, native]) as send,
+            ):
+                result = openai_client.responses_api_request(args, payload)
+                self.assertEqual(openai_client.response_output_text(result), answer)
+                self.assertEqual(send.call_count, 1 if valid else 2)
+                first = json.loads(send.call_args_list[0].args[0].body)
+                self.assertEqual(first["tool_choice"]["function"]["name"], fmt["name"])
+                if not valid:
+                    retry = json.loads(send.call_args_list[1].args[0].body)
+                    self.assertEqual(retry["response_format"]["type"], "json_schema")
+
     def test_cloudflare_grammar_failure_retries_in_json_object_mode(self):
         """Recover from error 8007 while rejecting invalid JSON even if Cloudflare accepts the request."""
 

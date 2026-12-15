@@ -307,7 +307,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | English translation provider | `openai` |
 | OpenAI translation model | `gpt-6-luna` |
 | OpenAI reasoning effort | `medium` |
-| Primary transcription review | enabled for new `transcribe` output; same Luna model/effort; 40 cues plus 3 neighbors per side; explicit cue coverage and independent verification of candidates |
+| Primary transcription review | enabled for new `transcribe` output; same text provider as translation; up to 40 cues per batch (6 on Workers AI), plus 3 neighbors per side; explicit cue coverage and independent verification |
 | Subtitle semantic review | same model/effort; batches of up to `40` cues, up to `2` standard corrections and one focused repair for confirmed Workers AI findings |
 | Practice question generation and quality review | `gpt-6-luna`, reasoning `medium` |
 | Verb transformations and diagnostic correction | same dedicated practice model; 10 exercises, configurable 1–50 |
@@ -2306,11 +2306,19 @@ enables this by default. The pass shares `--openai-translation-model` (default
 retry settings with translation. It runs even when English generation is off
 or uses Whisper; `--task translate` is not reviewed as an original transcript.
 
-The model reviews chronological batches of at most 40 cues, with three
-read-only neighboring cues on each side. Every editable cue must be accounted
-for exactly once; missing, duplicate or out-of-range coverage stops the batch.
-It proposes sparse changes. A separate, fresh verification request checks
-eligible candidates. Clean batches need only one request. Both requests use strict
+The model reviews chronological batches of at most 40 cues (six on Workers AI),
+with three read-only neighboring cues on each side. Every editable cue must be
+accounted for exactly once. Workers AI requests constrain the coverage to the
+requested cue indexes and retry an incomplete proposal in smaller batches.
+Workers AI can start the next proposal while the current batch is in flight,
+with at most two requests in flight for the review. Audio checks, independent
+verification and checkpoints proceed in cue order. The run log records the
+time spent on each Workers AI proposal and verification request, including
+format retries. Workers AI starts verification with named function results
+because its native schema can exhaust the output budget on short verdicts.
+The model proposes sparse changes. A separate, fresh
+verification request checks eligible candidates. Clean batches need only one
+request. Both requests use strict
 [structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses),
 with local validation of the permitted edits:
 
