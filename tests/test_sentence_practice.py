@@ -346,6 +346,11 @@ class SentenceTests(unittest.TestCase):
         for item in result:
             anchor = item["draft"]["anchor_word_id"]
             self.assertEqual(item["verdict"], {"anchor_word_id": anchor, **audited[f"q_{anchor}"]})
+        draft_schema = request.call_args_list[0].args[1]["text"]["format"]["schema"]
+        questions = draft_schema["properties"]["questions"]
+        self.assertEqual((questions["minItems"], questions["maxItems"]), (len(items), len(items)))
+        anchors = draft_schema["$defs"]["Draft"]["properties"]["anchor_word_id"]["enum"]
+        self.assertEqual(set(anchors), {item["draft"]["anchor_word_id"] for item in items})
         audit = request.call_args_list[-1].args[1]
         schema = audit["text"]["format"]["schema"]
         self.assertEqual(set(schema["required"]), set(decisions))

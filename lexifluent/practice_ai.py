@@ -8,6 +8,8 @@ from __future__ import annotations
 import argparse
 import json
 import re
+from collections.abc import Collection
+from typing import Literal
 
 import pydantic as pd
 
@@ -80,6 +82,14 @@ class StructuredGenerator:
         if profile := ai_profiles.text_profile(self._args):
             return profile.spec.text_model
         return getattr(self._args, "openai_practice_model", cfg.DEFAULT_PRACTICE_MODEL)
+
+    @staticmethod
+    def _draft_batch[T: pd.BaseModel](batch: type[T], draft: type[pd.BaseModel], id_field: str,
+                                    ids: Collection[int]) -> type[T]:
+        """Constrain array size and IDs at the provider, e.g. only two planned sentence anchors can appear."""
+        item = pd.create_model(draft.__name__, __base__=draft, **{id_field: (Literal[tuple(ids)], ...)})
+        size = pd.Field(min_length=len(ids), max_length=len(ids))
+        return pd.create_model(batch.__name__, __base__=batch, questions=(list[item], size))
 
     def _request[T: pd.BaseModel](self, model: type[T], prompt: str, document: dict, *, timeout: float | None = None) -> T:
         """Validate a complete strict-schema result; e.g. refusal or truncated JSON never becomes a grade."""

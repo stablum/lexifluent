@@ -1169,9 +1169,14 @@ After confirming cue coverage, Lexifluent discards malformed suggestions
 and independently verifies eligible edits. If verification returns malformed
 or incomplete verdicts, the original cue text is kept.
 Gemma requests use a named JSON Schema with thinking disabled. Lexifluent
-validates each reply locally and retries an invalid reply once through the same
-Gemma model as a named function result. The application reads only the returned
-arguments. Authentication and quota errors are reported without a format retry.
+inlines nested schema definitions before sending them to Workers AI. If the
+service rejects the grammar with an error such as HTTP 400 / 8007, Lexifluent
+requests a JSON object with the schema in the prompt. It retries an invalid
+structured reply once as a named function result. Every reply must pass the
+original schema locally. Authentication and quota errors are reported directly.
+Word and sentence batches constrain response counts and target IDs before
+generation. The quiz still sends well-formed questions for independent review
+when other questions in the batch have invalid choices.
 Request waits are capped before work returns to the queue. Persistent translation findings
 get one independent confirmation with exact cue evidence before they can
 block publication. Each cue can preserve an unfinished phrase from the source.
@@ -4899,6 +4904,30 @@ For a real API smoke test, use a tiny SRT and the `.env` file. Keep it tiny to
 avoid unnecessary cost.
 
 ## Troubleshooting
+
+### Check exercise generation on Cloudflare Workers AI
+
+The live battery generates small, independently checked rounds with synthetic
+vocabulary. It covers both word quiz directions, typed recall, Sound alike,
+verb transformations and forms, both sentence translation directions,
+dictation, word and phrase ordering, and reading and listening comprehension.
+It also tests mixed and focused Dutch grammar rounds locally. The battery uses
+temporary catalogs and silent audio fixtures for the listening exercises.
+Live requests use the quota of the saved Cloudflare profile.
+
+Use the command below from a Linux or Debian WSL checkout with Lexifluent
+installed and the saved profile available to the system credential store.
+
+```sh
+LEXIFLUENT_LIVE_CLOUDFLARE_DB="$HOME/Videos/yt-whisper-subs/library/catalog.sqlite3" \
+  .venv/bin/python -u -m unittest -v tests.test_exercise_generation
+```
+
+Set `LEXIFLUENT_LIVE_CLOUDFLARE_DB` to the main `library/catalog.sqlite3` under
+your configured output root if it differs. On Windows, set the same variable
+with `$env:LEXIFLUENT_LIVE_CLOUDFLARE_DB` and run the test with
+`.venv\Scripts\python.exe`. Without this variable, the test suite runs only
+the local grammar cases from this battery.
 
 ### Windows cannot find uv after installation
 

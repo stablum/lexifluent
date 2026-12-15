@@ -120,7 +120,11 @@ class SentenceGenerator(learning.LearningGenerator):
         if direction == sentences.Direction.LISTEN:
             direction = practice.Direction.EN_NL
         document = {"direction": direction.value, "grammar_focus": focus, "plans": plans}
-        batch = self._request(sentences.Drafts, _RULES + self._dutch_rules() + _MEANING + (
+        expected = {row["anchor_word_id"]: row for row in plans}
+        if not expected:
+            return []
+        drafts = self._draft_batch(sentences.Drafts, sentences.Draft, "anchor_word_id", expected.keys())
+        batch = self._request(drafts, _RULES + self._dutch_rules() + _MEANING + (
             "Return exactly one question per anchor_word_id and always include that saved word as a target. "
             "You may choose other targets from the plan's words list if they fit together naturally. The total number "
             "of targets including the anchor must be at most max_words. Prefer earlier candidates when equally suitable. "
@@ -138,7 +142,6 @@ class SentenceGenerator(learning.LearningGenerator):
             "the main vocabulary/form distinctions in <reference>. Grammar_focus gives prior troublesome categories, "
             "not learner-specific text. If previous_rejection is present, correct the defective exercise."
         ), document)
-        expected = {row["anchor_word_id"]: row for row in plans}
         ids = [row.anchor_word_id for row in batch.questions]
         if len(ids) != len(set(ids)) or set(ids) != set(expected):
             raise ValueError("Missing or substituted sentence anchors")

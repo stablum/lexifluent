@@ -108,7 +108,7 @@ def _chat_request(args: argparse.Namespace, profile: ai_profiles.Profile, payloa
 
 
 def _cloudflare_request(args: argparse.Namespace, profile: ai_profiles.Profile, payload: dict) -> dict:
-    """Use Workers AI's named schema, with one function-result retry when structured output fails."""
+    """Use Workers AI's named schema and validate one alternate response format if it fails."""
 
     fmt = payload.get("text", {}).get("format")
     body = {
@@ -124,22 +124,35 @@ def _cloudflare_request(args: argparse.Namespace, profile: ai_profiles.Profile, 
         return _chat_result(data, label)
 
     schema = {field: fmt[field] for field in ("name", "schema", "strict") if field in fmt}
-    validator = jsonschema.Draft202012Validator(schema["schema"])
-    schema["schema"] = _cloudflare_grammar(schema["schema"])
-    try:
-        native = body | {"response_format": {"type": "json_schema", "json_schema": schema}}
-        data = _request(args, url, label, key, native, provider=profile.provider, single_attempt=True)
-        return _validate_cloudflare_result(_chat_result(data, label), validator)
-    except StructuredOutputError:
-        pass
-    except ai_http.RequestError as exc:
-        if exc.status not in {None, 400, 408, 422, 500, 502, 503, 504}:
-            raise
-
-    print(f"{label} did not return valid {schema['name']} data. Retrying once as a named function result.", flush=True)
     name = schema["name"]
+    original = schema["schema"]
+    validator = jsonschema.Draft202012Validator(original)
+    grammar = _cloudflare_grammar(original)
+    if grammar is not None:
+        native = body | {"response_format": {"type": "json_schema", "json_schema": schema | {"schema": grammar}}}
+        try:
+            data = _request(args, url, label, key, native, provider=profile.provider, single_attempt=True)
+            return _validate_cloudflare_result(_chat_result(data, label), validator)
+        except StructuredOutputError:
+            pass
+        except ai_http.RequestError as exc:
+            if exc.status not in {None, 400, 408, 422, 500, 502, 503, 504}:
+                raise
+            if "failed to compile json grammar" in str(exc).casefold():
+                grammar = None
+
+    if grammar is None:
+        print(f"{label} could not use a JSON grammar for {name}. Requesting a JSON object.", flush=True)
+        hint = "\n\nReturn a JSON object that matches this schema:\n" + json.dumps(original, ensure_ascii=False)
+        instructions = (payload.get("instructions") or "") + hint
+        messages = _messages(payload | {"instructions": instructions.strip()})
+        plain = body | {"messages": messages, "response_format": {"type": "json_object"}}
+        data = _request(args, url, label, key, plain, provider=profile.provider, single_attempt=True)
+        return _validate_cloudflare_result(_chat_result(data, label), validator)
+
+    print(f"{label} did not return valid {name} data. Retrying once as a named function result.", flush=True)
     # This function is a response envelope. Lexifluent only reads the arguments.
-    fn = {"name": name, "description": "Submit the requested results.", "parameters": schema["schema"],
+    fn = {"name": name, "description": "Submit the requested results.", "parameters": grammar,
           "strict": schema.get("strict", False)}
     named = body | {"tools": [{"type": "function", "function": fn}],
                     "tool_choice": {"type": "function", "function": {"name": name}}, "parallel_tool_calls": False}
@@ -147,15 +160,31 @@ def _cloudflare_request(args: argparse.Namespace, profile: ai_profiles.Profile, 
     return _validate_cloudflare_result(_chat_result(data, label, function=name), validator)
 
 
-def _cloudflare_grammar(schema):
-    """Keep array uniqueness in local validation because the Workers AI grammar rejects that keyword."""
+def _cloudflare_grammar(schema: dict) -> dict | None:
+    """Inline Pydantic definitions so wrappers cannot break refs, e.g. a passage's question items."""
 
-    if isinstance(schema, list):
-        return [_cloudflare_grammar(item) for item in schema]
-    if not isinstance(schema, dict):
-        return schema
-    return {key: _cloudflare_grammar(value) for key, value in schema.items()
-            if key != "uniqueItems" or schema.get("type") != "array"}
+    refs = {f"#/$defs/{name}": subschema for name, subschema in schema.get("$defs", {}).items()}
+
+    def expand(node, active: frozenset[str] = frozenset()):
+        """Expand nested models and leave array uniqueness to the original local validator."""
+        if isinstance(node, list):
+            return [expand(item, active) for item in node]
+        if not isinstance(node, dict):
+            return node
+        fields = {
+            key: expand(value, active) for key, value in node.items()
+            if key not in {"$defs", "$ref"} and (key != "uniqueItems" or node.get("type") != "array")
+        }
+        if (ref := node.get("$ref")) is None:
+            return fields
+        if ref in active or ref not in refs:
+            raise ValueError("Reference cannot be inlined")
+        return expand(refs[ref], active | {ref}) | fields
+
+    try:
+        return expand(schema)
+    except ValueError:
+        return None
 
 
 def _validate_cloudflare_result(result: dict, validator: jsonschema.Draft202012Validator) -> dict:

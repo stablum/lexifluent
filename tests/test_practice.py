@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import argparse
+import importlib.util
 import tempfile
 import time
 import unittest
@@ -68,6 +69,7 @@ class PracticeTests(unittest.TestCase):
             self.assertFalse(conn.execute("PRAGMA foreign_key_check").fetchall())
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM practice_states").fetchone()[0], 1)
 
+    @unittest.skipUnless(importlib.util.find_spec("piper"), "Piper is required for the local phoneme check")
     @mock.patch("lexifluent.openai_client.responses_api_request")
     def test_sound_choices_check_real_dutch_pronunciations(self, request) -> None:
         """A model approval cannot admit raad/raat or an unrelated sound while kaart/kaars/kaas survives."""
@@ -84,6 +86,23 @@ class PracticeTests(unittest.TestCase):
         result = practice_generate.QuestionGenerator().generate(rows, practice.Direction.SOUND)
         self.assertEqual([r["verdict"]["valid"] for r in result], [True, False, False])
         self.assertEqual(request.call_count, 2)
+
+    @mock.patch("lexifluent.openai_client.responses_api_request")
+    def test_bad_distractor_keeps_other_questions_for_independent_review(self, request) -> None:
+        """Reject the duplicate answer without regenerating the other valid question."""
+        rows = [dict(lookup_id=i, surface=word, meaning=meaning, context_json="{}", note="")
+                for i, (word, meaning) in enumerate((("huis", "house"), ("fiets", "bicycle")), 1)]
+        drafts = [dict(lookup_id=i, explanation="Meaning contrast", distractors=[
+            dict(text=text, kind="other", explanation="Different meaning") for text in choices
+        ]) for i, choices in ((1, ("house", "office")), (2, ("car", "tram")))]
+        request.side_effect = [
+            {"output_text": json.dumps({"questions": drafts})},
+            {"output_text": json.dumps({"verdicts": [{"lookup_id": 2, "valid": True, "reason": "Checked"}]})},
+        ]
+        results = practice_generate.QuestionGenerator().generate(rows, practice.Direction.NL_EN)
+        self.assertEqual([item["verdict"]["valid"] for item in results], [False, True])
+        audited = json.loads(request.call_args.args[1]["input"])
+        self.assertEqual([question["lookup_id"] for question in audited["questions"]], [2])
 
     def test_only_displayed_questions_count_and_resume_is_idempotent(self) -> None:
         """Planning is not exposure; e.g. a crash before opening a question cannot increase its shown count."""
@@ -307,9 +326,12 @@ class PracticeTests(unittest.TestCase):
         self.assertEqual(audit['questions'][0]['answer'], label)
         self.assertEqual(audit['terms'][0]['english'], rows[0]['meaning'])
         draft["draft"]["distractors"][0]["text"] = label.upper() + '; alternate wording'
+        request.reset_mock()
         request.side_effect = [{"output_text": json.dumps({"questions": [draft["draft"]]})}]
-        with self.assertRaises(ValueError):
-            practice_generate.QuestionGenerator().generate(rows, practice.Direction.NL_EN)
+        rejected = practice_generate.QuestionGenerator().generate(rows, practice.Direction.NL_EN)
+        self.assertFalse(rejected[0]["verdict"]["valid"])
+        self.assertIn("distinct", rejected[0]["verdict"]["reason"])
+        request.assert_called_once()
 
     def test_unseen_questions_cannot_be_answered_and_stopped_round_is_not_graded(self) -> None:
         """Reject invalid lifecycle transitions; e.g. an ended round cannot accept a delayed button event."""

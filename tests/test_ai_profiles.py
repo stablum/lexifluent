@@ -191,6 +191,9 @@ class ProviderRequestTests(unittest.TestCase):
         profile = _profile(profiles.Provider.CLOUDFLARE)
         args = argparse.Namespace(_ai_settings=profiles.Settings((profile,), profile.id))
         fmt = translation_review.review_format([5, 6])
+        indexes = fmt["schema"]["properties"]["reviewed_indexes"]
+        fmt["schema"]["$defs"] = {"CueIndex": indexes["items"]}
+        indexes["items"] = {"$ref": "#/$defs/CueIndex"}
         payload = {"model": "default", "input": "Review", "text": {"format": fmt}}
         incomplete = {"choices": [{"message": {"content": '{"reviewed_indexes":[5,5],"issues":[]}'},
                                    "finish_reason": "stop"}]}
@@ -210,11 +213,43 @@ class ProviderRequestTests(unittest.TestCase):
         self.assertEqual(second["tool_choice"]["function"]["name"], fmt["name"])
         remote = second["tools"][0]["function"]["parameters"]
         self.assertEqual(first["response_format"]["json_schema"]["schema"], remote)
+        self.assertNotIn("$defs", remote)
         self.assertNotIn("uniqueItems", remote["properties"]["reviewed_indexes"])
-        self.assertTrue(fmt["schema"]["properties"]["reviewed_indexes"]["uniqueItems"])
+        self.assertTrue(indexes["uniqueItems"])
+        self.assertEqual(indexes["items"], {"$ref": "#/$defs/CueIndex"})
         self.assertEqual(remote["properties"]["reviewed_indexes"]["items"]["enum"], [5, 6])
         self.assertNotIn("response_format", second)
         self.assertEqual([call.kwargs["retries"] for call in send.call_args_list], [0, 0])
+
+    def test_cloudflare_grammar_failure_retries_in_json_object_mode(self):
+        """Recover from error 8007 while rejecting invalid JSON even if Cloudflare accepts the request."""
+
+        profile = _profile(profiles.Provider.CLOUDFLARE)
+        args = argparse.Namespace(_ai_settings=profiles.Settings((profile,), profile.id))
+        fmt = translation_review.review_format([5, 6])
+        payload = {"model": "default", "instructions": "Review both cues", "input": "Review", "text": {"format": fmt}}
+        error = ai_http.RequestError("8007: Failed to compile JSON grammar: Cannot find field $defs", status=400)
+        for valid, indexes in ((True, [5, 6]), (False, [5, 5])):
+            answer = json.dumps({"reviewed_indexes": indexes, "issues": []})
+            reply = {"choices": [{"message": {"content": answer}, "finish_reason": "stop"}]}
+            with (
+                self.subTest(valid=valid),
+                mock.patch.object(profiles.provider_credentials, "get", return_value="fake-test-key"),
+                mock.patch.object(ai_http.Request, "send", autospec=True, side_effect=[error, reply]) as send,
+            ):
+                if valid:
+                    result = openai_client.responses_api_request(args, payload)
+                    self.assertEqual(result["output_text"], answer)
+                else:
+                    with self.assertRaisesRegex(openai_client.StructuredOutputError, "uniqueItems"):
+                        openai_client.responses_api_request(args, payload)
+                self.assertEqual(send.call_count, 2)
+                retry = json.loads(send.call_args.args[0].body)
+                self.assertEqual(retry["response_format"], {"type": "json_object"})
+                self.assertEqual(retry["messages"][-1]["content"], "Review")
+                hint = retry["messages"][0]["content"]
+                self.assertTrue(hint.startswith("Review both cues\n"))
+                self.assertEqual(json.loads(hint.splitlines()[-1]), fmt["schema"])
 
     def test_cloudflare_quota_and_auth_failures_do_not_trigger_format_retry(self):
         """A different response envelope cannot restore quota or credentials."""

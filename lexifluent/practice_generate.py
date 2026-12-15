@@ -62,6 +62,9 @@ class QuestionGenerator(practice_ai.StructuredGenerator):
     def generate(self, rows: list[dict], direction: practice.Direction) -> list[dict]:
         """Fix the answer locally and ask only for two hard distractors; e.g. near meanings with clear contrasts."""
 
+        expected = {row["lookup_id"]: row for row in rows}
+        if not expected:
+            return []
         terms = []
         for row in rows:
             answer = row["meaning"] if direction == practice.Direction.NL_EN else row["surface"]
@@ -72,27 +75,31 @@ class QuestionGenerator(practice_ai.StructuredGenerator):
         document = {"direction": direction.value, "terms": terms}
         sound = direction == practice.Direction.SOUND
         prompt = sound_pairs.PROMPT if sound else _PROMPT
-        batch = self._request(practice.Drafts, prompt, document)
-        expected = {row["lookup_id"]: row for row in rows}
+        drafts = self._draft_batch(practice.Drafts, practice.Draft, "lookup_id", expected.keys())
+        batch = self._request(drafts, prompt, document)
         ids = [draft.lookup_id for draft in batch.questions]
         if len(ids) != len(set(ids)) or set(ids) != set(expected):
             raise ValueError("OpenAI returned missing, duplicate, or unknown practice terms")
-        questions = []
+        questions, rejected = [], {}
         for draft in batch.questions:
             row = expected[draft.lookup_id]
             answer = row["meaning"] if direction == practice.Direction.NL_EN else row["surface"]
-            correct, *distractors = draft.check(answer)
+            try:
+                correct, *distractors = draft.check(answer)
+            except ValueError as exc:
+                rejected[draft.lookup_id] = str(exc)
+                continue
             item = draft.model_dump()
             item["answer"] = correct
             for distractor, label in zip(item["distractors"], distractors, strict=True):
                 distractor["text"] = label
             questions.append(item)
-        rejected = {}
-        if sound:
+        if sound and questions:
             options = {q["lookup_id"]: [q["answer"], *(d["text"] for d in q["distractors"])] for q in questions}
             phones = sound_pairs.transcribe([word for choices in options.values() for word in choices], self.pair.learning)
             document["learning_pronunciations"] = phones
-            rejected = {key: reason for key, choices in options.items() if (reason := sound_pairs.rejection(choices, phones))}
+            rejected.update((key, reason) for key, choices in options.items()
+                            if (reason := sound_pairs.rejection(choices, phones)))
         remaining = set(expected) - rejected.keys()
         checks = {}
         if remaining:
