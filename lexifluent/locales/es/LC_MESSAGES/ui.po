@@ -1090,7 +1090,7 @@ msgstr "No se pudo volver a abrir Lexifluent"
 msgid "Could not save AI profiles"
 msgstr "No se pudieron guardar los perfiles de IA"
 
-#: lexifluent/library_theme.py:129
+#: lexifluent/library_theme.py:159
 msgid "Could not save the theme"
 msgstr "No se pudo guardar el tema"
 
@@ -3966,6 +3966,14 @@ msgstr "Copias de seguridad y puntos de guardado de subtítulos"
 #: lexifluent/sentence_practice.py:27
 msgid "Superlatives"
 msgstr "Superlativos"
+
+#: lexifluent/library_theme.py:127
+msgid "Switch to dark mode"
+msgstr "Cambiar al modo oscuro"
+
+#: lexifluent/library_theme.py:127
+msgid "Switch to light mode"
+msgstr "Cambiar al modo claro"
 
 #: lexifluent/library_sentence_progress.py:37
 msgid "Target used"

@@ -1088,7 +1088,7 @@ msgstr "Lexifluent kon niet opnieuw worden geopend"
 msgid "Could not save AI profiles"
 msgstr "AI-profielen konden niet worden opgeslagen"
 
-#: lexifluent/library_theme.py:129
+#: lexifluent/library_theme.py:159
 msgid "Could not save the theme"
 msgstr "Het thema kon niet worden opgeslagen"
 
@@ -3957,6 +3957,14 @@ msgstr "Ondertitelback-ups en herstelpunten"
 #: lexifluent/sentence_practice.py:27
 msgid "Superlatives"
 msgstr "Overtreffende trappen"
+
+#: lexifluent/library_theme.py:127
+msgid "Switch to dark mode"
+msgstr "Overschakelen naar donkere modus"
+
+#: lexifluent/library_theme.py:127
+msgid "Switch to light mode"
+msgstr "Overschakelen naar lichte modus"
 
 #: lexifluent/library_sentence_progress.py:37
 msgid "Target used"

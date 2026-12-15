@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lexifluent VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-15 16:23+0100\n"
+"POT-Creation-Date: 2026-12-15 16:35+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1057,7 +1057,7 @@ msgstr ""
 msgid "Could not save AI profiles"
 msgstr ""
 
-#: lexifluent/library_theme.py:129
+#: lexifluent/library_theme.py:159
 msgid "Could not save the theme"
 msgstr ""
 
@@ -3846,6 +3846,14 @@ msgstr ""
 
 #: lexifluent/sentence_practice.py:27
 msgid "Superlatives"
+msgstr ""
+
+#: lexifluent/library_theme.py:127
+msgid "Switch to dark mode"
+msgstr ""
+
+#: lexifluent/library_theme.py:127
+msgid "Switch to light mode"
 msgstr ""
 
 #: lexifluent/library_sentence_progress.py:37

@@ -1088,7 +1088,7 @@ msgstr "Lexifluent konnte nicht erneut geöffnet werden"
 msgid "Could not save AI profiles"
 msgstr "KI-Profile konnten nicht gespeichert werden"
 
-#: lexifluent/library_theme.py:129
+#: lexifluent/library_theme.py:159
 msgid "Could not save the theme"
 msgstr "Das Farbschema konnte nicht gespeichert werden"
 
@@ -3974,6 +3974,14 @@ msgstr "Untertitelsicherungen und Zwischenstände"
 #: lexifluent/sentence_practice.py:27
 msgid "Superlatives"
 msgstr "Superlative"
+
+#: lexifluent/library_theme.py:127
+msgid "Switch to dark mode"
+msgstr "Zum dunklen Modus wechseln"
+
+#: lexifluent/library_theme.py:127
+msgid "Switch to light mode"
+msgstr "Zum hellen Modus wechseln"
 
 #: lexifluent/library_sentence_progress.py:37
 msgid "Target used"

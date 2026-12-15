@@ -92,7 +92,7 @@ def apply_theme(*, light: bool) -> None:
     _set_palette(app, light=light)
     for widget in app.allWidgets():
         if isinstance(widget, ThemeButton):
-            widget.setChecked(light)
+            widget._sync_theme(light)
         if style := widget.property("baseStyle"):
             _apply_style(widget, style)
         if markup := widget.property("themeHtml"):
@@ -106,7 +106,7 @@ def apply_theme(*, light: bool) -> None:
 
 
 class ThemeButton(QtWidgets.QToolButton):
-    """Expose the shared Light mode preference beside the workspace tabs."""
+    """Offer the other theme as a sun or moon beside the workspace tabs."""
 
     def __init__(self, db) -> None:
         """Bind one click to a saved appearance, e.g. light mode across every pair."""
@@ -114,10 +114,40 @@ class ThemeButton(QtWidgets.QToolButton):
         super().__init__()
         self._db = db
         self.setObjectName("themeToggle")
-        self.setText(i18n.tr("Light mode"))
+        self.setAccessibleName(i18n.tr("Light mode"))
+        self.setIconSize(QtCore.QSize(18, 18))
         self.setCheckable(True)
-        self.setChecked(_is_light())
+        self._sync_theme(_is_light())
         self.clicked.connect(self._select)
+
+    def _sync_theme(self, light: bool) -> None:
+        """Draw the destination at high DPI, e.g. a crescent while light mode is active."""
+
+        self.setChecked(light)
+        tip = i18n.tr("Switch to dark mode") if light else i18n.tr("Switch to light mode")
+        self.setToolTip(tip)
+        pixmap = QtGui.QPixmap(self.iconSize() * 2)
+        pixmap.setDevicePixelRatio(2)
+        pixmap.fill(QtCore.Qt.GlobalColor.transparent)
+        painter = QtGui.QPainter(pixmap)
+        painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        ink = color("#eef2f7")
+        if light:
+            disc, cutout = QtGui.QPainterPath(), QtGui.QPainterPath()
+            disc.addEllipse(2.5, 2.5, 13, 13)
+            cutout.addEllipse(7, 0, 11, 11)
+            painter.fillPath(disc.subtracted(cutout), ink)
+        else:
+            pen = QtGui.QPen(ink, 1.5)
+            pen.setCapStyle(QtCore.Qt.PenCapStyle.RoundCap)
+            painter.setPen(pen)
+            painter.translate(9, 9)
+            painter.drawEllipse(QtCore.QPointF(), 3.1, 3.1)
+            for _ in range(8):
+                painter.drawLine(QtCore.QLineF(0, -5.8, 0, -7.5))
+                painter.rotate(45)
+        painter.end()
+        self.setIcon(QtGui.QIcon(pixmap))
 
     def _select(self, light: bool) -> None:
         """Persist the chosen mode before applying it to every window."""
@@ -281,7 +311,7 @@ QTabBar#workspaceTabs::tab {
 QTabBar#workspaceTabs::tab:hover { background: #20252e; color: #ffffff; }
 QTabBar#workspaceTabs::tab:selected { background: #222b38; color: #ffffff; border-color: #63adfa; }
 QTabBar#workspaceTabs::tab:focus { color: #8fc7ff; }
-QToolButton#themeToggle { background: #2b313c; border: 1px solid #3a424f; border-radius: 6px; padding: 4px 9px; }
+QToolButton#themeToggle { background: #2b313c; border: 1px solid #3a424f; border-radius: 6px; padding: 5px 6px; }
 QToolButton#themeToggle:hover { background: #353d49; }
 QToolButton#themeToggle:checked { background: #26364d; color: #8fc7ff; border-color: #649bd0; }
 QToolButton#themeToggle:focus { border-color: #4ea1f3; }

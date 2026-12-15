@@ -1109,8 +1109,8 @@ downloads.
 ## Native YouTube Library
 
 The desktop library uses Qt's Fusion style and opens in dark mode by default.
-Use [Light mode](#light-and-dark-mode) beside the workspace tabs to change
-the app's appearance.
+Use the [sun or moon button](#light-and-dark-mode) beside the language pair
+to change the app's appearance.
 Use **YouTube Library**, **Vocabulary**, and **Practice** at the top to switch
 between videos, saved words, and exercises. Each uses the full main window
 and keeps its place when you switch, including the catalog filters, the open
@@ -1353,10 +1353,9 @@ are tuned for text with spaces between words.
 
 ### Light and Dark Mode
 
-Select **Light mode** at the right of the workspace tabs to switch the desktop
-to a light theme. Select it again to return to dark. Dark is the default.
-The switch takes effect immediately and is remembered across language pairs
-and restarts.
+Select the **sun** beside the language pair to switch to light mode, or the
+**moon** to switch back to dark. Dark is the default. The switch takes effect
+immediately and is remembered across language pairs and restarts.
 
 ### Interface Font Size
 
