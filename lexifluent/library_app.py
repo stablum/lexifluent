@@ -71,6 +71,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.check_startup:
         _prepare_keyring_prompts()
     qt_app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv[:1])
+    library_theme.install(qt_app)
     if args.check_startup:
         print(f"Desktop runtime OK (Qt platform: {qt_app.platformName()}).")
         return 0

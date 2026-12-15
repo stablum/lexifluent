@@ -5,12 +5,35 @@ Example: `library_theme.style_widget(window, library_theme.STYLE)`.
 
 import re
 
-from PySide6 import QtWidgets
+from PySide6 import QtGui, QtWidgets
 
 SIDEBAR_WIDTH = 245
 BASE_SIZE = 10
 MAX_SIZE = 20
 _FONT_SIZE = re.compile(r"font-size:\s*(\d+)pt")
+
+
+def install(app: QtWidgets.QApplication) -> None:
+    """Pair text and surfaces before creating widgets, including detached combo popups."""
+
+    # Native Windows styles can paint light system backgrounds despite a dark palette.
+    app.setStyle("Fusion")
+    role = QtGui.QPalette.ColorRole
+    palette = QtGui.QPalette(QtGui.QColor("#2b313c"), QtGui.QColor("#171a21"))
+    for surface, color in {
+        role.Base: "#1c2028",
+        role.AlternateBase: "#191d24",
+        role.ToolTipBase: "#2b313c",
+        role.Highlight: "#294467",
+        role.Link: "#8fc7ff",
+        role.LinkVisited: "#c4a1ff",
+        role.PlaceholderText: "#aeb8c6",
+    }.items():
+        palette.setColor(surface, QtGui.QColor(color))
+    for text in (role.WindowText, role.Text, role.ButtonText, role.ToolTipText, role.HighlightedText):
+        palette.setColor(text, QtGui.QColor("#eef2f7"))
+        palette.setColor(QtGui.QPalette.ColorGroup.Disabled, text, QtGui.QColor("#9ba6b4"))
+    app.setPalette(palette)
 
 
 def saved_size(db) -> int:
@@ -73,7 +96,7 @@ QGroupBox#notificationSettings::title, QGroupBox#practiceReminderSettings::title
 QGroupBox[providerSection="true"] { border: 1px solid #343b47; border-radius: 7px; margin-top: 12px; padding: 8px; }
 QGroupBox[providerSection="true"]::title { subcontrol-origin: margin; left: 10px; padding: 0 3px; font-weight: 600; }
 QLabel#practiceDay { font-size: 15pt; font-weight: 600; color: #ffffff; }
-QWidget { color: #eef2f7; font-family: "Segoe UI"; font-size: 10pt; }
+QWidget { font-family: "Segoe UI"; font-size: 10pt; }
 QFrame#sidebar, QScrollArea#practiceNav { background: #11141a; border: 0; border-right: 1px solid #2a303b; }
 QWidget#practiceNavItems { background: #11141a; }
 QLabel#statLabel, QLabel#settingsNote { color: #8f9aaa; }

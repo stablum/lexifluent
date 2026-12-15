@@ -944,7 +944,9 @@ downloads.
 
 ## Native YouTube Library
 
-The desktop library is a native PySide6/Qt application with a dark Windows UI.
+The desktop library uses Qt's Fusion style with a dark application palette.
+Menus, tabs, dropdowns, and text fields stay dark even when Windows uses a
+light theme. You can leave your Windows color settings unchanged.
 Use **YouTube Library**, **Practice**, and **Vocabulary** at the top to switch
 between videos, exercises, and saved words. Each uses the full main window
 and keeps its place when you switch, including the catalog filters, the open
@@ -4516,7 +4518,7 @@ High-level groups:
 | `lexifluent.library_workers` | Background Qt task signalling with pause/resume, per-channel catalog updates, and distinct completion, failure, and cancellation outcomes. |
 | `lexifluent.library_video_queue` | Visible duplicate-safe FIFO admission for selected video pipelines above the single worker lane. |
 | `lexifluent.library_window_support` | Serialized controllable heavy-work scheduling, recovery UI, independent playback, metadata pacing, tray, and shutdown. |
-| `lexifluent.library_theme` | Central native dark stylesheet and chapter-pane presentation. |
+| `lexifluent.library_theme` | Application palette, Fusion style, shared stylesheet, and font scaling. |
 | `lexifluent.library_gui` | Main native window, catalog layout, and widget wiring. |
 | `lexifluent.library_workspaces` | Tab routing, lazy loading, and Practice opening feedback and retry. |
 | `lexifluent.library_bootstrap` / `library_app` | Interruptible managed Qt runtime bootstrap and desktop entry point. |
