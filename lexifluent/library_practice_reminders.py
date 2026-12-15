@@ -106,7 +106,7 @@ class PracticeNotice(QtWidgets.QWidget):
     requested = QtCore.Signal()
     snoozed = QtCore.Signal()
 
-    def __init__(self, *, pair: language_pairs.LanguagePair = language_pairs.DEFAULT) -> None:
+    def __init__(self, *, pair: language_pairs.LanguagePair) -> None:
         """Load the chart only when a reminder is actually shown; e.g. keep ordinary library startup lean."""
 
         from lexifluent import library_practice_activity

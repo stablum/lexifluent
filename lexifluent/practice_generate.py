@@ -1,6 +1,6 @@
 """Generate and independently check challenging distractors through the shared OpenAI client.
 
-Example: `QuestionGenerator().generate(candidates, Direction.NL_EN)` preserves stored correct answers.
+Example: `QuestionGenerator(pair=pair).generate(candidates, Direction.NL_EN)` preserves stored correct answers.
 """
 
 from __future__ import annotations

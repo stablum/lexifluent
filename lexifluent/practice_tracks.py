@@ -73,52 +73,30 @@ class Track(str, enum.Enum):
 
         return self.value.partition(":")[2]
 
-    @property
-    def label(self) -> str:
-        """Use compact two-line top-level labels; e.g. both sentence directions remain one click away."""
+    def label_for(self, pair: language_pairs.LanguagePair, *, compact: bool = False) -> str:
+        """Label the selected course's track, e.g. French → Italian under Words."""
 
-        if self == self.SOUND:
-            return i18n.tr('Sound alike\nListen and choose')
-        if self == self.GRAMMAR:
-            return i18n.tr('Grammar practice')
         if self.variant:
             return self.variant.label
-        if self == self.LISTENING:
-            return i18n.tr('Listening\nDutch dictation')
+        if self == self.SOUND:
+            return i18n.tr('Sound alike') if compact else i18n.tr('Sound alike\nListen and choose')
+        if self == self.GRAMMAR:
+            return i18n.tr('Grammar practice')
+        if self == self.VERBS:
+            return i18n.tr('Verb transformations') if compact else i18n.tr('Verbs\nDutch transformations')
         if self == self.VERB_FORMS:
             return i18n.tr('Verb forms')
         if self.kind == 'comprehension':
-            return self.direction.label + '\n' + i18n.tr('Text and questions')
-        title = {"practice": i18n.tr('Word quiz'), "sentence": i18n.tr('Sentences'), "verb": i18n.tr('Verbs')}[self.kind]
-        return f"{title}\n{self.direction.label}" if self.direction else i18n.tr('Verbs\nDutch transformations')
-
-    @property
-    def button_label(self) -> str:
-        """Use the group heading for context, e.g. a Passages button needs only 'Reading'."""
-
-        if self.variant:
-            return self.label
-        if self == self.VERBS:
-            return i18n.tr('Verb transformations')
-        if self in {self.VERB_FORMS, self.GRAMMAR}:
-            return self.label
-        if self.kind == 'comprehension':
-            return i18n.tr('Reading') if self == self.READ_COMPREHENSION else i18n.tr('Listening')
-        return self.direction.label
-
-    def label_for(self, pair: language_pairs.LanguagePair, *, compact: bool = False) -> str:
-        """Display the actual direction for a pair, including in practice history."""
-
-        if self == self.LISTENING and pair.learning != "nl":
-            label = i18n.tr('Dictation')
-            return label if compact else i18n.tr('Listening') + "\n" + label
-        if pair != language_pairs.DEFAULT and self.direction in {practice.Direction.NL_EN, practice.Direction.EN_NL}:
-            direction = practice.Direction(self.direction).label_for(pair)
             if compact:
-                return direction
-            title = i18n.tr("Word quiz") if self.kind == "practice" else i18n.tr("Sentences")
-            return f"{title}\n{direction}"
-        return self.button_label if compact else self.label
+                return i18n.tr('Reading') if self == self.READ_COMPREHENSION else i18n.tr('Listening')
+            return self.direction.label + '\n' + i18n.tr('Text and questions')
+        direction = self.direction.label_for(pair)
+        if compact:
+            return direction
+        title = {'practice': i18n.tr('Word quiz'), 'sentence': i18n.tr('Sentences')}[self.kind]
+        if self == self.LISTENING:
+            title = i18n.tr('Listening')
+        return f'{title}\n{direction}'
 
     @property
     def settings_key(self) -> str:

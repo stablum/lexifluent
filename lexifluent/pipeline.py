@@ -322,11 +322,13 @@ class PipelineRunner:
 
         if source_video_id:
             video_path = youtube.canonicalize_youtube_video_filename(video_path, source_video_id)
+            pair = opts.language_pair(self._args)
             youtube.migrate_legacy_youtube_yields_to_video_id(
                 source_video_id,
                 self._dirs.video,
                 self._dirs.audio,
                 self._dirs.subs,
+                reference=pair.reference if pair.reference != pair.learning else None,
             )
 
         return source_video_id, video_path

@@ -16,7 +16,7 @@ from lexifluent import vocabulary_learning as learning
 
 ROLE_PROMPT_VERSION = 3  # First bilingual policy with explicit language roles in the provider request.
 PROMPT_VERSION = ROLE_PROMPT_VERSION
-GRADE_VERSION = 6
+GRADE_VERSION = 7
 _MEANING = (
     "Preserve every detail in both directions, including supporting details outside the saved vocabulary: "
     "who did what to whom, where, when, how, why, and any condition, qualifier, negation, or quantity. "

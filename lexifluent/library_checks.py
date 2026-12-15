@@ -11,6 +11,7 @@ from PySide6 import QtCore
 from PySide6 import QtWidgets
 
 from lexifluent import library_workers
+from lexifluent import practice_tracks
 from lexifluent import sentence_service
 from lexifluent import task_cancel
 from lexifluent import correction_queue
@@ -25,7 +26,9 @@ class Checks(QtCore.QObject):
     def for_catalog(cls, db) -> tuple["Checks", ...]:
         """Expose the correction lanes together, e.g. startup resumes them and Progress observes them."""
 
-        lanes = (("sentence", False), ("sentence", True), ("comprehension", False), ("verb", False))
+        lanes = [("sentence", False), ("sentence", True), ("comprehension", False)]
+        if practice_tracks.Track.VERBS in practice_tracks.for_pair(db.pair):
+            lanes.append(("verb", False))
         return tuple(cls.shared(db, kind=kind, local=local) for kind, local in lanes)
 
     @classmethod

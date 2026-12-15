@@ -32,7 +32,7 @@ AUDIT = (
 )
 
 
-def transcribe(words: list[str], language: str = "nl") -> dict[str, str]:
+def transcribe(words: list[str], language: str) -> dict[str, str]:
     """Run eSpeak in a bounded child process, e.g. one pronunciation lookup per distinct option in a batch."""
 
     if importlib.util.find_spec("piper") is None:

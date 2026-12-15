@@ -25,6 +25,7 @@ import shiboken6
 from tests import listening_fixtures
 from tests import practice_fixtures
 from tests import verb_fixtures
+from lexifluent import language_pairs
 from lexifluent import library_db
 from lexifluent import library_listening
 from lexifluent import library_practice
@@ -125,7 +126,7 @@ class VerbFlowTests(unittest.TestCase):
         sentence_id = self.engine.start(verb_fixtures.options(), lambda _: None)
         self._open(activity=True)
         panel = self.dialog._panels[library_practice.Page.VERB_FORMS]
-        provider = verb_generate.VerbGenerator()
+        provider = verb_generate.VerbGenerator(pair=language_pairs.DEFAULT)
         panel._engine = verb_service.VerbService(self.db, provider)
         catalog = [row for row in type(self.db).verb_catalog(self.db) if row['lemma'] == 'hebben']
 

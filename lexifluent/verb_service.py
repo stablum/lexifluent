@@ -27,8 +27,10 @@ class VerbService:
     def __init__(self, db, provider: verb_generate.Provider | None = None) -> None:
         """Inject an isolated provider when needed; e.g. tests never spend API credits."""
 
+        if practice_tracks.Track.VERBS not in practice_tracks.for_pair(db.pair):
+            raise ValueError('The verb curriculum is unavailable for this language pair.')
         self._db = db
-        self._provider = provider or verb_generate.VerbGenerator()
+        self._provider = provider or verb_generate.VerbGenerator(pair=db.pair)
         self._vocabulary = verb_vocabulary.VocabularySync(db, self._provider)
 
     def warm_vocabulary(self, report) -> bool:

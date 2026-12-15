@@ -196,19 +196,17 @@ class SentenceService:
             grade = listening_grade.grade(row["answer_text"], content, pair=self._db.pair)
             return self._db.sentence_grade(presentation_id, grade, {"model": "local_dictation_alignment", "reasoning": "none",
                                                                   "grade_version": listening_grade.VERSION})
-        answer_key = "dutch" if row["direction"] == "en_nl" else "english"
-        source_key = "english" if row["direction"] == "en_nl" else "dutch"
-        answer_language = self._db.pair.learning if row["direction"] == "en_nl" else self._db.pair.reference
+        writing_learning = row["direction"] == sentences.Direction.EN_NL
+        answer_key, source_key = ("dutch", "english") if writing_learning else ("english", "dutch")
         # Approved alternatives may replace a saved lexeme with a synonym, which still needs per-word assessment.
         exact = verb_practice.normalized(row["answer_text"]) == verb_practice.normalized(content[answer_key])
         report(i18n.tr('Checking your translation…'))
         if exact:
             words = []
             for item in content["words"]:
-                forms = [sentences.FormResult(feature=key,
-                                              correct=None if answer_language == "en" and key == "adjective_ending" else True,
-                                              explanation="Approved translation. Features absent in the answer language are unassessable.")
-                         for key in item["features"]]
+                # Reference-language writing cannot demonstrate production of a learning-language adjective ending.
+                forms = [sentences.FormResult(feature=key, correct=None if key == "adjective_ending" and not writing_learning else True,
+                                              explanation=item["explanation"]) for key in item["features"]]
                 form_correct = True if any(value.correct for value in forms) else None
                 words.append(sentences.WordResult(word_id=item["word_id"], meaning_correct=True, target_used=True, form_correct=form_correct,
                                                    explanation=item["explanation"], forms=forms))

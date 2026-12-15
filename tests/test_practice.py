@@ -15,6 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 from tests import practice_fixtures
+from lexifluent import language_pairs
 from lexifluent import library_db
 from lexifluent import library_schema
 from lexifluent import practice
@@ -83,7 +84,7 @@ class PracticeTests(unittest.TestCase):
             verdicts.append(dict(lookup_id=key, valid=True, reason="Approved by fixture"))
         request.side_effect = [{"output_text": json.dumps({"questions": drafts})},
                                {"output_text": json.dumps({"verdicts": verdicts[:1]})}]
-        result = practice_generate.QuestionGenerator().generate(rows, practice.Direction.SOUND)
+        result = practice_generate.QuestionGenerator(pair=language_pairs.DEFAULT).generate(rows, practice.Direction.SOUND)
         self.assertEqual([r["verdict"]["valid"] for r in result], [True, False, False])
         self.assertEqual(request.call_count, 2)
 
@@ -99,7 +100,7 @@ class PracticeTests(unittest.TestCase):
             {"output_text": json.dumps({"questions": drafts})},
             {"output_text": json.dumps({"verdicts": [{"lookup_id": 2, "valid": True, "reason": "Checked"}]})},
         ]
-        results = practice_generate.QuestionGenerator().generate(rows, practice.Direction.NL_EN)
+        results = practice_generate.QuestionGenerator(pair=language_pairs.DEFAULT).generate(rows, practice.Direction.NL_EN)
         self.assertEqual([item["verdict"]["valid"] for item in results], [False, True])
         audited = json.loads(request.call_args.args[1]["input"])
         self.assertEqual([question["lookup_id"] for question in audited["questions"]], [2])
@@ -313,7 +314,7 @@ class PracticeTests(unittest.TestCase):
         request.side_effect = [{"output_text": json.dumps({"questions": [draft["draft"]]})},
                                {"output_text": json.dumps({"verdicts": [draft["verdict"]]})}]
         args = argparse.Namespace(openai_translation_model="subtitle-model", openai_reasoning_effort="high")
-        actual = practice_generate.QuestionGenerator(args).generate(rows, practice.Direction.NL_EN)
+        actual = practice_generate.QuestionGenerator(args, pair=language_pairs.DEFAULT).generate(rows, practice.Direction.NL_EN)
         self.assertTrue(actual[0]["verdict"]["valid"])
         self.assertEqual(request.call_count, 2)
         for call in request.call_args_list:
@@ -328,7 +329,7 @@ class PracticeTests(unittest.TestCase):
         draft["draft"]["distractors"][0]["text"] = label.upper() + '; alternate wording'
         request.reset_mock()
         request.side_effect = [{"output_text": json.dumps({"questions": [draft["draft"]]})}]
-        rejected = practice_generate.QuestionGenerator().generate(rows, practice.Direction.NL_EN)
+        rejected = practice_generate.QuestionGenerator(pair=language_pairs.DEFAULT).generate(rows, practice.Direction.NL_EN)
         self.assertFalse(rejected[0]["verdict"]["valid"])
         self.assertIn("distinct", rejected[0]["verdict"]["reason"])
         request.assert_called_once()

@@ -132,11 +132,11 @@ class ListeningTests(unittest.TestCase):
         for answer in (fixtures.DUTCH.replace("slimste ", ""), fixtures.DUTCH + " Echt waar.",
                        fixtures.DUTCH.replace("buurman", "vriend"), "Ik hoorde iets anders."):
             with self.subTest(answer=answer):
-                grade = listening_grade.grade(answer, content)
+                grade = listening_grade.grade(answer, content, pair=self.db.pair)
                 self.assertFalse(grade.correct)
                 self.assertEqual(grade.corrected, fixtures.DUTCH)
                 self.assertTrue(grade.errors)
-        grade = listening_grade.grade(fixtures.DUTCH.replace("buurman", "vriend"), content)
+        grade = listening_grade.grade(fixtures.DUTCH.replace("buurman", "vriend"), content, pair=self.db.pair)
         self.assertTrue(all(word.correct for word in grade.words))
 
     def test_dictation_feedback_follows_the_reference_language(self) -> None:
@@ -239,7 +239,7 @@ class ListeningTests(unittest.TestCase):
     def test_native_speech_failure_is_reported_and_manifest_is_cleaned(self) -> None:
         """Contain native runtime exits in the child process; e.g. a failed espeak initialization cannot terminate the GUI host."""
 
-        speech = listening_tts.PiperSpeech(self.db.path.parent)
+        speech = listening_tts.PiperSpeech(self.db.path.parent, language=self.db.pair.learning)
         speech._model = self.db.path.parent / "verified-test-voice.onnx"
         paths = {"normal": self.db.path.parent / "normal.wav"}
         failed = subprocess.CompletedProcess([], 1, stdout="Native phonemizer failed")

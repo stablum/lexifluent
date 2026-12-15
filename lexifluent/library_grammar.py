@@ -122,8 +122,9 @@ class GrammarPanel(library_written.WrittenPanel):
         options = RoundOptions(db.setting(track.settings_key, ""))
         ops = library_written.SessionOps.for_db(db, track.kind).model_copy(
             update={"active": lambda: db.grammar_active(options.options().topic)})
-        mode = library_written.Mode(key=i18n.tr('grammar'), settings_key=track.settings_key, label=track.label,
-                                    tab_name=track.label, intro=i18n.tr('Fill gaps in Dutch sentences and review recurring grammar mistakes.'),
+        label = track.label_for(db.pair)
+        mode = library_written.Mode(key=i18n.tr('grammar'), settings_key=track.settings_key, label=label,
+                                    tab_name=label, intro=i18n.tr('Fill gaps in Dutch sentences and review recurring grammar mistakes.'),
                                     view=written.WritingView(options, GrammarCard()), check_label=i18n.tr('Check answer'), ops=ops)
         super().__init__(db, mode, engine=None)
         options.resume_requested.connect(self._resume)

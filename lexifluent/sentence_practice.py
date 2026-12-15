@@ -12,6 +12,7 @@ from typing import Literal
 import pydantic as pd
 
 from lexifluent import i18n
+from lexifluent import language_pairs
 from lexifluent import practice
 from lexifluent import verb_practice
 from lexifluent import vocabulary_learning as learning
@@ -38,17 +39,12 @@ class Direction(str, enum.Enum):
     NL_EN = "nl_en"
     LISTEN = "listen_nl"
 
-    @property
-    def label(self) -> str:
-        """Name the actual exercise; e.g. dictation is heard Dutch → written Dutch."""
-
-        return i18n.tr('Dutch dictation') if self == self.LISTEN else practice.Direction(self.value).label
-
-    def label_for(self, pair) -> str:
-        """Display the translation direction for this catalog's language pair."""
+    def label_for(self, pair: language_pairs.LanguagePair) -> str:
+        """Name the actual exercise, e.g. French dictation or French → Italian."""
 
         if self == self.LISTEN:
-            return self.label if pair.learning == "nl" else i18n.tr('Dictation')
+            language = language_pairs.language_name(pair.learning, i18n.language())
+            return i18n.tr('{language} dictation', language=language)
         return practice.Direction(self.value).label_for(pair)
 
 

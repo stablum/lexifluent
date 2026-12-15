@@ -84,7 +84,7 @@ class VoiceEditor(QtWidgets.QWidget):
 
     changed = QtCore.Signal()
 
-    def __init__(self, language: str = "nl") -> None:
+    def __init__(self, language: str) -> None:
         """Group settings by engine; e.g. French practice uses a French Piper voice by default."""
 
         super().__init__()

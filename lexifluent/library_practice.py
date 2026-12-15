@@ -209,7 +209,7 @@ class PracticeView(QtWidgets.QWidget):
         panels.append((self._sentence_progress, i18n.tr('Sentences')))
         if Page.GRAMMAR in self._panels:
             self._grammar_progress = library_grammar.Progress(self._db)
-            panels.append((self._grammar_progress, practice_tracks.Track.GRAMMAR.label))
+            panels.append((self._grammar_progress, practice_tracks.Track.GRAMMAR.label_for(self._db.pair)))
         panels.append((self._listening_progress, i18n.tr('Listening')))
         panels.extend((panel, direction.label) for direction, panel in self._comprehension_progress.items())
         panels.extend((panel, variant.label) for variant, panel in self._order_progress.items())

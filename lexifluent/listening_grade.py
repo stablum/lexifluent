@@ -39,7 +39,7 @@ def _tokens(text: str, *, unspaced: bool = False) -> list[tuple[str, int, int]]:
             if (value := verb_practice.normalized(match.group()))]
 
 
-def grade(answer: str, content: dict, *, pair: language_pairs.LanguagePair = language_pairs.DEFAULT) -> sentences.Grade:
+def grade(answer: str, content: dict, *, pair: language_pairs.LanguagePair) -> sentences.Grade:
     """Give exact word-level credit and localized mismatches; e.g. one missed supporting word does not fail every saved target."""
 
     reference = pair.reference

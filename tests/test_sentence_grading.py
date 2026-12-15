@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 from tests import sentence_fixtures as fixtures
+from lexifluent import language_pairs
 from lexifluent import library_db
 from lexifluent import practice_activity
 from lexifluent import sentence_generate
@@ -37,7 +38,7 @@ class SentenceGradingTests(unittest.TestCase):
         self.grade = provider.grade(document)
         self.bad = self.grade.model_copy(deep=True)
         self.bad.errors[0].word_ids = [self.bad.words[0].word_id]
-        self.engine = sentence_service.SentenceService(self.db, sentence_generate.SentenceGenerator())
+        self.engine = sentence_service.SentenceService(self.db, sentence_generate.SentenceGenerator(pair=language_pairs.DEFAULT))
         patch = mock.patch("lexifluent.openai_client.responses_api_request")
         self.request = patch.start()
         self.addCleanup(patch.stop)
@@ -108,7 +109,7 @@ class SentenceGradingTests(unittest.TestCase):
                 invalid.errors[0].source_forms = ["fabricated source span"]
                 self.request.reset_mock(side_effect=True)
                 self.request.side_effect = [self._response(invalid), self._response(grade)]
-                result = sentence_generate.SentenceGenerator().grade(document)
+                result = sentence_generate.SentenceGenerator(pair=language_pairs.DEFAULT).grade(document)
                 result.check(answer, self.row["content"], direction)
                 self.assertEqual(self.request.call_count, 2)
 

@@ -395,11 +395,11 @@ def openai_translation_prompt(
     chunk_label: str | None = None,
     previous_context: str = "",
     next_context: str = "",
-    pair: language_pairs.LanguagePair = language_pairs.DEFAULT,
+    pair: language_pairs.LanguagePair,
 ) -> str:
     """Build the main cue-translation prompt with local context only as context.
 
-    Example: `openai_translation_prompt(cue_json, 12)`.
+    Example: `openai_translation_prompt(cue_json, 12, pair=pair)`.
     """
 
     chunk_note = ""
@@ -451,11 +451,11 @@ def openai_translation_repair_prompt(
     validation_errors: list[str],
     previous_context: str = "",
     next_context: str = "",
-    pair: language_pairs.LanguagePair = language_pairs.DEFAULT,
+    pair: language_pairs.LanguagePair,
 ) -> str:
     """Build a narrowed repair prompt for missing translations only.
 
-    Example: `openai_translation_repair_prompt(cue_json, 2, chunk_label=None, validation_errors=[])`.
+    Example: `openai_translation_repair_prompt(cue_json, 2, pair=pair, ...)`.
     """
 
     chunk_note = ""

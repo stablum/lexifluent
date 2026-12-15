@@ -13,9 +13,6 @@ from typing import Literal
 
 import pydantic as pd
 
-from lexifluent import language_pairs
-
-
 SETTING = "listening_voices"
 CATALOG = Path(__file__).with_name("zonos_catalog.json")
 
@@ -169,7 +166,7 @@ def select(db, preset_id: str) -> None:
 def speech(db, cfg: Config):
     """Choose the synthesis strategy at the domain boundary; e.g. tests can still inject a deterministic speech provider."""
 
-    language = getattr(db, "pair", language_pairs.DEFAULT).learning
+    language = db.pair.learning
     if cfg.engine == "zonos":
         from lexifluent import zonos_speech
 

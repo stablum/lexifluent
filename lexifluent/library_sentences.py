@@ -108,7 +108,7 @@ class SentenceCard(written.WritingCard):
 
     grammar_requested = QtCore.Signal()
 
-    def __init__(self, pair: language_pairs.LanguagePair = language_pairs.DEFAULT, *, grammar: bool = False) -> None:
+    def __init__(self, pair: language_pairs.LanguagePair, *, grammar: bool = False) -> None:
         """Use an evidence-aware answer editor; e.g. graded words reveal their local correction on hover."""
 
         super().__init__(editor=library_sentence_review.ReviewEdit(), source=library_sentence_review.SourceLabel())

@@ -13,6 +13,7 @@ from unittest import mock
 import numpy as np
 
 from tests import verb_fixtures
+from lexifluent import language_pairs
 from lexifluent import practice_round
 from lexifluent import library_db
 from lexifluent import practice
@@ -214,7 +215,7 @@ class VerbTests(unittest.TestCase):
 
         with mock.patch("lexifluent.openai_client.responses_api_request", side_effect=cancel) as request:
             with task_cancel.activate(control), self.assertRaises(task_cancel.CancelledError):
-                verb_generate.VerbGenerator().generate([])
+                verb_generate.VerbGenerator(pair=language_pairs.DEFAULT).generate([])
             self.assertEqual(request.call_count, 1)
 
     def test_successful_targets_wait_until_due_and_cached_rounds_work_offline(self) -> None:
@@ -288,7 +289,7 @@ class VerbTests(unittest.TestCase):
         request.side_effect = [{"output_text": json.dumps({"questions": [item["draft"]]})},
                                {"output_text": json.dumps({"verdicts": [item["verdict"]]})},
                                {"output_text": grade.model_dump_json()}]
-        provider = verb_generate.VerbGenerator()
+        provider = verb_generate.VerbGenerator(pair=language_pairs.DEFAULT)
         result = provider.generate([target])
         checked = provider.grade({"target": target, "exercise": row["content"], "learner_answer": "Jij werk vandaag."})
         self.assertTrue(result[0]["verdict"]["valid"])

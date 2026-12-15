@@ -195,7 +195,7 @@ class VoiceTests(unittest.TestCase):
     def test_complete_editor_roundtrip_and_starting_styles(self) -> None:
         """Expose every published control with editable starting styles; e.g. duplicate a voice without losing its accents or seed."""
 
-        editor = self._own(library_voice_controls.VoiceEditor())
+        editor = self._own(library_voice_controls.VoiceEditor(self.db.pair.learning))
         cfg = voices.Config(engine="zonos", voice="Imogen", pace=.85, volume=.7, seed=22,
                             controls={"mood.clarity": .35, "accents_en.irish": .25, "identity.age": -.5})
         editor.load(cfg)
@@ -246,7 +246,7 @@ class VoiceTests(unittest.TestCase):
         same = voices.Config(engine="zonos", controls={"mood.clarity": .5, "identity.gender": -.5})
         self.assertEqual(cfg.identity(), same.identity())
         self.assertEqual(cfg.controls["mood.clarity"], 1)
-        editor = self._own(library_voice_controls.VoiceEditor())
+        editor = self._own(library_voice_controls.VoiceEditor(self.db.pair.learning))
         editor.load(cfg)
         self.assertEqual(editor.config(), cfg)
         editor._expression.setValue(25)
@@ -271,7 +271,7 @@ class VoiceTests(unittest.TestCase):
     def test_runaway_recording_names_the_speed_and_recommends_the_expression_control(self) -> None:
         """Reject a native success exit without a speech end token; e.g. a 30-second runaway slow clip never becomes cached speech."""
 
-        engine = zonos_speech.ZonosSpeech(voices.Config(engine="zonos"))
+        engine = zonos_speech.ZonosSpeech(voices.Config(engine="zonos"), language=self.db.pair.learning)
         failed = subprocess.CompletedProcess([], 0, stdout="tts: 450 frames, eos_frame=-1")
         with mock.patch.object(zonos_speech.zonos_install, "installation", return_value={}), \
              mock.patch.object(zonos_speech.zonos_install, "root", return_value=self.root), \
@@ -321,7 +321,8 @@ class VoiceTests(unittest.TestCase):
         files = {name: name for name in ("gguf/backbone-ptq.gguf", "gguf/zac-keep2.gguf", "gguf/steer.gguf")}
         voice = next(item for item in voices.catalog()["voices"] if item["name"] == cfg.voice)
         files[voice["file"]] = "voice.npy"
-        command = zonos_speech.ZonosSpeech(cfg)._command({"binary": "zonos", "files": files}, "Public sample", Path("test.wav"), "slow")
+        engine = zonos_speech.ZonosSpeech(cfg, language=self.db.pair.learning)
+        command = engine._command({"binary": "zonos", "files": files}, "Public sample", Path("test.wav"), "slow")
         self.assertIn("mood.clarity=1", command)
         self.assertIn("delivery.tempo=-0.6", command)
         self.assertNotIn("--steer-hold", command)

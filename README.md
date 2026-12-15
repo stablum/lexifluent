@@ -1193,9 +1193,11 @@ environment credentials.
 
 Open the **language pair selector** beside the desktop tabs and choose
 **Add language pair…**. Pick the language you want to learn and the reference
-language you already understand. For example, **Spanish · French** transcribes
-Spanish videos and produces French subtitles and vocabulary meanings. Word
-quizzes and sentence translations work in both directions inside that pair.
+language you already understand. The dialog starts with your current reference
+language and waits for you to choose the learning language. For example,
+**Spanish · French** transcribes Spanish videos and produces French subtitles
+and vocabulary meanings. Word quizzes and sentence translations work in both
+directions inside that pair.
 Choose another pair from the same menu at any time. The app remembers the last
 selection and keeps each opened pair's position when you switch back.
 
@@ -1217,6 +1219,10 @@ multiple pairs. Standalone CLI runs use a separate cache keyed by source languag
 and Whisper task. With no reference track configured, standalone chapter titles
 and word glosses use the subtitle text's language. Each opened catalog gets the
 same startup backup policy.
+
+When a title-based YouTube download is renamed to its video ID, Lexifluent
+moves the course's reference subtitles, backups, and translation checkpoints
+alongside the primary subtitles.
 
 On the first visit to **Practice** in each language pair, the tab shows
 **Opening Practice…** while loading the exercise controls. The word quiz then
@@ -1271,11 +1277,11 @@ and weekday names and formatted numeric metrics follow the selected language
 without changing the process-wide locale used by background tools. Navigation
 wraps longer captions and Settings wraps long form rows.
 
-This is an **interface language**, independent of the learning languages.
-Dutch/English vocabulary and translation directions, Dutch dictation, Dutch
-passages/questions, saved answers and model-generated teaching feedback keep
-their original content. In English, the former **Leesbegrip / Luisterbegrip**
-destinations read **Reading comprehension / Listening comprehension**; Dutch
+This is an **interface language**, independent of the course languages.
+Vocabulary, translation directions, dictation, passages, saved answers, and
+model-generated teaching feedback keep their original content. In English, the
+former **Leesbegrip / Luisterbegrip** destinations read **Reading comprehension /
+Listening comprehension**; Dutch
 still uses their Dutch names. Video titles, subtitle/chapter content, voice
 preset names, model-supplied voice terminology, and raw external tool diagnostics
 also retain their source text. Changing the interface does not regenerate any
@@ -3317,9 +3323,10 @@ tile shows that day's answer count; stronger teal indicates more answers.
 Select a date by mouse or keyboard to show its Monday–Sunday week and weekly
 totals. A yellow outline marks the selected day in the chart, including days
 with zero answers. The details list questions answered, distinct words, both
-vocabulary direction counts, verb and sentence submissions (including both
-sentence directions), and valid-answer accuracy. Browse earlier months with the
-native calendar controls or use **Today** to return to the current week.
+vocabulary and sentence direction counts labeled with the selected course's
+languages, verb submissions where available, and valid-answer accuracy.
+Browse earlier months with the native calendar controls or use **Today** to
+return to the current week.
 The page scrolls on smaller screens and refreshes its local date after midnight.
 Open it from **Tracking → Activity** in Practice, **Practice activity…** in the
 tray, or **Activity & calendar** in the reminder. All paths select the Activity
@@ -3786,9 +3793,10 @@ Scores are derived rather than stored in a second mutable metrics cache.
 The page also contains whole-sentence accuracy and checked-sentence charts,
 saved-word exposure/meaning/form/target-use counts and due dates, grammatical-form
 accuracy, life-context accuracy, detailed mistakes and round history. Unassessable
-forms are excluded from denominators: for example, Dutch adjective endings are
-not tested by an English answer. Opening Progress or Activity is read-only and
-does not generate or expose questions. **Activity** and the calendar add an orange
+forms are excluded from denominators. For an exact model answer, writing in the
+reference language earns meaning credit, while adjective-ending production is
+assessed when writing in the learning language. Opening Progress or Activity is
+read-only and does not generate or expose questions. **Activity** and the calendar add an orange
 **Sentences** series, count one submission per translated sentence and include all
 its distinct saved targets. A submitted answer quiets the shared reminder even
 when correction is pending, preserving the 24-hour spacing rule.

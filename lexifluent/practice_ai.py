@@ -65,7 +65,7 @@ class StructuredGenerator:
     """Keep HTTP policy outside linguistic tasks; e.g. a failed correction can be retried explicitly."""
 
     def __init__(
-        self, args: argparse.Namespace | None = None, *, pair: language_pairs.LanguagePair = language_pairs.DEFAULT,
+        self, args: argparse.Namespace | None = None, *, pair: language_pairs.LanguagePair,
     ) -> None:
         """Use the dedicated practice model; e.g. verb exercises do not change subtitle settings."""
 

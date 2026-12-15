@@ -150,7 +150,7 @@ class PiperSpeech:
     profile = PROFILE
     batch_size = 8
 
-    def __init__(self, root: Path, *, config=None, language: str = "nl") -> None:
+    def __init__(self, root: Path, *, language: str, config=None) -> None:
         """Store assets beside the catalog; e.g. a custom output root has its own durable speech cache."""
 
         self._root = root

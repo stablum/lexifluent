@@ -44,7 +44,7 @@ class TrayBalloon(QtWidgets.QDialog):
     practice_snoozed = QtCore.Signal()
     settings_requested = QtCore.Signal()
 
-    def __init__(self, parent: QtWidgets.QWidget, *, pair: language_pairs.LanguagePair = language_pairs.DEFAULT) -> None:
+    def __init__(self, parent: QtWidgets.QWidget, *, pair: language_pairs.LanguagePair) -> None:
         """Build the common heading and close control; e.g. Escape follows the same dismissal path."""
 
         flags = QtCore.Qt.WindowType.Tool | QtCore.Qt.WindowType.FramelessWindowHint

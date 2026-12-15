@@ -20,6 +20,7 @@ from PySide6 import QtWidgets
 
 from tests import sentence_fixtures
 from tests import verb_fixtures
+from lexifluent import language_pairs
 from lexifluent import library_db
 from lexifluent import library_vocabulary
 from lexifluent import practice
@@ -323,7 +324,7 @@ class SharedLearningTests(unittest.TestCase):
         repaired = learning.Corrections(vocabulary=[self._fix()])
         request.side_effect = [{"output_text":grade.model_dump_json()}, {"output_text":repaired.model_dump_json()}]
         document = {"direction":row["direction"],"exercise":row["content"],"learner_answer":row["answer_text"]}
-        result = sentence_generate.SentenceGenerator().grade(document)
+        result = sentence_generate.SentenceGenerator(pair=language_pairs.DEFAULT).grade(document)
         self.assertEqual(result.errors,grade.errors)
         self.assertEqual(result.words,grade.words)
         self.assertEqual(result.vocabulary,repaired.vocabulary)

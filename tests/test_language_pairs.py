@@ -150,6 +150,34 @@ class LanguagePairTests(unittest.TestCase):
         self.assertEqual(opts.language_pair(argparse.Namespace(language='es', reference_language='it')), ('es', 'it'))
         self.assertEqual(opts.language_pair(argparse.Namespace(language='nl')), language_pairs.DEFAULT)
 
+    def test_title_based_artifacts_follow_the_catalog_reference_language(self) -> None:
+        """Keep French subtitles, backups, checkpoints and invalidation markers with renamed Spanish media."""
+
+        pair = language_pairs.LanguagePair.parse('es-fr')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pair.root(Path(tmp)).resolve()
+            video_id = 'aaaaaaaaaaa'
+            stem = f'Una historia [{video_id}]'
+            video = root / 'videos' / f'{stem}.mkv'
+            video.parent.mkdir(parents=True)
+            video.touch()
+            archive = root / 'subtitles'
+            archive.mkdir()
+            suffixes = ('.fr.srt', '.fr.uncompact.srt', '.fr.srt.stale', '.fr.partial.json')
+            for folder in (video.parent, archive):
+                for suffix in (*suffixes, '.en.srt'):
+                    (folder / f'{stem}{suffix}').write_text(suffix, encoding='utf-8')
+            args = argparse.Namespace(url=f'https://www.youtube.com/watch?v={video_id}', force=False,
+                                      language=pair.learning, reference_language=pair.reference)
+            runner = pipeline.PipelineRunner(args, {}, root, root / 'run.log')
+
+            self.assertEqual(runner._resolve_video()[1], video.with_name(f'{video_id}.mkv'))
+            for folder in (video.parent, archive):
+                for suffix in suffixes:
+                    self.assertEqual((folder / f'{video_id}{suffix}').read_text(encoding='utf-8'), suffix)
+                self.assertTrue((folder / f'{stem}.en.srt').exists())
+                self.assertFalse((folder / f'{video_id}.en.srt').exists())
+
     def test_cli_validates_the_pair_before_accessing_its_output_root(self) -> None:
         """Reject missing flags and invalid catalog paths before creating any yields."""
 
@@ -491,6 +519,23 @@ class LanguagePairTests(unittest.TestCase):
                 sessions.deleteLater()
                 window.deleteLater()
                 qt.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
+
+    def test_new_pair_requires_an_explicit_learning_language(self) -> None:
+        """Keep the learner's current reference language and wait for a new learning-language choice."""
+
+        app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+        dialog = library_language_pairs.PairDialog(None, reference='fr')
+        self.addCleanup(dialog.deleteLater)
+        buttons = dialog.findChild(QtWidgets.QDialogButtonBox)
+        ok = buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Ok)
+        self.assertIsNone(dialog._learning.currentData())
+        self.assertFalse(ok.isEnabled())
+        dialog._learning.setCurrentIndex(dialog._learning.findData('fr'))
+        self.assertFalse(ok.isEnabled())
+        dialog._learning.setCurrentIndex(dialog._learning.findData('es'))
+        self.assertTrue(ok.isEnabled())
+        self.assertEqual(dialog.pair(), language_pairs.LanguagePair.parse('es-fr'))
+        app.processEvents()
 
     def test_native_pair_menu_retains_windows_and_restores_selection(self) -> None:
         """Switch via a native action while keeping the existing window's search state."""

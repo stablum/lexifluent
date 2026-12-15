@@ -12,6 +12,7 @@ from unittest import mock
 from tools import desktop
 from tools import install
 from tools import linux_setup
+from lexifluent import language_pairs
 from lexifluent import ai_profiles
 from lexifluent import cfg
 from lexifluent import listening_tts
@@ -269,7 +270,7 @@ class InstallationTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(listening_tts.importlib.util, "find_spec", return_value=None), \
                 mock.patch.object(listening_tts.urllib.request, "urlopen") as download:
-            engine = listening_tts.PiperSpeech(Path(tmp))
+            engine = listening_tts.PiperSpeech(Path(tmp), language="nl")
             with self.assertRaisesRegex(RuntimeError, "Piper is an optional engine"):
                 engine.render("Hallo.", {"normal": Path(tmp) / "normal.wav"}, lambda _: None)
             download.assert_not_called()
@@ -286,7 +287,7 @@ class InstallationTests(unittest.TestCase):
         with mock.patch.object(sound_pairs.importlib.util, "find_spec", return_value=None), \
                 mock.patch.object(sound_pairs.proc, "run") as native, \
                 mock.patch("lexifluent.openai_client.responses_api_request", side_effect=responses) as request:
-            questions = practice_generate.QuestionGenerator().generate([row], practice.Direction.SOUND)
+            questions = practice_generate.QuestionGenerator(pair=language_pairs.DEFAULT).generate([row], practice.Direction.SOUND)
         self.assertTrue(questions[0]["verdict"]["valid"])
         self.assertEqual(request.call_count, 2)
         native.assert_not_called()

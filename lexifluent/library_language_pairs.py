@@ -139,13 +139,15 @@ class PairDialog(QtWidgets.QDialog):
         refs = {code for code in names if code.isascii() and code.isalpha() and 2 <= len(code) <= 3}
         refs.difference_update({"mul", "und", "zxx"})
         refs.add(reference)
-        self._learning = self._languages(language_pairs.SPEECH_CODES, "es" if reference != "es" else "en")
+        self._learning = self._languages(language_pairs.SPEECH_CODES, None)
+        self._learning.setPlaceholderText(i18n.tr('Choose a language'))
         self._reference = self._languages(refs | language_pairs.SPEECH_CODES, reference)
         buttons = QtWidgets.QDialogButtonBox(
             QtWidgets.QDialogButtonBox.StandardButton.Ok | QtWidgets.QDialogButtonBox.StandardButton.Cancel
         )
         ok = buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Ok)
         ok.setText(i18n.tr("Open pair"))
+        ok.setEnabled(self._distinct())
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         self._learning.currentIndexChanged.connect(lambda: ok.setEnabled(self._distinct()))
@@ -169,7 +171,8 @@ class PairDialog(QtWidgets.QDialog):
     def _distinct(self) -> bool:
         """Require two distinct language roles, for example Spanish and English."""
 
-        return self._learning.currentData() != self._reference.currentData()
+        learning, reference = self._learning.currentData(), self._reference.currentData()
+        return bool(learning and reference and learning != reference)
 
     def pair(self) -> language_pairs.LanguagePair:
         """Return the validated choice, ready to use as an output root."""

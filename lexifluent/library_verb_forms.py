@@ -54,8 +54,9 @@ class FormPanel(library_written.WrittenPanel):
 
         track = practice_tracks.Track.VERB_FORMS
         options = library_verb_controls.VerbOptions(db.setting(track.settings_key, ""), verb_forms.Options)
-        mode = library_written.Mode(key="verb", settings_key=track.settings_key, label=track.label,
-                                    tab_name=track.label, intro=i18n.tr('Conjugate a Dutch verb for a given subject and tense.'),
+        label = track.label_for(db.pair)
+        mode = library_written.Mode(key="verb", settings_key=track.settings_key, label=label,
+                                    tab_name=label, intro=i18n.tr('Conjugate a Dutch verb for a given subject and tense.'),
                                     view=written.WritingView(options, FormCard()), check_label=i18n.tr('Check verb form'),
                                     ops=library_written.SessionOps.for_db(db, track.kind, track.stock_key))
         super().__init__(db, mode, engine=engine or verb_service.VerbService(db))

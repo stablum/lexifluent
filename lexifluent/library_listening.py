@@ -85,7 +85,7 @@ class ListeningCard(library_sentences.SentenceCard):
     def __init__(self, db, *, player=None, audio_cache=None) -> None:
         """Attach lightweight playback controls to the shared card; e.g. native tests inject a silent player."""
 
-        super().__init__()
+        super().__init__(db.pair)
         self._db = db
         self._player = player or WavePlayer(self)
         self._row = None

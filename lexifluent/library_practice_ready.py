@@ -64,11 +64,10 @@ class PracticeReady(QtCore.QObject):
     def _requests(self) -> list[tuple]:
         """Resolve each destination's own preferences; e.g. reading and writing lengths can differ without hiding a direction in an options menu."""
 
+        tracks = practice_tracks.for_pair(self._db.pair)
         if self._modes is None:
             from lexifluent import practice
             from lexifluent import practice_service
-            from lexifluent import verb_practice
-            from lexifluent import verb_service
             from lexifluent import sentence_practice
             from lexifluent import sentence_service
             from lexifluent import comprehension
@@ -77,13 +76,17 @@ class PracticeReady(QtCore.QObject):
             from lexifluent import word_order_service
 
             self._modes = {"practice": (practice.RoundOptions(direction=practice.Direction.NL_EN, count=10), practice_service.PracticeService(self._db)),
-                           "verb": (verb_practice.Options(), verb_service.VerbService(self._db)),
                            "sentence": (sentence_practice.Options(), sentence_service.SentenceService(self._db)),
                            "word_order": (word_order.Options(), word_order_service.Service(self._db)),
                            'comprehension': (comprehension.Options(), comprehension_service.ComprehensionService(self._db))}
+            if practice_tracks.Track.VERBS in tracks:
+                from lexifluent import verb_practice
+                from lexifluent import verb_service
+
+                self._modes['verb'] = (verb_practice.Options(), verb_service.VerbService(self._db))
         requests = []
         can_speak = self._custom or listening_voices.available(self._db)
-        for track in practice_tracks.for_pair(self._db.pair):
+        for track in tracks:
             if track.kind not in self._modes:
                 continue
             if not can_speak and track in _AUDIO_TRACKS:

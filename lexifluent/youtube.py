@@ -267,16 +267,21 @@ def migrate_legacy_youtube_yields_to_video_id(
     video_dir: Path,
     audio_dir: Path,
     subs_dir: Path,
+    *,
+    reference: str | None,
 ) -> None:
     """Migrate every known sidecar/archive/audio yield to ID-only names.
 
-    Example: `migrate_legacy_youtube_yields_to_video_id(video_id, videos, audio, subs)`.
+    Example: `migrate_legacy_youtube_yields_to_video_id(video_id, videos, audio, subs, reference="fr")`.
     """
 
     for suffix in cfg.MEDIA_SUFFIXES:
         migrate_legacy_youtube_file(video_dir, video_id, suffix, "video")
 
-    for suffix in (".srt", ".en.srt", ".uncompact.srt", ".en.uncompact.srt", ".en.partial.json"):
+    suffixes = [".srt", ".uncompact.srt", ".srt.stale", ".srt.transcription-review.pending.json"]
+    if reference:
+        suffixes.extend(f".{reference}{suffix}" for suffix in (".srt", ".uncompact.srt", ".srt.stale", ".partial.json"))
+    for suffix in suffixes:
         migrate_legacy_youtube_file(video_dir, video_id, suffix, "video sidecar subtitle")
         migrate_legacy_youtube_file(subs_dir, video_id, suffix, "subtitle archive")
 

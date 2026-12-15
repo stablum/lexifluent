@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 from tests import verb_fixtures
+from lexifluent import language_pairs
 from lexifluent import practice_round
 from lexifluent import library_db
 from lexifluent import practice
@@ -119,7 +120,7 @@ class VocabularyVerbTests(unittest.TestCase):
 
         ids = verb_fixtures.seed_vocab(self.db, [{"surface": "fietste", "lemma": "fietsen"},
                                                {"surface": "knutselde", "lemma": "knutselen"}])
-        generator = verb_generate.VerbGenerator()
+        generator = verb_generate.VerbGenerator(pair=language_pairs.DEFAULT)
         calls = []
 
         def respond(model, _prompt, document):
@@ -237,7 +238,7 @@ class VocabularyVerbTests(unittest.TestCase):
         item = self.provider.lexemes(rows)[0]
         request.side_effect = [{"output_text": json.dumps({"verbs": [item["lexeme"]]})},
                                {"output_text": json.dumps({"verdicts": [item["verdict"]]})}]
-        result = verb_generate.VerbGenerator().lexemes(rows)
+        result = verb_generate.VerbGenerator(pair=language_pairs.DEFAULT).lexemes(rows)
         self.assertTrue(result[0]["verdict"]["valid"])
         self.assertEqual(request.call_count, 2)
         for call in request.call_args_list:

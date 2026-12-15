@@ -6,7 +6,7 @@ Example: `python -m unittest tests.test_i18n` uses temporary catalogs and no rem
 import os
 import tempfile
 import unittest
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -19,13 +19,16 @@ from tests import practice_fixtures
 from tools import update_translations
 from lexifluent import comprehension
 from lexifluent import i18n
+from lexifluent import language_pairs
 from lexifluent import library_db
 from lexifluent import library_gui
 from lexifluent import library_locale
 from lexifluent import library_practice
+from lexifluent import library_practice_activity
 from lexifluent import library_voice_controls
 from lexifluent import library_settings
 from lexifluent import library_theme
+from lexifluent import practice_activity
 from lexifluent import practice_service
 from lexifluent import practice_tracks
 
@@ -162,10 +165,22 @@ class WidgetTests(unittest.TestCase):
         """Click every style in a non-English UI; e.g. translated Clear still selects the original sound recipe."""
 
         library_locale.install(self.app, "fr")
-        editor = library_voice_controls.VoiceEditor()
+        editor = library_voice_controls.VoiceEditor("es")
         for button in editor._quick.findChildren(QtWidgets.QPushButton):
             button.click()
         editor.deleteLater()
+
+    def test_activity_and_dictation_labels_follow_the_course(self) -> None:
+        """Use Spanish and French names and directions in the Italian interface."""
+
+        library_locale.install(self.app, 'it')
+        pair = language_pairs.LanguagePair.parse('es-fr')
+        self.assertEqual(practice_tracks.Track.LISTENING.label_for(pair, compact=True), 'Dettato in spagnolo')
+        self.assertIn('francese → spagnolo', practice_tracks.Track.SENTENCE_EN_NL.label_for(pair))
+        row = practice_activity.Day(day=date(2026, 12, 15), answers=3, words=2, nl_en=2, sentence_en_nl=1)
+        tooltip = library_practice_activity._day_tooltip(row, pair)
+        self.assertIn('spagnolo → francese: 2', tooltip)
+        self.assertIn('francese → spagnolo: 1', tooltip)
 
     def test_font_size_is_shared_and_reversible(self) -> None:
         """Save a larger size, e.g. keep a pending edit in another language pair."""

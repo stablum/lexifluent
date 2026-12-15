@@ -18,7 +18,7 @@ class ZonosSpeech:
 
     batch_size = 1
 
-    def __init__(self, config: listening_voices.Config, *, language: str = "nl") -> None:
+    def __init__(self, config: listening_voices.Config, *, language: str) -> None:
         """Bind reproducible settings to a voice identity; e.g. labels can change while audio is reused."""
 
         self.config = config

@@ -315,7 +315,7 @@ class SentenceTests(unittest.TestCase):
         request.side_effect = [{"output_text": json.dumps({"questions": [item["draft"]]})},
                                {"output_text": json.dumps({f"q_{item['draft']['anchor_word_id']}": decision})},
                                {"output_text": grade.model_dump_json()}]
-        provider = sentence_generate.SentenceGenerator()
+        provider = sentence_generate.SentenceGenerator(pair=language_pairs.DEFAULT)
         self.assertEqual(provider.generate([document], opts.direction, []), [item])
         result = provider.grade(grade_doc)
         result.check(wrong, item["draft"], "en_nl")
@@ -342,7 +342,7 @@ class SentenceTests(unittest.TestCase):
                    for key, decision in decisions.items()}
         request.side_effect = [{"output_text": json.dumps({"questions": [item["draft"] for item in items]})},
                                {"output_text": json.dumps(audited)}]
-        result = sentence_generate.SentenceGenerator().generate(documents, opts.direction, [])
+        result = sentence_generate.SentenceGenerator(pair=language_pairs.DEFAULT).generate(documents, opts.direction, [])
         for item in result:
             anchor = item["draft"]["anchor_word_id"]
             self.assertEqual(item["verdict"], {"anchor_word_id": anchor, **audited[f"q_{anchor}"]})
@@ -387,7 +387,7 @@ class SentenceTests(unittest.TestCase):
                     {"output_text": json.dumps({"questions": [{**draft, "dutch": text}]})},
                     {"output_text": json.dumps({"q_1": {"valid": True, "reason": "Checked independently", "links": alignment}})},
                 ]
-                verdict = sentence_generate.SentenceGenerator().generate([plan], practice.Direction.EN_NL, [])[0]["verdict"]
+                verdict = sentence_generate.SentenceGenerator(pair=language_pairs.DEFAULT).generate([plan], practice.Direction.EN_NL, [])[0]["verdict"]
                 self.assertEqual(verdict["valid"], reason == "Checked independently")
                 self.assertIn(reason, verdict["reason"])
 
@@ -404,7 +404,7 @@ class SentenceTests(unittest.TestCase):
         }}
         request.side_effect = [{"output_text": json.dumps({"questions": [item["draft"]]})},
                                {"output_text": "{}"}, {"output_text": json.dumps(decision)}]
-        result = sentence_generate.SentenceGenerator().generate([document], practice.Direction.EN_NL, [])
+        result = sentence_generate.SentenceGenerator(pair=language_pairs.DEFAULT).generate([document], practice.Direction.EN_NL, [])
         self.assertTrue(result[0]["verdict"]["valid"])
         names = [call.args[1]["text"]["format"]["name"] for call in request.call_args_list]
         self.assertEqual(names, ["drafts", "sentenceaudit", "sentenceaudit"])
@@ -426,7 +426,7 @@ class SentenceTests(unittest.TestCase):
             return {"output_text": json.dumps({"questions": [item["draft"] for item in items]})}
 
         request.side_effect = incomplete
-        engine = sentence_service.SentenceService(self.db, sentence_generate.SentenceGenerator())
+        engine = sentence_service.SentenceService(self.db, sentence_generate.SentenceGenerator(pair=language_pairs.DEFAULT))
         with self.assertRaises(practice_round.NothingToPractice):
             engine.start(fixtures.options(), lambda _: None)
         self.assertEqual(request.call_count, 6)
@@ -459,7 +459,7 @@ class SentenceTests(unittest.TestCase):
             return {"output_text": json.dumps(decisions)}
 
         request.side_effect = respond
-        engine = sentence_service.SentenceService(self.db, sentence_generate.SentenceGenerator())
+        engine = sentence_service.SentenceService(self.db, sentence_generate.SentenceGenerator(pair=language_pairs.DEFAULT))
         opts = fixtures.options().model_copy(update={"count": 3})
         session = engine.start(opts, lambda _: None)
         generations = [doc for name, doc in events if name == "drafts"]
@@ -473,43 +473,67 @@ class SentenceTests(unittest.TestCase):
 
 
 class SentenceLanguageTests(unittest.TestCase):
-    """Exercise the English-learning Italian course at the provider and cache boundaries."""
+    """Exercise non-default language pairs at the provider and cache boundaries."""
 
     pair = language_pairs.LanguagePair.parse("en-it")
 
     @mock.patch("lexifluent.openai_client.responses_api_request")
     def test_generation_and_audit_use_explicit_language_roles(self, request) -> None:
-        """Let the provider see English and Italian role names in all directions, including dictation."""
+        """Generate and audit both directions and dictation without Dutch or English in the course."""
 
-        en, it = "I have a red bicycle.", "Ho una bicicletta rossa."
+        pair = language_pairs.LanguagePair.parse('es-fr')
+        es, fr = 'Tengo una bicicleta roja.', "J’ai un vélo rouge."
+        previous_es = 'La bandera de los Países Bajos tiene una franja roja.'
+        previous_fr = 'Le drapeau des Pays-Bas comporte une bande rouge.'
         plan = dict(anchor_word_id=1, scene="shopping", allow_context_change=False, max_words=1,
-                    words=[dict(word_id=1, surface="bicycle", meaning="bicicletta")],
-                    recent_sentences=[dict(dutch="The Dutch flag is red.", english="La bandiera olandese è rossa.")])
-        word = dict(word_id=1, learning_forms=["bicycle"], reference_forms=["bicicletta"],
-                    features=["singular"], explanation="Bicycle significa bicicletta.")
+                    words=[dict(word_id=1, surface='bicicleta', meaning='vélo')],
+                    recent_sentences=[dict(dutch=previous_es, english=previous_fr)])
+        word = dict(word_id=1, learning_forms=['bicicleta'], reference_forms=['vélo'],
+                    features=['singular'], explanation='Bicicleta signifie vélo.')
         for direction, role in [(sentences.Direction.EN_NL, "reference_to_learning"),
                                 (sentences.Direction.NL_EN, "learning_to_reference"),
                                 (sentences.Direction.LISTEN, "reference_to_learning")]:
             with self.subTest(direction=direction):
-                draft = dict(anchor_word_id=1, scene="shopping", learning_text=en, reference_text=it, words=[word],
-                             alternatives=[it if direction == sentences.Direction.NL_EN else en], explanation="Una frase al presente.")
-                audit = {"q_1": dict(valid=True, reason="Correct languages", links=[dict(learning_text=[en], reference_text=[it])])}
+                draft = dict(anchor_word_id=1, scene="shopping", learning_text=es, reference_text=fr, words=[word],
+                             alternatives=[fr if direction == sentences.Direction.NL_EN else es], explanation='Une phrase au présent.')
+                audit = {'q_1': dict(valid=True, reason='Langues correctes.', links=[dict(learning_text=[es], reference_text=[fr])])}
                 request.reset_mock()
                 request.side_effect = [{"output_text": json.dumps(doc)} for doc in ({"questions": [draft]}, audit)]
-                result, = sentence_generate.SentenceGenerator(pair=self.pair).generate([plan], direction, [])
-                self.assertEqual((result["draft"]["dutch"], result["draft"]["english"]), (en, it))
+                result, = sentence_generate.SentenceGenerator(pair=pair).generate([plan], direction, [])
+                self.assertEqual((result['draft']['dutch'], result['draft']['english']), (es, fr))
                 self.assertTrue(result["verdict"]["valid"])
                 generate, review = [call.args[1] for call in request.call_args_list]
                 for payload in (generate, review):
-                    self.assertIn("Use English in learning_text", payload["instructions"])
-                    self.assertIn("Italian in reference_text", payload["instructions"])
+                    self.assertIn('Use Spanish in learning_text', payload['instructions'])
+                    self.assertIn('French in reference_text', payload['instructions'])
                     schema = payload["text"]["format"]["schema"]
                     self.assertNotIn('"dutch"', json.dumps(schema))
                     self.assertNotIn('"english"', json.dumps(schema))
                     self.assertEqual(json.loads(payload["input"])["direction"], role)
                 self.assertIn("languages are swapped", review["instructions"])
                 previous = json.loads(generate["input"])["plans"][0]["recent_sentences"][0]
-                self.assertEqual(previous["learning_text"], "The Dutch flag is red.")
+                self.assertEqual(previous['learning_text'], previous_es)
+
+    def test_exact_answer_grades_adjective_endings_in_the_learning_language(self) -> None:
+        """Score Spanish agreement in written Spanish and preserve comprehension credit in French."""
+
+        pair = language_pairs.LanguagePair.parse('es-fr')
+        content = {'dutch': 'Prefiero las bicicletas rojas.', 'english': 'Je préfère les vélos rouges.',
+                   'words': [{'word_id': 1, 'features': ['adjective_ending', 'plural'],
+                              'explanation': 'Le pluriel de roja est rojas.'}], 'explanation': 'Traduction exacte.'}
+        db = mock.Mock(pair=pair)
+        provider = mock.Mock()
+        engine = sentence_service.SentenceService(db, provider)
+        for direction, answer_key, ending in (('nl_en', 'english', None), ('en_nl', 'dutch', True)):
+            with self.subTest(direction=direction):
+                db.sentence_get.return_value = {'direction': direction, 'content': content,
+                                                'answer_text': content[answer_key], 'outcome': None}
+                engine.check(1, lambda _: None)
+                grade = db.sentence_grade.call_args.args[1]
+                self.assertTrue(grade.correct and grade.words[0].meaning_correct)
+                self.assertEqual({form.feature: form.correct for form in grade.words[0].forms},
+                                 {'adjective_ending': ending, 'plural': True})
+        provider.grade.assert_not_called()
 
     def test_old_sentence_stock_and_unfinished_round_are_retired(self) -> None:
         """Keep old answer history while skipping unchecked-language prompts on reopening the pair."""
