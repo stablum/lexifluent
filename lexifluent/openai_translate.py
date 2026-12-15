@@ -79,6 +79,13 @@ class TranslationChunk(NamedTuple):
         return cue_context_text(cues[self.end : next_end])
 
 
+class TranslationState(NamedTuple):
+    """Keep publishable text separate from held candidates, keyed by zero-based chunk start."""
+
+    texts: list[str | None]
+    drafts: dict[str, list[str]]
+
+
 class TranslationCheckpoint(NamedTuple):
     """Reusable partial translation state keyed to source text and model options.
 
@@ -120,7 +127,7 @@ class TranslationCheckpoint(NamedTuple):
             metadata["languages"] = pair.key
         return cls(path=openai_translation_checkpoint_path(english_srt_path), metadata=metadata)
 
-    def load(self) -> list[str | None] | None:
+    def load(self) -> TranslationState | None:
         """Load a reusable partial OpenAI translation checkpoint.
 
         Example: `checkpoint.load()`.
@@ -142,9 +149,15 @@ class TranslationCheckpoint(NamedTuple):
             return None
         if not all(item is None or isinstance(item, str) for item in translations):
             return None
-        return translations
+        drafts = data.get("unreviewed")
+        # Invalid drafts are disposable; approved chunks remain reusable.
+        unreviewed = {
+            key: items for key, items in drafts.items()
+            if isinstance(items, list) and all(isinstance(item, str) and item.strip() for item in items)
+        } if isinstance(drafts, dict) else {}
+        return TranslationState(translations, unreviewed)
 
-    def save(self, translations: list[str | None]) -> None:
+    def save(self, translations: list[str | None], *, drafts: dict[str, list[str]] | None = None) -> None:
         """Atomically save partial translations after each completed chunk.
 
         Example: `checkpoint.save(texts)`.
@@ -156,6 +169,8 @@ class TranslationCheckpoint(NamedTuple):
             "metadata": self.metadata,
             "translations": translations,
         }
+        if drafts:
+            payload["unreviewed"] = drafts
         temp_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")
         temp_path.replace(self.path)
 
@@ -214,9 +229,7 @@ class OpenAISrtTranslator:
         context_cues = int(
             getattr(self._args, "openai_translation_context_cues", cfg.DEFAULT_OPENAI_TRANSLATION_CONTEXT_CUES)
         )
-        translated_texts = checkpoint.load()
-        if translated_texts is None:
-            translated_texts = [None] * len(self._source_cues)
+        translated_texts, drafts = checkpoint.load() or TranslationState([None] * len(self._source_cues), {})
 
         chunks = self._chunks(chunk_size)
         blocked = []
@@ -235,14 +248,22 @@ class OpenAISrtTranslator:
                 progress.Stage.TRANSLATING, ready / chunk.total,
                 f"Translating subtitles · chunk {chunk.number}/{chunk.total}",
             )
+            key = str(chunk.start)
+            draft = drafts.get(key)
+            if draft is not None and len(draft) != chunk.end - chunk.start:
+                draft = None
             try:
-                texts = self._translate_reviewed(chunk, context_cues, ready=ready)
+                texts = self._translate_reviewed(chunk, context_cues, ready=ready, draft=draft)
             except translation_review.SemanticReviewFailed as exc:
+                if exc.draft is not None:
+                    drafts[key] = exc.draft
+                    checkpoint.save(translated_texts, drafts=drafts)
                 blocked.append((chunk.label, exc))
                 print(f"{exc} Continuing to check later chunks.", flush=True)
                 continue
             translated_texts[chunk.start : chunk.end] = texts
-            checkpoint.save(translated_texts)
+            drafts.pop(key, None)
+            checkpoint.save(translated_texts, drafts=drafts)
             ready += 1
             progress.emit(
                 progress.Stage.TRANSLATING,
@@ -262,25 +283,30 @@ class OpenAISrtTranslator:
 
         return [text for text in translated_texts if text is not None]
 
-    def _translate_reviewed(self, chunk: TranslationChunk, context_cues: int, *, ready: int) -> list[str]:
+    def _translate_reviewed(
+        self, chunk: TranslationChunk, context_cues: int, *, ready: int, draft: list[str] | None = None,
+    ) -> list[str]:
         """Finish structural and semantic checks before exposing chunk text; e.g. a checkpoint save."""
 
-        print(f"Translating OpenAI subtitle {chunk.label}...")
         source_cues = chunk.cue_slice(self._source_cues)
         context = (
             chunk.previous_context(self._source_cues, context_cues),
             chunk.next_context(self._source_cues, context_cues),
         )
-        texts = self._translate_chunk(
-            source_cues, chunk_label=chunk.label,
-            previous_context=context[0], next_context=context[1],
-        )
+        if draft is None:
+            print(f"Translating OpenAI subtitle {chunk.label}...")
+            draft = self._translate_chunk(
+                source_cues, chunk_label=chunk.label,
+                previous_context=context[0], next_context=context[1],
+            )
+        else:
+            print(f"Rechecking saved unapproved translation for {chunk.label}.", flush=True)
         progress.emit(
             progress.Stage.TRANSLATING, ready / chunk.total,
             f"Checking translation · chunk {chunk.number}/{chunk.total}",
         )
         reviewer = translation_review.TranslationReview(self._args)
-        return reviewer.check_and_repair(source_cues, texts, context=context, label=chunk.label)
+        return reviewer.check_and_repair(source_cues, draft, context=context, label=chunk.label)
 
     def _chunks(self, chunk_size: int) -> list[TranslationChunk]:
         """Split source cues into logged, one-based numbered chunks.

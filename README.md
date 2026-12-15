@@ -308,7 +308,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | OpenAI translation model | `gpt-6-luna` |
 | OpenAI reasoning effort | `medium` |
 | Primary transcription review | enabled for new `transcribe` output; same text provider as translation; up to 40 cues per batch (6 on Workers AI), plus 3 neighbors per side; explicit cue coverage and independent verification |
-| Subtitle semantic review | same model/effort; batches of up to `40` cues, up to `2` standard corrections and one focused repair for confirmed Workers AI findings |
+| Subtitle semantic review | same model/effort; batches of up to `40` cues, up to `2` standard corrections, then focused repair and fresh retranslation for persistent Workers AI findings |
 | Practice question generation and quality review | `gpt-6-luna`, reasoning `medium` |
 | Verb transformations and diagnostic correction | same dedicated practice model; 10 exercises, configurable 1–50 |
 | Verb forms | infinitive, subject and indicative tense; 10 exercises, configurable 1–50; checked forms graded locally |
@@ -2504,7 +2504,7 @@ The contract is:
    - every expected 1-based cue index has exactly one usable translation,
    - each text value is a non-empty string.
 12. A fresh stateless semantic review checks every translated cue against its
-    own Dutch source, in chronological batches of at most 40 pairs with nearby
+    own source, in chronological batches of at most 40 pairs with nearby
     context. It checks substantive omissions, unsupported additions, changed
     meaning, dates/numbers/tense/negation, and content assigned to the wrong cue.
     The review must explicitly cover every requested index. Ordinary fragments,
@@ -2523,9 +2523,12 @@ The contract is:
     Their new texts and an unchanged guard cue on either side are reviewed again;
     the other texts retain their original review. After two standard corrections
     per chunk, Workers AI independently confirms remaining findings and attempts
-    one focused repair. Unresolved findings hold the replacement SRT while the
-    pipeline checks later chunks and saves those that pass. A normal retry reuses
-    checked chunks, including chunks after a blocked one. The run log identifies
+    one focused repair. If a finding persists, it retranslates the disputed span
+    from the original source without the rejected wording or earlier feedback.
+    A fresh check must approve the changes and their boundaries. If issues
+    remain, the pipeline saves the draft separately from approved chunks and
+    checks later chunks. A normal retry rechecks the draft and reuses approved
+    chunks without republishing unreviewed text. The run log identifies
     unresolved local cue indexes and reasons.
 14. The script renders a new English SRT by pairing each translated text with the
    original source cue start and end timestamps.
@@ -5211,7 +5214,8 @@ none, low, medium, high, xhigh, max
 
 This means the final review still had a substantive finding after correction.
 Retry the same video normally. Keep the provider, language pair, and source
-subtitles the same to reuse checked chunks from the partial translation file.
+subtitles the same to reuse checked chunks and resume any separately saved
+Workers AI draft from the partial translation file.
 The run log under `logs` in the output directory gives each blocked chunk's
 local cue numbers and the reviewer's reason.
 

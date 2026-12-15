@@ -131,14 +131,24 @@ class ReviewFlowTests(unittest.TestCase):
 
         profile = ai_profiles.Profile.edited("Workers", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-key")
         self._args._ai_settings = ai_profiles.Settings((profile,), text_id=profile.id)
-        with self.assertRaisesRegex(RuntimeError, "after 2 corrections and one focused repair"):
+        with self.assertRaisesRegex(RuntimeError, "one fresh retranslation"):
             self._run(
                 translations("Wrong.", "Two.", "Three.", "Four."), review([1, 2, 3, 4], 1),
                 translations("Still wrong.", "Two."), review([1, 2, 3], 1),
                 translations("Wrong again.", "Two."), review([1, 2, 3], 1),
                 {"decisions": [confirmation(1, "Een.", "Wrong again.")]}, translations("Wrong again."),
+                translations("Wrong again.", "Two."),
             )
         self.assertFalse(self._dst.exists())
+        path = openai_translate.openai_translation_checkpoint_path(self._dst)
+        checkpoint = json.loads(path.read_text())
+        self.assertEqual(checkpoint["translations"], [None] * 4)
+        self.assertEqual(checkpoint["unreviewed"]["0"], ["Wrong again.", "Two.", "Three.", "Four."])
+        self._run(
+            review([1, 2, 3, 4], 1), translations("One.", "Two."), review([1, 2, 3]),
+        )
+        self.assertFalse(path.exists())
+        self.assertEqual(srt.parse_srt(self._dst.read_text())[0].text, "One.")
 
     def test_cloudflare_repairs_confirmed_finding_before_publication(self) -> None:
         """Give an independently confirmed finding one targeted repair and verify the edited boundary."""
@@ -178,6 +188,29 @@ class ReviewFlowTests(unittest.TestCase):
         self._run(translations("One.", "Two."), review([1, 2]))
         self.assertFalse(path.exists())
         self.assertEqual([cue.text for cue in srt.parse_srt(self._dst.read_text())], ["One.", "Two.", "Three.", "Four."])
+
+    def test_cloudflare_retranslates_a_stuck_span_without_showing_old_wording(self) -> None:
+        """Recover from a no-op repair, then independently check the revised cues and guards."""
+
+        profile = ai_profiles.Profile.edited("Workers", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-key")
+        self._args._ai_settings = ai_profiles.Settings((profile,), text_id=profile.id)
+        unchanged = translations("One.", "Wrong.", "Three.")
+        self._run(
+            translations("One.", "Wrong.", "Three.", "Four."), review([1, 2, 3, 4], 2),
+            unchanged, review([1, 2, 3, 4], 2),
+            unchanged, review([1, 2, 3, 4], 2),
+            {"decisions": [confirmation(2, "Twee.", "Wrong.")]}, translations("Wrong."),
+            translations("One!", "Two.", "Three."),
+            {"decisions": [confirmation(1), confirmation(2), confirmation(3)]},
+        )
+        fresh = self._api.call_args_list[-2].args[1]["input"]
+        rows = json.loads(fresh.split("\n", 1)[1])["targets"]
+        self.assertEqual([row["source"] for row in rows], ["Een.", "Twee.", "Drie."])
+        self.assertTrue(all(set(row) == {"index", "chunk_index", "source"} for row in rows))
+        checked = json.loads(self._api.call_args.args[1]["input"])["review"]
+        self.assertEqual([row["index"] for row in checked], [1, 2, 3])
+        self.assertEqual([cue.text for cue in srt.parse_srt(self._dst.read_text())],
+                         ["One!", "Two.", "Three.", "Four."])
 
     def test_focused_repair_keeps_unchanged_grounded_findings(self) -> None:
         """An unrelated successful repair does not clear an untouched confirmed error."""

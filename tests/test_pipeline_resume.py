@@ -52,7 +52,7 @@ class PipelineResumeTests(unittest.TestCase):
             self.assertEqual(self.primary.sidecar.read_text(encoding="utf-8"), source)
             self.assertEqual(self.primary.archive.read_text(encoding="utf-8"), source)
             current = openai_translate.TranslationCheckpoint.for_run(source, cues, self.reference.sidecar, self.args, 1)
-            self.assertEqual(current.load(), ["First reviewed translation.", None])
+            self.assertEqual(current.load().texts, ["First reviewed translation.", None])
         self.assertEqual(srt.parse_srt(source)[0].end_ms, 6000)
 
     def test_cached_primary_and_whisper_english_are_not_extended_again(self):
