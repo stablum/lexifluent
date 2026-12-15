@@ -3227,6 +3227,14 @@ the order shown in Practice:
 12. Reading comprehension
 13. Listening comprehension
 
+The first word quiz asks for the reference-language meaning of a word in the
+learning language. The second asks for the learning-language word from its
+reference-language meaning. For English with Italian as the reference language,
+the first quiz shows English prompts with Italian choices, and the second shows
+Italian prompts with English choices. Resuming Full practice checks the saved
+round against the current mode and prepares a replacement if the round points
+to a different mode. Earlier answers stay in your practice history.
+
 **Restart full practice** returns to the first mode and queues preparation for
 the rest of the run right away. You can practise the first round while the
 library prepares and caches later rounds and their listening audio in the

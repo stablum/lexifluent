@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from contextlib import ExitStack
 from datetime import datetime, time as day_time, timedelta
+import json
 import os
 import tempfile
 import threading
@@ -26,6 +27,7 @@ import shiboken6
 
 from tests import listening_fixtures
 from tests import practice_fixtures
+from lexifluent import language_pairs
 from lexifluent import library_db
 from lexifluent import library_practice
 from lexifluent import library_practice_controls
@@ -284,6 +286,62 @@ class PracticeViewTests(unittest.TestCase):
         self.assertEqual(original._current["choices"], first["choices"])
         self.assertEqual(original._current["outcome"], "correct")
         self.assertEqual(practice_stats.snapshot(self.db)["totals"]["shown"], 2)
+
+    @mock.patch("lexifluent.openai_client.responses_api_request")
+    def test_english_italian_full_practice_rejects_forward_round_in_reverse_slot(self, request) -> None:
+        """Recover a misbound saved round and display Italian prompts with English choices in the second quiz."""
+
+        self._close()
+        pair = language_pairs.LanguagePair.parse("en-it")
+        self.db = library_db.LibraryDb(pair.root(self.db.path.parent) / "library" / "catalog.sqlite3")
+        self.db.initialize()
+        practice_fixtures.seed(self.db, [("window", "finestra", "She opened the window.")])
+        self.engine = practice_service.PracticeService(self.db)
+        self.dialog = self._dialog()
+        first = self.quiz
+        reverse = practice_tracks.Track.WORD_EN_NL
+        second = self.dialog._panels[library_practice.Page.for_track(reverse)]
+        first._controls.count.setValue(1)
+        second._controls.count.setValue(1)
+
+        def respond(_args, payload):
+            """Return language-specific options and a separate approval for the fixed answer."""
+
+            doc = json.loads(payload["input"])
+            term = doc["terms"][0]
+            if doc["direction"] == "learning_to_reference":
+                self.assertEqual(term["answer"], "finestra")
+                choices = ("porta", "parete")
+            else:
+                self.assertEqual(doc["direction"], "reference_to_learning")
+                self.assertEqual(term["answer"], "window")
+                choices = ("door", "wall")
+            key = term["lookup_id"]
+            if "questions" in doc:
+                result = {"verdicts": [{"lookup_id": key, "valid": True, "reason": "Distinte."}]}
+            else:
+                distractors = [{"text": choice, "kind": "other", "explanation": "Significato diverso."} for choice in choices]
+                result = {"questions": [{"lookup_id": key, "distractors": distractors, "explanation": "Una finestra."}]}
+            return {"output_text": json.dumps(result)}
+
+        request.side_effect = respond
+        bar = self.dialog._sequence
+        bar.start()
+        self._wait_ready()
+        self.assertEqual(first._prompt.text(), "window")
+        choices = {button.text().split(maxsplit=1)[1] for button in first._answers._buttons}
+        self.assertEqual(choices, {"finestra", "porta", "parete"})
+        forward_id = first.round_id
+        bar.bind(reverse, forward_id)
+        self.quiz = second
+        bar._skip.click()
+        self._wait_ready()
+        self.assertEqual(bar.current, reverse)
+        self.assertEqual(second._prompt.text(), "finestra")
+        choices = {button.text().split(maxsplit=1)[1] for button in second._answers._buttons}
+        self.assertEqual(choices, {"window", "door", "wall"})
+        self.assertEqual(second.round_id, self.db.practice_active(reverse.direction.value))
+        self.assertEqual(self.db.practice_active(practice.Direction.NL_EN.value), forward_id)
 
     def test_pronunciation_respects_both_word_quiz_directions(self) -> None:
         """Read visible Dutch automatically and protect the reverse answer until feedback."""

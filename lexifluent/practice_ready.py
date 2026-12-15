@@ -151,12 +151,15 @@ class ReadyDbMixin:
                                    and all(item[key] == value for key, value in policy.items()) for item in rows)
             return row["id"] if healthy else None
 
-    def practice_round_stopped(self, track: practice_tracks.Track, round_id: str) -> bool:
-        """Recognize a retired guided round, e.g. one replaced during standalone practice."""
+    def practice_round_available(self, track: practice_tracks.Track, round_id: str) -> bool:
+        """Check that a guided round belongs to its track, e.g. resume the Italian → English quiz."""
 
+        scope = track.session_filter
+        where = f" AND {scope[0]}=?" if scope else ""
+        params = (round_id, scope[1]) if scope else (round_id,)
         with self._connect() as conn:
-            row = conn.execute(f"SELECT status FROM {track.kind}_sessions WHERE id=?", (round_id,)).fetchone()
-            return row is None or row["status"] == "stopped"
+            row = conn.execute(f"SELECT 1 FROM {track.kind}_sessions WHERE id=? AND status<>'stopped'{where}", params).fetchone()
+        return row is not None
 
     def practice_session_matches(self, kind: str, session_id: str, opts) -> bool:
         """Check whether an active round covers the request, e.g. a saved ten-question round does not cover six."""
