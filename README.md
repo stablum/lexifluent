@@ -19,17 +19,130 @@ for downloads and repairs.
 
 ## Screenshots
 
-The screenshots show an example catalog and sample Dutch practice rounds.
-Select any image to view it at full size, or jump to [Quick Start](#quick-start).
+These captures show Lexifluent on Windows with a sample video library and
+Dutch–English practice data. Select any image to open it at full size.
+See also [pipeline activity](#pipeline-progress-and-diagnostics) and
+[voice presets](#voice-presets-and-expression), or jump to [Quick Start](#quick-start).
 
 ### YouTube library
 
-Browse tracked channels, check download and watch progress, and jump to
-bilingual chapters from the selected video's details.
+Browse pinned channels, filter by download or watch status, and jump to
+bilingual chapters in the selected video.
 
-[![YouTube library with pinned channels, video filters, watched progress, and bilingual chapters](docs/screenshots/video-library.png)](docs/screenshots/video-library.png)
+[![YouTube Library with its main tabs, language-pair selector, pinned channels, watch progress, and bilingual chapters](docs/screenshots/video-library.png)](docs/screenshots/video-library.png)
 
-### Tray notification balloon
+### Clickable subtitles in mpv
+
+Click a word in either subtitle track to save it to Vocabulary. The saved
+word *liep* is green and underlined. mpv shows the meaning *walked* and
+the count of one click in one video.
+
+[![mpv showing Dutch and English subtitles over a market scene, with the clicked word liep highlighted and its English meaning displayed](docs/screenshots/mpv-clickable-subtitles.jpg)](docs/screenshots/mpv-clickable-subtitles.jpg)
+
+### Vocabulary and progress
+
+Review saved words in context, see a daily score across practice modes, and
+choose a date in the activity calendar.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Saved vocabulary</strong><br>
+      <a href="docs/screenshots/saved-vocabulary.png"><img src="docs/screenshots/saved-vocabulary.png" alt="Vocabulary tab grouped by dictionary form, with saved occurrences of liep and the selected subtitle sentence"></a>
+    </td>
+    <td width="50%" valign="top">
+      <strong>Practice activity</strong><br>
+      <a href="docs/screenshots/practice-activity.png"><img src="docs/screenshots/practice-activity.png" alt="Weekly answer counts, monthly activity calendar, and the breakdown for a selected day"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Vocabulary progress</strong><br>
+      <a href="docs/screenshots/vocabulary-progress.png"><img src="docs/screenshots/vocabulary-progress.png" alt="Daily word quiz accuracy, vocabulary coverage, and the next review time for each word"></a>
+    </td>
+    <td width="50%" valign="top">
+      <strong>Practice progress</strong><br>
+      <a href="docs/screenshots/practice-progress.png"><img src="docs/screenshots/practice-progress.png" alt="Overall practice score plotted by day with tabs for detailed progress by exercise type"></a>
+    </td>
+  </tr>
+</table>
+
+### Practice exercises
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Word quiz · Dutch → English</strong><br>
+      <a href="docs/screenshots/word-quiz.png"><img src="docs/screenshots/word-quiz.png" alt="A Dutch word in context, three English choices, and feedback after an answer"></a>
+    </td>
+    <td width="50%" valign="top">
+      <strong>Word quiz · English → Dutch</strong><br>
+      <a href="docs/screenshots/reverse-word-quiz.png"><img src="docs/screenshots/reverse-word-quiz.png" alt="An English prompt, a Dutch sentence with a gap, and three Dutch choices"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Sound quiz</strong><br>
+      <a href="docs/screenshots/sound-quiz.png"><img src="docs/screenshots/sound-quiz.png" alt="A listening prompt with replay and three similar-sounding Dutch words"></a>
+    </td>
+    <td width="50%" valign="top">
+      <strong>Dictation</strong><br>
+      <a href="docs/screenshots/dutch-dictation.png"><img src="docs/screenshots/dutch-dictation.png" alt="A Dutch dictation exercise with normal and slow replay, a shared voice selector, and a draft transcription"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Verb transformations</strong><br>
+      <a href="docs/screenshots/verb-transformations.png"><img src="docs/screenshots/verb-transformations.png" alt="A Dutch sentence rewrite with agreement feedback and the corrected verb ending"></a>
+    </td>
+    <td width="50%" valign="top">
+      <strong>Verb forms</strong><br>
+      <a href="docs/screenshots/verb-forms.png"><img src="docs/screenshots/verb-forms.png" alt="An isolated Dutch conjugation for a given subject and tense with the accepted form"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Sentence translation · English → Dutch</strong><br>
+      <a href="docs/screenshots/sentence-translation.png"><img src="docs/screenshots/sentence-translation.png" alt="An English prompt and a Dutch answer with the exact error highlighted and the corrected sentence"></a>
+    </td>
+    <td width="50%" valign="top">
+      <strong>Sentence translation · Dutch → English</strong><br>
+      <a href="docs/screenshots/sentence-translation-into-english.png"><img src="docs/screenshots/sentence-translation-into-english.png" alt="A Dutch prompt and a draft English translation"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Word order</strong><br>
+      <a href="docs/screenshots/word-order.png"><img src="docs/screenshots/word-order.png" alt="A partially assembled Dutch translation and available word blocks"></a>
+    </td>
+    <td width="50%" valign="top">
+      <strong>Phrase and clause order</strong><br>
+      <a href="docs/screenshots/phrase-order.png"><img src="docs/screenshots/phrase-order.png" alt="A Dutch translation in progress using longer phrase and clause blocks"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Reading comprehension</strong><br>
+      <a href="docs/screenshots/reading-comprehension.png"><img src="docs/screenshots/reading-comprehension.png" alt="A Dutch article alongside a multiple-choice comprehension question"></a>
+    </td>
+    <td width="50%" valign="top">
+      <strong>Listening comprehension</strong><br>
+      <a href="docs/screenshots/listening-comprehension.png"><img src="docs/screenshots/listening-comprehension.png" alt="Narration controls and an open-response question while the transcript is hidden"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Dutch grammar</strong><br>
+      <a href="docs/screenshots/dutch-grammar.png"><img src="docs/screenshots/dutch-grammar.png" alt="A Dutch article gap with a completed sentence, explanation, and next review time"></a>
+    </td>
+    <td width="50%" valign="top">
+      <strong>Full practice</strong><br>
+      <a href="docs/screenshots/full-practice.png"><img src="docs/screenshots/full-practice.png" alt="Guided practice in progress with the current mode, daily sidebar markers, and skip and pause controls"></a>
+    </td>
+  </tr>
+</table>
+
+### Tray notifications
 
 <table>
   <tr>
@@ -39,74 +152,49 @@ bilingual chapters from the selected video's details.
     </td>
     <td width="33%" valign="top">
       <strong>New videos</strong><br>
-      <a href="docs/screenshots/notification-videos.png"><img src="docs/screenshots/notification-videos.png" alt="Three new videos grouped under their two pinned channels"></a>
+      <a href="docs/screenshots/notification-videos.png"><img src="docs/screenshots/notification-videos.png" alt="Three new videos grouped under two pinned channels"></a>
     </td>
     <td width="33%" valign="top">
       <strong>Practice reminder</strong><br>
-      <a href="docs/screenshots/notification-practice.png"><img src="docs/screenshots/notification-practice.png" alt="Daily practice reminder with seven days of activity, snooze, and practice buttons"></a>
+      <a href="docs/screenshots/notification-practice.png"><img src="docs/screenshots/notification-practice.png" alt="Daily practice reminder with seven days of activity, snooze, and practice controls"></a>
     </td>
   </tr>
 </table>
 
-### Clickable subtitles in mpv
+### Settings, providers, and resources
 
-Click a word in either subtitle track to save it to Vocabulary. In this example,
-the saved word <em>liep</em> is green and underlined, and mpv shows its English
-meaning and tense. The `1/1` count means one click in one video.
-
-[![mpv dual subtitles with the clicked Dutch word liep highlighted in green and the English meaning walked shown over the video](docs/screenshots/mpv-clickable-subtitles.jpg)](docs/screenshots/mpv-clickable-subtitles.jpg)
-
-### Vocabulary and practice
+Configure the app and its AI providers, inspect resource usage, or choose
+a new learning and reference language.
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <strong>Saved vocabulary</strong><br>
-      <a href="docs/screenshots/saved-vocabulary.png"><img src="docs/screenshots/saved-vocabulary.png" alt="Captured Dutch words with dictionary forms, translations, and the original subtitle sentence"></a>
+      <strong>Settings</strong><br>
+      <a href="docs/screenshots/settings.png"><img src="docs/screenshots/settings.png" alt="Interface and exercise sizing, playback, download, background, and reminder preferences in the Settings tab"></a>
     </td>
     <td width="50%" valign="top">
-      <strong>Verb transformations</strong><br>
-      <a href="docs/screenshots/verb-transformations.png"><img src="docs/screenshots/verb-transformations.png" alt="A Dutch verb exercise with the corrected sentence and an explanation of the jij ending"></a>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <strong>Word quiz · Dutch → English</strong><br>
-      <a href="docs/screenshots/word-quiz.png"><img src="docs/screenshots/word-quiz.png" alt="A Dutch word in context with three English choices and immediate feedback"></a>
-    </td>
-    <td width="50%" valign="top">
-      <strong>Word quiz · English → Dutch</strong><br>
-      <a href="docs/screenshots/reverse-word-quiz.png"><img src="docs/screenshots/reverse-word-quiz.png" alt="An English prompt and a gap in a Dutch sentence with three Dutch choices"></a>
+      <strong>AI providers</strong><br>
+      <a href="docs/screenshots/ai-providers.png"><img src="docs/screenshots/ai-providers.png" alt="Separate transcription and text provider selections with named profiles"></a>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <strong>Sentence translation</strong><br>
-      <a href="docs/screenshots/sentence-translation.png"><img src="docs/screenshots/sentence-translation.png" alt="An English sentence and a Dutch translation with the exact error highlighted and a corrected answer"></a>
+      <strong>Resources · Disk usage</strong><br>
+      <a href="docs/screenshots/resources-disk.png"><img src="docs/screenshots/resources-disk.png" alt="Storage by file type and language pair, with the largest files listed"></a>
     </td>
     <td width="50%" valign="top">
-      <strong>Dutch dictation</strong><br>
-      <a href="docs/screenshots/dutch-dictation.png"><img src="docs/screenshots/dutch-dictation.png" alt="Dutch sentence dictation with voice selection, normal and slow replay, and a transcription in progress"></a>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <strong>Reading comprehension</strong><br>
-      <a href="docs/screenshots/reading-comprehension.png"><img src="docs/screenshots/reading-comprehension.png" alt="A Dutch article beside a four-choice comprehension question"></a>
-    </td>
-    <td width="50%" valign="top">
-      <strong>Listening comprehension</strong><br>
-      <a href="docs/screenshots/listening-comprehension.png"><img src="docs/screenshots/listening-comprehension.png" alt="Dutch narration controls beside an open-ended question, with the transcript hidden"></a>
+      <strong>Resources · Network</strong><br>
+      <a href="docs/screenshots/resources-network.png"><img src="docs/screenshots/resources-network.png" alt="Download and upload history and transfer totals by service"></a>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <strong>Practice progress</strong><br>
-      <a href="docs/screenshots/practice-progress.png"><img src="docs/screenshots/practice-progress.png" alt="Daily quiz accuracy, vocabulary coverage, and upcoming reviews"></a>
+      <strong>Resources · AI usage</strong><br>
+      <a href="docs/screenshots/resources-ai.png"><img src="docs/screenshots/resources-ai.png" alt="Token history by model alongside transcription duration and speech character counts"></a>
     </td>
     <td width="50%" valign="top">
-      <strong>Practice activity</strong><br>
-      <a href="docs/screenshots/practice-activity.png"><img src="docs/screenshots/practice-activity.png" alt="Seven-day practice chart, monthly activity calendar, and a selected day's answers"></a>
+      <strong>Add a language pair</strong><br>
+      <a href="docs/screenshots/language-pairs.png"><img src="docs/screenshots/language-pairs.png" alt="The dialog for choosing separate learning and reference languages"></a>
     </td>
   </tr>
 </table>
@@ -1612,6 +1700,8 @@ instead of changing its height. Choose **View → Reset video inspector size** t
 restore the shipped proportion.
 
 ### Pipeline Progress And Diagnostics
+
+[![Pipeline filter with an active subtitle translation, two waiting videos, and the live activity trace](docs/screenshots/video-pipeline.png)](docs/screenshots/video-pipeline.png)
 
 The first table column is both a status display and an eMule/BitTorrent-style
 segmented progress bar. Its colored sections represent preparation, video
@@ -4146,6 +4236,8 @@ other choices when selected. Both speeds are saved as WAVs and can replay
 from the cache without another request. Provider quotas follow the account's plan.
 
 #### Voice presets and expression
+
+[![Practice voice editor with Piper and Zonos presets, expression controls, and preview playback](docs/screenshots/practice-voices.png)](docs/screenshots/practice-voices.png)
 
 Open **Configure voices…** in the Practice header, even before a round is ready.
 Presets have names, enable checkboxes, duplication, removal and ordering controls.
