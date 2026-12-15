@@ -35,8 +35,8 @@ bilingual chapters in the selected video.
 
 Click a word in either subtitle track to save it to Vocabulary. The saved
 word *liep* is green and underlined. mpv shows the meaning *walked* and
-the count of one click in one video. The matching text in the reference subtitle
-turns green when the lookup resolves.
+the count of one click in one video. When you click several words, each color
+links a selected word, its meaning, and the matching reference subtitle text.
 
 [![mpv showing Dutch and English subtitles over a market scene, with the clicked word liep highlighted and its English meaning displayed](docs/screenshots/mpv-clickable-subtitles.jpg)](docs/screenshots/mpv-clickable-subtitles.jpg)
 
@@ -373,7 +373,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Library pipeline display | segmented per-video phase bar with live stage wording |
 | Library watched-progress sample | every `5` seconds during mpv playback |
 | mpv Left / Right arrows | exact `−1.5` / `+1.5` second seeks; configurable in Settings and with `--mpv-seek-seconds` |
-| mpv word capture | saved selections turn green and underlined. Matching reference words turn green. |
+| mpv word capture | saved selections are underlined, and colors link each clicked word to its reference text and translation |
 | mpv word translation display | centered stack with each translation visible for at least 6 seconds and until the next subtitle cue appears |
 | Vocabulary review | Vocabulary tab or `Ctrl+Shift+W` |
 | Word translation | on-demand contextual OpenAI lookup; English meaning and source dictionary form |
@@ -2874,10 +2874,10 @@ uv run --no-sync python lexifluent_cli.py `
 ### Clickable Subtitle Words And Vocabulary
 
 Launch a video from the library or project CLI with mpv 0.41 or newer, then
-click a word in either prepared subtitle track to save it. Hovering makes the
-word white and underlined; after the local database
-commits the selection, it becomes green and underlined. Previously selected
-occurrences retain that appearance when you reopen the same source and cue.
+click a word in either prepared subtitle track to save it. Hovering underlines
+the word. A click assigns a color, and the underline stays after the local
+database commits the selection. When you reopen a video, previously saved
+words start green and underlined.
 Repeated intentional clicks are all recorded, including double-clicks. Transport
 replays are idempotent and do not create accidental duplicates. Clicking does
 not pause playback.
@@ -2897,16 +2897,17 @@ version is advisable when investigating layout problems.
 
 The mpv feedback shows `x/y · ...` after the local save, where `x` is the number
 of clicks on that word and `y` is the number of distinct videos. When ready,
-`...` becomes the contextual translation in bold gold, with any brief context
-or grammar explanation on a muted line underneath. Each translation stays
-visible for at least six seconds after it is ready and until the next subtitle
+`...` becomes the contextual translation in bold, in the same color as the
+clicked word. A brief context or grammar explanation appears on a muted line
+underneath. Each translation stays visible for at least six seconds after it is
+ready and until the next subtitle
 cue appears. A gap between cues keeps the feedback visible. Click several
 words to see their translations stacked in click order in the center of the
 video. Clicking the same occurrence again updates its row and its click count.
 The feedback follows the clicked subtitle's font and scales when the window is
-resized. The matching word or phrase in the reference subtitle turns green when
-the lookup identifies it. The selected word stays green and underlined after
-the save.
+resized. Colors rotate as you click new words. The matching reference word or
+phrase takes the same color when the lookup identifies it. If two selections
+share a reference word, a segmented underline shows both colors.
 Translation uses the existing `.env` OpenAI key
 and the configured subtitle translation model/reasoning defaults. CLI
 `--openai-translation-model`, `--openai-reasoning-effort`, and `--openai-env-file`
@@ -3988,9 +3989,9 @@ It validates actual Lua rendering, hover/click input, double-click capture,
 outside-click rejection, resizing, fullscreen, seeking, subtitle visibility keys,
 IPC acknowledgements, SQLite writes, and restoration of native subtitles.
 It also holds translations open to verify independent pending rows and checks
-that completed glosses retain their counts and highlight the matching reference
-text. The timing checks cover a paused cue, a subtitle gap, and a switch to
-another cue before and after the six-second minimum.
+that completed glosses retain their counts and share a color with the selected
+and matching reference words. The timing checks cover a paused cue, a subtitle
+gap, and a switch to another cue before and after the six-second minimum.
 Windows named-pipe access must be available
 to both test processes. The transport uses overlapped reads/writes so replies
 and seeks remain responsive even while a paused player emits no events.

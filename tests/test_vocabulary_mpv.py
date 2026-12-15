@@ -39,7 +39,7 @@ class FakeTranslator(vocabulary_translate.WordTranslator):
 
         if not self._gate.wait(5):
             raise TimeoutError("mpv did not release the test translation")
-        gloss, links = {"geïnteresseerd": ("interested", (2, 3)), "in": ("in", (4,)),
+        gloss, links = {"geïnteresseerd": ("interested", (2, 3)), "in": ("in", (4,)), "ben": ("am", (2,)),
                         "liep": ("walked", (2,))}[document["word"]]
         note = "Adjective describing interest." if gloss == "interested" else ""
         return words.Meaning(gloss, document["word"], "test gloss", "test", note, "", False, links)
@@ -122,7 +122,7 @@ class MpvVocabularyTests(unittest.TestCase):
                                   if "[vocabulary]" in line or "vocab-click" in line or "script-binding" in line)
                 self.assertEqual(result.returncode, 0, f"{client.results}\nclicks={client.clicks}\n{debug[-7000:]}")
                 self.assertTrue(client.results[-1]["passed"])
-                self.assertEqual(len(client.clicks), 5)
+                self.assertEqual(len(client.clicks), 6)
                 service.close()
                 rows = {row["surface"]: row for row in db.word_summary()}
                 self.assertEqual(rows["geïnteresseerd"]["clicks"], 2)

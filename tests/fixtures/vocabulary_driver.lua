@@ -3,6 +3,7 @@ local mp = require 'mp'
 local utils = require 'mp.utils'
 local state, deadline = 0, mp.get_time() + 23
 local pending_click, after_minimum = false, nil
+local first_tint, walked_tint
 
 -- Report an observable player failure; e.g. counts disappear after an asynchronous translation.
 local function fail(reason)
@@ -54,11 +55,15 @@ mp.add_periodic_timer(0.1, function()
         if #feedback ~= 1 or feedback[1].text ~= '1/1 · ...' or feedback[1].meaning ~= '' then
             return fail('pending feedback must show compact counts and dots')
         end
+        first_tint = feedback[1].tint
+        if not first_tint or box(1, 3).draw_tint ~= first_tint then
+            return fail('the clicked word must pick up the row color while the lookup runs')
+        end
         click(1, 3, 'double')
         state = 2
     elseif state == 2 and saved.request == 2 and saved.saved then
-        if #feedback ~= 1 or feedback[1].text ~= '2/1 · ...' then
-            return fail('repeated clicks must update one pending row')
+        if #feedback ~= 1 or feedback[1].text ~= '2/1 · ...' or feedback[1].tint ~= first_tint then
+            return fail('repeated clicks must update one pending row and keep its color')
         end
         mp.commandv('mouse', 2, 2, 0, 'single')
         mp.set_property('geometry', '640x360')
@@ -70,16 +75,27 @@ mp.add_periodic_timer(0.1, function()
         if #feedback ~= 2 or feedback[1].text ~= '2/1 · ...' or feedback[2].text ~= '1/1 · ...' then
             return fail('different clicks on one cue must show two pending rows')
         end
+        click(1, 2)
+        state = 4.25
+    elseif state == 4.25 and saved.request == 4 and saved.saved then
         mp.commandv('script-message', 'vocab-test-release')
         state = 4.5
-    elseif state == 4.5 and saved.request == 3 and saved.state == 'ready' then
-        if #feedback ~= 2 or feedback[1].text ~= '2/1' or feedback[1].meaning ~= 'interested'
-            or feedback[1].note ~= 'Adjective describing interest.' or feedback[2].meaning ~= 'in' then
-            return fail('both translations must update in place with their own counts and notes')
+    elseif state == 4.5 and saved.request == 4 and saved.state == 'ready' then
+        if #feedback ~= 3 or feedback[1].text ~= '2/1' or feedback[1].meaning ~= 'interested'
+            or feedback[1].note ~= 'Adjective describing interest.' or feedback[2].meaning ~= 'in'
+            or feedback[3].meaning ~= 'am' then
+            return fail('translations must update in place with their own counts and notes')
         end
-        if box(1, 1, 1).linked or not box(1, 2, 1).linked or not box(1, 3, 1).linked
-            or not box(1, 4, 1).linked or box(1, 5, 1).linked then
-            return fail('only the linked reference words should change color')
+        local interested, in_tint, am = feedback[1].tint, feedback[2].tint, feedback[3].tint
+        if interested ~= first_tint or interested == in_tint or interested == am or in_tint == am
+            or box(1, 3).draw_tint ~= interested or box(1, 4).draw_tint ~= in_tint
+            or box(1, 2).draw_tint ~= am or box(1, 3, 1).draw_tint ~= interested
+            or box(1, 4, 1).draw_tint ~= in_tint or box(1, 1, 1).linked or box(1, 5, 1).linked then
+            return fail('each translation must match its clicked word and corresponding reference text')
+        end
+        local shared = box(1, 2, 1).tints
+        if #shared ~= 2 or shared[1] ~= interested or shared[2] ~= am then
+            return fail('a shared reference word must show both colors')
         end
         if os.getenv('LEXIFLUENT_MPV_PREVIEW') then
             mp.commandv('screenshot-to-file', os.getenv('LEXIFLUENT_MPV_PREVIEW'), 'window')
@@ -87,18 +103,19 @@ mp.add_periodic_timer(0.1, function()
         after_minimum = mp.get_time() + 6.25
         state = 5
     elseif state == 5 and mp.get_time() >= after_minimum then
-        if #feedback ~= 2 then return fail('translations must survive the timer on the same cue') end
+        if #feedback ~= 3 then return fail('translations must survive the timer on the same cue') end
         mp.commandv('seek', 6.4, 'absolute+exact')
         state = 5.5
     elseif state == 5.5 and not box(1, 3) then
-        if #feedback ~= 2 then return fail('a subtitle gap must keep the previous translations') end
+        if #feedback ~= 3 then return fail('a subtitle gap must keep the previous translations') end
         mp.commandv('seek', 8, 'absolute+exact')
         state = 6
     elseif state == 6 and box(2, 2) then
         if #feedback ~= 0 then return fail('the next cue must dismiss rows past their minimum') end
         click(2, 2)
         state = 7
-    elseif state == 7 and saved.request == 4 and saved.state == 'ready' then
+    elseif state == 7 and saved.request == 5 and saved.state == 'ready' then
+        walked_tint = feedback[1].tint
         mp.commandv('seek', 2, 'absolute+exact')
         after_minimum = mp.get_time() + 6.25
         state = 7.5
@@ -125,7 +142,10 @@ mp.add_periodic_timer(0.1, function()
     elseif state == 10 and mp.get_property_bool('fullscreen') and box(2, 2) then
         click(2, 2)
         state = 11
-    elseif state == 11 and saved.request == 5 and saved.saved then
+    elseif state == 11 and saved.request == 6 and saved.saved then
+        if #feedback ~= 1 or feedback[1].tint ~= walked_tint or box(2, 2, 1).draw_tint ~= walked_tint then
+            return fail('revisiting a clicked cue must reuse the same color for the word and its match')
+        end
         mp.commandv('keypress', 'v')
         state = 12
     elseif state == 12 then

@@ -8,8 +8,9 @@ local config, tracks, requests, marks, links, metrics = nil, {}, {}, {}, {}, {}
 local enabled, bound, pending_render = true, false, false
 local boxes, hovered, serial = {}, nil, 0
 local rows, screen = {}, 0
+local selected_tints, tint_idx = {}, 0
 local feedback_seconds = 6
-local saved_tint, gloss_tint, note_tint = '8FE79A', '66D1FF', 'D4CBC5'
+local saved_tint, note_tint = '8FE79A', 'D4CBC5'
 local routes = {
     {prefix = '', sid = 'sid', visible = 'sub-visibility', wanted = true},
     {prefix = 'secondary-', sid = 'secondary-sid', visible = 'secondary-sub-visibility', wanted = true},
@@ -37,6 +38,9 @@ local function color(css)
     return hex:sub(5,6) .. hex:sub(3,4) .. hex:sub(1,2)
 end
 
+local palette = {saved_tint, color('#FF8DC9'), color('#9FB3FF'), color('#FFA66F'),
+                 color('#72E2CB'), color('#E2A6FF')}
+
 -- Give every displayed occurrence a stable local key; e.g. revisiting a cue restores green text.
 local function mark_key(track, cue, token)
     return track .. ':' .. cue .. ':' .. token
@@ -47,6 +51,24 @@ local function event(box, tint, underline)
     return string.format('{\\an7\\q2\\fn%s\\fs%.3f\\bord1.6\\shad0\\pos(%.3f,%.3f)\\1c&H%s&\\1a&H%s&\\u%d}%s',
         box.font, box.size, box.x, box.y, tint or box.tint, box.alpha or '00',
         underline and 1 or 0, escape(box.display))
+end
+
+-- Expose each match on a shared reference word; e.g. two clicks both map to "am".
+local function shared_underline(box)
+    local bands = {}
+    local n = #box.tints
+    -- Measured bounds can include bitmap padding, so keep the stripe close to the visible glyphs.
+    local left = box.x0 + 3
+    local width = math.min(box.x1 - box.x0 - 5, box.size * 0.55 * n)
+    local height = math.max(2, math.floor(box.size * 0.12 + 0.5))
+    for idx, tint in ipairs(box.tints) do
+        local x = math.floor(width * (idx - 1) / n)
+        local edge = math.floor(width * idx / n)
+        bands[#bands + 1] = string.format(
+            '{\\an7\\pos(%.3f,%.3f)\\p1\\bord0.7\\shad0\\1c&H%s&}m 0 0 l %d 0 %d %d 0 %d',
+            left + x, box.y1 - height, tint, edge - x, edge - x, height, height)
+    end
+    return table.concat(bands, '\n')
 end
 
 -- Cache expensive renderer measurements until size/font changes; e.g. no per-frame measuring.
@@ -166,14 +188,41 @@ local function show_feedback(row, text, result)
     mp.add_timeout(feedback_seconds, schedule)
 end
 
+-- Keep a color in use while its translation can still be read; e.g. across a subtitle gap.
+local function showing(row, now)
+    return row.screen == screen or now < row.expires
+end
+
+-- Advance the palette past colors already on screen; e.g. a previous cue's gloss may still be visible.
+local function next_tint()
+    local used, now = {}, mp.get_time()
+    for _, row in ipairs(rows) do
+        if showing(row, now) then used[row.tint] = true end
+    end
+    for _, box in ipairs(boxes) do
+        used[box.draw_tint] = true
+        for _, tint in ipairs(box.tints) do used[tint] = true end
+    end
+    local first = tint_idx % #palette + 1
+    for offset = 0, #palette - 1 do
+        local idx = (first + offset - 1) % #palette + 1
+        if not used[palette[idx]] then
+            tint_idx = idx
+            return palette[idx]
+        end
+    end
+    tint_idx = first
+    return palette[first]
+end
+
 -- Center a single stack so entries and their notes can never overlap each other.
 local function feedback(w, h)
     local visible, retained = {}, {}
     local now = mp.get_time()
     for _, row in ipairs(rows) do
-        local showing = row.screen == screen or now < row.expires
-        if showing then visible[#visible + 1] = row end
-        if showing or requests[row.request] then retained[#retained + 1] = row end
+        local active = showing(row, now)
+        if active then visible[#visible + 1] = row end
+        if active or requests[row.request] then retained[#retained + 1] = row end
     end
     rows = retained
     mp.set_property_native('user-data/lexifluent/word-feedback', visible)
@@ -186,10 +235,11 @@ local function feedback(w, h)
     local scale = math.min(1, 0.5 / height)
     for _, row in ipairs(visible) do
         local style = string.format('{\\fn%s\\fs%.3f\\1c&H%s&\\b0}', row.font, h * row.scale * scale, note_tint)
-        local label = #visible > 1 and (row.word .. ' · ') or ''
-        local line = style .. escape(label .. row.text)
+        local tint = '{\\1c&H' .. row.tint .. '&}'
+        local label = #visible > 1 and (tint .. escape(row.word) .. style .. ' · ') or ''
+        local line = style .. label .. escape(row.text)
         if row.meaning ~= '' then
-            line = line .. ' · {\\1c&H' .. gloss_tint .. '&\\b1}' .. escape(row.meaning)
+            line = line .. ' · ' .. tint .. '{\\b1}' .. escape(row.meaning)
         end
         if row.note ~= '' then
             line = line .. '\\N' .. style .. escape(row.note)
@@ -212,9 +262,10 @@ local function click(e)
         if existing.screen == screen and existing.key == key then row = existing; break end
     end
     if not row then
-        row = {key = key, screen = screen, word = hovered.display}
+        row = {key = key, screen = screen, word = hovered.display, tint = selected_tints[key] or next_tint()}
         rows[#rows + 1] = row
     end
+    selected_tints[key] = row.tint
     row.request, row.font, row.scale = serial, hovered.font, hovered.size / h
     requests[serial] = {row = row}
     show_feedback(row, '...')
@@ -276,11 +327,20 @@ render = function()
                 boxes[#boxes + 1] = box
                 local key = mark_key(box.track, box.cue, box.token)
                 local saved = marks[key]
+                local selected, linked = selected_tints[key], links[key]
                 box.saved = saved or false
-                box.linked = links[key] or false
+                box.linked = linked ~= nil
+                box.tints = selected and {selected} or {}
+                if linked then
+                    for _, tint in ipairs(palette) do
+                        if tint ~= selected and linked[tint] then box.tints[#box.tints + 1] = tint end
+                    end
+                end
                 local hover = hovered and key == mark_key(hovered.track, hovered.cue, hovered.token)
-                local tint = (saved or box.linked) and saved_tint or (hover and 'FFFFFF' or box.tint)
-                events[#events + 1] = event(box, tint, saved or hover)
+                box.draw_tint = box.tints[1] or (saved and saved_tint) or (hover and 'FFFFFF') or box.tint
+                local shared = #box.tints > 1
+                events[#events + 1] = event(box, box.draw_tint, not shared and (saved or hover))
+                if shared then events[#events + 1] = shared_underline(box) end
             end
         end
     end
@@ -322,13 +382,17 @@ mp.register_script_message('vocab-result', function(document)
     local row = request.row
     if result.saved then marks[row.key] = true end
     for _, link in ipairs(result.links or {}) do
-        links[mark_key(link.track, link.cue, link.token)] = true
+        local key = mark_key(link.track, link.cue, link.token)
+        if not links[key] then links[key] = {} end
+        links[key][row.tint] = true
     end
     -- Completion messages omit counts; retain the durable save's snapshot for this click.
     request.clicks, request.videos = result.clicks or request.clicks, result.videos or request.videos
     local counts = string.format('%s/%s', request.clicks or '?', request.videos or '?')
     if result.request == row.request then
-        if not result.saved then show_feedback(row, 'Could not save word: ' .. (result.error or 'storage error'))
+        if not result.saved then
+            if not marks[row.key] then selected_tints[row.key] = nil end
+            show_feedback(row, 'Could not save word: ' .. (result.error or 'storage error'))
         elseif result.state == 'ready' then show_feedback(row, counts, result)
         elseif result.state == 'failed' then show_feedback(row, counts .. ' · retry in Vocabulary')
         else show_feedback(row, counts .. ' · ...')
