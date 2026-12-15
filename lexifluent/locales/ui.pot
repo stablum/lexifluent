@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lexifluent VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-15 16:03+0100\n"
+"POT-Creation-Date: 2026-12-15 16:13+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1049,6 +1049,10 @@ msgstr ""
 msgid "Could not read usage history"
 msgstr ""
 
+#: lexifluent/linux_updater.py:93
+msgid "Could not reopen Lexifluent"
+msgstr ""
+
 #: lexifluent/library_ai_settings.py:306
 msgid "Could not save AI profiles"
 msgstr ""
@@ -1059,7 +1063,7 @@ msgstr ""
 msgid "Could not save your answer: {exc}"
 msgstr ""
 
-#: lexifluent/library_updates.py:63
+#: lexifluent/library_updates.py:44
 msgid "Could not start the updater"
 msgstr ""
 
@@ -1789,6 +1793,11 @@ msgstr ""
 
 #: lexifluent/library_voice_controls.py:243
 msgid "Leave this much output level below clipping. Higher values are quieter."
+msgstr ""
+
+#: lexifluent/linux_updater.py:83
+#, python-brace-format
+msgid "Lexifluent update failed (exit {code})."
 msgstr ""
 
 #: lexifluent/library_gui.py:192
@@ -3118,6 +3127,10 @@ msgstr ""
 msgid "Removing filtered downloads…"
 msgstr ""
 
+#: lexifluent/linux_updater.py:86
+msgid "Reopening Lexifluent…"
+msgstr ""
+
 #: lexifluent/library_voice_controls.py:178
 msgid "Replace expression settings with this starting point; speaker identity stays the same."
 msgstr ""
@@ -4403,6 +4416,10 @@ msgstr ""
 
 #: lexifluent/library_voice_config.py:76
 msgid "Voices available during practice"
+msgstr ""
+
+#: lexifluent/linux_updater.py:42
+msgid "Waiting for Lexifluent to close…"
 msgstr ""
 
 #: lexifluent/library_practice_ready.py:179 lexifluent/practice_ready.py:239

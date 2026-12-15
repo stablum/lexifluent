@@ -551,13 +551,18 @@ saving fails so you can retry after unlocking the keyring.
 The desktop app checks GitHub version tags in the background shortly after
 startup and once a day while it is open. A newer stable version adds an
 **Update available** action next to the installed version in the status bar.
-On Windows, select it in a Git checkout to confirm that Lexifluent should quit
-and run **update.cmd**. The updater opens a console, waits for the desktop and
-its tray icon to exit, and shows installation progress. After a successful
-update started from Lexifluent 0.7.56 or later, the console closes and the app
-automatically reopens the same library. If the update fails, the console shows
-the error. On Linux and in Windows source archives, selecting the notice opens
-these instructions. Network failures are quiet.
+In a Git checkout, select **Update available** to quit Lexifluent and start the
+updater. It waits for the desktop and its tray icon to exit, shows installation
+progress, and automatically reopens the same library after success. If setup
+fails, its output stays visible. In a source archive, the notice opens these
+instructions. Network failures during the background check are quiet.
+
+On Linux and WSLg, the updater opens a progress window and installs the latest
+stable tag on a clean `main` branch, using the existing Piper, Whisper and
+shortcut selections. It saves installation output to `install.log` in the
+[Linux logs folder](#linux-installation-or-startup-fails). In-app updates start
+with 0.7.59 on Linux and 0.7.56 on Windows. To install these versions from an
+earlier release, use the manual commands below and reopen the app once.
 
 On Windows, quit Lexifluent (including its tray icon) and double-click
 **update.cmd** in a Git checkout. It runs `git pull --ff-only origin main`
@@ -569,8 +574,9 @@ After running **update.cmd** yourself, use **launch.cmd** to reopen the app.
 If setup fails after pulling, retry with **install-tools.cmd**. For a first
 update from a version without these scripts, use `git pull` once.
 
-To update an existing Git checkout to the latest stable tag instead, quit lexifluent from the **lexifluent** menu or
-the tray, then run the installer with `--update` from the project folder.
+To update an existing Git checkout to the latest stable tag from a terminal,
+quit Lexifluent from the **lexifluent** menu or tray, then run the installer
+with `--update` from the project folder.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 --update

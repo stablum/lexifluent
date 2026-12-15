@@ -1080,6 +1080,10 @@ msgstr "Kan de API-sleutel niet lezen. Controleer het profiel en de opgeslagen a
 msgid "Could not read usage history"
 msgstr "Gebruiksgeschiedenis kan niet worden gelezen"
 
+#: lexifluent/linux_updater.py:93
+msgid "Could not reopen Lexifluent"
+msgstr "Lexifluent kon niet opnieuw worden geopend"
+
 #: lexifluent/library_ai_settings.py:306
 msgid "Could not save AI profiles"
 msgstr "AI-profielen konden niet worden opgeslagen"
@@ -1090,7 +1094,7 @@ msgstr "AI-profielen konden niet worden opgeslagen"
 msgid "Could not save your answer: {exc}"
 msgstr "Antwoord opslaan mislukt: {exc}"
 
-#: lexifluent/library_updates.py:63
+#: lexifluent/library_updates.py:44
 msgid "Could not start the updater"
 msgstr "De update kon niet worden gestart"
 
@@ -1844,6 +1848,11 @@ msgstr "Laat ‘{block}’ weg. {reason}"
 #: lexifluent/library_voice_controls.py:243
 msgid "Leave this much output level below clipping. Higher values are quieter."
 msgstr "Houd deze reserve onder oversturing. Hogere waarden klinken zachter."
+
+#: lexifluent/linux_updater.py:83
+#, python-brace-format
+msgid "Lexifluent update failed (exit {code})."
+msgstr "De update van Lexifluent is mislukt (afsluitcode {code})."
 
 #: lexifluent/library_gui.py:192
 #, python-brace-format
@@ -3204,6 +3213,10 @@ msgstr "Download verwijderen…"
 msgid "Removing filtered downloads…"
 msgstr "Gefilterde downloads verwijderen…"
 
+#: lexifluent/linux_updater.py:86
+msgid "Reopening Lexifluent…"
+msgstr "Lexifluent wordt opnieuw geopend…"
+
 #: lexifluent/library_voice_controls.py:178
 msgid "Replace expression settings with this starting point; speaker identity stays the same."
 msgstr "Vervang de expressie-instellingen door dit uitgangspunt; de spreker blijft gelijk."
@@ -4535,6 +4548,10 @@ msgstr "Stem klaar: {value}. Kies Luisteren om af te spelen."
 #: lexifluent/library_voice_config.py:76
 msgid "Voices available during practice"
 msgstr "Beschikbare stemmen bij het oefenen"
+
+#: lexifluent/linux_updater.py:42
+msgid "Waiting for Lexifluent to close…"
+msgstr "Wachten tot Lexifluent is afgesloten…"
 
 #: lexifluent/library_practice_ready.py:179 lexifluent/practice_ready.py:239
 msgid "Waiting for background preparation to finish…"

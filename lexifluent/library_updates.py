@@ -15,11 +15,11 @@ from lexifluent import releases
 
 
 def offer_install(window: QtWidgets.QWidget, release: releases.Release, out_dir: Path) -> bool:
-    """Hand off to the Windows updater, reopening the same library after success."""
+    """Hand off to the platform updater, reopening the same library after success."""
 
     root = cfg.PROJECT_DIR
-    script = root / "update.cmd"
-    if sys.platform != "win32" or not (root / ".git").exists() or not script.is_file():
+    script = {"win32": "update.cmd", "linux": "lexifluent/linux_updater.py"}.get(sys.platform)
+    if script is None or not (root / ".git").exists() or not (root / script).is_file():
         QtGui.QDesktopServices.openUrl(QtCore.QUrl(release.url))
         return False
 
@@ -31,12 +31,30 @@ def offer_install(window: QtWidgets.QWidget, release: releases.Release, out_dir:
     if answer != buttons.Yes:
         return False
 
+    env = os.environ | {"UV_PROJECT_ENVIRONMENT": str(proc.venv_paths()["venv_dir"].resolve())}
+    try:
+        if sys.platform == "win32":
+            env["LEXIFLUENT_UPDATE_OUT_DIR"] = str(out_dir)
+            subprocess.Popen(_windows_update_cmd(), cwd=root, env=env, creationflags=subprocess.CREATE_NEW_CONSOLE)
+        else:
+            env["GIT_TERMINAL_PROMPT"] = "0"
+            cmd = [sys.executable, "-m", "lexifluent.linux_updater", str(os.getpid()), str(out_dir), i18n.language()]
+            subprocess.Popen(cmd, cwd=root, env=env, start_new_session=True, stdin=subprocess.DEVNULL)
+    except OSError as exc:
+        QtWidgets.QMessageBox.warning(window, i18n.tr("Could not start the updater"), str(exc))
+        return False
+    return True
+
+
+def _windows_update_cmd() -> list[str]:
+    """Use a separate console while Windows replaces files used by the desktop."""
+
     system = Path(os.environ.get("SystemRoot", r"C:\Windows"))
     powershell = system / "System32/WindowsPowerShell/v1.0/powershell.exe"
     # Wait for the process to release its workers and Python DLLs before changing the environment.
     command = rf"""
 Wait-Process -Id {os.getpid()} -ErrorAction SilentlyContinue
-& .\{script.name} --from-app
+& .\update.cmd --from-app
 if ($LASTEXITCODE -ne 0) {{ exit $LASTEXITCODE }}
 Write-Host 'Reopening Lexifluent...'
 try {{
@@ -50,19 +68,7 @@ try {{
     exit 1
 }}
 """
-    env = os.environ | {
-        "UV_PROJECT_ENVIRONMENT": str(proc.venv_paths()["venv_dir"].resolve()),
-        "LEXIFLUENT_UPDATE_OUT_DIR": str(out_dir),
-    }
-    try:
-        subprocess.Popen(
-            [str(powershell), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", command],
-            cwd=root, env=env, creationflags=subprocess.CREATE_NEW_CONSOLE,
-        )
-    except OSError as exc:
-        QtWidgets.QMessageBox.warning(window, i18n.tr("Could not start the updater"), str(exc))
-        return False
-    return True
+    return [str(powershell), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", command]
 
 
 class UpdateCheck(QtCore.QObject):

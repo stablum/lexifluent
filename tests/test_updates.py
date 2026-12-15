@@ -2,8 +2,10 @@
 
 from io import BytesIO
 import json
+import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -89,17 +91,45 @@ class Updates(unittest.TestCase):
                 self.assertIn(r".\update.cmd --from-app", command)
                 self.assertIn(r".\tools\launch-windows.ps1 -Detach", command)
 
+    def test_linux_update_starts_a_detached_progress_window(self) -> None:
+        """Pass the active library to the updater without a terminal, e.g. from WSLg."""
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / ".git").mkdir()
+            (root / "lexifluent").mkdir()
+            (root / "lexifluent/linux_updater.py").touch()
+            out_dir = root / "My video library"
+            dialog = library_updates.QtWidgets.QMessageBox
+            with (
+                mock.patch.object(library_updates.cfg, "PROJECT_DIR", root),
+                mock.patch.object(library_updates.sys, "platform", "linux"),
+                mock.patch.object(library_updates.i18n, "language", return_value="nl"),
+                mock.patch.object(dialog, "question", return_value=dialog.StandardButton.Yes),
+                mock.patch.object(subprocess, "Popen") as launch,
+            ):
+                self.assertTrue(library_updates.offer_install(mock.Mock(), releases.Release("0.8.1"), out_dir))
+            self.assertEqual(launch.call_args.args[0], [
+                sys.executable, "-m", "lexifluent.linux_updater", str(os.getpid()), str(out_dir), "nl",
+            ])
+            self.assertEqual(launch.call_args.kwargs["cwd"], root)
+            self.assertTrue(launch.call_args.kwargs["start_new_session"])
+
     def test_desktop_update_opens_instructions_for_source_archive(self) -> None:
         """Keep the desktop open when the source has no Git checkout to update."""
 
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             (root / "update.cmd").touch()
+            (root / "lexifluent").mkdir()
+            (root / "lexifluent/linux_updater.py").touch()
             release = releases.Release("0.8.1")
-            with (
-                mock.patch.object(library_updates.cfg, "PROJECT_DIR", root),
-                mock.patch.object(library_updates.sys, "platform", "win32"),
-                mock.patch.object(library_updates.QtGui.QDesktopServices, "openUrl") as open_url,
-            ):
-                self.assertFalse(library_updates.offer_install(mock.Mock(), release, root))
-                self.assertEqual(open_url.call_args.args[0].toString(), release.url)
+            for platform in ("win32", "linux"):
+                with (
+                    self.subTest(platform=platform),
+                    mock.patch.object(library_updates.cfg, "PROJECT_DIR", root),
+                    mock.patch.object(library_updates.sys, "platform", platform),
+                    mock.patch.object(library_updates.QtGui.QDesktopServices, "openUrl") as open_url,
+                ):
+                    self.assertFalse(library_updates.offer_install(mock.Mock(), release, root))
+                    self.assertEqual(open_url.call_args.args[0].toString(), release.url)
