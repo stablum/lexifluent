@@ -277,14 +277,14 @@ class WidgetTests(unittest.TestCase):
             widget.ensurePolished()
         editor.setPlainText("Een conceptantwoord.")
         initial = choice.minimumHeight(), editor.minimumHeight()
-        field.setValue(75)
+        field.setValue(25)
         window = mock.Mock()
         window._service.db = self.db
         window._app_db = self.db
         window._service.apply_retention.return_value = 0
         library_gui.LibraryWindow._save_settings(window, settings.values(), current)
-        self.assertEqual(library_theme.saved_exercise_scale(library_db.LibraryDb(self.db.path)), 75)
-        self.assertEqual((choice.font().pointSize(), editor.font().pointSize(), passage.font().pointSize()), (13, 14, 11))
+        self.assertEqual(library_theme.saved_exercise_scale(library_db.LibraryDb(self.db.path)), 25)
+        self.assertEqual((choice.font().pointSize(), editor.font().pointSize(), passage.font().pointSize()), (4, 4, 4))
         self.assertLess(choice.minimumHeight(), initial[0])
         self.assertLess(editor.minimumHeight(), initial[1])
         self.assertEqual((nav.font().pointSize(), field.font().pointSize()), (10, 10))
