@@ -116,7 +116,7 @@ class Settings(NamedTuple):
     text_id: str = ""
     speech_id: str = ""
     local_model: str = cfg.DEFAULT_WHISPER_MODEL
-    local_device: str = cfg.DEFAULT_WHISPER_DEVICE
+    local_device: str = cfg.whisper_device()
 
     def _selected(self, profile_id: str) -> Profile | None:
         """Resolve a saved selection or fail explicitly if its profile is missing."""
@@ -163,6 +163,9 @@ def load(store: _Store) -> Settings:
     """Read one atomic settings record, for example before launching a job."""
 
     data = json.loads(store.setting(_SETTING, "{}"))
+    # A CPU-only build cannot honor an older CUDA preference. Keep the saved profile intact.
+    if cfg.whisper_device() == "cpu":
+        data["local_device"] = "cpu"
     profiles = tuple(Profile(**(row | {"provider": Provider(row["provider"])})) for row in data.pop("profiles", ()))
     settings = Settings(profiles=profiles, **data)
     if (text := settings.text) and not text.spec.text_model:

@@ -19,6 +19,16 @@ from lexifluent import whisper_gaps
 from lexifluent import yield_files
 
 
+MISSING = "Local Whisper for {device} is not installed."
+INSTALL = "install-whisper.cmd" if os.name == "nt" else "./install.sh --whisper"
+
+
+def missing(error: str) -> bool:
+    """Recognize the CLI diagnostic inside a stored failure, e.g. after a restart."""
+
+    return any(MISSING.format(device=device) in error for device in ("CPU", "CUDA"))
+
+
 def run_whisper(
     audio_path: Path,
     srt_path: Path,

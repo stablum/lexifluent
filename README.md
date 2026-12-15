@@ -244,7 +244,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Subprocess silence heartbeat | `60` seconds |
 | OpenAI env file | `.env` beside the script |
 | Run logs | timestamped under `~/Videos/yt-whisper-subs/logs` |
-| Device | `cuda` |
+| Device | Installed Whisper runtime (CUDA by default) |
 | Python version for uv venv | `3.14` |
 | Local Whisper CUDA extra | PyTorch CUDA 13.0 wheels |
 | Downloaded video container | `mkv` |
@@ -343,6 +343,7 @@ install and launch it. No terminal commands are required.
 | --- | --- |
 | **launch.cmd** | Open the desktop app directly, even when Windows cannot find uv. |
 | **install.cmd** | Install or refresh the app and its Start menu shortcut. |
+| **install-whisper.cmd** | Install local Whisper with automatic GPU detection. |
 | **install-tools.cmd** | Install or refresh Lexifluent with Windows video tools, including Deno. |
 | **update.cmd** | Pull the latest main branch and refresh the installation and video tools. |
 | **repair-uv.cmd** | Check or install uv and repair its user PATH entry without reinstalling Lexifluent. |
@@ -461,7 +462,7 @@ are still in `~/Videos/yt-whisper-subs` by default.
 In the **AI providers** tab, choose a hosted
 transcription and text provider. Choose a cloud voice in **Practice →
 Configure voices**. Run the same installer again after updating the checkout
-or moving it. Add `--piper`, `--whisper cpu`, or `--whisper cuda` to install
+or moving it. Add `--piper` or `--whisper` to install
 local engines. Add `--no-desktop` to skip registering a menu entry.
 
 The window first opens the saved catalog, then scans local downloads in the
@@ -518,8 +519,9 @@ uv run --no-sync python lexifluent_cli.py --url "https://www.youtube.com/watch?v
 ```
 
 For hosted transcription from the CLI, save a profile in **AI providers** and
-pass `--library-ai`. For local transcription, install the matching Whisper
-extra and choose `--device cpu` or `--device cuda`.
+pass `--library-ai`. For local transcription, install Whisper with `--whisper`.
+The CLI uses the installed runtime by default. Override with `--device cpu`
+or `--device cuda` when supported.
 
 For transcription review, OpenAI translation, or chapters, create a `.env` file next to the script:
 
@@ -803,6 +805,24 @@ installed environment and leaves updates to the installer.
 | Whisper CPU | Local Whisper and CPU-only PyTorch. Whisper downloads the selected model on first use. |
 | Whisper CUDA | Local Whisper and PyTorch's CUDA 13.0 build. Use a compatible NVIDIA GPU and driver. |
 | ZONOS3-Mini | A native optional engine installed from **Practice → Configure voices**. Installation uses isolated, locked build tools and stores the native engine and weights in the user cache. |
+
+For local transcription on Windows, close Lexifluent and double-click
+**install-whisper.cmd** in the project folder. This runs `.\install.cmd --whisper`
+from either PowerShell or Command Prompt. On Linux, run `./install.sh --whisper`.
+Reopen Lexifluent after installation.
+
+Automatic selection checks the default visible NVIDIA GPU and driver against
+the locked PyTorch build (CUDA 13, compute capability 7.5 or newer). It selects
+CPU if the check fails, including on AMD and Intel systems. After installing
+CUDA it runs a small PyTorch calculation and switches to CPU if that fails.
+Use `--whisper cpu` or `--whisper cuda` to skip detection and force a build.
+Updates retain the selected build. CPU-only installs use CPU even if the
+desktop had a saved CUDA preference.
+
+When local Whisper is missing, the library row says **Whisper not installed**.
+Hover over it for the scheduled retry time. The red error panel above the
+description explains how to install Whisper or choose hosted transcription
+under **AI providers**. Other video errors also appear in this separate panel.
 
 To add Piper and CPU Whisper, or replace CPU Whisper with the CUDA build:
 
@@ -4132,7 +4152,7 @@ input videos in their own `local-subtitles` directory.
 | `--model MODEL` | `turbo` | Primary Whisper model. |
 | `--transcription-review` / `--no-transcription-review` | on | Conservative sound-alike word, punctuation and capitalization check on newly transcribed primary subtitles. |
 | `--force-transcription-review` | off | Check existing primary subtitles without repeating the full transcription and invalidate dependent English subtitles and chapters. Requires `transcribe` and enabled review. |
-| `--device cuda|cpu` | `cuda` | Whisper/PyTorch device. |
+| `--device cuda\|cpu` | Installed runtime | Whisper/PyTorch device. Defaults to CUDA without a CPU install receipt. |
 
 Whisper model choices:
 
@@ -4880,6 +4900,7 @@ work: rerun normally to replace it without retranscribing a usable primary SRT.
 
 ### CUDA is not visible
 
+On Windows, double-click **install-whisper.cmd** to rerun automatic detection.
 The script prints PyTorch CUDA visibility before Whisper. If CUDA is false:
 
 - confirm Windows can see the NVIDIA GPU with `nvidia-smi`,

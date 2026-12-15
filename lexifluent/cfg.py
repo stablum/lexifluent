@@ -5,6 +5,7 @@ Example: `cfg.DEFAULT_OUTPUT_DIR` points at the normal yield root.
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -28,7 +29,6 @@ DEFAULT_OUTPUT_DIR = Path.home() / "Videos" / "yt-whisper-subs"
 OUTPUT_SCRATCH_DIR_NAME = ".tmp"
 DEFAULT_OPENAI_ENV_FILE = PROJECT_DIR / ".env"
 DEFAULT_WHISPER_MODEL = "turbo"
-DEFAULT_WHISPER_DEVICE = "cuda"
 DEFAULT_OPENAI_TRANSLATION_MODEL = "gpt-6-luna"
 DEFAULT_OPENAI_TRANSLATION_REASONING = "medium"
 DEFAULT_TRANSCRIPTION_REVIEW = True
@@ -77,6 +77,29 @@ DEFAULT_SUBPROCESS_SILENCE_SECONDS = 60.0
 AUDIO_FORMAT_CHOICES = ("opus", "m4a", "mp3")
 MEDIA_SUFFIXES = (".mkv", ".mp4", ".webm")
 YT_DLP_JS_RUNTIMES = ("deno", "node")
+
+
+def venv_dir() -> Path:
+    """Resolve the managed environment, e.g. a custom UV_PROJECT_ENVIRONMENT."""
+
+    return PROJECT_DIR / os.environ.get("UV_PROJECT_ENVIRONMENT", ".venv")
+
+
+def install_receipt() -> Path:
+    """Locate engine choices outside the environment so they survive a rebuild."""
+
+    env = venv_dir()
+    return env.with_name(f"{env.name.removeprefix('.')}.install-options.json")
+
+
+def whisper_device() -> str:
+    """Match CPU-only installations without importing torch, e.g. during CLI startup."""
+
+    try:
+        options = json.loads(install_receipt().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return "cuda"
+    return "cpu" if isinstance(options, dict) and options.get("whisper") == "cpu" else "cuda"
 
 
 def default_output_dir() -> Path:

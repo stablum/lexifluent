@@ -152,6 +152,11 @@ class DetailPanel(QtWidgets.QFrame):
         self._facts.setObjectName("detailFacts")
         self._facts.setWordWrap(True)
         self._facts.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
+        self._error = QtWidgets.QTextEdit()
+        self._error.setObjectName("detailError")
+        self._error.setReadOnly(True)
+        self._error.setMaximumHeight(self.fontMetrics().lineSpacing() * 4 + 12)
+        self._error.hide()
         self._description = QtWidgets.QTextEdit()
         self._description.setReadOnly(True)
         self._description.setAcceptRichText(False)
@@ -173,6 +178,7 @@ class DetailPanel(QtWidgets.QFrame):
         self._description.setObjectName("detailDescription")
         info_layout.addWidget(self._title)
         info_layout.addWidget(self._facts)
+        info_layout.addWidget(self._error)
         info_layout.addWidget(self._description, 1)
 
         chapter_panel = QtWidgets.QFrame()
@@ -221,6 +227,8 @@ class DetailPanel(QtWidgets.QFrame):
         if not record:
             self._title.setText(i18n.tr('Select a video'))
             self._facts.clear()
+            self._error.clear()
+            self._error.hide()
             self._description.clear()
             self._chapter_heading.setText(i18n.tr('CHAPTERS'))
             self._chapter_hint.setText(i18n.tr('Select a downloaded video'))
@@ -239,8 +247,9 @@ class DetailPanel(QtWidgets.QFrame):
             if record.history.removed_at is not None:
                 label = i18n.tr('Video + yields removed') if record.removed else i18n.tr('Previously removed')
                 facts.append(f"{label} {library_model.format_timestamp(record.history.removed_at)}")
-        if record.download_error:
-            facts.append(i18n.tr('Last error: {download_error}', download_error=record.download_error))
+        error = record.download_error
+        self._error.setPlainText(library_model.error_text(error) if error else "")
+        self._error.setVisible(bool(error))
         self._facts.setText("  ·  ".join(facts))
         self._description.setPlainText(meta.details.description.strip() or meta.identity.url)
         self._render_chapters(chapter_set)

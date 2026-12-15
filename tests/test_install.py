@@ -11,6 +11,7 @@ from unittest import mock
 
 from tools import desktop
 from tools import install
+from lexifluent import ai_profiles
 from lexifluent import cfg
 from lexifluent import listening_tts
 from lexifluent import pipeline
@@ -85,7 +86,31 @@ class InstallationTests(unittest.TestCase):
                 preferred.mkdir(parents=True)
                 self.assertEqual(pipeline.resolve_output_dir(None), fallback)
 
-    def test_upgrades_keep_selected_extras_and_failed_sync_keeps_settings(self) -> None:
+    def test_auto_whisper_saves_only_the_verified_choice(self):
+        """Cover no GPU, working CUDA, and a driver that fails the PyTorch check."""
+
+        for results, devices in [([False], ["cpu"]), ([True, True], ["cuda"]), ([True, False], ["cuda", "cpu"])]:
+            with (
+                self.subTest(results=results),
+                tempfile.TemporaryDirectory() as tmp,
+                mock.patch.dict(os.environ, {"UV_PROJECT_ENVIRONMENT": str(Path(tmp) / "venv")}),
+                mock.patch.object(install.whisper_device, "probe", side_effect=results) as probe,
+                mock.patch.object(install.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run,
+            ):
+                self.assertEqual(install.main(["--whisper", "--piper"]), 0)
+                if results[0]:
+                    probe.assert_called_with(install.proc.venv_paths()["python"], verify=True)
+                self.assertEqual(install.main([]), 0)
+                self.assertEqual(probe.call_count, len(results))
+                expected = [["--extra", "piper", "--extra", f"whisper-{d}"] for d in [*devices, devices[-1]]]
+                self.assertEqual([call.args[0][-4:] for call in run.call_args_list], expected)
+                self.assertEqual(cfg.whisper_device(), devices[-1])
+                store = mock.Mock()
+                store.setting.return_value = '{"local_device":"cuda"}'
+                self.assertEqual(ai_profiles.load(store).local_device, devices[-1])
+
+    @mock.patch.object(install.whisper_device, "probe", side_effect=AssertionError("unexpected auto-detection"))
+    def test_upgrades_keep_selected_extras_and_failed_sync_keeps_settings(self, probe) -> None:
         """Piper and CPU Whisper survive a repeat install, e.g. after pulling an updated lockfile."""
 
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(install.proc.os.environ, {

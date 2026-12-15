@@ -168,7 +168,7 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     parser.add_argument("--task", choices=("transcribe", "translate"), default="transcribe")
-    parser.add_argument("--device", choices=("cuda", "cpu"), default=cfg.DEFAULT_WHISPER_DEVICE)
+    parser.add_argument("--device", choices=("cuda", "cpu"), default=cfg.whisper_device())
     parser.add_argument(
         "--audio-format",
         choices=cfg.AUDIO_FORMAT_CHOICES,

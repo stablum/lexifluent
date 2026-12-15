@@ -41,7 +41,7 @@ def venv_paths() -> dict[str, Path]:
     Example: `venv_paths()["python"]`.
     """
 
-    venv_dir = cfg.PROJECT_DIR / os.environ.get("UV_PROJECT_ENVIRONMENT", ".venv")
+    venv_dir = cfg.venv_dir()
     scripts_dir = venv_dir / ("Scripts" if os.name == "nt" else "bin")
     exe_suffix = ".exe" if os.name == "nt" else ""
 

@@ -171,6 +171,7 @@ QFrame#detailPanel { background: #20252e; border: 1px solid #2d3440; border-radi
 QFrame#chapterPanel { background: #1b2028; border-left: 1px solid #303844; }
 QLabel#detailTitle, QLabel#dialogHeading { font-size: 14pt; font-weight: 700; color: white; }
 QLabel#detailFacts { color: #8fc7ff; }
+QTextEdit#detailError { color: #ff9393; background: #351f26; border: 1px solid #88404c; }
 QTextEdit#detailDescription {
   background: transparent; color: #b4bdc9; border: 0; padding: 0;
   selection-background-color: #294467;

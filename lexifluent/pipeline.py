@@ -406,9 +406,8 @@ class PipelineRunner:
         """
 
         if not self._paths["whisper"].is_file():
-            raise RuntimeError(f"Local Whisper for {self._args.device.upper()} is not installed. "
-                               f"Run `uv run --no-project --python 3.14 python -m tools.install --whisper {self._args.device}` "
-                               "or choose hosted Whisper in Settings.")
+            reason = whisper_local.MISSING.format(device=self._args.device.upper())
+            raise RuntimeError(f"{reason} Run {whisper_local.INSTALL} or select hosted transcription in AI providers.")
         proc.require_command("ffmpeg")
         if self._args.device == "cuda":
             print("Checking PyTorch CUDA visibility...")

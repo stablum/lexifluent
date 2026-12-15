@@ -19,6 +19,7 @@ from PySide6 import QtCore
 from PySide6 import QtWidgets
 
 from tests import test_library as fixtures
+from lexifluent import i18n
 from lexifluent import library_db
 from lexifluent import library_model
 from lexifluent import library_service
@@ -260,6 +261,36 @@ class HistoryPresentationTests(unittest.TestCase):
         restored = record._replace(local=types.LocalMedia(Path("restored.mkv"), 300, 5))
         panel.set_record(restored)
         self.assertIn("Previously removed", panel._facts.text())
+
+    def test_missing_whisper_survives_retry_and_clears_on_selection(self):
+        """Explain a stored failure in Italian while preserving the scheduled retry."""
+
+        self.addCleanup(i18n.configure, i18n.language())
+        i18n.configure("it")
+        meta = fixtures.make_meta("aaaaaaaaaaa", "Example")
+        error = "Pipeline failed for Example: Local Whisper for CUDA is not installed."
+        record = types.VideoRecord(meta, None, 50, None, error, None)
+        model = library_model.VideoTableModel()
+        model.set_records([record], {"aaaaaaaaaaa": None})
+        index = model.index(0, library_model.PIPELINE_COLUMN)
+        self.assertEqual(model.data(index), "Whisper non installato")
+        retry = progress.make("aaaaaaaaaaa", progress.Stage.INTERRUPTED, 0.3, "Nuovo tentativo alle 12:00")
+        model.set_progress(retry)
+        self.assertEqual(model.progress_at(0).label, "Whisper non installato")
+        tip = model.data(index, QtCore.Qt.ItemDataRole.ToolTipRole)
+        self.assertIn("12:00", tip)
+        panel = library_widgets.DetailPanel()
+        panel.set_record(record)
+        self.assertFalse(panel._error.isHidden())
+        command = "install-whisper.cmd" if os.name == "nt" else "./install.sh --whisper"
+        self.assertIn(command, panel._error.toPlainText())
+        self.assertIn(command, tip)
+        self.assertNotIn("Whisper", panel._facts.text() + panel._description.toPlainText())
+        panel.set_record(record._replace(download_error="network <error>"))
+        self.assertIn("network <error>", panel._error.toPlainText())
+        panel.set_record(record._replace(download_error=None))
+        self.assertTrue(panel._error.isHidden())
+        self.assertEqual(panel._error.toPlainText(), "")
 
 
 if __name__ == "__main__":

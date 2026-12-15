@@ -17,6 +17,23 @@ from lexifluent import library_types as types
 from lexifluent import library_views as views
 from lexifluent import playback_progress as playback
 from lexifluent import pipeline_progress as progress
+from lexifluent import whisper_local
+
+
+def error_text(error: str) -> str:
+    """Give the same recovery instructions in details and tooltips, e.g. after a retry."""
+
+    if whisper_local.missing(error):
+        if whisper_local.INSTALL.endswith(".cmd"):
+            action = i18n.tr('Close Lexifluent, double-click {command} in the project folder, then reopen the app.',
+                             command=whisper_local.INSTALL)
+        else:
+            action = i18n.tr('Close Lexifluent, run {command} in the project folder, then reopen the app.',
+                             command=whisper_local.INSTALL)
+        title = i18n.tr('Whisper not installed')
+        alternative = i18n.tr('Or select a hosted transcription service in {providers}.', providers=i18n.tr("AI providers"))
+        return f"{title}. {action} {alternative}"
+    return i18n.tr('Last error: {download_error}', download_error=error)
 
 
 SORT_ROLE = QtCore.Qt.ItemDataRole.UserRole + 1
@@ -349,7 +366,11 @@ class VideoTableModel(QtCore.QAbstractTableModel):
         if not record:
             return None
         video_id = record.meta.identity.video_id
-        return self._progress.get(video_id) or self._durable_progress.get(video_id)
+        update = self._progress.get(video_id) or self._durable_progress.get(video_id)
+        if update and update.stage in {progress.Stage.FAILED, progress.Stage.INTERRUPTED}:
+            if whisper_local.missing(record.download_error or update.label):
+                return update._replace(label=i18n.tr('Whisper not installed'))
+        return update
 
     def issue_at(self, row: int) -> str | None:
         """Return cached artifact health without touching the filesystem.
@@ -504,11 +525,15 @@ class VideoTableModel(QtCore.QAbstractTableModel):
                 overall = progress.overall_fraction(update)
                 text = i18n.tr('{label} · overall {overall:.0%}', label=i18n.tr(update.label), overall=overall)
                 if update.stage is progress.Stage.INTERRUPTED and record.download_error:
-                    text += f"\n{record.download_error}"
+                    if whisper_local.missing(record.download_error):
+                        text = self._progress.get(update.video_id, update).label
+                    text += f"\n{error_text(record.download_error)}"
+                elif record.download_error and update.stage is progress.Stage.FAILED:
+                    return error_text(record.download_error)
                 return text
             if column == WATCHED_COLUMN and (watched := self.watched_at(index.row())):
                 return watched.tooltip
-            return record.download_error or record.meta.identity.title
+            return error_text(record.download_error) if record.download_error else record.meta.identity.title
         if role == QtCore.Qt.ItemDataRole.TextAlignmentRole and column in {
             DURATION_COLUMN,
             SIZE_COLUMN,

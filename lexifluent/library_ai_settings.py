@@ -198,7 +198,8 @@ class ProfilesPage(QtWidgets.QWidget):
         self._model = QtWidgets.QComboBox()
         self._model.addItems(cfg.MODEL_CHOICES)
         self._device = QtWidgets.QComboBox()
-        self._device.addItem("NVIDIA CUDA", "cuda")
+        if cfg.whisper_device() == "cuda":
+            self._device.addItem("NVIDIA CUDA", "cuda")
         self._device.addItem("CPU", "cpu")
         self._speech_model = QtWidgets.QLabel()
         self._text_model = QtWidgets.QLabel()

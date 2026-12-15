@@ -10,6 +10,7 @@ from typing import NamedTuple
 
 from tools import desktop
 from tools import upgrade_checkout
+from tools import whisper_device
 from lexifluent import cfg
 from lexifluent import proc
 from lexifluent import windows_tools
@@ -29,6 +30,14 @@ class Options(NamedTuple):
         if self.whisper != "none":
             extras.append(f"whisper-{self.whisper}")
         return extras
+
+    def sync(self) -> int:
+        """Install one concrete selection, e.g. retain Piper when retrying Whisper on CPU."""
+
+        cmd = ["uv", "sync", "--locked", "--project", str(cfg.PROJECT_DIR)]
+        for extra in self.extras():
+            cmd.extend(("--extra", extra))
+        return subprocess.run(cmd, check=False).returncode
 
 
 def _installed_options(python: Path) -> Options:
@@ -54,7 +63,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--update", action="store_true", help="Update a clean main checkout to the latest stable version.")
     parser.add_argument("--piper", action=argparse.BooleanOptionalAction, help="Install or remove local Piper.")
-    parser.add_argument("--whisper", choices=("none", "cpu", "cuda"), help="Choose the local Whisper runtime.")
+    parser.add_argument("--whisper", nargs="?", const="auto", choices=("auto", "none", "cpu", "cuda"),
+                        help="Install local Whisper. Detect CUDA or CPU when no device is specified.")
     parser.add_argument("--desktop", action=argparse.BooleanOptionalAction, default=False,
                         help="Register the desktop app in the current user's application menu.")
     argv = sys.argv[1:] if argv is None else argv
@@ -72,8 +82,7 @@ def main(argv: list[str] | None = None) -> int:
             print(str(exc), file=sys.stderr)
             return 1
     paths = proc.venv_paths()
-    env = paths["venv_dir"]
-    path = env.with_name(f"{env.name.removeprefix('.')}.install-options.json")
+    path = cfg.install_receipt()
     if path.exists():
         saved = Options(**json.loads(path.read_text(encoding="utf-8")))
     elif args.piper is not None and args.whisper is not None:
@@ -85,13 +94,21 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Could not read the installed engines: {exc}. Choose --piper or --no-piper and --whisper explicitly.",
                   file=sys.stderr)
             return 1
-    options = Options(saved.piper if args.piper is None else args.piper, args.whisper or saved.whisper)
-    cmd = ["uv", "sync", "--locked", "--project", str(cfg.PROJECT_DIR)]
-    for extra in options.extras():
-        cmd.extend(("--extra", extra))
-    result = subprocess.run(cmd, check=False)
-    if result.returncode:
-        return result.returncode
+    device = args.whisper or saved.whisper
+    if args.whisper == "auto":
+        print("Checking NVIDIA CUDA support for Whisper...", flush=True)
+        device = "cuda" if whisper_device.probe(Path(sys.executable)) else "cpu"
+        print(f"Whisper auto-detection selected {device.upper()}.", flush=True)
+    options = Options(saved.piper if args.piper is None else args.piper, device)
+    if code := options.sync():
+        return code
+    if args.whisper == "auto" and device == "cuda":
+        print("Testing Whisper's CUDA runtime with PyTorch...", flush=True)
+        if not whisper_device.probe(paths["python"], verify=True):
+            print("CUDA test failed. Installing CPU Whisper instead.", flush=True)
+            options = options._replace(whisper="cpu")
+            if code := options.sync():
+                return code
     yield_files.atomic_write(path, json.dumps(options._asdict(), indent=2) + "\n")
     if args.desktop:
         try:
