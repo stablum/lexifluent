@@ -165,7 +165,7 @@ class SchemaDbMixin:
         """
 
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        migrations = (self._migrate_initial,)
+        migrations = (self._migrate_initial, vocabulary_db.upgrade_reference_tokens)
         with self._connect() as conn:
             version = _version(conn, len(migrations))
             if version < len(migrations):

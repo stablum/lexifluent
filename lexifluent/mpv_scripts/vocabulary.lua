@@ -4,10 +4,12 @@ local utils = require 'mp.utils'
 local overlay = mp.create_osd_overlay('ass-events')
 local measure = mp.create_osd_overlay('ass-events')
 measure.hidden, measure.compute_bounds = true, true
-local config, tracks, requests, marks, metrics = nil, {}, {}, {}, {}
+local config, tracks, requests, marks, links, metrics = nil, {}, {}, {}, {}, {}
 local enabled, bound, pending_render = true, false, false
-local boxes, hovered, serial, last_request = {}, nil, 0, 0
-local message, message_until = {}, 0
+local boxes, hovered, serial = {}, nil, 0
+local rows, screen = {}, 0
+local feedback_seconds = 6
+local saved_tint, gloss_tint, note_tint = '8FE79A', '66D1FF', 'D4CBC5'
 local routes = {
     {prefix = '', sid = 'sid', visible = 'sub-visibility', wanted = true},
     {prefix = 'secondary-', sid = 'secondary-sid', visible = 'secondary-sub-visibility', wanted = true},
@@ -154,29 +156,47 @@ local function layout(track_idx, cue_idx, w, h)
     return result
 end
 
--- Display feedback within the same mpv surface; e.g. an API failure never removes a saved mark.
-local function toast(text, meaning)
-    message = {text = text, meaning = meaning and plain(meaning.meaning) or '',
-               note = meaning and plain(meaning.note) or '',
-               font = message.font or 'Segoe UI', scale = message.scale or 0.04}
-    message_until = mp.get_time() + 6
-    mp.set_property_native('user-data/lexifluent/word-feedback', message)
+-- Give each update its own reading time; e.g. a lookup finishes after the next cue starts.
+local function show_feedback(row, text, result)
+    row.text = text
+    row.meaning = result and plain(result.meaning) or ''
+    row.note = result and plain(result.note) or ''
+    row.expires = mp.get_time() + feedback_seconds
     schedule()
-    mp.add_timeout(6.1, schedule)
+    mp.add_timeout(feedback_seconds, schedule)
 end
 
--- Separate the gloss from supporting text; e.g. gold "walked" above a muted tense note.
+-- Center a single stack so entries and their notes can never overlap each other.
 local function feedback(w, h)
-    local size = h * message.scale
-    local text = escape(message.text)
-    if message.meaning ~= '' then
-        text = text .. ' · {\\1c&H' .. color('#FFD166') .. '&\\b1}' .. escape(message.meaning)
+    local visible, retained = {}, {}
+    local now = mp.get_time()
+    for _, row in ipairs(rows) do
+        local showing = row.screen == screen or now < row.expires
+        if showing then visible[#visible + 1] = row end
+        if showing or requests[row.request] then retained[#retained + 1] = row end
     end
-    if message.note ~= '' then
-        text = text .. '{\\1c&H' .. color('#C5CBD4') .. '&\\b0}\\N' .. escape(message.note)
+    rows = retained
+    mp.set_property_native('user-data/lexifluent/word-feedback', visible)
+    if #visible == 0 then return end
+
+    local lines, height = {}, 0
+    for _, row in ipairs(visible) do
+        height = height + row.scale * (row.note == '' and 1 or 2)
     end
-    return string.format('{\\an8\\pos(%.1f,%.1f)\\fn%s\\fs%.3f\\bord1.5\\shad0\\1c&H%s&}%s',
-        w / 2, h * 0.48, message.font, size, color('#C5CBD4'), text)
+    local scale = math.min(1, 0.5 / height)
+    for _, row in ipairs(visible) do
+        local style = string.format('{\\fn%s\\fs%.3f\\1c&H%s&\\b0}', row.font, h * row.scale * scale, note_tint)
+        local label = #visible > 1 and (row.word .. ' · ') or ''
+        local line = style .. escape(label .. row.text)
+        if row.meaning ~= '' then
+            line = line .. ' · {\\1c&H' .. gloss_tint .. '&\\b1}' .. escape(row.meaning)
+        end
+        if row.note ~= '' then
+            line = line .. '\\N' .. style .. escape(row.note)
+        end
+        lines[#lines + 1] = line
+    end
+    return string.format('{\\an5\\pos(%.1f,%.1f)\\bord1.5\\shad0}%s', w / 2, h / 2, table.concat(lines, '\\N'))
 end
 
 -- Capture mouse-down once, including double-clicks; e.g. two intentional clicks add two entries.
@@ -185,15 +205,22 @@ local function click(e)
     update_hover()
     if not hovered or not config then return end
     local _, h = mp.get_osd_size()
-    -- Match the clicked subtitle even after resizing; e.g. the large Dutch secondary track.
-    message.font, message.scale = hovered.font, hovered.size / h
-    serial, last_request = serial + 1, serial + 1
+    serial = serial + 1
     local key = mark_key(hovered.track, hovered.cue, hovered.token)
-    requests[serial] = {key = key}
+    local row
+    for _, existing in ipairs(rows) do
+        if existing.screen == screen and existing.key == key then row = existing; break end
+    end
+    if not row then
+        row = {key = key, screen = screen, word = hovered.display}
+        rows[#rows + 1] = row
+    end
+    row.request, row.font, row.scale = serial, hovered.font, hovered.size / h
+    requests[serial] = {row = row}
+    show_feedback(row, '...')
     mp.commandv('script-message', 'vocab-click', utils.format_json({request = serial,
         track = hovered.track, cue = hovered.cue, token = hovered.token,
         position = mp.get_property_number('time-pos', 0)}))
-    toast('...')
 end
 
 -- Bind the mouse only over a word; e.g. the normal seekbar and window dragging keep working.
@@ -227,33 +254,38 @@ render = function()
     local w, h = mp.get_osd_size()
     if not config or w < 10 or h < 10 then return end
     local events = {}
+    local next_screen = false
     boxes = {}
     overlay.res_x, overlay.res_y = w, h
     for _, route in ipairs(routes) do
         local idx, track = selected_track(route)
         local cue_idx = track and current_cue(route, track)
-        local key = cue_idx and (idx .. ':' .. cue_idx .. ':' .. w .. ':' .. h)
+        local cue_key = cue_idx and (idx .. ':' .. cue_idx)
+        local key = cue_key and (cue_key .. ':' .. w .. ':' .. h)
         if key and route.layout_key ~= key then
             route.layout = layout(idx, cue_idx, w, h)
             route.layout_key = key
         end
         local active = enabled and key ~= nil and route.layout ~= nil
         takeover(route, active)
+        -- A gap or a resize does not replace a subtitle screen; the next visible cue does.
+        if cue_key and cue_key ~= route.cue_key and route.wanted then next_screen = true end
+        route.cue_key = cue_key
         if active and route.wanted then
             for _, box in ipairs(route.layout) do
                 boxes[#boxes + 1] = box
                 local key = mark_key(box.track, box.cue, box.token)
                 local saved = marks[key]
                 box.saved = saved or false
+                box.linked = links[key] or false
                 local hover = hovered and key == mark_key(hovered.track, hovered.cue, hovered.token)
-                local tint = saved and '8FE79A' or (hover and 'FFFFFF' or box.tint)
+                local tint = (saved or box.linked) and saved_tint or (hover and 'FFFFFF' or box.tint)
                 events[#events + 1] = event(box, tint, saved or hover)
             end
         end
     end
-    if message_until > mp.get_time() then
-        events[#events + 1] = feedback(w, h)
-    end
+    if next_screen then screen = screen + 1 end
+    events[#events + 1] = feedback(w, h)
     overlay.data = table.concat(events, '\n')
     overlay:update()
     -- A namespaced inspectable property also supports genuine mpv integration tests.
@@ -287,15 +319,19 @@ mp.register_script_message('vocab-result', function(document)
     if not last.request or result.request >= last.request then
         mp.set_property_native('user-data/lexifluent/last-save', result)
     end
-    if result.saved then marks[request.key] = true end
+    local row = request.row
+    if result.saved then marks[row.key] = true end
+    for _, link in ipairs(result.links or {}) do
+        links[mark_key(link.track, link.cue, link.token)] = true
+    end
     -- Completion messages omit counts; retain the durable save's snapshot for this click.
     request.clicks, request.videos = result.clicks or request.clicks, result.videos or request.videos
     local counts = string.format('%s/%s', request.clicks or '?', request.videos or '?')
-    if result.request == last_request then
-        if not result.saved then toast('Could not save word: ' .. (result.error or 'storage error'))
-        elseif result.state == 'ready' then toast(counts, result)
-        elseif result.state == 'failed' then toast(counts .. ' · retry in Vocabulary')
-        else toast(counts .. ' · ...')
+    if result.request == row.request then
+        if not result.saved then show_feedback(row, 'Could not save word: ' .. (result.error or 'storage error'))
+        elseif result.state == 'ready' then show_feedback(row, counts, result)
+        elseif result.state == 'failed' then show_feedback(row, counts .. ' · retry in Vocabulary')
+        else show_feedback(row, counts .. ' · ...')
         end
     end
     if result.state == 'ready' or result.state == 'failed' or not result.saved then requests[result.request] = nil end
@@ -304,7 +340,8 @@ end)
 
 mp.add_key_binding('Ctrl+Shift+v', 'vocab-toggle', function()
     enabled = not enabled
-    toast(enabled and 'Clickable subtitles enabled' or 'Normal subtitles enabled')
+    mp.osd_message(enabled and 'Clickable subtitles enabled' or 'Normal subtitles enabled', feedback_seconds)
+    schedule()
 end)
 
 for _, name in ipairs({'sub-text', 'secondary-sub-text', 'sub-start/full', 'secondary-sub-start/full',

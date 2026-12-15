@@ -205,19 +205,22 @@ class VocabularyTests(unittest.TestCase):
     def test_translation_payload_is_contextual_and_schema_validated(self, request) -> None:
         """Use the existing client and no media paths; e.g. translate a selected token only."""
 
-        request.return_value = {"output_text": json.dumps(MEANING._asdict())}
+        aligned = MEANING._replace(reference_tokens=(1, 3))
+        request.return_value = {"output_text": json.dumps(aligned._asdict())}
         ctx = self._transcript.context(0, 2, target_language='it')._replace(reference_hint='Andai a casa.')
         result = self._translator.translate(ctx.document())
         payload = request.call_args.args[1]
-        self.assertEqual(result, MEANING)
+        self.assertEqual(result, aligned)
         self.assertTrue(payload["text"]["format"]["strict"])
         self.assertFalse(payload["store"])
         sent = json.loads(payload["input"])
         self.assertEqual(sent["span"], [9, 13])
-        self.assertEqual(sent['reference_text'], 'Andai a casa.')
+        self.assertEqual(sent['reference_text'], {"1": "Andai", "2": "a", "3": "casa."})
         self.assertNotIn('english', sent)
         self.assertIn('lemma_meaning and note in Italian', payload['instructions'])
         self.assertNotIn("video.mkv", json.dumps(payload))
+        request.return_value = {"output_text": json.dumps(aligned._replace(reference_tokens=(1, 4))._asdict())}
+        self.assertEqual(self._translator.translate(ctx.document()), MEANING)
         request.return_value = {"output_text": '{"meaning":"walked"}'}
         with self.assertRaises(ValueError):
             self._translator.translate(ctx.document())

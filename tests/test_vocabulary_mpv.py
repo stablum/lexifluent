@@ -39,9 +39,10 @@ class FakeTranslator(vocabulary_translate.WordTranslator):
 
         if not self._gate.wait(5):
             raise TimeoutError("mpv did not release the test translation")
-        gloss = {"geïnteresseerd": "interested", "in": "in", "liep": "walked"}[document["word"]]
+        gloss, links = {"geïnteresseerd": ("interested", (2, 3)), "in": ("in", (4,)),
+                        "liep": ("walked", (2,))}[document["word"]]
         note = "Adjective describing interest." if gloss == "interested" else ""
-        return words.Meaning(gloss, document["word"], "test gloss", "test", note, "", False)
+        return words.Meaning(gloss, document["word"], "test gloss", "test", note, "", False, links)
 
 
 class ProbeClient:
@@ -93,11 +94,11 @@ class MpvVocabularyTests(unittest.TestCase):
             subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
                             "color=c=0x1c2430:s=960x540:r=5:d=12", "-c:v", "libx264",
                             "-preset", "ultrafast", str(video)], check=True, creationflags=flags, timeout=15)
-            nl, en, ass = root / "sample.srt", root / "sample.en.srt", root / "sample.ass"
+            nl, en = root / "sample.srt", root / "sample.en.srt"
             nl.write_text("1\n00:00:01,000 --> 00:00:06,000\nIk ben geïnteresseerd in de Nederlandse taal.\n\n"
-                          "2\n00:00:06,000 --> 00:00:11,000\nIk liep naar huis.\n", encoding="utf-8")
+                          "2\n00:00:07,000 --> 00:00:11,000\nIk liep naar huis.\n", encoding="utf-8")
             en.write_text("1\n00:00:01,000 --> 00:00:06,000\nI am interested in the Dutch language.\n\n"
-                          "2\n00:00:06,000 --> 00:00:11,000\nI walked home.\n", encoding="utf-8")
+                          "2\n00:00:07,000 --> 00:00:11,000\nI walked home.\n", encoding="utf-8")
             prefs = playback.PlaybackPrefs.defaults()
             loaded = playback.dual_subtitle_playback_paths([en, nl], prefs, root)
             db = library_db.LibraryDb(root / "catalog.sqlite3")
@@ -116,7 +117,7 @@ class MpvVocabularyTests(unittest.TestCase):
                            "--geometry=960x540", "--sub-auto=no", "--sid=1", "--secondary-sid=2",
                            f"--sub-file={en}", f"--sub-file={loaded[1]}", f"--script={script}",
                            f"--script={driver}", f"--log-file={log}", monitor.mpv_option, str(video)]
-                    result = subprocess.run(cmd, capture_output=True, timeout=20, creationflags=flags)
+                    result = subprocess.run(cmd, capture_output=True, timeout=30, creationflags=flags)
                 debug = "\n".join(line for line in log.read_text(encoding="utf-8").splitlines()
                                   if "[vocabulary]" in line or "vocab-click" in line or "script-binding" in line)
                 self.assertEqual(result.returncode, 0, f"{client.results}\nclicks={client.clicks}\n{debug[-7000:]}")
@@ -128,8 +129,8 @@ class MpvVocabularyTests(unittest.TestCase):
                 self.assertEqual(rows["geïnteresseerd"]["videos"], 1)
                 history = db.word_history("nl", "liep")
                 self.assertEqual(len(history), 2)
-                self.assertEqual(history[0]["cue_start_ms"], 6000)
-                self.assertAlmostEqual(history[0]["position_seconds"], 7, delta=0.25)
+                self.assertEqual(history[0]["cue_start_ms"], 7000)
+                self.assertAlmostEqual(history[0]["position_seconds"], 8, delta=0.25)
             finally:
                 gate.set()
                 service.close()

@@ -105,6 +105,20 @@ WITH ready AS (
 """
 
 
+def upgrade_reference_tokens(conn) -> None:
+    """Store linked subtitle token numbers with their lookup, including cached replays."""
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(vocab_lookups)")}
+    if "reference_tokens" not in columns:
+        conn.execute("ALTER TABLE vocab_lookups ADD COLUMN reference_tokens TEXT NOT NULL DEFAULT '[]'")
+
+
+def _lookup_result(row) -> dict:
+    """Decode persisted lookup metadata for callbacks, e.g. a cached word click."""
+    result = dict(row)
+    result["reference_tokens"] = json.loads(result["reference_tokens"])
+    return result
+
+
 class VocabularyDbMixin(learning.LearningDbMixin, cleanup.CleanupDbMixin):
     """Keep vocabulary transactions independent from channel queries; e.g. CLI capture."""
 
@@ -138,7 +152,7 @@ class VocabularyDbMixin(learning.LearningDbMixin, cleanup.CleanupDbMixin):
                          "cue_start_ms,cue_end_ms,token_start,token_end) VALUES(?,?,?,?,?,?,?,?,?,?)",
                          (selection.event_id, source_id, lookup_id, ctx.surface, selection.clicked_at,
                           selection.position, ctx.cue.start_ms, ctx.cue.end_ms, ctx.token.start, ctx.token.end))
-            result = dict(conn.execute("SELECT * FROM vocab_lookups WHERE id=?", (lookup_id,)).fetchone())
+            result = _lookup_result(conn.execute("SELECT * FROM vocab_lookups WHERE id=?", (lookup_id,)).fetchone())
             counts = conn.execute("SELECT COUNT(*), COUNT(DISTINCT c.source_id) FROM vocab_clicks c "
                                   "JOIN vocab_lookups l ON l.id=c.lookup_id WHERE l.word_id=?", (word_id,)).fetchone()
             result.update(clicks=counts[0], videos=counts[1])
@@ -181,11 +195,11 @@ class VocabularyDbMixin(learning.LearningDbMixin, cleanup.CleanupDbMixin):
                              "WHERE id=? AND state='working' AND lease_owner=?", (result, time.time(), lookup_id, owner))
             else:
                 cursor = conn.execute("UPDATE vocab_lookups SET state='ready',meaning=?,lemma=?,lemma_norm=?,"
-                             "lemma_meaning=?,part_of_speech=?,note=?,expression=?,ambiguous=?,"
+                             "lemma_meaning=?,part_of_speech=?,note=?,expression=?,ambiguous=?,reference_tokens=?,"
                              "error=NULL,lease_until=NULL,lease_owner=NULL,updated_at=? WHERE id=? AND state='working' AND lease_owner=?",
                              (result.meaning, result.lemma, words.normalized(result.lemma), result.lemma_meaning,
                               result.part_of_speech, result.note, result.expression, int(result.ambiguous),
-                              time.time(), lookup_id, owner))
+                              json.dumps(result.reference_tokens), time.time(), lookup_id, owner))
                 if cursor.rowcount:
                     self._accretion_compound(conn, lookup_id)
 
@@ -193,7 +207,7 @@ class VocabularyDbMixin(learning.LearningDbMixin, cleanup.CleanupDbMixin):
         """Read translation state for acknowledgements; e.g. another process completed it."""
 
         with self._connect() as conn:
-            return dict(conn.execute("SELECT * FROM vocab_lookups WHERE id=?", (lookup_id,)).fetchone())
+            return _lookup_result(conn.execute("SELECT * FROM vocab_lookups WHERE id=?", (lookup_id,)).fetchone())
 
     def retry_word_lookups(self) -> int:
         """Retry failed translations without adding clicks; e.g. after fixing an API key."""

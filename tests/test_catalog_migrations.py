@@ -39,7 +39,7 @@ class CatalogMigrations(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT value FROM settings WHERE key='language'").fetchone()[0], "nl")
         self.assertEqual(self.db.setting("language", ""), "nl")
         with self.db._connect() as conn:
-            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 1)
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 2)
             self.assertFalse(conn.execute("PRAGMA foreign_key_check").fetchall())
 
     def test_error_after_schema_script_rolls_back_tables_and_version(self) -> None:

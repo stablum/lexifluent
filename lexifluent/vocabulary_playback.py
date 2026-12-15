@@ -95,20 +95,33 @@ class WordCapture:
             if any(type(value) is not int or not 0 < value < 1_000_000_000 for value in indices):
                 raise ValueError("invalid word selection indices")
             transcript = self._tracks[data["track"] - 1]
-            hint = next((track for track in self._tracks if track.language == self._reference), None)
-            ctx = transcript.context(data["cue"] - 1, data["token"] - 1, hint, target_language=self._reference)
+            reference = next(((idx, track) for idx, track in enumerate(self._tracks, start=1)
+                              if track is not transcript and track.language == self._reference), None)
+            ctx = transcript.context(data["cue"] - 1, data["token"] - 1, reference[1] if reference else None,
+                                     target_language=self._reference)
             position = data["position"]
             if type(position) not in {float, int} or not math.isfinite(position) or position < 0:
                 raise ValueError("invalid playback position")
             selection = words.Selection(self._source, ctx, position, time.time(), f"{self._nonce}:{request}")
-            self._service.submit(selection, lambda result: self._reply(request, result))
+            self._service.submit(selection, lambda result: self._reply(request, result, reference, ctx.cue))
         except (ValueError, KeyError, IndexError, TypeError, RuntimeError) as exc:
             self._reply(request, {"saved": False, "error": str(exc)})
 
-    def _reply(self, request: int | None, result: dict) -> None:
+    def _reply(self, request: int | None, result: dict, reference: tuple[int, words.Transcript] | None = None,
+               cue: words.Cue | None = None) -> None:
         """Send only display-safe fields; e.g. never send an API response body into ASS tags."""
 
         sender = self._send
         if sender:
             fields = {key: result.get(key) for key in ("saved", "state", "meaning", "note", "error", "clicks", "videos")}
+            if reference and cue and (indices := result.get("reference_tokens")):
+                track_idx, transcript = reference
+                tokens = [(cue_idx, token_idx, token)
+                          for cue_idx, item in transcript.overlapping(cue)
+                          for token_idx, token in enumerate(item.tokens, start=1)]
+                fields["links"] = [
+                    {"track": track_idx, "cue": cue_idx, "token": token_idx}
+                    for idx, (cue_idx, token_idx, token) in enumerate(tokens, start=1)
+                    if idx in indices and token.end > token.start
+                ]
             sender("vocabulary", "vocab-result", {"request": request, **fields})

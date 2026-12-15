@@ -11,6 +11,7 @@ import json
 import os
 import re
 import unicodedata
+from collections.abc import Iterator
 from pathlib import Path
 from typing import NamedTuple
 
@@ -114,6 +115,7 @@ class Meaning(NamedTuple):
     note: str
     expression: str
     ambiguous: bool
+    reference_tokens: tuple[int, ...] = ()
 
     @classmethod
     def parse(cls, text: str) -> Meaning:
@@ -122,12 +124,16 @@ class Meaning(NamedTuple):
         data = json.loads(text)
         if not isinstance(data, dict) or set(data) != set(cls._fields):
             raise ValueError("word translation has unexpected fields")
-        for field in cls._fields[:-1]:
+        for field in cls._fields[:-2]:
             if not isinstance(data[field], str) or len(data[field]) > 2000:
                 raise ValueError(f"invalid word translation field: {field}")
             data[field] = data[field].strip()
         if type(data["ambiguous"]) is not bool or not data["meaning"] or not data["lemma"]:
             raise ValueError("word translation needs a meaning, lemma, and ambiguity flag")
+        tokens = data["reference_tokens"]
+        if not isinstance(tokens, list) or any(type(idx) is not int or idx < 1 for idx in tokens):
+            raise ValueError("invalid reference subtitle token numbers")
+        data["reference_tokens"] = tuple(sorted(set(tokens)))
         return cls(**data)
 
 
@@ -167,10 +173,14 @@ class Transcript:
         after = " ".join(item.text for item in self.cues[cue_idx + 1:cue_idx + 3])
         translated = ""
         if reference and reference is not self:
-            overlaps = [item.text for item in reference.cues
-                        if item.start_ms < cue.end_ms and item.end_ms > cue.start_ms]
-            translated = " ".join(overlaps)
+            translated = " ".join(item.text for _, item in reference.overlapping(cue))
         return Context(self.language, cue, token, before, after, translated, target_language)
+
+    def overlapping(self, cue: Cue) -> Iterator[tuple[int, Cue]]:
+        """Find the paired subtitle cues in display order, e.g. one long cue spans two short ones."""
+        for idx, item in enumerate(self.cues, start=1):
+            if item.start_ms < cue.end_ms and item.end_ms > cue.start_ms:
+                yield idx, item
 
     def payload(self) -> list[dict[str, object]]:
         """Give Lua authoritative indices and word spans; e.g. no duplicate tokenizer."""
