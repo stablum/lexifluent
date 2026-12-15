@@ -24,10 +24,10 @@ from lexifluent import library_metadata_db
 from lexifluent import library_pipeline
 from lexifluent import library_removal
 from lexifluent import library_types as types
+from lexifluent import mpv_process
 from lexifluent import playback
 from lexifluent import playback_progress
 from lexifluent import output_lock
-from lexifluent import proc
 from lexifluent import task_cancel
 from lexifluent import youtube
 from lexifluent import vocabulary
@@ -548,7 +548,7 @@ class LibraryService(
                 policy = self.db.watch_policy()
                 if not playback_progress.make(video_id, position, duration, policy=policy).completed:
                     start_seconds = position
-        proc.require_command("mpv")
+        mpv_process.require()
         srts = playback.sidecar_subtitles(record.local.path, self.db.pair.reference)
 
         def save(update: playback_progress.Update) -> None:

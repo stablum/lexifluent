@@ -114,7 +114,7 @@ class MpvVocabularyTests(unittest.TestCase):
                 with mpv_ipc.MpvMonitor(client=client) as monitor:
                     cmd = ["mpv", "--no-config", "--load-scripts=no", "--osc=no", "--audio=no",
                            "--pause=yes", "--start=2", "--keep-open=yes", "--window-minimized=yes",
-                           "--geometry=960x540", "--sub-auto=no", "--sid=1", "--secondary-sid=2",
+                           "--hidpi-window-scale=no", "--sub-auto=no", "--sid=1", "--secondary-sid=2",
                            f"--sub-file={en}", f"--sub-file={loaded[1]}", f"--script={script}",
                            f"--script={driver}", f"--log-file={log}", monitor.mpv_option, str(video)]
                     result = subprocess.run(cmd, capture_output=True, timeout=30, creationflags=flags)

@@ -476,14 +476,12 @@ To skip the menu and refresh all Windows video tools and the saved Python
 engines, run `install.cmd --install-tools`. Windows setup checks the origin
 of each tool separately, including uv.
 
-- If a tool is missing, Scoop is preferred. The extras bucket is added if
-  needed for mpv. Without Scoop, setup uses WinGet from Microsoft's App
-  Installer. The initial Python bootstrap can install uv directly.
+- For missing FFmpeg or Deno, setup prefers Scoop, then WinGet from Microsoft's
+  App Installer. The initial Python bootstrap can install uv directly.
 - Existing tools are updated only through a recognized original package
-  manager (Scoop, WinGet portable packages or Chocolatey). An update failure
-  stops setup without switching managers. For uv installed by Lexifluent,
-  the bootstrap checks its saved executable hash before updating an older
-  version to the project's pinned version.
+  manager (Scoop, WinGet portable packages or Chocolatey). For uv installed by
+  Lexifluent, the bootstrap checks its saved executable hash before updating
+  an older version to the project's pinned version.
 - Manual, held or unidentified tools are kept in place. Setup searches common
   installation folders and Windows registrations for missing commands. When
   it finds the executable, it adds its directory to the current user's PATH
@@ -491,9 +489,14 @@ of each tool separately, including uv.
   If a registration exists but the executable cannot be located, setup reports
   the incomplete installation and avoids installing a duplicate. Portable
   files in arbitrary unregistered folders cannot be detected reliably.
-- When mpv is selected, setup runs the player with `--no-config --version`
-  after checking PATH. This can catch an incompatible build before the first
-  playback attempt. See [mpv exits with a Windows CPU error](#mpv-exits-with-a-windows-cpu-error).
+- When mpv is selected, setup checks the system player. If it is missing or
+  setup cannot use it, Lexifluent installs the official Windows build for the
+  CPU architecture. On x86-64 CPUs without AVX2, including AMD FX, setup selects
+  the standard build directly. It verifies the archive's SHA-256 and plays a
+  test frame before selecting the player in `%LOCALAPPDATA%\lexifluent\tools\mpv`.
+  The desktop app and CLI open this copy by absolute path. **update.cmd** runs the same checks for
+  selected components and refreshes the managed player when the pinned release
+  changes. An interrupted or failed download leaves the previous selection in place.
 
 If an older installer asked you to put mpv on PATH, close Lexifluent and
 double-click **update.cmd** in your Git checkout. On version 0.7.39 or later,
@@ -5161,26 +5164,16 @@ for your system architecture and rerun `install.cmd`.
 ### mpv exits with a Windows CPU error
 
 Windows reports `3221225501` (`0xC000001D`) when a program executes an illegal
-CPU instruction. Lexifluent shows the player path and the error code. Older
-Intel and AMD processors without AVX2 need the standard x86_64 build of mpv.
-The [mpv Windows release](https://github.com/mpv-player/mpv/releases/latest)
-offers an **x86_64 (full)** archive. Shinchiro's plain `mpv-x86_64-*.7z`
-is another option. Its `x86_64-v3` archive requires newer CPU instructions.
+CPU instruction. An older Intel or AMD PC can run the standard x86_64 build
+of mpv. The x86_64-v3 build requires newer instructions, including AVX2.
 
-Run this in PowerShell to find the player and test whether it starts on its own:
+Quit Lexifluent from the tray. In a Git checkout, run **update.cmd** to get
+version 0.7.76 or later. If mpv was skipped in setup, run **install-tools.cmd**
+and select **mpv**. This installs the standard build automatically on x86-64
+without AVX2. Reopen Lexifluent and play the same downloaded video.
 
-```powershell
-where.exe mpv.exe
-mpv.exe --no-config --version | Out-Host
-$LASTEXITCODE
-```
-
-If that test gives the same error, replace the incompatible player with the
-standard build and make its directory the first mpv entry on PATH. Quit
-Lexifluent from the tray, reopen it, and play the same downloaded video.
-If the version check succeeds but playback still crashes, look for the
-`mpv.exe` Application Error in Windows Event Viewer and note the faulting
-module.
+If playback still crashes, the error shows the exact player path. Check the
+`mpv.exe` Application Error in Windows Event Viewer for the faulting module.
 
 ### Linux installation or startup fails
 

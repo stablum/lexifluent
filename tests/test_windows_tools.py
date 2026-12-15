@@ -1,5 +1,7 @@
 """Verify Windows tool setup without modifying installed programs."""
 
+import hashlib
+import io
 import os
 from pathlib import Path
 import shutil
@@ -8,9 +10,12 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
+import zipfile
 
 from lexifluent import app
 from lexifluent import cfg
+from lexifluent import mpv_process
+from lexifluent import windows_mpv
 from lexifluent import windows_tools
 
 
@@ -23,11 +28,18 @@ class ToolTests(unittest.TestCase):
         self._commands = {}
         self._run = self.enterContext(mock.patch.object(windows_tools.proc, "run"))
         self._run.return_value.returncode = 0
-        self.enterContext(mock.patch.object(shutil, "which", side_effect=self._commands.get))
+        self.enterContext(mock.patch.object(shutil, "which", side_effect=self._which))
         self._outside = self.enterContext(mock.patch.object(windows_tools, "_outside_path", return_value=None))
         self._refresh = self.enterContext(mock.patch.object(windows_tools, "refresh_path"))
         self._persist = self.enterContext(mock.patch.object(windows_tools, "_persist"))
         self._probe_mpv = self.enterContext(mock.patch.object(windows_tools.mpv_process, "run"))
+        self._arch = self.enterContext(mock.patch.object(windows_mpv, "architecture", return_value=None))
+        self.enterContext(mock.patch.object(mpv_process, "managed_exe", return_value=None))
+
+    def _which(self, name: str) -> str | None:
+        """Expose a mock PATH entry, e.g. mpv.exe when the setup runs on Windows."""
+
+        return self._commands.get(name.removesuffix(".exe"))
 
     def test_scoop_preferred_and_adds_extras(self) -> None:
         """A missing mpv needs extras while unrelated manual installs stay untouched."""
@@ -132,6 +144,49 @@ class ToolTests(unittest.TestCase):
         self._run.assert_not_called()
         self._probe_mpv.assert_called_once_with(["--no-config", "--version"], probe=True)
 
+    def test_no_avx2_provisions_standard_mpv_before_package_updates(self) -> None:
+        """Repair an old CPU even if an existing optimized player appears on PATH."""
+
+        self._arch.return_value = "x86_64"
+        self._commands.update(mpv="mpv")
+        stages = mock.Mock()
+        stages.update.side_effect = RuntimeError("Deno setup failed")
+        with (
+            mock.patch.object(windows_mpv, "needs_baseline", return_value=True),
+            mock.patch.object(windows_mpv, "install", stages.mpv),
+            mock.patch.object(windows_tools, "_install_packages", stages.update),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "Deno setup failed"):
+                windows_tools.install(("mpv", "deno"))
+        self.assertEqual(stages.mock_calls, [mock.call.mpv("x86_64"), mock.call.update(("deno",))])
+        self._probe_mpv.assert_not_called()
+        self._run.assert_not_called()
+
+    def test_arm64_without_mpv_needs_no_package_manager(self) -> None:
+        """Fetch the native build when neither WinGet nor Scoop is installed."""
+
+        self._arch.return_value = "aarch64"
+        with mock.patch.object(windows_mpv, "install") as install:
+            windows_tools.install(("mpv",))
+        install.assert_called_once_with("aarch64")
+        self._run.assert_not_called()
+
+    def test_failed_external_probe_provisions_standard_mpv(self) -> None:
+        """Recover from an unusable external player, e.g. a missing runtime DLL."""
+
+        self._arch.return_value = "x86_64"
+        self._commands["mpv"] = "manual/mpv.exe"
+        with (
+            mock.patch.object(windows_mpv, "needs_baseline", return_value=False),
+            mock.patch.object(windows_mpv, "install") as install,
+        ):
+            windows_tools.install(("mpv",))
+            install.assert_not_called()
+            self._probe_mpv.side_effect = RuntimeError("mpv stopped with 0xC000001D")
+            windows_tools.install(("mpv",))
+        install.assert_called_once_with("x86_64")
+        self._run.assert_not_called()
+
     def test_only_selected_tools_are_required_and_installed(self) -> None:
         """Installing Deno alone should work even if all other tools are absent."""
 
@@ -178,9 +233,9 @@ class ToolTests(unittest.TestCase):
             def which(name):
                 """Look up mpv in the current process only, e.g. before reopening a terminal."""
 
-                if name == "mpv" and str(folder) in os.get_exec_path():
+                if name in {"mpv", "mpv.exe"} and str(folder) in os.get_exec_path():
                     return str(mpv)
-                return self._commands.get(name)
+                return self._which(name)
 
             env = dict(os.environ, PATH="original")
             with mock.patch.object(os, "environ", env), mock.patch.object(shutil, "which", side_effect=which):
@@ -218,7 +273,7 @@ class ToolTests(unittest.TestCase):
 
                 if name in ("ffmpeg", "ffprobe") and str(folder) in os.get_exec_path():
                     return str(folder / f"{name}.exe")
-                return self._commands.get(name)
+                return self._which(name)
 
             with mock.patch.object(os, "environ", dict(os.environ, PATH="original")), mock.patch.object(
                 shutil, "which", side_effect=which,
@@ -238,6 +293,46 @@ class ToolTests(unittest.TestCase):
             self.assertEqual(app.main(), 0)
         install.assert_called_once()
         output.assert_not_called()
+
+
+class ManagedMpvTests(unittest.TestCase):
+    """Keep downloads staged until the installer has a working player."""
+
+    def test_update_reuses_verified_player_and_preserves_it_on_failure(self) -> None:
+        """Reject a corrupt download or failed playback probe before switching builds."""
+
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w") as bundle:
+            bundle.writestr("mpv.exe", b"fixture")
+        data = archive.getvalue()
+        sha256 = hashlib.sha256(data).hexdigest()
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(mpv_process, "run") as run,
+            mock.patch.object(windows_mpv.request, "urlopen", side_effect=lambda *a, **k: io.BytesIO(data)) as get,
+            mock.patch.dict(windows_mpv._SHA256, {"x86_64": sha256}),
+        ):
+            root = Path(tmp) / "mpv"
+            with mock.patch.object(mpv_process, "managed_root", return_value=root):
+                windows_mpv.install("x86_64")
+                exe = mpv_process.managed_exe()
+                self.assertEqual(exe.read_bytes(), b"fixture")
+                self.assertIn("--frames=1", run.call_args.args[0])
+
+                windows_mpv.install("x86_64")
+                self.assertEqual(run.call_args.kwargs["exe"], exe)
+                self.assertEqual(get.call_count, 1)
+
+                with mock.patch.object(windows_mpv, "_RELEASE", "9.0.0"):
+                    with mock.patch.dict(windows_mpv._SHA256, {"x86_64": "0" * 64}):
+                        with self.assertRaisesRegex(RuntimeError, "SHA-256"):
+                            windows_mpv.install("x86_64")
+                    run.side_effect = RuntimeError("probe failed")
+                    with self.assertRaisesRegex(RuntimeError, "probe failed"):
+                        windows_mpv.install("x86_64")
+                self.assertEqual(mpv_process.managed_exe(), exe)
+                self.assertEqual(list(root.glob("setup-*")), [])
 
 
 class UpdateTests(unittest.TestCase):

@@ -66,7 +66,9 @@ mp.add_periodic_timer(0.1, function()
             return fail('repeated clicks must update one pending row and keep its color')
         end
         mp.commandv('mouse', 2, 2, 0, 'single')
-        mp.set_property('geometry', '640x360')
+        -- Windows can defer resizing a minimized player until the window is restored.
+        mp.set_property_bool('window-minimized', false)
+        mp.set_property_number('window-scale', 2 / 3)
         state = 3
     elseif state == 3 and select(1, mp.get_osd_size()) == 640 and box(1, 4) then
         click(1, 4)

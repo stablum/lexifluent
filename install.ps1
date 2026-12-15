@@ -118,7 +118,14 @@ try {
         # Release uv.exe before its package manager attempts to replace it.
         $stage = 'Install or update Windows tools'
         $tools = @($windows.tools)
-        & $paths.Python -m lexifluent.windows_tools @tools
+        & {
+            $ErrorActionPreference = 'Continue'
+            $PSNativeCommandUseErrorActionPreference = $false
+            & $paths.Python -m lexifluent.windows_tools @tools 2>&1
+        } | ForEach-Object {
+            Write-Host $_
+            Add-Content -LiteralPath $log -Encoding UTF8 -Value $_.ToString()
+        }
         $code = $LASTEXITCODE
         if ($code -ne 0) { throw "Video tools setup failed with code $code. Retry with install-tools.cmd." }
     }

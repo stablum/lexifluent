@@ -13,6 +13,7 @@ from tools import linux_setup
 from tools import upgrade_checkout
 from tools import whisper_device
 from lexifluent import cfg
+from lexifluent import mpv_process
 from lexifluent import proc
 from lexifluent import windows_tools
 from lexifluent import yield_files
@@ -159,7 +160,9 @@ def main(argv: list[str] | None = None) -> int:
             print("Open Lexifluent from the desktop or Start menu.")
         else:
             print("Open lexifluent from your application menu.")
-    missing = [exe for exe in ("ffmpeg", "ffprobe", "mpv") if not shutil.which(exe)]
+    missing = [exe for exe in ("ffmpeg", "ffprobe") if not shutil.which(exe)]
+    if not mpv_process.find():
+        missing.append("mpv")
     js = linux_setup.supported_js() if args.linux_setup else any(map(shutil.which, cfg.YT_DLP_JS_RUNTIMES))
     if not js:
         missing.append("Deno or Node")

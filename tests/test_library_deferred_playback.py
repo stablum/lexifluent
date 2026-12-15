@@ -140,7 +140,7 @@ class DeferredPlaybackTests(unittest.TestCase):
         play = library_service.LibraryService.play.__get__(self._service)
         with (
             mock.patch.object(self._service, "play", play),
-            mock.patch("lexifluent.proc.require_command"),
+            mock.patch("lexifluent.mpv_process.require"),
             mock.patch("lexifluent.proc.run") as run,
         ):
             self._activate(video_id)

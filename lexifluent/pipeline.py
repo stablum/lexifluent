@@ -14,6 +14,7 @@ from lexifluent import chapters
 from lexifluent import cfg
 from lexifluent import language_pairs
 from lexifluent import media
+from lexifluent import mpv_process
 from lexifluent import openai_chapters
 from lexifluent import openai_translate
 from lexifluent import opts
@@ -268,7 +269,7 @@ class PipelineRunner:
             windows_tools.install()
 
         if not self._args.no_play:
-            proc.require_command("mpv")
+            mpv_process.require()
 
     def _resolve_video(self) -> tuple[str | None, Path]:
         """Resolve, reuse, or download the source video for this run.

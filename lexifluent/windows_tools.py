@@ -12,6 +12,7 @@ from typing import NamedTuple
 from lexifluent import cfg
 from lexifluent import mpv_process
 from lexifluent import proc
+from lexifluent import windows_mpv
 
 
 _PACKAGES = {"uv": "astral-sh.uv", "ffmpeg": "Gyan.FFmpeg", "mpv": "shinchiro.mpv", "deno": "DenoLand.Deno"}
@@ -210,13 +211,19 @@ def _binaries(tools: tuple[str, ...]) -> tuple[str, ...]:
     return (*tools, "ffprobe") if "ffmpeg" in tools else tools
 
 
+def _find(tool: str) -> str | None:
+    """Resolve the same executable during setup and playback, including managed mpv."""
+
+    return mpv_process.find() if tool == "mpv" else shutil.which(tool)
+
+
 def repair_path(tools: tuple[str, ...] = _TOOLS) -> dict[str, str]:
     """Expose installed tools immediately and for future launches, e.g. after a WinGet upgrade."""
 
     refresh_path()
     unresolved = {}
     for tool in _binaries(tools):
-        if shutil.which(tool):
+        if _find(tool):
             continue
         found = _outside_path(tool)
         if isinstance(found, str):
@@ -226,7 +233,7 @@ def repair_path(tools: tuple[str, ...] = _TOOLS) -> dict[str, str]:
                 raise RuntimeError(f"Invalid executable for {tool}: {found}")
             _persist(found)
             os.environ["PATH"] = os.pathsep.join([*os.get_exec_path(), str(found.parent)])
-            if not shutil.which(tool):
+            if not _find(tool):
                 raise RuntimeError(f"Windows could not resolve {tool} after adding {found.parent}.")
             print(f"Added {found.parent} to your user PATH for {tool}.", flush=True)
     return unresolved
@@ -239,7 +246,7 @@ def _plan(tools: tuple[str, ...] = _TOOLS) -> list[tuple[str, Package]]:
     plan = []
     for tool in tools:
         identifier = _PACKAGES[tool]
-        exe = shutil.which(tool)
+        exe = _find(tool)
         if exe:
             package = _owner(Path(exe), tool)
             if not package or not shutil.which(package.manager):
@@ -261,9 +268,11 @@ def _plan(tools: tuple[str, ...] = _TOOLS) -> list[tuple[str, Package]]:
     return plan
 
 
-def install(tools: tuple[str, ...] = _TOOLS) -> None:
-    """Use each tool's own manager and prefer Scoop only for missing programs."""
+def _install_packages(tools: tuple[str, ...]) -> None:
+    """Apply package-manager changes, e.g. update an existing Scoop FFmpeg."""
 
+    if not tools:
+        return
     for action, package in _plan(tools):
         manager, name = package.manager, package.name
         exe = shutil.which(manager)
@@ -287,9 +296,33 @@ def install(tools: tuple[str, ...] = _TOOLS) -> None:
             if code and not (verb == "upgrade" and code == _NO_UPDATE):
                 raise RuntimeError(f"WinGet failed for {name} (exit code {result.returncode}).")
     repair_path(tools)
-    missing = [name for name in _binaries(tools) if not shutil.which(name)]
+    missing = [name for name in _binaries(tools) if not _find(name)]
     if missing:
         raise RuntimeError(f"Missing from PATH: {', '.join(missing)}. Check the original installation and retry.")
+
+
+def _setup_mpv(arch: str) -> None:
+    """Keep working system players where possible and install the standard build when needed."""
+
+    if not (windows_mpv.needs_baseline(arch) or mpv_process.managed_exe()):
+        try:
+            repair_path(("mpv",))
+            if mpv_process.find():
+                _install_packages(("mpv",))
+                mpv_process.run(["--no-config", "--version"], probe=True)
+                return
+        except (OSError, RuntimeError) as exc:
+            print(f"System mpv setup failed: {exc}", flush=True)
+    windows_mpv.install(arch)
+
+
+def install(tools: tuple[str, ...] = _TOOLS) -> None:
+    """Share optional tool setup between the Windows installer and updater."""
+
+    if "mpv" in tools and (arch := windows_mpv.architecture()):
+        _setup_mpv(arch)
+        tools = tuple(tool for tool in tools if tool != "mpv")
+    _install_packages(tools)
     if "mpv" in tools:
         mpv_process.run(["--no-config", "--version"], probe=True)
 
