@@ -404,15 +404,16 @@ class LanguagePairTests(unittest.TestCase):
             window.show()
             qt.processEvents()
             tabs = window._workspace_tabs
+            practice_tab = next(idx for idx in range(tabs.count()) if tabs.tabText(idx) == 'Esercizi')
             try:
-                tabs.setCurrentIndex(1)
+                tabs.setCurrentIndex(practice_tab)
                 opening = window._workspaces.currentWidget()
                 self.assertEqual(opening._message.text(), "Apertura degli esercizi…")
                 tabs.setCurrentIndex(0)
                 qt.processEvents()
                 self.assertIsNone(window._practice)
                 with mock.patch.object(library_practice, "PracticeView", side_effect=RuntimeError("test error")):
-                    QtTest.QTest.mouseClick(tabs, QtCore.Qt.MouseButton.LeftButton, pos=tabs.tabRect(1).center())
+                    QtTest.QTest.mouseClick(tabs, QtCore.Qt.MouseButton.LeftButton, pos=tabs.tabRect(practice_tab).center())
                     qt.processEvents()
                 self.assertIn("test error", opening._message.text())
                 self.assertTrue(opening._retry.isVisible())

@@ -271,8 +271,8 @@ class LibraryWindow(
         self._workspace_tabs.setDrawBase(False)
         self._workspace_tabs.addTab(i18n.tr('YouTube Library'))
         for title, shortcut, show in (
-            (i18n.tr('Practice'), 'Ctrl+Shift+R', self._show_practice),
             (i18n.tr('Vocabulary'), 'Ctrl+Shift+W', self._show_vocabulary),
+            (i18n.tr('Practice'), 'Ctrl+Shift+R', self._show_practice),
         ):
             idx = self._workspace_tabs.addTab(title)
             self._workspace_tabs.setTabToolTip(idx, shortcut)

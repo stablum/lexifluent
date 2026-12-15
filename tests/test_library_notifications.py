@@ -478,8 +478,9 @@ class TrayNotificationTests(unittest.TestCase):
         self.assertFalse(window._practice_in_foreground())
 
         tabs = window._workspace_tabs
-        QtTest.QTest.mouseClick(tabs, QtCore.Qt.MouseButton.LeftButton, pos=tabs.tabRect(1).center())
+        QtTest.QTest.mouseClick(tabs, QtCore.Qt.MouseButton.LeftButton, pos=tabs.tabRect(2).center())
         self.assertIs(window._practice, view)
+        self.assertIs(window._workspaces.currentWidget(), view)
         self.assertEqual(view._tabs.currentIndex(), page)
         self.assertEqual(quiz._current['id'], question)
         self.assertEqual(practice_stats.snapshot(self._service.db)['totals']['shown'], 1)
@@ -525,8 +526,9 @@ class TrayNotificationTests(unittest.TestCase):
         tabs = window._workspace_tabs
         window.show()
         self._app.processEvents()
+        self.assertEqual([tabs.tabText(idx) for idx in range(3)], ['YouTube Library', 'Vocabulary', 'Practice'])
         self.assertIsNone(window._vocabulary)
-        QtTest.QTest.mouseClick(tabs, QtCore.Qt.MouseButton.LeftButton, pos=tabs.tabRect(2).center())
+        QtTest.QTest.mouseClick(tabs, QtCore.Qt.MouseButton.LeftButton, pos=tabs.tabRect(1).center())
         view = window._vocabulary
         self.assertIs(view.window(), window)
         view._group.setChecked(True)
@@ -540,10 +542,12 @@ class TrayNotificationTests(unittest.TestCase):
         activity.trigger()
         self._wait_for(lambda: window._practice is not None)
         self.assertIs(window._workspaces.currentWidget(), window._practice)
+        self.assertEqual(tabs.tabText(tabs.currentIndex()), 'Practice')
         self.assertFalse(view._timer.isActive())
         modifiers = QtCore.Qt.KeyboardModifier.ControlModifier | QtCore.Qt.KeyboardModifier.ShiftModifier
         QtTest.QTest.keyClick(window._practice, QtCore.Qt.Key.Key_W, modifiers)
         self.assertIs(window._workspaces.currentWidget(), view)
+        self.assertEqual(tabs.tabText(tabs.currentIndex()), 'Vocabulary')
         self.assertTrue(view._timer.isActive())
         self.assertTrue(view._group.isChecked())
         self.assertEqual(view._search.text(), 'liep')

@@ -2,8 +2,8 @@
 
 lexifluent is a Windows and Linux desktop app for learning languages with
 YouTube and local videos. It brings bilingual subtitles, saved vocabulary, and
-spaced practice together in the **YouTube Library**, **Practice**, and
-**Vocabulary** tabs. Use **Settings** and **AI providers** to configure the app
+spaced practice together in the **YouTube Library**, **Vocabulary**, and
+**Practice** tabs. Use **Settings** and **AI providers** to configure the app
 and **Resources** to inspect storage, transfers, and AI usage. Launch it with
 `python -m lexifluent` or, on Windows,
 `lexifluent.pyw`. The [language pair selector](#language-pairs) switches
@@ -1111,13 +1111,13 @@ downloads.
 The desktop library uses Qt's Fusion style with a dark application palette.
 Menus, tabs, dropdowns, and text fields stay dark even when Windows uses a
 light theme. You can leave your Windows color settings unchanged.
-Use **YouTube Library**, **Practice**, and **Vocabulary** at the top to switch
-between videos, exercises, and saved words. Each uses the full main window
+Use **YouTube Library**, **Vocabulary**, and **Practice** at the top to switch
+between videos, saved words, and exercises. Each uses the full main window
 and keeps its place when you switch, including the catalog filters, the open
 practice question, and the selected vocabulary occurrence. **Ctrl+Shift+R**
 opens Practice, **Ctrl+Shift+W** opens Vocabulary, and **Escape** returns to the
 catalog. Tray actions and reminders reuse the same window and preserve its
-maximized state. Practice, Vocabulary, Settings, AI providers, and Resources
+maximized state. Vocabulary, Practice, Settings, AI providers, and Resources
 load on their first visit.
 
 Open **Settings** to configure the interface, downloads, playback, scheduling,

@@ -10,7 +10,7 @@ from lexifluent import library_settings
 from lexifluent import library_vocabulary
 
 
-_LIBRARY_TAB, _PRACTICE_TAB, VOCABULARY_TAB, _SETTINGS_TAB, _AI_PROVIDERS_TAB, _RESOURCES_TAB = range(6)
+_LIBRARY_TAB, VOCABULARY_TAB, _PRACTICE_TAB, _SETTINGS_TAB, _AI_PROVIDERS_TAB, _RESOURCES_TAB = range(6)
 
 
 class WorkspaceOpening(QtWidgets.QWidget):
@@ -165,10 +165,14 @@ class WorkspacesMixin:
     def _workspace_changed(self, idx: int) -> None:
         """Route top tabs through the same entry points as their shortcuts and tray actions."""
 
-        show = (
-            self._show_library, self._show_practice, self._show_vocabulary,
-            self._show_settings, self._show_ai_providers, self._show_resources,
-        )[idx]
+        show = {
+            _LIBRARY_TAB: self._show_library,
+            VOCABULARY_TAB: self._show_vocabulary,
+            _PRACTICE_TAB: self._show_practice,
+            _SETTINGS_TAB: self._show_settings,
+            _AI_PROVIDERS_TAB: self._show_ai_providers,
+            _RESOURCES_TAB: self._show_resources,
+        }[idx]
         show()
 
     def _select_workspace(self, idx: int, page: QtWidgets.QWidget) -> None:
