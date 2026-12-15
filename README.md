@@ -2900,10 +2900,11 @@ replays are idempotent and do not create accidental duplicates. Clicking does
 not pause playback.
 
 This is an in-player Lua OSD, with no separate overlay application or browser.
-mpv still loads and times the subtitle tracks. The script replaces the display
-of supported selected tracks, measures word rectangles through mpv/libass, and
-handles word clicks inside the same window. Unsupported tracks continue using
-mpv's native display. Clicks outside words retain normal mpv behavior.
+mpv still loads and times the subtitle tracks. When the displayed text differs
+from the prepared cue, the script can match it by timing. It measures word
+rectangles through mpv/libass and handles clicks inside the same window.
+Unsupported tracks continue using mpv's native display. Clicks outside words
+retain normal mpv behavior.
 `v` and `Alt+v` toggle the primary and secondary display; `Ctrl+Shift+v` switches
 between clickable and normal subtitles. Full ASS effects are not reproduced:
 the interactive renderer uses plain text, centered word wrapping, the configured
@@ -4013,7 +4014,8 @@ $env:LEXIFLUENT_TEST_MPV = "1"
 python -m unittest tests.test_vocabulary_mpv -v
 ```
 
-It validates actual Lua rendering, hover/click input, double-click capture,
+It validates actual Lua rendering, hover and clicks on formatted learning
+cues, double-click capture,
 outside-click rejection, resizing, fullscreen, seeking, subtitle visibility keys,
 IPC acknowledgements, SQLite writes, and restoration of native subtitles.
 It also holds translations open to verify independent pending rows and checks

@@ -95,7 +95,7 @@ class MpvVocabularyTests(unittest.TestCase):
                             "color=c=0x1c2430:s=960x540:r=5:d=12", "-c:v", "libx264",
                             "-preset", "ultrafast", str(video)], check=True, creationflags=flags, timeout=15)
             nl, en = root / "sample.srt", root / "sample.en.srt"
-            nl.write_text("1\n00:00:01,000 --> 00:00:06,000\nIk ben geïnteresseerd in de Nederlandse taal.\n\n"
+            nl.write_text("1\n00:00:01,006 --> 00:00:06,009\n<i>Ik ben geïnteresseerd</i> in de Nederlandse taal.\n\n"
                           "2\n00:00:07,000 --> 00:00:11,000\nIk liep naar huis.\n", encoding="utf-8")
             en.write_text("1\n00:00:01,000 --> 00:00:06,000\nI am interested in the Dutch language.\n\n"
                           "2\n00:00:07,000 --> 00:00:11,000\nI walked home.\n", encoding="utf-8")

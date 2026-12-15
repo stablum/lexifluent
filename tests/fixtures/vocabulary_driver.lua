@@ -18,8 +18,8 @@ local function box(cue, token, track)
     end
 end
 
--- Send a real input event through mpv, rather than calling the Python capture handler.
-local function click(cue, token, mode)
+-- Send a real click through mpv, e.g. an initial click on a hovered learning word.
+local function click(cue, token, mode, check_hover)
     local item = box(cue, token)
     if not item or pending_click then return end
     pending_click = true
@@ -30,10 +30,15 @@ local function click(cue, token, mode)
         pending_click = false
         local current = box(cue, token)
         if not current then return end
+        local mouse = mp.get_property_native('mouse-pos', {})
         -- A fullscreen transition can still be resizing; move again before clicking its new hitbox.
-        if current.x0 ~= item.x0 or current.y0 ~= item.y0 or current.x1 ~= item.x1 then
-            click(cue, token, mode)
+        if current.x0 ~= item.x0 or current.y0 ~= item.y0 or current.x1 ~= item.x1
+            or mouse.hover == false or mouse.x ~= x or mouse.y ~= y then
+            click(cue, token, mode, check_hover)
             return
+        end
+        if check_hover and current.draw_tint ~= 'FFFFFF' then
+            return fail('hover must highlight the learning word before any click')
         end
         mp.commandv('mouse', x, y, 0, mode or 'single')
     end)
@@ -49,7 +54,7 @@ mp.add_periodic_timer(0.1, function()
             boxes = mp.get_property_native('user-data/lexifluent/word-boxes')}))
         mp.commandv('quit', 1)
     elseif state == 0 and box(1, 3) then
-        click(1, 3)
+        click(1, 3, nil, true)
         state = 1
     elseif state == 1 and saved.request == 1 and saved.saved then
         if #feedback ~= 1 or feedback[1].text ~= '1/1 · ...' or feedback[1].meaning ~= '' then

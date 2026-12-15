@@ -103,13 +103,24 @@ local function current_cue(route, track)
     local text = plain(mp.get_property(route.prefix .. 'sub-text', ''))
     if text == '' then return nil end
     local start = mp.get_property_number(route.prefix .. 'sub-start/full', nil)
-        or mp.get_property_number(route.prefix .. 'sub-start', 0)
-    local found, distance = nil, math.huge
+        or mp.get_property_number(route.prefix .. 'sub-start', nil)
+    local finish = mp.get_property_number(route.prefix .. 'sub-end/full', nil)
+    local matched_text, distance = nil, math.huge
+    local timed, ambiguous = nil, false
     for idx, cue in ipairs(track.cues) do
-        local delta = math.abs(cue.start - start)
-        if plain(cue.text) == text and delta < distance then found, distance = idx, delta end
+        local delta = math.abs(cue.start - (start or 0))
+        if delta < distance and plain(cue.text) == text then
+            matched_text, distance = idx, delta
+        end
+        -- The generated ASS track truncates timings to centiseconds. Its text
+        -- can still contain SRT markup that Python removed from the tokens.
+        if start and delta < 0.010 and (not finish or math.abs(cue['end'] - finish) < 0.010) then
+            ambiguous = timed ~= nil
+            timed = idx
+        end
     end
-    return found
+    if matched_text or ambiguous then return matched_text end
+    return timed
 end
 
 -- Hide only a track we can render; e.g. unsupported embedded ASS remains native.
@@ -409,6 +420,7 @@ mp.add_key_binding('Ctrl+Shift+v', 'vocab-toggle', function()
 end)
 
 for _, name in ipairs({'sub-text', 'secondary-sub-text', 'sub-start/full', 'secondary-sub-start/full',
+    'sub-end/full', 'secondary-sub-end/full',
     'sid', 'secondary-sid', 'track-list', 'osd-dimensions', 'sub-font', 'sub-font-size', 'sub-scale', 'sub-pos'}) do
     mp.observe_property(name, 'native', function()
         if name == 'osd-dimensions' or name == 'sub-font' or name == 'sub-font-size' or name == 'sub-scale' or name == 'sub-pos' then
