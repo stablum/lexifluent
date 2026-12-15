@@ -18,6 +18,7 @@ from lexifluent import pipeline_progress as progress
 from lexifluent import proc
 from lexifluent import resource_usage
 from lexifluent import runlog
+from lexifluent import windows_tools
 
 
 def main() -> int:
@@ -29,6 +30,9 @@ def main() -> int:
     proc.configure_stdio()
     args = cli.parse_args()
     try:
+        if args.install_tools and not (args.url or args.video_file):
+            windows_tools.install()
+            return 0
         base = pipeline.resolve_output_dir(args.out_dir)
         out_dir = opts.output_root(args, base)
         app_root = language_pairs.output_base(out_dir)
@@ -43,7 +47,7 @@ def main() -> int:
                          ai_profiles.Provider.GROQ: 40}.get(profile.provider)
                 if limit:
                     args.openai_translation_chunk_cues = min(args.openai_translation_chunk_cues or limit, limit)
-    except (OSError, ValueError, sqlite3.Error) as exc:
+    except (OSError, RuntimeError, ValueError, sqlite3.Error) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     log_path = runlog.resolve_log_path(args, out_dir)

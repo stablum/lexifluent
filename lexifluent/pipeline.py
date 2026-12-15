@@ -261,7 +261,9 @@ class PipelineRunner:
         """
 
         if self._args.install_tools:
-            proc.install_tools()
+            from lexifluent import windows_tools
+
+            windows_tools.install()
 
         if not self._args.no_play:
             proc.require_command("mpv")

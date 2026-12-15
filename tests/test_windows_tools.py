@@ -1,0 +1,191 @@
+"""Verify Windows tool setup without modifying installed programs."""
+
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+from lexifluent import app
+from lexifluent import cfg
+from lexifluent import windows_tools
+
+
+class ToolTests(unittest.TestCase):
+    """Keep package selection independent of the test host, e.g. Linux CI."""
+
+    def setUp(self) -> None:
+        """Isolate discovery and execution, e.g. CI never updates the host's WinGet packages."""
+
+        self._commands = {}
+        self._run = self.enterContext(mock.patch.object(windows_tools.proc, "run"))
+        self._run.return_value.returncode = 0
+        self.enterContext(mock.patch.object(shutil, "which", side_effect=self._commands.get))
+        self._outside = self.enterContext(mock.patch.object(windows_tools, "_outside_path", return_value=None))
+        self._refresh = self.enterContext(mock.patch.object(windows_tools, "_refresh_path"))
+
+    def test_scoop_preferred_and_adds_extras(self) -> None:
+        """A missing mpv needs extras while unrelated manual installs stay untouched."""
+
+        self._commands.update(scoop="scoop", winget="winget", uv="uv", ffmpeg="ffmpeg", deno="deno")
+
+        def execute(cmd, **kwargs):
+            """Expose mpv only after installation, e.g. through a new shim."""
+
+            if cmd[1] == "install":
+                self._commands.update(mpv="mpv", ffprobe="ffprobe")
+            return subprocess.CompletedProcess(cmd, 0, stdout="main\n")
+
+        self._run.side_effect = execute
+        windows_tools.install()
+        self.assertEqual([call.args[0] for call in self._run.call_args_list], [
+            ["scoop", "bucket", "list"], ["scoop", "bucket", "add", "extras"],
+            ["scoop", "install", "mpv"],
+        ])
+
+    def test_mixed_installers(self) -> None:
+        """Upgrade each proven owner, e.g. an external mpv beside Scoop FFmpeg and WinGet uv."""
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            scoop = root / "scoop"
+            shims = scoop / "shims"
+            shims.mkdir(parents=True)
+            package = scoop / "apps/ffmpeg/current"
+            package.mkdir(parents=True)
+            (package / "install.json").write_text('{"bucket":"main"}')
+            (shims / "ffmpeg.shim").write_text(f'path = "{package / "bin/ffmpeg.exe"}"')
+            uv = root / "WinGet/Packages/astral-sh.uv_Microsoft.Winget.Source_123/uv.exe"
+            self._commands.update(scoop=str(shims / "scoop.cmd"), winget="winget", mpv="manual/mpv.exe",
+                                  ffmpeg=str(shims / "ffmpeg.exe"), ffprobe="ffprobe", uv=str(uv))
+            plan = windows_tools._plan()
+            self.assertEqual(plan, [
+                ("update", ("winget", "astral-sh.uv", False)),
+                ("update", ("scoop", "ffmpeg", False)),
+                ("install", ("scoop", "deno", False)),
+            ])
+
+    def test_winget_current_package_does_not_skip_deno(self) -> None:
+        """Use upgrade for existing WinGet packages and install only missing Deno."""
+
+        self._commands.update(winget="winget", uv="manual/uv.exe", ffmpeg="manual/ffmpeg.exe",
+                              mpv="WinGet/Packages/shinchiro.mpv_Microsoft.Winget.Source_123/mpv.exe", ffprobe="ffprobe")
+        current = 0x8A15002B - 2**32  # WinGet reports no applicable update.
+        self._run.side_effect = [subprocess.CompletedProcess([], code) for code in (current, 0)]
+        self._refresh.side_effect = lambda: self._commands.update(deno="deno") if self._run.called else None
+        windows_tools.install()
+        self.assertEqual([call.args[0] for call in self._run.call_args_list], [
+            ["winget", "upgrade", "--source", "winget", "--exact", "--id", "shinchiro.mpv"],
+            ["winget", "install", "--source", "winget", "--exact", "--id", "DenoLand.Deno"],
+        ])
+
+    def test_winget_failure_names_the_package(self) -> None:
+        """Report a real package error, e.g. an offline source."""
+
+        self._commands.update(winget="winget.exe", uv=str(Path.home() / ".local/bin/uv.exe"))
+        self._run.return_value.returncode = 1
+        with self.assertRaisesRegex(RuntimeError, "Gyan.FFmpeg"):
+            windows_tools.install()
+
+    def test_existing_manager_unavailable(self) -> None:
+        """A missing WinGet client never pushes an existing mpv installation onto Scoop."""
+
+        self._commands.update(scoop="scoop", uv="uv", ffmpeg="ffmpeg", ffprobe="ffprobe", deno="deno",
+                              mpv="WinGet/Packages/shinchiro.mpv_Microsoft.Winget.Source_123/mpv.exe")
+        windows_tools.install()
+        self._run.assert_not_called()
+
+    def test_chocolatey_and_held_scoop(self) -> None:
+        """Respect a Scoop hold and a separate Chocolatey package receipt."""
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            mpv = root / "apps/mpv/current"
+            mpv.mkdir(parents=True)
+            (mpv / "install.json").write_text('{"hold":true}')
+            deno = root / "lib/deno"
+            deno.mkdir(parents=True)
+            (deno / "deno.nuspec").touch()
+            self._commands.update(scoop="scoop", winget="winget", choco="choco", uv="uv", ffmpeg="ffmpeg",
+                                  ffprobe="ffprobe", mpv=str(mpv / "mpv.exe"), deno=str(root / "bin/deno.exe"))
+            with mock.patch.object(os, "environ", dict(os.environ, SCOOP=tmp, ChocolateyInstall=tmp)):
+                windows_tools.install()
+            self._run.assert_called_once_with(["choco", "upgrade", "deno", "--fail-on-not-installed", "-y"],
+                                              silence_seconds=None)
+
+    def test_no_manager(self) -> None:
+        """Suggest a concrete remedy, e.g. App Installer on a minimal Windows PC."""
+
+        with self.assertRaisesRegex(RuntimeError, "WinGet"):
+            windows_tools.install()
+
+    def test_manual_tools_need_no_manager(self) -> None:
+        """Keep all standalone binaries, e.g. a user-provided portable Deno."""
+
+        self._commands.update(uv="uv", ffmpeg="ffmpeg", ffprobe="ffprobe", mpv="mpv", deno="deno")
+        windows_tools.install()
+        self._run.assert_not_called()
+
+    def test_partial_or_off_path_install_is_protected(self) -> None:
+        """Stop before installing over ffprobe or a registered but unreachable mpv."""
+
+        self._commands.update(scoop="scoop", uv="uv", ffprobe="ffprobe")
+        with self.assertRaisesRegex(RuntimeError, "ffprobe"):
+            windows_tools.install()
+        self._commands.update(ffmpeg="ffmpeg")
+        self._outside.return_value = "portable/mpv.exe"
+        with self.assertRaisesRegex(RuntimeError, "mpv.exe"):
+            windows_tools.install()
+        self._run.assert_not_called()
+
+    def test_standalone(self) -> None:
+        """Allow installation without a URL, e.g. from install-tools.cmd."""
+
+        with (
+            mock.patch.object(sys, "argv", ["lexifluent_cli.py", "--install-tools"]),
+            mock.patch.object(windows_tools, "install") as install,
+            mock.patch.object(app.pipeline, "resolve_output_dir") as output,
+        ):
+            self.assertEqual(app.main(), 0)
+        install.assert_called_once()
+        output.assert_not_called()
+
+
+class UpdateTests(unittest.TestCase):
+    """Run the actual update script, e.g. when origin contains a newer installer."""
+
+    @unittest.skipUnless(os.name == "nt" and shutil.which("git"), "Windows Git checkout")
+    def test_update_pulls_before_installing(self) -> None:
+        """Use a local origin and a harmless installer to check update and dirty-tree refusal."""
+
+        with tempfile.TemporaryDirectory() as tmp:
+            origin = Path(tmp) / "origin"
+            checkout = Path(tmp) / "local checkout"
+            origin.mkdir()
+
+            def git(*args: str) -> None:
+                """Keep test commits local, e.g. no GitHub credentials or user identity needed."""
+
+                config = ["-c", "user.name=Test", "-c", "user.email=test@example.org", "-c", "commit.gpgsign=false"]
+                result = subprocess.run(["git", *config, *args], cwd=origin, capture_output=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+            git("init", "-b", "main")
+            for version in ("first", "second"):
+                shutil.copyfile(cfg.PROJECT_DIR / "update.cmd", origin / "update.cmd")
+                (origin / "install-tools.cmd").write_text(f"@echo {version}>result.txt\nexit /b 0\n")
+                git("add", ".")
+                git("commit", "-m", version)
+                if version == "first":
+                    git("clone", "--no-hardlinks", str(origin), str(checkout))
+            cmd = ["cmd.exe", "/d", "/c", "update.cmd"]
+            result = subprocess.run(cmd, cwd=checkout, input=b"x", capture_output=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual((checkout / "result.txt").read_text().strip(), "second")
+            (checkout / "install-tools.cmd").write_text("@echo unexpected>result.txt\n")
+            result = subprocess.run(cmd, cwd=checkout, input=b"x", capture_output=True, timeout=30)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual((checkout / "result.txt").read_text().strip(), "second")

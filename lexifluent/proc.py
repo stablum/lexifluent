@@ -460,18 +460,6 @@ def require_command(name: str) -> None:
         raise RuntimeError(f"required command not found: {name}")
 
 
-def install_tools() -> None:
-    """Install or update external tools through Scoop on Windows.
-
-    Example: `install_tools()` for `--install-tools`.
-    """
-
-    if shutil.which("scoop") is None:
-        raise RuntimeError("scoop not found. Install uv, ffmpeg, and mpv manually, or install scoop first.")
-    run(["scoop", "install", "uv", "ffmpeg", "mpv"])
-    run(["scoop", "update", "uv", "ffmpeg", "mpv"])
-
-
 def check_cuda(paths: dict[str, Path]) -> bool:
     """Probe PyTorch CUDA visibility inside the managed venv.
 

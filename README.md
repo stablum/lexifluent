@@ -343,6 +343,8 @@ install and launch it. No terminal commands are required.
 | --- | --- |
 | **launch.cmd** | Open the desktop app directly, even when Windows cannot find uv. |
 | **install.cmd** | Install or refresh the app and its Start menu shortcut. |
+| **install-tools.cmd** | Install or refresh Lexifluent with Windows video tools, including Deno. |
+| **update.cmd** | Pull the latest main branch and refresh the installation and video tools. |
 | **repair-uv.cmd** | Check or install uv and repair its user PATH entry without reinstalling Lexifluent. |
 
 You can also open **lexifluent** from the Start menu after installation.
@@ -360,15 +362,28 @@ To pass install options or run from an existing PowerShell terminal, use:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-For video, add FFmpeg (including `ffprobe`), mpv, and Deno. You can install
-them with WinGet or run `scoop install ffmpeg mpv deno` if you use Scoop.
-The app uses the tools it finds on `PATH`.
+For video, double-click **install-tools.cmd** (equivalent to
+`install.cmd --install-tools`). It syncs the selected Python engines and
+installs or updates FFmpeg (including ffprobe), mpv and Deno. Windows setup
+checks the origin of each tool separately, including uv.
 
-```powershell
-winget install --exact --id Gyan.FFmpeg
-winget install --exact --id shinchiro.mpv
-winget install --exact --id DenoLand.Deno
-```
+- If a tool is missing, Scoop is preferred. The extras bucket is added if
+  needed for mpv. Without Scoop, setup uses WinGet from Microsoft's App
+  Installer. The initial Python bootstrap can install uv directly.
+- Existing tools are updated only through a recognized original package
+  manager (Scoop, WinGet portable packages or Chocolatey). An update failure
+  stops setup without switching managers. For uv installed by Lexifluent,
+  the bootstrap checks its saved executable hash before updating an older
+  version to the project's pinned version.
+- Manual, held or unidentified installations are left alone. If a tool was
+  installed manually, add its folder to PATH before setup. Windows registration
+  and common install folders are also checked for missing commands. A
+  detected installation outside PATH stops setup to avoid a second copy.
+  Portable files in arbitrary unregistered folders cannot be detected reliably.
+
+To set up tools from the installed subtitle CLI without processing a video,
+run `.\.venv\Scripts\python.exe lexifluent_cli.py --install-tools` in the
+project directory. You can also supply a video to continue into the pipeline.
 
 ### Linux and Debian WSL
 
@@ -402,7 +417,16 @@ startup and once a day while it is open. A newer stable version adds an
 **Update available** action next to the installed version in the status bar.
 Select it to open these instructions. Network failures are quiet.
 
-To update an existing Git checkout, quit lexifluent from the **lexifluent** menu or
+On Windows, quit Lexifluent (including its tray icon) and double-click
+**update.cmd** in a Git checkout. It runs `git pull --ff-only origin main`
+on main, then runs the updated **install-tools.cmd** even when Git is already
+up to date. It stops before installation if Git fails or tracked files have
+local changes. Python packages follow the pulled `uv.lock`, preserving your
+Piper and Whisper selections. If setup fails after pulling, retry with
+**install-tools.cmd**. For a first update from a version without these scripts,
+use `git pull` once.
+
+To update an existing Git checkout to the latest stable tag instead, quit lexifluent from the **lexifluent** menu or
 the tray, then run the installer with `--update` from the project folder.
 
 ```powershell
@@ -799,7 +823,7 @@ uses its independent language audit when Piper's local phonemizer is absent.
 
 ## Source Handling
 
-The script accepts exactly one source:
+For video processing, choose exactly one source.
 
 - positional `source`
 - `--url`
@@ -4066,7 +4090,7 @@ python -m unittest tests.test_listening tests.test_listening_voices tests.test_l
 | `--url URL` | Explicit YouTube/video URL. Mutually exclusive with `--video-file`. |
 | `--video-file PATH` | Explicit local video file. Mutually exclusive with `--url`. |
 
-Exactly one source must be provided.
+Provide exactly one source for video processing. Omit it for standalone `--install-tools`.
 
 ### Output And Source Language
 
@@ -4194,7 +4218,7 @@ Colors must be `#RRGGBB` or `#RRGGBBAA`.
 | `--force` | off | Re-download URL videos and regenerate subtitles. |
 | `--force-english` | off | Regenerate only the English subtitle yield from existing primary subtitles when possible. |
 | `--force-chapters` | off | Regenerate only chapters from existing subtitles when possible. |
-| `--install-tools` | off | Install/update `uv`, `ffmpeg`, and `mpv` via Scoop. |
+| `--install-tools` | off | Install missing uv, FFmpeg, mpv and Deno, and update recognized packages through their original manager. Can run without a source. |
 
 ### Logging
 

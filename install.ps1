@@ -21,8 +21,27 @@ try {
 
     $stage = 'Find or install uv'
     $uvBin = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.local\bin'
-    $env:PATH = "$uvBin;$env:PATH"
-    if (-not (Get-Command uv.exe -CommandType Application -ErrorAction SilentlyContinue)) {
+    $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+    $machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
+    $env:PATH = "$env:PATH;$userPath;$machinePath;$uvBin"
+    $installTools = $args -contains '--install-tools'
+    $uvVersion = '0.13.13'
+    $receipt = Join-Path $env:LOCALAPPDATA 'lexifluent\uv.sha256'
+    $existing = Get-Command uv.exe -CommandType Application -ErrorAction SilentlyContinue
+    $refreshLocal = $false
+    # Never replace an unrelated standalone uv merely because it uses the same folder.
+    if ($installTools -and $existing -and $existing.Source -eq (Join-Path $uvBin 'uv.exe') -and
+        (Test-Path -LiteralPath $receipt) -and
+        (Get-Content -LiteralPath $receipt -Raw).Trim() -eq (Get-FileHash -LiteralPath $existing.Source).Hash) {
+        $current = & $existing.Source --version
+        $refreshLocal = $current -match '^uv ([0-9.]+)' -and [version]$Matches[1] -lt [version]$uvVersion
+    }
+    if (-not $existing) {
+        . (Join-Path $PSScriptRoot 'tools\windows-uv.ps1')
+        $other = Find-LexifluentUv
+        if ($other) { throw "Found uv outside PATH at $other. Restore it to PATH with its original installer." }
+    }
+    if (-not $existing -or $refreshLocal) {
         Write-Host 'Downloading uv...'
         $uvSetup = Join-Path ([IO.Path]::GetTempPath()) "lexifluent-uv-$([guid]::NewGuid()).ps1"
         $previousInstallDir = $env:UV_UNMANAGED_INSTALL
@@ -31,7 +50,7 @@ try {
             if ($PSVersionTable.PSEdition -eq 'Desktop' -and $previousProtocol -ne [Net.SecurityProtocolType]::SystemDefault) {
                 [Net.ServicePointManager]::SecurityProtocol = $previousProtocol -bor [Net.SecurityProtocolType]::Tls12
             }
-            Invoke-WebRequest -UseBasicParsing 'https://astral.sh/uv/0.13.13/install.ps1' -OutFile $uvSetup -TimeoutSec 120
+            Invoke-WebRequest -UseBasicParsing "https://astral.sh/uv/$uvVersion/install.ps1" -OutFile $uvSetup -TimeoutSec 120
             $env:UV_UNMANAGED_INSTALL = $uvBin
             & $uvSetup *>&1 | ForEach-Object {
                 Write-Host $_
@@ -49,6 +68,9 @@ try {
     Write-Host "$version ($uv)"
     Add-Content -LiteralPath $log -Encoding UTF8 -Value "$version ($uv)"
     if ($uv -eq (Join-Path $uvBin 'uv.exe')) {
+        if (-not $existing -or $refreshLocal) {
+            Set-Content -LiteralPath $receipt -Encoding ASCII -Value (Get-FileHash -LiteralPath $uv).Hash
+        }
         $stage = 'Configure uv on the Windows user PATH'
         . (Join-Path $PSScriptRoot 'tools\windows-uv.ps1')
         Register-LexifluentUv $uvBin
@@ -57,17 +79,27 @@ try {
     if ($args.Count -eq 1 -and $args[0] -eq '--uv-only') { exit 0 }
 
     $stage = 'Install Python and Lexifluent'
+    $options = @($args | Where-Object { $_ -ne '--install-tools' })
     # uv writes progress to stderr even on success. Use its exit code on PowerShell 5.1.
     & {
         $ErrorActionPreference = 'Continue'
         $PSNativeCommandUseErrorActionPreference = $false
         & $uv run --no-project --python 3.14 python -m tools.install --desktop @args 2>&1
-    } @args | ForEach-Object {
+    } @options | ForEach-Object {
         Write-Host $_
         Add-Content -LiteralPath $log -Encoding UTF8 -Value $_.ToString()
     }
     $code = $LASTEXITCODE
     if ($code -ne 0) { throw "The installer exited with code $code." }
+    if ($installTools) {
+        # Release uv.exe before its package manager attempts to replace it.
+        $stage = 'Install or update Windows tools'
+        $venv = if ($env:UV_PROJECT_ENVIRONMENT) { $env:UV_PROJECT_ENVIRONMENT } else { '.venv' }
+        $python = Join-Path $venv 'Scripts\python.exe'
+        & $python lexifluent_cli.py --install-tools
+        $code = $LASTEXITCODE
+        if ($code -ne 0) { throw "Video tools setup failed with code $code. Retry with install-tools.cmd." }
+    }
 } catch {
     $message = "${stage}: $($_.Exception.Message)"
     Write-Host $message -ForegroundColor Red

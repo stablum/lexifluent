@@ -215,7 +215,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--install-tools",
         action="store_true",
-        help="Install/update ffmpeg and mpv via scoop when available.",
+        help=("Install missing uv, FFmpeg, mpv and Deno via Scoop or WinGet. "
+              "Update existing tools through their original manager. A video is optional."),
     )
     parser.add_argument("--no-play", action="store_true", help="Only create subtitles; do not open mpv.")
     parser.add_argument(
@@ -421,7 +422,7 @@ def parse_args() -> argparse.Namespace:
     elif args.language.casefold() == "auto":
         args.language = "auto"
     explicit_sources = [value for value in (args.source, args.url, args.video_file) if value]
-    if len(explicit_sources) != 1:
+    if len(explicit_sources) != 1 and not (args.install_tools and not explicit_sources):
         parser.error("provide exactly one source: positional SOURCE, --url, or --video-file")
     if args.openai_max_retries < 0:
         parser.error("--openai-max-retries must be 0 or greater")
