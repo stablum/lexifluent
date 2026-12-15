@@ -4,6 +4,7 @@ Example: `python -m unittest tests.test_i18n` uses temporary catalogs and no rem
 """
 
 import os
+import sys
 import tempfile
 import unittest
 from datetime import date, datetime
@@ -13,7 +14,7 @@ from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6 import QtCore, QtWidgets
+from PySide6 import QtCore, QtTest, QtWidgets
 
 from tests import practice_fixtures
 from tools import update_translations
@@ -25,6 +26,7 @@ from lexifluent import library_gui
 from lexifluent import library_locale
 from lexifluent import library_practice
 from lexifluent import library_practice_activity
+from lexifluent import library_service
 from lexifluent import library_voice_controls
 from lexifluent import library_settings
 from lexifluent import library_theme
@@ -210,12 +212,48 @@ class WidgetTests(unittest.TestCase):
         self.assertEqual(field.value(), 17)
         page.load(page.saved_values)
         self.assertEqual(field.value(), 16)
-        field.setValue(8)
+        field.setValue(5)
         library_gui.LibraryWindow._save_settings(window, page.values(), page.saved_values)
-        self.assertEqual(field.font().pointSize(), 8)
-        self.assertEqual(library_theme.saved_size(library_db.LibraryDb(self.db.path)), 8)
+        self.assertEqual(field.font().pointSize(), 5)
+        self.assertEqual(library_theme.saved_size(library_db.LibraryDb(self.db.path)), 5)
         library_theme.apply_size(10)
         self.assertEqual(field.font().pointSize(), 10)
+
+    @mock.patch("lexifluent.library_window_actions.windows_startup.is_enabled", return_value=False)
+    def test_font_size_shortcuts_with_settings_focused(self, _startup) -> None:
+        """Exercise actual View shortcuts while preserving unfinished Settings edits."""
+
+        self.db.set_setting(library_theme.FONT_SIZE_KEY, 6)
+        self.db.set_setting(library_theme.EXERCISE_SCALE_KEY, 80)
+        library_theme.apply_size(6, exercise_scale=80)
+        self.addCleanup(library_theme.apply_size, 10, exercise_scale=100)
+        service = library_service.LibraryService(self.db.path.parent, {"python": Path(sys.executable)})
+        window = library_gui.LibraryWindow(service, app_settings=(self.db, service.out_dir))
+        self.addCleanup(self.app.sendPostedEvents, None, QtCore.QEvent.Type.DeferredDelete)
+        self.addCleanup(window.deleteLater)
+        self.addCleanup(window._prepare_to_quit)
+        window._show_settings()
+        window.show()
+        window.activateWindow()
+        page = window._settings
+        font = page.findChild(QtWidgets.QSpinBox, "uiFontSize")
+        exercise = page.findChild(QtWidgets.QSpinBox, "exerciseScale")
+        exercise.setValue(95)
+        font.setFocus()
+        self.app.processEvents()
+
+        ctrl = QtCore.Qt.KeyboardModifier.ControlModifier
+        keys = QtCore.Qt.Key
+        for key, size in ((keys.Key_Minus, 5), (keys.Key_Minus, 5), (keys.Key_Equal, 6), (keys.Key_Plus, 7)):
+            QtTest.QTest.keyClick(font, key, ctrl)
+            self.assertEqual((font.value(), font.font().pointSize()), (size, size))
+        font.setValue(12)
+        QtTest.QTest.keyClick(font, keys.Key_Plus, ctrl)
+        self.assertEqual((font.value(), font.font().pointSize()), (12, 8))
+        self.assertEqual((page.saved_values.ui_font_size, exercise.value()), (8, 95))
+        self.assertEqual(library_theme.saved_size(library_db.LibraryDb(self.db.path)), 8)
+        self.assertEqual(library_theme.saved_exercise_scale(self.db), 80)
+        self.assertEqual(self.app.property("exerciseScale"), 80)
 
     def test_exercise_scale_is_scoped_shared_and_reversible(self) -> None:
         """Shrink actual answer controls without changing navigation or discarding a typed draft."""

@@ -221,13 +221,19 @@ class SettingsPage(QtWidgets.QWidget):
             self._language.setCurrentIndex(self._language.findData(language))
         if self._startup.isChecked() == saved.start_with_windows:
             self._startup.setChecked(startup)
-        if self._font_size.value() == saved.ui_font_size:
-            self._font_size.setValue(font_size)
         if self._exercise_scale.value() == saved.exercise_scale:
             self._exercise_scale.setValue(exercise_scale)
         self.saved_values = saved._replace(
-            ui_language=language, start_with_windows=startup, ui_font_size=font_size, exercise_scale=exercise_scale,
+            ui_language=language, start_with_windows=startup, exercise_scale=exercise_scale,
         )
+        self.refresh_font_size(font_size)
+
+    def refresh_font_size(self, size: int) -> None:
+        """Reflect a shortcut or pair switch while preserving edits in this tab."""
+
+        if self._font_size.value() == self.saved_values.ui_font_size:
+            self._font_size.setValue(size)
+        self.saved_values = self.saved_values._replace(ui_font_size=size)
 
     def values(self) -> SettingsValues:
         """Return all edited settings as one compositional value.

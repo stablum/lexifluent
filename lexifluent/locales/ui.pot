@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lexifluent VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-15 16:35+0100\n"
+"POT-Creation-Date: 2026-12-15 16:58+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -215,7 +215,7 @@ msgid ""
 "questions. Each day uses your local calendar date."
 msgstr ""
 
-#: lexifluent/library_widgets.py:340 lexifluent/library_window_menus.py:79
+#: lexifluent/library_widgets.py:340 lexifluent/library_window_menus.py:84
 msgid "Activity trace"
 msgstr ""
 
@@ -590,7 +590,7 @@ msgid ""
 " The first enabled voice plays automatically."
 msgstr ""
 
-#: lexifluent/library_window_menus.py:102
+#: lexifluent/library_window_menus.py:107
 msgid "Check now"
 msgstr ""
 
@@ -1061,7 +1061,7 @@ msgstr ""
 msgid "Could not save AI profiles"
 msgstr ""
 
-#: lexifluent/library_theme.py:159
+#: lexifluent/library_theme.py:160
 msgid "Could not save the theme"
 msgstr ""
 
@@ -1134,6 +1134,10 @@ msgstr ""
 msgid "Date"
 msgstr ""
 
+#: lexifluent/library_window_menus.py:77
+msgid "Decrease interface font size"
+msgstr ""
+
 #: lexifluent/grammar_practice.py:47
 msgid "Definite articles"
 msgstr ""
@@ -1175,7 +1179,7 @@ msgstr ""
 msgid "Direction"
 msgstr ""
 
-#: lexifluent/library_window_actions.py:415
+#: lexifluent/library_window_actions.py:427
 msgid "Disable automatic download"
 msgstr ""
 
@@ -1257,7 +1261,7 @@ msgstr ""
 msgid "Embedded and relative clauses"
 msgstr ""
 
-#: lexifluent/library_window_actions.py:415
+#: lexifluent/library_window_actions.py:427
 msgid "Enable automatic download"
 msgstr ""
 
@@ -1640,6 +1644,10 @@ msgstr ""
 msgid "Incomplete · {resolved}"
 msgstr ""
 
+#: lexifluent/library_window_menus.py:75
+msgid "Increase interface font size"
+msgstr ""
+
 #: lexifluent/comprehension_service.py:244
 msgid "Independently checking new word meanings…"
 msgstr ""
@@ -1672,6 +1680,11 @@ msgstr ""
 
 #: lexifluent/library_settings.py:86
 msgid "Interface font size"
+msgstr ""
+
+#: lexifluent/library_window_actions.py:178
+#, python-brace-format
+msgid "Interface font size · {size} pt"
 msgstr ""
 
 #: lexifluent/library_settings.py:81
@@ -1825,7 +1838,7 @@ msgstr ""
 msgid "Life contexts"
 msgstr ""
 
-#: lexifluent/library_theme.py:117
+#: lexifluent/library_theme.py:118
 msgid "Light mode"
 msgstr ""
 
@@ -1957,7 +1970,7 @@ msgstr ""
 msgid "Marked watched {format_timestamp}"
 msgstr ""
 
-#: lexifluent/library_window_actions.py:203
+#: lexifluent/library_window_actions.py:215
 #, python-brace-format
 msgid "Marked watched · {title}"
 msgstr ""
@@ -2343,7 +2356,7 @@ msgstr ""
 msgid "Open"
 msgstr ""
 
-#: lexifluent/library_window_menus.py:99
+#: lexifluent/library_window_menus.py:104
 msgid "Open lexifluent"
 msgstr ""
 
@@ -2514,7 +2527,7 @@ msgstr ""
 msgid "Pattern"
 msgstr ""
 
-#: lexifluent/library_window_actions.py:371 lexifluent/library_window_menus.py:45
+#: lexifluent/library_window_actions.py:383 lexifluent/library_window_menus.py:45
 msgid "Pause current pipeline"
 msgstr ""
 
@@ -2539,15 +2552,15 @@ msgstr ""
 msgid "Phrase and clause order"
 msgstr ""
 
-#: lexifluent/library_window_actions.py:379 lexifluent/library_window_menus.py:31
+#: lexifluent/library_window_actions.py:391 lexifluent/library_window_menus.py:31
 msgid "Pin selected channel"
 msgstr ""
 
-#: lexifluent/library_window_actions.py:412
+#: lexifluent/library_window_actions.py:424
 msgid "Pin to quick access"
 msgstr ""
 
-#: lexifluent/library_window_actions.py:391
+#: lexifluent/library_window_actions.py:403
 msgid "Pinned channels"
 msgstr ""
 
@@ -2665,7 +2678,7 @@ msgstr ""
 msgid "Practice activity over the last seven days, in questions answered"
 msgstr ""
 
-#: lexifluent/library_window_menus.py:101
+#: lexifluent/library_window_menus.py:106
 msgid "Practice activity…"
 msgstr ""
 
@@ -2685,7 +2698,7 @@ msgstr ""
 msgid "Practice voices"
 msgstr ""
 
-#: lexifluent/library_window_menus.py:100
+#: lexifluent/library_window_menus.py:105
 msgid "Practice…"
 msgstr ""
 
@@ -2937,7 +2950,7 @@ msgstr ""
 msgid "Queued · next"
 msgstr ""
 
-#: lexifluent/library_window_menus.py:27 lexifluent/library_window_menus.py:104
+#: lexifluent/library_window_menus.py:27 lexifluent/library_window_menus.py:109
 msgid "Quit"
 msgstr ""
 
@@ -3193,7 +3206,7 @@ msgstr ""
 msgid "Reported"
 msgstr ""
 
-#: lexifluent/library_window_menus.py:75
+#: lexifluent/library_window_menus.py:80
 msgid "Reset column layout"
 msgstr ""
 
@@ -3205,7 +3218,7 @@ msgstr ""
 msgid "Reset this group"
 msgstr ""
 
-#: lexifluent/library_window_menus.py:76
+#: lexifluent/library_window_menus.py:81
 msgid "Reset video inspector size"
 msgstr ""
 
@@ -3229,7 +3242,7 @@ msgstr ""
 msgid "Restart the library to apply the interface language. Your progress and current work are saved."
 msgstr ""
 
-#: lexifluent/library_window_actions.py:371
+#: lexifluent/library_window_actions.py:383
 msgid "Resume current pipeline"
 msgstr ""
 
@@ -3453,7 +3466,7 @@ msgstr ""
 msgid "Select a provider name for current plan details. Each profile needs a key from its provider."
 msgstr ""
 
-#: lexifluent/library_gui.py:664 lexifluent/library_gui.py:685 lexifluent/library_window_actions.py:391
+#: lexifluent/library_gui.py:664 lexifluent/library_gui.py:685 lexifluent/library_window_actions.py:403
 msgid "Select a tracked channel first."
 msgstr ""
 
@@ -3752,7 +3765,7 @@ msgstr ""
 msgid "Stop"
 msgstr ""
 
-#: lexifluent/library_gui.py:664 lexifluent/library_window_actions.py:419
+#: lexifluent/library_gui.py:664 lexifluent/library_window_actions.py:431
 #: lexifluent/library_window_menus.py:34
 msgid "Stop tracking"
 msgstr ""
@@ -3861,11 +3874,11 @@ msgstr ""
 msgid "Superlatives"
 msgstr ""
 
-#: lexifluent/library_theme.py:127
+#: lexifluent/library_theme.py:128
 msgid "Switch to dark mode"
 msgstr ""
 
-#: lexifluent/library_theme.py:127
+#: lexifluent/library_theme.py:128
 msgid "Switch to light mode"
 msgstr ""
 
@@ -4206,11 +4219,11 @@ msgstr ""
 msgid "Typed"
 msgstr ""
 
-#: lexifluent/library_window_actions.py:412
+#: lexifluent/library_window_actions.py:424
 msgid "Unpin from quick access"
 msgstr ""
 
-#: lexifluent/library_window_actions.py:379
+#: lexifluent/library_window_actions.py:391
 msgid "Unpin selected channel"
 msgstr ""
 
@@ -5118,7 +5131,7 @@ msgstr[1] ""
 msgid "{words} distinct words"
 msgstr ""
 
-#: lexifluent/library_gui.py:405 lexifluent/library_window_actions.py:365
+#: lexifluent/library_gui.py:405 lexifluent/library_window_actions.py:377
 msgid "Ⅱ  Pause"
 msgstr ""
 
@@ -5126,7 +5139,7 @@ msgstr ""
 msgid "Ⅱ Pipeline paused"
 msgstr ""
 
-#: lexifluent/library_gui.py:396 lexifluent/library_window_actions.py:357
+#: lexifluent/library_gui.py:396 lexifluent/library_window_actions.py:369
 msgid "↓  Download"
 msgstr ""
 
@@ -5138,7 +5151,7 @@ msgstr ""
 msgid "↻  Regenerate"
 msgstr ""
 
-#: lexifluent/library_window_actions.py:357
+#: lexifluent/library_window_actions.py:369
 msgid "↻  Repair"
 msgstr ""
 
@@ -5163,7 +5176,7 @@ msgstr ""
 msgid "▶  Play"
 msgstr ""
 
-#: lexifluent/library_window_actions.py:357 lexifluent/library_window_actions.py:365
+#: lexifluent/library_window_actions.py:369 lexifluent/library_window_actions.py:377
 msgid "▶  Resume"
 msgstr ""
 
@@ -5192,7 +5205,7 @@ msgstr ""
 msgid "◆ {title} · Marked watched"
 msgstr ""
 
-#: lexifluent/library_window_actions.py:355
+#: lexifluent/library_window_actions.py:367
 msgid "○  Queued"
 msgstr ""
 
@@ -5201,7 +5214,7 @@ msgstr ""
 msgid "○ Channel queued · {label}"
 msgstr ""
 
-#: lexifluent/library_window_actions.py:353
+#: lexifluent/library_window_actions.py:365
 msgid "●  Processing"
 msgstr ""
 

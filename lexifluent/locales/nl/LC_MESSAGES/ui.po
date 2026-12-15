@@ -233,7 +233,7 @@ msgstr ""
 "ronde openen of melden vóór het antwoorden telt niet mee. Nauwkeurigheid sluit gemelde vragen "
 "uit. Elke dag volgt je lokale kalender."
 
-#: lexifluent/library_widgets.py:340 lexifluent/library_window_menus.py:79
+#: lexifluent/library_widgets.py:340 lexifluent/library_window_menus.py:84
 msgid "Activity trace"
 msgstr "Activiteitenlog"
 
@@ -610,7 +610,7 @@ msgstr ""
 "Vink alle stemmen aan die je wilt horen. Elke ingeschakelde voorinstelling krijgt een eigen knop "
 "bij dezelfde zin. De eerste ingeschakelde stem speelt automatisch."
 
-#: lexifluent/library_window_menus.py:102
+#: lexifluent/library_window_menus.py:107
 msgid "Check now"
 msgstr "Nu controleren"
 
@@ -1092,7 +1092,7 @@ msgstr "Lexifluent kon niet opnieuw worden geopend"
 msgid "Could not save AI profiles"
 msgstr "AI-profielen konden niet worden opgeslagen"
 
-#: lexifluent/library_theme.py:159
+#: lexifluent/library_theme.py:160
 msgid "Could not save the theme"
 msgstr "Het thema kon niet worden opgeslagen"
 
@@ -1167,6 +1167,10 @@ msgstr "Dagelijkse oefenscore"
 msgid "Date"
 msgstr "Datum"
 
+#: lexifluent/library_window_menus.py:77
+msgid "Decrease interface font size"
+msgstr "Lettergrootte van de interface verkleinen"
+
 #: lexifluent/grammar_practice.py:47
 msgid "Definite articles"
 msgstr "Bepaalde lidwoorden"
@@ -1208,7 +1212,7 @@ msgstr "Direct bevel"
 msgid "Direction"
 msgstr "Richting"
 
-#: lexifluent/library_window_actions.py:415
+#: lexifluent/library_window_actions.py:427
 msgid "Disable automatic download"
 msgstr "Automatisch downloaden uitschakelen"
 
@@ -1293,7 +1297,7 @@ msgstr "Profiel bewerken…"
 msgid "Embedded and relative clauses"
 msgstr "Ingebedde en betrekkelijke bijzinnen"
 
-#: lexifluent/library_window_actions.py:415
+#: lexifluent/library_window_actions.py:427
 msgid "Enable automatic download"
 msgstr "Automatisch downloaden inschakelen"
 
@@ -1692,6 +1696,10 @@ msgstr "Onvolledig"
 msgid "Incomplete · {resolved}"
 msgstr "Onvolledig · {resolved}"
 
+#: lexifluent/library_window_menus.py:75
+msgid "Increase interface font size"
+msgstr "Lettergrootte van de interface vergroten"
+
 #: lexifluent/comprehension_service.py:244
 msgid "Independently checking new word meanings…"
 msgstr "Nieuwe woordbetekenissen onafhankelijk controleren…"
@@ -1727,6 +1735,11 @@ msgstr ""
 #: lexifluent/library_settings.py:86
 msgid "Interface font size"
 msgstr "Lettergrootte van de interface"
+
+#: lexifluent/library_window_actions.py:178
+#, python-brace-format
+msgid "Interface font size · {size} pt"
+msgstr "Lettergrootte van de interface · {size} pt"
 
 #: lexifluent/library_settings.py:81
 msgid "Interface language"
@@ -1879,7 +1892,7 @@ msgstr "Leefcontext"
 msgid "Life contexts"
 msgstr "Leefcontexten"
 
-#: lexifluent/library_theme.py:117
+#: lexifluent/library_theme.py:118
 msgid "Light mode"
 msgstr "Lichte modus"
 
@@ -2018,7 +2031,7 @@ msgstr ""
 msgid "Marked watched {format_timestamp}"
 msgstr "Als bekeken gemarkeerd op {format_timestamp}"
 
-#: lexifluent/library_window_actions.py:203
+#: lexifluent/library_window_actions.py:215
 #, python-brace-format
 msgid "Marked watched · {title}"
 msgstr "Als bekeken gemarkeerd · {title}"
@@ -2418,7 +2431,7 @@ msgstr ""
 msgid "Open"
 msgstr "Open"
 
-#: lexifluent/library_window_menus.py:99
+#: lexifluent/library_window_menus.py:104
 msgid "Open lexifluent"
 msgstr "lexifluent openen"
 
@@ -2594,7 +2607,7 @@ msgstr "Verleden tijd"
 msgid "Pattern"
 msgstr "Constructie"
 
-#: lexifluent/library_window_actions.py:371 lexifluent/library_window_menus.py:45
+#: lexifluent/library_window_actions.py:383 lexifluent/library_window_menus.py:45
 msgid "Pause current pipeline"
 msgstr "Huidige verwerking pauzeren"
 
@@ -2619,15 +2632,15 @@ msgstr "Voltooide tijden"
 msgid "Phrase and clause order"
 msgstr "Volgorde van zinsdelen en bijzinnen"
 
-#: lexifluent/library_window_actions.py:379 lexifluent/library_window_menus.py:31
+#: lexifluent/library_window_actions.py:391 lexifluent/library_window_menus.py:31
 msgid "Pin selected channel"
 msgstr "Geselecteerd kanaal vastzetten"
 
-#: lexifluent/library_window_actions.py:412
+#: lexifluent/library_window_actions.py:424
 msgid "Pin to quick access"
 msgstr "Vastzetten voor snelle toegang"
 
-#: lexifluent/library_window_actions.py:391
+#: lexifluent/library_window_actions.py:403
 msgid "Pinned channels"
 msgstr "Vastgezette kanalen"
 
@@ -2745,7 +2758,7 @@ msgstr "Oefenkalender, sterker blauwgroen betekent meer antwoorden"
 msgid "Practice activity over the last seven days, in questions answered"
 msgstr "Oefenactiviteit van de laatste zeven dagen, in beantwoorde vragen"
 
-#: lexifluent/library_window_menus.py:101
+#: lexifluent/library_window_menus.py:106
 msgid "Practice activity…"
 msgstr "Oefenactiviteit…"
 
@@ -2765,7 +2778,7 @@ msgstr "Oefenen gepauzeerd"
 msgid "Practice voices"
 msgstr "Oefenstemmen"
 
-#: lexifluent/library_window_menus.py:100
+#: lexifluent/library_window_menus.py:105
 msgid "Practice…"
 msgstr "Oefenen…"
 
@@ -3017,7 +3030,7 @@ msgstr "In wachtrij · #{position}"
 msgid "Queued · next"
 msgstr "In wachtrij · hierna"
 
-#: lexifluent/library_window_menus.py:27 lexifluent/library_window_menus.py:104
+#: lexifluent/library_window_menus.py:27 lexifluent/library_window_menus.py:109
 msgid "Quit"
 msgstr "Afsluiten"
 
@@ -3279,7 +3292,7 @@ msgstr "Tekst of vraag melden"
 msgid "Reported"
 msgstr "Gemeld"
 
-#: lexifluent/library_window_menus.py:75
+#: lexifluent/library_window_menus.py:80
 msgid "Reset column layout"
 msgstr "Kolomindeling herstellen"
 
@@ -3291,7 +3304,7 @@ msgstr "Deze instelling op neutraal zetten"
 msgid "Reset this group"
 msgstr "Deze groep herstellen"
 
-#: lexifluent/library_window_menus.py:76
+#: lexifluent/library_window_menus.py:81
 msgid "Reset video inspector size"
 msgstr "Formaat video-inspector herstellen"
 
@@ -3319,7 +3332,7 @@ msgstr ""
 "Herstart de bibliotheek om de interfacetaal toe te passen. Je voortgang en huidige werk blijven "
 "bewaard."
 
-#: lexifluent/library_window_actions.py:371
+#: lexifluent/library_window_actions.py:383
 msgid "Resume current pipeline"
 msgstr "Huidige verwerking hervatten"
 
@@ -3553,7 +3566,7 @@ msgstr ""
 "Selecteer een provider voor actuele informatie over het abonnement. Elk profiel heeft een sleutel"
 " van zijn provider nodig."
 
-#: lexifluent/library_gui.py:664 lexifluent/library_gui.py:685 lexifluent/library_window_actions.py:391
+#: lexifluent/library_gui.py:664 lexifluent/library_gui.py:685 lexifluent/library_window_actions.py:403
 msgid "Select a tracked channel first."
 msgstr "Selecteer eerst een gevolgd kanaal."
 
@@ -3857,7 +3870,7 @@ msgstr "Status"
 msgid "Stop"
 msgstr "Stop"
 
-#: lexifluent/library_gui.py:664 lexifluent/library_window_actions.py:419
+#: lexifluent/library_gui.py:664 lexifluent/library_window_actions.py:431
 #: lexifluent/library_window_menus.py:34
 msgid "Stop tracking"
 msgstr "Niet meer volgen"
@@ -3971,11 +3984,11 @@ msgstr "Ondertitelback-ups en herstelpunten"
 msgid "Superlatives"
 msgstr "Overtreffende trappen"
 
-#: lexifluent/library_theme.py:127
+#: lexifluent/library_theme.py:128
 msgid "Switch to dark mode"
 msgstr "Overschakelen naar donkere modus"
 
-#: lexifluent/library_theme.py:127
+#: lexifluent/library_theme.py:128
 msgid "Switch to light mode"
 msgstr "Overschakelen naar lichte modus"
 
@@ -4326,11 +4339,11 @@ msgstr "Typ de herschreven Nederlandse zin…"
 msgid "Typed"
 msgstr "Getypt"
 
-#: lexifluent/library_window_actions.py:412
+#: lexifluent/library_window_actions.py:424
 msgid "Unpin from quick access"
 msgstr "Uit snelle toegang verwijderen"
 
-#: lexifluent/library_window_actions.py:379
+#: lexifluent/library_window_actions.py:391
 msgid "Unpin selected channel"
 msgstr "Geselecteerd kanaal losmaken"
 
@@ -5285,7 +5298,7 @@ msgstr[1] "{visible:,} van {count:,} video's"
 msgid "{words} distinct words"
 msgstr "{words} unieke woorden"
 
-#: lexifluent/library_gui.py:405 lexifluent/library_window_actions.py:365
+#: lexifluent/library_gui.py:405 lexifluent/library_window_actions.py:377
 msgid "Ⅱ  Pause"
 msgstr "Ⅱ  Pauzeren"
 
@@ -5293,7 +5306,7 @@ msgstr "Ⅱ  Pauzeren"
 msgid "Ⅱ Pipeline paused"
 msgstr "Ⅱ Verwerking gepauzeerd"
 
-#: lexifluent/library_gui.py:396 lexifluent/library_window_actions.py:357
+#: lexifluent/library_gui.py:396 lexifluent/library_window_actions.py:369
 msgid "↓  Download"
 msgstr "↓  Downloaden"
 
@@ -5305,7 +5318,7 @@ msgstr "↻  Nu controleren"
 msgid "↻  Regenerate"
 msgstr "↻  Opnieuw maken"
 
-#: lexifluent/library_window_actions.py:357
+#: lexifluent/library_window_actions.py:369
 msgid "↻  Repair"
 msgstr "↻  Herstellen"
 
@@ -5330,7 +5343,7 @@ msgstr "▦  Alle video's"
 msgid "▶  Play"
 msgstr "▶  Afspelen"
 
-#: lexifluent/library_window_actions.py:357 lexifluent/library_window_actions.py:365
+#: lexifluent/library_window_actions.py:369 lexifluent/library_window_actions.py:377
 msgid "▶  Resume"
 msgstr "▶  Hervatten"
 
@@ -5359,7 +5372,7 @@ msgstr "▶ Langzamer"
 msgid "◆ {title} · Marked watched"
 msgstr "◆ {title} · Als bekeken gemarkeerd"
 
-#: lexifluent/library_window_actions.py:355
+#: lexifluent/library_window_actions.py:367
 msgid "○  Queued"
 msgstr "○  In wachtrij"
 
@@ -5368,7 +5381,7 @@ msgstr "○  In wachtrij"
 msgid "○ Channel queued · {label}"
 msgstr "○ Kanaal in wachtrij · {label}"
 
-#: lexifluent/library_window_actions.py:353
+#: lexifluent/library_window_actions.py:365
 msgid "●  Processing"
 msgstr "●  Bezig"
 

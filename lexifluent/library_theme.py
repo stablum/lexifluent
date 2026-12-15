@@ -13,8 +13,9 @@ from lexifluent import library_colors
 
 SIDEBAR_WIDTH = 245
 BASE_SIZE = 10
-MIN_SIZE = 8
+MIN_SIZE = 5
 MAX_SIZE = 20
+FONT_SIZE_KEY = "ui_font_size"
 EXERCISE_SCALE_KEY = "exercise_scale"
 EXERCISE_SCALE_DEFAULT = 100
 EXERCISE_SCALE_RANGE = (75, 125)
@@ -197,7 +198,7 @@ def _saved_int(db, key: str, default: int, bounds: tuple[int, int]) -> int:
 def saved_size(db) -> int:
     """Read the base interface font size, e.g. 10 pt on a fresh install."""
 
-    return _saved_int(db, "ui_font_size", BASE_SIZE, (MIN_SIZE, MAX_SIZE))
+    return _saved_int(db, FONT_SIZE_KEY, BASE_SIZE, (MIN_SIZE, MAX_SIZE))
 
 
 def saved_exercise_scale(db) -> int:

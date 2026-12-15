@@ -125,7 +125,7 @@ class WindowActionsMixin:
         )
         self._service.db.set_setting("check_hours", values.check_hours)
         if values.ui_font_size != current.ui_font_size:
-            self._app_db.set_setting("ui_font_size", values.ui_font_size)
+            self._app_db.set_setting(library_theme.FONT_SIZE_KEY, values.ui_font_size)
         if values.exercise_scale != current.exercise_scale:
             self._app_db.set_setting(library_theme.EXERCISE_SCALE_KEY, values.exercise_scale)
         if (values.ui_font_size, values.exercise_scale) != (current.ui_font_size, current.exercise_scale):
@@ -164,6 +164,18 @@ class WindowActionsMixin:
                 i18n.tr("Restart the library to apply the interface language. Your progress and current work are saved."),
             )
         return True
+
+    def _adjust_font_size(self, step: int) -> None:
+        """Apply and save a one-point shortcut change without saving other edits."""
+
+        current = library_theme.saved_size(self._app_db)
+        size = min(library_theme.MAX_SIZE, max(library_theme.MIN_SIZE, current + step))
+        if size != current:
+            self._app_db.set_setting(library_theme.FONT_SIZE_KEY, size)
+            library_theme.apply_size(size)
+            if self._settings is not None:
+                self._settings.refresh_font_size(size)
+        self.statusBar().showMessage(i18n.tr("Interface font size · {size} pt", size=size), 3000)
 
     @QtCore.Slot(str)
     def _notification_video(self, video_id: str) -> None:
