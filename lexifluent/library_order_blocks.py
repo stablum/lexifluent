@@ -83,10 +83,11 @@ class _Tiles(QtWidgets.QListWidget):
         self.setDefaultDropAction(QtCore.Qt.DropAction.MoveAction)
         self.setVerticalScrollMode(QtWidgets.QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.setMaximumHeight(117)
-        self.setMinimumHeight(82)
         self.setItemDelegate(_Delegate(self))
-        library_theme.style_widget(self, "QListWidget {font-size:12pt;background:#171f2d;border:1px solid #40516a;border-radius:8px;padding:5px;}")
+        library_theme.style_widget(
+            self, "QListWidget {font-size:12pt;background:#171f2d;border:1px solid #40516a;"
+            "border-radius:8px;padding:5px;min-height:70px;max-height:105px;}",
+        )
 
         self.itemClicked.connect(self._toggle)
 
@@ -99,6 +100,18 @@ class _Tiles(QtWidgets.QListWidget):
         """Reflow long blocks on narrow windows, including after a scrollbar appears."""
 
         super().resizeEvent(event)
+        self._fit_items()
+
+    def changeEvent(self, event) -> None:
+        """Reflow tiles after an exercise size change even when their view keeps its width."""
+
+        super().changeEvent(event)
+        if event.type() == QtCore.QEvent.Type.FontChange:
+            self._fit_items()
+
+    def _fit_items(self) -> None:
+        """Measure existing items without rebuilding the learner's arrangement."""
+
         available = self.viewport().width() - 12
         for idx in range(self.count()):
             item = self.item(idx)
@@ -304,6 +317,13 @@ class Moves(QtWidgets.QWidget):
 
         super().resizeEvent(event)
         self._fit_height()
+
+    def changeEvent(self, event) -> None:
+        """Refit both sets of arrows when chip text wraps at a new font size."""
+
+        super().changeEvent(event)
+        if event.type() == QtCore.QEvent.Type.FontChange:
+            self._fit_height()
 
     def _fit_height(self) -> None:
         """Fit the longest side of the before/after diagram."""

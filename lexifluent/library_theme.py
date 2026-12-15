@@ -9,6 +9,7 @@ from PySide6 import QtGui, QtWidgets
 
 SIDEBAR_WIDTH = 245
 BASE_SIZE = 10
+MIN_SIZE = 8
 MAX_SIZE = 20
 EXERCISE_SCALE_KEY = "exercise_scale"
 EXERCISE_SCALE_DEFAULT = 100
@@ -54,7 +55,7 @@ def _saved_int(db, key: str, default: int, bounds: tuple[int, int]) -> int:
 def saved_size(db) -> int:
     """Read the base interface font size, e.g. 10 pt on a fresh install."""
 
-    return _saved_int(db, "ui_font_size", BASE_SIZE, (BASE_SIZE, MAX_SIZE))
+    return _saved_int(db, "ui_font_size", BASE_SIZE, (MIN_SIZE, MAX_SIZE))
 
 
 def saved_exercise_scale(db) -> int:
@@ -106,10 +107,10 @@ def style_exercise(panel: QtWidgets.QWidget, style: str) -> None:
     """Size an assembled exercise, including labels styled before they were parented."""
 
     panel.setProperty("exerciseContent", True)
-    style_widget(panel, "QWidget { font-size: 10pt; }\n" + style)
+    style_widget(panel, f"QWidget {{ font-size: {BASE_SIZE}pt; }}\n" + style)
     for widget in panel.findChildren(QtWidgets.QWidget):
-        if style := widget.property("baseStyle"):
-            _apply_style(widget, style)
+        if child_style := widget.property("baseStyle"):
+            _apply_style(widget, child_style)
 
 
 def apply_size(size: int, *, exercise_scale: int | None = None) -> None:

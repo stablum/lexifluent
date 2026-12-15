@@ -264,7 +264,7 @@ msgstr "Aggiungi una coppia di lingue…"
 msgid "Add profile…"
 msgstr "Aggiungi profilo…"
 
-#: lexifluent/library_order_replay.py:168
+#: lexifluent/library_order_replay.py:176
 msgid "Add to sentence"
 msgstr "Da aggiungere alla frase"
 
@@ -454,7 +454,7 @@ msgstr "Disponibilità non confermata"
 msgid "Available"
 msgstr "Disponibile"
 
-#: lexifluent/library_order_blocks.py:180
+#: lexifluent/library_order_blocks.py:193
 msgid "Available blocks"
 msgstr "Blocchi disponibili"
 
@@ -949,7 +949,7 @@ msgstr "Copia tutto"
 msgid "Correct"
 msgstr "Corretto"
 
-#: lexifluent/library_order_blocks.py:342 lexifluent/library_order_replay.py:163
+#: lexifluent/library_order_blocks.py:362 lexifluent/library_order_replay.py:171
 #: lexifluent/library_word_order.py:291
 msgid "Correct order"
 msgstr "Ordine corretto"
@@ -1836,7 +1836,7 @@ msgstr "Ultimo punteggio · {day} · {score}"
 msgid "Leave blank to keep the saved key"
 msgstr "Lascia vuoto per mantenere la chiave salvata"
 
-#: lexifluent/library_order_replay.py:170
+#: lexifluent/library_order_replay.py:178
 msgid "Leave out"
 msgstr "Da omettere"
 
@@ -3049,7 +3049,7 @@ msgstr "Pronto da riprodurre"
 msgid "Ready · {len} distinct terms"
 msgstr "Pronto · {len} termini distinti"
 
-#: lexifluent/library_order_replay.py:165
+#: lexifluent/library_order_replay.py:173
 msgid "Rearranging blocks…"
 msgstr "Spostamento dei blocchi…"
 
@@ -3925,7 +3925,7 @@ msgstr "Invia risposta e continua"
 msgid "Submitted"
 msgstr "Inviato"
 
-#: lexifluent/library_order_replay.py:163
+#: lexifluent/library_order_replay.py:171
 msgid "Submitted order"
 msgstr "Ordine inviato"
 
@@ -4798,7 +4798,7 @@ msgstr "La sessione è pronta"
 msgid "Your saved words are ready for your first practice."
 msgstr "Le parole salvate sono pronte per il primo esercizio."
 
-#: lexifluent/library_order_blocks.py:181 lexifluent/library_order_blocks.py:341
+#: lexifluent/library_order_blocks.py:194 lexifluent/library_order_blocks.py:361
 #: lexifluent/library_sentence_progress.py:36 lexifluent/library_sentence_progress.py:41
 msgid "Your sentence"
 msgstr "La tua frase"

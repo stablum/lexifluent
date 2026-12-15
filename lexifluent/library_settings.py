@@ -81,7 +81,7 @@ class SettingsPage(QtWidgets.QWidget):
         form.addRow(i18n.tr("Interface language"), self._language)
         self._font_size = QtWidgets.QSpinBox()
         self._font_size.setObjectName("uiFontSize")
-        self._font_size.setRange(library_theme.BASE_SIZE, library_theme.MAX_SIZE)
+        self._font_size.setRange(library_theme.MIN_SIZE, library_theme.MAX_SIZE)
         self._font_size.setSuffix(" pt")
         form.addRow(i18n.tr("Interface font size"), self._font_size)
         self._exercise_scale = QtWidgets.QSpinBox()

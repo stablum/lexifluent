@@ -105,6 +105,14 @@ class _Canvas(QtWidgets.QWidget):
         super().resizeEvent(event)
         self._layout()
 
+    def changeEvent(self, event) -> None:
+        """Rewrap the recorded blocks when exercise sizing changes during feedback."""
+
+        super().changeEvent(event)
+        if event.type() == QtCore.QEvent.Type.FontChange:
+            self.updateGeometry()
+            self._layout()
+
     def sizeHint(self) -> QtCore.QSize:
         """Provide a useful starting size before the parent assigns a width."""
 

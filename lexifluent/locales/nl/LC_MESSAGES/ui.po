@@ -262,7 +262,7 @@ msgstr "Talenpaar toevoegen…"
 msgid "Add profile…"
 msgstr "Profiel toevoegen…"
 
-#: lexifluent/library_order_replay.py:168
+#: lexifluent/library_order_replay.py:176
 msgid "Add to sentence"
 msgstr "Toevoegen aan de zin"
 
@@ -452,7 +452,7 @@ msgstr "Beschikbaarheid onbevestigd"
 msgid "Available"
 msgstr "Beschikbaar"
 
-#: lexifluent/library_order_blocks.py:180
+#: lexifluent/library_order_blocks.py:193
 msgid "Available blocks"
 msgstr "Beschikbare blokken"
 
@@ -945,7 +945,7 @@ msgstr "Alles kopiëren"
 msgid "Correct"
 msgstr "Goed"
 
-#: lexifluent/library_order_blocks.py:342 lexifluent/library_order_replay.py:163
+#: lexifluent/library_order_blocks.py:362 lexifluent/library_order_replay.py:171
 #: lexifluent/library_word_order.py:291
 msgid "Correct order"
 msgstr "Juiste volgorde"
@@ -1832,7 +1832,7 @@ msgstr "Laatste score · {day} · {score}"
 msgid "Leave blank to keep the saved key"
 msgstr "Laat leeg om de opgeslagen sleutel te behouden"
 
-#: lexifluent/library_order_replay.py:170
+#: lexifluent/library_order_replay.py:178
 msgid "Leave out"
 msgstr "Weglaten"
 
@@ -3047,7 +3047,7 @@ msgstr "Klaar om af te spelen"
 msgid "Ready · {len} distinct terms"
 msgstr "Klaar · {len} unieke woorden"
 
-#: lexifluent/library_order_replay.py:165
+#: lexifluent/library_order_replay.py:173
 msgid "Rearranging blocks…"
 msgstr "Blokken worden verplaatst…"
 
@@ -3917,7 +3917,7 @@ msgstr "Antwoord indienen en verder"
 msgid "Submitted"
 msgstr "Ingediend"
 
-#: lexifluent/library_order_replay.py:163
+#: lexifluent/library_order_replay.py:171
 msgid "Submitted order"
 msgstr "Je ingediende volgorde"
 
@@ -4791,7 +4791,7 @@ msgstr "Je ronde staat klaar"
 msgid "Your saved words are ready for your first practice."
 msgstr "Je opgeslagen woorden staan klaar voor je eerste oefening."
 
-#: lexifluent/library_order_blocks.py:181 lexifluent/library_order_blocks.py:341
+#: lexifluent/library_order_blocks.py:194 lexifluent/library_order_blocks.py:361
 #: lexifluent/library_sentence_progress.py:36 lexifluent/library_sentence_progress.py:41
 msgid "Your sentence"
 msgstr "Jouw zin"

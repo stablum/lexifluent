@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lexifluent VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-15 16:00+0100\n"
+"POT-Creation-Date: 2026-12-15 16:03+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -244,7 +244,7 @@ msgstr ""
 msgid "Add profile…"
 msgstr ""
 
-#: lexifluent/library_order_replay.py:168
+#: lexifluent/library_order_replay.py:176
 msgid "Add to sentence"
 msgstr ""
 
@@ -434,7 +434,7 @@ msgstr ""
 msgid "Available"
 msgstr ""
 
-#: lexifluent/library_order_blocks.py:180
+#: lexifluent/library_order_blocks.py:193
 msgid "Available blocks"
 msgstr ""
 
@@ -918,7 +918,7 @@ msgstr ""
 msgid "Correct"
 msgstr ""
 
-#: lexifluent/library_order_blocks.py:342 lexifluent/library_order_replay.py:163
+#: lexifluent/library_order_blocks.py:362 lexifluent/library_order_replay.py:171
 #: lexifluent/library_word_order.py:291
 msgid "Correct order"
 msgstr ""
@@ -1778,7 +1778,7 @@ msgstr ""
 msgid "Leave blank to keep the saved key"
 msgstr ""
 
-#: lexifluent/library_order_replay.py:170
+#: lexifluent/library_order_replay.py:178
 msgid "Leave out"
 msgstr ""
 
@@ -2967,7 +2967,7 @@ msgstr ""
 msgid "Ready · {len} distinct terms"
 msgstr ""
 
-#: lexifluent/library_order_replay.py:165
+#: lexifluent/library_order_replay.py:173
 msgid "Rearranging blocks…"
 msgstr ""
 
@@ -3807,7 +3807,7 @@ msgstr ""
 msgid "Submitted"
 msgstr ""
 
-#: lexifluent/library_order_replay.py:163
+#: lexifluent/library_order_replay.py:171
 msgid "Submitted order"
 msgstr ""
 
@@ -4651,7 +4651,7 @@ msgstr ""
 msgid "Your saved words are ready for your first practice."
 msgstr ""
 
-#: lexifluent/library_order_blocks.py:181 lexifluent/library_order_blocks.py:341
+#: lexifluent/library_order_blocks.py:194 lexifluent/library_order_blocks.py:361
 #: lexifluent/library_sentence_progress.py:36 lexifluent/library_sentence_progress.py:41
 msgid "Your sentence"
 msgstr ""

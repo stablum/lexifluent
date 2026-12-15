@@ -210,6 +210,10 @@ class WidgetTests(unittest.TestCase):
         self.assertEqual(field.value(), 17)
         page.load(page.saved_values)
         self.assertEqual(field.value(), 16)
+        field.setValue(8)
+        library_gui.LibraryWindow._save_settings(window, page.values(), page.saved_values)
+        self.assertEqual(field.font().pointSize(), 8)
+        self.assertEqual(library_theme.saved_size(library_db.LibraryDb(self.db.path)), 8)
         library_theme.apply_size(10)
         self.assertEqual(field.font().pointSize(), 10)
 

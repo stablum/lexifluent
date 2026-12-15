@@ -292,7 +292,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 
 | Area | Default |
 | --- | --- |
-| Interface font size | 10 pt by default, adjustable up to 20 pt in Settings |
+| Interface font size | 10 pt by default, adjustable from 8 to 20 pt in Settings |
 | Exercise scale | 100% by default, adjustable from 75% to 125% in Settings |
 | Library/practice interface language | English by default. Dutch, French, Italian, German and Spanish are also available in Settings. Changes apply on restart. |
 | Output root | `~/Videos/yt-whisper-subs` |
@@ -1347,7 +1347,7 @@ are tuned for text with spaces between words.
 
 ### Interface Font Size
 
-In **Settings → Interface font size**, choose a size from **10 to 20 pt** and
+In **Settings → Interface font size**, choose a size from **8 to 20 pt** and
 select **Save**. Text in the library, settings, and practice screens changes
 immediately across language pairs. Headings and exercise prompts scale with
 the base size. Choose **10 pt** to restore the original size. The preference
@@ -1355,10 +1355,11 @@ survives a restart and leaves mpv video subtitles unchanged.
 
 In **Settings → Exercise scale**, choose **75% to 125%** and select **Save**.
 Choose a lower percentage to fit more of each question, its answer choices,
-and feedback on a smaller screen. The scale adjusts exercise text and spacing
-relative to the interface font size. It applies immediately across language
-pairs, leaves navigation and progress at the interface size, and is remembered
-after a restart. Choose **100%** for the standard exercise size.
+and feedback on a smaller screen. The setting scales exercise text relative to
+the interface font size and adjusts spacing around the controls. It applies
+immediately across language pairs and is remembered after a restart. Navigation
+and progress use **Interface font size**. Choose **100%** for the standard
+exercise size.
 
 ### Interface Languages
 

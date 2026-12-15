@@ -260,7 +260,7 @@ msgstr "Sprachpaar hinzufügen …"
 msgid "Add profile…"
 msgstr "Profil hinzufügen…"
 
-#: lexifluent/library_order_replay.py:168
+#: lexifluent/library_order_replay.py:176
 msgid "Add to sentence"
 msgstr "Zum Satz hinzufügen"
 
@@ -450,7 +450,7 @@ msgstr "Verfügbarkeit unbestätigt"
 msgid "Available"
 msgstr "Verfügbar"
 
-#: lexifluent/library_order_blocks.py:180
+#: lexifluent/library_order_blocks.py:193
 msgid "Available blocks"
 msgstr "Verfügbare Blöcke"
 
@@ -945,7 +945,7 @@ msgstr "Alles kopieren"
 msgid "Correct"
 msgstr "Richtig"
 
-#: lexifluent/library_order_blocks.py:342 lexifluent/library_order_replay.py:163
+#: lexifluent/library_order_blocks.py:362 lexifluent/library_order_replay.py:171
 #: lexifluent/library_word_order.py:291
 msgid "Correct order"
 msgstr "Richtige Reihenfolge"
@@ -1837,7 +1837,7 @@ msgstr "Letztes Ergebnis · {day} · {score}"
 msgid "Leave blank to keep the saved key"
 msgstr "Leer lassen, um den gespeicherten Schlüssel zu behalten"
 
-#: lexifluent/library_order_replay.py:170
+#: lexifluent/library_order_replay.py:178
 msgid "Leave out"
 msgstr "Weglassen"
 
@@ -3055,7 +3055,7 @@ msgstr "Bereit zur Wiedergabe"
 msgid "Ready · {len} distinct terms"
 msgstr "Bereit · {len} unterschiedliche Begriffe"
 
-#: lexifluent/library_order_replay.py:165
+#: lexifluent/library_order_replay.py:173
 msgid "Rearranging blocks…"
 msgstr "Blöcke werden neu angeordnet …"
 
@@ -3934,7 +3934,7 @@ msgstr "Antwort abschicken und weiter"
 msgid "Submitted"
 msgstr "Abgeschickt"
 
-#: lexifluent/library_order_replay.py:163
+#: lexifluent/library_order_replay.py:171
 msgid "Submitted order"
 msgstr "Abgegebene Reihenfolge"
 
@@ -4813,7 +4813,7 @@ msgstr "Deine Runde ist bereit"
 msgid "Your saved words are ready for your first practice."
 msgstr "Deine gespeicherten Wörter stehen für die erste Übung bereit."
 
-#: lexifluent/library_order_blocks.py:181 lexifluent/library_order_blocks.py:341
+#: lexifluent/library_order_blocks.py:194 lexifluent/library_order_blocks.py:361
 #: lexifluent/library_sentence_progress.py:36 lexifluent/library_sentence_progress.py:41
 msgid "Your sentence"
 msgstr "Dein Satz"

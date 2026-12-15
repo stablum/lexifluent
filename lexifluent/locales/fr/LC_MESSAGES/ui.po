@@ -263,7 +263,7 @@ msgstr "Ajouter une paire de langues…"
 msgid "Add profile…"
 msgstr "Ajouter un profil…"
 
-#: lexifluent/library_order_replay.py:168
+#: lexifluent/library_order_replay.py:176
 msgid "Add to sentence"
 msgstr "À ajouter à la phrase"
 
@@ -453,7 +453,7 @@ msgstr "Disponibilité non confirmée"
 msgid "Available"
 msgstr "Disponible"
 
-#: lexifluent/library_order_blocks.py:180
+#: lexifluent/library_order_blocks.py:193
 msgid "Available blocks"
 msgstr "Blocs disponibles"
 
@@ -952,7 +952,7 @@ msgstr "Tout copier"
 msgid "Correct"
 msgstr "Correct"
 
-#: lexifluent/library_order_blocks.py:342 lexifluent/library_order_replay.py:163
+#: lexifluent/library_order_blocks.py:362 lexifluent/library_order_replay.py:171
 #: lexifluent/library_word_order.py:291
 msgid "Correct order"
 msgstr "Ordre correct"
@@ -1841,7 +1841,7 @@ msgstr "Dernier score · {day} · {score}"
 msgid "Leave blank to keep the saved key"
 msgstr "Laisser vide pour conserver la clé enregistrée"
 
-#: lexifluent/library_order_replay.py:170
+#: lexifluent/library_order_replay.py:178
 msgid "Leave out"
 msgstr "À retirer"
 
@@ -3060,7 +3060,7 @@ msgstr "Prête à lire"
 msgid "Ready · {len} distinct terms"
 msgstr "Prêt · {len} termes distincts"
 
-#: lexifluent/library_order_replay.py:165
+#: lexifluent/library_order_replay.py:173
 msgid "Rearranging blocks…"
 msgstr "Déplacement des blocs…"
 
@@ -3937,7 +3937,7 @@ msgstr "Envoyer la réponse et continuer"
 msgid "Submitted"
 msgstr "Envoyé"
 
-#: lexifluent/library_order_replay.py:163
+#: lexifluent/library_order_replay.py:171
 msgid "Submitted order"
 msgstr "Ordre proposé"
 
@@ -4812,7 +4812,7 @@ msgstr "Votre série est prête"
 msgid "Your saved words are ready for your first practice."
 msgstr "Vos mots enregistrés sont prêts pour votre premier entraînement."
 
-#: lexifluent/library_order_blocks.py:181 lexifluent/library_order_blocks.py:341
+#: lexifluent/library_order_blocks.py:194 lexifluent/library_order_blocks.py:361
 #: lexifluent/library_sentence_progress.py:36 lexifluent/library_sentence_progress.py:41
 msgid "Your sentence"
 msgstr "Votre phrase"
