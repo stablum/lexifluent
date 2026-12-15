@@ -97,7 +97,12 @@ class WorkspacesMixin:
         if self._ai_providers is None:
             from lexifluent import library_ai_settings
 
-            page = library_ai_settings.ProfilesPage(self._app_db, self._workspaces)
+            page = library_ai_settings.ProfilesPage(
+                self._app_db, self._workspaces,
+                pipeline_busy=lambda: self._active_video_id is not None or (
+                    self._pipeline_lane is not None and self._pipeline_lane.locked()
+                ),
+            )
             page.saved.connect(self._settings_saved)
             page.text_changed.connect(self.practice_changed)
             self._ai_providers = page

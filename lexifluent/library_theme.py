@@ -163,6 +163,7 @@ QToolBar#filterViews QToolButton:disabled { background: #20252d; border-color: #
 QToolBar#filterViews QToolButton#qt_toolbar_ext_button { background: transparent; border: 0; padding: 0; }
 QPushButton#clearFilters { background: transparent; border: 0; color: #8fc7ff; padding: 5px 7px; }
 QPushButton#clearFilters:hover { background: #293440; color: white; }
+QTreeWidget#whisperModels::item { padding: 0.24em 0.5em; }
 QTableView { background: #1c2028; alternate-background-color: #191d24; border: 1px solid #2d3440; border-radius: 8px; gridline-color: transparent; }
 QTableView::item { padding: 7px; border-bottom: 1px solid #262c35; }
 QTableView::item:selected { background: #294467; color: white; }

@@ -823,6 +823,8 @@ When local Whisper is missing, the library row says **Whisper not installed**.
 Hover over it for the scheduled retry time. The red error panel above the
 description explains how to install Whisper or choose hosted transcription
 under **AI providers**. Other video errors also appear in this separate panel.
+The previous error disappears when the video is queued for another attempt.
+If that attempt fails, the panel shows the new error.
 
 To add Piper and CPU Whisper, or replace CPU Whisper with the CUDA build:
 
@@ -2008,6 +2010,30 @@ torch.cuda.get_device_name(0)
 
 If CUDA is requested but not visible, the script exits with a clear error rather
 than silently running a huge job on CPU.
+
+### Managing local Whisper models
+
+Open **AI providers → Manage Whisper models** to inspect the shared cache,
+including when hosted transcription is selected. Each row shows the expected
+model size, the actual file size and whether the file is downloaded, incomplete
+or absent. The selected local model is marked. The total includes all regular
+`.pt` files in the cache, including checkpoints from other applications.
+`large` and `large-v3` share a file and appear together. The total excludes
+Python, PyTorch and installation caches.
+
+To switch models, choose **Local Whisper** under **Transcription**, pick a
+**Local Whisper model** and save. If the new model is missing or incomplete,
+the app asks for confirmation and shows its size. The download happens on
+first use. Switching models leaves existing downloads in place. The CLI
+announces a download before starting it, including when local English audio
+translation uses Medium alongside Turbo.
+
+To reclaim space, select an unused model in the manager, choose **Remove**
+and confirm the filename and size. Removal affects every app sharing that
+cache. Lexifluent protects the saved local model and blocks removal during
+video processing across language pairs in the same app. Close other programs
+using the file first. The default cache is `~/.cache/whisper` or
+`$XDG_CACHE_HOME/whisper` when configured.
 
 The script also checks and removes corrupt or zero-byte Whisper model cache files
 when it can infer the expected SHA-256 from Whisper's model URL. This protects

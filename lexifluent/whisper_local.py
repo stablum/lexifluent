@@ -13,6 +13,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from lexifluent import cfg
 from lexifluent import proc
 from lexifluent import srt
 from lexifluent import whisper_gaps
@@ -49,6 +50,9 @@ def run_whisper(
     language = args.language if language is None else language
     model = model or args.model
     remove_invalid_whisper_model_cache(paths, model)
+    if not model_path(model).is_file():
+        mb = round(model_bytes(model) / 1_000_000)  # Decimal megabytes.
+        print(f"Whisper will download {model} (about {mb} MB) to {whisper_cache_root()}.", flush=True)
 
     whisper_cmd: list[str | os.PathLike[str]] = [
         paths["whisper"],
@@ -94,6 +98,21 @@ def whisper_cache_root() -> Path:
     """
 
     return Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "whisper"
+
+
+def model_path(model: str) -> Path:
+    """Map a supported choice to its shared checkpoint, e.g. turbo uses large-v3-turbo.pt."""
+
+    if model not in cfg.MODEL_CHOICES:
+        raise ValueError(f"Unknown Whisper model: {model}")
+    stem = "large-v3-turbo" if model == "turbo" else cfg.WHISPER_ALIASES.get(model, model)
+    return whisper_cache_root() / f"{stem}.pt"
+
+
+def model_bytes(model: str) -> int:
+    """Estimate the download before Whisper is installed, e.g. for the large alias."""
+
+    return cfg.WHISPER_BYTES[cfg.WHISPER_ALIASES.get(model, model)]
 
 
 def whisper_model_url(paths: dict[str, Path], model: str) -> str | None:

@@ -11,6 +11,7 @@ from lexifluent import ai_profiles
 from lexifluent import cfg
 from lexifluent import i18n
 from lexifluent import library_settings
+from lexifluent import library_whisper
 
 
 # Allowances checked against these provider pages on 2026-12-07.
@@ -89,11 +90,12 @@ class ProfilesPage(QtWidgets.QWidget):
     saved = QtCore.Signal()
     text_changed = QtCore.Signal()
 
-    def __init__(self, db, parent: QtWidgets.QWidget | None = None) -> None:
+    def __init__(self, db, parent: QtWidgets.QWidget | None = None, *, pipeline_busy=None) -> None:
         """Build a form whose pending account edits survive navigating to other tabs."""
 
         super().__init__(parent)
         self._db = db
+        self._pipeline_busy = pipeline_busy
         active = self._active_section()
         self._list = QtWidgets.QListWidget()
         self._list.setMinimumHeight(140)
@@ -178,6 +180,8 @@ class ProfilesPage(QtWidgets.QWidget):
                 "then make your changes again.",
             ))
             return
+        if not library_whisper.confirm_change(self, current, settings):
+            return
         try:
             ai_profiles.save(self._db, settings, keys)
         except (OSError, RuntimeError, sqlite3.Error) as exc:
@@ -211,9 +215,17 @@ class ProfilesPage(QtWidgets.QWidget):
         self._form.addRow(i18n.tr("Transcription model"), self._speech_model)
         self._form.addRow(i18n.tr("Local Whisper model"), self._model)
         self._form.addRow(i18n.tr("Local Whisper device"), self._device)
+        manage = QtWidgets.QPushButton(i18n.tr("Manage Whisper models"))
+        manage.clicked.connect(self._manage_models)
+        self._form.addRow("", manage)
         self._form.addRow(i18n.tr("Translation, review, and practice"), self._text)
         self._form.addRow(i18n.tr("Text model"), self._text_model)
         return active
+
+    def _manage_models(self) -> None:
+        """Manage the shared cache even when a hosted provider is selected."""
+
+        library_whisper.ModelDialog(self._db, self._pipeline_busy, self).exec()
 
     def _sync_models(self) -> None:
         """Show the active model for each role and reveal local controls for Local Whisper."""

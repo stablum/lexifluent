@@ -319,6 +319,37 @@ class DeferredPlaybackTests(unittest.TestCase):
         self._tasks[0].run()
         self.assertEqual([job.video_id for job in self._service.db.pipeline_jobs()], ["bbbbbbbbbbb"])
 
+    def test_retry_replaces_stale_whisper_warning(self) -> None:
+        """Exercise a timer retry, reselection during speech-to-text, and a different failure."""
+
+        video_id = "aaaaaaaaaaa"
+        catalog = self._window._ui.catalog
+        self._window._restore_video_selection(video_id)
+        self._activate(video_id)
+        error = RuntimeError("Local Whisper for CUDA is not installed.")
+        with mock.patch.object(self._service._downloader, "download", side_effect=error):
+            self._tasks[0].run()
+        panel = catalog.detail._error
+        self.assertFalse(panel.isHidden())
+        self.assertIn("Whisper not installed", panel.toPlainText())
+        retry_at = self._service.db.pipeline_job(video_id).retry_at
+        self.enterContext(mock.patch("lexifluent.library_video_queue.time.time", return_value=retry_at))
+        self._window._pipeline_timer.timeout.emit()
+        self.assertTrue(panel.isHidden())
+        update = progress.make(video_id, progress.Stage.TRANSCRIBING, 0.3)
+        self._tasks[1].signals.progress.emit(progress.encode(update))
+        self._window._restore_video_selection("bbbbbbbbbbb")
+        self._window._restore_video_selection(video_id)
+        self.assertEqual(self._window._selected_record().meta.identity.video_id, video_id)
+        self.assertTrue(panel.isHidden())
+        index = catalog.model.index(catalog.model.row_for(video_id), 1)
+        self.assertNotIn("Whisper", index.data(QtCore.Qt.ItemDataRole.ToolTipRole))
+        with mock.patch.object(self._service._downloader, "download", side_effect=RuntimeError("network offline")):
+            self._tasks[1].run()
+        self.assertFalse(panel.isHidden())
+        self.assertIn("network offline", panel.toPlainText())
+        self.assertNotIn("Whisper", panel.toPlainText())
+
     def test_due_retry_runs_after_later_ready_work(self) -> None:
         """Dispatch a deferred job from the timer without blocking the ready FIFO."""
 

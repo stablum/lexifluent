@@ -14,16 +14,18 @@ import lexifluent
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 CLI_SCRIPT = PROJECT_DIR / "lexifluent_cli.py"
-MODEL_CHOICES = (
-    "tiny",
-    "base",
-    "small",
-    "medium",
-    "large",
-    "large-v2",
-    "large-v3",
-    "turbo",
-)
+# Content-Length in bytes for the checkpoints in the locked openai-whisper release.
+WHISPER_BYTES = {
+    "tiny": 75_572_083,
+    "base": 145_262_807,
+    "small": 483_617_219,
+    "medium": 1_528_008_539,
+    "large-v2": 3_086_999_982,
+    "large-v3": 3_087_371_615,
+    "turbo": 1_617_941_637,
+}
+WHISPER_ALIASES = {"large": "large-v3"}
+MODEL_CHOICES = (*WHISPER_BYTES, *WHISPER_ALIASES)
 # The catalog stores absolute media paths, so keep its established default root.
 DEFAULT_OUTPUT_DIR = Path.home() / "Videos" / "yt-whisper-subs"
 OUTPUT_SCRATCH_DIR_NAME = ".tmp"

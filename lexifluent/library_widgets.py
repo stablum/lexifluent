@@ -15,6 +15,7 @@ from lexifluent import i18n
 from lexifluent import chapters
 from lexifluent import cfg
 from lexifluent import library_model
+from lexifluent import library_pipeline_text
 from lexifluent import library_types as types
 from lexifluent import library_views as views
 from lexifluent import openai_chapters
@@ -248,8 +249,8 @@ class DetailPanel(QtWidgets.QFrame):
                 label = i18n.tr('Video + yields removed') if record.removed else i18n.tr('Previously removed')
                 facts.append(f"{label} {library_model.format_timestamp(record.history.removed_at)}")
         error = record.download_error
-        self._error.setPlainText(library_model.error_text(error) if error else "")
-        self._error.setVisible(bool(error))
+        self._error.setPlainText(library_pipeline_text.error_text(error) if error else "")
+        self._error.setVisible(bool(error) and not self._busy)
         self._facts.setText("  ·  ".join(facts))
         self._description.setPlainText(meta.details.description.strip() or meta.identity.url)
         self._render_chapters(chapter_set)
@@ -261,6 +262,8 @@ class DetailPanel(QtWidgets.QFrame):
         """
 
         self._busy = busy
+        # The selected record is a snapshot from before the retry began.
+        self._error.setVisible(not busy and not self._error.document().isEmpty())
         self._update_generate_action()
 
     def _render_chapters(self, chapter_set: chapters.ChapterSet | None) -> None:
