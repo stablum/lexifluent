@@ -119,6 +119,13 @@ CREATE INDEX IF NOT EXISTS idx_videos_published ON videos(published_at DESC);
 """
 
 
+def _upgrade_manual_videos(conn: sqlite3.Connection) -> None:
+    """Keep explicit additions independent of subscriptions, e.g. after untracking a channel."""
+
+    if not conn.execute("SELECT 1 FROM pragma_table_info('videos') WHERE name='manually_added'").fetchone():
+        conn.execute("ALTER TABLE videos ADD COLUMN manually_added INTEGER NOT NULL DEFAULT 0")
+
+
 def _upgrade_skills(conn) -> None:
     """Widen skill constraints atomically, preserving IDs and references; e.g. existing queued translations survive the listening upgrade."""
 
@@ -169,6 +176,7 @@ class SchemaDbMixin:
             self._migrate_initial,
             vocabulary_db.upgrade_reference_tokens,
             practice_ready.upgrade_preparation_reasons,
+            _upgrade_manual_videos,
         )
         with self._connect() as conn:
             version = _version(conn, len(migrations))

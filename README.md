@@ -1,5 +1,7 @@
 # lexifluent
 
+<img src="logo.png" width="96" alt="Lexifluent logo">
+
 lexifluent is a Windows and Linux desktop app for learning languages with
 YouTube and local videos. It brings bilingual subtitles, saved vocabulary, and
 spaced practice together in the **YouTube Library**, **Vocabulary**, and
@@ -235,8 +237,8 @@ The desktop app supports this workflow:
    catalog.
 2. Backfill old download titles, source channels, upload dates, duration, view
    count, description, and thumbnails from YouTube when metadata is missing.
-3. Subscribe to YouTube channel handles or URLs and display a bounded recent
-   history of their long-form videos and streams plus every local download.
+3. [Add individual YouTube videos](#adding-a-single-video) by link or ID, or
+   track a channel for a bounded recent history of its long-form videos and streams.
 4. Pin the most relevant subscriptions into a dedicated quick-access shelf.
 5. Check channels every four hours while the app is open or in the system tray.
 6. Optionally run the unchanged one-video subtitle pipeline for videos first
@@ -443,6 +445,11 @@ install and launch it. No terminal commands are required.
 
 Run `launch.cmd` from Command Prompt to open Lexifluent. The launcher returns
 the prompt while Lexifluent runs in the background without a separate console.
+
+The window, tray, and Linux application menu use `logo.png`. Windows desktop
+and Start menu shortcuts use the multi-size `logo.ico` generated from it.
+If an older shortcut shows the Python logo, run `install.cmd` from the updated
+checkout to refresh both shortcuts.
 
 After installation, double-click **lexifluent** on your desktop or open it
 from the Start menu. The installer checks that Python and Qt can start before
@@ -1139,6 +1146,7 @@ The library contains:
 
 - counted smart views for All, On device, Available, Removed, Pipeline, Unwatched,
   Continue, Watched, and Issues;
+- an **Added videos** list for individual picks in the current language pair;
 - counted, clickable **Pinned** and **Other channels** groups for combined videos;
 - instant title, channel, and YouTube-ID search that composes with smart views;
 - sortable, resizable, and reorderable pipeline, watched, title, channel,
@@ -1504,6 +1512,26 @@ Run the isolated backup and background-startup checks:
 ```powershell
 python -m unittest tests.test_library_backup -v
 ```
+
+### Adding a Single Video
+
+In **YouTube Library**, choose **＋ Add video** above **Track channel**, or
+use **Video → Add video…**. Paste a YouTube video link or its 11-character ID
+and select **OK**. Watch links, `youtu.be` shares, Shorts, live links and embeds
+work. A watch link from a playlist adds only the selected video. The app
+doesn't subscribe to its channel or fetch the playlist.
+
+Leave **Download and generate subtitles now** unchecked to save the video
+for later. Check it to queue the usual subtitle pipeline as soon as the video
+is added. Lookups wait behind active work. The app reuses existing catalog
+entries or saved metadata when available. Adding the same video again keeps
+one entry, its watch history and any existing download or queued job.
+
+Find these videos under **Added videos** or **All videos**. They survive
+channel history limits, publication cutoffs and untracking. To take a video
+off the list, right-click its row and choose **Remove from Added videos**.
+This keeps files and history intact. Videos still tracked by a channel or
+with downloads, history or pending jobs remain in **All videos**.
 
 ### Channel Groups
 
@@ -1983,8 +2011,9 @@ as `2026-04-01` to discard older untouched remote listings. Saving a cutoff
 immediately removes eligible rows already known to be older. Each later
 successful channel refresh also removes untouched remote listings outside its
 complete bounded snapshot, including old rows whose date was never available.
-A partial refresh never prunes. Any entry with download, watch, or deliberate
-removal history is exempt from both retention controls, even with no local file.
+A partial refresh never prunes. Individually added videos and entries with
+pending jobs, download, watch or deliberate removal history are exempt from
+both retention controls, even with no local file.
 Retention never deletes subtitle, chapter, or metadata files.
 
 The default interval is four hours and can be changed in **Settings**.
@@ -4829,7 +4858,7 @@ High-level groups:
 | `lexifluent.library_db` | Thread-safe SQLite subscriptions, complete-snapshot retention, metadata, settings, local downloads, and playback state. |
 | `lexifluent.library_schema` | Startup catalog tables, indexes, and schema changes. |
 | `lexifluent.library_backup` | Verified online catalog snapshots, ten-file rotation, partial cleanup, and an independent cancellable startup worker. |
-| `lexifluent.library_media_db` | Batched local-file reconciliation and durable sidecar metadata updates. |
+| `lexifluent.library_media_db` | Individual video additions, batched local-file reconciliation and durable sidecar metadata updates. |
 | `lexifluent.library_job_db` | SQLite queue, ownership, progress checkpoints, and retry deadlines for library pipelines. |
 | `lexifluent.yield_files` | Atomic staged yield replacement and durable dependency-marker paths. |
 | `lexifluent.output_lock` | Nonblocking OS locks for a single library instance and shared CLI/GUI pipeline writes. |

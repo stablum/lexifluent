@@ -670,7 +670,7 @@ class ChannelQueueTests(unittest.TestCase):
         window._service.track_channel.assert_called_once_with("@ruis", False)
         window._refresh_channels.assert_called_once_with()
         window.refresh.assert_not_called()
-        label, task = window._queue_channel_task.call_args.args
+        label, task = window._queue_addition.call_args.args
         self.assertEqual(label, "Adding @ruis…")
         task.run()
         window._service.initialize_channel.assert_called_once_with(7, mock.ANY)
@@ -699,7 +699,7 @@ class ChannelQueueTests(unittest.TestCase):
 
         library_gui.LibraryWindow._channel_filter_changed(window, item, None)
 
-        catalog.proxy.set_channels.assert_called_once_with(frozenset({7}))
+        catalog.proxy.set_channels.assert_called_once_with(frozenset({7}), added_only=False)
         catalog.table.clearSelection.assert_called_once_with()
         window.refresh.assert_not_called()
 
@@ -759,7 +759,7 @@ class ChannelQueueTests(unittest.TestCase):
 
         window = SimpleNamespace(
             _busy=True,
-            _channel_tasks={},
+            _addition_tasks={},
             _metadata_timer=mock.Mock(),
             _pool=mock.Mock(),
             _ui=SimpleNamespace(trace=mock.Mock(), catalog=SimpleNamespace(channels=mock.Mock())),
@@ -767,19 +767,19 @@ class ChannelQueueTests(unittest.TestCase):
         )
         service = mock.Mock()
 
-        library_window_support.WindowRuntimeMixin._queue_channel_task(
+        library_window_support.WindowRuntimeMixin._queue_addition(
             window,
             "Adding first…",
             library_workers.ChannelCheckTask(service, 1),
         )
-        library_window_support.WindowRuntimeMixin._queue_channel_task(
+        library_window_support.WindowRuntimeMixin._queue_addition(
             window,
             "Adding second…",
             library_workers.ChannelCheckTask(service, 2),
         )
 
         self.assertEqual(window._pool.start.call_count, 2)
-        self.assertEqual(len(window._channel_tasks), 2)
+        self.assertEqual(len(window._addition_tasks), 2)
         queued = [call.args[0] for call in window._ui.trace.append_message.call_args_list]
         self.assertIn("○ Channel queued · Adding first…", queued)
         self.assertIn("○ Channel queued · Adding second…", queued)
@@ -1144,7 +1144,7 @@ class TrayLifetimeTests(unittest.TestCase):
             _active_task=tasks[0],
             _metadata_task=tasks[1],
             _media_task=tasks[2],
-            _channel_tasks={1: tasks[3]},
+            _addition_tasks={1: tasks[3]},
             _pool=mock.Mock(),
             _playback_pool=mock.Mock(),
             _service=mock.Mock(),

@@ -20,6 +20,7 @@ from lexifluent import library_pipeline_text
 from lexifluent import library_types as types
 from lexifluent import library_views as views
 from lexifluent import openai_chapters
+from lexifluent import youtube
 
 
 class SmartFilterBar(QtWidgets.QFrame):
@@ -395,54 +396,94 @@ class ActivityTrace(QtWidgets.QDockWidget):
         QtGui.QGuiApplication.clipboard().setText(self._output.toPlainText())
 
 
-class AddChannelDialog(QtWidgets.QDialog):
-    """Collect one channel handle/URL and its future auto-download policy.
+class _AddSourceDialog(QtWidgets.QDialog):
+    """Share the address and optional download controls, e.g. for a channel or one video."""
 
-    Example: `dialog.values()` returns `(url, auto_download)`.
-    """
+    _title: str
+    _heading: str
+    _explanation: str
+    _placeholder: str
+    _option: str
 
     def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
+        """Localize the form when opened, e.g. after changing interface language."""
+
         super().__init__(parent)
-        self.setWindowTitle(i18n.tr('Track a YouTube channel'))
+        self.setWindowTitle(i18n.tr(self._title))
         self.setMinimumWidth(500)
         layout = QtWidgets.QVBoxLayout(self)
-        heading = QtWidgets.QLabel(i18n.tr('Add a channel'))
+        heading = QtWidgets.QLabel(i18n.tr(self._heading))
         heading.setObjectName("dialogHeading")
-        explanation = QtWidgets.QLabel(
-            i18n.tr('Enter an @handle or channel URL. Recent uploads become browsable; automatic download starts only for videos discovered by later checks.')
-        )
+        explanation = QtWidgets.QLabel(i18n.tr(self._explanation))
         explanation.setWordWrap(True)
         self._url = QtWidgets.QLineEdit()
-        self._url.setPlaceholderText("@channel or https://www.youtube.com/@channel")
-        self._auto = QtWidgets.QCheckBox(i18n.tr('Automatically download future videos'))
+        self._address = ""
+        self._url.setPlaceholderText(self._placeholder)
+        self._url.setAccessibleName(explanation.text())
+        self._error = QtWidgets.QLabel()
+        self._error.setObjectName("detailError")
+        self._error.setWordWrap(True)
+        self._error.hide()
+        self._url.textChanged.connect(self._error.hide)
+        self._download = QtWidgets.QCheckBox(i18n.tr(self._option))
         buttons = QtWidgets.QDialogButtonBox(
             QtWidgets.QDialogButtonBox.StandardButton.Cancel | QtWidgets.QDialogButtonBox.StandardButton.Ok
         )
-        buttons.accepted.connect(self._accept_if_valid)
+        buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(heading)
         layout.addWidget(explanation)
         layout.addSpacing(8)
         layout.addWidget(self._url)
-        layout.addWidget(self._auto)
+        layout.addWidget(self._error)
+        layout.addWidget(self._download)
         layout.addWidget(buttons)
         self._url.setFocus()
 
     def values(self) -> tuple[str, bool]:
-        """Return normalized whitespace and the requested automation flag.
+        """Return the accepted address and opt-in choice, e.g. a video ID with download off."""
 
-        Example: `url, auto = dialog.values()` after acceptance.
-        """
+        return self._address, self._download.isChecked()
 
-        return self._url.text().strip(), self._auto.isChecked()
 
-    def _accept_if_valid(self) -> None:
-        """Keep the dialog open until a non-empty channel value is supplied.
+class AddChannelDialog(_AddSourceDialog):
+    """Set the subscription policy, e.g. automatically download future uploads."""
 
-        Example: the OK button invokes `_accept_if_valid()`.
-        """
+    _title = i18n.mark('Track a YouTube channel')
+    _heading = i18n.mark('Add a channel')
+    _explanation = i18n.mark(
+        'Enter an @handle or channel URL. Recent uploads become browsable; automatic download starts only for videos discovered by later checks.'
+    )
+    _placeholder = "@channel or https://www.youtube.com/@channel"
+    _option = i18n.mark('Automatically download future videos')
 
-        if not self._url.text().strip():
+    def accept(self) -> None:
+        """Keep empty input editable, e.g. when Enter is pressed before pasting."""
+
+        self._address = self._url.text().strip()
+        if not self._address:
             self._url.setFocus()
             return
-        self.accept()
+        super().accept()
+
+
+class AddVideoDialog(_AddSourceDialog):
+    """Collect one video without subscribing, e.g. a shared Short."""
+
+    _title = i18n.mark("Add a YouTube video")
+    _heading = i18n.mark("Add video")
+    _explanation = i18n.mark("Paste a YouTube video link or ID. Only this video will be added to your library.")
+    _placeholder = "https://www.youtube.com/watch?v=…"
+    _option = i18n.mark("Download and generate subtitles now")
+
+    def accept(self) -> None:
+        """Reject ambiguous addresses locally, e.g. a playlist without a video."""
+
+        self._address = youtube.single_video_id(self._url.text()) or ""
+        if not self._address:
+            self._error.setText(i18n.tr("Enter a YouTube video link or an 11-character video ID."))
+            self._error.show()
+            self._url.setFocus()
+            self._url.selectAll()
+            return
+        super().accept()

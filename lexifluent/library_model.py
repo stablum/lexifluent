@@ -561,6 +561,7 @@ class VideoFilterModel(QtCore.QSortFilterProxyModel):
         self._search = ""
         self._view = views.VideoView.ALL
         self._channel_ids: frozenset[int] | None = None
+        self._added_only = False
         self.setSortRole(SORT_ROLE)
         self.setDynamicSortFilter(True)
 
@@ -600,16 +601,17 @@ class VideoFilterModel(QtCore.QSortFilterProxyModel):
         self.endFilterChange(QtCore.QSortFilterProxyModel.Direction.Rows)
         self.criteria_changed.emit()
 
-    def set_channels(self, channel_ids: frozenset[int] | None) -> None:
+    def set_channels(self, channel_ids: frozenset[int] | None, *, added_only: bool = False) -> None:
         """Scope the resident catalog to subscriptions without reloading SQL.
 
         Example: `proxy.set_channels(frozenset({7, 8}))` combines two channels.
         """
 
-        if channel_ids == self._channel_ids:
+        if channel_ids == self._channel_ids and added_only == self._added_only:
             return
         self.beginFilterChange()
         self._channel_ids = channel_ids
+        self._added_only = added_only
         self.endFilterChange(QtCore.QSortFilterProxyModel.Direction.Rows)
         self.criteria_changed.emit()
 
@@ -671,6 +673,8 @@ class VideoFilterModel(QtCore.QSortFilterProxyModel):
         Example: `None` accepts all videos; an empty set accepts none.
         """
 
+        if self._added_only:
+            return record.manually_added
         return self._channel_ids is None or record.subscription_id in self._channel_ids
 
     def _matches_search(self, record: types.VideoRecord) -> bool:

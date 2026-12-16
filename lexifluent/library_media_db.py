@@ -14,7 +14,8 @@ from lexifluent import library_types as types
 
 # Only untouched remote listings are disposable; all personal history survives.
 PRUNABLE_VIDEO = """
-    NOT EXISTS (SELECT 1 FROM media WHERE media.video_id=videos.video_id)
+    manually_added=0
+    AND NOT EXISTS (SELECT 1 FROM media WHERE media.video_id=videos.video_id)
     AND NOT EXISTS (SELECT 1 FROM video_history WHERE video_history.video_id=videos.video_id)
     AND NOT EXISTS (SELECT 1 FROM playback WHERE playback.video_id=videos.video_id)
     AND NOT EXISTS (SELECT 1 FROM pipeline_jobs WHERE pipeline_jobs.video_id=videos.video_id)
@@ -26,6 +27,32 @@ class MediaDbMixin:
 
     Example: `db.reconcile_media(scanned)` replaces stale local paths.
     """
+
+    def add_video(self, meta: types.VideoMeta, *, download: bool = False) -> None:
+        """Save personal membership and optional work together, e.g. for an existing channel row."""
+
+        video_id = meta.identity.video_id
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            if not conn.execute("SELECT 1 FROM videos WHERE video_id=?", (video_id,)).fetchone():
+                now = int(time.time())
+                self._upsert_video(conn, meta, None, now, metadata_checked_at=now)
+            conn.execute("UPDATE videos SET manually_added=1 WHERE video_id=?", (video_id,))
+            if download and not conn.execute("SELECT 1 FROM media WHERE video_id=?", (video_id,)).fetchone():
+                self._insert_pipeline_jobs(conn, (video_id,), types.PipelineKind.DOWNLOAD)
+
+    def forget_added_video(self, video_id: str) -> None:
+        """Drop only the manual listing, e.g. leave downloaded or tracked videos in All videos."""
+
+        with self._connect() as conn:
+            changed = conn.execute(
+                "UPDATE videos SET manually_added=0 WHERE video_id=? AND manually_added=1", (video_id,),
+            )
+            if changed.rowcount:
+                conn.execute(
+                    f"DELETE FROM videos WHERE video_id=? AND subscription_id IS NULL AND {PRUNABLE_VIDEO}",
+                    (video_id,),
+                )
 
     def reconcile_media(self, entries: list[types.ScannedMedia]) -> None:
         """Make database download state match the current videos directory.

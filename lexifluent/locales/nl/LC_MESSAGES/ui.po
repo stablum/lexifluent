@@ -135,12 +135,12 @@ msgstr " · {deferred:,} uitgesteld"
 msgid " · {invalid} reported"
 msgstr " · {invalid} gemeld"
 
-#: lexifluent/library_window_support.py:574
+#: lexifluent/library_window_support.py:572
 #, python-brace-format
 msgid " · {value:.0%} overall"
 msgstr " · {value:.0%} totaal"
 
-#: lexifluent/library_widgets.py:70
+#: lexifluent/library_widgets.py:71
 msgid "0 videos"
 msgstr "0 video's"
 
@@ -207,7 +207,7 @@ msgstr "Nauwkeurigheid"
 msgid "Accuracy %"
 msgstr "Nauwkeurigheid %"
 
-#: lexifluent/library_widgets.py:82
+#: lexifluent/library_widgets.py:83
 msgid "Actions for all videos matching the current filters"
 msgstr "Acties voor alle video's die aan de filters voldoen"
 
@@ -233,11 +233,15 @@ msgstr ""
 "ronde openen of melden vóór het antwoorden telt niet mee. Nauwkeurigheid sluit gemelde vragen "
 "uit. Elke dag volgt je lokale kalender."
 
-#: lexifluent/library_widgets.py:340 lexifluent/library_window_menus.py:93
+#: lexifluent/library_widgets.py:341 lexifluent/library_window_menus.py:95
 msgid "Activity trace"
 msgstr "Activiteitenlog"
 
-#: lexifluent/library_widgets.py:409
+#: lexifluent/library_widgets.py:473
+msgid "Add a YouTube video"
+msgstr "Een YouTube-video toevoegen"
+
+#: lexifluent/library_widgets.py:453
 msgid "Add a channel"
 msgstr "Kanaal toevoegen"
 
@@ -266,6 +270,14 @@ msgstr "Profiel toevoegen…"
 msgid "Add to sentence"
 msgstr "Toevoegen aan de zin"
 
+#: lexifluent/library_widgets.py:474
+msgid "Add video"
+msgstr "Video toevoegen"
+
+#: lexifluent/library_window_menus.py:45
+msgid "Add video…"
+msgstr "Video toevoegen…"
+
 #: lexifluent/library_voice_config.py:79
 msgid "Add voice"
 msgstr "Stem toevoegen"
@@ -274,7 +286,7 @@ msgstr "Stem toevoegen"
 msgid "Added as an unassessed constituent; no independent mistake was recorded."
 msgstr "Toegevoegd als ongetoetst bestanddeel; er is geen afzonderlijke fout geregistreerd."
 
-#: lexifluent/library_gui.py:655
+#: lexifluent/library_gui.py:659 lexifluent/library_window_actions.py:43
 #, python-brace-format
 msgid "Adding {title}…"
 msgstr "{title} toevoegen…"
@@ -350,7 +362,7 @@ msgstr "Hogere resolutie toestaan als de voorkeur ontbreekt"
 msgid "Already queued or processing · {title}"
 msgstr "Al in wachtrij of bezig · {title}"
 
-#: lexifluent/library_window_support.py:306
+#: lexifluent/library_window_support.py:304
 msgid "Another library task is already running"
 msgstr "Er loopt al een andere bibliotheektaak"
 
@@ -433,11 +445,11 @@ msgstr "Audio verstuurd voor transcriptie"
 msgid "Auto-read"
 msgstr "Automatisch voorlezen"
 
-#: lexifluent/library_window_support.py:666
+#: lexifluent/library_window_support.py:664
 msgid "Automatic channel checks continue in the tray."
 msgstr "Automatische kanaalcontroles gaan door in het systeemvak."
 
-#: lexifluent/library_gui.py:686
+#: lexifluent/library_gui.py:690
 msgid "Automatic download"
 msgstr "Automatisch downloaden"
 
@@ -445,7 +457,7 @@ msgstr "Automatisch downloaden"
 msgid "Automatic download enabled"
 msgstr "Automatisch downloaden ingeschakeld"
 
-#: lexifluent/library_widgets.py:417
+#: lexifluent/library_widgets.py:458
 msgid "Automatically download future videos"
 msgstr "Toekomstige video's automatisch downloaden"
 
@@ -490,12 +502,12 @@ msgstr "Beste beschikbaar"
 msgid "Browse…"
 msgstr "Bladeren…"
 
-#: lexifluent/library_widgets.py:200 lexifluent/library_widgets.py:245
-#: lexifluent/library_widgets.py:290 lexifluent/library_widgets.py:296
+#: lexifluent/library_widgets.py:201 lexifluent/library_widgets.py:246
+#: lexifluent/library_widgets.py:291 lexifluent/library_widgets.py:297
 msgid "CHAPTERS"
 msgstr "HOOFDSTUKKEN"
 
-#: lexifluent/library_widgets.py:302
+#: lexifluent/library_widgets.py:303
 #, python-brace-format
 msgid "CHAPTERS  ·  {len}"
 msgstr "HOOFDSTUKKEN  ·  {len}"
@@ -517,7 +529,7 @@ msgstr "Rustig"
 msgid "Cancel"
 msgstr "Annuleren"
 
-#: lexifluent/library_window_menus.py:56
+#: lexifluent/library_window_menus.py:58
 msgid "Cancel current operation"
 msgstr "Huidige bewerking annuleren"
 
@@ -526,7 +538,7 @@ msgstr "Huidige bewerking annuleren"
 msgid "Cancel preparation"
 msgstr "Voorbereiding annuleren"
 
-#: lexifluent/library_window_menus.py:59
+#: lexifluent/library_window_menus.py:61
 msgid "Cancel selected queued pipeline"
 msgstr "Geselecteerde taak uit de wachtrij halen"
 
@@ -538,11 +550,11 @@ msgstr "Geannuleerd"
 msgid "Cancelling after the current request…"
 msgstr "Annuleren na het huidige verzoek…"
 
-#: lexifluent/library_window_support.py:450
+#: lexifluent/library_window_support.py:448
 msgid "Cancelling current operation…"
 msgstr "Huidige bewerking annuleren…"
 
-#: lexifluent/library_window_support.py:457
+#: lexifluent/library_window_support.py:455
 #, python-brace-format
 msgid "Cancelling · {value}"
 msgstr "Annuleren · {value}"
@@ -567,20 +579,15 @@ msgstr "Oorzaak en gevolg"
 msgid "Channel"
 msgstr "Kanaal"
 
-#: lexifluent/library_window_support.py:254
+#: lexifluent/library_window_support.py:255
 msgid "Channel added"
 msgstr "Kanaal toegevoegd"
-
-#: lexifluent/library_window_support.py:276
-#, python-brace-format
-msgid "Channel error: {message}"
-msgstr "Kanaalfout: {message}"
 
 #: lexifluent/library_resources.py:46
 msgid "Channel feed metadata"
 msgstr "Metadata van kanaalfeeds"
 
-#: lexifluent/library_window_support.py:290
+#: lexifluent/library_window_support.py:288
 #, python-brace-format
 msgid "Channel · {message}"
 msgstr "Kanaal · {message}"
@@ -619,7 +626,7 @@ msgstr ""
 "Vink alle stemmen aan die je wilt horen. Elke ingeschakelde voorinstelling krijgt een eigen knop "
 "bij dezelfde zin. De eerste ingeschakelde stem speelt automatisch."
 
-#: lexifluent/library_window_menus.py:116
+#: lexifluent/library_window_menus.py:118
 msgid "Check now"
 msgstr "Nu controleren"
 
@@ -728,7 +735,7 @@ msgstr "Kies één antwoord."
 msgid "Choose voice reference"
 msgstr "Stemreferentie kiezen"
 
-#: lexifluent/library_widgets.py:72 lexifluent/library_widgets.py:357
+#: lexifluent/library_widgets.py:73 lexifluent/library_widgets.py:358
 msgid "Clear"
 msgstr "Wissen"
 
@@ -737,7 +744,7 @@ msgctxt "voice style"
 msgid "Clear"
 msgstr "Helder"
 
-#: lexifluent/library_window_menus.py:80
+#: lexifluent/library_window_menus.py:82
 msgid "Clear filters"
 msgstr "Filters wissen"
 
@@ -893,7 +900,7 @@ msgstr "Voorwaardelijke wijzen"
 msgid "Conditionals · present and perfect"
 msgstr "Voorwaardelijke wijzen · tegenwoordig en voltooid"
 
-#: lexifluent/library_widgets.py:163 lexifluent/library_window_menus.py:35
+#: lexifluent/library_widgets.py:164 lexifluent/library_window_menus.py:35
 msgid "Configure AI providers…"
 msgstr "AI-providers configureren…"
 
@@ -944,7 +951,7 @@ msgstr "Cookies uit browser"
 msgid "Coordinated clauses"
 msgstr "Nevengeschikte zinnen"
 
-#: lexifluent/library_widgets.py:356
+#: lexifluent/library_widgets.py:357
 msgid "Copy all"
 msgstr "Alles kopiëren"
 
@@ -1029,6 +1036,10 @@ msgstr "Correctieweergave"
 #, python-brace-format
 msgid "Correction: {correction}"
 msgstr "Correctie: {correction}"
+
+#: lexifluent/library_window_support.py:269
+msgid "Could not add video"
+msgstr "Kan video niet toevoegen"
 
 #: lexifluent/library_written.py:371
 #, python-brace-format
@@ -1120,7 +1131,7 @@ msgstr "De update kon niet worden gestart"
 msgid "Could not translate: {message}"
 msgstr "Vertalen mislukt: {message}"
 
-#: lexifluent/library_window_actions.py:120
+#: lexifluent/library_window_actions.py:135
 msgid "Could not update Windows startup"
 msgstr "Starten met Windows kon niet worden gewijzigd"
 
@@ -1181,7 +1192,7 @@ msgstr "Datum"
 msgid "Decode step {step}"
 msgstr "Decodeerstap {step}"
 
-#: lexifluent/library_window_menus.py:86
+#: lexifluent/library_window_menus.py:88
 msgid "Decrease interface font size"
 msgstr "Lettergrootte van de interface verkleinen"
 
@@ -1226,7 +1237,7 @@ msgstr "Direct bevel"
 msgid "Direction"
 msgstr "Richting"
 
-#: lexifluent/library_window_actions.py:427
+#: lexifluent/library_window_actions.py:449
 msgid "Disable automatic download"
 msgstr "Automatisch downloaden uitschakelen"
 
@@ -1246,19 +1257,23 @@ msgstr "Melding sluiten"
 msgid "Dismiss notification (Escape)"
 msgstr "Melding sluiten (Escape)"
 
-#: lexifluent/library_widgets.py:303
+#: lexifluent/library_widgets.py:304
 msgid "Double-click a chapter to jump to that moment"
 msgstr "Dubbelklik op een hoofdstuk om ernaartoe te springen"
 
-#: lexifluent/library_window_menus.py:45
+#: lexifluent/library_widgets.py:477
+msgid "Download and generate subtitles now"
+msgstr "Nu downloaden en ondertitels maken"
+
+#: lexifluent/library_window_menus.py:47
 msgid "Download or repair selected"
 msgstr "Selectie downloaden of herstellen"
 
-#: lexifluent/library_widgets.py:291
+#: lexifluent/library_widgets.py:292
 msgid "Download this video to create chapters"
 msgstr "Download deze video om hoofdstukken te maken"
 
-#: lexifluent/library_gui.py:398
+#: lexifluent/library_gui.py:401
 msgid "Download, repair, or queue the selected video"
 msgstr "Download, herstel of zet de geselecteerde video in de wachtrij"
 
@@ -1311,7 +1326,7 @@ msgstr "Profiel bewerken…"
 msgid "Embedded and relative clauses"
 msgstr "Ingebedde en betrekkelijke bijzinnen"
 
-#: lexifluent/library_window_actions.py:427
+#: lexifluent/library_window_actions.py:449
 msgid "Enable automatic download"
 msgstr "Automatisch downloaden inschakelen"
 
@@ -1337,11 +1352,15 @@ msgstr "Deze zinsronde beëindigen"
 msgid "End this verb round"
 msgstr "Deze werkwoordronde beëindigen"
 
+#: lexifluent/library_widgets.py:484
+msgid "Enter a YouTube video link or an 11-character video ID."
+msgstr "Voer een YouTube-videolink of een video-ID van 11 tekens in."
+
 #: lexifluent/library_voice_config.py:54
 msgid "Enter a sentence in the learning language…"
 msgstr "Voer een zin in de te leren taal in…"
 
-#: lexifluent/library_widgets.py:412
+#: lexifluent/library_widgets.py:454
 msgid ""
 "Enter an @handle or channel URL. Recent uploads become browsable; automatic download starts only "
 "for videos discovered by later checks."
@@ -1370,7 +1389,7 @@ msgstr "Fout"
 msgid "Error types"
 msgstr "Foutsoorten"
 
-#: lexifluent/library_window_support.py:364
+#: lexifluent/library_window_support.py:274 lexifluent/library_window_support.py:362
 #, python-brace-format
 msgid "Error: {message}"
 msgstr "Fout: {message}"
@@ -1467,7 +1486,7 @@ msgstr "Vul Nederlandse zinnen aan en oefen terugkerende grammaticafouten."
 msgid "Fill in the definite article."
 msgstr "Vul het bepaalde lidwoord in."
 
-#: lexifluent/library_widgets.py:83
+#: lexifluent/library_widgets.py:84
 msgid "Filtered video actions"
 msgstr "Acties voor gefilterde video's"
 
@@ -1484,7 +1503,7 @@ msgstr "Vaste voorzetsels"
 msgid "Focus"
 msgstr "Focus"
 
-#: lexifluent/library_window_menus.py:77
+#: lexifluent/library_window_menus.py:79
 msgid "Focus search"
 msgstr "Naar zoekveld"
 
@@ -1598,7 +1617,7 @@ msgstr "Voltooid toekomende tijd · zullen + voltooide infinitief"
 msgid "Future · zullen + infinitive"
 msgstr "Toekomende tijd · zullen + infinitief"
 
-#: lexifluent/library_window_menus.py:47
+#: lexifluent/library_window_menus.py:49
 msgid "Generate chapters"
 msgstr "Hoofdstukken maken"
 
@@ -1715,7 +1734,7 @@ msgstr "Onvolledig"
 msgid "Incomplete · {resolved}"
 msgstr "Onvolledig · {resolved}"
 
-#: lexifluent/library_window_menus.py:84
+#: lexifluent/library_window_menus.py:86
 msgid "Increase interface font size"
 msgstr "Lettergrootte van de interface vergroten"
 
@@ -1755,7 +1774,7 @@ msgstr ""
 msgid "Interface font size"
 msgstr "Lettergrootte van de interface"
 
-#: lexifluent/library_window_actions.py:178
+#: lexifluent/library_window_actions.py:193
 #, python-brace-format
 msgid "Interface font size · {size} pt"
 msgstr "Lettergrootte van de interface · {size} pt"
@@ -1764,7 +1783,7 @@ msgstr "Lettergrootte van de interface · {size} pt"
 msgid "Interface language"
 msgstr "Interfacetaal"
 
-#: lexifluent/library_window_actions.py:163
+#: lexifluent/library_window_actions.py:178
 msgid "Interface language saved"
 msgstr "Interfacetaal opgeslagen"
 
@@ -1789,7 +1808,7 @@ msgstr "Problemen"
 msgid "It's been {gap} days since you last practiced."
 msgstr "Je hebt {gap} dagen niet geoefend."
 
-#: lexifluent/library_widgets.py:310
+#: lexifluent/library_widgets.py:311
 #, python-brace-format
 msgid "Jump to {timestamp}"
 msgstr "Spring naar {timestamp}"
@@ -1853,7 +1872,7 @@ msgstr "Laatste voltooide kanaalcontrole: {checked_at:%Y-%m-%d %H:%M:%S %Z}."
 msgid "Last downloaded {format_timestamp}"
 msgstr "Laatst gedownload op {format_timestamp}"
 
-#: lexifluent/library_widgets.py:258
+#: lexifluent/library_widgets.py:259
 #, python-brace-format
 msgid "Last downloaded {value}"
 msgstr "Laatst gedownload {value}"
@@ -1899,7 +1918,7 @@ msgstr "De update van Lexifluent is mislukt (afsluitcode {code})."
 msgid "Library started · output root: {out_dir}"
 msgstr "Bibliotheek gestart · uitvoermap: {out_dir}"
 
-#: lexifluent/library_window_support.py:358
+#: lexifluent/library_window_support.py:356
 msgid "Library task failed"
 msgstr "Bibliotheektaak mislukt"
 
@@ -1979,7 +1998,7 @@ msgstr ""
 msgid "Live now"
 msgstr "Nu live"
 
-#: lexifluent/library_widgets.py:354
+#: lexifluent/library_widgets.py:355
 msgid "Live output is retained while this panel is hidden."
 msgstr "Live-uitvoer blijft bewaard terwijl dit paneel verborgen is."
 
@@ -1992,7 +2011,7 @@ msgstr "Levendig"
 msgid "Loading Whisper"
 msgstr "Whisper laden"
 
-#: lexifluent/practice_ready.py:310 lexifluent/practice_ready.py:318
+#: lexifluent/practice_ready.py:316 lexifluent/practice_ready.py:324
 msgid "Loading your prepared round…"
 msgstr "Voorbereide ronde laden…"
 
@@ -2029,11 +2048,11 @@ msgstr "Volgorde van hoofd- en bijzinnen"
 msgid "Manage Whisper models"
 msgstr "Whisper-modellen beheren"
 
-#: lexifluent/library_window_menus.py:49
+#: lexifluent/library_window_menus.py:51
 msgid "Mark as watched"
 msgstr "Markeren als bekeken"
 
-#: lexifluent/library_window_menus.py:51
+#: lexifluent/library_window_menus.py:53
 msgid "Mark the selected video watched without changing its playback percentage"
 msgstr "Markeer de geselecteerde video als bekeken zonder het afspeelpercentage te wijzigen"
 
@@ -2050,7 +2069,7 @@ msgstr ""
 msgid "Marked watched {format_timestamp}"
 msgstr "Als bekeken gemarkeerd op {format_timestamp}"
 
-#: lexifluent/library_window_actions.py:215
+#: lexifluent/library_window_actions.py:230
 #, python-brace-format
 msgid "Marked watched · {title}"
 msgstr "Als bekeken gemarkeerd · {title}"
@@ -2097,7 +2116,7 @@ msgstr "Metadatawachtrij: leeg"
 msgid "Metadata · Queue paused for {minutes} minutes after a failed lookup"
 msgstr "Metadata · Wachtrij {minutes} minuten gepauzeerd na een mislukte opzoeking"
 
-#: lexifluent/library_window_actions.py:153
+#: lexifluent/library_window_actions.py:168
 #, python-brace-format
 msgid "Metadata · Retrying {released:,} deferred item(s) with updated browser cookies"
 msgstr "Metadata · {released:,} uitgestelde items opnieuw proberen met bijgewerkte browsercookies"
@@ -2170,7 +2189,7 @@ msgstr "Alle taalparen en andere apps die deze cache gebruiken delen de modellen
 msgid "Mood"
 msgstr "Wijs"
 
-#: lexifluent/library_widgets.py:54 lexifluent/library_widgets.py:55
+#: lexifluent/library_widgets.py:55 lexifluent/library_widgets.py:56
 msgid "More video filters"
 msgstr "Meer videofilters"
 
@@ -2335,7 +2354,7 @@ msgstr "Geen wijzigingen om op te slaan."
 msgid "No channel check has completed yet."
 msgstr "Er is nog geen kanaalcontrole voltooid."
 
-#: lexifluent/library_widgets.py:297
+#: lexifluent/library_widgets.py:298
 msgid "No chapter plan yet · generated from your subtitles"
 msgstr "Nog geen hoofdstukplan · gemaakt op basis van je ondertitels"
 
@@ -2420,7 +2439,7 @@ msgstr "Meld nieuwe video's"
 msgid "Number"
 msgstr "Getal"
 
-#: lexifluent/library_gui.py:609
+#: lexifluent/library_gui.py:613
 msgid "OTHER CHANNELS"
 msgstr "OVERIGE KANALEN"
 
@@ -2455,7 +2474,7 @@ msgstr ""
 msgid "Open"
 msgstr "Open"
 
-#: lexifluent/library_window_menus.py:113
+#: lexifluent/library_window_menus.py:115
 msgid "Open lexifluent"
 msgstr "lexifluent openen"
 
@@ -2463,7 +2482,7 @@ msgstr "lexifluent openen"
 msgid "Open library"
 msgstr "Bibliotheek openen"
 
-#: lexifluent/library_window_menus.py:48
+#: lexifluent/library_window_menus.py:50
 msgid "Open on YouTube"
 msgstr "Openen op YouTube"
 
@@ -2503,11 +2522,11 @@ msgstr "Hoofdstuk openen in mpv…"
 msgid "Opening mpv…"
 msgstr "mpv openen…"
 
-#: lexifluent/library_gui.py:506
+#: lexifluent/library_gui.py:509
 msgid "Opening saved word in mpv…"
 msgstr "Opgeslagen woord openen in mpv…"
 
-#: lexifluent/library_window_support.py:389
+#: lexifluent/library_window_support.py:387
 msgid "Operation cancelled"
 msgstr "Bewerking geannuleerd"
 
@@ -2627,11 +2646,15 @@ msgstr "Aanvoegende wijs · verleden tijd · ware"
 msgid "Past tense"
 msgstr "Verleden tijd"
 
+#: lexifluent/library_widgets.py:475
+msgid "Paste a YouTube video link or ID. Only this video will be added to your library."
+msgstr "Plak een link of ID van een YouTube-video. Alleen deze video wordt aan je bibliotheek toegevoegd."
+
 #: lexifluent/library_order_progress.py:24
 msgid "Pattern"
 msgstr "Constructie"
 
-#: lexifluent/library_window_actions.py:383 lexifluent/library_window_menus.py:54
+#: lexifluent/library_window_actions.py:405 lexifluent/library_window_menus.py:56
 msgid "Pause current pipeline"
 msgstr "Huidige verwerking pauzeren"
 
@@ -2643,7 +2666,7 @@ msgstr "Volledige oefensessie pauzeren"
 msgid "Paused"
 msgstr "Gepauzeerd"
 
-#: lexifluent/library_window_support.py:432
+#: lexifluent/library_window_support.py:430
 #, python-brace-format
 msgid "Paused · {value}"
 msgstr "Gepauzeerd · {value}"
@@ -2656,15 +2679,15 @@ msgstr "Voltooide tijden"
 msgid "Phrase and clause order"
 msgstr "Volgorde van zinsdelen en bijzinnen"
 
-#: lexifluent/library_window_actions.py:391 lexifluent/library_window_menus.py:40
+#: lexifluent/library_window_actions.py:413 lexifluent/library_window_menus.py:40
 msgid "Pin selected channel"
 msgstr "Geselecteerd kanaal vastzetten"
 
-#: lexifluent/library_window_actions.py:424
+#: lexifluent/library_window_actions.py:446
 msgid "Pin to quick access"
 msgstr "Vastzetten voor snelle toegang"
 
-#: lexifluent/library_window_actions.py:403
+#: lexifluent/library_window_actions.py:425
 msgid "Pinned channels"
 msgstr "Vastgezette kanalen"
 
@@ -2719,16 +2742,16 @@ msgstr "Gepland"
 msgid "Play occurrence"
 msgstr "Voorkomen afspelen"
 
-#: lexifluent/library_window_menus.py:46
+#: lexifluent/library_window_menus.py:48
 msgid "Play selected"
 msgstr "Selectie afspelen"
 
-#: lexifluent/library_window_support.py:511
+#: lexifluent/library_window_support.py:509
 #, python-brace-format
 msgid "Playback error: {message}"
 msgstr "Afspeelfout: {message}"
 
-#: lexifluent/library_window_support.py:504
+#: lexifluent/library_window_support.py:502
 msgid "Playback failed"
 msgstr "Afspelen mislukt"
 
@@ -2740,7 +2763,7 @@ msgstr "Ondertitelkopieën voor afspelen"
 msgid "Playback volume"
 msgstr "Afspeelvolume"
 
-#: lexifluent/library_window_support.py:529
+#: lexifluent/library_window_support.py:527
 #, python-brace-format
 msgid "Playback · {message}"
 msgstr "Afspelen · {message}"
@@ -2782,7 +2805,7 @@ msgstr "Oefenkalender, sterker blauwgroen betekent meer antwoorden"
 msgid "Practice activity over the last seven days, in questions answered"
 msgstr "Oefenactiviteit van de laatste zeven dagen, in beantwoorde vragen"
 
-#: lexifluent/library_window_menus.py:115
+#: lexifluent/library_window_menus.py:117
 msgid "Practice activity…"
 msgstr "Oefenactiviteit…"
 
@@ -2802,7 +2825,7 @@ msgstr "Oefenen gepauzeerd"
 msgid "Practice voices"
 msgstr "Oefenstemmen"
 
-#: lexifluent/library_window_menus.py:114
+#: lexifluent/library_window_menus.py:116
 msgid "Practice…"
 msgstr "Oefenen…"
 
@@ -2963,7 +2986,7 @@ msgstr "Voorbeeldzin · los van je verborgen oefenvraag"
 msgid "Previous vocabulary"
 msgstr "Eerdere woordenschat"
 
-#: lexifluent/library_widgets.py:260
+#: lexifluent/library_widgets.py:261
 msgid "Previously removed"
 msgstr "Eerder verwijderd"
 
@@ -3003,7 +3026,7 @@ msgstr "Gepubliceerd"
 msgid "Published since"
 msgstr "Gepubliceerd sinds"
 
-#: lexifluent/library_widgets.py:253
+#: lexifluent/library_widgets.py:254
 #, python-brace-format
 msgid "Published {published}"
 msgstr "Gepubliceerd {published}"
@@ -3096,8 +3119,8 @@ msgid "Reading time pauses while the pointer is over the balloon."
 msgstr "De leestijd pauzeert wanneer de muis boven de melding staat."
 
 #: lexifluent/library_gui.py:327 lexifluent/library_practice_labels.py:11
-#: lexifluent/library_vocabulary.py:154 lexifluent/library_window_support.py:335
-#: lexifluent/library_window_support.py:489
+#: lexifluent/library_vocabulary.py:154 lexifluent/library_window_support.py:333
+#: lexifluent/library_window_support.py:487
 msgid "Ready"
 msgstr "Klaar"
 
@@ -3196,11 +3219,11 @@ msgstr "Verwijderen"
 msgid "Remove download and yields?"
 msgstr "Download en gegenereerde bestanden verwijderen?"
 
-#: lexifluent/library_window_menus.py:61
+#: lexifluent/library_window_menus.py:63
 msgid "Remove download and yields…"
 msgstr "Download en gegenereerde bestanden verwijderen…"
 
-#: lexifluent/library_window_menus.py:73
+#: lexifluent/library_window_menus.py:75
 msgid ""
 "Remove downloads and generated files for all current filter matches. Choose Watched to reclaim "
 "space while keeping watch history."
@@ -3225,15 +3248,19 @@ msgstr "Gefilterde downloads verwijderen"
 msgid "Remove filtered downloads?"
 msgstr "Gefilterde downloads verwijderen?"
 
-#: lexifluent/library_window_menus.py:70
+#: lexifluent/library_window_menus.py:72
 msgid "Remove filtered downloads…"
 msgstr "Gefilterde downloads verwijderen…"
+
+#: lexifluent/library_window_actions.py:250
+msgid "Remove from Added videos"
+msgstr "Verwijderen uit Toegevoegde video's"
 
 #: lexifluent/library_ai_settings.py:130
 msgid "Remove profile"
 msgstr "Profiel verwijderen"
 
-#: lexifluent/library_window_menus.py:65
+#: lexifluent/library_window_menus.py:67
 msgid ""
 "Remove the selected download and all generated files (Shift+Delete). Download and watch history "
 "stay in the catalog."
@@ -3259,7 +3286,7 @@ msgstr "Verwijderd"
 msgid "Removed {videos} download(s) and {files} file(s)."
 msgstr "{videos} downloads en {files} bestanden verwijderd."
 
-#: lexifluent/library_window_menus.py:63
+#: lexifluent/library_window_menus.py:65
 msgid "Remove…"
 msgstr "Verwijderen…"
 
@@ -3316,7 +3343,7 @@ msgstr "Tekst of vraag melden"
 msgid "Reported"
 msgstr "Gemeld"
 
-#: lexifluent/library_window_menus.py:89
+#: lexifluent/library_window_menus.py:91
 msgid "Reset column layout"
 msgstr "Kolomindeling herstellen"
 
@@ -3328,7 +3355,7 @@ msgstr "Deze instelling op neutraal zetten"
 msgid "Reset this group"
 msgstr "Deze groep herstellen"
 
-#: lexifluent/library_window_menus.py:90
+#: lexifluent/library_window_menus.py:92
 msgid "Reset video inspector size"
 msgstr "Formaat video-inspector herstellen"
 
@@ -3350,13 +3377,13 @@ msgstr ""
 "Start de bibliotheek opnieuw om de interfacetaal toe te passen. De oefeningen volgen het gekozen "
 "talenpaar."
 
-#: lexifluent/library_window_actions.py:164
+#: lexifluent/library_window_actions.py:179
 msgid "Restart the library to apply the interface language. Your progress and current work are saved."
 msgstr ""
 "Herstart de bibliotheek om de interfacetaal toe te passen. Je voortgang en huidige werk blijven "
 "bewaard."
 
-#: lexifluent/library_window_actions.py:383
+#: lexifluent/library_window_actions.py:405
 msgid "Resume current pipeline"
 msgstr "Huidige verwerking hervatten"
 
@@ -3378,12 +3405,12 @@ msgstr "Ronde hervatten"
 msgid "Resuming interrupted pipeline…"
 msgstr "Onderbroken verwerking hervatten…"
 
-#: lexifluent/library_window_support.py:418
+#: lexifluent/library_window_support.py:416
 #, python-brace-format
 msgid "Resuming · {value}"
 msgstr "Hervatten · {value}"
 
-#: lexifluent/library_window_actions.py:158
+#: lexifluent/library_window_actions.py:173
 #, python-brace-format
 msgid "Retention · Removed {pruned:,} dated remote-only video(s)"
 msgstr "Opschoning · {pruned:,} gedateerde externe video's zonder lokale bestanden verwijderd"
@@ -3478,7 +3505,7 @@ msgstr "Uitvoeringslogboeken"
 msgid "Run test"
 msgstr "Test starten"
 
-#: lexifluent/library_widgets.py:40
+#: lexifluent/library_widgets.py:41
 msgid "SHOW"
 msgstr "TOON"
 
@@ -3559,7 +3586,7 @@ msgstr ""
 " en Streams; Shorts worden genegeerd. Oudere onaangeraakte externe items worden verwijderd; "
 "download-, kijk- en verwijdergeschiedenis blijven altijd bewaard."
 
-#: lexifluent/library_gui.py:393
+#: lexifluent/library_gui.py:396
 msgid "Search title, channel, or YouTube ID…"
 msgstr "Zoek op titel, kanaal of YouTube-ID…"
 
@@ -3580,7 +3607,7 @@ msgstr "Bekijk gratis tegoeden, facturering en vereisten voor API-sleutels."
 msgid "Seek → {timestamp} · {title}"
 msgstr "Spring → {timestamp} · {title}"
 
-#: lexifluent/library_widgets.py:208 lexifluent/library_widgets.py:246
+#: lexifluent/library_widgets.py:209 lexifluent/library_widgets.py:247
 msgid "Select a downloaded video"
 msgstr "Selecteer een gedownloade video"
 
@@ -3590,11 +3617,11 @@ msgstr ""
 "Selecteer een provider voor actuele informatie over het abonnement. Elk profiel heeft een sleutel"
 " van zijn provider nodig."
 
-#: lexifluent/library_gui.py:665 lexifluent/library_gui.py:686 lexifluent/library_window_actions.py:403
+#: lexifluent/library_gui.py:669 lexifluent/library_gui.py:690 lexifluent/library_window_actions.py:425
 msgid "Select a tracked channel first."
 msgstr "Selecteer eerst een gevolgd kanaal."
 
-#: lexifluent/library_widgets.py:151 lexifluent/library_widgets.py:242
+#: lexifluent/library_widgets.py:152 lexifluent/library_widgets.py:243
 msgid "Select a video"
 msgstr "Selecteer een video"
 
@@ -3699,11 +3726,11 @@ msgstr "Winkelen"
 msgid "Show translation · Alt+E"
 msgstr "Vertaling tonen · Alt+E"
 
-#: lexifluent/library_gui.py:616
+#: lexifluent/library_gui.py:620
 msgid "Show videos from other channels"
 msgstr "Toon video's van overige kanalen"
 
-#: lexifluent/library_gui.py:615
+#: lexifluent/library_gui.py:619
 msgid "Show videos from pinned channels"
 msgstr "Toon video's van vastgezette kanalen"
 
@@ -3894,16 +3921,16 @@ msgstr "Status"
 msgid "Stop"
 msgstr "Stop"
 
-#: lexifluent/library_gui.py:665 lexifluent/library_window_actions.py:431
+#: lexifluent/library_gui.py:669 lexifluent/library_window_actions.py:453
 #: lexifluent/library_window_menus.py:43
 msgid "Stop tracking"
 msgstr "Niet meer volgen"
 
-#: lexifluent/library_gui.py:669
+#: lexifluent/library_gui.py:673
 msgid "Stop tracking channel?"
 msgstr "Kanaal niet meer volgen?"
 
-#: lexifluent/library_gui.py:670
+#: lexifluent/library_gui.py:674
 #, python-brace-format
 msgid "Stop tracking {title}? Downloaded videos remain in the library."
 msgstr "{title} niet meer volgen? Gedownloade video's blijven in de bibliotheek."
@@ -4157,7 +4184,7 @@ msgstr "Deze werkwoordsvormen zijn nog niet aan herhaling toe. Probeer andere vo
 msgid "This order also works."
 msgstr "Deze volgorde is ook goed."
 
-#: lexifluent/practice_ready.py:53
+#: lexifluent/practice_ready.py:61
 msgid "This round is still being prepared."
 msgstr "Deze ronde wordt nog voorbereid."
 
@@ -4215,11 +4242,11 @@ msgstr "Toon en bedoeling"
 msgid "Total tokens"
 msgstr "Totaal aantal tokens"
 
-#: lexifluent/library_widgets.py:406
+#: lexifluent/library_widgets.py:452
 msgid "Track a YouTube channel"
 msgstr "Een YouTube-kanaal volgen"
 
-#: lexifluent/library_gui.py:646
+#: lexifluent/library_gui.py:650
 msgid "Track channel"
 msgstr "Kanaal volgen"
 
@@ -4363,11 +4390,11 @@ msgstr "Typ de herschreven Nederlandse zin…"
 msgid "Typed"
 msgstr "Getypt"
 
-#: lexifluent/library_window_actions.py:424
+#: lexifluent/library_window_actions.py:446
 msgid "Unpin from quick access"
 msgstr "Uit snelle toegang verwijderen"
 
-#: lexifluent/library_window_actions.py:391
+#: lexifluent/library_window_actions.py:413
 msgid "Unpin selected channel"
 msgstr "Geselecteerd kanaal losmaken"
 
@@ -4521,9 +4548,14 @@ msgstr ""
 msgid "Video"
 msgstr "Video"
 
-#: lexifluent/library_widgets.py:260 lexifluent/pipeline_progress.py:109
+#: lexifluent/library_widgets.py:261 lexifluent/pipeline_progress.py:109
 msgid "Video + yields removed"
 msgstr "Video en gegenereerde bestanden verwijderd"
+
+#: lexifluent/library_window_support.py:252
+#, python-brace-format
+msgid "Video added · {title}"
+msgstr "Video toegevoegd · {title}"
 
 #: lexifluent/library_model.py:497
 #, python-brace-format
@@ -4562,7 +4594,7 @@ msgstr "Video's waarvan de lokale video en gegenereerde bestanden bewust zijn ve
 msgid "Videos without a local download, including removed videos"
 msgstr "Video's zonder lokale download, inclusief verwijderde video's"
 
-#: lexifluent/library_window_menus.py:76
+#: lexifluent/library_window_menus.py:78
 msgid "View"
 msgstr "Weergave"
 
@@ -4619,7 +4651,7 @@ msgstr "Beschikbare stemmen bij het oefenen"
 msgid "Waiting for Lexifluent to close…"
 msgstr "Wachten tot Lexifluent is afgesloten…"
 
-#: lexifluent/library_practice_ready.py:185 lexifluent/practice_ready.py:256
+#: lexifluent/library_practice_ready.py:185 lexifluent/practice_ready.py:262
 msgid "Waiting for background preparation to finish…"
 msgstr "Wachten tot de voorbereiding op de achtergrond klaar is…"
 
@@ -4632,7 +4664,7 @@ msgid "Waiting…"
 msgstr "Wachten…"
 
 #: lexifluent/library_model.py:222 lexifluent/library_views.py:70
-#: lexifluent/library_window_support.py:545
+#: lexifluent/library_window_support.py:543
 msgid "Watched"
 msgstr "Bekeken"
 
@@ -4655,7 +4687,7 @@ msgstr "Bekeken tot {format_duration}; duur onbekend"
 msgid "Watched: more than {percent:g}% reached or mpv reported the end"
 msgstr "Bekeken: meer dan {percent:g}% bereikt of mpv meldde het einde"
 
-#: lexifluent/library_window_support.py:545
+#: lexifluent/library_window_support.py:543
 #, python-brace-format
 msgid "Watching · {fraction:.0%}"
 msgstr "Bekeken · {fraction:.0%}"
@@ -4707,7 +4739,7 @@ msgstr "Nauwkeurigheid van volledige zinnen"
 msgid "Why this answer?"
 msgstr "Waarom dit antwoord?"
 
-#: lexifluent/library_window_actions.py:64
+#: lexifluent/library_window_actions.py:79
 #, python-brace-format
 msgid "Will play when processing finishes · {title}"
 msgstr "Wordt afgespeeld na de verwerking · {title}"
@@ -4811,7 +4843,7 @@ msgstr "Je koos of typte: {value}"
 msgid "You're all caught up"
 msgstr "Je bent helemaal bij"
 
-#: lexifluent/library_widgets.py:253
+#: lexifluent/library_widgets.py:254
 #, python-brace-format
 msgid "YouTube ID {video_id}"
 msgstr "YouTube-ID {video_id}"
@@ -4820,7 +4852,7 @@ msgstr "YouTube-ID {video_id}"
 msgid "YouTube Library"
 msgstr "YouTube-bibliotheek"
 
-#: lexifluent/library_window_support.py:665
+#: lexifluent/library_window_support.py:663
 msgid "YouTube Library is still running"
 msgstr "YouTube-bibliotheek is nog actief"
 
@@ -4944,7 +4976,7 @@ msgstr "ontbrekende tekst"
 msgid "mpv seek step"
 msgstr "mpv-spronggrootte"
 
-#: lexifluent/mpv_process.py:30
+#: lexifluent/mpv_process.py:70
 #, python-brace-format
 msgid ""
 "mpv stopped with Windows error 0xC000001D (illegal CPU instruction).\n"
@@ -5020,14 +5052,14 @@ msgstr "{correct} goed · {wrong} opnieuw oefenen · {submitted} ingediend"
 msgid "{correct}/{attempts} correct"
 msgstr "{correct}/{attempts} goed"
 
-#: lexifluent/library_widgets.py:121
+#: lexifluent/library_widgets.py:122
 #, python-brace-format
 msgid "{count:,} match"
 msgid_plural "{count:,} matches"
 msgstr[0] "{count:,} resultaat"
 msgstr[1] "{count:,} resultaten"
 
-#: lexifluent/library_widgets.py:122
+#: lexifluent/library_widgets.py:123
 #, python-brace-format
 msgid "{count:,} video"
 msgid_plural "{count:,} videos"
@@ -5314,14 +5346,14 @@ msgstr "Ronde {value} opgeslagen"
 msgid "{value} · paragraph {paragraph} · clip {value3}/{len} · {value5}"
 msgstr "{value} · alinea {paragraph} · fragment {value3}/{len} · {value5}"
 
-#: lexifluent/library_widgets.py:124
+#: lexifluent/library_widgets.py:125
 #, python-brace-format
 msgid "{visible:,} of {count:,} match"
 msgid_plural "{visible:,} of {count:,} matches"
 msgstr[0] "{visible:,} van {count:,} resultaat"
 msgstr[1] "{visible:,} van {count:,} resultaten"
 
-#: lexifluent/library_widgets.py:125
+#: lexifluent/library_widgets.py:126
 #, python-brace-format
 msgid "{visible:,} of {count:,} video"
 msgid_plural "{visible:,} of {count:,} videos"
@@ -5333,27 +5365,27 @@ msgstr[1] "{visible:,} van {count:,} video's"
 msgid "{words} distinct words"
 msgstr "{words} unieke woorden"
 
-#: lexifluent/library_gui.py:406 lexifluent/library_window_actions.py:377
+#: lexifluent/library_gui.py:409 lexifluent/library_window_actions.py:399
 msgid "Ⅱ  Pause"
 msgstr "Ⅱ  Pauzeren"
 
-#: lexifluent/library_window_support.py:436
+#: lexifluent/library_window_support.py:434
 msgid "Ⅱ Pipeline paused"
 msgstr "Ⅱ Verwerking gepauzeerd"
 
-#: lexifluent/library_gui.py:397 lexifluent/library_window_actions.py:369
+#: lexifluent/library_gui.py:400 lexifluent/library_window_actions.py:391
 msgid "↓  Download"
 msgstr "↓  Downloaden"
 
-#: lexifluent/library_gui.py:396
+#: lexifluent/library_gui.py:399
 msgid "↻  Check now"
 msgstr "↻  Nu controleren"
 
-#: lexifluent/library_widgets.py:304
+#: lexifluent/library_widgets.py:305
 msgid "↻  Regenerate"
 msgstr "↻  Opnieuw maken"
 
-#: lexifluent/library_window_actions.py:369
+#: lexifluent/library_window_actions.py:391
 msgid "↻  Repair"
 msgstr "↻  Herstellen"
 
@@ -5362,28 +5394,28 @@ msgstr "↻  Herstellen"
 msgid "≈ {minutes} min left"
 msgstr "≈ {minutes} min resterend"
 
-#: lexifluent/library_gui.py:408
+#: lexifluent/library_gui.py:411
 msgid "■  Cancel"
 msgstr "■  Annuleren"
 
-#: lexifluent/library_window_support.py:451
+#: lexifluent/library_window_support.py:449
 msgid "■ Cancellation requested"
 msgstr "■ Annulering aangevraagd"
 
-#: lexifluent/library_window_support.py:390
+#: lexifluent/library_window_support.py:388
 #, python-brace-format
 msgid "■ Cancelled · {label}"
 msgstr "■ Geannuleerd · {label}"
 
-#: lexifluent/library_gui.py:599
+#: lexifluent/library_gui.py:602
 msgid "▦  All videos"
 msgstr "▦  Alle video's"
 
-#: lexifluent/library_gui.py:399
+#: lexifluent/library_gui.py:402
 msgid "▶  Play"
 msgstr "▶  Afspelen"
 
-#: lexifluent/library_window_actions.py:369 lexifluent/library_window_actions.py:377
+#: lexifluent/library_window_actions.py:391 lexifluent/library_window_actions.py:399
 msgid "▶  Resume"
 msgstr "▶  Hervatten"
 
@@ -5391,7 +5423,7 @@ msgstr "▶  Hervatten"
 msgid "▶ Listen"
 msgstr "▶ Luisteren"
 
-#: lexifluent/library_window_support.py:422
+#: lexifluent/library_window_support.py:420
 msgid "▶ Pipeline resumed"
 msgstr "▶ Verwerking hervat"
 
@@ -5407,25 +5439,34 @@ msgstr "▶ Langzaam voorbeeld"
 msgid "▶ Slower"
 msgstr "▶ Langzamer"
 
-#: lexifluent/library_window_support.py:549
+#: lexifluent/library_gui.py:603
+msgid "▷  Added videos"
+msgstr "▷  Toegevoegde video's"
+
+#: lexifluent/library_window_support.py:547
 #, python-brace-format
 msgid "◆ {title} · Marked watched"
 msgstr "◆ {title} · Als bekeken gemarkeerd"
 
-#: lexifluent/library_window_actions.py:367
+#: lexifluent/library_window_actions.py:389
 msgid "○  Queued"
 msgstr "○  In wachtrij"
 
-#: lexifluent/library_window_support.py:234
+#: lexifluent/library_window_support.py:230
 #, python-brace-format
 msgid "○ Channel queued · {label}"
 msgstr "○ Kanaal in wachtrij · {label}"
 
-#: lexifluent/library_window_actions.py:365
+#: lexifluent/library_window_support.py:230
+#, python-brace-format
+msgid "○ Video queued · {label}"
+msgstr "○ Video in wachtrij · {label}"
+
+#: lexifluent/library_window_actions.py:387
 msgid "●  Processing"
 msgstr "●  Bezig"
 
-#: lexifluent/library_gui.py:609
+#: lexifluent/library_gui.py:613
 msgid "★  PINNED"
 msgstr "★  VASTGEZET"
 
@@ -5438,10 +5479,14 @@ msgstr "✓ Bekeken"
 msgid "✗ Metadata maintenance · {message}"
 msgstr "✗ Metadataonderhoud · {message}"
 
-#: lexifluent/library_widgets.py:202 lexifluent/library_widgets.py:247
-#: lexifluent/library_widgets.py:292 lexifluent/library_widgets.py:298
+#: lexifluent/library_widgets.py:203 lexifluent/library_widgets.py:248
+#: lexifluent/library_widgets.py:293 lexifluent/library_widgets.py:299
 msgid "✦  Generate"
 msgstr "✦  Maken"
+
+#: lexifluent/library_gui.py:380
+msgid "＋  Add video"
+msgstr "＋  Video toevoegen"
 
 #: lexifluent/library_gui.py:377
 msgid "＋  Track channel"

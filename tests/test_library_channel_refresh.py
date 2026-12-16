@@ -21,11 +21,13 @@ from PySide6 import QtCore  # noqa: E402
 from PySide6 import QtWidgets  # noqa: E402
 
 import lexifluent  # noqa: E402
+from lexifluent import library_feed  # noqa: E402
 from lexifluent import library_gui  # noqa: E402
 from lexifluent import library_model  # noqa: E402
 from lexifluent import library_service  # noqa: E402
 from lexifluent import library_types as types  # noqa: E402
 from lexifluent import library_views as views  # noqa: E402
+from lexifluent import library_widgets  # noqa: E402
 from lexifluent import library_workers  # noqa: E402
 from lexifluent import task_cancel  # noqa: E402
 
@@ -115,6 +117,75 @@ class ChannelRefreshTests(unittest.TestCase):
         self._window.deleteLater()
         self._app.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
         self._tmp.cleanup()
+
+    def test_add_video_button_validates_and_reveals_one_video(self) -> None:
+        """Paste a single video from a filtered catalog, e.g. while viewing Alpha's issues."""
+
+        window = self._window
+        meta = _meta("aaaaaaaaaaa", 1)
+        self._feed.video_info.return_value = types.VideoInfo(meta, {"id": meta.identity.video_id})
+        window._ui.catalog.channels.setCurrentItem(self._channel_item(self._alpha.channel_id))
+        window._ui.header.search.setText("unrelated")
+        window._video_view_changed(int(views.VideoView.ISSUES))
+        button = next(b for b in window.findChildren(QtWidgets.QPushButton) if b.text() == "＋  Add video")
+        observations = []
+
+        def paste() -> None:
+            """Use the actual dialog controls, e.g. correct a channel link before submission."""
+
+            dialog = self._app.activeModalWidget()
+            if not isinstance(dialog, library_widgets.AddVideoDialog):
+                if dialog:
+                    dialog.reject()
+                return
+            dialog._url.setText("https://youtube.com/@example")
+            dialog.accept()
+            observations.append(dialog.isVisible() and dialog._error.isVisible())
+            dialog._url.setText("https://youtu.be/aaaaaaaaaaa?t=42")
+            dialog.accept()
+
+        QtCore.QTimer.singleShot(0, paste)
+        button.click()
+        self.assertEqual(observations, [True])
+        self._wait_for(lambda: not window._addition_tasks)
+        self.assertEqual(self._visible_ids(), {"aaaaaaaaaaa"})
+        self.assertEqual(window._selected_record().meta.identity.video_id, "aaaaaaaaaaa")
+        self.assertEqual(window._ui.catalog.proxy.facet_counts()[views.VideoView.AVAILABLE], 1)
+        self.assertEqual(self._service.db.pipeline_jobs(), [])
+        self._feed.channel.assert_not_called()
+        window._ui.catalog.channels.setCurrentRow(0)
+        self.assertEqual(len(self._visible_ids()), 61)
+
+    def test_add_from_video_menu_dispatches_one_requested_download(self) -> None:
+        """Check the opt-in path through the CLI boundary, e.g. a playlist watch link."""
+
+        window = self._window
+        menu = next(action.menu() for action in window.menuBar().actions() if action.text() == "Video")
+        add = next(action for action in menu.actions() if action.text() == "Add video…")
+        video_id = "ccccccccccc"
+        url = f"https://www.youtube.com/watch?v={video_id}"
+        document = {"id": video_id, "title": "Lecture"}
+        self._feed.video_info.return_value = types.VideoInfo(library_feed.video_meta(document), document)
+
+        def submit() -> None:
+            """Choose immediate processing in the same form used by the sidebar."""
+
+            dialog = self._app.activeModalWidget()
+            dialog._url.setText(url + "&list=PL123")
+            dialog._download.setChecked(True)
+            dialog.accept()
+
+        with mock.patch.object(self._service._downloader, "_run") as run:
+            QtCore.QTimer.singleShot(0, submit)
+            add.trigger()
+            self._wait_for(lambda: not window._addition_tasks and not window._busy)
+        self._feed.video_info.assert_called_once_with(url)
+        run.assert_called_once()
+        record, cmd, *_ = run.call_args.args
+        self.assertEqual(record.meta.identity.video_id, video_id)
+        self.assertEqual(cmd[cmd.index("--url") + 1], url)
+        self.assertIn("--no-play", cmd)
+        self.assertEqual(self._service.db.pipeline_jobs(), [])
 
     def test_desktop_window_and_tray_use_the_app_name(self) -> None:
         """Show lexifluent in the app chrome and keep the catalog tab explicit."""
@@ -380,7 +451,7 @@ class ChannelRefreshTests(unittest.TestCase):
         self._feed.channel.side_effect = fail
         self._window._pool.start(library_workers.BackgroundTask(occupy))
         self._wait_for(occupied.is_set)
-        self._window._queue_channel_task("Adding Beta…", task)
+        self._window._queue_addition("Adding Beta…", task)
         self.assertNotIn("Checking…", self._channel_item(self._beta.channel_id).text())
         self._release.set()
         try:
@@ -389,7 +460,7 @@ class ChannelRefreshTests(unittest.TestCase):
             )
         finally:
             finish_lookup.set()
-        self._wait_for(lambda: not self._window._channel_tasks)
+        self._wait_for(lambda: not self._window._addition_tasks)
         item = self._channel_item(self._beta.channel_id)
         self.assertNotIn("Checking…", item.text())
         self.assertIn("!", item.text())

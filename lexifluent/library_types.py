@@ -177,6 +177,7 @@ class VideoRecord(NamedTuple):
     download_error: str | None
     playback: PlaybackState | None
     history: VideoHistory | None = None
+    manually_added: bool = False
 
     @property
     def downloaded(self) -> bool:

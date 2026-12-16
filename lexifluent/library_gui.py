@@ -167,7 +167,7 @@ class LibraryWindow(
         self._play_after_pipeline: set[str] = set()
         self._paused_progress: progress.Update | None = None
         self._metadata_task: library_workers.BackgroundTask | None = None
-        self._channel_tasks: dict[int, library_workers.BackgroundTask] = {}
+        self._addition_tasks: dict[int, library_workers.BackgroundTask] = {}
         self._playback_tasks: dict[int, library_workers.BackgroundTask] = {}
         self._quitting = False
         self._new_release: releases.Release | None = None
@@ -377,7 +377,10 @@ class LibraryWindow(
         add = QtWidgets.QPushButton(i18n.tr('＋  Track channel'))
         add.setObjectName("primaryButton")
         add.clicked.connect(self._add_channel)
+        video = QtWidgets.QPushButton(i18n.tr("＋  Add video"))
+        video.clicked.connect(self._add_video)
         layout.addWidget(channels, 1)
+        layout.addWidget(video)
         layout.addWidget(add)
         return sidebar, channels
 
@@ -597,6 +600,7 @@ class LibraryWindow(
         widget.clear()
         items: list[tuple[str, tuple[str, int | None]]] = [
             (i18n.tr('▦  All videos'), ("all", None)),
+            (i18n.tr("▷  Added videos"), ("added", None)),
         ]
         for text, key in items:
             item = QtWidgets.QListWidgetItem(text)
@@ -652,7 +656,7 @@ class LibraryWindow(
         self._update_actions()
 
         task = library_workers.ChannelCheckTask(self._service, channel.channel_id)
-        self._queue_channel_task(i18n.tr('Adding {title}…', title=channel.title), task)
+        self._queue_addition(i18n.tr('Adding {title}…', title=channel.title), task)
 
     def _remove_channel(self) -> None:
         """Confirm and remove the selected subscription and remote-only rows.

@@ -62,7 +62,7 @@ def register(paths: dict[str, Path]) -> None:
             "LEXIFLUENT_SHORTCUT_ARGS": subprocess.list2cmdline(args),
             "LEXIFLUENT_SHORTCUT_ROOT": str(root),
             "LEXIFLUENT_SHORTCUT_NAME": lexifluent.APP_NAME,
-            "LEXIFLUENT_SHORTCUT_ICON": str(paths["python_gui"].absolute()) + ",0",
+            "LEXIFLUENT_SHORTCUT_ICON": f"{cfg.APP_LOGO.with_suffix('.ico')},0",
         }
         subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _WINDOWS_SHORTCUT],
                        env=env, check=True)
@@ -78,7 +78,7 @@ def register(paths: dict[str, Path]) -> None:
         "[Desktop Entry]\nType=Application\n"
         f"Name={lexifluent.APP_NAME}\nExec={command}\nPath={_desktop_value(str(root))}\n"
         "Comment=Language learning with videos and subtitles\n"
-        "Icon=applications-multimedia\nTerminal=false\nCategories=AudioVideo;Education;\n"
+        f"Icon={_desktop_value(str(cfg.APP_LOGO))}\nTerminal=false\nCategories=AudioVideo;Education;\n"
     )
     yield_files.atomic_write(path, entry)
 

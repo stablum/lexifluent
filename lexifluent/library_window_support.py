@@ -117,7 +117,7 @@ class WindowRuntimeMixin(library_window_menus.MenusMixin):
         Example: `_metadata_timer` invokes this at the configured safe pace.
         """
 
-        if self._busy or self._channel_tasks or self._metadata_active or self._media_active:
+        if self._busy or self._addition_tasks or self._metadata_active or self._media_active:
             self._schedule_metadata_backfill()
             return
         self._metadata_active = True
@@ -170,7 +170,7 @@ class WindowRuntimeMixin(library_window_menus.MenusMixin):
         Example: deleting a video externally corrects its row without polling.
         """
 
-        if self._busy or self._channel_tasks or self._metadata_active or self._media_active:
+        if self._busy or self._addition_tasks or self._metadata_active or self._media_active:
             self._media_timer.start(5000)
             return
         if not self._local_scan_needed:
@@ -214,66 +214,64 @@ class WindowRuntimeMixin(library_window_menus.MenusMixin):
 
         self._ui.trace.append_message(i18n.tr('Metadata · {message}', message=message))
 
-    def _queue_channel_task(
-        self,
-        label: str,
-        task: library_workers.ChannelCheckTask,
-    ) -> None:
-        """Queue channel hydration behind work in the single execution lane.
-
-        Example: `@ruis` appears now and resolves after the active download.
-        """
+    def _queue_addition(self, label: str, task: library_workers.BackgroundTask) -> None:
+        """Serialize library additions with other work, e.g. two links pasted during Whisper."""
 
         self._metadata_timer.stop()
-        queued = self._busy or bool(self._channel_tasks)
+        channel = isinstance(task, library_workers.ChannelCheckTask)
+        queued = self._busy or bool(self._addition_tasks)
         task_id = id(task)
-        self._channel_tasks[task_id] = task
-        task.signals.progress.connect(self._report_channel)
-        task.signals.channel_checking.connect(self._ui.catalog.channels.set_checking)
+        self._addition_tasks[task_id] = task
+        if channel:
+            task.signals.progress.connect(self._report_channel)
+            task.signals.channel_checking.connect(self._ui.catalog.channels.set_checking)
+        notice = label
         if queued:
-            self._ui.trace.append_message(i18n.tr('○ Channel queued · {label}', label=label))
+            template = i18n.mark('○ Channel queued · {label}') if channel else i18n.mark("○ Video queued · {label}")
+            notice = i18n.tr(template, label=label)
+            self._ui.trace.append_message(notice)
+        if not channel:
+            self.statusBar().showMessage(notice, 5_000)
 
         def started() -> None:
-            """Mark the moment this channel reaches its serial worker slot.
-
-            Example: the second queued subscription starts after the first.
-            """
+            """Trace actual execution, e.g. after a previous lookup finishes."""
 
             self._ui.trace.append_message(f"▶ {label}")
 
-        def done(_result: object) -> None:
-            """Refresh the hydrated sidebar without disturbing pipeline state.
+        def done(result: object) -> None:
+            """Refresh the saved entry, e.g. reveal a new video unless the user navigated away."""
 
-            Example: a resolved YouTube title replaces the saved placeholder.
-            """
-
-            self._channel_tasks.pop(task_id, None)
+            self._addition_tasks.pop(task_id, None)
+            if self._quitting:
+                return
             self._ui.trace.append_message(f"✓ {label}")
             self.refresh()
+            if isinstance(result, str):
+                if self._filter_key == ("added", None):
+                    self._restore_video_selection(result)
+                message = i18n.tr("Video added · {title}", title=self._ui.catalog.model.title_for(result))
+                self._continue_video_queue()
+            else:
+                message = i18n.tr('Channel added')
+                self._schedule_metadata_backfill()
             if not self._busy:
-                self.statusBar().showMessage(i18n.tr('Channel added'), 3_000)
-            self._schedule_metadata_backfill()
+                self.statusBar().showMessage(message, 3_000)
 
         def failed(message: str, trace: str) -> None:
-            """Expose a channel error without changing the active video task.
+            """Report a failed lookup, e.g. a private video, without stopping another job."""
 
-            Example: a failed lookup leaves its visible sidebar placeholder.
-            """
-
-            self._channel_tasks.pop(task_id, None)
+            self._addition_tasks.pop(task_id, None)
+            if self._quitting:
+                return
             self.refresh()
             self._ui.trace.append_message(f"✗ {label} · {message}")
             self._ui.trace.append_message(trace)
-            box = QtWidgets.QMessageBox(
-                QtWidgets.QMessageBox.Icon.Warning,
-                i18n.tr('Could not initialize channel'),
-                message,
-                parent=self,
-            )
+            title = i18n.tr('Could not initialize channel') if channel else i18n.tr("Could not add video")
+            box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Icon.Warning, title, message, parent=self)
             box.setDetailedText(trace)
             box.open()
             if not self._busy:
-                self.statusBar().showMessage(i18n.tr('Channel error: {message}', message=message), 10_000)
+                self.statusBar().showMessage(i18n.tr('Error: {message}', message=message), 10_000)
             self._schedule_metadata_backfill(idle=True)
 
         task.signals.started.connect(started)
@@ -639,7 +637,7 @@ class WindowRuntimeMixin(library_window_menus.MenusMixin):
         """
 
         tasks = [self._active_task, self._metadata_task, self._media_task]
-        tasks.extend(self._channel_tasks.values())
+        tasks.extend(self._addition_tasks.values())
         for task in tasks:
             if task:
                 task.cancel(preserve_work=True)

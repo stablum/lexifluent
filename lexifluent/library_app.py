@@ -11,9 +11,10 @@ import shutil
 import subprocess
 import sys
 
-from PySide6 import QtWidgets
+from PySide6 import QtGui, QtWidgets
 
 import lexifluent
+from lexifluent import cfg
 from lexifluent import library_theme
 from lexifluent import i18n
 from lexifluent import language_pairs
@@ -70,7 +71,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     if not args.check_startup:
         _prepare_keyring_prompts()
+    if sys.platform == "win32":
+        import ctypes
+
+        # Give the taskbar its own group even when launched by pythonw.exe.
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Lexifluent.Desktop")
     qt_app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv[:1])
+    qt_app.setWindowIcon(QtGui.QIcon(str(cfg.APP_LOGO)))
     library_theme.install(qt_app)
     if args.check_startup:
         print(f"Desktop runtime OK (Qt platform: {qt_app.platformName()}).")

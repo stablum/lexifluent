@@ -679,4 +679,5 @@ class LibraryDb(
             str(row["download_error"]) if row["download_error"] else None,
             playback_state,
             history,
+            bool(row["manually_added"]),
         )

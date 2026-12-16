@@ -25,6 +25,26 @@ from lexifluent import sound_pairs
 class InstallationTests(unittest.TestCase):
     """Exercise upgrades and cloud fallback without downloading optional engines."""
 
+    def test_shortcut_icons(self) -> None:
+        """Check both launcher formats, e.g. prevent a pythonw icon after upgrades."""
+        paths = {"venv_dir": cfg.PROJECT_DIR / ".venv"}
+        self.assertTrue(cfg.APP_LOGO.is_file())
+        icon = cfg.APP_LOGO.with_suffix(".ico")
+        self.assertTrue(icon.is_file())
+        with mock.patch.object(desktop, "os") as system, mock.patch.object(subprocess, "run") as run:
+            system.name, system.environ = "nt", {}
+            desktop.register(paths)
+        env = run.call_args.kwargs["env"]
+        self.assertEqual(env["LEXIFLUENT_SHORTCUT_ICON"], f"{icon},0")
+        with (
+            mock.patch.object(desktop, "os") as system,
+            mock.patch.object(desktop.yield_files, "atomic_write") as write,
+        ):
+            system.name, system.environ = "posix", {}
+            desktop.register(paths)
+        entry = write.call_args.args[1]
+        self.assertIn(f"Icon={desktop._desktop_value(str(cfg.APP_LOGO))}", entry.splitlines())
+
     def test_linux_menu_commits_only_confirmed_choices(self) -> None:
         """Cancel without syncing, then install and reuse an explicit selection on a clean environment."""
         with (

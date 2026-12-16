@@ -55,26 +55,30 @@ class CatalogMigrations(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT value FROM settings WHERE key='language'").fetchone()[0], "nl")
         self.assertEqual(self.db.setting("language", ""), "nl")
         with self.db._connect() as conn:
-            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 3)
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 4)
             self.assertFalse(conn.execute("PRAGMA foreign_key_check").fetchall())
 
     def test_shipped_catalogs_converge_with_fresh_schema(self) -> None:
-        """Upgrade real schema 1 and a schema 2 catalog that skipped the reason column."""
+        """Upgrade shipped schemas, e.g. a v3 catalog with no individual video list."""
 
         fixture = (Path(__file__).parent / "fixtures/catalog-v1.sql").read_text(encoding="utf-8")
         fresh = library_db.LibraryDb(self.path.parent / "fresh" / "library/catalog.sqlite3")
         fresh.initialize()
         with closing(sqlite3.connect(fresh.path)) as conn:
             expected = _structure(conn)
-        for version, reason in ((1, ""), (2, ""), (2, "not_due")):
+        for version, reason in ((1, ""), (2, ""), (2, "not_due"), (3, "not_due")):
             with self.subTest(version=version, reason=reason):
                 db = library_db.LibraryDb(self.path.parent / f"{version}-{reason}" / "library/catalog.sqlite3")
                 db.path.parent.mkdir(parents=True)
                 with closing(sqlite3.connect(db.path)) as conn, conn:
                     conn.executescript(fixture)
-                    if version == 2:
+                    if version >= 2:
                         conn.execute("ALTER TABLE vocab_lookups ADD COLUMN reference_tokens TEXT NOT NULL DEFAULT '[]'")
-                        conn.execute("PRAGMA user_version = 2")
+                        conn.execute(f"PRAGMA user_version = {version}")
+                    conn.execute(
+                        "INSERT INTO videos(video_id,url,title,channel_title,discovered_at) "
+                        "VALUES ('abcdefghijk','https://youtu.be/abcdefghijk','Earlier video','Channel',1)"
+                    )
                     conn.execute(
                         "INSERT INTO practice_sessions(id,direction,requested_count,include_early,created_at,status,scheduler_json)"
                         " VALUES ('finished','nl_en',5,0,1,'completed','{}')"
@@ -103,6 +107,7 @@ class CatalogMigrations(unittest.TestCase):
                     list(pool.map(lambda db: db.initialize(), (db, library_db.LibraryDb(db.path))))
                 with closing(sqlite3.connect(db.path)) as conn:
                     self.assertEqual(_structure(conn), expected)
+                    self.assertFalse(db.video("abcdefghijk").manually_added)
                     answer = conn.execute("SELECT session_id, outcome, answered_at FROM practice_presentations").fetchone()
                     self.assertEqual(answer, ("finished", "correct", 2))
                 snapshot, = db.path.parent.glob(f"backups/catalog-before-v{version + 1}-*.sqlite3")

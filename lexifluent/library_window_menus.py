@@ -42,6 +42,8 @@ class MenusMixin:
         channel_menu.addAction(i18n.tr('Toggle automatic download'), self._toggle_channel_auto)
         channel_menu.addAction(i18n.tr('Stop tracking'), self._remove_channel)
         video_menu = self.menuBar().addMenu(i18n.tr('Video'))
+        video_menu.addAction(i18n.tr("Add video…"), self._add_video)
+        video_menu.addSeparator()
         video_menu.addAction(i18n.tr('Download or repair selected'), self._download_selected)
         video_menu.addAction(i18n.tr('Play selected'), self._play_selected)
         video_menu.addAction(i18n.tr('Generate chapters'), self._generate_chapters_selected)
@@ -105,9 +107,7 @@ class MenusMixin:
         Example: closing the window leaves `_build_tray()` visible by default.
         """
 
-        icon = self.style().standardIcon(QtWidgets.QStyle.StandardPixmap.SP_MediaPlay)
-        self.setWindowIcon(icon)
-        tray = QtWidgets.QSystemTrayIcon(icon, self)
+        tray = QtWidgets.QSystemTrayIcon(self.windowIcon(), self)
         tray.setToolTip(lexifluent.APP_NAME)
         menu = QtWidgets.QMenu(self)
         menu.addAction(i18n.tr('Open lexifluent'), self._show_library)

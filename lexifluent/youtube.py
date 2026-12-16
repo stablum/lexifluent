@@ -146,6 +146,22 @@ def normalize_youtube_video_id(value: str | None) -> str | None:
     return None
 
 
+def single_video_id(value: str) -> str | None:
+    """Accept an ID or a pasted YouTube link, e.g. youtu.be links without a scheme."""
+
+    raw = value.strip()
+    if YOUTUBE_VIDEO_ID_RE.fullmatch(raw):
+        return raw
+    if "://" not in raw:
+        raw = f"https://{raw}"
+    try:
+        if urlparse(raw).scheme in {"http", "https"}:
+            return youtube_video_id(raw)
+    except ValueError:
+        pass  # Malformed host in pasted text.
+    return None
+
+
 def youtube_video_id(url: str) -> str | None:
     """Extract the canonical YouTube video ID from supported URL shapes.
 

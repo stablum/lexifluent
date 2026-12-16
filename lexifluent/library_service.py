@@ -263,6 +263,7 @@ class LibraryService(
             and info.meta.origin.published_at is not None
             and info.meta.origin.published_at < policy.published_after
             and record is not None
+            and not record.manually_added
             and not record.downloaded
         )
         if expired:
@@ -273,6 +274,23 @@ class LibraryService(
         remaining = self.metadata_queue_state().pending
         report(f"Metadata saved · {info.meta.identity.title} · {remaining:,} queued")
         return MetadataBackfillResult(True, True, remaining)
+
+    def add_video(self, value: str, *, download: bool = False) -> str:
+        """Resolve one explicit video without a channel scan, e.g. a watch link inside a playlist."""
+
+        video_id = youtube.single_video_id(value)
+        if not video_id:
+            raise ValueError("Expected a YouTube video URL or ID")
+        existing = self.db.video(video_id)
+        meta = existing.meta if existing else library_artifacts.MetadataSidecars(self.out_dir).get(video_id)
+        if meta is None:
+            info = self._feed.video_info(f"https://www.youtube.com/watch?v={video_id}")
+            meta = info.meta
+            if meta.identity.video_id != video_id:
+                raise ValueError("YouTube returned a different video")
+            self._write_metadata(info)
+        self.db.add_video(meta, download=download)
+        return video_id
 
     def track_channel(self, value: str, auto_download: bool) -> types.Channel:
         """Persist a recognizable subscription placeholder without network work.

@@ -18,6 +18,7 @@ from lexifluent import library_practice_reminders
 from lexifluent import library_settings
 from lexifluent import library_types as types
 from lexifluent import library_widgets
+from lexifluent import library_workers
 from lexifluent import windows_startup
 
 
@@ -26,6 +27,20 @@ class WindowActionsMixin:
 
     Example: the Download button invokes `_download_selected()` from this mixin.
     """
+
+    def _add_video(self) -> None:
+        """Queue just the chosen video, e.g. while another video is transcribing."""
+
+        dialog = library_widgets.AddVideoDialog(self)
+        if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
+            return
+        video_id, download = dialog.values()
+        self._show_library()
+        self._filter_key = ("added", None)
+        self._clear_filters()
+        self._refresh_channels()
+        task = library_workers.BackgroundTask(lambda _: self._service.add_video(video_id, download=download))
+        self._queue_addition(i18n.tr("Adding {title}…", title=video_id), task)
 
     def _download_selected(self, *, force_live_check: bool = False) -> None:
         """Download a remote row or repair an incomplete local pipeline.
@@ -229,7 +244,14 @@ class WindowActionsMixin:
         table.selectRow(index.row())
         menu = QtWidgets.QMenu(self)
         menu.addAction(self._watched_action)
-        menu.exec(table.viewport().mapToGlobal(pos))
+        record = self._selected_record()
+        remove = None
+        if record and record.manually_added:
+            remove = menu.addAction(i18n.tr("Remove from Added videos"))
+        chosen = menu.exec(table.viewport().mapToGlobal(pos))
+        if remove is not None and chosen == remove:
+            self._service.db.forget_added_video(record.meta.identity.video_id)
+            self.refresh()
 
     def _channel_filter_changed(
         self,
@@ -265,7 +287,7 @@ class WindowActionsMixin:
             )
         elif kind == "channel" and channel_id is not None:
             channel_ids = frozenset({channel_id})
-        self._ui.catalog.proxy.set_channels(channel_ids)
+        self._ui.catalog.proxy.set_channels(channel_ids, added_only=kind == "added")
 
     def _selection_changed(self) -> None:
         """Update detail text and action availability for the selected row.
