@@ -30,7 +30,6 @@ from tests import practice_fixtures
 from lexifluent import language_pairs
 from lexifluent import library_db
 from lexifluent import library_practice
-from lexifluent import library_practice_controls
 from lexifluent import library_pronunciation
 from lexifluent import library_theme
 from lexifluent import practice
@@ -117,6 +116,7 @@ class PracticeViewTests(unittest.TestCase):
         self.quiz._unsure.setChecked(True)
         self.quiz._answers._buttons[self.quiz._current["correct_idx"]].click()
         self.assertEqual(self.quiz._current["rating"], 2)
+        self.assertIn("1 correct", self.quiz._status.text())
         self.quiz._controls.finish_requested.emit()
         self.assertIn("Round saved", self.quiz._prompt.text())
         self.dialog._tabs.setCurrentIndex(library_practice.Page.PROGRESS)
@@ -225,39 +225,16 @@ class PracticeViewTests(unittest.TestCase):
             self.dialog._refresh_nav()
         self.assertEqual(mode.accessibleDescription(), 'Not tried today')
 
-    def test_example_emphasizes_whole_words_inflections_and_hidden_answer_gaps(self) -> None:
-        """Inspect actual rich-text rendering and answer secrecy; e.g. liep pops while liepen and literal HTML remain ordinary text."""
+    def test_word_prompt_excludes_subtitle_and_renders_plain_text(self) -> None:
+        """Exercise a native question and errors without interpreting text as markup, e.g. <b>."""
 
-        scenarios = [
-            ("nl_en", "liep", "Liep, liep! Liepen. <b>woord</b> & fiets", [0, 4], ["Liep", "liep"]),
-            ("nl_en", "veilig", "Deze route is veiliger.", [14, 22], ["veiliger"]),
-            ("nl_en", "de", "de deur in deze kamer", [0, 2], ["de"]),
-            ("en_nl", "liep", "Ik ____ en ____.", [3, 7], ["____", "____"]),
-        ]
-        for direction, word, sentence, span, expected in scenarios:
-            with self.subTest(word=word, direction=direction):
-                label = library_practice_controls.QuizContext()
-                label.present({"direction": direction, "content": {"context": sentence, "surface": word},
-                               "lookup_context": {"sentence": sentence, "span": span}})
-                document = QtGui.QTextDocument()
-                document.setHtml(label.text())
-                self.assertEqual(document.toPlainText(), sentence)
-                highlighted = []
-                block = document.begin()
-                while block.isValid():
-                    cursor = block.begin()
-                    while not cursor.atEnd():
-                        fragment = cursor.fragment()
-                        if fragment.charFormat().fontWeight() >= QtGui.QFont.Weight.Bold:
-                            highlighted.append(fragment.text())
-                        cursor += 1
-                    block = block.next()
-                self.assertEqual(highlighted, expected)
-                if direction == "en_nl":
-                    self.assertNotIn(word, document.toPlainText())
-                label.message("<b>Could not prepare & retry</b>")
-                document.setHtml(label.text())
-                self.assertEqual(document.toPlainText(), "<b>Could not prepare & retry</b>")
+        self.dialog._tabs.setCurrentIndex(library_practice.Page.WORD_NL_EN)
+        self._wait_ready()
+        self.assertEqual(self.quiz._prompt.text(), self.quiz._current["content"]["surface"])
+        self.assertEqual(self.quiz._context.text(), "")
+        self.quiz._idle("Paused", "<b>Could not prepare & retry</b>", "Retry")
+        self.assertEqual(self.quiz._context.textFormat(), QtCore.Qt.TextFormat.PlainText)
+        self.assertEqual(self.quiz._context.text(), "<b>Could not prepare & retry</b>")
 
     def test_answer_shortcuts_do_not_intercept_round_length_entry(self) -> None:
         """Numeric answer access must respect native editing; e.g. type a twelve-term round before starting."""
@@ -321,7 +298,7 @@ class PracticeViewTests(unittest.TestCase):
                 result = {"verdicts": [{"lookup_id": key, "valid": True, "reason": "Distinte."}]}
             else:
                 distractors = [{"text": choice, "kind": "other", "explanation": "Significato diverso."} for choice in choices]
-                result = {"questions": [{"lookup_id": key, "distractors": distractors, "explanation": "Una finestra."}]}
+                result = {"questions": [{"lookup_id": key, "cue": "nome", "inflection": None, "distractors": distractors, "explanation": "Una finestra."}]}
             return {"output_text": json.dumps(result)}
 
         request.side_effect = respond
@@ -338,6 +315,7 @@ class PracticeViewTests(unittest.TestCase):
         self._wait_ready()
         self.assertEqual(bar.current, reverse)
         self.assertEqual(second._prompt.text(), "finestra")
+        self.assertEqual(second._context.text(), "nome")
         choices = {button.text().split(maxsplit=1)[1] for button in second._answers._buttons}
         self.assertEqual(choices, {"window", "door", "wall"})
         self.assertEqual(second.round_id, self.db.practice_active(reverse.direction.value))

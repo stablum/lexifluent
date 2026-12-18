@@ -8,7 +8,6 @@ from __future__ import annotations
 import json
 import operator
 import random
-import re
 import time
 from collections.abc import Callable
 from collections.abc import Sequence
@@ -183,10 +182,7 @@ class PracticeService:
     def _choices(question: dict) -> list[dict]:
         """Build equally formatted buttons from checked content, e.g. retain full glosses only for feedback."""
 
-        content = json.loads(question["body_json"])
-        choices = [{"text": content["answer"], "explanation": content["explanation"], "kind": "correct"},
-                   *content["distractors"]]
-        return practice.display_choices(choices)
+        return practice.card_choices(json.loads(question["body_json"]))
 
     def _ensure_content(self, selected: list[dict], build: practice_round.Build, reserved: set[int], *, unseen: bool = False) -> dict:
         """Maintain a small approved variant pool; e.g. cached questions remain available during API outages."""
@@ -194,9 +190,11 @@ class PracticeService:
         cached, pending = {}, []
         direction = build.opts.direction
         policy = practice_ready.question_policy(self)
+        pools = self._db.practice_cached([row["lookup_id"] for row in selected], direction.value, policy)
         for row in selected:
             variants = []
-            for item in self._db.practice_cached(row["lookup_id"], direction.value, policy):
+            pool = pools[row["lookup_id"]]
+            for item in pool:
                 if item["id"] in reserved or (unseen and item["uses"]):
                     continue
                 try:
@@ -211,8 +209,13 @@ class PracticeService:
                 if reviewed := sound_pairs.reviewed(row["lookup_id"], row["surface"]):
                     cached.update(self._cache([row], [reviewed], direction, policy))
                     continue
-            # Build a small rotating pool, then use the least-seen variant with new button ordering.
-            if not variants or (not build.cached_first and len(variants) < 3 and variants[0]["uses"] > 0):
+            # Automatic rounds otherwise keep reusing the headword forever. Give a due review
+            # one chance to introduce a form while keeping the original available offline.
+            due_form = (build.background and direction != practice.Direction.SOUND and len(pool) == 1
+                        and row["due_at"] is not None and row["due_at"] <= time.time())
+            replenish = due_form or (not build.cached_first and len(variants) < 3)
+            if not variants or (replenish and variants[0]["uses"] > 0):
+                row["prior_forms"] = [json.loads(item["body_json"])["surface"] for item in pool]
                 pending.append(row)
         for offset in range(0, len(pending), 6):
             batch = build.take(pending[offset:offset + 6])
@@ -238,9 +241,10 @@ class PracticeService:
         """Validate batch identity before keeping approvals; e.g. missing or substituted results become bounded replacement work."""
 
         expected = {row["lookup_id"]: row for row in rows}
-        checked, ready = {}, {}
+        checked, approved = {}, []
+        model = practice.Draft.for_direction(direction)
         for result in results:
-            draft = practice.Draft.model_validate(result["draft"])
+            draft = model.model_validate(result["draft"])
             verdict = practice.Verdict.model_validate(result["verdict"])
             if draft.lookup_id not in expected or draft.lookup_id in checked or verdict.lookup_id != draft.lookup_id:
                 raise ValueError("Invalid word-quiz generation identities")
@@ -253,30 +257,12 @@ class PracticeService:
                 row["previous_rejection"] = verdict.reason
                 continue
             try:
-                body = self._body(row, direction, draft)
+                body = draft.card(practice_generate.term(row, direction), direction)
+                practice.card_choices(body)
             except ValueError as exc:
                 row["previous_rejection"] = str(exc)
                 continue
             item = {"lookup_id": key, "direction": direction.value, "body_json": json.dumps(body, ensure_ascii=False),
                     "validation_json": verdict.model_dump_json(), **policy}
-            ready[key] = self._db.practice_cache(item)
-        return ready
-
-    @staticmethod
-    def _body(row: dict, direction: practice.Direction, draft: practice.Draft) -> dict:
-        """Anchor both directions to saved meanings; e.g. reverse context blanks every occurrence of the answer."""
-
-        ctx = json.loads(row["context_json"])
-        reverse = direction == practice.Direction.EN_NL
-        prompt, answer = (row["meaning"], row["surface"]) if reverse else (row["surface"], row["meaning"])
-        if direction == practice.Direction.SOUND:
-            prompt, answer = "", row["surface"]
-        draft.check(answer)
-        sentence = ctx["sentence"]
-        if reverse:
-            span = ctx["span"]
-            form = sentence[span[0]:span[1]] if span else row["surface"]
-            sentence = re.sub(re.escape(form), "____", sentence, flags=re.IGNORECASE)
-        return {"prompt": prompt, "answer": answer, "context": sentence, "source_sentence": ctx["sentence"],
-                "surface": row["surface"], "meaning": row["meaning"], "explanation": draft.explanation,
-                "distractors": [item.model_dump() for item in draft.distractors]}
+            approved.append(item)
+        return self._db.practice_cache(approved)

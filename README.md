@@ -76,11 +76,11 @@ choose a date in the activity calendar.
   <tr>
     <td width="50%" valign="top">
       <strong>Word quiz · Dutch → English</strong><br>
-      <a href="docs/screenshots/word-quiz.png"><img src="docs/screenshots/word-quiz.png" alt="A Dutch word in context, three English choices, and feedback after an answer"></a>
+      <a href="docs/screenshots/word-quiz.png"><img src="docs/screenshots/word-quiz.png" alt="The Dutch plural huizen, three English choices, and feedback showing huis and house"></a>
     </td>
     <td width="50%" valign="top">
       <strong>Word quiz · English → Dutch</strong><br>
-      <a href="docs/screenshots/reverse-word-quiz.png"><img src="docs/screenshots/reverse-word-quiz.png" alt="An English prompt, a Dutch sentence with a gap, and three Dutch choices"></a>
+      <a href="docs/screenshots/reverse-word-quiz.png"><img src="docs/screenshots/reverse-word-quiz.png" alt="The English prompt houses, a plural cue, and three Dutch choices"></a>
     </td>
   </tr>
   <tr>
@@ -266,8 +266,8 @@ The desktop app supports this workflow:
     grouped by channel and the daily practice reminder included when it's due.
 17. Click subtitle words inside mpv, preserve every selection in SQLite, and
     review contextual English meanings, repeated clicks, and distinct-video counts.
-18. Practice saved Dutch vocabulary in either translation direction with challenging
-    three-choice rounds, adaptive spaced review, and a native progress dashboard.
+18. Practice dictionary meanings and inflected forms in both directions with
+    multiple choice or typed recall, adaptive spaced review and a progress dashboard.
 19. Get a daily practice reminder with a persistent snooze and seven-day activity
     chart; browse answered-question counts in the practice activity calendar.
 20. Rewrite Dutch sentences using captured vocabulary verbs plus a starter set,
@@ -3075,9 +3075,11 @@ size changes, eligible, never-shown approvals fill the new round first. Due
 dates, current filters and the model policy still apply. The adaptive selector
 ranks targets within the available stock and fills any shortfall from eligible
 targets.
-Background work uses cached approvals without requesting extra variants merely
-to fill a variant pool. Sentence stock is reusable across random mixed-context
-and companion-word plans. Changed source lookups and explicit context/target
+Background work reuses checked questions. When a Word quiz review is due
+and only the dictionary question has been prepared and shown, background
+preparation can request a second variant to practise an inflection. The
+original stays available if generation fails. Sentence stock is reusable
+across random mixed-context and companion-word plans. Changed source lookups and explicit context/target
 restrictions still apply. Reported or outdated-policy questions cannot be served
 from a standby plan.
 
@@ -3399,30 +3401,31 @@ setup and **End this round** live in that popover instead of the question path.
 In **English → Dutch**, turn on **Type answers instead of choosing** in **Round
 options**, then choose **New round**. This option is also available for other
 language pairs in the direction that asks for a word in your learning language.
-Type the saved form that fills the subtitle gap and press Enter or **Check answer**.
+Type the requested form of the saved word and press Enter or **Check answer**.
 The app checks the form locally, ignoring capitalization and extra whitespace
 while keeping spelling and accents significant. The typed draft resumes with the
 round, and the answer uses the same vocabulary schedule and activity history
 as the multiple-choice quiz. The selected format applies to the whole round.
 
-In multiple-choice rounds, `1`, `2`, and `3` select the three answer buttons. The
-original Dutch sentence anchors the intended sense. The tested word stands out
-in **bold amber** with a subtle background, including repeated occurrences and
-the captured inflection when the quiz uses its dictionary form. In the reverse
-direction,
-the selected Dutch word is blanked everywhere in that sentence so it cannot
-reveal the answer; that blank receives the same emphasis. Text and punctuation
-remain literal, including angle brackets and ampersands. Existing cached rounds
-use this display immediately without new question generation.
-Correct answers come from saved vocabulary. Each choice shows one gloss, so
-a saved list of equivalent translations cannot give away the answer through
-its punctuation. Feedback shows the full saved translation. Cached rounds
-use the concise labels without another generation request, and submitted
-answers retain the choices that were shown at the time.
-Only translated, non-ambiguous Dutch selections are eligible. The requested
-number of distinct terms must be available and independently approved before
-the round becomes playable. English subtitle clicks remain reviewable in
-Vocabulary but are not Dutch practice targets.
+**Word quiz** asks about a word on its own. The original subtitle stays in
+**Vocabulary**. A short label can specify the meaning or grammar needed to
+answer. For example, *walked* with **past plural** asks for *liepen*. Typed
+recall checks the requested word and form, so a different synonym can still
+be marked wrong. In multiple-choice rounds, `1`, `2`, and `3` choose an answer.
+
+The first question for a saved lookup in each direction uses its dictionary
+form and gloss when available. For example, clicking *liep* can teach
+*lopen* (to walk). If the dictionary pair is incomplete, the saved word and
+translation must pass the same standalone review. Later variants can ask
+about plurals, conjugations, adjective endings or degrees of comparison.
+Feedback for an inflection includes its dictionary entry, such as *huis*
+(house) after *huizen* (houses). All variants share the saved word’s review
+schedule for that direction.
+
+Each button shows one gloss so lists of equivalent translations cannot give
+away the answer. Feedback keeps the full translation. Only translated,
+unambiguous selections in the learning language qualify. Reference-language
+clicks remain available in Vocabulary.
 
 One click highlights your choice in blue while the answer saves, then reveals the
 green/red result. The same cue appears on comprehension choices. After reading
@@ -3443,12 +3446,12 @@ inline states with a clear retry/resume action. The options popover remains
 available for changing round length and early review. Use the other top-level
 direction button to switch practice. Typing in round options cannot answer or continue a question.
 
-OpenAI generates two challenging incorrect choices: false friends, close but
-distinct meanings, or confusable grammatical forms. It also explains each
-distinction. A separate review call checks the exact displayed choices and rejects
-questions with valid synonyms, overlapping meanings, misleading explanations,
-or otherwise ambiguous choices. This is a quality filter, not a guarantee of
-linguistic correctness. **Report question** works before or after an
+The practice model proposes two plausible incorrect choices and explains
+the differences. A separate review checks the exact prompt, cue and displayed
+choices. It checks the form and translation, rejects clues that reveal the
+answer, and rejects alternatives that also fit an ordinary reading of the
+visible question. The reverse prompt must also work without answer buttons.
+Review can still miss a mistake. **Report question** works before or after an
 answer: it quarantines that question, excludes all its uses from grading, and
 rebuilds the affected word's schedule from the remaining valid answers. Original
 answer evidence is retained. Unseen planned uses of that question are excluded too.
@@ -3458,16 +3461,16 @@ moves past it without treating it as a mistake.
 Question generation and its separate quality review use **`gpt-6-luna` with
 `medium` reasoning**, sharing the existing `.env` key. Practice has its own
 `DEFAULT_PRACTICE_MODEL` and `DEFAULT_PRACTICE_REASONING` defaults in `cfg.py`.
-It sends the selected Dutch term, saved English meaning,
-subtitle context, and explanatory note; it does not send video paths, URLs, or
-your review history. Requests use validated strict structured output and
+The model receives the word, gloss, part of speech and any prior quiz forms.
+The original line, surrounding subtitles and lookup note stay out of both
+generation and review. Requests use validated strict structured output and
 `store=false`. Preparation runs in the background in batches of at most six
 terms, with a 90-second timeout per request and no automatic HTTP retries. It
 requires internet and incurs normal API costs. There are two requests per new
-batch: generation and independent review. Approved variants are cached; repeated
-practice gradually builds a pool of up to three variants per context/direction
-and generation policy (model, reasoning, prompt version), then rotates the
-least-used variant and reshuffles button order. If a new variant
+batch, one for generation and one for independent review. Repeated practice
+builds a pool of up to three variants for each lookup, direction and
+generation policy (model, reasoning, prompt version). The quiz rotates
+the least-used variant and reshuffles button order. If a new variant
 cannot be generated, existing approved cached content can still be used offline.
 Automatic opening prioritizes existing approved choices rather than waiting to
 replenish variants; only uncached terms need generation in that path. Explicitly
@@ -3475,8 +3478,10 @@ starting another round can replenish the rotating pool as before. Initial
 uncached preparation still shows an inline loading state and can take time.
 An uncached term cannot silently fall back to an unchecked question or content
 from another model/reasoning policy. Previously generated questions and answer
-history remain stored; an existing round resumes its original questions, while
-new rounds use the current generation policy.
+history remain stored. A quiz already in progress before 0.7.83 keeps its
+original sentence because its choices were reviewed with that sentence.
+Choose **Round options → New round** to switch immediately. New rounds
+require questions reviewed under the standalone policy.
 
 Spacing uses the maintained [FSRS Python library](https://github.com/open-spaced-repetition/py-fsrs)
 with its default parameters and 90% target retention, deterministic intervals,
@@ -3505,7 +3510,7 @@ content remains cached for the next attempt.
 Opening **Activity** directly never starts generation or counts a question. If
 you switch to statistics during preparation, the ready round waits until the
 Word quiz page is visible before recording its first presentation. The round
-page scrolls for long context/explanations and smaller windows.
+page scrolls for long explanations and smaller windows.
 
 **Tracking → Progress → Overall** charts the **Daily practice score** on a 0–100%
 scale using saved graded answers from all available practice types. Overall is the
@@ -3854,7 +3859,13 @@ the selected direction ahead of never-opened prepared stock; an explicit new
 round and an already-started writing round retain priority. Results never replace
 what you are typing.
 
-Both goals matter: learn the saved vocabulary and write correct Dutch across
+Sentence translation, dictation, ordering and comprehension use the same
+dictionary-first word selection for new material. Their writers receive
+lexical entries without the original subtitle or lookup note. Each exercise
+supplies its own situation. Subtitle lookup still uses the original scene to
+resolve the word’s meaning.
+
+Practise saved vocabulary and write correct Dutch across
 home, shopping, work, travel, food, appointments, social life, hobbies and public
 life. Saved words are the **learning targets**, not a whitelist: the generator
 freely adds ordinary supporting vocabulary for natural meaningful sentences.

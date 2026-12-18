@@ -69,7 +69,8 @@ class LanguagePairTests(unittest.TestCase):
 
                 self.assertIn("Reference language: French", payload["instructions"])
                 if payload["text"]["format"]["name"] == "drafts":
-                    body = {"questions": [{"lookup_id": lookup["id"], "explanation": "Mince désigne une faible épaisseur.",
+                    body = {"questions": [{"lookup_id": lookup["id"], "cue": "", "inflection": None,
+                                           "explanation": "Mince désigne une faible épaisseur.",
                                            "distractors": [
                                                {"text": "lourd", "explanation": "Il s’agit du poids.", "kind": "near_meaning"},
                                                {"text": "large", "explanation": "Il s’agit de la largeur.", "kind": "near_meaning"},

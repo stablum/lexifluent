@@ -154,16 +154,11 @@ class SentenceService:
 
     @staticmethod
     def _document(plan: dict) -> dict:
-        """Send subtitle context only for the required anchor; e.g. optional companions use dictionary evidence."""
+        """Give every target the same lexical evidence, e.g. a new travel scene needs no video dialogue."""
 
         anchor = plan["anchor_word_id"]
-        fields = ("word_id", "surface", "lemma", "meaning", "lemma_meaning", "part_of_speech", "request_form", "note")
-        words = []
-        for row in plan["words"]:
-            word = {key: row[key] for key in fields}
-            if row["word_id"] == anchor:
-                word["context"] = json.loads(row["context_json"])
-            words.append(word)
+        words = [dict(practice.lexeme(row), word_id=row["word_id"], request_form=row["request_form"])
+                 for row in plan["words"]]
         return {"anchor_word_id": anchor, "scene": plan["scene"],
                 "allow_context_change": plan["allow_context_change"], "max_words": plan["max_words"], "words": words,
                 "previous_rejection": plan.get("previous_rejection", ""),

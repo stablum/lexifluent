@@ -185,8 +185,7 @@ class ComprehensionService:
         count = min(opts.words * word_select.CANDIDATES_PER_SLOT, MAX_WORD_CANDIDATES)
         selection = practice.RoundOptions(direction=practice.Direction.NL_EN, count=count, include_early=opts.include_early)
         chosen = word_select.Selector(practice.ReviewPolicy()).select(rows, selection, time.time())
-        fields = ('word_id', 'lookup_id', 'lemma', 'surface', 'lemma_meaning', 'meaning', 'part_of_speech')
-        return [{field: row[field] for field in fields} for row in chosen]
+        return [dict(practice.lexeme(row), word_id=row["word_id"], lookup_id=row["lookup_id"]) for row in chosen]
 
     def _generate(self, opts: comp.Options, words: list[dict], report, *, reason: str) -> dict:
         """Checkpoint a fresh exercise, e.g. review errors guide it without copying the rejected text."""

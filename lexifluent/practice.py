@@ -6,6 +6,7 @@ Example: `ReviewPolicy().answer(card_json, correct=True, unsure=False, now=now, 
 from __future__ import annotations
 
 import enum
+import re
 from datetime import datetime, timezone
 
 import fsrs
@@ -45,6 +46,15 @@ class Distractor(Content):
     kind: str = pd.Field(pattern="^(false_friend|near_meaning|grammar|other)$")
 
 
+def lexeme(row: dict) -> dict:
+    """Keep a matched word and translation, e.g. prefer lopen/to walk over the occurrence liep/walked."""
+
+    word, meaning = row.get("lemma"), row.get("lemma_meaning")
+    if not (word and meaning):
+        word, meaning = row["surface"], row["meaning"]
+    return dict(lemma=word, meaning=meaning, part_of_speech=row.get("part_of_speech"))
+
+
 def choice_label(text: str) -> str:
     """Use one gloss per button, e.g. show 'stream' for 'stream; brook'."""
 
@@ -68,17 +78,64 @@ def display_choices(choices: list[dict]) -> list[dict]:
     return [dict(choice, text=label) for choice, label in zip(choices, labels, strict=True)]
 
 
+def card_choices(card: dict) -> list[dict]:
+    """Use identical labels for audit and play, e.g. shorten a list of synonyms on the correct button."""
+
+    correct = dict(text=card["answer"], explanation=card["explanation"], kind="correct")
+    return display_choices([correct, *card["distractors"]])
+
+
 class Draft(Content):
-    """Let AI supply distractors while the saved vocabulary owns the correct answer."""
+    """Keep the saved target fixed for listening, e.g. distinguish kaart from kaars."""
 
     lookup_id: int
     distractors: list[Distractor] = pd.Field(min_length=2, max_length=2)
     explanation: str = pd.Field(min_length=1, max_length=500)
 
-    def check(self, answer: str) -> list[str]:
-        """Return the displayed options for independent review, e.g. check 'stream' rather than its gloss list."""
+    @staticmethod
+    def for_direction(direction: Direction) -> type[Draft]:
+        """Keep sound-only questions free of written cues, e.g. the spoken target stays hidden."""
 
-        return choice_labels([answer, *(item.text for item in self.distractors)])
+        return Draft if direction == Direction.SOUND else WordDraft
+
+    def card(self, term: dict, direction: Direction) -> dict:
+        """Freeze the question shared by review and playback, e.g. a spoken target has no written prompt."""
+
+        return dict(prompt="", answer=term["dutch"], surface=term["dutch"], meaning=term["english"],
+                    explanation=self.explanation, distractors=[item.model_dump() for item in self.distractors])
+
+
+class Inflection(Content):
+    """Pair a new grammatical form with its own translation, e.g. huizen and houses."""
+
+    form: str = pd.Field(min_length=1, max_length=140, pattern=r"^[^;\r\n]+$")
+    gloss: str = pd.Field(min_length=1, max_length=140, pattern=r"^[^;\r\n]+$")
+
+
+class WordDraft(Draft):
+    """Allow a checked variation on the saved dictionary entry, e.g. a plural on a later review."""
+
+    cue: str = pd.Field(max_length=80, pattern=r"^[^\r\n]*$")
+    inflection: Inflection | None
+
+    def card(self, term: dict, direction: Direction) -> dict:
+        """Resolve the exact visible prompt and expected answer before audit, e.g. walked plus past singular."""
+
+        card = super().card(term, direction)
+        if variant := self.inflection:
+            prior = term["prior_forms"]
+            if not prior or recall_key(variant.form) in map(recall_key, prior):
+                raise ValueError("Use the dictionary entry first and vary only with a new inflection")
+            if not self.cue:
+                raise ValueError("Specify the requested grammatical form in the cue")
+            card.update(surface=variant.form, meaning=variant.gloss, lemma=term["dutch"], lemma_meaning=term["english"])
+        word, meaning = card["surface"], card["meaning"]
+        prompt, answer = (meaning, word) if direction == Direction.EN_NL else (word, meaning)
+        label = re.escape(recall_key(choice_label(answer)))
+        if re.search(rf"(?<!\w){label}(?!\w)", recall_key(self.cue)):
+            raise ValueError("The cue gives away the answer")
+        card.update(prompt=prompt, answer=answer, cue=self.cue)
+        return card
 
 
 class Drafts(Content):
@@ -119,7 +176,7 @@ class RoundOptions(Content):
 
 
 def recall_key(text: str) -> str:
-    """Allow case and spacing variations in a gap, e.g. ' Liep ' matches 'liep'."""
+    """Allow case and spacing variations in typed recall, e.g. ' Liep ' matches 'liep'."""
 
     return vocabulary.normalized(" ".join(text.split()))
 

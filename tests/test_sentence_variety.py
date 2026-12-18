@@ -179,7 +179,8 @@ class SentenceVarietyTests(unittest.TestCase):
             anchor, *companions = plan["words"]
             self.assertEqual(anchor["word_id"], plan["anchor_word_id"])
             self.assertEqual((len(companions), plan["max_words"]), (5, 2))
-            self.assertTrue(all("context" not in word for word in companions))
+            fields = {"word_id", "lemma", "meaning", "part_of_speech", "request_form"}
+            self.assertTrue(all(set(word) == fields for word in plan["words"]))
             selected = [anchor] if direction == sentences.Direction.LISTEN else [anchor, companions[-1]]
             return generate([dict(plan, words=selected)], direction, focus)
 

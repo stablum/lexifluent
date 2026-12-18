@@ -98,7 +98,7 @@ class Service:
 
         targets = []
         for row in rows:
-            data = {key: row[key] for key in ("word_id", "lemma", "surface", "meaning")}
+            data = dict(practice.lexeme(row), word_id=row["word_id"])
             data["pattern"] = patterns.pick()
             data["recent_examples"] = [json.loads(q["body_json"])["english"] for q in stock.get(row["lookup_id"], [])[:2]]
             data["quality_feedback"] = row.get("quality_feedback", "")

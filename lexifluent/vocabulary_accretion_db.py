@@ -61,7 +61,7 @@ class AccretionDbMixin:
             lexeme = dict(lemma=target["lemma"], meaning=target["lemma_meaning"] or target["meaning"],
                           part_of_speech=target["part_of_speech"] or "word")
             document = dict(kind=kind, origin=kind, direction=row["direction"], correct=False,
-                            answer=selected["text"], dutch=content["source_sentence"], english=content["meaning"],
+                            answer=selected["text"], dutch=content.get("source_sentence", content["surface"]), english=content["meaning"],
                             errors=[selected], lexemes=[lexeme])
         else:
             document = learning.document("sentence", row)

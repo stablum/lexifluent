@@ -37,7 +37,7 @@ class ControlledProvider:
             valid = not self.reject_first and (self.accept_limit is None or self._accepted < self.accept_limit)
             self.reject_first = False
             self._accepted += int(valid)
-            draft = practice.Draft(lookup_id=row["lookup_id"], explanation="A controlled unambiguous test question.",
+            draft = practice.WordDraft(cue="", inflection=None, lookup_id=row["lookup_id"], explanation="A controlled unambiguous test question.",
                                     distractors=[practice.Distractor(text=f"wrong {idx}",explanation="Another concept.",kind="other")
                                                  for idx in (1,2)])
             verdict = practice.Verdict(lookup_id=row["lookup_id"],valid=valid,reason="Controlled quality decision.")

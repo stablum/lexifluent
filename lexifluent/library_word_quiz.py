@@ -108,7 +108,8 @@ class WordQuiz(QtWidgets.QWidget):
         self._surface.continued.connect(lambda: self._advance(guard=True))
         self._prompt = QtWidgets.QLabel()
         self._prompt.setObjectName("practicePrompt")
-        self._context = controls.QuizContext()
+        self._context = QtWidgets.QLabel()
+        self._context.setObjectName("practiceContext")
         for label in (self._prompt, self._context):
             label.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
             label.setWordWrap(True)
@@ -137,7 +138,7 @@ class WordQuiz(QtWidgets.QWidget):
         self._hint = QtWidgets.QLabel()
         self._hint.setObjectName("settingsNote")
         self._hint.setWordWrap(True)
-        for label in (self._prompt, self._result, self._explanation, self._hint, self._status):
+        for label in (self._prompt, self._context, self._result, self._explanation, self._hint, self._status):
             label.setTextFormat(QtCore.Qt.TextFormat.PlainText)
             label.setAttribute(QtCore.Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         feedback = QtWidgets.QWidget()
@@ -193,7 +194,7 @@ class WordQuiz(QtWidgets.QWidget):
         self._task = None
         self._surface.reset()
         self._prompt.setText(title)
-        self._context.message(message)
+        self._context.setText(message)
         self._result.clear()
         library_theme.style_widget(self._result, "")
         self._details.setChecked(False)
@@ -331,25 +332,17 @@ class WordQuiz(QtWidgets.QWidget):
             return
         self._surface.reset()
         row = self._current
-        summary = self._db.practice_summary(self._session)
-        direction = practice.Direction(row["direction"])
-        self._status.setText(i18n.tr(
-            '{label}    ·    {ordinal} / {planned}    ·    {correct} correct',
-            label=direction.label_for(self._db.pair),
-            ordinal=row['ordinal'],
-            planned=summary['planned'],
-            correct=summary['correct'],
-        ))
-        self._bar.setRange(0, summary["planned"])
-        self._bar.setValue(row["ordinal"] - 1)
+        self._show_score(row)
         self._bar.show()
         listening = self._direction == practice.Direction.SOUND
         if listening:
             self._prompt.setText(i18n.tr('Which word did you hear?'))
-            self._context.message("")
+            self._context.clear()
         else:
-            self._prompt.setText(row["content"]["prompt"])
-            self._context.present(row)
+            content = row["content"]
+            self._prompt.setText(content["prompt"])
+            # Previously started quizzes were checked only with their original sentence visible.
+            self._context.setText(content.get("cue", content.get("context", "")))
         self._result.clear()
         library_theme.style_widget(self._result, "")
         self._details.setChecked(False)
@@ -368,6 +361,21 @@ class WordQuiz(QtWidgets.QWidget):
         self._started = time.monotonic()
         text = row["content"]["surface"] if self._direction != practice.Direction.EN_NL else ''
         self.speech_changed.emit(row["id"], text)
+
+    def _show_score(self, row: dict) -> None:
+        """Reflect submitted answers immediately, e.g. a correct final card completes the score."""
+
+        summary = self._db.practice_summary(self._session)
+        direction = practice.Direction(row["direction"])
+        self._status.setText(i18n.tr(
+            '{label}    ·    {ordinal} / {planned}    ·    {correct} correct',
+            label=direction.label_for(self._db.pair),
+            ordinal=row['ordinal'],
+            planned=summary['planned'],
+            correct=summary['correct'],
+        ))
+        self._bar.setRange(0, summary["planned"])
+        self._bar.setValue(row["ordinal"] - int(row["outcome"] is None))
 
     def _present_answer(self, row: dict, listening: bool, guard: bool) -> None:
         """Display only the frozen round format, e.g. restore typed input with no visible choices."""
@@ -443,9 +451,14 @@ class WordQuiz(QtWidgets.QWidget):
             self._answers.reveal(row["correct_idx"], selected)
         self._unsure.hide()
         verdict = i18n.tr('Correct') if row["outcome"] == "correct" else i18n.tr('Not quite')
-        answer = row["content"]["answer"]
-        gloss = f" — {row['content']['meaning']}" if self._direction == practice.Direction.SOUND else ""
-        self._result.setText(f"{verdict} · {answer}{gloss}")
+        content = row["content"]
+        answer = content["answer"]
+        detail = ""
+        if self._direction == practice.Direction.SOUND:
+            detail = f" — {content['meaning']}"
+        elif content.get("lemma"):
+            detail = f"    ·    {content['lemma']} — {content['lemma_meaning']}"
+        self._result.setText(f"{verdict} · {answer}{detail}")
         style = "color: #9ae7b4;" if row["outcome"] == "correct" else "color: #ffd166;"
         library_theme.style_widget(self._result, style)
         explanation = row["content"]["explanation"]
@@ -454,7 +467,7 @@ class WordQuiz(QtWidgets.QWidget):
         due = i18n.date_text(datetime.fromtimestamp(row['due_at']), '%d %b, %H:%M')
         self._explanation.setText(i18n.tr('{explanation}\nNext review: {due}', explanation=explanation, due=due))
         self._details.show()
-        self._bar.setValue(row["ordinal"])
+        self._show_score(row)
         self._offer_continue()
         if self._direction == practice.Direction.EN_NL:
             self.speech_changed.emit(row["id"], answer)
@@ -502,6 +515,7 @@ class WordQuiz(QtWidgets.QWidget):
         if self._current and self._flag.isEnabled():
             self._db.practice_flag(self._current["id"])
             self._current["outcome"] = "invalid"
+            self._show_score(self._current)
             self.activity_changed.emit()
             self._result.setText(i18n.tr('Question reported · excluded from grading'))
             library_theme.style_widget(self._result, "color: #c4d5e9;")

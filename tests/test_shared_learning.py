@@ -205,8 +205,9 @@ class SharedLearningTests(unittest.TestCase):
         policy = practice.ReviewPolicy()
         body = {"surface":word["surface"],"prompt":word["meaning"],"answer":word["surface"],"context":"",
                 "source_sentence":"", "meaning":word["meaning"],"explanation":"Controlled word question.","distractors":[]}
-        question = self.db.practice_cache({"lookup_id":word["lookup_id"],"direction":"en_nl","body_json":json.dumps(body),
-                                          "validation_json":json.dumps({"valid":True}),"model":"test","reasoning":"low","prompt_version":1})
+        item = dict(lookup_id=word["lookup_id"], direction="en_nl", body_json=json.dumps(body),
+                    validation_json=json.dumps({"valid": True}), model="test", reasoning="low", prompt_version=1)
+        question = self.db.practice_cache([item])[word["lookup_id"]]
         choices = [{"text":word["surface"],"explanation":"Correct","kind":"correct"},
                    {"text":"another concept","explanation":"Wrong","kind":"other"},
                    {"text":"third concept","explanation":"Wrong","kind":"other"}]

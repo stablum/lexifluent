@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS practice_states (
 """
 
 PRESENTATION = """
-SELECT p.*,q.body_json,q.lookup_id,l.word_id,l.context_json,s.direction,s.status,s.scheduler_json,s.requested_count,s.typed
+SELECT p.*,q.body_json,q.lookup_id,l.word_id,s.direction,s.status,s.scheduler_json,s.requested_count,s.typed
 FROM practice_presentations p JOIN practice_questions q ON q.id=p.question_id
 JOIN vocab_lookups l ON l.id=q.lookup_id JOIN practice_sessions s ON s.id=p.session_id
 """
@@ -219,17 +219,22 @@ class PracticeDbMixin:
             rows = conn.execute("\nUNION ALL\n".join(queries), {'until': until})
             return [dict(row) for row in rows]
 
-    def practice_cached(self, lookup_id: int, direction: str, policy: dict) -> list[dict]:
-        """Reuse only the requested generation policy; e.g. a model upgrade cannot silently serve older choices."""
+    def practice_cached(self, lookup_ids: list[int], direction: str, policy: dict) -> dict[int, list[dict]]:
+        """Read a whole selection together, e.g. get prior forms and least-used variants in one snapshot."""
 
-        params = {"lookup_id": lookup_id, "direction": direction, **policy}
+        params = dict(policy, lookup_ids=json.dumps(lookup_ids), direction=direction)
         with self._connect() as conn:
-            rows = conn.execute("SELECT q.*,COUNT(p.shown_at) AS uses FROM practice_questions q "
-                                "LEFT JOIN practice_presentations p ON p.question_id=q.id "
-                                "WHERE q.lookup_id=:lookup_id AND q.direction=:direction AND q.prompt_version=:prompt_version "
-                                "AND q.model=:model AND q.reasoning=:reasoning AND q.flagged_at IS NULL "
-                                "GROUP BY q.id ORDER BY uses,q.id DESC", params)
-            return [dict(row) for row in rows]
+            rows = conn.execute("""
+                SELECT q.*,COUNT(p.shown_at) AS uses FROM practice_questions q
+                LEFT JOIN practice_presentations p ON p.question_id=q.id
+                WHERE q.lookup_id IN (SELECT value FROM json_each(:lookup_ids)) AND q.direction=:direction
+                AND q.prompt_version=:prompt_version AND q.model=:model AND q.reasoning=:reasoning
+                AND q.flagged_at IS NULL GROUP BY q.id ORDER BY uses,q.id DESC
+            """, params)
+            pools = {key: [] for key in lookup_ids}
+            for row in rows:
+                pools[row["lookup_id"]].append(dict(row))
+            return pools
 
     def practice_refill_rows(self, direction: str) -> list[dict]:
         """Find the quiz being replaced, including its unanswered current question and answered word IDs."""
@@ -246,16 +251,23 @@ class PracticeDbMixin:
             """, (direction,))
             return [dict(row) for row in rows]
 
-    def practice_cache(self, item: dict) -> dict:
-        """Persist only approved content and its provenance; e.g. preserve the independent review verdict."""
+    def practice_cache(self, items: list[dict]) -> dict[int, dict]:
+        """Commit each reviewed batch together, e.g. six new forms need only one write transaction."""
 
+        if not items:
+            return {}
+        sql = """
+            INSERT INTO practice_questions
+            (lookup_id,direction,body_json,validation_json,model,reasoning,prompt_version,created_at)
+            VALUES(:lookup_id,:direction,:body_json,:validation_json,:model,:reasoning,:prompt_version,:created_at)
+            RETURNING *
+        """
         with self._connect() as conn:
-            cols = ("lookup_id", "direction", "body_json", "validation_json", "model", "reasoning", "prompt_version")
-            values = [item[key] for key in cols]
-            cursor = conn.execute("INSERT INTO practice_questions "
-                                  "(lookup_id,direction,body_json,validation_json,model,reasoning,prompt_version,created_at) "
-                                  "VALUES(?,?,?,?,?,?,?,?)", (*values, time.time()))
-            return dict(conn.execute("SELECT * FROM practice_questions WHERE id=?", (cursor.lastrowid,)).fetchone())
+            saved = {}
+            for item in items:
+                row = conn.execute(sql, dict(item, created_at=time.time())).fetchone()
+                saved[row["lookup_id"]] = dict(row)
+            return saved
 
     def practice_create(self, opts: dict, questions: list[dict], scheduler_json: str) -> str:
         """Create a complete round atomically; e.g. an API error never leaves half a playable round."""
@@ -286,7 +298,6 @@ class PracticeDbMixin:
             return None
         result = dict(row)
         result["content"] = json.loads(result.pop("body_json"))
-        result["lookup_context"] = json.loads(result.pop("context_json"))
         result["choices"] = json.loads(result.pop("choices_json"))
         return result
 

@@ -150,7 +150,8 @@ class PracticeFlowTests(unittest.TestCase):
         self._wait(lambda: self.quiz._current is not None and self.quiz._current["typed"])
         first = self.quiz._current
         self.assertFalse(self.quiz._answers.isVisible())
-        self.assertIn("____", self.quiz._context.text())
+        self.assertEqual(self.quiz._context.text(), "")
+        self.assertEqual(self.quiz._recall.placeholderText(), "Write your answer…")
         QtTest.QTest.keyClicks(self.quiz._recall, first["content"]["answer"])
         self.assertEqual(self.db.practice_current(first["session_id"])["draft_text"], first["content"]["answer"])
         QtTest.QTest.keyClick(self.quiz._recall, QtCore.Qt.Key.Key_Return)

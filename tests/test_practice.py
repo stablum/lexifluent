@@ -93,7 +93,7 @@ class PracticeTests(unittest.TestCase):
         """Reject the duplicate answer without regenerating the other valid question."""
         rows = [dict(lookup_id=i, surface=word, meaning=meaning, context_json="{}", note="")
                 for i, (word, meaning) in enumerate((("huis", "house"), ("fiets", "bicycle")), 1)]
-        drafts = [dict(lookup_id=i, explanation="Meaning contrast", distractors=[
+        drafts = [dict(lookup_id=i, cue="", inflection=None, explanation="Meaning contrast", distractors=[
             dict(text=text, kind="other", explanation="Different meaning") for text in choices
         ]) for i, choices in ((1, ("house", "office")), (2, ("car", "tram")))]
         request.side_effect = [
@@ -174,8 +174,8 @@ class PracticeTests(unittest.TestCase):
         """Reuse approved gloss lists without revealing their punctuation or losing the displayed evidence."""
 
         with self.db._connect() as conn:
-            conn.execute("UPDATE vocab_lookups SET meaning='possibly; if necessary' WHERE meaning='possibly'")
-            conn.execute("UPDATE vocab_lookups SET ambiguous=1 WHERE meaning<>'possibly; if necessary'")
+            conn.execute("UPDATE vocab_lookups SET lemma_meaning='possibly; if necessary' WHERE meaning='possibly'")
+            conn.execute("UPDATE vocab_lookups SET ambiguous=1 WHERE lemma_meaning<>'possibly; if necessary'")
         session = self._round(count=1)
         with self.db._connect() as conn:
             row = conn.execute('SELECT * FROM practice_presentations WHERE session_id=?', (session,)).fetchone()
@@ -212,7 +212,7 @@ class PracticeTests(unittest.TestCase):
         self.assertEqual((summary['shown'], summary['invalid'], summary['wrong']), (1, 1, 0))
         self.assertIsNone(self.db.practice_last_answer(time.time()))
 
-    def test_directions_have_independent_histories_and_reverse_blanks_answer(self) -> None:
+    def test_directions_have_independent_histories_and_reverse_uses_only_the_meaning(self) -> None:
         """A Dutch recognition success does not imply Dutch recall; e.g. reverse practice starts untrained."""
 
         session = self._round(count=1)
@@ -224,8 +224,106 @@ class PracticeTests(unittest.TestCase):
         row = self.db.practice_current(reverse)
         self.assertEqual(row["content"]["prompt"], row["content"]["meaning"])
         self.assertEqual(row["choices"][row["correct_idx"]]["text"], row["content"]["surface"])
-        self.assertNotIn(row["content"]["surface"].casefold(), row["content"]["context"].casefold())
-        self.assertIn("____", row["content"]["context"])
+        self.assertNotIn("context", row["content"])
+        self.assertNotIn("source_sentence", row["content"])
+        self.assertNotIn("lookup_context", row)
+
+    @mock.patch("lexifluent.openai_client.responses_api_request")
+    def test_review_varies_the_dictionary_form_without_sending_the_capture(self, request) -> None:
+        """Go from a captured liep to lopen and then liepen, e.g. typed recall needs a plural cue."""
+
+        with self.db._connect() as conn:
+            conn.execute("UPDATE vocab_lookups SET ambiguous=1 WHERE lemma<>'liep'")
+            conn.execute("UPDATE vocab_lookups SET lemma='lopen',lemma_meaning='to walk',"
+                         "part_of_speech='verb',note='Video-specific detail' WHERE lemma='liep'")
+
+        def respond(_args, payload):
+            """Review exactly the prompt seen by the learner, e.g. walked can also be singular."""
+
+            doc = json.loads(payload["input"])
+            target, = doc["terms"]
+            self.assertNotIn("Ik liep", payload["input"])
+            self.assertNotIn("Video-specific", payload["input"])
+            self.assertNotIn("context", target)
+            self.assertEqual((target["dutch"], target["english"]), ("lopen", "to walk"))
+            key = target["lookup_id"]
+            review = bool(target["prior_forms"])
+            if "questions" in doc:
+                question, = doc["questions"]
+                actual = question["prompt"], question["cue"], question["answer"]
+                expected = ("walked", "past plural", "liepen") if review else ("to walk", "infinitive", "lopen")
+                self.assertEqual(actual, expected)
+                result = dict(verdicts=[dict(lookup_id=key, valid=True, reason="Checked")])
+            else:
+                options = ("renden", "stonden") if review else ("rennen", "staan")
+                distractors = [dict(kind="other", text=word, explanation="Different action") for word in options]
+                variant = dict(form="liepen", gloss="walked") if review else None
+                draft = dict(lookup_id=key, distractors=distractors, inflection=variant,
+                             cue="past plural" if review else "infinitive", explanation="A form of lopen.")
+                result = dict(questions=[draft])
+            return {"output_text": json.dumps(result)}
+
+        request.side_effect = respond
+        service = practice_service.PracticeService(self.db)
+        opts = practice.RoundOptions(direction=practice.Direction.EN_NL, typed=True, count=1)
+        first = self.db.practice_current(service.start(opts, lambda _: None))
+        self.assertEqual(first["content"]["answer"], "lopen")
+        result = self.db.practice_answer(first["id"], "lopen", False, 500)
+        with mock.patch("time.time", return_value=result["due_at"] + 1):
+            service.start(opts, lambda _: None, cached_first=True, background=True)
+            row = self.db.practice_current(service.start(opts, lambda _: None, cached_only=True))
+            self.assertEqual(row["content"]["answer"], "liepen")
+            self.assertEqual(row["content"]["lemma"], "lopen")
+            self.assertEqual(row["content"]["cue"], "past plural")
+            result = self.db.practice_answer(row["id"], "liepen", False, 500)
+            self.assertEqual(result["outcome"], "correct")
+            self.assertEqual(practice_stats.snapshot(self.db)["terms"][0]["attempts"], 2)
+        with mock.patch("time.time", return_value=result["due_at"] + 1):
+            service.start(opts, lambda _: None, cached_first=True, background=True)
+        self.assertEqual(request.call_count, 4)
+
+    def test_reject_leaking_cues_and_unsupported_form_changes(self) -> None:
+        """Reject a giveaway or an unlabelled inflection even with a permissive provider."""
+
+        row = dict(lookup_id=1, surface="huis", meaning="house")
+        direction = practice.Direction.EN_NL
+        draft = self.generator.generate([row], direction)[0]["draft"]
+        for prior, cue, form in (([], "noun", "huizen"), (["huis"], "", "huizen"),
+                                 (["huis"], "plural: HUIZEN", "huizen"), (["huis"], "noun", "Huis")):
+            with self.subTest(prior=prior, cue=cue, form=form), self.assertRaises(ValueError):
+                draft.update(cue=cue, inflection=dict(form=form, gloss="houses"))
+                term = practice_generate.term(dict(row, prior_forms=prior), direction)
+                practice.WordDraft.model_validate(draft).card(term, direction)
+
+    def test_due_review_keeps_the_approved_word_when_a_new_form_is_unavailable(self) -> None:
+        """Simulate a provider outage during background preparation, e.g. a due word still works offline."""
+
+        with self.db._connect() as conn:
+            conn.execute("UPDATE vocab_lookups SET ambiguous=1 WHERE lemma<>'liep'")
+            conn.execute("UPDATE vocab_lookups SET lemma='lopen',lemma_meaning='' WHERE lemma='liep'")
+        opts = practice.RoundOptions(direction=practice.Direction.NL_EN, count=1)
+        first = self.db.practice_current(self.service.start(opts, lambda _: None))
+        self.assertEqual((first["content"]["prompt"], first["content"]["answer"]), ("liep", "walked"))
+        result = self.db.practice_answer(first["id"], first["correct_idx"], False, 500)
+        self.generator.available = False
+        with mock.patch("time.time", return_value=result["due_at"] + 1):
+            self.service.start(opts, lambda _: None, cached_first=True, background=True)
+            self.assertEqual(len(self.generator.calls), 2)
+            session = self.service.start(opts, lambda _: None, cached_only=True)
+            self.assertEqual(self.db.practice_current(session)["question_id"], first["question_id"])
+
+    def test_old_subtitle_stock_cannot_supply_a_new_quiz(self) -> None:
+        """Replace an unopened legacy standby while retaining its saved evidence."""
+
+        opts = practice.RoundOptions(direction=practice.Direction.EN_NL, count=4)
+        self.service.start(opts, lambda _: None, background=True)
+        with self.db._connect() as conn:
+            conn.execute("UPDATE practice_questions SET prompt_version=1")
+        session = self.service.start(opts, lambda _: None)
+        self.assertEqual(len(self.generator.calls), 2)
+        with self.db._connect() as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM practice_questions WHERE prompt_version=1").fetchone()[0], 4)
+        self.assertEqual(self.db.practice_summary(session)["shown"], 0)
 
     def test_flagging_removes_grading_and_rebuilds_subsequent_schedule(self) -> None:
         """A faulty question cannot poison future spacing; e.g. report an old answer after a later valid review."""
@@ -253,7 +351,8 @@ class PracticeTests(unittest.TestCase):
         self.assertEqual(state["due_at"], expected["due_at"])
         policy = {"model": self.generator.model, "reasoning": self.generator.reasoning,
                   "prompt_version": practice_generate.PROMPT_VERSION}
-        self.assertNotIn(first["question_id"], [q["id"] for q in self.db.practice_cached(first["lookup_id"], "nl_en", policy)])
+        key = first["lookup_id"]
+        self.assertNotIn(first["question_id"], [q["id"] for q in self.db.practice_cached([key], "nl_en", policy)[key]])
 
     def test_due_selection_excludes_boring_early_words_and_reserves_new_slots(self) -> None:
         """Spacing controls exposure rather than lifetime failure counts; e.g. well-learned terms wait until due."""
@@ -309,7 +408,7 @@ class PracticeTests(unittest.TestCase):
 
         rows = self.db.word_candidates("nl_en")[:1]
         label = rows[0]['meaning']
-        rows[0]['meaning'] += '; alternate gloss'
+        rows[0]['lemma_meaning'] += '; alternate gloss'
         draft = self.generator.generate(rows, practice.Direction.NL_EN)[0]
         request.side_effect = [{"output_text": json.dumps({"questions": [draft["draft"]]})},
                                {"output_text": json.dumps({"verdicts": [draft["verdict"]]})}]
@@ -325,7 +424,7 @@ class PracticeTests(unittest.TestCase):
             self.assertNotIn("video.mkv", call.args[1]["input"])
         audit = json.loads(request.call_args_list[1].args[1]['input'])
         self.assertEqual(audit['questions'][0]['answer'], label)
-        self.assertEqual(audit['terms'][0]['english'], rows[0]['meaning'])
+        self.assertEqual(audit['terms'][0]['english'], rows[0]['lemma_meaning'])
         draft["draft"]["distractors"][0]["text"] = label.upper() + '; alternate wording'
         request.reset_mock()
         request.side_effect = [{"output_text": json.dumps({"questions": [draft["draft"]]})}]

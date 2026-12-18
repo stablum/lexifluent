@@ -73,10 +73,13 @@ class FakeGenerator:
         results = []
         for row in rows:
             choices = (en if direction == practice.Direction.NL_EN else nl).get(row["surface"], ("radio", "telefoon"))
-            distractors = [{"text": text, "explanation": f"{text} has a different meaning in this context.",
+            distractors = [{"text": text, "explanation": f"{text} has a different meaning.",
                             "kind": "near_meaning"} for text in choices]
-            results.append({"draft": {"lookup_id": row["lookup_id"], "distractors": distractors,
-                                      "explanation": f"Here, {row['surface']} means {row['meaning']}."},
+            draft = dict(lookup_id=row["lookup_id"], distractors=distractors,
+                         explanation=f"{row['surface']} means {row['meaning']}.")
+            if direction != practice.Direction.SOUND:
+                draft.update(cue="", inflection=None)
+            results.append({"draft": draft,
                             "verdict": {"lookup_id": row["lookup_id"], "valid": row["lookup_id"] not in self.rejected,
                                         "reason": "test quality verdict"}})
         return results

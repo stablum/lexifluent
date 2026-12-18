@@ -132,11 +132,11 @@ class SimpleSentenceProvider:
         results = []
         for plan in plans:
             selected = plan["words"][:plan["max_words"]]
-            words = [sentences.WordUse(word_id=row["word_id"], dutch_forms=[row["surface"]],
+            words = [sentences.WordUse(word_id=row["word_id"], dutch_forms=[row["lemma"]],
                                         english_forms=[row["meaning"]], features=["base"], explanation="Controlled evidence.")
                      for row in selected]
             draft = sentences.Draft(anchor_word_id=plan["anchor_word_id"], scene=plan["scene"], words=words,
-                                     dutch="Ik leer " + " en ".join(row["surface"] for row in selected) + ".",
+                                     dutch="Ik leer " + " en ".join(row["lemma"] for row in selected) + ".",
                                      english="I learn " + " and ".join(row["meaning"] for row in selected) + ".",
                                      alternatives=[], explanation="Controlled bilingual fixture.")
             verdict = sentences.Verdict(anchor_word_id=plan["anchor_word_id"], valid=True, reason="Controlled independent approval.")
