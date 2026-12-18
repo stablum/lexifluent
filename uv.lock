@@ -586,7 +586,7 @@ wheels = [
 
 [[package]]
 name = "lexifluent"
-version = "0.7.86"
+version = "0.7.87"
 source = { virtual = "." }
 dependencies = [
     { name = "babel" },

@@ -2,6 +2,8 @@
 
 import os
 from pathlib import Path
+import shlex
+import shutil
 import subprocess
 import sys
 
@@ -68,9 +70,7 @@ def register(paths: dict[str, Path]) -> None:
                        env=env, check=True)
         return
     args = [f"UV_PROJECT_ENVIRONMENT={paths['venv_dir'].absolute()}", "/bin/sh", str(root / "launch.sh")]
-    data_home = Path(os.environ.get("XDG_DATA_HOME", ""))
-    if not data_home.is_absolute():
-        data_home = Path.home() / ".local/share"
+    data_home = _xdg_home("XDG_DATA_HOME", ".local/share")
     path = data_home / "applications" / f"{lexifluent.APP_NAME}.desktop"
     # GIO checks the executable before expanding %% field codes in arguments.
     command = "/usr/bin/env " + " ".join(_exec_arg(arg) for arg in args)
@@ -81,6 +81,48 @@ def register(paths: dict[str, Path]) -> None:
         f"Icon={_desktop_value(str(cfg.APP_LOGO))}\nTerminal=false\nCategories=AudioVideo;Education;\n"
     )
     yield_files.atomic_write(path, entry)
+    print(f"Application menu shortcut: {path}")
+    try:
+        folder = _desktop_dir()
+        if folder is None:
+            print("No active desktop folder found. Open Lexifluent from the application menu.")
+            return
+        launcher = folder / path.name
+        # Keep file-manager trust metadata on repeat installs with unchanged paths.
+        if launcher.is_symlink() or not launcher.exists() or launcher.read_bytes() != entry.encode():
+            yield_files.atomic_write(launcher, entry)
+        launcher.chmod(0o700)
+        print(f"Desktop shortcut: {launcher}")
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        print(f"Could not refresh the desktop shortcut: {exc}. Use the application menu.", file=sys.stderr)
+
+
+def _xdg_home(key: str, default: str) -> Path:
+    """Ignore relative XDG base paths, e.g. a config path relative to the checkout."""
+
+    path = Path(os.environ.get(key, ""))
+    return path if path.is_absolute() else Path.home() / default
+
+
+def _desktop_dir() -> Path | None:
+    """Locate the user's desktop, e.g. Scrivania, respecting a disabled XDG directory."""
+
+    home = Path.home()
+    folder = home / "Desktop"
+    config = _xdg_home("XDG_CONFIG_HOME", ".config") / "user-dirs.dirs"
+    if helper := shutil.which("xdg-user-dir"):
+        result = subprocess.run([helper, "DESKTOP"], capture_output=True, text=True, check=True, timeout=5)
+        folder = Path(result.stdout.rstrip("\n"))
+    elif config.is_file():
+        # Minimal desktops may have the settings without the utility. Never source shell code.
+        for line in config.read_text(encoding="utf-8").splitlines():
+            key, _, value = line.partition("=")
+            if key.strip() == "XDG_DESKTOP_DIR":
+                raw, = shlex.split(value, comments=True)
+                folder = home / raw[6:].lstrip("/") if raw.startswith("$HOME/") else Path(raw)
+    if not folder.is_absolute() or folder.resolve() == home.resolve():
+        return None
+    return folder if folder.is_dir() or config.is_file() else None
 
 
 def _desktop_value(value: str) -> str:

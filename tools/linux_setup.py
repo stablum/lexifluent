@@ -93,7 +93,7 @@ def _menu(args: argparse.Namespace, saved: dict[str, bool], system_available: bo
         ("ffmpeg", "FFmpeg · audio and video processing"),
         ("mpv", "mpv · playback with clickable subtitles"),
         ("deno", "Deno · YouTube downloads if no supported runtime is found"),
-        ("shortcut", "Create or refresh the application-menu shortcut"),
+        ("shortcut", "Create or refresh desktop and application menu shortcuts"),
         ("zonos", "ZONOS3-Mini · local voices, requires C/C++ build tools and Rust"),
     )
     modes = ("none", "auto", "cpu", "cuda")

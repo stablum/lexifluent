@@ -39,11 +39,48 @@ class InstallationTests(unittest.TestCase):
         with (
             mock.patch.object(desktop, "os") as system,
             mock.patch.object(desktop.yield_files, "atomic_write") as write,
+            mock.patch.object(desktop, "_desktop_dir", return_value=None),
         ):
             system.name, system.environ = "posix", {}
             desktop.register(paths)
         entry = write.call_args.args[1]
         self.assertIn(f"Icon={desktop._desktop_value(str(cfg.APP_LOGO))}", entry.splitlines())
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux desktop permissions")
+    def test_linux_shortcut_refresh(self) -> None:
+        """Upgrade a menu-only install, e.g. on a localized Lubuntu desktop."""
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            env = dict(HOME=tmp, PATH=tmp, XDG_CONFIG_HOME=tmp, XDG_DATA_HOME=tmp, UV_PROJECT_ENVIRONMENT=tmp + "/venv")
+            menu = home / "applications/lexifluent.desktop"
+            launcher = home / "Mijn bureaublad" / menu.name
+            config = home / "user-dirs.dirs"
+            with (
+                mock.patch.dict(os.environ, env),
+                mock.patch.object(install.upgrade_checkout, "advance", return_value=False),
+                mock.patch.object(install, "_sync", return_value=0),
+                mock.patch.object(desktop, "check_runtime"),
+            ):
+                args = ["--linux-setup", "--update", "--no-piper", "--whisper", "none"]
+                config.write_text('XDG_DESKTOP_DIR="$HOME/"\n')
+                self.assertEqual(install.main(args), 0)
+                self.assertTrue(menu.exists())
+                self.assertFalse((home / menu.name).exists())
+                config.write_text('XDG_DESKTOP_DIR="$HOME/Mijn bureaublad"\n')
+                self.assertEqual(install.main(args), 0)
+                self.assertEqual(launcher.read_bytes(), menu.read_bytes())
+                self.assertTrue(os.access(launcher, os.X_OK))
+                launcher.write_text("obsolete")
+                launcher.chmod(0o600)
+                self.assertEqual(install.main([*args, "--no-desktop"]), 0)
+                self.assertEqual(launcher.read_text(), "obsolete")
+                helper = home / "xdg-user-dir"
+                helper.write_text('#!/bin/sh\necho "$HOME/Mijn bureaublad"\n')
+                helper.chmod(0o700)
+                config.unlink()
+                self.assertEqual(install.main(args), 0)
+                self.assertEqual(launcher.read_bytes(), menu.read_bytes())
+                self.assertTrue(os.access(launcher, os.X_OK))
 
     def test_linux_menu_commits_only_confirmed_choices(self) -> None:
         """Cancel without syncing, then install and reuse an explicit selection on a clean environment."""

@@ -446,7 +446,7 @@ install and launch it. No terminal commands are required.
 Run `launch.cmd` from Command Prompt to open Lexifluent. The launcher returns
 the prompt while Lexifluent runs in the background without a separate console.
 
-The window, tray, and Linux application menu use `logo.png`. Windows desktop
+The window, tray, and Linux desktop and menu shortcuts use `logo.png`. Windows desktop
 and Start menu shortcuts use the multi-size `logo.ico` generated from it.
 If an older shortcut shows the Python logo, run `install.cmd` from the updated
 checkout to refresh both shortcuts.
@@ -527,8 +527,8 @@ sh ./install.sh
 
 Press **Enter** for the recommended setup, type a component's number to change
 it, or type **Q** to cancel. A fresh setup selects Piper for local voices,
-Qt and keyring libraries, FFmpeg, mpv, YouTube download support, and an
-application-menu shortcut. Whisper starts **Off**. Press **2** to cycle
+Qt and keyring libraries, FFmpeg, mpv, YouTube download support, and both
+desktop and application menu shortcuts. Whisper starts **Off**. Press **2** to cycle
 through **Auto**, **CPU**, **CUDA**, and **Off**. **Auto** checks for a usable
 NVIDIA GPU and falls back to CPU. You can rerun the menu to change your choices.
 Select **ZONOS3-Mini** to build its local voice engine if you already have
@@ -547,9 +547,18 @@ list the X11/XCB dependencies. The locked PySide6 wheels require glibc 2.34
 or newer on x86-64 and 2.39 or newer on ARM64. Fedora's default
 `ffmpeg-free` has fewer codecs. Setup reuses an existing full FFmpeg build.
 
-Open **lexifluent** from the application menu, or run `sh ./launch.sh` from
-the project folder. The launcher uses the installed Python environment
-directly. If you move the folder, rerun setup there to refresh the menu entry.
+Open **lexifluent** from the desktop or application menu, or run `sh ./launch.sh`
+from the project folder. The launcher uses the installed Python environment
+directly. Setup and updates refresh both shortcuts when option **7** is enabled.
+To repair them after moving the folder or upgrading from a menu-only install,
+run `sh ./install.sh --desktop` in the updated folder.
+
+Setup prints the launcher paths and uses your configured Linux desktop folder,
+including localized names. If the desktop folder is disabled or unavailable
+(common in WSL), use the application menu. If your file manager asks whether
+to trust `lexifluent.desktop`, check that it points to your checkout and allow
+launching. Some desktops hide icons in their desktop settings.
+
 For unattended setup on a supported distribution, use
 `sh ./install.sh --install-tools --yes` with passwordless sudo for missing
 packages. Plain `sh ./install.sh` without a terminal refreshes the locked app

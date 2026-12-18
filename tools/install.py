@@ -90,7 +90,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--whisper", nargs="?", const="auto", choices=("auto", "none", "cpu", "cuda"),
                         help="Install local Whisper. Detect CUDA or CPU when no device is specified.")
     parser.add_argument("--desktop", action=argparse.BooleanOptionalAction,
-                        help="Create per-user app shortcuts (Start menu and desktop on Windows).")
+                        help="Create per-user desktop and application menu shortcuts.")
     parser.set_defaults(linux_setup=False, component_menu=False, install_tools=False, zonos=False, yes=False)
     if sys.platform == "linux":
         parser.add_argument("--linux-setup", action="store_true", help=argparse.SUPPRESS)
@@ -155,11 +155,8 @@ def main(argv: list[str] | None = None) -> int:
             return code
     if linux_choices is not None:
         yield_files.atomic_write(linux_setup.receipt(), json.dumps(linux_choices, indent=2) + "\n")
-    if args.desktop:
-        if sys.platform == "win32":
-            print("Open Lexifluent from the desktop or Start menu.")
-        else:
-            print("Open lexifluent from your application menu.")
+    if args.desktop and sys.platform == "win32":
+        print("Open Lexifluent from the desktop or Start menu.")
     missing = [exe for exe in ("ffmpeg", "ffprobe") if not shutil.which(exe)]
     if not mpv_process.find():
         missing.append("mpv")
