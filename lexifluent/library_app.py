@@ -10,6 +10,7 @@ import os
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 from PySide6 import QtGui, QtWidgets
 
@@ -24,6 +25,7 @@ from lexifluent import pipeline
 from lexifluent import output_lock
 from lexifluent import proc
 from lexifluent import resource_usage
+from lexifluent import windows_startup
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -58,6 +60,21 @@ def _prepare_keyring_prompts() -> None:
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
     except (OSError, subprocess.TimeoutExpired):
         pass
+
+
+def _relaunch(out_dir: Path) -> None:
+    """Open the same library visibly, e.g. after a hidden login launch."""
+
+    args = ["--out-dir", str(out_dir.resolve())]
+    options = proc.child_process_kwargs(proc.ChildWindow.VISIBLE, cwd=cfg.PROJECT_DIR)
+    if sys.platform == "win32":
+        cmd = windows_startup.launch_args(proc.venv_paths()["venv_dir"], args)
+    else:
+        cmd = [sys.executable, "-m", "lexifluent.library_app", *args]
+        options["start_new_session"] = True
+    # Inherited pipes would keep the previous Windows diagnostics launcher waiting.
+    options.update(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.Popen(cmd, **options)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -100,7 +117,11 @@ def main(argv: list[str] | None = None) -> int:
             start_in_tray = args.start_hidden and QtWidgets.QSystemTrayIcon.isSystemTrayAvailable()
             if not start_in_tray:
                 window.show()
-            return qt_app.exec()
+            qt_app.setProperty("restartRequested", False)
+            result = qt_app.exec()
+        if result == 0 and qt_app.property("restartRequested"):
+            _relaunch(out_dir)
+        return result
     except output_lock.OutputBusyError:
         QtWidgets.QMessageBox.information(
             None, i18n.tr("lexifluent is already running"),

@@ -2022,7 +2022,10 @@ The default interval is four hours and can be changed in **Settings**.
 The schedule is persisted in SQLite, so reopening the app performs
 an overdue check. Checks run only while the application process is open; closing
 the window keeps it in the system tray by default. Choose **lexifluent → Quit** to
-stop checks completely.
+stop checks completely. To reopen the same library and active language pair,
+choose **Restart** just above **Quit** in the **lexifluent** menu or right-click
+the tray icon and choose **Restart**. This closes playback and stops workers
+as Quit does, then opens a visible window. Save unfinished edits first.
 
 The bottom-right status bar quietly shows **Last check** beside **Next check**,
 using local dates and times. The last completed all-channel run is saved across

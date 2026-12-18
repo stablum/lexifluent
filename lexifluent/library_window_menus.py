@@ -24,6 +24,20 @@ class MenusMixin:
         action.triggered.connect(self._quit)
         return action
 
+    @cached_property
+    def _restart_action(self) -> QtGui.QAction:
+        """Share one restart request across menus, e.g. when only the tray is visible."""
+
+        action = QtGui.QAction(i18n.tr("Restart"), self)
+        action.triggered.connect(self._restart)
+        return action
+
+    def _restart(self) -> None:
+        """Defer relaunch until shutdown releases the library lock, even from a secondary pair."""
+
+        QtWidgets.QApplication.instance().setProperty("restartRequested", True)
+        self._quit()
+
     def _build_menus(self) -> None:
         """Expose less-frequent channel, settings, and quit actions natively.
 
@@ -34,6 +48,7 @@ class MenusMixin:
         app_menu.addAction(i18n.tr('Settings…'), self._show_settings)
         app_menu.addAction(i18n.tr("Configure AI providers…"), self._show_ai_providers)
         app_menu.addSeparator()
+        app_menu.addAction(self._restart_action)
         app_menu.addAction(self._quit_action)
         channel_menu = self.menuBar().addMenu(i18n.tr('Channel'))
         channel_menu.addAction(i18n.tr('Track channel…'), self._add_channel)
@@ -115,6 +130,7 @@ class MenusMixin:
         menu.addAction(i18n.tr('Practice activity…'), lambda: self._show_practice(True))
         menu.addAction(i18n.tr('Check now'), self.check_now)
         menu.addSeparator()
+        menu.addAction(self._restart_action)
         menu.addAction(self._quit_action)
         self._tray_menu = menu
         tray.setContextMenu(menu)

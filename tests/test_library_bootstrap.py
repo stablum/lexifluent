@@ -16,6 +16,7 @@ from unittest import mock
 
 from lexifluent import library_app
 from lexifluent import library_bootstrap
+from lexifluent import output_lock
 from lexifluent import proc
 
 
@@ -24,6 +25,36 @@ class LibraryBootstrapTests(unittest.TestCase):
 
     Example: `LibraryBootstrapTests("test_ctrl_c_returns_standard_exit_code")`.
     """
+
+    def test_restart_releases_lock_and_opens_visibly(self) -> None:
+        """Simulate a hidden login followed by Restart, then ordinary Quit."""
+
+        with (
+            tempfile.TemporaryDirectory(prefix="library root ") as tmp,
+            mock.patch.object(library_app, "QtWidgets") as widgets,
+            mock.patch.object(library_app, "QtGui"),
+            mock.patch.object(library_app.library_language_pairs, "Sessions"),
+            mock.patch.object(library_app, "library_theme"),
+            mock.patch.object(library_app.library_locale, "install"),
+            mock.patch.object(subprocess, "Popen") as launch,
+        ):
+            root = Path(tmp).resolve()
+            app = widgets.QApplication.instance.return_value
+            app.exec.return_value = 0
+            app.property.side_effect = [True, False]
+
+            def check_lock(cmd, **options):
+                """Prove the new instance can own the library when launched."""
+
+                with output_lock.OutputLock(root, "library"):
+                    self.assertEqual(cmd[-2:], ["--out-dir", str(root)])
+                    self.assertNotIn("--start-hidden", cmd)
+                    self.assertEqual(options["stdout"], subprocess.DEVNULL)
+
+            launch.side_effect = check_lock
+            for _ in range(2):
+                self.assertEqual(library_app.main(["--out-dir", tmp, "--start-hidden"]), 0)
+            launch.assert_called_once()
 
     @mock.patch("lexifluent.library_bootstrap.proc.configure_stdio")
     @mock.patch("lexifluent.library_bootstrap.proc.run")

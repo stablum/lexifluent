@@ -235,7 +235,7 @@ msgstr ""
 "sessione o segnalare prima di rispondere non conta. La precisione esclude le domande segnalate. I"
 " giorni seguono il calendario locale."
 
-#: lexifluent/library_widgets.py:341 lexifluent/library_window_menus.py:95
+#: lexifluent/library_widgets.py:341 lexifluent/library_window_menus.py:110
 msgid "Activity trace"
 msgstr "Registro attività"
 
@@ -276,7 +276,7 @@ msgstr "Da aggiungere alla frase"
 msgid "Add video"
 msgstr "Aggiungi video"
 
-#: lexifluent/library_window_menus.py:45
+#: lexifluent/library_window_menus.py:60
 msgid "Add video…"
 msgstr "Aggiungi video…"
 
@@ -531,7 +531,7 @@ msgstr "Calmo"
 msgid "Cancel"
 msgstr "Annulla"
 
-#: lexifluent/library_window_menus.py:58
+#: lexifluent/library_window_menus.py:73
 msgid "Cancel current operation"
 msgstr "Annulla operazione corrente"
 
@@ -540,7 +540,7 @@ msgstr "Annulla operazione corrente"
 msgid "Cancel preparation"
 msgstr "Annulla preparazione"
 
-#: lexifluent/library_window_menus.py:61
+#: lexifluent/library_window_menus.py:76
 msgid "Cancel selected queued pipeline"
 msgstr "Annulla l’elaborazione selezionata in coda"
 
@@ -577,7 +577,7 @@ msgstr "Backup del catalogo"
 msgid "Cause and effect"
 msgstr "Causa ed effetto"
 
-#: lexifluent/library_model.py:224 lexifluent/library_window_menus.py:38
+#: lexifluent/library_model.py:224 lexifluent/library_window_menus.py:53
 msgid "Channel"
 msgstr "Canale"
 
@@ -628,7 +628,7 @@ msgstr ""
 "Seleziona le voci da ascoltare. Ogni profilo attivo ha un pulsante per la stessa frase. La prima "
 "voce attiva viene riprodotta automaticamente."
 
-#: lexifluent/library_window_menus.py:116
+#: lexifluent/library_window_menus.py:131
 msgid "Check now"
 msgstr "Controlla ora"
 
@@ -746,7 +746,7 @@ msgctxt "voice style"
 msgid "Clear"
 msgstr "Chiaro"
 
-#: lexifluent/library_window_menus.py:82
+#: lexifluent/library_window_menus.py:97
 msgid "Clear filters"
 msgstr "Cancella filtri"
 
@@ -904,7 +904,7 @@ msgstr "Condizionali"
 msgid "Conditionals · present and perfect"
 msgstr "Condizionali · presente e passato"
 
-#: lexifluent/library_widgets.py:164 lexifluent/library_window_menus.py:35
+#: lexifluent/library_widgets.py:164 lexifluent/library_window_menus.py:49
 msgid "Configure AI providers…"
 msgstr "Configura provider IA…"
 
@@ -1074,7 +1074,7 @@ msgstr "Impossibile aprire gli esercizi."
 msgid "Could not open language pair"
 msgstr "Impossibile aprire la coppia di lingue"
 
-#: lexifluent/library_app.py:113
+#: lexifluent/library_app.py:132
 msgid "Could not open lexifluent"
 msgstr "Impossibile aprire lexifluent"
 
@@ -1196,7 +1196,7 @@ msgstr "Data"
 msgid "Decode step {step}"
 msgstr "Decodifica, passo {step}"
 
-#: lexifluent/library_window_menus.py:88
+#: lexifluent/library_window_menus.py:103
 msgid "Decrease interface font size"
 msgstr "Riduci la dimensione dei caratteri dell’interfaccia"
 
@@ -1269,7 +1269,7 @@ msgstr "Fai doppio clic su un capitolo per raggiungerlo"
 msgid "Download and generate subtitles now"
 msgstr "Scarica e genera subito i sottotitoli"
 
-#: lexifluent/library_window_menus.py:47
+#: lexifluent/library_window_menus.py:62
 msgid "Download or repair selected"
 msgstr "Scarica o ripara selezione"
 
@@ -1508,7 +1508,7 @@ msgstr "Preposizioni fisse"
 msgid "Focus"
 msgstr "Obiettivo"
 
-#: lexifluent/library_window_menus.py:79
+#: lexifluent/library_window_menus.py:94
 msgid "Focus search"
 msgstr "Vai alla ricerca"
 
@@ -1622,7 +1622,7 @@ msgstr "Futuro anteriore · zullen + infinito composto"
 msgid "Future · zullen + infinitive"
 msgstr "Futuro · zullen + infinito"
 
-#: lexifluent/library_window_menus.py:49
+#: lexifluent/library_window_menus.py:64
 msgid "Generate chapters"
 msgstr "Crea capitoli"
 
@@ -1739,7 +1739,7 @@ msgstr "Incompleto"
 msgid "Incomplete · {resolved}"
 msgstr "Incompleto · {resolved}"
 
-#: lexifluent/library_window_menus.py:86
+#: lexifluent/library_window_menus.py:101
 msgid "Increase interface font size"
 msgstr "Aumenta la dimensione dei caratteri dell’interfaccia"
 
@@ -2049,11 +2049,11 @@ msgstr "Ordine delle proposizioni principali e subordinate"
 msgid "Manage Whisper models"
 msgstr "Gestisci modelli Whisper"
 
-#: lexifluent/library_window_menus.py:51
+#: lexifluent/library_window_menus.py:66
 msgid "Mark as watched"
 msgstr "Segna come visto"
 
-#: lexifluent/library_window_menus.py:53
+#: lexifluent/library_window_menus.py:68
 msgid "Mark the selected video watched without changing its playback percentage"
 msgstr "Segna il video selezionato come visto senza cambiare la percentuale di riproduzione"
 
@@ -2473,7 +2473,7 @@ msgstr ""
 msgid "Open"
 msgstr "Aperta"
 
-#: lexifluent/library_window_menus.py:113
+#: lexifluent/library_window_menus.py:128
 msgid "Open lexifluent"
 msgstr "Apri lexifluent"
 
@@ -2481,7 +2481,7 @@ msgstr "Apri lexifluent"
 msgid "Open library"
 msgstr "Apri raccolta"
 
-#: lexifluent/library_window_menus.py:50
+#: lexifluent/library_window_menus.py:65
 msgid "Open on YouTube"
 msgstr "Apri su YouTube"
 
@@ -2653,7 +2653,7 @@ msgstr "Incolla il link o l’ID di un video di YouTube. Solo questo video verr�
 msgid "Pattern"
 msgstr "Struttura"
 
-#: lexifluent/library_window_actions.py:402 lexifluent/library_window_menus.py:56
+#: lexifluent/library_window_actions.py:402 lexifluent/library_window_menus.py:71
 msgid "Pause current pipeline"
 msgstr "Metti in pausa l’elaborazione corrente"
 
@@ -2678,7 +2678,7 @@ msgstr "Tempi composti"
 msgid "Phrase and clause order"
 msgstr "Ordine di sintagmi e proposizioni"
 
-#: lexifluent/library_window_actions.py:410 lexifluent/library_window_menus.py:40
+#: lexifluent/library_window_actions.py:410 lexifluent/library_window_menus.py:55
 msgid "Pin selected channel"
 msgstr "Fissa canale selezionato"
 
@@ -2741,7 +2741,7 @@ msgstr "Previsto"
 msgid "Play occurrence"
 msgstr "Riproduci occorrenza"
 
-#: lexifluent/library_window_menus.py:48
+#: lexifluent/library_window_menus.py:63
 msgid "Play selected"
 msgstr "Riproduci selezione"
 
@@ -2804,7 +2804,7 @@ msgstr "Calendario degli esercizi: un turchese più intenso indica più risposte
 msgid "Practice activity over the last seven days, in questions answered"
 msgstr "Attività degli ultimi sette giorni, in domande con risposta"
 
-#: lexifluent/library_window_menus.py:115
+#: lexifluent/library_window_menus.py:130
 msgid "Practice activity…"
 msgstr "Attività degli esercizi…"
 
@@ -2824,7 +2824,7 @@ msgstr "Esercizi in pausa"
 msgid "Practice voices"
 msgstr "Voci per gli esercizi"
 
-#: lexifluent/library_window_menus.py:114
+#: lexifluent/library_window_menus.py:129
 msgid "Practice…"
 msgstr "Esercizi…"
 
@@ -3218,11 +3218,11 @@ msgstr "Rimuovi"
 msgid "Remove download and yields?"
 msgstr "Rimuovere il download e i file generati?"
 
-#: lexifluent/library_window_menus.py:63
+#: lexifluent/library_window_menus.py:78
 msgid "Remove download and yields…"
 msgstr "Rimuovi download e file generati…"
 
-#: lexifluent/library_window_menus.py:75
+#: lexifluent/library_window_menus.py:90
 msgid ""
 "Remove downloads and generated files for all current filter matches. Choose Watched to reclaim "
 "space while keeping watch history."
@@ -3247,7 +3247,7 @@ msgstr "Rimuovi download filtrati"
 msgid "Remove filtered downloads?"
 msgstr "Rimuovere i download filtrati?"
 
-#: lexifluent/library_window_menus.py:72
+#: lexifluent/library_window_menus.py:87
 msgid "Remove filtered downloads…"
 msgstr "Rimuovi download filtrati…"
 
@@ -3259,7 +3259,7 @@ msgstr "Rimuovi da Video aggiunti"
 msgid "Remove profile"
 msgstr "Rimuovi profilo"
 
-#: lexifluent/library_window_menus.py:67
+#: lexifluent/library_window_menus.py:82
 msgid ""
 "Remove the selected download and all generated files (Shift+Delete). Download and watch history "
 "stay in the catalog."
@@ -3285,7 +3285,7 @@ msgstr "Rimosso"
 msgid "Removed {videos} download(s) and {files} file(s)."
 msgstr "Rimossi {videos} download e {files} file."
 
-#: lexifluent/library_window_menus.py:65
+#: lexifluent/library_window_menus.py:80
 msgid "Remove…"
 msgstr "Rimuovi…"
 
@@ -3342,7 +3342,7 @@ msgstr "Segnala testo o domanda"
 msgid "Reported"
 msgstr "Segnalato"
 
-#: lexifluent/library_window_menus.py:91
+#: lexifluent/library_window_menus.py:106
 msgid "Reset column layout"
 msgstr "Ripristina colonne"
 
@@ -3354,7 +3354,7 @@ msgstr "Ripristina questo controllo a neutro"
 msgid "Reset this group"
 msgstr "Ripristina questo gruppo"
 
-#: lexifluent/library_window_menus.py:92
+#: lexifluent/library_window_menus.py:107
 msgid "Reset video inspector size"
 msgstr "Ripristina dimensioni dettagli video"
 
@@ -3365,6 +3365,10 @@ msgstr "Risoluzione alternativa"
 #: lexifluent/library_gui.py:282
 msgid "Resources"
 msgstr "Risorse"
+
+#: lexifluent/library_window_menus.py:31
+msgid "Restart"
+msgstr "Riavvia"
 
 #: lexifluent/library_practice_sequence.py:31
 msgid "Restart full practice"
@@ -3700,7 +3704,7 @@ msgstr "Impostazioni per il nuovo testo"
 msgid "Settings saved"
 msgstr "Impostazioni salvate"
 
-#: lexifluent/library_balloon.py:83 lexifluent/library_window_menus.py:34
+#: lexifluent/library_balloon.py:83 lexifluent/library_window_menus.py:48
 msgid "Settings…"
 msgstr "Impostazioni…"
 
@@ -3915,7 +3919,7 @@ msgid "Stop"
 msgstr "Ferma"
 
 #: lexifluent/library_gui.py:676 lexifluent/library_window_actions.py:450
-#: lexifluent/library_window_menus.py:43
+#: lexifluent/library_window_menus.py:58
 msgid "Stop tracking"
 msgstr "Smetti di seguire"
 
@@ -4207,7 +4211,7 @@ msgstr "Da ripassare"
 msgid "Today"
 msgstr "Oggi"
 
-#: lexifluent/library_window_menus.py:42
+#: lexifluent/library_window_menus.py:57
 msgid "Toggle automatic download"
 msgstr "Attiva/disattiva download automatico"
 
@@ -4247,7 +4251,7 @@ msgstr "Segui un canale YouTube"
 msgid "Track channel"
 msgstr "Segui canale"
 
-#: lexifluent/library_window_menus.py:39
+#: lexifluent/library_window_menus.py:54
 msgid "Track channel…"
 msgstr "Segui canale…"
 
@@ -4446,7 +4450,7 @@ msgstr ""
 msgid "Use text-to-speech profiles in Practice → Configure voices."
 msgstr "Usa i profili di sintesi vocale in Pratica → Configura voci."
 
-#: lexifluent/library_app.py:107
+#: lexifluent/library_app.py:126
 msgid "Use the open window or the system tray icon."
 msgstr "Usa la finestra aperta o l’icona nell’area di notifica."
 
@@ -4539,7 +4543,7 @@ msgstr ""
 "Verbi\n"
 "Trasformazioni in olandese"
 
-#: lexifluent/library_window_menus.py:44
+#: lexifluent/library_window_menus.py:59
 msgid "Video"
 msgstr "Video"
 
@@ -4589,7 +4593,7 @@ msgstr "Video il cui file locale e i file generati sono stati rimossi volontaria
 msgid "Videos without a local download, including removed videos"
 msgstr "Video senza download locale, inclusi quelli rimossi"
 
-#: lexifluent/library_window_menus.py:78
+#: lexifluent/library_window_menus.py:93
 msgid "View"
 msgstr "Visualizza"
 
@@ -4953,7 +4957,7 @@ msgstr "de koning (terza persona singolare)"
 msgid "grammar"
 msgstr "grammatica"
 
-#: lexifluent/library_app.py:106
+#: lexifluent/library_app.py:125
 msgid "lexifluent is already running"
 msgstr "lexifluent è già in esecuzione"
 

@@ -1062,6 +1062,29 @@ class TrayLifetimeTests(unittest.TestCase):
 
         cls._app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 
+    @mock.patch.object(QtWidgets.QApplication, "quit")
+    def test_restart_from_hidden_window(self, quit_app) -> None:
+        """Share Restart across both menus and use normal shutdown even from the tray."""
+
+        self.addCleanup(self._app.setProperty, "restartRequested", False)
+        with tempfile.TemporaryDirectory() as tmp:
+            service = library_service.LibraryService(Path(tmp), {"python": Path(sys.executable)})
+            with mock.patch.object(service.vocabulary, "resume"):
+                window = library_gui.LibraryWindow(service)
+            try:
+                tray = window._tray_menu.actions()
+                menu = window.menuBar().actions()[0].menu().actions()
+                self.assertEqual([action.text() for action in tray[-2:]], ["Restart", "Quit"])
+                self.assertEqual(menu[-2:], tray[-2:])
+                tray[-2].trigger()
+                self.assertTrue(window._quitting)
+                self.assertTrue(self._app.property("restartRequested"))
+                quit_app.assert_called_once_with()
+            finally:
+                window._prepare_to_quit()
+                window.deleteLater()
+                self._app.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
+
     def test_tray_menu_is_owned_by_window(self) -> None:
         """Retain the context menu after `_build_tray` returns.
 
