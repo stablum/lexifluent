@@ -71,16 +71,53 @@ try {{
     return [str(powershell), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", command]
 
 
+class UpdateStatusBar(QtWidgets.QStatusBar):
+    """Use a click on the footer to request a fresh version check."""
+
+    check_requested = QtCore.Signal()
+
+    def __init__(self, parent: QtWidgets.QWidget) -> None:
+        super().__init__(parent)
+        self.setCursor(QtCore.Qt.CursorShape.PointingHandCursor)
+        self.setToolTip(i18n.tr("Check for updates"))
+        self._feedback = QtWidgets.QLabel()
+        self.addPermanentWidget(self._feedback)
+        self._feedback.hide()
+        self._feedback_timer = QtCore.QTimer(self)
+        self._feedback_timer.setSingleShot(True)
+        self._feedback_timer.timeout.connect(self._feedback.hide)
+
+    @QtCore.Slot(str)
+    def show_check_status(self, message: str) -> None:
+        """Display check feedback alongside existing pipeline activity."""
+
+        self._feedback.setText(message)
+        self._feedback.show()
+        self._feedback_timer.start(6000)
+
+    def mousePressEvent(self, event: QtGui.QMouseEvent) -> None:
+        """Handle footer and label clicks while child buttons retain their actions."""
+
+        if event.button() == QtCore.Qt.MouseButton.LeftButton:
+            self.check_requested.emit()
+            event.accept()
+        else:
+            super().mousePressEvent(event)
+
+
 class UpdateCheck(QtCore.QObject):
     """Check once after startup and daily while the desktop app stays open."""
 
     available = QtCore.Signal(object)
+    status = QtCore.Signal(str)
 
     def __init__(self, parent: QtCore.QCoreApplication) -> None:
         """Delay the first network request until startup settles."""
 
         super().__init__(parent)
         self._stopped = False
+        self._checking = False
+        self._manual = False
         self._timer = QtCore.QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.timeout.connect(self._check)
@@ -93,21 +130,33 @@ class UpdateCheck(QtCore.QObject):
         self._stopped = True
         self._timer.stop()
 
+    @QtCore.Slot()
+    def check_now(self) -> None:
+        """Check immediately, coalescing clicks during an in-flight request."""
+
+        if self._stopped:
+            return
+        self._manual = True
+        self.status.emit(i18n.tr("Checking for updates…"))
+        self._check()
+
     def _check(self) -> None:
         """Start a small independent worker so update checks never delay playback."""
 
+        if self._stopped or self._checking:
+            return
+        self._timer.stop()
+        self._checking = True
         task = library_workers.BackgroundTask(self._latest)
         task.signals.finished.connect(self._finished)
+        task.signals.failed.connect(self._failed)
         QtCore.QThreadPool.globalInstance().start(task)
 
     @staticmethod
     def _latest(_report) -> releases.Release | None:
-        """Keep offline and rate-limited launches quiet."""
+        """Fetch stable version tags on the worker thread."""
 
-        try:
-            return releases.latest()
-        except RuntimeError:
-            return None
+        return releases.latest()
 
     @QtCore.Slot(object)
     def _finished(self, release: releases.Release | None) -> None:
@@ -117,4 +166,23 @@ class UpdateCheck(QtCore.QObject):
             return
         if release:
             self.available.emit(release)
+        if self._manual:
+            self.status.emit(i18n.tr("Update {version} available", version=release.version) if release
+                             else i18n.tr("Lexifluent is up to date"))
+        self._reschedule()
+
+    @QtCore.Slot(str, str)
+    def _failed(self, _message: str, _trace: str) -> None:
+        """Report manual failures and keep background failures quiet."""
+
+        if self._stopped:
+            return
+        if self._manual:
+            self.status.emit(i18n.tr("Could not check for updates"))
+        self._reschedule()
+
+    def _reschedule(self) -> None:
+        """Resume the daily schedule after the sole outstanding check completes."""
+
+        self._checking = self._manual = False
         self._timer.start(24 * 60 * 60 * 1000)
