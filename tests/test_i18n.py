@@ -303,19 +303,40 @@ class WidgetTests(unittest.TestCase):
         self.assertEqual(choice.font().pointSize(), 17)
 
     @mock.patch("lexifluent.library_window_actions.QtWidgets.QMessageBox.information")
-    def test_saving_language_persists_without_restarting_work(self, notice) -> None:
-        """Follow the real settings save path; e.g. Italian survives a fresh catalog connection while the running UI stays English."""
+    @mock.patch("lexifluent.library_window_actions.windows_startup.is_enabled", return_value=False)
+    def test_saving_language_persists_without_restarting_work(self, _startup, notice) -> None:
+        """Follow the real settings save path; e.g. Italian survives a fresh catalog connection and updates open controls."""
 
-        current = library_settings.SettingsValues(4, "", True, False, 50, "")
-        window = mock.Mock()
-        window._service.db = self.db
-        window._app_db, window._app_root = self.db, self.db.path.parent
-        window._service.apply_retention.return_value = 0
-        library_gui.LibraryWindow._save_settings(window, current._replace(ui_language="it"), current)
+        service = library_service.LibraryService(self.db.path.parent, {"python": Path(sys.executable)})
+        window = library_gui.LibraryWindow(service, app_settings=(self.db, service.out_dir))
+        self.addCleanup(self.app.sendPostedEvents, None, QtCore.QEvent.Type.DeferredDelete)
+        self.addCleanup(window.deleteLater)
+        self.addCleanup(window._prepare_to_quit)
+        window._show_settings()
+        engine = practice_service.PracticeService(self.db, practice_fixtures.FakeGenerator())
+        practice = library_practice.PracticeView(SimpleNamespace(db=self.db), engine=engine)
+        self.addCleanup(practice.deleteLater)
+        editor = practice._panels[library_practice.Page.SENTENCE_EN_NL]._view.card.editor
+        editor.setPlainText("Settings")
+        page = window._settings
+        field = page.findChild(QtWidgets.QComboBox, "uiLanguage")
+        field.setCurrentIndex(field.findData("it"))
+        save = page.findChild(QtWidgets.QDialogButtonBox).button(QtWidgets.QDialogButtonBox.StandardButton.Save)
+        save.click()
+        self.assertEqual(window._workspace_tabs.tabText(window._workspace_tabs.currentIndex()), "Impostazioni")
+        self.app.processEvents()
+        self.assertEqual(save.text().replace("&", ""), "Salva")
+        self.assertIn(i18n.tr("Interface language"), [label.text() for label in page.findChildren(QtWidgets.QLabel)])
         reopened = library_db.LibraryDb(self.db.path)
         self.assertEqual(reopened.setting("ui_language", "en"), "it")
-        self.assertEqual(i18n.language(), "en")
-        notice.assert_called_once()
+        self.assertEqual(i18n.language(), "it")
+        self.assertEqual(editor.toPlainText(), "Settings")
+        idx = library_practice.Page.READ_COMPREHENSION
+        self.assertEqual(practice._tabs.tabText(idx).splitlines()[0], "Comprensione scritta")
+        notice.assert_not_called()
+        library_locale.switch(self.app, "en")
+        self.app.processEvents()
+        self.assertEqual(save.text().replace("&", ""), "Save")
 
 
 if __name__ == "__main__":

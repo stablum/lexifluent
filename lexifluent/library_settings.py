@@ -77,7 +77,6 @@ class SettingsPage(QtWidgets.QWidget):
         self._language.setObjectName("uiLanguage")
         for code, name in i18n.LANGUAGES.items():
             self._language.addItem(name, code)
-        self._language.setToolTip(i18n.tr("Restart the library to apply the interface language. Exercise languages follow the selected pair."))
         form.addRow(i18n.tr("Interface language"), self._language)
         self._font_size = QtWidgets.QSpinBox()
         self._font_size.setObjectName("uiFontSize")
@@ -186,8 +185,27 @@ class SettingsPage(QtWidgets.QWidget):
         scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
         scroll.setWidget(fields)
         layout.addWidget(scroll, 1)
-        layout.addWidget(buttons)
+        footer = QtWidgets.QHBoxLayout()
+        self.feedback = library_theme.save_label()
+        footer.addWidget(self.feedback, 1)
+        footer.addWidget(buttons)
+        layout.addLayout(footer)
         self.load(values)
+        for kind, signal in (
+            (QtWidgets.QCheckBox, "toggled"),
+            (QtWidgets.QComboBox, "currentTextChanged"),
+            (QtWidgets.QSpinBox, "valueChanged"),
+            (QtWidgets.QDoubleSpinBox, "valueChanged"),
+            (QtWidgets.QDateEdit, "dateChanged"),
+        ):
+            for field in fields.findChildren(kind):
+                getattr(field, signal).connect(self._edited)
+
+    def _edited(self) -> None:
+        """Replace stale confirmations on edits, e.g. a new reminder interval."""
+
+        dirty = self.values() != self.saved_values
+        library_theme.feedback(self.feedback, i18n.tr("Unsaved changes") if dirty else "", "info")
 
     def load(self, values: SettingsValues) -> None:
         """Replace the draft with saved controls, e.g. after Cancel."""
@@ -211,6 +229,7 @@ class SettingsPage(QtWidgets.QWidget):
         self._notifications.load(values.notifications)
         self._practice_reminders.load(values.practice_reminders)
         self.saved_values = self.values()
+        self.feedback.clear()
 
     def refresh_shared(self, language: str, startup: bool, font_size: int, exercise_scale: int) -> None:
         """Reflect changes made in another pair while retaining any edits in this tab."""

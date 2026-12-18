@@ -84,8 +84,8 @@ class PlaybackSettingsTests(unittest.TestCase):
         video.write_bytes(b"video")
         reopened.scan_local()
         with (
-            mock.patch("lexifluent.library_service.proc.require_command"),
-            mock.patch("lexifluent.playback.proc.run") as run,
+            mock.patch("lexifluent.mpv_process.require"),
+            mock.patch("lexifluent.mpv_process.run") as run,
         ):
             reopened.play("aaaaaaaaaaa")
             self.assertIn("--script-opts-append=lexifluent_seek-seconds=2.75", run.call_args.args[0])

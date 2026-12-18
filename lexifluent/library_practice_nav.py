@@ -91,10 +91,11 @@ class PracticeNav(QtWidgets.QScrollArea):
         layout = QtWidgets.QVBoxLayout(sidebar)
         layout.setContentsMargins(16, 16, 16, 16)
         layout.setSpacing(3)
+        self._headings = {}
         for group_idx, (title, indices) in enumerate(groups):
             if group_idx:
                 layout.addSpacing(10)
-            label = QtWidgets.QLabel(title.upper())
+            label = self._headings[title] = QtWidgets.QLabel(i18n.tr(title).upper())
             library_theme.style_widget(label, "color:#9cacc1;font-size:9pt;font-weight:600;padding-left:9px;")
             if group_idx == 0:
                 heading = QtWidgets.QHBoxLayout()
@@ -115,7 +116,7 @@ class PracticeNav(QtWidgets.QScrollArea):
                     button = QtWidgets.QPushButton(caption, sidebar)
                     button.setToolTip(title_text)
                 button.setObjectName("practicePageButton")
-                button.setAccessibleName(f"{title_text} · {title}")
+                button.setAccessibleName(f"{title_text} · {i18n.tr(title)}")
                 button.setCheckable(True)
                 button.setAutoDefault(False)
                 button.ensurePolished()
@@ -125,6 +126,21 @@ class PracticeNav(QtWidgets.QScrollArea):
                 layout.addWidget(button)
         layout.addStretch()
         self._selected(tabs.currentIndex())
+
+    def retranslate_ui(self) -> None:
+        """Keep uppercase section names localized, e.g. WORDS becomes PAROLE."""
+
+        for source, label in self._headings.items():
+            label.setText(i18n.tr(source).upper())
+
+    def rename(self, idx: int, caption: str, title: str) -> None:
+        """Rewrap a translated mode and preserve its activity indicator."""
+
+        if button := self._modes.get(idx):
+            button.setText(textwrap.fill(caption, width=23, break_long_words=False))
+            button.setAccessibleName(title)
+            button._title = title
+            button.mark(button._status, button._resume)
 
     def mark(self, statuses: dict[int, activity.DayStatus], resume_idx: int | None) -> None:
         """Update exercise markers without moving the selection; e.g. paused Full practice can point at another row."""

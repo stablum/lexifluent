@@ -297,7 +297,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | --- | --- |
 | Interface font size | 10 pt by default, adjustable from 5 to 20 pt in Settings |
 | Exercise scale | 100% by default, adjustable from 25% to 125% in Settings |
-| Library/practice interface language | English by default. Dutch, French, Italian, German and Spanish are also available in Settings. Changes apply on restart. |
+| Library/practice interface language | English by default. Dutch, French, Italian, German and Spanish are also available in Settings. Changes apply when you save. |
 | Output root | `~/Videos/yt-whisper-subs` |
 | Pipeline scratch directory | `.tmp` under the configured output root |
 | Managed virtual environment | `.venv` beside the script |
@@ -1398,9 +1398,8 @@ Choose **English**, **Nederlands**, **Français**, **Italiano**, **Deutsch**, or
 **Español** under **Settings → Interface language**. English is the
 default. German and Spanish are available from version **0.7.3**.
 Language names always appear in their own language so the selector remains
-recognizable. Save the preference, then quit and reopen the library to apply it;
-closing to the tray alone does not restart it. The restart notice appears only
-when the saved language changes. The interface setting and Windows startup
+recognizable. Save to switch the interface in open windows without restarting.
+Existing messages and exercise content stay as displayed. The interface setting and Windows startup
 preference apply across pairs. Exercise languages follow the selected pair.
 
 The interface choice covers library menus, filters, table headings, dialogs,
@@ -1602,9 +1601,12 @@ Under **Settings → Pinned-channel notifications**, configure:
   library is visible.
 
 Changes take effect on Save and persist per output root in SQLite. Pending
-balloons are session-scoped. Settings uses a scrollable form so Save and Cancel
-remain reachable on smaller screens. These are application-owned Qt balloons,
+balloons are session-scoped. These are application-owned Qt balloons,
 so Windows notification-center history and Focus Assist do not manage them.
+
+In **Settings**, Save and Cancel stay visible as you scroll. As in **AI providers**,
+the message beside Save shows unsaved changes, confirms a successful save,
+reports an error or tells you when nothing changed.
 
 ### Daily Practice Reminder
 

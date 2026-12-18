@@ -7,6 +7,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from lexifluent import i18n
 from lexifluent import library_settings
+from lexifluent import library_theme
 from lexifluent import library_vocabulary
 
 
@@ -89,9 +90,21 @@ class WorkspacesMixin:
 
         page = self._settings
         assert page is not None
-        if self._save_settings(page.values(), page.saved_values):
+        values = page.values()
+        if values == page.saved_values:
+            library_theme.feedback(page.feedback, i18n.tr("No changes to save."), "info")
+            return
+        try:
+            if not self._save_settings(values, page.saved_values):
+                library_theme.feedback(page.feedback, i18n.tr("Unsaved changes"), "error")
+                return
             page.load(self._load_settings())
-            self._settings_saved()
+        except Exception as exc:
+            message = i18n.tr("Error: {message}", message=str(exc))
+            library_theme.feedback(page.feedback, message, "error")
+            return
+        library_theme.feedback(page.feedback, i18n.tr("Settings saved"), "success")
+        self._settings_saved()
 
     def _show_ai_providers(self) -> None:
         """Open the shared provider configuration, building its editor on the first visit."""

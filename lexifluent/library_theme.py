@@ -29,6 +29,25 @@ _FONT_SIZE = re.compile(r"font-size:\s*(\d+)pt")
 _PIXELS = re.compile(r"\b(\d+)px\b")
 
 
+def save_label() -> QtWidgets.QLabel:
+    """Keep feedback next to the action, e.g. Save in either settings tab."""
+
+    label = QtWidgets.QLabel()
+    label.setAlignment(QtCore.Qt.AlignmentFlag.AlignRight | QtCore.Qt.AlignmentFlag.AlignVCenter)
+    label.setWordWrap(True)
+    label.setTextFormat(QtCore.Qt.TextFormat.PlainText)
+    return label
+
+
+def feedback(label: QtWidgets.QLabel, message: str, state: str) -> None:
+    """Apply the theme for the current operation, e.g. clear a red error on retry."""
+
+    label.setObjectName(f"provider_{state}")
+    label.style().unpolish(label)
+    label.style().polish(label)
+    label.setText(message)
+
+
 def install(app: QtWidgets.QApplication) -> None:
     """Set up Fusion so standalone controls such as combo popups use the app palette."""
 

@@ -157,12 +157,12 @@ class PracticeView(QtWidgets.QWidget):
         self._arrange_tracking()
         short_labels = {Page.for_track(track): track.label_for(self._db.pair, compact=True) for track in tracks}
         groups = (
-            (i18n.tr('Words'), (Page.WORD_NL_EN, Page.WORD_EN_NL, Page.SOUND)),
-            (i18n.tr('Verbs'), (Page.VERBS, Page.VERB_FORMS)),
-            (i18n.tr('Sentences'), (Page.SENTENCE_NL_EN, Page.SENTENCE_EN_NL,
+            (i18n.mark('Words'), (Page.WORD_NL_EN, Page.WORD_EN_NL, Page.SOUND)),
+            (i18n.mark('Verbs'), (Page.VERBS, Page.VERB_FORMS)),
+            (i18n.mark('Sentences'), (Page.SENTENCE_NL_EN, Page.SENTENCE_EN_NL,
                                     Page.WORD_ORDER, Page.PHRASE_ORDER, Page.GRAMMAR, Page.LISTENING)),
-            (i18n.tr('Passages'), (Page.READ_COMPREHENSION, Page.LISTEN_COMPREHENSION)),
-            (i18n.tr('Tracking'), (Page.PROGRESS, Page.ACTIVITY)),
+            (i18n.mark('Passages'), (Page.READ_COMPREHENSION, Page.LISTEN_COMPREHENSION)),
+            (i18n.mark('Tracking'), (Page.PROGRESS, Page.ACTIVITY)),
         )
         available = set(self._panels) | {Page.PROGRESS, Page.ACTIVITY}
         visible_groups = [(title, tuple(page for page in pages if page in available)) for title, pages in groups]
@@ -193,6 +193,15 @@ class PracticeView(QtWidgets.QWidget):
         layout.addWidget(self._nav)
         layout.addLayout(content, 1)
         QtWidgets.QApplication.instance().aboutToQuit.connect(self._shutdown)
+
+    def retranslate_ui(self) -> None:
+        """Update directional labels without rebuilding active exercises."""
+
+        for track in practice_tracks.for_pair(self._db.pair):
+            idx = Page.for_track(track)
+            title = track.label_for(self._db.pair)
+            self._tabs.setTabText(idx, title)
+            self._nav.rename(idx, track.label_for(self._db.pair, compact=True), title)
 
     def _arrange_tracking(self) -> None:
         """Keep analytics separate from exercise controllers; e.g. progress reads all directions without generating questions."""

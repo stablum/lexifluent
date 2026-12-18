@@ -44,7 +44,7 @@ def _translations(code: str) -> gettext.NullTranslations:
 
 
 def configure(code: str) -> None:
-    """Load a shipped catalog before constructing widgets; e.g. restart into French."""
+    """Load a shipped catalog before constructing widgets; e.g. switch to French."""
 
     global _language, _catalog
     _language = normalize(code)
@@ -85,10 +85,29 @@ class _Formatter(string.Formatter):
 _formatter = _Formatter()
 
 
+# Qt copies strings, so retain the gettext keys for static captions across switches.
+_captions: set[tuple[str, str | None]] = set()
+
+
+def caption_changes(code: str) -> dict[str, str]:
+    """Resolve unambiguous captions before switching, e.g. Settings to Impostazioni."""
+
+    target = _translations(normalize(code))
+    changes = {}
+    for source, ctx in _captions.copy():
+        old = _catalog.pgettext(ctx, source) if ctx else _catalog.gettext(source)
+        new = target.pgettext(ctx, source) if ctx else target.gettext(source)
+        if changes.setdefault(old, new) != new:
+            changes[old] = old
+    return changes
+
+
 def tr(source: str, *, ctx: str | None = None, locale: str | None = None, **values) -> str:
     """Translate in the interface or an available course locale, e.g. Italian dictation feedback."""
 
     # ctx is the gettext context: Clear as an action differs from Clear as a voice style.
+    if locale is None and not values:
+        _captions.add((source, ctx))
     catalog = _translations(locale) if locale in LANGUAGES else _catalog
     text = catalog.pgettext(ctx, source) if ctx else catalog.gettext(source)
     return _formatter.vformat(text, (), values) if values else text

@@ -127,6 +127,29 @@ class DetailPanelTests(unittest.TestCase):
 
         self.assertEqual(dialog.values(), values)
 
+    def test_settings_save_feedback(self) -> None:
+        """Click Save through a failed write, a retry and an unchanged draft."""
+
+        values = library_settings.SettingsValues(4, "firefox", True, False, 50, "")
+        page = library_settings.SettingsPage(values)
+        window = mock.Mock(_settings=page)
+        page.save_requested.connect(lambda: library_gui.LibraryWindow._apply_settings(window))
+        box = page.findChild(QtWidgets.QDialogButtonBox)
+        save = box.button(QtWidgets.QDialogButtonBox.StandardButton.Save)
+        page._hours.setValue(6)
+        self.assertEqual(page.feedback.text(), "Unsaved changes")
+        window._save_settings.side_effect = [OSError("disk full"), True]
+        window._load_settings.return_value = page.values()
+        save.click()
+        self.assertIn("disk full", page.feedback.text())
+        self.assertEqual(page.feedback.objectName(), "provider_error")
+        save.click()
+        self.assertEqual(page.feedback.text(), "Settings saved")
+        self.assertEqual(page.feedback.objectName(), "provider_success")
+        save.click()
+        self.assertEqual(page.feedback.text(), "No changes to save.")
+        self.assertEqual(window._save_settings.call_count, 2)
+
     def test_metadata_footer_distinguishes_deferred_work(self) -> None:
         """Never describe a cooled-down lookup as actively queued.
 

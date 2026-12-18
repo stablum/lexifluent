@@ -9,6 +9,7 @@ from PySide6 import QtCore
 from PySide6 import QtGui
 from PySide6 import QtWidgets
 
+from lexifluent import library_locale
 from lexifluent import library_theme
 from lexifluent import i18n
 from lexifluent import cfg
@@ -147,6 +148,7 @@ class WindowActionsMixin:
             library_theme.apply_size(values.ui_font_size, exercise_scale=values.exercise_scale)
         if language_changed:
             self._app_db.set_setting("ui_language", values.ui_language)
+            library_locale.switch(QtWidgets.QApplication.instance(), values.ui_language)
         self._service.db.set_setting("cookies_from_browser", values.cookies_from_browser)
         self._service.db.set_setting("minimize_to_tray", int(values.minimize_to_tray))
         self._service.db.set_setting("channel_recent_limit", values.channel_recent_limit)
@@ -173,11 +175,6 @@ class WindowActionsMixin:
             self._ui.trace.append_message(i18n.tr('Retention · Removed {pruned:,} dated remote-only video(s)', pruned=pruned))
             self.refresh()
         self._schedule_next()
-        if language_changed:
-            QtWidgets.QMessageBox.information(
-                self, i18n.tr("Interface language saved"),
-                i18n.tr("Restart the library to apply the interface language. Your progress and current work are saved."),
-            )
         return True
 
     def _adjust_font_size(self, step: int) -> None:

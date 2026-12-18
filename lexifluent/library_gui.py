@@ -341,6 +341,13 @@ class LibraryWindow(
         if self._new_release and library_updates.offer_install(self, self._new_release, self._app_root):
             self._quit()
 
+    def retranslate_ui(self) -> None:
+        """Refresh computed captions such as the active language pair."""
+
+        self._pair_button.setText(self._service.db.pair.label(i18n.language()))
+        model = self._ui.catalog.model
+        model.headerDataChanged.emit(QtCore.Qt.Orientation.Horizontal, 0, model.columnCount() - 1)
+
     def set_pair_menu(self, build) -> None:
         """Place the pair selector beside the workspace tabs, including in Practice."""
 

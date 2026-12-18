@@ -95,15 +95,6 @@ class _ProviderGuide(QtWidgets.QDialog):
 _SAVE_LOCK = threading.Lock()
 
 
-def _feedback(label: QtWidgets.QLabel, message: str, state: str) -> None:
-    """Apply the theme for the current operation, e.g. clear a red error on retry."""
-
-    label.setObjectName(f"provider_{state}")
-    label.style().unpolish(label)
-    label.style().polish(label)
-    label.setText(message)
-
-
 class ProfilesPage(QtWidgets.QWidget):
     """Stage app-wide AI settings, for example assigning a profile to transcription."""
 
@@ -167,10 +158,7 @@ class ProfilesPage(QtWidgets.QWidget):
         layout.addWidget(scroll, 1)
         self._editor = content
         self._buttons = buttons
-        self._feedback = QtWidgets.QLabel()
-        self._feedback.setAlignment(QtCore.Qt.AlignmentFlag.AlignRight | QtCore.Qt.AlignmentFlag.AlignVCenter)
-        self._feedback.setWordWrap(True)
-        self._feedback.setTextFormat(QtCore.Qt.TextFormat.PlainText)
+        self._feedback = library_theme.save_label()
         footer = QtWidgets.QHBoxLayout()
         self._test = QtWidgets.QPushButton(i18n.tr("Test provider…"))
         self._test.clicked.connect(self._test_provider)
@@ -229,7 +217,7 @@ class ProfilesPage(QtWidgets.QWidget):
         self._editor.setEnabled(not self._saving)
         self._buttons.setEnabled(not self._saving)
         self._test.setEnabled(not self._saving)
-        _feedback(self._feedback, message, state)
+        library_theme.feedback(self._feedback, message, state)
 
     def _draft_changed(self) -> None:
         """Replace a previous confirmation as soon as the user edits another setting."""
@@ -477,7 +465,7 @@ class _TestDialog(QtWidgets.QDialog):
         target, keys = self._choice.currentData(), self._keys
         self._choice.setEnabled(False)
         self._run.setEnabled(False)
-        _feedback(self._result, i18n.tr("Testing provider…"), "saving")
+        library_theme.feedback(self._result, i18n.tr("Testing provider…"), "saving")
         task = library_workers.BackgroundTask(lambda _: target.run(keys))
         task.signals.finished.connect(self._finished)
         task.signals.failed.connect(self._failed)
@@ -498,7 +486,7 @@ class _TestDialog(QtWidgets.QDialog):
     def _show_result(self, title: str, message: str, state: str) -> None:
         """Keep the result visible and allow another check in the same dialog."""
 
-        _feedback(self._result, f"{title} {message}", state)
+        library_theme.feedback(self._result, f"{title} {message}", state)
         self._choice.setEnabled(True)
         self._run.setEnabled(True)
 
