@@ -226,6 +226,10 @@ class VocabularyView(QtWidgets.QWidget):
                  f"{row['part_of_speech'] or ''} · {row['note'] or ''}",
                  i18n.tr('Expression: {value}', value=row['expression'] or '—'), "", ctx["sentence"]]
         for split in self._service.db.word_compounds(row["lookup_id"]):
+            if split.diminutive:
+                base = split.parts[0].word
+                lines.extend(["", f"{split.lemma} → {base.lemma} ({base.meaning})"])
+                continue
             parts = []
             for part in split.parts:
                 if part.word is None:

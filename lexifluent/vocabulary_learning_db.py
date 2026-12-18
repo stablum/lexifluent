@@ -99,9 +99,12 @@ class LearningDbMixin:
         row, document, provenance = capture.row, capture.context, capture.provenance
         lexeme = getattr(fix, role)
         norm = vocabulary.normalized(lexeme.lemma)
+        # Other clicks on the parent may still have the base as lemma, e.g. two hamertje lookups.
+        parent = row.get("lookup_id") if document["origin"] == "component" else None
         existing = conn.execute("SELECT w.id FROM vocab_words w LEFT JOIN vocab_lookups l ON l.word_id=w.id "
                                 "WHERE w.language=? AND (w.normalized=? OR l.lemma_norm=?) "
-                                "ORDER BY w.normalized=? DESC,w.id LIMIT 1", (self.pair.learning, norm, norm, norm)).fetchone()
+                                "AND w.id IS NOT (SELECT word_id FROM vocab_lookups WHERE id=?) "
+                                "ORDER BY w.normalized=? DESC,w.id LIMIT 1", (self.pair.learning, norm, norm, parent, norm)).fetchone()
         if existing:
             word_id = existing[0]
         else:

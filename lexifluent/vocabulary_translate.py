@@ -89,6 +89,8 @@ class WordTranslator:
             "Do not force a standalone translation of an idiom fragment. If uncertain, set ambiguous=true "
             "and briefly explain the ambiguity in note. Never invent certainty. Keep every field short.\n"
         )
+        if source_code == "nl":
+            prompt += "Keep Dutch diminutives as singular lemmas, e.g. hamertjes → hamertje (little hammer). "
         payload = {"model": self.model, "instructions": prompt,
                    "input": json.dumps(context, ensure_ascii=False), "store": False,
                    "reasoning": {"effort": self.reasoning},

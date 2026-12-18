@@ -10,7 +10,6 @@ import time
 
 from lexifluent import cfg
 from lexifluent import practice_ready
-from lexifluent import vocabulary
 from lexifluent import vocabulary_accretion as accretion
 from lexifluent import vocabulary_accretion_schema as schema
 from lexifluent import vocabulary_learning as learning
@@ -38,10 +37,10 @@ class AccretionDbMixin:
                            (lookup_id,)).fetchone()
         if row["language"] != "nl" or row["state"] != "ready" or row["ambiguous"] or not row["lemma"]:
             return
-        lemma = vocabulary.normalized(row["lemma"].strip())
+        lexeme = accretion.morphology(row)
+        lemma = lexeme["lemma"]
         if len(lemma) < 4 or not lemma.replace("-", "").isalpha() or not self._word_allowed(conn, "nl", lemma):
             return
-        lexeme = dict(lemma=lemma, meaning=row["lemma_meaning"] or row["meaning"], part_of_speech=row["part_of_speech"] or "word")
         document = {"kind": "compound", "lexemes": [lexeme]}
         job = self._accretion_job(conn, document)
         conn.execute("INSERT OR IGNORE INTO vocab_audit_sources(audit_id,lookup_id) VALUES(?,?)", (job, lookup_id))
@@ -184,9 +183,10 @@ class AccretionDbMixin:
         """Read a verified breakdown without scheduling work; e.g. the vocabulary detail explains the linker in kinderwagen."""
 
         with self._connect() as conn:
-            row = conn.execute("SELECT lemma,lemma_meaning,meaning,part_of_speech FROM vocab_lookups WHERE id=?", (lookup_id,)).fetchone()
-            word = dict(lemma=vocabulary.normalized(row["lemma"] or "").strip(), meaning=row["lemma_meaning"] or row["meaning"],
-                        part_of_speech=row["part_of_speech"] or "word")
+            row = conn.execute("SELECT lemma,lemma_meaning,meaning,part_of_speech,context_json FROM vocab_lookups WHERE id=?", (lookup_id,)).fetchone()
+            if not row or not row["lemma"] or self.pair.learning != "nl":
+                return []
+            word = accretion.morphology(row)
             key = accretion.cache_key(dict(kind="compound", lexemes=[word]), cfg.DEFAULT_PRACTICE_MODEL, cfg.DEFAULT_PRACTICE_REASONING)
             result = conn.execute("SELECT result_json FROM vocab_audits WHERE cache_key=? AND state='done'", (key,)).fetchone()
             return accretion.Analysis.model_validate_json(result[0]).splits if result else []
@@ -215,6 +215,13 @@ class AccretionDbMixin:
         added = self._accretion_import(conn, capture, result)
         # Mistake proposals seed the morphology cache below; their root lookup owns component evidence.
         components = result.components() if document["kind"] == "compound" else []
+        # Separate the verified diminutive before identity matching can merge its base back into it.
+        if components:
+            root = document["lexemes"][0]
+            if any(split.diminutive and split.lemma == root["lemma"] for split in result.splits):
+                conn.execute("UPDATE vocab_lookups SET lemma=?,lemma_norm=?,lemma_meaning=? "
+                             "WHERE id=? AND lemma_norm<>?",
+                             (root["lemma"], root["lemma"], root["meaning"], source["lookup_id"], root["lemma"]))
         for parent, word in components:
             if not self._word_allowed(conn, "nl", word.lemma):
                 continue

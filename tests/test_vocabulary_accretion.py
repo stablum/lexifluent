@@ -118,6 +118,42 @@ class AccretionTests(unittest.TestCase):
         self.db.sentence_submit(row["id"], row["content"]["dutch"].replace(old, new), 1400)
         return engine.check(row["id"], lambda _: None)
 
+    def test_diminutive_keeps_click_and_adds_only_independently_verified_base(self) -> None:
+        """Keep hamertje and hamer independently playable even if a translator reduced the lemma."""
+
+        practice_fixtures.seed(self.db, [("hamertje", "little hammer", "Dit hamertje is klein.")])
+        with self.db._connect() as conn:
+            conn.execute("UPDATE vocab_lookups SET lemma='hamer',lemma_norm='hamer',lemma_meaning='hammer'")
+        self.provider.splits = [accretion.Split(lemma="hamertje", parts=[
+            accretion.Part(text="hamer", word=lexeme("hamer", "hammer")),
+            accretion.Part(text="tje", word=None)])]
+        self.db.accretion_seed()
+        self.worker.step()
+        self.assertEqual(len(self.db.word_candidates("nl_en")), 1)
+        self._drain()
+        self.db.accretion_seed()
+        self._drain()
+        words = {word["lemma"]: word for word in self.db.word_candidates("nl_en")}
+        self.assertEqual(set(words), {"hamertje", "hamer"})
+        self.assertEqual(practice.lexeme(words["hamertje"])["meaning"], "little hammer")
+        self.assertEqual(words["hamer"]["clicks"], 0)
+        self.assertIsNone(words["hamer"]["card_json"])
+        self.assertEqual(len(self.db.word_history("nl", "hamer")), 1)
+        self.assertTrue(self.db.word_compounds(words["hamertje"]["lookup_id"])[0].diminutive)
+        self.assertEqual((len(self.provider.generated), len(self.provider.verified)), (1, 1))
+
+    def test_rejected_diminutive_never_adds_a_guessed_stem(self) -> None:
+        """Keep a lookalike intact when independent review vetoes a proposed split."""
+
+        practice_fixtures.seed(self.db, [("meisje", "girl", "Een meisje.")])
+        self.provider.splits = [accretion.Split(lemma="meisje", parts=[
+            accretion.Part(text="meis", word=lexeme("meis", "girl")),
+            accretion.Part(text="je", word=None)])]
+        self.provider.accept = False
+        self._drain()
+        self.assertEqual([word["lemma"] for word in self.db.word_candidates("nl_en")], ["meisje"])
+        self.assertEqual(len(self.provider.verified), 1)
+
     def test_clicked_nested_compound_adds_unassessed_components_with_real_parent_history(self) -> None:
         """Discover reusable words without fake mistakes; e.g. fietsbandventiel adds fietsband, fiets, band and ventiel."""
 

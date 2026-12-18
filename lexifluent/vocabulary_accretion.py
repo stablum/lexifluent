@@ -18,6 +18,18 @@ from lexifluent import vocabulary_learning as learning
 
 VERSION = 1
 BATCH_SIZE = 12
+DIMINUTIVES = {"je", "tje", "etje", "pje", "kje"}
+
+
+def morphology(row) -> dict:
+    """Recover a diminutive folded into a base by lookup, e.g. analyse hamertje even if labelled hamer."""
+
+    lemma = vocabulary.normalized(row["lemma"].strip())
+    meaning = row["lemma_meaning"] or row["meaning"]
+    surface = vocabulary.normalized(json.loads(row["context_json"]).get("word", ""))
+    if surface.endswith(("je", "jes")) and not lemma.endswith("je") and surface != lemma:
+        lemma, meaning = surface.removesuffix("s"), row["meaning"]
+    return dict(lemma=lemma, meaning=meaning, part_of_speech=row["part_of_speech"] or "word")
 
 
 def cache_key(document: dict, model: str, reasoning: str) -> str:
@@ -29,6 +41,9 @@ def cache_key(document: dict, model: str, reasoning: str) -> str:
     if "errors" in identity:
         identity["errors"] = [{key: value for key, value in error.items() if key not in {"explanation", "word_ids"}}
                               for error in identity["errors"]]
+    # Revisit old negative diminutive findings without replaying unrelated paid audits.
+    if document["kind"] == "compound" and identity["lexemes"][0]["lemma"].endswith("je"):
+        identity["diminutives"] = True
     payload = [VERSION, model, reasoning, identity]
     return hashlib.sha256(json.dumps(payload, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
 
@@ -52,6 +67,13 @@ class Split(practice.Content):
         """Keep parent identities consistent with imported lexemes; e.g. Kinderwagen and kinderwagen share a split."""
 
         return vocabulary.normalized(value.strip())
+
+    @property
+    def diminutive(self) -> bool:
+        """Allow one noun followed by one nonlexical ending, e.g. boom + pje."""
+
+        return (len(self.parts) == 2 and self.parts[0].word is not None
+                and self.parts[1].word is None and self.parts[1].text in DIMINUTIVES)
 
 
 class Analysis(practice.Content):
@@ -84,11 +106,14 @@ class Analysis(practice.Content):
             if split := splits.get(lemma):
                 spelling = vocabulary.normalized("".join(part.text for part in split.parts))
                 words = [part.word for part in split.parts if part.word]
-                if spelling != lemma or len(words) < 2:
-                    raise ValueError("Compound parts must reconstruct the entire lemma and include two words")
+                if spelling != lemma or (len(words) < 2 and not split.diminutive):
+                    raise ValueError("Parts must reconstruct the lemma with two words or a diminutive base and ending")
+                ending = split.parts[-1]
+                if ending.text in DIMINUTIVES and ending.word and ending.word.lemma == ending.text:
+                    raise ValueError("A diminutive ending cannot become a vocabulary word")
                 for part in split.parts:
                     if part.word is None:
-                        if part.text not in {"s", "e", "en", "n", "er", "-"}:
+                        if not split.diminutive and part.text not in {"s", "e", "en", "n", "er", "-"}:
                             raise ValueError("Unsupported compound linking element")
                         continue
                     word = part.word.lemma
@@ -131,7 +156,11 @@ class Checks(practice.Content):
 
 _MORPHOLOGY = (
     "Analyse EVERY supplied lexeme and any lexemes you import for useful present-day <learning> compound constituents. "
-    "Return splits=[] when there is no confident compound analysis. Split only genuine contemporary compounds, "
+    "Also identify transparent Dutch noun diminutives. For each, split into exactly two parts: the written stem "
+    "with its independent base noun as word, then je/tje/etje/pje/kje with word=null. Example hamertje: "
+    "hamer/word(hamer,hammer,noun) + tje/null. Restore spelling changes, e.g. boompje gives boom, "
+    "balletje gives bal. If the base is a compound include its own split too. "
+    "Return splits=[] if uncertain. Otherwise split only genuine contemporary compounds, "
     "never arbitrary substrings, historical etymology, separable-verb particles, prefixes or suffixes. Each split "
     "has the exact dictionary lemma and ordered parts reconstructing that lemma EXACTLY. Each part has text as "
     "spelled in the compound, and word containing its independent lowercase <learning> lemma, base <reference> meaning "
@@ -206,7 +235,9 @@ class Generator(practice_ai.StructuredGenerator):
             "confusions; in listening a genuine synonym STILL differs from the spoken word and may be imported "
             "with its own correct meaning. Check exact bilingual evidence. Check EVERY compound split "
             "is a linguistically valid present-day decomposition with correct independent dictionary forms "
-            "and meanings, justified stem changes and linkers. Matching letters alone is insufficient. "
+            "and meanings, justified stem changes and linkers. For Dutch diminutives verify that the base noun "
+            "is real and preserves the intended sense, the suffix has word=null and the spelling is correct. "
+            "Reject lookalikes and opaque forms. Matching letters alone is insufficient. "
             "Reject historical folk etymology, arbitrary substring splits, affixes treated as words and "
             "separable-verb particles. Whole-word and constituent meanings may differ. "
         )

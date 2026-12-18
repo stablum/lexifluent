@@ -3201,6 +3201,14 @@ Version `0.6.5` covers every vocabulary entry point:
 | Reading/listening comprehension | Independently verified intended and genuinely confused dictionary concepts from open-answer lexical mistakes; imported compounds enter the same constituent audit queue. |
 | Existing vocabulary and historical failed quiz/listening answers | A resumable background backfill uses saved lookups, answers and feedback; it never reruns question generation or grading. |
 
+Saving a Dutch diminutive such as **hamertje** keeps the clicked word and
+can also add **hamer** (hammer) as a separate practice word. Vocabulary shows
+the verified base alongside the diminutive. The ending **-tje** never becomes
+a word. The background check also revisits eligible saved diminutives on
+startup, including earlier results that found no compound. It can use the
+configured practice provider and its quota. A matching ending alone is
+insufficient. Uncertain bases stay out of Vocabulary.
+
 For example, **kinderwagen** can add **kind** and **wagen**; the linking **-er-**
 is explained but is not a vocabulary word. Nested compounds retain the relations
 to their immediate parents. Analyses distinguish actual compound constituents,
