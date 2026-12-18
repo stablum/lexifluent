@@ -5,9 +5,12 @@ Example: `python -m unittest tests.test_library_bootstrap`.
 
 from __future__ import annotations
 
+import os
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -26,11 +29,48 @@ class LibraryBootstrapTests(unittest.TestCase):
     Example: `LibraryBootstrapTests("test_ctrl_c_returns_standard_exit_code")`.
     """
 
+    @unittest.skipUnless(sys.platform == "linux", "Linux foreground process group")
+    def test_interrupt_during_practice_request(self) -> None:
+        """Send terminal SIGINT with a stalled provider and verify prompt feedback and exit."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = os.environ | dict(HOME=tmp, PYTHONPATH=tmp, XDG_STATE_HOME=tmp, OPENAI_API_KEY="dummy",
+                                    QT_QPA_PLATFORM="offscreen", UV_PROJECT_ENVIRONMENT=sys.prefix)
+            (root / "sitecustomize.py").write_text("""
+import time, urllib.request
+from pathlib import Path
+def stalled(req, **kwargs):
+    '''Simulate a slow provider without sending any traffic.'''
+    if "openai" in req.full_url:
+        (Path.home() / "waiting").touch()
+        time.sleep(60)
+    raise OSError("offline")
+urllib.request.urlopen = stalled
+""")
+            cmd = ["bash", "launch.sh", "--out-dir", str(root / "library-test")]
+            with subprocess.Popen(cmd, env=env, stderr=subprocess.PIPE, text=True, start_new_session=True) as child:
+                try:
+                    deadline = time.monotonic() + 25
+                    while not (root / "waiting").exists():
+                        self.assertIsNone(child.poll())
+                        self.assertLess(time.monotonic(), deadline)
+                        time.sleep(.05)
+                    os.killpg(child.pid, signal.SIGINT)
+                    _, output = child.communicate(timeout=5)
+                    self.assertEqual(child.returncode, 130, output)
+                    self.assertIn("Ctrl+C received", output)
+                    self.assertIn("Lexifluent stopped", output)
+                    self.assertFalse(list((root / "lexifluent/logs").glob("startup*.log")))
+                finally:
+                    if child.poll() is None:
+                        os.killpg(child.pid, signal.SIGKILL)
+
     def test_restart_releases_lock_and_opens_visibly(self) -> None:
         """Simulate a hidden login followed by Restart, then ordinary Quit."""
 
         with (
             tempfile.TemporaryDirectory(prefix="library root ") as tmp,
+            mock.patch.object(library_app, "_prepare_keyring_prompts"),
             mock.patch.object(library_app, "QtWidgets") as widgets,
             mock.patch.object(library_app, "QtGui"),
             mock.patch.object(library_app.library_language_pairs, "Sessions"),

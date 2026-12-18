@@ -106,6 +106,11 @@ class TaskControl:
                     continue
         return True
 
+    def delay(self, seconds: float) -> None:
+        """Interrupt long waits on cancellation, e.g. a provider retry delay."""
+        self._cancelled.wait(seconds)
+        self.checkpoint()
+
     def checkpoint(self) -> None:
         """Raise at a safe worker boundary after cancellation was requested.
 

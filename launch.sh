@@ -32,7 +32,10 @@ if [ ! -x "$python" ]; then
     printf '%s\n' 'The installed Python is missing. Run ./install.sh from the Lexifluent folder.' >> "$log"
     status=1
 else
-    "$python" -X faulthandler -m lexifluent "$@" >> "$log" 2>&1 || status=$?
+    # Keep the original stderr on fd 3 for progress while Qt diagnostics stay in the log.
+    trap ':' INT
+    LEXIFLUENT_LINUX_LAUNCHER=1 "$python" -X faulthandler -m lexifluent "$@" 3>&2 >> "$log" 2>&1 || status=$?
+    trap - INT
 fi
 if [ "$status" -eq 0 ]; then
     case " $* " in
@@ -43,6 +46,7 @@ if [ "$status" -eq 0 ]; then
 fi
 if [ "$status" -eq 130 ]; then
     rm -f -- "$log"
+    printf '%s\n' 'Lexifluent stopped (Ctrl+C).' >&2
     exit 130
 fi
 mv -f -- "$log" "$lex_logs/startup.log"

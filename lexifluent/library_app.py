@@ -8,11 +8,13 @@ from __future__ import annotations
 import argparse
 import os
 import shutil
+import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
-from PySide6 import QtGui, QtWidgets
+from PySide6 import QtCore, QtGui, QtWidgets
 
 import lexifluent
 from lexifluent import cfg
@@ -77,6 +79,66 @@ def _relaunch(out_dir: Path) -> None:
     subprocess.Popen(cmd, **options)
 
 
+def _progress(message: str) -> None:
+    """Keep shutdown working even if the terminal or its output pipe closed."""
+    try:
+        os.write(3, (message + "\n").encode())
+    except OSError:
+        pass
+
+
+def _drain_workers(app: QtWidgets.QApplication) -> None:
+    """Keep Qt signal owners alive until cancelled tasks finish, e.g. practice preparation."""
+    pools = {QtCore.QThreadPool.globalInstance()}
+    for owner in [app, *app.topLevelWidgets()]:
+        pools.update(owner.findChildren(QtCore.QThreadPool))
+    start = time.monotonic()
+    report_at = start + 1
+    for pool in pools:
+        while not pool.waitForDone(250):
+            now = time.monotonic()
+            if now >= report_at:
+                owner = pool.parent()
+                name = type(owner).__name__ if owner else "shared Qt pool"
+                _progress(f"Waiting for background work ({name}, {now - start:.0f}s elapsed)...")
+                report_at = now + 3
+
+
+def _run_desktop(app: QtWidgets.QApplication) -> int:
+    """Turn terminal interrupts into orderly Qt exits, e.g. while hidden in the tray."""
+
+    if sys.platform != "linux" or os.environ.pop("LEXIFLUENT_LINUX_LAUNCHER", "") != "1":
+        return app.exec()
+
+    interrupted = False
+
+    def interrupt(*_) -> None:
+        """Only set a flag, so Ctrl+C cannot interrupt a database save with an exception."""
+        nonlocal interrupted
+        interrupted = True
+
+    def poll() -> None:
+        """Give Python regular signal checkpoints even when Qt is idle."""
+        if interrupted:
+            timer.stop()
+            _progress("\nCtrl+C received. Stopping background work and playback...")
+            app.exit(130)
+
+    timer = QtCore.QTimer()
+    timer.timeout.connect(poll)
+    previous = signal.signal(signal.SIGINT, interrupt)
+    try:
+        timer.start(150)
+        result = app.exec()
+        if interrupted:
+            _drain_workers(app)
+            _progress("Closing the library and releasing its lock...")
+        return result
+    finally:
+        timer.stop()
+        signal.signal(signal.SIGINT, previous)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Create the service and run the native Qt event loop.
 
@@ -118,7 +180,7 @@ def main(argv: list[str] | None = None) -> int:
             if not start_in_tray:
                 window.show()
             qt_app.setProperty("restartRequested", False)
-            result = qt_app.exec()
+            result = _run_desktop(qt_app)
         if result == 0 and qt_app.property("restartRequested"):
             _relaunch(out_dir)
         return result

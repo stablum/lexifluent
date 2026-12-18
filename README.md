@@ -559,6 +559,12 @@ including localized names. If the desktop folder is disabled or unavailable
 to trust `lexifluent.desktop`, check that it points to your checkout and allow
 launching. Some desktops hide icons in their desktop settings.
 
+When running `bash launch.sh` or `sh launch.sh` in a terminal, press **Ctrl+C**
+to quit, including from the tray. The terminal reports shutdown progress,
+identifies background workers still finishing, and returns exit code 130.
+Cancelled practice tasks stop waiting for provider replies and retry delays.
+A provider may still process and bill a request it already received.
+
 For unattended setup on a supported distribution, use
 `sh ./install.sh --install-tools --yes` with passwordless sudo for missing
 packages. Plain `sh ./install.sh` without a terminal refreshes the locked app

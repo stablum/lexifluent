@@ -1,13 +1,16 @@
 """Send provider requests with bounded retries and credential-safe diagnostics."""
 
+from concurrent import futures
 import http.client
 import json
+import threading
 import time
 from typing import NamedTuple
 from urllib import error, request
 
 from lexifluent import cfg
 from lexifluent import resource_usage as resources
+from lexifluent import task_cancel
 
 
 _RETRYABLE = {408, 409, 425, 429, 500, 502, 503, 504}
@@ -92,8 +95,7 @@ class Request(NamedTuple):
         for attempt in range(retries + 1):
             retry_after = None
             try:
-                with request.urlopen(req, timeout=timeout) as response:
-                    return response.read()
+                return _read(req, timeout)
             except error.HTTPError as exc:
                 with exc:
                     raw = exc.read(8_000)
@@ -114,13 +116,42 @@ class Request(NamedTuple):
                     raise NetworkError(f"{self.provider} request failed: {status}") from None
             delay = _delay(attempt, retry_after)
             print(f"{self.provider} request failed ({status}); retrying {attempt + 1}/{retries} in {delay:g}s...")
-            time.sleep(delay)
+            if control := task_cancel.current():
+                control.delay(delay)
+            else:
+                time.sleep(delay)
         raise RuntimeError(f"{self.provider} request failed after retries.")
 
     def _redact(self, detail: str) -> str:
         """Keep an echoed authorization token out of activity traces and logs."""
 
         return detail.replace(self.token, "[redacted]")[:2_000]
+
+
+def _read(req: request.Request, timeout: float) -> bytes:
+    """Isolate blocking network I/O so cancelling practice never waits for a provider timeout."""
+
+    control = task_cancel.current()
+    if control is None:
+        with request.urlopen(req, timeout=timeout) as response:
+            return response.read()
+
+    result = futures.Future()
+
+    def receive() -> None:
+        """Only handle the wire request here, leaving retries and library writes with the worker."""
+        try:
+            control.checkpoint()
+            with request.urlopen(req, timeout=timeout) as response:
+                result.set_result(response.read())
+        except BaseException as exc:
+            result.set_exception(exc)
+
+    control.checkpoint()
+    threading.Thread(target=receive, name="provider-request", daemon=True).start()
+    while not futures.wait([result], timeout=0.15).done:
+        control.checkpoint()
+    return result.result()
 
 
 def _delay(attempt: int, retry_after: str | None) -> float:
