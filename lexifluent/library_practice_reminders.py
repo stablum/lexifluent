@@ -1,6 +1,6 @@
 """Daily practice eligibility and durable snoozes for the tray notification.
 
-Example: dismissing Friday's reminder snoozes for four real hours, even across a restart.
+Example: dismissing Friday's reminder snoozes for twelve real hours, even across a restart.
 """
 
 from __future__ import annotations
@@ -30,11 +30,11 @@ class ReminderPrefs(NamedTuple):
     """Keep daily-reminder controls separate from video alerts; e.g. disable only the practice reminder."""
 
     enabled: bool = True
-    snooze_hours: int = 4
+    snooze_hours: int = 12
 
     @classmethod
     def load(cls, db) -> ReminderPrefs:
-        """Validate persisted settings before using them; e.g. a malformed snooze falls back to four hours."""
+        """Validate persisted settings before using them; e.g. a malformed snooze falls back to twelve hours."""
 
         defaults = cls()
         enabled = db.setting("practice_reminder_enabled", str(int(defaults.enabled))) in {"1", "true", "True"}
@@ -94,7 +94,7 @@ class ReminderSettings(QtWidgets.QGroupBox):
 
 
 class Reminder(NamedTuple):
-    """Carry the displayed reminder text and chart inputs, e.g. a week of counts and a four-hour snooze."""
+    """Carry the displayed reminder text and chart inputs, e.g. a week of counts and a twelve-hour snooze."""
 
     activity: practice_activity.Activity
     snooze_hours: int
@@ -164,7 +164,7 @@ class PracticeReminders:
     """Combine elapsed-time spacing with daily credit; e.g. a late session stays credited across midnight and restart."""
 
     def __init__(self, db: library_db.LibraryDb, *, clock: Callable[[], float] = time.time) -> None:
-        """Use an injectable wall clock; e.g. test a four-hour snooze without waiting."""
+        """Use an injectable wall clock; e.g. test a twelve-hour snooze without waiting."""
 
         self._db, self._clock = db, clock
         self._prefs = ReminderPrefs.load(db)
@@ -208,6 +208,6 @@ class PracticeReminders:
         return self._cached
 
     def snooze(self) -> None:
-        """Persist an absolute UTC deadline; e.g. four hours survives midnight and a restart."""
+        """Persist an absolute UTC deadline; e.g. twelve hours survives midnight and a restart."""
 
         self._db.set_setting("practice_snooze_until", self._clock() + self._prefs.snooze_hours * 3600)

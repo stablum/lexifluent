@@ -222,6 +222,7 @@ class DetailPanelTests(unittest.TestCase):
         window._service.apply_retention.return_value = 0
 
         current = library_gui.LibraryWindow._load_settings(window)
+        self.assertEqual(current.check_hours, 12)
         self.assertTrue(library_gui.LibraryWindow._save_settings(window, values, current))
 
         is_enabled.assert_called_once_with(root)

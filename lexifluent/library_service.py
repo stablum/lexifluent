@@ -338,7 +338,7 @@ class LibraryService(
     ) -> int:
         """Publish each saved channel with its newly queued downloads.
 
-        Example: `service.check_all(report)` is called by the four-hour timer.
+        Example: `service.check_all(report)` is called by the twelve-hour timer.
         """
 
         sidecars = library_artifacts.MetadataSidecars(self.out_dir)

@@ -490,7 +490,7 @@ class LibraryDb(
     def setting(self, key: str, default: str) -> str:
         """Read a persisted application setting with a supplied default.
 
-        Example: `db.setting("check_hours", "4")`.
+        Example: `db.setting("check_hours", "12")`.
         """
 
         with self._connect() as conn:
@@ -500,7 +500,7 @@ class LibraryDb(
     def set_setting(self, key: str, value: str | int | float | bool) -> None:
         """Persist one small GUI or scheduler preference.
 
-        Example: `db.set_setting("check_hours", 4)`.
+        Example: `db.set_setting("check_hours", 12)`.
         """
 
         with self._connect() as conn:

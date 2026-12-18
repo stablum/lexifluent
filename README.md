@@ -240,7 +240,7 @@ The desktop app supports this workflow:
 3. [Add individual YouTube videos](#adding-a-single-video) by link or ID, or
    track a channel for a bounded recent history of its long-form videos and streams.
 4. Pin the most relevant subscriptions into a dedicated quick-access shelf.
-5. Check channels every four hours while the app is open or in the system tray.
+5. Check channels every twelve hours while the app is open or in the system tray.
 6. Optionally run the unchanged one-video subtitle pipeline for videos first
    discovered after a channel's initial baseline check.
 7. Double-click downloaded videos to open the same English-first dual-subtitle
@@ -359,7 +359,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Secondary subtitle position | `8` |
 | Dual subtitle font size | `80` |
 | Primary font scale | `0.45` |
-| Library channel check interval | `4` hours |
+| Library channel check interval | `12` hours |
 | Recent channel history | `50` entries per Videos/Streams section; Shorts ignored |
 | Adaptive channel scan ceiling | `500` entries per section when bridging an offline gap |
 | Earliest publication date | optional; disabled until configured |
@@ -388,7 +388,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | New-video list timeout | `20` seconds, paused while hovering; `0` keeps the list visible until dismissed |
 | Notification visibility | visible and hidden library windows by default; optional hidden/minimized only |
 | Daily practice reminders | enabled once eligible Dutch vocabulary exists or a verb or grammar round has been started; quiet for at least 24 hours after any submitted answer and throughout its local calendar day |
-| Practice reminder snooze | `4` hours; configurable from `1` to `72` hours; persisted across restarts |
+| Practice reminder snooze | `12` hours; configurable from `1` to `72` hours; persisted across restarts |
 | Practice activity amount | submitted vocabulary, verb, translation, grammar, dictation and comprehension answers, including mistakes and pending corrections; seven-day bars and monthly calendar |
 | Library column layout | resizable, reorderable, and remembered across launches |
 | Library inspector layout | vertically resizable and remembered across launches |
@@ -1625,7 +1625,7 @@ The reminder waits while the Practice tab is visible in the foreground or
 while a modal dialog is open. When videos are already being grouped, a newly
 due reminder joins them when the grouping timer finishes.
 
-**Snooze 4h** postpones the reminder by the configured number of real hours
+**Snooze 12h** postpones the reminder by the configured number of real hours
 and leaves any new videos visible. Closing the entire balloon with **×** or
 **Escape** also snoozes a displayed reminder. Opening a destination from the
 balloon closes it and snoozes any reminder it showed. Submit an answer to earn
@@ -1649,7 +1649,7 @@ separately in the Activity calendar's selected-day details.
 
 Under **Settings → Daily practice reminder**, enable/disable reminders
 independently of pinned-channel notifications and set **Snooze for** from **1–72
-hours**, default **4**. Disabling the reminder removes its section immediately.
+hours**, default **12**. Disabling the reminder removes its section immediately.
 The reminder uses local SQLite history.
 They cannot appear while the library process is fully quit; the existing
 **Start with Windows** option can keep the library available in the tray.
@@ -1945,7 +1945,7 @@ while downloaded-video sidecars continue to provide complete durable metadata.
 Full metadata is written to its durable sidecar before an entry is removed by
 the publication-date cutoff. Later channel checks consult those sidecars before
 admitting flat, undated YouTube rows, so an old video is resolved once and does
-not return to the metadata queue every four hours. Startup reconciliation also
+not return to the metadata queue every twelve hours. Startup reconciliation also
 applies existing sidecars to catalog rows and removes entries they prove are
 outside the configured retention window without another network request.
 
@@ -2018,7 +2018,7 @@ pending jobs, download, watch or deliberate removal history are exempt from
 both retention controls, even with no local file.
 Retention never deletes subtitle, chapter, or metadata files.
 
-The default interval is four hours and can be changed in **Settings**.
+The default interval is twelve hours and can be changed in **Settings**.
 The schedule is persisted in SQLite, so reopening the app performs
 an overdue check. Checks run only while the application process is open; closing
 the window keeps it in the system tray by default. Choose **lexifluent → Quit** to

@@ -646,7 +646,7 @@ class WindowRuntimeMixin(library_window_menus.MenusMixin):
         self._service.stop_playback()
 
     def closeEvent(self, event: QtGui.QCloseEvent) -> None:
-        """Hide to the tray when configured so four-hour checks continue.
+        """Hide to the tray when configured so twelve-hour checks continue.
 
         Example: the window close button invokes `closeEvent(event)`.
         """

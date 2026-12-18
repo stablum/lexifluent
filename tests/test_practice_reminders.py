@@ -98,7 +98,7 @@ class ReminderTests(unittest.TestCase):
         self.assertTrue(self._practice_visible)
         self.balloon.findChild(QtWidgets.QPushButton, "snoozePractice").click()
         deadline = float(self.db.setting("practice_snooze_until", "0"))
-        self.assertEqual(deadline, self.now + 4 * 3600)
+        self.assertEqual(deadline, self.now + 12 * 3600)
         self.notifier.stop()
         self._start_notifier()
         self.now = deadline - 1
@@ -166,13 +166,13 @@ class ReminderTests(unittest.TestCase):
         self.assertEqual(days[-1].answers, 0)
 
     def test_midnight_and_snooze_use_calendar_days_and_real_hours(self) -> None:
-        """Keep a four-hour deadline across midnight; e.g. no reset to zero when the local date changes."""
+        """Keep a twelve-hour deadline across midnight; e.g. no reset to zero when the local date changes."""
 
         self.now = datetime(2026, 11, 12, 23).timestamp()
         self._answer(self.now - 86400)
         self.notifier.check_practice()
         self.notifier.snooze_practice()
-        self.now += 3 * 3600
+        self.now += 11 * 3600
         self.notifier.check_practice()
         self.assertFalse(self._practice_visible)
         self.now += 3600
@@ -266,7 +266,7 @@ class ReminderTests(unittest.TestCase):
         self.assertEqual(opened, [True])
         self.assertFalse(self._practice_visible)
         self.assertIsNone(self.db.practice_last_answer(self.now))
-        self.now += 4 * 3600
+        self.now += 12 * 3600
         self.available = False
         self.notifier.check_practice()
         self.assertFalse(self._practice_visible)
@@ -329,14 +329,14 @@ class ReminderTests(unittest.TestCase):
         self.balloon.findChild(QtWidgets.QPushButton, "snoozePractice").click()
         self.assertFalse(self._practice_visible)
         self.assertTrue(self.balloon._videos.isVisible())
-        self.assertEqual(float(self.db.setting("practice_snooze_until", "0")), self.now + 4 * 3600)
-        self.now += 4 * 3600
+        self.assertEqual(float(self.db.setting("practice_snooze_until", "0")), self.now + 12 * 3600)
+        self.now += 12 * 3600
         self.notifier.check_practice()
         self.assertTrue(self._practice_visible)
         self.balloon.findChild(QtWidgets.QToolButton, "dismissNotification").click()
         self.assertFalse(self.balloon.isVisible())
         self.assertFalse(self.notifier._pending)
-        self.assertEqual(float(self.db.setting("practice_snooze_until", "0")), self.now + 4 * 3600)
+        self.assertEqual(float(self.db.setting("practice_snooze_until", "0")), self.now + 12 * 3600)
 
     def test_waiting_reminder_shares_video_delivery_and_survives_video_timeout(self) -> None:
         """Present a queued batch with practice and expire only the timed titles."""

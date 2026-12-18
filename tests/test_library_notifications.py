@@ -454,7 +454,7 @@ class TrayNotificationTests(unittest.TestCase):
         activity.trigger()
         self._wait_for(lambda: window._practice is not None)
         self.assertFalse(self._notifier._balloon.isVisible())
-        self.assertGreater(float(self._service.db.setting("practice_snooze_until", "0")), time.time() + 3 * 3600)
+        self.assertGreater(float(self._service.db.setting("practice_snooze_until", "0")), time.time() + 11 * 3600)
         view = window._practice
         self.assertIs(view.window(), window)
         self.assertIs(window._workspaces.currentWidget(), view)
