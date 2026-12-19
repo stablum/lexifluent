@@ -77,10 +77,9 @@ class SentenceService:
             for item in plans:
                 item["previous_rejection"] = by_id[item["anchor_word_id"]].get("previous_rejection", "")
                 item["recent_sentences"] = examples.get(item["anchor_word_id"], [])
-            checked = self._content(plans, generation, metrics, job)
+            self._content(plans, generation, metrics, job, ready)
             for item in plans:
                 by_id[item["anchor_word_id"]]["previous_rejection"] = item["previous_rejection"]
-            ready.update((row["anchor_word_id"], row) for row in checked)
             return ready
 
         def select(pool, count):
@@ -119,20 +118,21 @@ class SentenceService:
             return False
         with practice_ready.preparing(self._db, 'sentence:' + sentences.Direction.LISTEN.value, report) as progress:
             if questions := self.pending_dictation_audio():
-                self.audio.prepare(questions, progress)
+                checked = practice_round.Progress(progress, len(questions))
+                checked.checked(len(questions))
+                self.audio.prepare(questions, checked)
         return True
 
-    def _content(self, plans: list[dict], policy: dict, metrics: dict, build: practice_round.Build) -> list[dict]:
+    def _content(self, plans: list[dict], policy: dict, metrics: dict, build: practice_round.Build, ready: dict) -> None:
         """Generate only uncached targets and store approvals before filling rejected slots."""
 
-        ready = {}
         for offset in range(0, len(plans), 4):
             batch = build.take(plans[offset:offset + 4])
             if not batch:
                 break
             document = [self._document(plan) for plan in batch]
             originals = {plan["anchor_word_id"]: plan for plan in batch}
-            build.report(i18n.tr('Preparing and checking {len} sentence pairs…', len=len(document)))
+            build.batch(ready, i18n.tr('Preparing and checking {len} sentence pairs…', len=len(document)))
             try:
                 generated = self._provider.generate(document, build.opts.direction, metrics["kinds"])
                 approved, rejected = self._cache(generated, originals, policy)
@@ -142,7 +142,6 @@ class SentenceService:
             for row in batch:
                 if row["anchor_word_id"] in rejected:
                     row["previous_rejection"] = rejected[row["anchor_word_id"]]
-        return [ready[plan["anchor_word_id"]] for plan in plans if plan["anchor_word_id"] in ready]
 
     @staticmethod
     def _document(plan: dict) -> dict:

@@ -47,11 +47,13 @@ class PracticeService:
         """Reuse unanswered prompts first, e.g. carry ten forward and fill five slots with other words."""
 
         track = practice_tracks.Track.for_options("practice", opts)
-        with practice_ready.preparing(self._db, track.value, report) as progress:
+        with practice_ready.preparing(self._db, track.value, report) as notify:
+            progress = practice_round.Progress(notify, opts.count)
             previous = self._db.practice_refill_rows(opts.direction.value)
             if previous:
                 stock = self._refill_stock(track, opts, previous)
                 if stock:
+                    progress.checked(len(stock))
                     self.prepare_media(opts, stock, progress)
                     if background:
                         return track.value
@@ -225,7 +227,7 @@ class PracticeService:
             batch = build.take(pending[offset:offset + 6])
             if not batch:
                 break
-            build.report(i18n.tr('Preparing and checking {len} choices…', len=len(batch)))
+            build.batch(cached, i18n.tr('Preparing and checking {len} choices…', len=len(batch)))
             try:
                 results = self._provider.generate(batch, direction)
                 cached.update(self._cache(batch, results, direction, policy))

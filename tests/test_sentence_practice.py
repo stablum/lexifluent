@@ -59,7 +59,10 @@ class SentenceTests(unittest.TestCase):
         """Keep reading and writing histories separate; e.g. successful English comprehension cannot imply Dutch production mastery."""
 
         for direction in (practice.Direction.EN_NL, practice.Direction.NL_EN):
-            row = self.db.sentence_current(self._round(direction=direction))
+            messages = []
+            session = self.engine.start(fixtures.options(direction=direction), messages.append)
+            self.assertIn("Validated questions 1/1 · 100%", messages[-1])
+            row = self.db.sentence_current(session)
             result = self._answer(row)
             self.assertEqual(result["outcome"], "correct")
         with self.db._connect() as conn:

@@ -175,6 +175,10 @@ class GrammarPanel(library_written.WrittenPanel):
         self._focus = None
         if session:
             self._prepared(session)
+            # Local selection is synchronous. Keep its result visible on the first gap.
+            planned = self._mode.ops.summary(session)['planned']
+            checked = practice_round.Progress.label(planned, opts.count)
+            self._view.status.setText(f'{self._view.status.text()} · {checked}')
         else:
             empty = practice_round.NothingToPractice("not_due", i18n.tr('No grammar exercises are due for this topic.'))
             self._prepared(empty)

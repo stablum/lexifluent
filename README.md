@@ -3179,11 +3179,18 @@ Tracking group. The direction dropdowns have been removed from round options.
 
 During round preparation, the status line shows elapsed **MM:SS** since the
 panel started waiting, including time in the queue. Joining a background job
-shows its latest stage. Sound alike, dictation and listening comprehension
-show verified audio progress per voice (for example **4/10 · 40%**), including
-reused clips. Batched voices advance after each batch. This percentage covers
-audio only. Generation and review can take additional attempts and show their
-current stage without an estimated percentage.
+shows its latest stage. **Validated questions 4/10 · 40%** means four of the
+ten requested questions have passed review. This includes reusable approvals
+and unanswered questions carried into Full Practice. Counts advance by checked
+batch. Rejected drafts and retries add no credit. Reading and listening
+comprehension validate the entire passage together, so all multiple-choice and
+open questions count at once. Grammar selects prechecked gaps locally and shows
+the count against the requested size alongside the first question.
+
+Sound alike, dictation and listening comprehension keep the question count
+visible while showing a separate audio count and percentage per voice, including
+reused clips. Batched voices advance after each batch. A round with 100% of
+its questions validated can still be waiting for audio.
 
 While the library is open or in the tray, preparation starts as soon as the
 selected language pair opens. Reading and listening passages can be prepared

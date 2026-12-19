@@ -128,7 +128,7 @@ class VerbService:
                 break
             document = [{key: row[key] for key in ("target_id", "lemma", "family", "transitive", "tense", "subject", "structure", "previous_rejection")}
                         for row in batch]
-            build.report(i18n.tr('Preparing and checking {len} verb exercises…', len=len(document)))
+            build.batch(ready, i18n.tr('Preparing and checking {len} verb exercises…', len=len(document)))
             try:
                 approved, rejected = self._checked(document, policy)
             except ValueError as exc:

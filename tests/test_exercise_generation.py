@@ -59,8 +59,10 @@ class ExerciseRecoveryTests(unittest.TestCase):
         speech = listening_fixtures.Speech()
         engine = practice_service.PracticeService(self.db, audio=pronunciation.Audio(self.db, speech=speech))
         opts = practice.RoundOptions(direction=practice.Direction.SOUND, count=2)
+        messages = []
         with mock.patch.object(openai_client, "responses_api_request", side_effect=AssertionError("Unexpected text request")):
-            round_id = engine.start(opts, lambda _: None)
+            round_id = engine.start(opts, messages.append)
+        self.assertTrue(any("Validated questions 2/2 · 100%" in msg and "0/2 · 0%" in msg for msg in messages))
         self.assertEqual(self.db.practice_summary(round_id)["planned"], 2)
         self.assertEqual(len(speech.calls), 2)
 
@@ -75,6 +77,18 @@ class ExerciseRecoveryTests(unittest.TestCase):
                 engine.start(opts, lambda _: None)
         self.assertIsNone(self.db.practice_active())
         send.assert_called_once()
+
+    def test_progress_across_word_batches(self):
+        """Show the first six validated words while the last two are still pending."""
+        practice_fixtures.seed(self.db, practice_fixtures.TERMS + SOUND_TERMS)
+        provider = practice_fixtures.FakeGenerator()
+        engine = practice_service.PracticeService(self.db, provider)
+        opts = practice.RoundOptions(direction=practice.Direction.NL_EN, count=8)
+        messages = []
+        engine.start(opts, messages.append)
+        self.assertEqual([len(batch) for batch, _ in provider.calls], [6, 2])
+        self.assertTrue(any("Validated questions 6/8 · 75%" in msg for msg in messages))
+        self.assertIn("8/8 · 100%", messages[-1])
 
     def test_one_checked_question_stays_cached_until_the_round_is_complete(self):
         """Keep a single approval for retry when the provider rejects the remaining candidates."""
@@ -99,11 +113,16 @@ class ExerciseRecoveryTests(unittest.TestCase):
             with self.assertRaisesRegex(practice_round.IncompleteRound, "1 of 2"):
                 engine.start(opts, messages.append, background=True)
         self.assertIsNone(self.db.practice_active())
+        self.assertIn("Validated questions 1/2 · 50%", messages[-1])
+        self.assertFalse(any("100%" in msg for msg in messages))
+        messages.clear()
         with self.assertRaises(practice_ready.RoundNotReady):
             engine.start(opts, messages.append, cached_only=True)
         with mock.patch.object(provider, "generate", wraps=generate) as retry:
             round_id = engine.start(opts, messages.append, cached_first=True)
         self.assertEqual(self.db.practice_summary(round_id)["planned"], 2)
+        self.assertTrue(any("1/2 · 50%" in msg for msg in messages))
+        self.assertIn("2/2 · 100%", messages[-1])
         self.assertEqual(sum(len(call.args[0]) for call in retry.call_args_list), 1)
 
     def test_single_item_standby_cannot_satisfy_ten(self):

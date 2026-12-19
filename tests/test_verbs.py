@@ -197,7 +197,10 @@ class VerbTests(unittest.TestCase):
             return original(targets)
 
         self.provider.generate = repair
-        session = self._round()
+        messages = []
+        session = self.engine.start(verb_fixtures.options(2), messages.append)
+        self.assertTrue(any("0/2 · 0%" in msg and "replacement" in msg for msg in messages))
+        self.assertIn("2/2 · 100%", messages[-1])
         self.assertEqual(len(calls), 2)
         self.assertTrue(all(row.get("previous_rejection") for row in calls[1]))
         self.assertEqual(self.db.verb_summary(session)["planned"], 2)

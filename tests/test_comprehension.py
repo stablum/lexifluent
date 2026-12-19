@@ -109,7 +109,11 @@ class ComprehensionTests(unittest.TestCase):
 
         self.provider.reject_first = True
         opts = fixtures.options(mc=4, open=2)
-        session = self._start(opts)
+        messages = []
+        session = self.engine.start(opts, messages.append)
+        self.assertIn("Validated questions 6/6 · 100%", messages[-1])
+        self.assertTrue(any("0/6 · 0%" in msg and "Revising" in msg for msg in messages))
+        self.assertFalse(any("100%" in msg for msg in messages[:-1]))
         rows = self.db.comprehension_history(session)
         self.assertEqual([sum(r['kind'] == kind for r in rows) for kind in ('mc', 'open')], [4, 2])
         self.assertEqual(len(self.provider.generated), 1)

@@ -18,6 +18,7 @@ from lexifluent import ai_http
 from lexifluent import i18n
 from lexifluent import openai_client
 from lexifluent import practice
+from lexifluent import practice_round
 from lexifluent import practice_tracks
 from lexifluent import task_cancel
 
@@ -276,8 +277,6 @@ def preparing(db, track: str, report):
     try:
         yield progress
     except Exception as exc:
-        from lexifluent import practice_round
-
         error = '' if isinstance(exc, (task_cancel.CancelledError, RoundNotReady)) else str(exc)
         if isinstance(exc, practice_round.IncompleteRound):
             reason = "incomplete"
@@ -306,25 +305,29 @@ def serialized(kind: str, version: int, *, materialize: str | None = None):
             db = engine._db
             track = practice_tracks.Track.for_options(kind, opts)
             policy = question_policy(engine, track.direction)
-            with preparing(db, track.value, report) as progress:
+            with preparing(db, track.value, report) as notify:
+                progress = practice_round.Progress(notify, opts.count)
                 # Recheck under ownership: the learner may have opened a round while this job waited.
                 if session := db.practice_ready(kind, opts, policy):
+                    progress.checked(opts.count)
                     if materialize:
                         rows = db.practice_session_questions(kind, session)
-                        getattr(engine, materialize)(opts, rows, report)
-                    report(i18n.tr("Loading your prepared round…"))
+                        getattr(engine, materialize)(opts, rows, progress)
+                    progress(i18n.tr("Loading your prepared round…"))
                     return session
                 if questions := db.practice_stock(track, opts, policy):
+                    progress.checked(len(questions))
                     if materialize:
-                        getattr(engine, materialize)(opts, questions, report)
+                        getattr(engine, materialize)(opts, questions, progress)
                     if background:
                         return track.value
-                    report(i18n.tr("Loading your prepared round…"))
+                    progress(i18n.tr("Loading your prepared round…"))
                     options = opts.model_dump(mode="json") if kind == "practice" else opts
                     return getattr(db, f"{kind}_create")(options, questions, practice.ReviewPolicy().document())
 
                 if cached_only:
                     raise RoundNotReady()
+                progress(i18n.tr("Preparing…"))
                 return fn(engine, opts, progress, background=background, **kwargs)
 
         prepare.prompt_version = version

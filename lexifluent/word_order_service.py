@@ -76,7 +76,7 @@ class Service:
             batch = build.take(pending[offset:offset + size])
             if not batch:
                 break
-            build.report(i18n.tr('Preparing sentence builds…'))
+            build.batch(ready, i18n.tr('Preparing sentence builds…'))
             try:
                 ready.update(self._audit_batch(batch, build.opts, stock, patterns, policy))
             except (ValueError, openai_client.StructuredOutputError) as exc:

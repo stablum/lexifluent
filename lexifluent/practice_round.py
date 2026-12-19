@@ -44,12 +44,41 @@ class Plan(pd.BaseModel):
     seed: dict = pd.Field(default_factory=dict)
 
 
+class Progress:
+    """Keep approved question counts alongside later stages, e.g. recording speech."""
+
+    def __init__(self, report, total: int) -> None:
+        """Scope the denominator to one request, e.g. ten words across two batches."""
+        self._report = report
+        self._total = total
+        self._done = 0
+
+    @staticmethod
+    def label(done: int, total: int) -> str:
+        """Floor the completion percentage, e.g. two of three gives 66%."""
+        title = i18n.tr('Validated questions')
+        return f'{title} {done}/{total} · {100 * done // total}%'
+
+    def __call__(self, message: str) -> None:
+        """Keep the live stage visible, e.g. a replacement after a failed review."""
+        self._report(f'{self.label(self._done, self._total)}\n{message}')
+
+    def checked(self, done: int, message: str = '') -> None:
+        """Publish absolute counts so retries and refreshed variants cannot add slots."""
+        self._done = done
+        if message:
+            self(message)
+        else:
+            self._report(self.label(done, self._total))
+
+
 class Build(pd.BaseModel):
     """Own quota, progress and preparation policy; e.g. all three modes share the same total attempt guard."""
 
     model_config = pd.ConfigDict(arbitrary_types_allowed=True)
     opts: pd.BaseModel
-    report: abc.Callable
+    report: Progress
+    _base: int = pd.PrivateAttr(default=0)
     cached_first: bool
     background: bool = False
     _spent: int = pd.PrivateAttr(default=0)
@@ -68,6 +97,10 @@ class Build(pd.BaseModel):
         self._spent += len(chosen)
         return chosen
 
+    def batch(self, ready: dict, message: str) -> None:
+        """Include prior passes and this pass's cache hits before a slow provider call."""
+        self.report.checked(self._base + len(ready), message)
+
     def fill(self, plan: Plan) -> list[dict]:
         """Keep approved questions and top up only deficits; e.g. a failed distractor set is replaced without repeating successful work."""
 
@@ -77,6 +110,7 @@ class Build(pd.BaseModel):
             message = i18n.tr("Only {ready} of {requested} targets are available. Choose a smaller round or enable early review.",
                               ready=available, requested=self.opts.count)
             raise NothingToPractice("not_enough", message)
+        self._base = len(ready)
         seen, repeated, batch = set(ready), set(), plan.initial
         while len(ready) < self.opts.count:
             if not batch:
@@ -103,10 +137,12 @@ class Build(pd.BaseModel):
             if not checked.keys() <= keys:
                 raise ValueError("Prepared questions did not match their selected targets")
             ready.update(checked)
+            self._base = len(ready)
             if len(ready) == self.opts.count or not self.remaining:
                 break
-            self.report(i18n.tr("Preparing checked replacement questions…"))
+            self.report.checked(self._base, i18n.tr("Preparing checked replacement questions…"))
             batch = []
+        self.report.checked(len(ready))
         if len(ready) != self.opts.count:
             raise IncompleteRound(len(ready), self.opts.count)
         return list(ready.values())

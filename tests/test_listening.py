@@ -54,7 +54,9 @@ class ListeningTests(unittest.TestCase):
         self.assertEqual(practice_activity.read(self.db).answers, 0)
         self.provider.available = self.speech.available = False
         reopened = sentence_service.SentenceService(self.db, self.provider, speech=self.speech)
-        session = reopened.start(self.opts, lambda _: None)
+        messages = []
+        session = reopened.start(self.opts, messages.append)
+        self.assertIn("Validated questions 1/1 · 100%", messages[-1])
         row = self.db.sentence_current(session)
         recording = self.db.listening_audio(row["question_id"])
         self.assertTrue(self.db.listening_audio_valid(recording))

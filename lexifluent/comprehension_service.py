@@ -15,6 +15,7 @@ from lexifluent import comprehension_generate
 from lexifluent import openai_client
 from lexifluent import practice
 from lexifluent import practice_ready
+from lexifluent import practice_round
 from lexifluent import word_select
 from lexifluent import verb_practice
 
@@ -80,13 +81,14 @@ class ComprehensionService:
         track = 'comprehension:' + opts.direction.value
         with practice_ready.preparing(self._db, track, report) as progress:
             if background and not fresh and (session := self._missing_resume_audio(opts)):
-                self.prepare_media(session['passage_id'], opts, progress)
+                self.prepare_media(session['passage_id'], comp.Options.model_validate_json(session['options_json']), progress)
                 return session['id']
             active = self._db.comprehension_active(opts.direction.value)
             if active and (fresh or (cached_first and not background)):
                 session = self._db.comprehension_session(active)
                 if not fresh or self._unopened_match(session, opts):
-                    self.prepare_media(session['passage_id'], opts, progress)
+                    saved = comp.Options.model_validate_json(session['options_json'])
+                    self.prepare_media(session['passage_id'], saved, progress)
                     return active
             if ready := self._db.comprehension_ready(opts, self.policy):
                 self.prepare_media(ready['passage_id'], opts, progress)
@@ -95,7 +97,7 @@ class ComprehensionService:
                 return active
             if cached_only:
                 raise practice_ready.RoundNotReady()
-            session = self._reserve(opts, progress)
+            session = self._reserve(opts, practice_round.Progress(progress, opts.count))
             passage_id = self._db.comprehension_session(session)['passage_id']
             self.prepare_media(passage_id, opts, progress)
             return session if background else self._db.comprehension_use_ready(session, opts)
@@ -207,9 +209,11 @@ class ComprehensionService:
     def prepare_media(self, passage_id: int, opts, report) -> None:
         """Materialize speech only for listening; e.g. reading stock never loads a voice or waits for audio."""
 
+        checked = practice_round.Progress(report, opts.count)
+        checked.checked(opts.count)
         if opts.direction == comp.Direction.LISTEN:
-            report(i18n.tr('Preparing and checking speech clips…'))
-            self.audio.prepare(passage_id, report)
+            checked(i18n.tr('Preparing and checking speech clips…'))
+            self.audio.prepare(passage_id, checked)
 
     def check(self, presentation_id: int, report) -> dict:
         """Grade one immutable open answer and retain partial credit; e.g. an outage cannot turn a pending answer into a zero."""

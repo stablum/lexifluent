@@ -135,7 +135,10 @@ class OrderTests(unittest.TestCase):
         opts = word_order.Options(count=1, extras=1)
         phrases = opts.model_copy(update={"variant": word_order.Variant.PHRASES})
         for request in (opts, phrases):
-            self.engine.start(request, lambda _: None, background=True)
+            messages = []
+            self.engine.start(request, messages.append, background=True)
+            self.assertIn("Validated questions 0/1 · 0%", messages[0])
+            self.assertIn("Validated questions 1/1 · 100%", messages[-1])
         self.provider.available = False
         words = self.engine.start(opts, lambda _: None)
         grouped = self.engine.start(phrases, lambda _: None)
