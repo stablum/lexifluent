@@ -3103,6 +3103,14 @@ Switching direction does not end the other direction's round, replace its
 choices, or lose a typed draft. Progress and Activity remain in the separate
 Tracking group. The direction dropdowns have been removed from round options.
 
+During round preparation, the status line shows elapsed **MM:SS** since the
+panel started waiting, including time in the queue. Joining a background job
+shows its latest stage. Sound alike, dictation and listening comprehension
+show verified audio progress per voice (for example **4/10 · 40%**), including
+reused clips. Batched voices advance after each batch. This percentage covers
+audio only. Generation and review can take additional attempts and show their
+current stage without an estimated percentage.
+
 While the library is open or in the tray, preparation starts as soon as the
 selected language pair opens. Reading and listening passages can be prepared
 even before you save vocabulary. Word and sentence exercises based on personal

@@ -289,6 +289,19 @@ class AudioCache:
             conn.executemany('INSERT OR IGNORE INTO listening_audio VALUES(?,?)', [(qid, assets[text]) for qid, text in texts.items()])
 
 
+def audio_progress(report, done: int, total: int):
+    """Keep verified clip counts visible during a batch, e.g. while Piper loads."""
+    # Floor the completion ratio so unfinished batches never round up to 100%.
+    suffix = f"{done}/{total} · {100 * done // total}%"
+
+    def update(message: str) -> None:
+        """Preserve provider details, e.g. first-use voice downloads."""
+        report(f"{message} · {suffix}")
+
+    update(i18n.tr('Preparing listening audio…'))
+    return update
+
+
 class Recordings:
     """Own content-addressed speech independently from question persistence; e.g. dictation and long narration share integrity checks and synthesis ownership."""
 
@@ -307,9 +320,13 @@ class Recordings:
         """Coalesce concurrent repair and narration work; e.g. a foreground retry rechecks stock after waiting for background synthesis."""
 
         assets = {}
-        for group in batched(dict.fromkeys(texts), getattr(engine, "batch_size", PiperSpeech.batch_size)):
+        unique = dict.fromkeys(texts)
+        for group in batched(unique, getattr(engine, "batch_size", PiperSpeech.batch_size)):
+            progress = audio_progress(report, len(assets), len(unique))
             with cache_writes(engine.profile):
-                assets.update(self._prepare(engine, group, report))
+                assets.update(self._prepare(engine, group, progress))
+        if assets:
+            audio_progress(report, len(assets), len(unique))
         return assets
 
     def _prepare(self, engine, texts, report) -> dict[str, str]:

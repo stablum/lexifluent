@@ -129,7 +129,9 @@ class PracticeViewTests(unittest.TestCase):
 
         deadline = time.monotonic() + 10
         while self.quiz._current is None:
-            QtTest.QTest.qWait(10)
+            # Release the GIL for cold worker imports such as wordfreq on Windows.
+            self.app.processEvents()
+            time.sleep(.01)
             if time.monotonic() > deadline:
                 self.fail(self.quiz._status.text())
 

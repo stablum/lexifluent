@@ -8,6 +8,7 @@ from __future__ import annotations
 import functools
 import itertools
 import logging
+import threading
 import time
 
 from PySide6 import QtCore
@@ -42,6 +43,8 @@ class PracticeReady(QtCore.QObject):
         self._db, self._modes = db, modes
         self._custom = modes is not None
         self._tasks = {}
+        self._messages = {}
+        self._message_lock = threading.Lock()
         self._scan = None
         self._rescan = False
         self._stopped = False
@@ -157,7 +160,7 @@ class PracticeReady(QtCore.QObject):
         if track in _AUDIO_TRACKS and not listening_voices.available(self._db):
             raise RuntimeError(i18n.tr('Choose an available voice in Configure voices.'))
         provider_revision = self._provider_revision
-        waiting = False
+        previous = None
         while self._missing(track, opts, engine, fresh=fresh):
             if self._stopped or not self._active:
                 raise task_cancel.CancelledError()
@@ -180,9 +183,15 @@ class PracticeReady(QtCore.QObject):
                 if reason and reason != "transient":
                     raise practice_round.NothingToPractice(reason, status["error"])
                 raise RuntimeError(status["error"])
-            if not waiting:
-                report(i18n.tr('Waiting for background preparation to finish…'))
-                waiting = True
+            with self._message_lock:
+                current = self._messages.get(track)
+            if current and current[:2] == (opts, fresh):
+                message = current[2]
+            else:
+                message = i18n.tr('Waiting for background preparation to finish…')
+            if message != previous:
+                report(message)
+                previous = message
             time.sleep(.25)
         if fresh and track.kind == "practice":
             return engine.refill(opts, report, cached_only=True)
@@ -199,12 +208,18 @@ class PracticeReady(QtCore.QObject):
         scope = track.session_filter
         return active(scope[1]) if scope else active()
 
-    def _prepare_track(self, track, opts, engine, fresh: bool, report) -> None:
+    def _prepare_track(self, track, opts, engine, fresh: bool, notify) -> None:
         """Fill the run's pending round or a regular spare, keeping each track's preparation lease."""
 
+        def report(message):
+            """Let a late joiner see the latest stage, e.g. clip 4 of 10."""
+            notify(message)
+            with self._message_lock:
+                self._messages[track] = (opts, fresh, message)
+
         label = track.label_for(self._db.pair).replace("\n", " · ")
-        report(i18n.tr("Preparing {value}…", value=label))
         try:
+            report(i18n.tr("Preparing {value}…", value=label))
             if fresh:
                 cursor = practice_sequence.Cursor.read(self._db)
                 if cursor is None or track not in cursor.remaining or cursor.round_for(self._db, track):
@@ -220,6 +235,10 @@ class PracticeReady(QtCore.QObject):
         except Exception:
             if control := task_cancel.current():
                 control.checkpoint()
+
+        finally:
+            with self._message_lock:
+                self._messages.pop(track, None)
 
     def _pending(self, busy: frozenset = frozenset()):
         """Yield eligible requests in preferred order; e.g. an active listening check can inspect and hash cached recordings here."""

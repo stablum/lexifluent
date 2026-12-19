@@ -15,6 +15,7 @@ from lexifluent import comprehension as comp
 from lexifluent import comprehension_service
 from lexifluent import library_checks
 from lexifluent import library_comprehension_view
+from lexifluent import library_preparation
 from lexifluent import library_workers
 
 
@@ -176,7 +177,7 @@ class Panel(QtWidgets.QWidget):
 
         task = library_workers.BackgroundTask(prepare)
         self._task = task
-        task.signals.progress.connect(self._view.status.setText)
+        library_preparation.Preparation(task, self._view.status)
         task.signals.finished.connect(self._prepared)
         task.signals.failed.connect(self._failed)
         task.signals.cancelled.connect(self._cancelled)

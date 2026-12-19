@@ -15,6 +15,7 @@ from PySide6 import QtWidgets
 from lexifluent import i18n
 from lexifluent import library_theme
 from lexifluent import library_practice_controls as controls
+from lexifluent import library_preparation
 from lexifluent import library_workers
 from lexifluent import practice
 from lexifluent import practice_round
@@ -270,7 +271,7 @@ class WordQuiz(QtWidgets.QWidget):
 
         task = library_workers.BackgroundTask(prepare)
         self._task = task
-        task.signals.progress.connect(self._status.setText)
+        library_preparation.Preparation(task, self._status)
         task.signals.finished.connect(self._prepared)
         task.signals.failed.connect(self._failed)
         task.signals.cancelled.connect(self._cancelled)

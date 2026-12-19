@@ -16,6 +16,7 @@ from PySide6 import QtWidgets
 
 from lexifluent import i18n
 from lexifluent import practice_round
+from lexifluent import library_preparation
 from lexifluent import library_workers
 
 
@@ -209,7 +210,10 @@ class WrittenPanel(QtWidgets.QWidget):
         self._view.bar.show()
         task = library_workers.BackgroundTask(fn)
         self._task = task
-        task.signals.progress.connect(self._view.status.setText)
+        if operation == "prepare":
+            library_preparation.Preparation(task, self._view.status)
+        else:
+            task.signals.progress.connect(self._view.status.setText)
         task.signals.finished.connect(finished)
         task.signals.failed.connect(self._failed)
         task.signals.cancelled.connect(self._cancelled)

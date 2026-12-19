@@ -62,6 +62,7 @@ class Audio:
                 missing[text] = key
         batch_size = getattr(engine, 'batch_size', _WARM_BATCH)
         for batch in batched(missing.items(), batch_size):
+            progress = listening_tts.audio_progress(report, len(clips), len(keys))
             with listening_tts.cache_writes(engine.profile, foreground=foreground):
                 jobs = []
                 for text, key in batch:
@@ -70,10 +71,12 @@ class Audio:
                     else:
                         jobs.append((text, {'normal': self._path(key)}))
                 if jobs:
-                    engine.render_many(jobs, report)
+                    engine.render_many(jobs, progress)
                     for text, paths in jobs:
                         path = paths['normal']
                         clips[text] = path, listening_tts.duration(path)
+        if missing:
+            listening_tts.audio_progress(report, len(clips), len(keys))
         return [clips[text] for text in texts]
 
     def warm(self, texts: list[str], report) -> bool:

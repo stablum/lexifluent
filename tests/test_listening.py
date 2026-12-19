@@ -69,7 +69,10 @@ class ListeningTests(unittest.TestCase):
         normal = self.db.listening_paths(stock['Ik lees.'])['normal']
         reader = pronunciation.Audio(self.db, speech=self.speech)
         texts = ['Ik lees. Ik schrijf.', 'Ik lees.']
-        clips = reader.prepare(texts, report)
+        messages = []
+        clips = reader.prepare(texts, messages.append)
+        self.assertTrue(messages[0].endswith('1/2 · 50%'))
+        self.assertTrue(messages[-1].endswith('2/2 · 100%'))
         self.assertEqual([path for path, _ in clips[::2]], [normal, normal])
         self.assertEqual([text for text, _ in self.speech.calls], ['Ik lees.', 'Ik schrijf.'])
         self.assertEqual(set(self.speech.calls[-1][1]), {'normal'})
