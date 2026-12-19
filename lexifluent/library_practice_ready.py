@@ -132,8 +132,7 @@ class PracticeReady(QtCore.QObject):
         if not fresh and track == practice_tracks.Track.LISTENING and engine.pending_dictation_audio():
             return True
         policy = practice_ready.question_policy(engine)
-        short = practice_ready.allows_short_round(self._db, track, fresh=fresh)
-        stock = self._db.practice_stock(track, opts, policy, allow_short=short)
+        stock = self._db.practice_stock(track, opts, policy)
         if stock:
             if track == practice_tracks.Track.LISTENING:
                 return not engine.audio.ready(stock)

@@ -64,19 +64,20 @@ class ExerciseRecoveryTests(unittest.TestCase):
         self.assertEqual(self.db.practice_summary(round_id)["planned"], 2)
         self.assertEqual(len(speech.calls), 2)
 
-    def test_request_failure_keeps_locally_checked_sound(self):
-        """Use a shorter round when only one saved term has a built-in contrast and Workers AI is unreachable."""
+    def test_request_failure_does_not_publish_incomplete_sound_round(self):
+        """Surface a network outage when only one of two sound questions is ready."""
         practice_fixtures.seed(self.db, [SOUND_TERMS[0], ("winkel", "shop", "De winkel is open.")])
         speech = listening_fixtures.Speech()
         engine = practice_service.PracticeService(self.db, audio=pronunciation.Audio(self.db, speech=speech))
         opts = practice.RoundOptions(direction=practice.Direction.SOUND, count=2)
         with mock.patch.object(openai_client, "responses_api_request", side_effect=ai_http.NetworkError("offline")) as send:
-            round_id = engine.start(opts, lambda _: None)
-        self.assertEqual(self.db.practice_summary(round_id)["planned"], 1)
+            with self.assertRaises(ai_http.NetworkError):
+                engine.start(opts, lambda _: None)
+        self.assertIsNone(self.db.practice_active())
         send.assert_called_once()
 
-    def test_first_round_can_be_short_but_replacement_preserves_active_round(self):
-        """Keep the chosen size and preserve an active round when the provider rejects the remaining candidates."""
+    def test_one_checked_question_stays_cached_until_the_round_is_complete(self):
+        """Keep a single approval for retry when the provider rejects the remaining candidates."""
         practice_fixtures.seed(self.db)
         provider = practice_fixtures.FakeGenerator()
         generate = provider.generate
@@ -94,20 +95,33 @@ class ExerciseRecoveryTests(unittest.TestCase):
         engine = practice_service.PracticeService(self.db, provider)
         opts = practice.RoundOptions(direction=practice.Direction.NL_EN, count=2)
         messages = []
-        with mock.patch.object(provider, "generate", side_effect=selective) as generate_mock:
-            engine.start(opts, messages.append, background=True)
-            self.assertIsNone(self.db.practice_active())
-            calls = generate_mock.call_count
-            with self.assertRaises(practice_ready.RoundNotReady):
-                engine.start(opts, messages.append, fresh=True, cached_only=True)
-            round_id = engine.start(opts, messages.append, cached_only=True)
-            self.assertEqual(generate_mock.call_count, calls)
-            self.assertEqual(self.db.practice_summary(round_id)["planned"], 1)
-            self.assertTrue(any("1 of 2" in text for text in messages))
-            self.assertEqual(opts.count, 2)
-            with self.assertRaises(practice_round.NothingToPractice):
-                engine.start(opts, messages.append)
-        self.assertEqual(self.db.practice_active(), round_id)
+        with mock.patch.object(provider, "generate", side_effect=selective):
+            with self.assertRaisesRegex(practice_round.IncompleteRound, "1 of 2"):
+                engine.start(opts, messages.append, background=True)
+        self.assertIsNone(self.db.practice_active())
+        with self.assertRaises(practice_ready.RoundNotReady):
+            engine.start(opts, messages.append, cached_only=True)
+        with mock.patch.object(provider, "generate", wraps=generate) as retry:
+            round_id = engine.start(opts, messages.append, cached_first=True)
+        self.assertEqual(self.db.practice_summary(round_id)["planned"], 2)
+        self.assertEqual(sum(len(call.args[0]) for call in retry.call_args_list), 1)
+
+    def test_single_item_standby_cannot_satisfy_ten(self):
+        """Reproduce a fresh catalog with one saved word and a previously staged short round."""
+        practice_fixtures.seed(self.db, SOUND_TERMS[:1])
+        engine = practice_service.PracticeService(self.db, practice_fixtures.FakeGenerator())
+        opts = practice.RoundOptions(direction=practice.Direction.NL_EN, count=10)
+        engine.start(opts.model_copy(update={"count": 1}), lambda _: None, background=True)
+        with self.assertRaises(practice_ready.RoundNotReady):
+            engine.start(opts, lambda _: None, cached_only=True)
+        with self.assertRaisesRegex(practice_round.NothingToPractice, "Only 1 of 10"):
+            engine.start(opts, lambda _: None)
+        self.assertIsNone(self.db.practice_active())
+        terms = [(f"woord{i}", f"term {i}", f"Ik leer woord{i} vandaag.") for i in range(9)]
+        practice_fixtures.seed(self.db, terms)
+        engine.start(opts, lambda _: None, background=True)
+        session = engine.start(opts, lambda _: None, cached_only=True)
+        self.assertEqual(self.db.practice_summary(session)["planned"], 10)
 
 
 @unittest.skipUnless(CATALOG, "Set LEXIFLUENT_LIVE_CLOUDFLARE_DB to opt in to live generation")

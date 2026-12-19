@@ -40,9 +40,7 @@ class PracticeService:
               cached_first: bool = False, background: bool = False, fresh: bool = False) -> str:
         """Generate bounded batches before committing a round; e.g. cancel safely while preparing choices."""
 
-        track = practice_tracks.Track.for_options("practice", opts)
-        short = practice_ready.allows_short_round(self._db, track, fresh=fresh)
-        build = practice_round.Build(opts=opts, report=report, cached_first=cached_first, background=background, allow_short=short)
+        build = practice_round.Build(opts=opts, report=report, cached_first=cached_first, background=background)
         return self._build(build, spare=background and not fresh)
 
     def refill(self, opts: practice.RoundOptions, report: Callable[[str], None], *, background: bool = False,
@@ -133,7 +131,7 @@ class PracticeService:
     def _publish(self, checked: list[dict], build: practice_round.Build, policy: practice.ReviewPolicy, *, refill_key: str | None) -> str:
         """Shuffle choices and prepare media before publishing a complete plan."""
 
-        opts = build.options_for(checked)
+        opts = build.opts
         questions = []
         for question in checked:
             choices = self._choices(question)
@@ -228,9 +226,7 @@ class PracticeService:
             except (ValueError, openai_client.StructuredOutputError) as exc:
                 for row in batch:
                     row["previous_rejection"] = str(exc)
-            except Exception as exc:
-                if build.defer(exc):
-                    break
+            except Exception:
                 if not all(row["lookup_id"] in cached for row in batch):
                     raise
                 build.report(i18n.tr('Using previously checked choices while generation is unavailable.'))

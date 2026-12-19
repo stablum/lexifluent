@@ -9,7 +9,7 @@ from collections import abc
 
 import pydantic as pd
 
-from lexifluent import ai_http, ai_profiles, i18n, openai_client
+from lexifluent import ai_profiles, i18n, openai_client
 
 
 class NothingToPractice(ValueError):
@@ -52,9 +52,7 @@ class Build(pd.BaseModel):
     report: abc.Callable
     cached_first: bool
     background: bool = False
-    allow_short: bool = False
     _spent: int = pd.PrivateAttr(default=0)
-    _deferred: ai_http.RequestError | None = pd.PrivateAttr(default=None)
     _workers_ai: bool = pd.PrivateAttr(default_factory=ai_profiles.using_workers_ai)
 
     @property
@@ -70,22 +68,15 @@ class Build(pd.BaseModel):
         self._spent += len(chosen)
         return chosen
 
-    def defer(self, error: Exception) -> bool:
-        """Stop paid work after a request failure and offer already verified first-round content."""
-
-        if self.allow_short and isinstance(error, ai_http.RequestError):
-            self._deferred = error
-            return True
-        return False
-
     def fill(self, plan: Plan) -> list[dict]:
         """Keep approved questions and top up only deficits; e.g. a failed distractor set is replaced without repeating successful work."""
 
         ready = dict(plan.seed)
-        short = self.allow_short
-        if len(ready) + len(plan.initial) < self.opts.count and not short:
+        if len(ready) + len(plan.initial) < self.opts.count:
             available = len(ready) + len(plan.initial)
-            raise NothingToPractice("not_enough", f"Only {available} distinct targets are ready. Choose a smaller round or enable early review.")
+            message = i18n.tr("Only {ready} of {requested} targets are available. Choose a smaller round or enable early review.",
+                              ready=available, requested=self.opts.count)
+            raise NothingToPractice("not_enough", message)
         seen, repeated, batch = set(ready), set(), plan.initial
         while len(ready) < self.opts.count:
             if not batch:
@@ -109,35 +100,13 @@ class Build(pd.BaseModel):
                 if not self._workers_ai:
                     raise
                 checked = {}
-            except ai_http.RequestError as exc:
-                if not self.defer(exc):
-                    raise
-                checked = {}
             if not checked.keys() <= keys:
                 raise ValueError("Prepared questions did not match their selected targets")
             ready.update(checked)
-            if len(ready) == self.opts.count:
-                return list(ready.values())
-            if self._deferred or not self.remaining:
+            if len(ready) == self.opts.count or not self.remaining:
                 break
             self.report(i18n.tr("Preparing checked replacement questions…"))
             batch = []
-        if len(ready) == self.opts.count or (short and ready):
-            return list(ready.values())
-        if self._deferred:
-            raise self._deferred
-        raise IncompleteRound(len(ready), self.opts.count)
-
-    def options_for(self, questions: list[dict]):
-        """Store the actual size for this round, e.g. two checked items when five were requested."""
-
-        return sized_options(self.opts, len(questions), self.report)
-
-
-def sized_options(opts, count: int, report):
-    """Report and store the actual checked size, including when a panel opens a shorter standby."""
-
-    if count == opts.count:
-        return opts
-    report(i18n.tr('Starting with {ready} of {requested} checked exercises.', ready=count, requested=opts.count))
-    return opts.model_copy(update={"count": count})
+        if len(ready) != self.opts.count:
+            raise IncompleteRound(len(ready), self.opts.count)
+        return list(ready.values())

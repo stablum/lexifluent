@@ -11,7 +11,6 @@ from lexifluent import openai_client
 from lexifluent import practice
 from lexifluent import practice_ready
 from lexifluent import practice_round
-from lexifluent import practice_tracks
 from lexifluent import word_order
 from lexifluent import word_order_generate
 from lexifluent import word_select
@@ -53,14 +52,11 @@ class Service:
             return selector.select(pool, opts.model_copy(update={"count": count}), time.time(), cached_first=True)
 
         patterns = _Patterns(opts.variant, self._db.word_order_results(opts.variant), dutch=self._db.pair.learning == "nl")
-        track = practice_tracks.Track.for_options("word_order", opts)
-        short = practice_ready.allows_short_round(self._db, track, fresh=fresh)
-        build = practice_round.Build(opts=opts, report=report, cached_first=cached_first, background=background, allow_short=short)
+        build = practice_round.Build(opts=opts, report=report, cached_first=cached_first, background=background)
         plan = practice_round.Plan(candidates=rows, initial=choose(rows, opts.count), select=choose,
                                    key=operator.itemgetter("word_id"),
                                    load=lambda selected, build: self._prepare(selected, build, stock, patterns, policy))
         questions = build.fill(plan)
-        opts = build.options_for(questions)
         if background:
             return self._db.practice_stage("word_order", opts, questions)
         return self._db.word_order_create(opts, questions, review.document())
@@ -86,9 +82,7 @@ class Service:
             except (ValueError, openai_client.StructuredOutputError) as exc:
                 for row in batch:
                     row["quality_feedback"] = str(exc)
-            except Exception as exc:
-                if build.defer(exc):
-                    break
+            except Exception:
                 if any(row["word_id"] not in ready for row in batch):
                     raise
         return ready

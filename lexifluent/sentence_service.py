@@ -9,7 +9,6 @@ import json
 import operator
 import time
 
-from lexifluent import ai_http
 from lexifluent import i18n
 from lexifluent import openai_client
 from lexifluent import practice_round
@@ -63,9 +62,7 @@ class SentenceService:
         chosen, selected = selector.targets(rows, reviews, opts, now, cached_first=True)
         if not chosen and not selected:
             raise practice_round.NothingToPractice("not_due", i18n.tr('Your sentence targets and writing reviews are not due yet. Try early practice if you wish.'))
-        track = practice_tracks.Track.for_options("sentence", opts)
-        short = practice_ready.allows_short_round(self._db, track, fresh=fresh)
-        build = practice_round.Build(opts=opts, report=report, cached_first=cached_first, background=background, allow_short=short)
+        build = practice_round.Build(opts=opts, report=report, cached_first=cached_first, background=background)
 
         def load(anchors, job):
             """Plan only the missing sentence targets; e.g. checked cached sentences never get regenerated during a top-up."""
@@ -95,7 +92,6 @@ class SentenceService:
         plan = practice_round.Plan(candidates=rows, initial=selected, key=operator.itemgetter("word_id"), load=load,
                                    seed={row["anchor_word_id"]: row for row in chosen}, select=select)
         questions = build.fill(plan)
-        opts = build.options_for(questions)
         self.prepare_media(opts, questions, report)
         report(i18n.tr('{len} checked sentences ready', len=len(questions)))
         if background:
@@ -142,10 +138,6 @@ class SentenceService:
                 approved, rejected = self._cache(generated, originals, policy)
             except (ValueError, openai_client.StructuredOutputError) as exc:
                 approved, rejected = {}, dict.fromkeys(originals, str(exc))
-            except ai_http.RequestError as exc:
-                if build.defer(exc):
-                    break
-                raise
             ready.update(approved)
             for row in batch:
                 if row["anchor_word_id"] in rejected:

@@ -3134,12 +3134,11 @@ For both listening modes, ordinary prefetch checks the recordings for the
 round you can resume first. A fresh Full practice round gives its own
 recordings priority.
 
-With Workers AI, a first word quiz, sentence round, dictation or ordering
-round can open with fewer exercises if only some pass review. The round shows
-its actual question count and keeps your saved round size for next time.
-Full practice and replacements for resumable rounds still require the selected
-length. If there are no checked exercises to open, the app leaves the mode
-available for retry.
+Workers AI follows the same round length as other providers, including on a
+fresh install. If only one of ten questions passes review, it stays cached for
+retry. A previously prepared one-question standby round can only open when the
+selected length is one. If too few distinct targets are eligible, add vocabulary,
+enable early review for saved words or choose a smaller round in that mode.
 
 Question-based standby selection uses the same adaptive probabilities, due/new balance and
 filters as ordinary preparation. A standalone spare prefers other eligible targets
