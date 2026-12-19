@@ -322,9 +322,9 @@ class PracticeDbMixin:
             while row := conn.execute(query, (session_id,)).fetchone():
                 current = self._practice_row(row)
                 try:
-                    choices = practice.display_choices(current["choices"])
+                    choices = practice.display_choices(current["choices"], self.pair, practice.Direction(current["direction"]))
                 except ValueError:
-                    # A saved set can only be offered if its visible choices remain distinct.
+                    # A saved set can only be offered if its visible choices still pass local checks.
                     conn.execute("UPDATE practice_presentations SET outcome='invalid' WHERE id=?", (row["id"],))
                     skipped = True
                     continue

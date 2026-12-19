@@ -24,6 +24,10 @@ class Direction(enum.StrEnum):
     EN_NL = "en_nl"
     SOUND = "sound_nl"
 
+    def languages(self, pair: language_pairs.LanguagePair) -> tuple[str, str]:
+        """Resolve prompt and choice languages, e.g. Italian then German on reverse cards."""
+        return (pair.reference, pair.learning) if self == self.EN_NL else pair
+
     def label_for(self, pair: language_pairs.LanguagePair) -> str:
         """Show translation direction using the pair's languages."""
 
@@ -71,18 +75,43 @@ def choice_labels(texts: list[str]) -> list[str]:
     return labels
 
 
-def display_choices(choices: list[dict]) -> list[dict]:
+def _check_languages(labels: list[str], pair: language_pairs.LanguagePair, direction: Direction) -> None:
+    """Catch clear source-language intrusions, e.g. kaufen among Italian choices."""
+    if direction == Direction.SOUND:
+        return
+    import wordfreq
+
+    source, target = direction.languages(pair)
+    # Only compare equally detailed lists. Small lists omit many legitimate translations.
+    available = wordfreq.available_languages("large")
+    if source not in available or target not in available:
+        return
+    src = wordfreq.get_frequency_dict(source)
+    dst = wordfreq.get_frequency_dict(target)
+    for label in labels:
+        for token in re.findall(r"[^\W\d_]+", label.lower()):
+            # Require at least two occurrences per million and a 300-fold preference.
+            # Short words and shared vocabulary such as 'auto' remain for the auditor.
+            freq = src.get(token, 0)
+            if len(token) >= 4 and freq >= 2e-6 and freq > 300 * dst.get(token, 0):
+                language = language_pairs.language_name(target)
+                raise ValueError(f"'{label}' looks like {language_pairs.language_name(source)}. "
+                                 f"Use only {language} for all three choices.")
+
+
+def display_choices(choices: list[dict], pair: language_pairs.LanguagePair, direction: Direction) -> list[dict]:
     """Shorten labels without changing order or grading roles, e.g. keep the stored correct index valid."""
 
     labels = choice_labels([choice['text'] for choice in choices])
+    _check_languages(labels, pair, direction)
     return [dict(choice, text=label) for choice, label in zip(choices, labels, strict=True)]
 
 
-def card_choices(card: dict) -> list[dict]:
+def card_choices(card: dict, pair: language_pairs.LanguagePair, direction: Direction) -> list[dict]:
     """Use identical labels for audit and play, e.g. shorten a list of synonyms on the correct button."""
 
     correct = dict(text=card["answer"], explanation=card["explanation"], kind="correct")
-    return display_choices([correct, *card["distractors"]])
+    return display_choices([correct, *card["distractors"]], pair, direction)
 
 
 class Draft(Content):

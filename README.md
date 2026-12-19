@@ -3508,6 +3508,14 @@ Feedback for an inflection includes its dictionary entry, such as *huis*
 (house) after *huizen* (houses). All variants share the saved word’s review
 schedule for that direction.
 
+In German → Italian, all three choices must be Italian. Lexifluent names
+the required language in both generation and review. For pairs with two
+large offline wordfreq dictionaries, it also checks each choice locally.
+For example, *kaufen* among Italian answers triggers a retry even if the
+provider would approve it. Resuming an older round skips invalid unanswered
+cards without grading them. This frequency check is conservative. Short,
+rare and shared words still depend on provider review.
+
 Each button shows one gloss so lists of equivalent translations cannot give
 away the answer. Feedback keeps the full translation. Only translated,
 unambiguous selections in the learning language qualify. Reference-language
@@ -4447,6 +4455,9 @@ from the cache without another request. Provider quotas follow the account's pla
 [![Practice voice editor with Piper and Zonos presets, expression controls, and preview playback](docs/screenshots/practice-voices.png)](docs/screenshots/practice-voices.png)
 
 Open **Configure voices…** in the Practice header, even before a round is ready.
+The voice picker expands into free space beside the playback controls and
+Full practice. On narrower windows these groups move onto separate rows.
+Speech status takes up space only while a message is visible.
 Presets have names, enable checkboxes, duplication, removal and ordering controls.
 Enable the voices you want to compare, then select one from the shared **Voice**
 menu. In dictation and listening comprehension, switching voices replays the
@@ -4455,9 +4466,6 @@ slower take. The first enabled preset supplies the initial choice and the fallba
 if the selected preset is removed or disabled. At least one preset must remain enabled.
 
 Piper is initially enabled. Two editable Zonos starters, **Zonos · clear** and
-The voice picker expands into free space beside the playback controls and
-Full practice. On narrower windows these groups move onto separate rows.
-Speech status takes up space only while a message is visible.
 **Zonos · conversational**, are initially unchecked. Select a preset to edit its
 engine, speaker, pace and volume. For Zonos the editor exposes all **27 published
 speaker presets** and **65 steering directions**, grouped into character, pitch,

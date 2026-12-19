@@ -176,11 +176,10 @@ class PracticeService:
 
         return [json.loads(row["body_json"])["surface"] for row in questions]
 
-    @staticmethod
-    def _choices(question: dict) -> list[dict]:
+    def _choices(self, question: dict) -> list[dict]:
         """Build equally formatted buttons from checked content, e.g. retain full glosses only for feedback."""
 
-        return practice.card_choices(json.loads(question["body_json"]))
+        return practice.card_choices(json.loads(question["body_json"]), self._db.pair, practice.Direction(question["direction"]))
 
     def _ensure_content(self, selected: list[dict], build: practice_round.Build, reserved: set[int], *, unseen: bool = False) -> dict:
         """Maintain a small approved variant pool; e.g. cached questions remain available during API outages."""
@@ -254,7 +253,7 @@ class PracticeService:
                 continue
             try:
                 body = draft.card(practice_generate.term(row, direction), direction)
-                practice.card_choices(body)
+                practice.card_choices(body, self._db.pair, direction)
             except ValueError as exc:
                 row["previous_rejection"] = str(exc)
                 continue

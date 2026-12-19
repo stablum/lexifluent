@@ -72,7 +72,10 @@ class FakeGenerator:
               "winkel": ("markt", "kantoor"), "slim": ("slank", "voorzichtig")}
         results = []
         for row in rows:
-            choices = (en if direction == practice.Direction.NL_EN else nl).get(row["surface"], ("radio", "telefoon"))
+            if direction == practice.Direction.NL_EN:
+                choices = en.get(row["surface"], ("radio", "telephone"))
+            else:
+                choices = nl.get(row["surface"], ("radio", "telefoon"))
             distractors = [{"text": text, "explanation": f"{text} has a different meaning.",
                             "kind": "near_meaning"} for text in choices]
             draft = dict(lookup_id=row["lookup_id"], distractors=distractors,
