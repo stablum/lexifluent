@@ -1,5 +1,6 @@
 """Use the same mpv executable for playback and Windows setup checks."""
 
+import functools
 import os
 import re
 import shutil
@@ -51,6 +52,22 @@ def require() -> str:
     if exe := find():
         return exe
     raise RuntimeError("required command not found: mpv")
+
+
+@functools.lru_cache(maxsize=8)
+def supports(exe: str, option: str) -> bool:
+    """Test an optional flag once per player, e.g. secondary ASS styling on Lubuntu."""
+
+    try:
+        result = subprocess.run(
+            [exe, "--no-config", option, "--version"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+            timeout=5,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0
 
 
 def run(args: list[str | Path], *, probe: bool = False, exe: str | Path | None = None) -> None:

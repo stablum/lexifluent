@@ -2933,8 +2933,10 @@ does more:
 - `--sub-color`, `--sub-font-size`, and `--sub-pos` style the primary subtitle.
 - The generated ASS file styles the secondary subtitle with its own color,
   position, and font size.
-- `--secondary-sub-ass-override=no` tells mpv not to override the secondary ASS
-  styling.
+- Lexifluent checks whether mpv accepts `--secondary-sub-ass-override=no`
+  before using it to preserve the secondary ASS styling. Older players such
+  as Lubuntu 24.04's mpv 0.37.0 load both tracks with their default handling
+  of secondary subtitle styles.
 
 The default arrangement is:
 

@@ -288,6 +288,25 @@ class PlaybackPrefsTests(unittest.TestCase):
             english.write_text("1\n00:00:00,000 --> 00:00:01,000\nHello\n", encoding="utf-8")
             self.assertEqual(playback.sidecar_subtitles(video, "en"), [english, primary])
 
+    @mock.patch("lexifluent.mpv_process.run")
+    @mock.patch("lexifluent.mpv_process.supports")
+    def test_dual_tracks_survive_missing_style_option(self, supports, run) -> None:
+        """Keep both tracks on older players, e.g. mpv 0.37 on Lubuntu."""
+
+        with tempfile.TemporaryDirectory() as tmp:
+            video = Path(tmp) / "sample.mkv"
+            tracks = [video.with_suffix(ext) for ext in (".it.srt", ".srt")]
+            for track in tracks:
+                track.write_text("1\n00:00:00,000 --> 00:00:01,000\nHallo\n", encoding="utf-8")
+            for available in (False, True):
+                with self.subTest(available=available):
+                    supports.return_value = available
+                    playback.play_video(video, tracks, playback.PlaybackPrefs.defaults())
+                    args = run.call_args.args[0]
+                    self.assertIn("--sid=1", args)
+                    self.assertIn("--secondary-sid=2", args)
+                    self.assertEqual("--secondary-sub-ass-override=no" in args, available)
+
     @mock.patch("lexifluent.proc.run")
     def test_single_dutch_sidecar_is_explicitly_enabled(self, run: mock.Mock) -> None:
         """Override an mpv subtitles-off preference for a valid Dutch-only row.

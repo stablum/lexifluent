@@ -421,7 +421,10 @@ def play_video(
                 f"--sub-pos={prefs.primary.position:g}",
             ]
         if prefs.dual_subs and len(existing_srt_paths) >= 2:
-            args += ["--secondary-sid=2", "--secondary-sub-ass-override=no"]
+            args.append("--secondary-sid=2")
+            styling = "--secondary-sub-ass-override=no"
+            if mpv_process.supports(mpv_process.find() or "mpv", styling):
+                args.append(styling)
 
         args.append(video_path)
         control = session.control
