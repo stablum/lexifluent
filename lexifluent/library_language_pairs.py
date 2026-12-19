@@ -55,6 +55,10 @@ class Sessions(QtCore.QObject):
             window = library_gui.LibraryWindow(
                 service, app_settings=(self._app_settings, self._registry.base), pipeline_lane=self._pipeline_lane,
             )
+            if QtWidgets.QApplication.platformName() == "windows":
+                from lexifluent import windows_taskbar
+
+                windows_taskbar.configure(window, self._registry.base)
             window.statusBar().check_requested.connect(self._updates.check_now)
             self._updates.status.connect(window.statusBar().show_check_status)
             window.set_pair_menu(partial(self._menu, window))

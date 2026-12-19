@@ -65,7 +65,7 @@ def register(paths: dict[str, Path]) -> None:
             "LEXIFLUENT_SHORTCUT_ARGS": subprocess.list2cmdline(args),
             "LEXIFLUENT_SHORTCUT_ROOT": str(root),
             "LEXIFLUENT_SHORTCUT_NAME": lexifluent.APP_NAME,
-            "LEXIFLUENT_SHORTCUT_ICON": f"{cfg.APP_LOGO.with_suffix('.ico')},0",
+            "LEXIFLUENT_SHORTCUT_ICON": f"{cfg.WINDOWS_ICON},0",
         }
         subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _WINDOWS_SHORTCUT],
                        env=env, check=True)

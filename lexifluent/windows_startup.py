@@ -33,7 +33,7 @@ def supported() -> bool:
     return _winreg is not None
 
 
-def launch_command(out_dir: Path, paths: dict[str, Path] | None = None) -> str:
+def launch_command(out_dir: Path, paths: dict[str, Path] | None = None, *, hidden: bool = True) -> str:
     """Keep the Windows Run command short, e.g. to reopen a spaced path in the tray."""
 
     managed = paths or proc.venv_paths()
@@ -43,8 +43,9 @@ def launch_command(out_dir: Path, paths: dict[str, Path] | None = None) -> str:
         str((cfg.PROJECT_DIR / "lexifluent.pyw").resolve()),
         "--out-dir",
         str(out_dir.resolve()),
-        "--start-hidden",
     ]
+    if hidden:
+        argv.append("--start-hidden")
     return subprocess.list2cmdline(argv)
 
 

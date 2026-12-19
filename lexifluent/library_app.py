@@ -152,11 +152,13 @@ def main(argv: list[str] | None = None) -> int:
         _prepare_keyring_prompts()
     if sys.platform == "win32":
         import ctypes
+        from lexifluent import windows_taskbar
 
         # Give the taskbar its own group even when launched by pythonw.exe.
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Lexifluent.Desktop")
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(windows_taskbar.APP_ID)
     qt_app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv[:1])
-    qt_app.setWindowIcon(QtGui.QIcon(str(cfg.APP_LOGO)))
+    logo = cfg.WINDOWS_ICON if sys.platform == "win32" else cfg.APP_LOGO
+    qt_app.setWindowIcon(QtGui.QIcon(str(logo)))
     library_theme.install(qt_app)
     if args.check_startup:
         print(f"Desktop runtime OK (Qt platform: {qt_app.platformName()}).")

@@ -447,10 +447,11 @@ install and launch it. No terminal commands are required.
 Run `launch.cmd` from Command Prompt to open Lexifluent. The launcher returns
 the prompt while Lexifluent runs in the background without a separate console.
 
-The window, tray, and Linux desktop and menu shortcuts use `logo.png`. Windows desktop
-and Start menu shortcuts use the multi-size `logo.ico` generated from it.
-If an older shortcut shows the Python logo, run `install.cmd` from the updated
-checkout to refresh both shortcuts.
+Windows uses the multi-size `logo.ico` for the window, tray, taskbar, desktop
+and Start menu. Each library window gives Explorer the icon path and a command
+to reopen the same library. Normal updates refresh both shortcuts when **App
+shortcuts** is enabled. Restart Lexifluent after updating to refresh the running
+taskbar button. Linux uses `logo.png` for the window, tray and launchers.
 
 After installation, double-click **lexifluent** on your desktop or open it
 from the Start menu. The installer checks that Python and Qt can start before

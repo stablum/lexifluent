@@ -14,6 +14,7 @@ import lexifluent
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 APP_LOGO = PROJECT_DIR / "logo.png"
+WINDOWS_ICON = APP_LOGO.with_suffix(".ico")
 CLI_SCRIPT = PROJECT_DIR / "lexifluent_cli.py"
 # Content-Length in bytes for the checkpoints in the locked openai-whisper release.
 WHISPER_BYTES = {
