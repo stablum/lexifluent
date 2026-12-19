@@ -293,7 +293,7 @@ class StartupBackupTests(unittest.TestCase):
                     start.return_value.message.connect.assert_called_once_with(
                         window.return_value._ui.trace.append_message,
                     )
-                    self.assertEqual(window.return_value.show.call_count, int(not hidden))
+                    window.return_value.show_at_startup.assert_called_once_with(hidden)
 
 
 if __name__ == "__main__":

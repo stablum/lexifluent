@@ -20,7 +20,6 @@ from lexifluent import library_settings
 from lexifluent import library_types as types
 from lexifluent import library_widgets
 from lexifluent import library_workers
-from lexifluent import windows_startup
 
 
 class WindowActionsMixin:
@@ -113,7 +112,7 @@ class WindowActionsMixin:
                 str(int(cfg.DEFAULT_LIBRARY_MINIMIZE_TO_TRAY)),
             )
             in {"1", "True", "true"},
-            windows_startup.is_enabled(self._app_root),
+            library_settings.startup.is_enabled(self._app_root),
             recent,
             self._service.db.setting("channel_published_after", ""),
             self._service.video_prefs(),
@@ -129,11 +128,11 @@ class WindowActionsMixin:
     def _save_settings(self, values: library_settings.SettingsValues, current: library_settings.SettingsValues) -> bool:
         """Apply changes from the Settings tab and update live scheduling and clients."""
 
-        if values.start_with_windows != current.start_with_windows and windows_startup.supported():
+        if values.start_at_login != current.start_at_login and library_settings.startup.supported():
             try:
-                windows_startup.set_enabled(values.start_with_windows, self._app_root)
+                library_settings.startup.set_enabled(values.start_at_login, self._app_root)
             except (OSError, RuntimeError) as exc:
-                QtWidgets.QMessageBox.warning(self, i18n.tr('Could not update Windows startup'), str(exc))
+                QtWidgets.QMessageBox.warning(self, i18n.tr('Could not update automatic startup'), str(exc))
                 return False
         language_changed = values.ui_language != current.ui_language
         cookies_changed = bool(values.cookies_from_browser.strip()) and (

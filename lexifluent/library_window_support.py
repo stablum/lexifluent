@@ -655,7 +655,8 @@ class WindowRuntimeMixin(library_window_menus.MenusMixin):
             "minimize_to_tray",
             str(int(cfg.DEFAULT_LIBRARY_MINIMIZE_TO_TRAY)),
         ) in {"1", "True", "true"}
-        if not self._quitting and minimize and self._tray.isVisible():
+        if (not self._quitting and minimize and self._tray.isVisible()
+                and QtWidgets.QSystemTrayIcon.isSystemTrayAvailable()):
             event.ignore()
             self.hide()
             if self._service.db.setting("tray_hint_shown", "0") != "1":

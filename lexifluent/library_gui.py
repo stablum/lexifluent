@@ -37,7 +37,6 @@ from lexifluent import library_widgets
 from lexifluent import library_workers
 from lexifluent import library_vocabulary
 from lexifluent import pipeline_progress as progress
-from lexifluent import windows_startup
 
 
 if TYPE_CHECKING:
@@ -361,11 +360,11 @@ class LibraryWindow(
     def _set_pair_foreground(self, active: bool) -> None:
         """Give the selected pair the tray icon and popup notifications."""
 
-        self._tray.setVisible(active and QtWidgets.QSystemTrayIcon.isSystemTrayAvailable())
+        self._tray.setVisible(active)
         self._notifications.set_active(active)
         if active and self._settings is not None:
             self._settings.refresh_shared(
-                self._app_db.setting("ui_language", "en"), windows_startup.is_enabled(self._app_root),
+                self._app_db.setting("ui_language", "en"), library_settings.startup.is_enabled(self._app_root),
                 library_theme.saved_size(self._app_db), library_theme.saved_exercise_scale(self._app_db),
             )
 

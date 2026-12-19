@@ -3,6 +3,7 @@
 Example: the window saves `SettingsPage.values()` when the user chooses Save.
 """
 
+import os
 from typing import NamedTuple
 
 from PySide6 import QtCore
@@ -16,7 +17,10 @@ from lexifluent import library_notifications
 from lexifluent import library_practice_reminders
 from lexifluent import playback
 from lexifluent import playback_progress
-from lexifluent import windows_startup
+if os.name == "nt":
+    from lexifluent import windows_startup as startup
+else:
+    from lexifluent import linux_desktop as startup
 
 
 class SettingsValues(NamedTuple):
@@ -28,7 +32,7 @@ class SettingsValues(NamedTuple):
     check_hours: float
     cookies_from_browser: str
     minimize_to_tray: bool
-    start_with_windows: bool
+    start_at_login: bool
     channel_recent_limit: int
     channel_published_after: str
     download: download_prefs.VideoPrefs = download_prefs.VideoPrefs()
@@ -141,11 +145,8 @@ class SettingsPage(QtWidgets.QWidget):
         self._cutoff.setSpecialValueText(i18n.tr('No cutoff'))
         self._tray = QtWidgets.QCheckBox(i18n.tr('Keep checking when the window is closed'))
         self._startup = QtWidgets.QCheckBox(i18n.tr('Start quietly in the system tray when I sign in'))
-        self._startup.setObjectName("startWithWindows")
-        startup_available = windows_startup.supported()
-        self._startup.setEnabled(startup_available)
-        if not startup_available:
-            self._startup.setToolTip(i18n.tr('Available only on Windows'))
+        self._startup.setObjectName("startAtLogin")
+        self._startup.setEnabled(startup.supported())
         form.addRow(i18n.tr('Check every'), self._hours)
         form.addRow(i18n.tr('Watched threshold'), self._watched)
         form.addRow(i18n.tr('mpv seek step'), self._seek)
@@ -155,15 +156,15 @@ class SettingsPage(QtWidgets.QWidget):
         form.addRow(i18n.tr('Recent history'), self._recent)
         form.addRow(i18n.tr('Published since'), self._cutoff)
         form.addRow(i18n.tr('Background'), self._tray)
-        form.addRow(i18n.tr('Windows'), self._startup)
+        form.addRow(i18n.tr('Startup'), self._startup)
         self._notifications = library_notifications.NotificationSettings()
         form.addRow(self._notifications)
         self._practice_reminders = library_practice_reminders.ReminderSettings()
         form.addRow(self._practice_reminders)
         note = QtWidgets.QLabel(
             i18n.tr(
-                'Scheduled checks run while the app is open or living in the system tray. Start with '
-                'Windows is per-user and needs no administrator rights. Recent history applies '
+                'Scheduled checks run while the app is open or living in the system tray. Automatic '
+                'startup is per-user and needs no administrator rights. Recent history applies '
                 'independently to Videos and Streams; Shorts are ignored. Older untouched remote entries '
                 'are removed; download, watch, and removal history are always preserved.',
             )
@@ -225,7 +226,7 @@ class SettingsPage(QtWidgets.QWidget):
         cutoff = QtCore.QDate.fromString(values.channel_published_after, "yyyy-MM-dd")
         self._cutoff.setDate(cutoff if cutoff.isValid() else self._cutoff.minimumDate())
         self._tray.setChecked(values.minimize_to_tray)
-        self._startup.setChecked(values.start_with_windows)
+        self._startup.setChecked(values.start_at_login)
         self._notifications.load(values.notifications)
         self._practice_reminders.load(values.practice_reminders)
         self.saved_values = self.values()
@@ -238,12 +239,12 @@ class SettingsPage(QtWidgets.QWidget):
         language = i18n.normalize(language)
         if self._language.currentData() == saved.ui_language:
             self._language.setCurrentIndex(self._language.findData(language))
-        if self._startup.isChecked() == saved.start_with_windows:
+        if self._startup.isChecked() == saved.start_at_login:
             self._startup.setChecked(startup)
         if self._exercise_scale.value() == saved.exercise_scale:
             self._exercise_scale.setValue(exercise_scale)
         self.saved_values = saved._replace(
-            ui_language=language, start_with_windows=startup, exercise_scale=exercise_scale,
+            ui_language=language, start_at_login=startup, exercise_scale=exercise_scale,
         )
         self.refresh_font_size(font_size)
 

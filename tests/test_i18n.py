@@ -219,7 +219,7 @@ class WidgetTests(unittest.TestCase):
         library_theme.apply_size(10)
         self.assertEqual(field.font().pointSize(), 10)
 
-    @mock.patch("lexifluent.library_window_actions.windows_startup.is_enabled", return_value=False)
+    @mock.patch("lexifluent.library_settings.startup.is_enabled", return_value=False)
     def test_font_size_shortcuts_with_settings_focused(self, _startup) -> None:
         """Exercise actual View shortcuts while preserving unfinished Settings edits."""
 
@@ -303,7 +303,7 @@ class WidgetTests(unittest.TestCase):
         self.assertEqual(choice.font().pointSize(), 17)
 
     @mock.patch("lexifluent.library_window_actions.QtWidgets.QMessageBox.information")
-    @mock.patch("lexifluent.library_window_actions.windows_startup.is_enabled", return_value=False)
+    @mock.patch("lexifluent.library_settings.startup.is_enabled", return_value=False)
     def test_saving_language_persists_without_restarting_work(self, _startup, notice) -> None:
         """Follow the real settings save path; e.g. Italian survives a fresh catalog connection and updates open controls."""
 

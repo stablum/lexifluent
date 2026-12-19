@@ -140,7 +140,7 @@ class WatchedTests(unittest.TestCase):
         self.assertTrue(effective.completed)
         self.assertEqual(effective.position_seconds, 85)
 
-    @mock.patch("lexifluent.windows_startup.is_enabled", return_value=False)
+    @mock.patch("lexifluent.library_settings.startup.is_enabled", return_value=False)
     def test_settings_control_saves_threshold_and_survives_restart(self, _startup) -> None:
         """Use real edited values and the production settings persistence action.
 

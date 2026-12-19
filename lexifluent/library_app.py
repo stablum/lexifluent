@@ -176,9 +176,7 @@ def main(argv: list[str] | None = None) -> int:
                 exercise_scale=library_theme.saved_exercise_scale(sessions.settings),
             )
             window = sessions.window(registry.active)
-            start_in_tray = args.start_hidden and QtWidgets.QSystemTrayIcon.isSystemTrayAvailable()
-            if not start_in_tray:
-                window.show()
+            window.show_at_startup(args.start_hidden)
             qt_app.setProperty("restartRequested", False)
             result = _run_desktop(qt_app)
         if result == 0 and qt_app.property("restartRequested"):

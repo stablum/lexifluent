@@ -196,10 +196,56 @@ class DetailPanelTests(unittest.TestCase):
             warning.assert_not_called()
             self.assertEqual(library_db.LibraryDb(db.path).setting("check_hours", ""), "6")
 
-    @mock.patch("lexifluent.library_window_actions.windows_startup.supported", return_value=True)
-    @mock.patch("lexifluent.library_window_actions.windows_startup.set_enabled")
-    @mock.patch("lexifluent.library_window_actions.windows_startup.is_enabled")
-    def test_gui_settings_control_windows_login_start(
+    def test_login_visibility(self) -> None:
+        """Cover manual launches, a delayed login panel and a desktop without a tray."""
+
+        window = mock.Mock(_quitting=False)
+        window._tray.isVisible.return_value = True
+        with (
+            mock.patch.object(QtWidgets.QSystemTrayIcon, "isSystemTrayAvailable") as available,
+            mock.patch.object(QtCore.QTimer, "singleShot") as timer,
+        ):
+            available.return_value = True
+            library_gui.LibraryWindow.show_at_startup(window, False)
+            window.show.assert_called_once()
+            window.show.reset_mock()
+            library_gui.LibraryWindow.show_at_startup(window, True)
+            timer.assert_not_called()
+            available.return_value = False
+            library_gui.LibraryWindow.show_at_startup(window, True)
+            timer.assert_called_once_with(10000, window, window._check_login_tray)
+            available.return_value = True
+            library_gui.LibraryWindow._check_login_tray(window)
+            window.show.assert_not_called()
+            available.return_value = False
+            library_gui.LibraryWindow._check_login_tray(window)
+            window.show.assert_called_once()
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux login integration")
+    def test_linux_login_checkbox(self) -> None:
+        """Save the same checkbox on Linux, e.g. after installing in a custom environment."""
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, XDG_CONFIG_HOME=tmp):
+            root = Path(tmp)
+            current = library_settings.SettingsValues(4, "", True, False, 50, "")
+            window = mock.Mock(_app_root=root)
+            window._service.apply_retention.return_value = 0
+            page = library_settings.SettingsPage(current)
+            box = page.findChild(QtWidgets.QCheckBox, "startAtLogin")
+            self.assertTrue(box.isEnabled())
+            for enabled in (True, False):
+                box.click()
+                values = page.values()
+                self.assertEqual(values.start_at_login, enabled)
+                self.assertTrue(library_gui.LibraryWindow._save_settings(window, values, current))
+                self.assertEqual(library_settings.startup.is_enabled(root), enabled)
+                current = values
+            page.deleteLater()
+
+    @mock.patch("lexifluent.library_settings.startup.supported", return_value=True)
+    @mock.patch("lexifluent.library_settings.startup.set_enabled")
+    @mock.patch("lexifluent.library_settings.startup.is_enabled")
+    def test_gui_settings_control_login_start(
         self,
         is_enabled: mock.Mock,
         set_enabled: mock.Mock,

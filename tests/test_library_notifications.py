@@ -387,7 +387,7 @@ class TrayNotificationTests(unittest.TestCase):
         self.assertFalse(self._window._busy)
         self.assertFalse(self._notifier._balloon.isVisible())
 
-    @mock.patch("lexifluent.windows_startup.is_enabled", return_value=False)
+    @mock.patch("lexifluent.library_settings.startup.is_enabled", return_value=False)
     def test_settings_save_reload_and_disabled_controls(self, _startup) -> None:
         """Persist every tuning control and apply deactivation immediately.
 

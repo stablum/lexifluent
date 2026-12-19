@@ -370,7 +370,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Retention metadata memory | durable info sidecars prevent old videos from re-queuing |
 | Library close behavior | keep running in the system tray; explicit Quit closes owned mpv/workers |
 | Library database backups | one asynchronous verified snapshot per startup; newest `10` retained under `<output root>/library/backups` |
-| Start with Windows | disabled; optional per-user quiet tray launch |
+| Start at sign-in | disabled; optional per-user quiet tray launch |
 | Library activity trace | hidden by default; last `5,000` lines retained per session |
 | Library pipeline display | segmented per-video phase bar with live stage wording |
 | Library watched-progress sample | every `5` seconds during mpv playback |
@@ -663,13 +663,16 @@ restoring the window, recovering even when Windows hid it while Qt still
 considered it visible. **Start quietly in the system tray** remains controlled
 by the application's explicit startup flag.
 
-Open **Settings**, enable **Start quietly in the system tray when I
-sign in**, and click Save to start the library with the current Windows user.
-This writes one exact value under the current user's standard Windows Run key,
-needs no administrator rights, preserves the selected output root, and uses
-`pythonw.exe`, so login does not flash a terminal. Disabling the checkbox removes
-only that value. Manual launches still open the main window normally. On Linux
-and WSL, Settings saves preferences without a Windows startup registration.
+In **Settings → Startup**, enable **Start quietly in the system tray when I
+sign in** and click **Save**. This applies to your account across language
+pairs and keeps your selected library folder. Clear the checkbox and save to
+stop automatic launches. Opening the app yourself still shows the main window.
+
+The same setting works on Windows and Linux desktops that support XDG
+Autostart, including Lubuntu’s LXQt. No administrator access is needed.
+At sign-in Lexifluent allows up to ten seconds for the tray to appear.
+If no tray is available, the window opens so you can still reach the app.
+Closing the window without a tray quits the app.
 
 Use the same non-default output root as the CLI:
 
@@ -1171,7 +1174,7 @@ The library contains:
   and a scrollable bilingual chapter list with exact jump points;
 - manual Check, Download/Repair/Resume, Pause, Cancel, Play, Open on YouTube,
   and exact-yield removal actions;
-- configurable browser cookies, check interval, and current-user Windows login start;
+- configurable browser cookies, check interval, and automatic startup at sign-in;
 - an optional timestamped activity trace for live pipeline and subprocess output;
 - a system tray so periodic checks continue when the main window is closed;
 - aggregated, dismissible new-video balloons for pinned channels, with a full
@@ -1415,7 +1418,7 @@ Choose **English**, **Nederlands**, **Français**, **Italiano**, **Deutsch**, or
 default. German and Spanish are available from version **0.7.3**.
 Language names always appear in their own language so the selector remains
 recognizable. Save to switch the interface in open windows without restarting.
-Existing messages and exercise content stay as displayed. The interface setting and Windows startup
+Existing messages and exercise content stay as displayed. The interface setting and automatic startup
 preference apply across pairs. Exercise languages follow the selected pair.
 
 The interface choice covers library menus, filters, table headings, dialogs,
@@ -1496,7 +1499,7 @@ Pre-upgrade snapshots are named `catalog-before-vN-*.sqlite3` and stay alongside
 the daily snapshots until you remove them. Use the restore steps below to open
 a pre-upgrade snapshot with the previous app version.
 
-Every library startup, including a quiet Windows tray launch, schedules one
+Every library startup, including a quiet tray launch, schedules one
 database backup on its own background worker. The window opens without waiting
 for the copy, and channel checks, downloads, and playback keep their own workers.
 Backups live in `<output root>/library/backups`, beside `catalog.sqlite3`; custom
@@ -1668,7 +1671,7 @@ independently of pinned-channel notifications and set **Snooze for** from **1–
 hours**, default **12**. Disabling the reminder removes its section immediately.
 The reminder uses local SQLite history.
 They cannot appear while the library process is fully quit; the existing
-**Start with Windows** option can keep the library available in the tray.
+**Start quietly in the system tray when I sign in** option can keep the library available in the tray.
 
 ### Responsiveness And Derived-State Safety
 
@@ -4945,6 +4948,7 @@ High-level groups:
 | `lexifluent.library_gui` | Main native window, catalog layout, and widget wiring. |
 | `lexifluent.library_workspaces` | Tab routing, lazy loading, and Practice opening feedback and retry. |
 | `lexifluent.library_bootstrap` / `library_app` | Interruptible managed Qt runtime bootstrap and desktop entry point. |
+| `lexifluent.linux_desktop` | Shared Linux menu and login launcher. Settings manages `$XDG_CONFIG_HOME/autostart/lexifluent.desktop` (default `~/.config/autostart/lexifluent.desktop`). |
 | `lexifluent.windows_startup` | Exact per-user HKCU Run registration and safely quoted quiet-tray launch command. |
 
 The central data model is:
@@ -5526,11 +5530,11 @@ This repository is licensed under the GNU General Public License version 3. See
 - SRT parsing is intentionally pragmatic, not a full subtitle spec
   implementation.
 - Compaction heuristics are tuned for readability, not linguistic perfection.
-- Login startup registration is available on Windows.
+- Automatic startup requires a desktop session that processes login entries.
 - `--force` is broad: for URL inputs it redownloads the video too.
 - Periodic channel checks require the native app process to be open or in the
   system tray; the optional current-user login setting starts it quietly, but
-  there is intentionally no privileged Windows service or scheduled task.
+  there is intentionally no privileged background service.
 - YouTube flat channel listings omit some upload timestamps. Atom enriches the
   latest entries, while remaining retained rows are hydrated one at a time at
   the configured gentle pace and can temporarily show `—` for their date.

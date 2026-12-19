@@ -135,6 +135,20 @@ class MenusMixin:
         self._tray_menu = menu
         tray.setContextMenu(menu)
         tray.activated.connect(self._tray_activated)
-        if QtWidgets.QSystemTrayIcon.isSystemTrayAvailable():
-            tray.show()
+        # Qt registers visible icons when a late panel becomes available.
+        tray.show()
         return tray
+
+    def show_at_startup(self, quiet: bool) -> None:
+        """Allow a login panel to start, e.g. LXQt may launch alongside the app."""
+
+        if not quiet:
+            self.show()
+        elif not QtWidgets.QSystemTrayIcon.isSystemTrayAvailable():
+            QtCore.QTimer.singleShot(10000, self, self._check_login_tray)
+
+    def _check_login_tray(self) -> None:
+        """Keep the library reachable, e.g. on desktops without a tray host."""
+
+        if not self._quitting and self._tray.isVisible() and not QtWidgets.QSystemTrayIcon.isSystemTrayAvailable():
+            self.show()

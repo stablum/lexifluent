@@ -44,7 +44,8 @@ class InstallationTests(unittest.TestCase):
             system.name, system.environ = "posix", {}
             desktop.register(paths)
         entry = write.call_args.args[1]
-        self.assertIn(f"Icon={desktop._desktop_value(str(cfg.APP_LOGO))}", entry.splitlines())
+        icon_path = str(cfg.APP_LOGO).replace("\\", "\\\\")
+        self.assertIn(f"Icon={icon_path}", entry.splitlines())
 
     @unittest.skipUnless(sys.platform == "linux", "Linux desktop permissions")
     def test_linux_shortcut_refresh(self) -> None:
