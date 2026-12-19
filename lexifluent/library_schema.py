@@ -276,6 +276,12 @@ class SchemaDbMixin:
 
         self._word_sync(conn, set())
         self._practice_check_rounds(conn)
+        if self.pair.key == "de-it":
+            # Give newly bundled contrasts one turn even if the previous cloud attempt hit quota.
+            added = conn.execute("INSERT OR IGNORE INTO settings(key,value) VALUES('german_sound_groups','1')")
+            if added.rowcount:
+                conn.execute("UPDATE practice_preparation SET next_at=0 WHERE track='practice:sound_nl' "
+                             "AND owner IS NULL AND failures>0")
         self._sentence_retire_old_rounds(conn)
         if self.pair.learning == "nl":
             grammar_db.seed(conn)

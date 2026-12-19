@@ -14,11 +14,63 @@ from PySide6 import QtTest, QtWidgets
 from lexifluent import library_db, library_practice_ready, listening_voices
 from lexifluent import practice, practice_ready, practice_sequence, practice_service
 from lexifluent import practice_tracks, pronunciation
+from lexifluent import language_pairs, sound_pairs
 from tests import listening_fixtures, practice_fixtures
 
 
 class SoundPreparationTests(unittest.TestCase):
     """Run real Qt workers against an isolated catalog, e.g. before the first quiz opens."""
+
+    def test_german_contrasts(self):
+        """Check all playable directions with eSpeak, including umlauts and ß."""
+        pair = language_pairs.LanguagePair.parse("de-it")
+        words = list(sound_pairs.available(pair))
+        phones = sound_pairs.transcribe(words, "de")
+        self.assertEqual(len(words), 99)
+        for word in words:
+            draft = sound_pairs.reviewed(1, word, pair)["draft"]
+            options = [word, *(d["text"].lower() for d in draft["distractors"])]
+            self.assertEqual(len(set(options)), 3)
+            self.assertFalse(sound_pairs.rejection(options, phones), word)
+        self.assertIn("kette", sound_pairs.hints("Kutte", "de"))
+        self.assertIsNone(sound_pairs.reviewed(1, "Kutte", language_pairs.LanguagePair.parse("de-fr")))
+
+    def test_german_first_round_without_text_requests(self):
+        """Replay the laptop's 14 captured forms with a cold catalog and unavailable provider."""
+        words = ("Gänsehaut Kutte überstehen bettelten Vermummten harten erklingen Stil "
+                 "Damals herbeikommen drin nasse kriegen miterlebst").split()
+        pair = language_pairs.LanguagePair.parse("de-it")
+        with tempfile.TemporaryDirectory() as root:
+            db = library_db.LibraryDb(pair.root(Path(root)) / "library" / "catalog.sqlite3")
+            db.initialize()
+            practice_fixtures.seed(db, [(word, "prova", word) for word in words])
+            provider = practice_fixtures.FakeGenerator()
+            provider.available = False
+            speech = listening_fixtures.Speech()
+            audio = pronunciation.Audio(db, speech=speech)
+            engine = practice_service.PracticeService(db, provider, audio=audio)
+            opts = practice.RoundOptions(direction=practice.Direction.SOUND, count=10)
+            engine.start(opts, lambda _: None, background=True, cached_first=True)
+            speech.available = False
+            session = engine.start(opts, lambda _: None, cached_only=True)
+            self.assertEqual(db.practice_summary(session)["planned"], 10)
+            self.assertEqual(len(speech.calls), 10)
+            self.assertFalse(provider.calls)
+
+    def test_new_groups_reopen_quota_failure_only_once(self):
+        """Recover from an old cloud cooldown without resetting every retry on startup."""
+        pair = language_pairs.LanguagePair.parse("de-it")
+        track = practice_tracks.Track.SOUND.value
+        with tempfile.TemporaryDirectory() as root:
+            db = library_db.LibraryDb(pair.root(Path(root)) / "library" / "catalog.sqlite3")
+            db.initialize()
+            with db._connect() as conn:
+                conn.execute("DELETE FROM settings WHERE key='german_sound_groups'")
+            for first in (True, False):
+                self.assertTrue(db.practice_prepare_claim(track, "test"))
+                db.practice_prepare_done(track, "test", "HTTP 429")
+                db.initialize()
+                self.assertEqual(db.practice_prepare_status(track)["next_at"] == 0, first)
 
     @mock.patch.object(listening_voices, "available", return_value=True)
     def test_guided_start_prepares_sound_and_repairs_audio(self, _available):

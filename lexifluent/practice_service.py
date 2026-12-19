@@ -12,8 +12,7 @@ import time
 from collections.abc import Callable
 from collections.abc import Sequence
 
-from lexifluent import ai_profiles, i18n
-from lexifluent import language_pairs
+from lexifluent import i18n
 from lexifluent import openai_client
 from lexifluent import practice_round
 from lexifluent import practice
@@ -80,7 +79,8 @@ class PracticeService:
     def _refill_stock(self, track: practice_tracks.Track, opts: practice.RoundOptions, previous: Sequence[dict]) -> list[dict]:
         """Read a replacement only while its source round and answers still match."""
 
-        return self._db.practice_stock(track, opts, practice_ready.question_policy(self), refill_key=self._refill_key(previous))
+        policy = practice_ready.question_policy(self, opts.direction)
+        return self._db.practice_stock(track, opts, policy, refill_key=self._refill_key(previous))
 
     @staticmethod
     def _refill_key(previous: Sequence[dict]) -> str:
@@ -101,15 +101,17 @@ class PracticeService:
             candidates = self._db.practice_spare_candidates("practice", opts, candidates)
         if not candidates:
             raise practice_round.NothingToPractice("no_words", i18n.tr('Capture words from the subtitles in mpv and let their translations finish first.'))
-        generation = {**practice_ready.question_policy(self), "direction": opts.direction.value}
+        generation = {**practice_ready.question_policy(self, opts.direction), "direction": opts.direction.value}
         answered = {row["word_id"] for row in previous if row["submitted"]}
         candidates = [row for row in candidates if row["word_id"] not in answered]
         seed = self._carryover(previous, candidates, opts, generation) if previous else {}
         candidates = [row for row in candidates if row["lookup_id"] not in seed]
         reserved = self._db.practice_reserved("practice", opts) if spare else set()
         unused = self._db.practice_unused("practice", generation, reserved=reserved)
+        local = sound_pairs.available(self._db.pair) if opts.direction == practice.Direction.SOUND else {}
         for row in candidates:
-            row["unused"] = row["lookup_id"] in unused
+            first_local = not row["attempts"] and row["surface"].strip().lower() in local
+            row["unused"] = row["lookup_id"] in unused or first_local
         selector = word_select.Selector(policy)
 
         def select(rows, count):
@@ -190,7 +192,7 @@ class PracticeService:
 
         cached, pending = {}, []
         direction = build.opts.direction
-        policy = practice_ready.question_policy(self)
+        policy = practice_ready.question_policy(self, direction)
         pools = self._db.practice_cached([row["lookup_id"] for row in selected], direction.value, policy)
         for row in selected:
             variants = []
@@ -205,16 +207,16 @@ class PracticeService:
                 variants.append(item)
             if variants:
                 cached[row["lookup_id"]] = variants[0]
-            if (not variants and direction == practice.Direction.SOUND and ai_profiles.using_workers_ai()
-                    and self._db.pair == language_pairs.DEFAULT):
-                if reviewed := sound_pairs.reviewed(row["lookup_id"], row["surface"]):
+            if not variants and direction == practice.Direction.SOUND and not pool:
+                if reviewed := sound_pairs.reviewed(row["lookup_id"], row["surface"], self._db.pair):
                     cached.update(self._cache([row], [reviewed], direction, policy))
                     continue
             # Automatic rounds otherwise keep reusing the headword forever. Give a due review
             # one chance to introduce a form while keeping the original available offline.
             due_form = (build.background and direction != practice.Direction.SOUND and len(pool) == 1
                         and row["due_at"] is not None and row["due_at"] <= time.time())
-            replenish = due_form or (not build.cached_first and len(variants) < 3)
+            replenish = due_form or (not build.cached_first and len(variants) < 3
+                                     and direction != practice.Direction.SOUND)
             if not variants or (replenish and variants[0]["uses"] > 0):
                 row["prior_forms"] = [json.loads(item["body_json"])["surface"] for item in pool]
                 pending.append(row)

@@ -244,11 +244,16 @@ def owner_alive(owner: str) -> bool:
         return True
 
 
-def question_policy(engine) -> dict:
+def question_policy(engine, direction=None) -> dict:
     """Identify checked question stock, e.g. speech uses the same round as the foreground."""
 
     provider = engine._provider
-    return dict(model=provider.model, reasoning=provider.reasoning, prompt_version=engine.start.prompt_version)
+    version = engine.start.prompt_version
+    if direction == practice.Direction.SOUND:
+        from lexifluent import practice_generate
+
+        version = practice_generate.SOUND_VERSION
+    return dict(model=provider.model, reasoning=provider.reasoning, prompt_version=version)
 
 
 @contextlib.contextmanager
@@ -300,8 +305,7 @@ def serialized(kind: str, version: int, *, materialize: str | None = None):
 
             db = engine._db
             track = practice_tracks.Track.for_options(kind, opts)
-            provider = engine._provider
-            policy = {"model": provider.model, "reasoning": provider.reasoning, "prompt_version": version}
+            policy = question_policy(engine, track.direction)
             with preparing(db, track.value, report) as progress:
                 # Recheck under ownership: the learner may have opened a round while this job waited.
                 if session := db.practice_ready(kind, opts, policy):

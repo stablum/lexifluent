@@ -3466,9 +3466,19 @@ recordings for unopened rounds after a voice change or a missing file.
 If too few choices pass review, approved questions stay cached across retries,
 but the round waits for the full requested count.
 
-For Dutch–English Sound alike with Workers AI, saved words in built-in Dutch
-minimal-pair sets can use those checked choices offline. Other saved words still
-use generated and independently checked choices.
+Sound alike prioritizes built-in, checked contrasts for Dutch–English and
+German–Italian alongside unused approved questions. For example, **Stil**,
+**Stahl** and **Stall** form a German group with Italian feedback. Each of the
+33 German groups works in all three directions. With enough eligible terms
+and an installed local Piper voice, a full round can be prepared without any
+cloud requests, even after a free text quota runs out. The same due dates,
+round size and review settings still apply. Cloud voices may use speech quota.
+
+For uncovered words, the configured model can use nearby spellings from
+the local word frequency list as suggestions. Generated choices still go
+through pronunciation checks where supported and independent AI review.
+Translation-only prompt revisions now leave the sound quiz cache version
+unchanged. Older incompatible or flagged questions stay excluded.
 
 ### Adaptive Vocabulary Practice
 

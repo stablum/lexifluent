@@ -134,7 +134,7 @@ class PracticeReady(QtCore.QObject):
             return refill
         if not fresh and track == practice_tracks.Track.LISTENING and engine.pending_dictation_audio():
             return True
-        policy = practice_ready.question_policy(engine)
+        policy = practice_ready.question_policy(engine, track.direction)
         stock = self._db.practice_stock(track, opts, policy)
         if stock:
             if track == practice_tracks.Track.SOUND:
