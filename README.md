@@ -1176,7 +1176,8 @@ The library contains:
 - sortable, resizable, and reorderable pipeline, watched, title, channel,
   published, downloaded, duration, size, and view-count columns;
 - a selected-video inspector with a scrollable description, local path, errors,
-  and a scrollable bilingual chapter list with exact jump points;
+  and a scrollable bilingual chapter list with exact jump points. Click the
+  YouTube ID beneath the title to open the video in your default browser;
 - manual Check, Download/Repair/Resume, Pause, Cancel, Play, Open on YouTube,
   and exact-yield removal actions;
 - configurable browser cookies, check interval, and automatic startup at sign-in;

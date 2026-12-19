@@ -18,6 +18,7 @@ from unittest import mock
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6 import QtCore  # noqa: E402
+from PySide6 import QtGui  # noqa: E402
 from PySide6 import QtTest  # noqa: E402
 from PySide6 import QtWidgets  # noqa: E402
 
@@ -51,6 +52,32 @@ class DetailPanelTests(unittest.TestCase):
         """
 
         cls._app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+    def test_click_youtube_id(self) -> None:
+        """Check browser dispatch even with markup in metadata, e.g. a channel named <b>."""
+
+        record = self._record(Path(__file__))._replace(local=None)
+        origin = record.meta.origin._replace(channel='<a href="https://example.org">A & B</a>')
+        panel = library_widgets.DetailPanel()
+        panel.set_record(record._replace(meta=record.meta._replace(origin=origin)))
+        facts = panel.findChild(QtWidgets.QLabel, "detailFacts")
+        self.assertEqual(facts.text().count("<a "), 1)
+        self.assertIn("A &amp; B", facts.text())
+        self.assertTrue(facts.openExternalLinks())
+        # Intercept Qt's link signal so the test never launches a browser.
+        facts.setOpenExternalLinks(False)
+        links = QtTest.QSignalSpy(facts.linkActivated)
+        facts.resize(1600, 60)
+        doc = QtGui.QTextDocument()
+        doc.setHtml(facts.text())
+        prefix, video_id = doc.toPlainText().rsplit(" ", 1)
+        x = facts.fontMetrics().horizontalAdvance(prefix + " " + video_id[:5])
+        pos = QtCore.QPoint(x, facts.height() // 2)
+        QtTest.QTest.mouseClick(facts, QtCore.Qt.MouseButton.LeftButton, pos=pos)
+        self.assertEqual(links.count(), 1)
+        self.assertEqual(links.at(0), ["https://www.youtube.com/watch?v=aaaaaaaaaaa"])
+        panel.set_record(None)
+        self.assertEqual(facts.text(), "")
 
     def test_bilingual_chapters_emit_seek_time(self) -> None:
         """Show both titles and emit the exact double-click timestamp.

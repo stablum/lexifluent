@@ -5,6 +5,7 @@ Example: `AddChannelDialog(parent).values()` returns subscription input.
 
 from __future__ import annotations
 
+import html
 from datetime import datetime
 
 from PySide6 import QtCore
@@ -155,7 +156,9 @@ class DetailPanel(QtWidgets.QFrame):
         self._facts = QtWidgets.QLabel("")
         self._facts.setObjectName("detailFacts")
         self._facts.setWordWrap(True)
-        self._facts.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
+        self._facts.setTextFormat(QtCore.Qt.TextFormat.RichText)
+        self._facts.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextBrowserInteraction)
+        self._facts.setOpenExternalLinks(True)
         self._error = QtWidgets.QTextEdit()
         self._error.setObjectName("detailError")
         self._error.setReadOnly(True)
@@ -251,9 +254,18 @@ class DetailPanel(QtWidgets.QFrame):
         meta = record.meta
         self._title.setText(meta.identity.title)
         published = library_model.format_timestamp(meta.origin.published_at)
-        facts = [meta.origin.channel, i18n.tr('Published {published}', published=published), i18n.tr('YouTube ID {video_id}', video_id=meta.identity.video_id)]
+        # Only the validated ID can introduce markup into the selectable facts.
+        video_id = meta.identity.video_id
+        link = html.escape(video_id)
+        if youtube.YOUTUBE_VIDEO_ID_RE.fullmatch(video_id):
+            link = f'<a href="https://www.youtube.com/watch?v={video_id}">{video_id}</a>'
+        facts = [
+            html.escape(meta.origin.channel),
+            html.escape(i18n.tr('Published {published}', published=published)),
+            i18n.tr('YouTube ID {video_id}', video_id=link),
+        ]
         if record.local:
-            facts.append(str(record.local.path))
+            facts.append(html.escape(str(record.local.path)))
         if record.history:
             if record.history.downloaded_at is not None:
                 facts.append(i18n.tr('Last downloaded {value}', value=library_model.format_timestamp(record.history.downloaded_at)))
