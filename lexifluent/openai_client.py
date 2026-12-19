@@ -92,7 +92,7 @@ def _messages(payload: dict) -> list[dict[str, str]]:
 
 
 def _chat_request(args: argparse.Namespace, profile: ai_profiles.Profile, payload: dict) -> dict:
-    """Translate the app's prompt and schema to Groq Chat Completions."""
+    """Translate the app's prompt and schema to Groq or OpenRouter Chat Completions."""
 
     body = {"model": payload["model"], "messages": _messages(payload)}
     if limit := payload.get("max_output_tokens"):
@@ -104,6 +104,9 @@ def _chat_request(args: argparse.Namespace, profile: ai_profiles.Profile, payloa
             # Keep the original schema for best-effort decoding and validate it in the caller.
             schema["strict"] = False
         body["response_format"] = {"type": fmt["type"], "json_schema": schema}
+        if profile.provider == ai_profiles.Provider.OPENROUTER:
+            # Only route schema requests to endpoints that honor the supplied parameters.
+            body["provider"] = {"require_parameters": True}
     if effort := payload.get("reasoning", {}).get("effort"):
         body["reasoning_effort"] = effort
     data = _request(args, f"{profile.api_root()}/chat/completions", profile.spec.label, profile.api_key(), body)

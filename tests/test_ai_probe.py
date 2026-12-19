@@ -33,12 +33,13 @@ class ProbeTests(unittest.TestCase):
         """Use the temporary key for just the selected provider and ignore unrelated active accounts."""
 
         for provider in (ai_profiles.Provider.GROQ, ai_profiles.Provider.CLOUDFLARE,
-                         ai_profiles.Provider.OPENAI, ai_profiles.Provider.FREEMODEL):
+                         ai_profiles.Provider.OPENAI, ai_profiles.Provider.FREEMODEL, ai_profiles.Provider.OPENROUTER):
             profile = self._profile(provider)
             settings = ai_profiles.Settings((profile,), text_id=profile.id)
             target = ai_probe.targets(settings, True)[0]
             self.assertEqual(target.profile, profile)
-            reply = {"choices": [{"message": {"content": "OK"}}]} if profile.spec.speech_model else {"output_text": "OK"}
+            responses = provider in {ai_profiles.Provider.OPENAI, ai_profiles.Provider.FREEMODEL}
+            reply = {"output_text": "OK"} if responses else {"choices": [{"message": {"content": "OK"}}]}
             self.send.return_value = json.dumps(reply).encode()
             self.assertIn("successfully", target.run({profile.credential: "draft-secret"}))
             request, timeout, retries = self.send.call_args.args

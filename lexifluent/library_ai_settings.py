@@ -34,6 +34,10 @@ _GUIDE = {
                   "No card required."),
         "https://freemodel.in/docs/free-plan",
     ),
+    ai_profiles.Provider.OPENROUTER: (
+        i18n.mark("Use an OpenRouter API key. Requests are billed at the current GPT Luna rate."),
+        "https://openrouter.ai/~openai/gpt-luna-latest",
+    ),
     ai_profiles.Provider.GROQ: (
         i18n.mark("No card required on Free. Published daily limits include up to 200,000 Qwen tokens and "
                   "8 hours of Whisper audio. Shorter rate limits also apply."),

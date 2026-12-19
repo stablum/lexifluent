@@ -1275,10 +1275,19 @@ card and account requirements, and links to current plan details.
 | OpenAI | — | GPT-6 Luna | — |
 | Claude subscription | — | Claude Haiku 5.5 | — |
 | FreeModel | — | GPT-6 Luna | — |
+| OpenRouter | — | GPT Luna Latest | — |
 | Groq | Hosted Whisper Large v3 Turbo | Qwen 3.8 27B | — |
 | Cloudflare Workers AI | Hosted Whisper Large v3 Turbo | Gemma 4 26B A4B | — |
 | Speechify | — | — | Simba 3.5 |
 | Cartesia | — | — | Sonic 3.6 |
+
+For **OpenRouter**, create an [OpenRouter API key](https://openrouter.ai/settings/keys),
+add an **OpenRouter** profile in **AI providers**, then select it under
+**Translation, review, and practice** and click **Save**. CLI runs use this
+selection with `--library-ai`. The model ID `~openai/gpt-luna-latest` follows
+the latest Luna release automatically. Requests, including provider tests,
+use OpenRouter credits. Check [current pricing](https://openrouter.ai/~openai/gpt-luna-latest)
+before processing a large library.
 
 For **Claude subscription**, install the current
 [native Claude Code CLI](https://code.claude.com/docs/en/setup) and run

@@ -99,7 +99,7 @@ class ProviderRequestTests(unittest.TestCase):
                 profile = _profile(provider)
                 settings = profiles.Settings((profile,), profile.id)
                 args = argparse.Namespace(_ai_settings=settings)
-                chat = provider in {profiles.Provider.GROQ, profiles.Provider.CLOUDFLARE}
+                chat = provider in {profiles.Provider.GROQ, profiles.Provider.CLOUDFLARE, profiles.Provider.OPENROUTER}
                 answer = '{"ok":true}'
                 response = ({"choices": [{"message": {"content": answer}, "finish_reason": "stop"}],
                              "usage": {"prompt_tokens": 10}} if chat else {"output_text": answer})
@@ -110,6 +110,10 @@ class ProviderRequestTests(unittest.TestCase):
                 actual = json.loads(req.body)
                 self.assertEqual(actual["model"], profile.spec.text_model)
                 self.assertEqual(openai_client.response_output_text(result), answer)
+                if provider == profiles.Provider.OPENROUTER:
+                    self.assertEqual(req.url, "https://openrouter.ai/api/v1/chat/completions")
+                    self.assertEqual(actual["model"], "~openai/gpt-luna-latest")
+                    self.assertTrue(actual["provider"]["require_parameters"])
                 if chat:
                     self.assertTrue(req.url.endswith("/v1/chat/completions"))
                     self.assertEqual(actual["messages"][-1]["content"], payload["input"])
