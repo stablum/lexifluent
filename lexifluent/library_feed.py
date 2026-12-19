@@ -218,7 +218,12 @@ class YtDlpFeed:
     Example: `feed.video("https://youtu.be/...")` fetches full metadata.
     """
 
-    def __init__(self, python_exe: Path, cookies_from_browser: str | None = None) -> None:
+    def __init__(
+        self, python_exe: Path, cookies_from_browser: str | None = None, *, language: str | None = None
+    ) -> None:
+        """Keep discovery tied to its catalog, e.g. German while another pair is active."""
+
+        self._language = language
         self._python_exe = python_exe
         self._cookies = cookies_from_browser
 
@@ -228,7 +233,7 @@ class YtDlpFeed:
         Example: `feed = feed.with_cookies("firefox")`.
         """
 
-        return type(self)(self._python_exe, cookies_from_browser or None)
+        return type(self)(self._python_exe, cookies_from_browser or None, language=self._language)
 
     def channel(
         self,
@@ -380,12 +385,13 @@ class YtDlpFeed:
             "-m",
             "yt_dlp",
             *youtube.yt_dlp_js_runtime_args(),
+            *youtube.extractor_args(self._language),
             "--ignore-errors",
             "--no-warnings",
             *args,
         ]
         if self._cookies:
-            cmd[4:4] = ["--cookies-from-browser", self._cookies]
+            cmd[3:3] = ["--cookies-from-browser", self._cookies]
         result = subprocess.run(
             cmd,
             **proc.child_process_kwargs(),

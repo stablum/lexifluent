@@ -22,6 +22,19 @@ class ChannelIdentityTests(unittest.TestCase):
     Example: absent tabs must not produce a URL-titled successful baseline.
     """
 
+    @mock.patch("lexifluent.library_feed.subprocess.run")
+    def test_catalog_language_survives_cookie_reload(self, run: mock.Mock) -> None:
+        """Request German titles for German learners even with an Italian reference."""
+
+        run.return_value = mock.Mock(returncode=0, stdout='{"id":"aaaaaaaaaaa"}')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "language-pairs" / "de-it"
+            service = library_service.LibraryService(root, {"python": Path("python")})
+            service.reload_clients()
+            service._feed.video("https://youtu.be/aaaaaaaaaaa")
+            cmd = run.call_args.args[0]
+            self.assertEqual(cmd[cmd.index("--extractor-args") + 1], "youtube:lang=de")
+
     def test_empty_channel_resolves_and_persists_identity_without_home_entries(self) -> None:
         """Save an empty channel's header while excluding its home-page content.
 

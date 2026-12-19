@@ -1346,6 +1346,12 @@ directions inside that pair.
 Choose another pair from the same menu at any time. The app remembers the last
 selection and keeps each opened pair's position when you switch back.
 
+Lexifluent requests YouTube titles in the learning language. For example,
+**German · Italian** requests German titles even with an Italian interface.
+YouTube may fall back to another language when a translation or locale is
+unavailable. Use **Check now** to refresh titles in the channel scan range.
+Local scans keep those titles even when older downloads contain English metadata.
+
 Each pair owns its channel subscriptions, downloaded files, subtitle and chapter
 yields, download queue, watch history, vocabulary and review schedule, practice
 rounds, drafts, and activity. You can track the same channel in two pairs and

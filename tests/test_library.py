@@ -553,7 +553,8 @@ class LibraryDbTests(unittest.TestCase):
             self.assertEqual(db.refresh_known_metadata([cached, removed]), 1)
 
             self.assertEqual(db.metadata_queue_state(86_400).pending, 0)
-            self.assertEqual(db.video("aaaaaaaaaaa").meta.identity.title, "Cached title")
+            self.assertEqual(db.video("aaaaaaaaaaa").meta.identity.title, "Flat listing")
+            self.assertEqual(db.video("aaaaaaaaaaa").meta.origin.published_at, 200)
             self.assertIsNone(db.video("bbbbbbbbbbb"))
 
     def test_initialize_migrates_an_existing_catalog(self) -> None:
@@ -923,6 +924,8 @@ class LibraryServiceTests(unittest.TestCase):
             self.assertEqual(record.meta.details.live_status, "was_live")
             self.assertEqual(record.meta.identity.title, "New title")
             self.assertEqual(record.meta.origin.published_at, 200)
+            service.scan_local()
+            self.assertEqual(service.db.video(video_id).meta.identity.title, "New title")
 
     def test_ended_new_stream_keeps_auto_download_eligibility(self) -> None:
         """Wait for a new stream to end without extra per-video lookups.

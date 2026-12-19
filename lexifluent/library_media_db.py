@@ -71,6 +71,7 @@ class MediaDbMixin:
                     None,
                     scanned.local.downloaded_at,
                     metadata_checked_at=metadata_checked_at,
+                    from_disk=True,
                 )
                 self._upsert_local(conn, scanned.meta.identity.video_id, scanned.local)
 
@@ -117,6 +118,7 @@ class MediaDbMixin:
                     None,
                     checked_at,
                     metadata_checked_at=checked_at,
+                    from_disk=True,
                 )
                 updated += 1
         return updated

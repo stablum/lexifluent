@@ -95,18 +95,32 @@ class DownloadMode(StrEnum):
     HLS = "default-client HLS"
     SAFARI = "web_safari HLS"
 
-    def command_args(self) -> list[str]:
+    def command_args(self, language: str | None = None) -> list[str]:
         """Prefer HLS for both tracks without replacing the user's selector.
 
         Example: an HLS video must not be paired with rejected HTTPS audio.
         """
 
-        if self is DownloadMode.DEFAULT:
-            return []
-        args = ["--format-sort-force", "--format-sort", "proto:m3u8"]
-        if self is DownloadMode.SAFARI:
-            args += ["--extractor-args", "youtube:player_client=web_safari"]
-        return args
+        args = [] if self is DownloadMode.DEFAULT else ["--format-sort-force", "--format-sort", "proto:m3u8"]
+        return args + extractor_args(language, safari=self is DownloadMode.SAFARI)
+
+
+# yt-dlp rejects unsupported YouTube locales, even for flat channel listings.
+_YOUTUBE_LANGS = frozenset("""
+af az id ms bs ca cs da de et en es eu fil fr gl hr zu is it sw lv lt hu nl no
+uz pl pt ro sq sk sl fi sv vi tr be bg ky kk mk mn ru sr uk el hy iw ur ar fa
+ne mr hi as bn pa gu or ta te kn ml si th lo my ka am km zh-CN zh-HK ja ko
+""".split())
+
+
+def extractor_args(language: str | None, *, safari: bool = False) -> list[str]:
+    """Combine YouTube options in one argument so a Safari retry keeps German titles."""
+
+    locale = {"he": "iw", "zh": "zh-CN", "yue": "zh-HK", "tl": "fil", "nn": "no"}.get(language, language)
+    options = ["player_client=web_safari"] if safari else []
+    if locale in _YOUTUBE_LANGS:
+        options.append(f"lang={locale}")
+    return ["--extractor-args", "youtube:" + ";".join(options)] if options else []
 
 
 def yt_dlp_js_runtime_args() -> list[str]:
@@ -377,7 +391,7 @@ def download_command(
         f"infojson:{metadata_dir / '%(id)s.%(ext)s'}",
     ]
     cmd.append("--force-overwrites" if args.force else "--continue")
-    cmd += mode.command_args()
+    cmd += mode.command_args(getattr(args, "language", None))
     if args.cookies_from_browser:
         cmd += ["--cookies-from-browser", args.cookies_from_browser]
     if resources.enabled():

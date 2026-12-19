@@ -84,7 +84,7 @@ class LibraryService(
             raise ValueError(f"Catalog location does not match language pair {pair.key}")
         self.db.initialize()
         cookies = self.cookies_from_browser()
-        self._feed = feed or library_feed.YtDlpFeed(paths["python"], cookies)
+        self._feed = feed or library_feed.YtDlpFeed(paths["python"], cookies, language=self.db.pair.learning)
         self._downloader = downloader or library_pipeline.PipelineDownloader(
             paths["python"],
             self.out_dir,

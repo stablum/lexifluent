@@ -146,6 +146,7 @@ class DownloadCommandTests(unittest.TestCase):
         """
 
         args = argparse.Namespace(
+            language="de",
             download_progress_delta=1.0,
             video_format="bv*+ba/b",
             merge_output_format="mkv",
@@ -181,7 +182,7 @@ class DownloadCommandTests(unittest.TestCase):
         self.assertIn("Requested format is not available", str(raised.exception))
         retry_cmd = [str(part) for part in run.call_args_list[-1].args[0]]
         self.assertEqual(retry_cmd[retry_cmd.index("--extractor-args") + 1],
-                         "youtube:player_client=web_safari")
+                         "youtube:player_client=web_safari;lang=de")
         self.assertIn("--format-sort-force", retry_cmd)
 
     @mock.patch("lexifluent.youtube.proc.run")

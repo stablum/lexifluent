@@ -549,6 +549,7 @@ class LibraryDb(
         discovered_at: int,
         *,
         metadata_checked_at: int | None,
+        from_disk: bool = False,
     ) -> None:
         """Merge one metadata model while keeping richer existing values.
 
@@ -591,7 +592,13 @@ class LibraryDb(
             ON CONFLICT(video_id) DO UPDATE SET
                 subscription_id=COALESCE(excluded.subscription_id, videos.subscription_id),
                 url=excluded.url,
-                title=CASE WHEN excluded.title != excluded.video_id THEN excluded.title ELSE videos.title END,
+                title=CASE
+                    WHEN excluded.title = excluded.video_id THEN videos.title
+                    -- Old downloads may have English titles from before a localized check.
+                    WHEN ? AND videos.subscription_id IS NOT NULL AND videos.title != videos.video_id
+                        THEN videos.title
+                    ELSE excluded.title
+                END,
                 channel_title=CASE
                     WHEN excluded.channel_title != 'Unknown channel' THEN excluded.channel_title
                     ELSE videos.channel_title
@@ -606,7 +613,7 @@ class LibraryDb(
                 live_retry_at=COALESCE(excluded.live_retry_at, videos.live_retry_at),
                 metadata_checked_at=COALESCE(excluded.metadata_checked_at, videos.metadata_checked_at)
             """,
-            values,
+            (*values, from_disk),
         )
 
     @staticmethod
