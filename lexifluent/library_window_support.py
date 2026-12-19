@@ -473,6 +473,7 @@ class WindowRuntimeMixin(library_window_menus.MenusMixin):
         task = library_workers.BackgroundTask(fn)
         task_id = id(task)
         self._playback_tasks[task_id] = task
+        self._notifications.check_practice()
         self._ui.trace.append_message(f"▶ {label}")
         if not self._busy:
             self.statusBar().showMessage(label)
@@ -484,6 +485,7 @@ class WindowRuntimeMixin(library_window_menus.MenusMixin):
             """
 
             self._playback_tasks.pop(task_id, None)
+            self._notifications.check_practice()
             self._ui.trace.append_message(f"✓ {label}")
             if not self._busy:
                 self.statusBar().showMessage(i18n.tr('Ready'), 3_000)

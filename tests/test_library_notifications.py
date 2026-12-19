@@ -313,6 +313,30 @@ class TrayNotificationTests(unittest.TestCase):
         self._notifier.add(videos)
         self.assertFalse(self._notifier._pending)
 
+    def test_mpv_defers_practice_without_snoozing_or_blocking_discoveries(self) -> None:
+        """Hold a playback worker open while a pinned video joins the balloon."""
+
+        videos = self._discover()
+        self._service.check_all()
+        practice_fixtures.seed(self._service.db)
+        notifier = self._notifier
+        notifier.check_practice()
+        self.assertTrue(notifier._balloon.isVisible())
+        self._window._run_playback("mpv", lambda _: self._release.wait(5))
+        try:
+            self.assertFalse(notifier._balloon.isVisible())
+            notifier.check_practice()
+            self.assertIsNone(notifier._reminder)
+            notifier.add(videos)
+            notifier._show_pending()
+            self.assertTrue(notifier._balloon._videos.isVisible())
+            self.assertIsNone(notifier._reminder)
+        finally:
+            self._release.set()
+            self._wait_for(lambda: not self._window._playback_tasks)
+        self.assertTrue(notifier._balloon._practice.isVisible())
+        self.assertEqual(self._service.db.setting("practice_snooze_until", "0"), "0")
+
     def test_foreground_suppression_and_hidden_window_delivery(self) -> None:
         """Respect the optional hidden-only setting when delivery becomes due.
 

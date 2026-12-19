@@ -191,7 +191,7 @@ class LibraryWindow(
         self._ui.trace.append_message(i18n.tr('Library started · output root: {out_dir}', out_dir=self._service.out_dir))
         self._tray = self._build_tray()
         self._notifications = library_notifications.TrayNotifications(
-            service.db, self._tray, practicing=self._practice_in_foreground,
+            service.db, self._tray, defer_practice=self._defer_practice,
         )
         self._notifications.video_requested.connect(self._notification_video)
         self._notifications.settings_requested.connect(self._show_settings)
@@ -347,6 +347,14 @@ class LibraryWindow(
         self._pair_button.setText(self._service.db.pair.label(i18n.language()))
         model = self._ui.catalog.model
         model.headerDataChanged.emit(QtCore.Qt.Orientation.Horizontal, 0, model.columnCount() - 1)
+
+    def _defer_practice(self) -> bool:
+        """Keep playback quiet even after switching to another language pair."""
+
+        return self._practice_in_foreground() or any(
+            window._playback_tasks for window in QtWidgets.QApplication.topLevelWidgets()
+            if isinstance(window, LibraryWindow)
+        )
 
     def set_pair_menu(self, build) -> None:
         """Place the pair selector beside the workspace tabs, including in Practice."""

@@ -1158,6 +1158,7 @@ class PlaybackLaneTests(unittest.TestCase):
             _busy=True,
             _playback_pool=playback_pool,
             _playback_tasks={},
+            _notifications=mock.Mock(),
             _ui=SimpleNamespace(trace=mock.Mock()),
             _report_playback=mock.Mock(),
             statusBar=mock.Mock(),

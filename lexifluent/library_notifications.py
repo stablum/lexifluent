@@ -130,7 +130,7 @@ class TrayNotifications(QtCore.QObject):
 
     def __init__(
         self, db: library_db.LibraryDb, tray: QtWidgets.QSystemTrayIcon, *,
-        practicing: Callable[[], bool] = lambda: False,
+        defer_practice: Callable[[], bool] = lambda: False,
     ) -> None:
         """Tie both schedules and popup actions to the tray's lifetime."""
 
@@ -144,7 +144,7 @@ class TrayNotifications(QtCore.QObject):
         self._timer.timeout.connect(self._show_pending)
         self._stopped = False
         self._active = True
-        self._practicing = practicing
+        self._defer_practice = defer_practice
         self._practice = library_practice_reminders.PracticeReminders(db)
         self._reminder: library_practice_reminders.Reminder | None = None
         self._balloon = library_balloon.TrayBalloon(tray.parent(), pair=db.pair)
@@ -265,7 +265,7 @@ class TrayNotifications(QtCore.QObject):
             # Let a new reminder join the video alert when its grouping window ends.
             return False
         modal = QtWidgets.QApplication.activeModalWidget() is not None
-        reminder = None if self._practicing() or modal else self._practice.due()
+        reminder = None if self._defer_practice() or modal else self._practice.due()
         changed = reminder is not self._reminder
         self._reminder = reminder
         return changed

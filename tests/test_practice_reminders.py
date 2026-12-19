@@ -63,7 +63,7 @@ class ReminderTests(unittest.TestCase):
         """Recreate the coordinator with the same catalog and clock, as on tray restart."""
 
         self.notifier = library_notifications.TrayNotifications(
-            self.db, self.tray, practicing=lambda: not self.available,
+            self.db, self.tray, defer_practice=lambda: not self.available,
         )
         self.notifier._practice._clock = lambda: self.now
         self.balloon = self.notifier._balloon

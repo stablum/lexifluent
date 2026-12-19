@@ -1664,8 +1664,11 @@ use the actual local answer dates. The reminder checks shortly after startup
 and once per minute while the library is open or
 in the system tray, including after waking from sleep. Opening Practice alone
 does not count; one submitted answer, correct or wrong, stops that day's reminder.
-The reminder waits while the Practice tab is visible in the foreground or
-while a modal dialog is open. When videos are already being grouped, a newly
+The reminder waits while the Practice tab is visible in the foreground, a
+modal dialog is open, or a video is open in mpv from the library. Starting
+playback hides an existing reminder without snoozing it. Pausing mpv keeps
+it hidden. After playback ends, the reminder returns if still due.
+New video alerts keep their usual schedule. When videos are being grouped, a newly
 due reminder joins them when the grouping timer finishes.
 
 **Snooze 12h** postpones the reminder by the configured number of real hours
