@@ -20,7 +20,7 @@ class VoiceBar(QtWidgets.QWidget):
         super().__init__()
         self._db = db
         self._pick = QtWidgets.QComboBox()
-        self._pick.setMinimumContentsLength(14)
+        self._pick.setMinimumContentsLength(9)
         self._pick.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self._pick.activated.connect(self._select)
         label = QtWidgets.QLabel(i18n.tr('Voice'))
@@ -29,11 +29,11 @@ class VoiceBar(QtWidgets.QWidget):
         self._configure = QtWidgets.QPushButton(i18n.tr('Configure voices…'))
         self._configure.setAutoDefault(False)
         self._configure.clicked.connect(self._edit)
-        layout = QtWidgets.QGridLayout(self)
+        layout = QtWidgets.QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(label, 0, 0)
-        layout.addWidget(self._pick, 0, 1)
-        layout.addWidget(self._configure, 1, 0, 1, 2)
+        layout.addWidget(label)
+        layout.addWidget(self._pick, 1)
+        layout.addWidget(self._configure)
         self._load()
 
     def _load(self) -> None:
@@ -64,3 +64,58 @@ class VoiceBar(QtWidgets.QWidget):
             self._load()
             self.changed.emit()
         dialog.deleteLater()
+
+
+class Header(QtWidgets.QWidget):
+    """Wrap whole control groups, e.g. keep replay beside Stop on narrow laptops."""
+
+    def __init__(self, voices, playback, sequence) -> None:
+        """Give surplus width to the preset name while keeping actions together."""
+
+        super().__init__()
+        self._groups = voices, playback, sequence
+        self._positions = ()
+        grid = QtWidgets.QGridLayout(self)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(4)
+        grid.setColumnStretch(0, 1)
+        self.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored, QtWidgets.QSizePolicy.Policy.Fixed)
+        self._arrange()
+
+    def event(self, event) -> bool:
+        """Remeasure translated controls after changes such as starting Full practice."""
+
+        if event.type() in (QtCore.QEvent.Type.Resize, QtCore.QEvent.Type.LayoutRequest):
+            self._arrange()
+        return super().event(event)
+
+    def _arrange(self) -> None:
+        """Pack visible groups by measured width, e.g. dictation omits read-aloud."""
+
+        grid = self.layout()
+        positions = []
+        row = col = used = 0
+        for group in self._groups:
+            if group.isHidden() and group.parentWidget() is self:
+                positions.append(None)
+                continue
+            width = group.sizeHint().width()
+            if col and used + width > self.width():
+                row, col, used = row + 1, 0, 0
+            positions.append((row, col))
+            used += width + grid.horizontalSpacing()
+            col += 1
+        if positions == self._positions:
+            return
+        self._positions = positions
+        for group in self._groups:
+            grid.removeWidget(group)
+        for group, pos in zip(self._groups, positions):
+            if pos:
+                line, column = pos
+                span = -1 if (line, column + 1) not in positions else 1
+                grid.addWidget(group, line, column, 1, span)
+            else:
+                # Keep hidden groups registered so showing them requests another layout.
+                grid.addWidget(group, 0, 0)

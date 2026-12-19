@@ -1429,6 +1429,13 @@ immediately across language pairs and is remembered after a restart. Navigation
 and progress use **Interface font size**. Choose **100%** for the standard
 exercise size.
 
+With the default 10 pt interface and 100% exercise scale, prompts use 14 pt
+and choices, passages, typed answers and corrections use 12 pt. On a small
+screen, try **85%** first. Exercise text stops shrinking at 8 pt (or the
+interface size if you chose a smaller one). Lower percentages still reduce
+padding. Multiple-choice answers wrap to the available width, including
+when you drag the divider in reading practice.
+
 ### Interface Languages
 
 Choose **English**, **Nederlands**, **Français**, **Italiano**, **Deutsch**, or
@@ -4449,6 +4456,9 @@ slower take. The first enabled preset supplies the initial choice and the fallba
 if the selected preset is removed or disabled. At least one preset must remain enabled.
 
 Piper is initially enabled. Two editable Zonos starters, **Zonos · clear** and
+The voice picker expands into free space beside the playback controls and
+Full practice. On narrower windows these groups move onto separate rows.
+Speech status takes up space only while a message is visible.
 **Zonos · conversational**, are initially unchecked. Select a preset to edit its
 engine, speaker, pace and volume. For Zonos the editor exposes all **27 published
 speaker presets** and **65 steering directions**, grouped into character, pitch,

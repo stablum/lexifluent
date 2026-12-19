@@ -274,8 +274,10 @@ def scaled(style: str, *, exercise: bool = False) -> str:
     percent = app.property("exerciseScale") if app and exercise else None
     zoom = (percent or EXERCISE_SCALE_DEFAULT) / 100
     font_scale = size / BASE_SIZE * zoom
+    # Keep compact exercise settings readable even when the interface is small.
+    floor = min(size, 8) if exercise else MIN_SIZE
     if font_scale != 1:
-        style = _FONT_SIZE.sub(lambda m: f"font-size: {round(int(m[1]) * font_scale)}pt", style)
+        style = _FONT_SIZE.sub(lambda m: f"font-size: {max(floor, round(int(m[1]) * font_scale))}pt", style)
     if zoom != 1:
         style = _PIXELS.sub(lambda m: f"{round(int(m[1]) * zoom)}px", style)
     return style

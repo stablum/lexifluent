@@ -5,7 +5,6 @@ Example: one answer click reveals feedback, then a separate click continues.
 
 from __future__ import annotations
 
-import textwrap
 from contextlib import contextmanager
 
 from PySide6 import QtCore
@@ -168,22 +167,80 @@ class RoundControls(QtWidgets.QWidget):
             self.typed.setChecked(opts.typed)
 
 
+class _ChoiceButton(PracticeButton):
+    """Wrap answers to the available pane, e.g. after moving the reading splitter."""
+
+    _answer = ""
+
+    def __init__(self) -> None:
+        """Let the viewport dictate width even for a long first answer."""
+
+        super().__init__()
+        self.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored, QtWidgets.QSizePolicy.Policy.Fixed)
+
+    def present(self, answer: str) -> None:
+        """Retain the unwrapped answer for later font changes."""
+
+        self._answer = answer
+        self._wrap()
+
+    def resizeEvent(self, event) -> None:
+        """Reflow when the user narrows a pane."""
+
+        super().resizeEvent(event)
+        if event.size().width() != event.oldSize().width():
+            self._wrap()
+
+    def changeEvent(self, event) -> None:
+        """Reflow an open question after an exercise scale change."""
+
+        super().changeEvent(event)
+        if event.type() == QtCore.QEvent.Type.FontChange:
+            self._wrap()
+
+    def _wrap(self) -> None:
+        """Measure actual glyphs and preserve numeric shortcuts across setText calls."""
+
+        if not self._answer:
+            return
+        option = QtWidgets.QStyleOptionButton()
+        self.initStyleOption(option)
+        rect = self.style().subElementRect(QtWidgets.QStyle.SubElement.SE_PushButtonContents, option, self)
+        layout = QtGui.QTextLayout(self._answer, self.font())
+        options = QtGui.QTextOption()
+        options.setWrapMode(QtGui.QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
+        layout.setTextOption(options)
+        layout.beginLayout()
+        lines = []
+        # Qt line offsets count UTF-16 units, including surrogate pairs.
+        raw = self._answer.encode("utf-16-le")
+        while (line := layout.createLine()).isValid():
+            line.setLineWidth(max(1, rect.width() - 4))
+            start = line.textStart() * 2
+            lines.append(raw[start:start + line.textLength() * 2].decode("utf-16-le").rstrip())
+        layout.endLayout()
+        text = "\n".join(lines)
+        if text != self.text():
+            shortcut = self.shortcut()
+            self.setText(text)
+            self.setShortcut(shortcut)
+
+
 class AnswerButtons(QtWidgets.QWidget):
     """Keep answer targets usable during feedback; e.g. click the same large button again to continue."""
 
     selected = QtCore.Signal(int)
 
-    def __init__(self, count: int = 3, wrap: int = 55) -> None:
+    def __init__(self, count: int = 3) -> None:
         """Tie numeric access to actual buttons; e.g. remove answer shortcuts while editing settings or reading feedback."""
 
         super().__init__()
         self._guard = QtCore.QElapsedTimer()
-        self._buttons = [PracticeButton() for _ in range(count)]
-        self._wrap = wrap
+        self._buttons = [_ChoiceButton() for _ in range(count)]
         self.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Fixed)
         layout = QtWidgets.QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(12)
+        layout.setSpacing(6)
         for idx, button in enumerate(self._buttons):
             button.setObjectName("practiceChoice")
             button.setAutoDefault(False)
@@ -211,7 +268,7 @@ class AnswerButtons(QtWidgets.QWidget):
             self._guard.start()
         self.shortcuts(True)
         for idx, button in enumerate(self._buttons):
-            button.setText(f"{idx + 1}    {textwrap.fill(choices[idx]['text'], self._wrap)}")
+            button.present(f"{idx + 1}    {choices[idx]['text']}")
             self._style(button, "")
         self.show()
 

@@ -41,12 +41,12 @@ from lexifluent import library_comprehension_progress
 
 
 _STYLE = """
-QLabel#practicePrompt { font-size: 30pt; font-weight: 600; color: #ffd166; padding: 10px; }
-QLabel#practiceContext { font-size: 13pt; color: #b8c7d9; padding: 6px; }
-QLabel#practiceResult { font-size: 15pt; font-weight: 600; color: #dce6f2; padding: 8px 0; }
-QWidget#quizFeedback { min-height: 130px; }
+QLabel#practicePrompt { font-size: 14pt; font-weight: 600; color: #ffd166; padding: 4px; }
+QLabel#practiceContext { font-size: 12pt; color: #b8c7d9; padding: 2px; }
+QLabel#practiceResult { font-size: 12pt; font-weight: 600; color: #dce6f2; padding: 4px 0; }
+QLineEdit#practiceRecall { font-size: 12pt; }
 QPushButton#practiceChoice {
-  font-size: 17pt; text-align: left; min-height: 54px; padding: 12px 22px;
+  font-size: 12pt; text-align: left; min-height: 26px; padding: 7px 12px;
   border: 2px solid #3a424f; border-radius: 10px;
 }
 QPushButton#practiceChoice[answerState=""]:pressed,
@@ -177,15 +177,10 @@ class PracticeView(QtWidgets.QWidget):
         for checks in library_checks.Checks.for_catalog(self._db):
             checks.changed.connect(self._schedule_nav_refresh)
         self._tabs.currentChanged.connect(self._tab_changed)
-        audio_controls = QtWidgets.QHBoxLayout()
-        audio_controls.setSpacing(16)
-        audio_controls.addWidget(self._voice_bar)
-        audio_controls.addWidget(self._pronunciation)
-        audio_controls.addStretch()
         content = QtWidgets.QVBoxLayout()
-        content.setContentsMargins(22, 12, 22, 12)
-        content.addWidget(self._sequence)
-        content.addLayout(audio_controls)
+        content.setContentsMargins(12, 6, 12, 6)
+        content.setSpacing(6)
+        content.addWidget(library_practice_voices.Header(self._voice_bar, self._pronunciation, self._sequence))
         content.addWidget(self._tabs, 1)
         layout = QtWidgets.QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -229,11 +224,12 @@ class PracticeView(QtWidgets.QWidget):
             self._progress_tabs.addTab(panel, label)
         self._progress_tabs.currentChanged.connect(self._refresh_progress)
         self._activity = library_practice_activity.ActivityPanel(self._db)
-        scroll = QtWidgets.QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setWidget(self._activity)
-        self._tabs.addTab(self._progress_tabs, i18n.tr('Progress'))
-        self._tabs.addTab(scroll, i18n.tr('Activity'))
+        # Hidden chart minimums must not force exercises taller than a laptop screen.
+        for page, title in ((self._progress_tabs, i18n.tr('Progress')), (self._activity, i18n.tr('Activity'))):
+            scroll = QtWidgets.QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setWidget(page)
+            self._tabs.addTab(scroll, title)
 
     def _tab_changed(self, idx: int) -> None:
         """Activate only the selected destination; e.g. opening a reverse quiz cannot expose its sibling's next question."""

@@ -86,6 +86,44 @@ class PracticeViewTests(unittest.TestCase):
         self.app.processEvents()
         return dialog
 
+    def test_header_reflows_and_restores_playback(self) -> None:
+        """Fit one row on wide screens and keep playback reachable after dictation."""
+
+        self.dialog.show_page(False)
+        self._wait_ready()
+        voice = self.dialog._voice_bar
+        playback = self.dialog._pronunciation
+        header = voice.parentWidget()
+        for width in (1600, 800, 1600):
+            self.dialog.resize(width, 540)
+            playback.hide()
+            self.app.processEvents()
+            playback.show()
+            for _ in range(3):
+                self.app.processEvents()
+            self.assertEqual(self.dialog.height(), 540)
+            self.assertFalse(voice.geometry().intersects(playback.geometry()))
+            self.assertEqual(voice.y() == playback.y(), width == 1600)
+            for group in (voice, playback, self.dialog._sequence):
+                self.assertTrue(header.rect().contains(group.geometry()))
+            self.assertLessEqual(abs(voice._pick.geometry().center().y() - voice._configure.geometry().center().y()), 1)
+
+    def test_choice_rewraps_with_pane(self) -> None:
+        """A narrow passage can grow again without losing the choice shortcut."""
+
+        self.dialog.show_page(False)
+        self._wait_ready()
+        answers = self.quiz._answers
+        button = answers._buttons[0]
+        text = "Hij heeft gisteren een brief geschreven aan zijn beste vriend."
+        answers.present([{"text": text}] * 3)
+        for width, wrapped in ((220, True), (1400, False)):
+            button.setFixedWidth(width)
+            button.show()
+            self.app.processEvents()
+            self.assertEqual("\n" in button.text(), wrapped)
+            self.assertEqual(button.shortcut().toString(), "1")
+
     def _wait_ready(self) -> None:
         """Wait for the worker's meaningful completion; e.g. avoid sleep-only assertions about API preparation."""
 

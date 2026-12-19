@@ -109,7 +109,7 @@ class ListeningCard(library_sentences.SentenceCard):
         layout.setContentsMargins(0, 0, 0, 0)
         for button in (self._replay, self._slow, self._stop):
             button.setAutoDefault(False)
-            library_theme.style_widget(button, "font-size:14pt;padding:10px 18px;")
+            library_theme.style_widget(button, "font-size:12pt;padding:6px 12px;")
             layout.addWidget(button)
         layout.addStretch()
         self.layout().insertWidget(1, self._controls)

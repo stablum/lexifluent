@@ -46,7 +46,7 @@ class Panel(QtWidgets.QWidget):
         self._result = QtWidgets.QLabel()
         self._result.setObjectName("practiceResult")
         self._answer = QtWidgets.QLabel()
-        library_theme.style_widget(self._answer, "font-size:18pt;font-weight:600;color:#8ee2af;")
+        library_theme.style_widget(self._answer, "font-size:12pt;font-weight:600;color:#8ee2af;")
         self._note = QtWidgets.QLabel()
         for label in (self._prompt, self._hint, self._result, self._answer, self._note):
             label.setTextFormat(QtCore.Qt.TextFormat.PlainText)
@@ -286,7 +286,6 @@ class Panel(QtWidgets.QWidget):
         """Explain the rule, exclusions and omissions while replaying the block movement."""
 
         grade = word_order.Grade.model_validate_json(self._row["grade_json"])
-        library_theme.style_widget(self._prompt, "font-size:18pt;")
         self._hint.setText(i18n.tr(word_order.PATTERNS[draft.pattern]))
         self._result.setText(i18n.tr('Correct order') if grade.correct else i18n.tr('Order score: {score:.0%}', score=grade.partial))
         self._result.show()
@@ -333,7 +332,6 @@ class Panel(QtWidgets.QWidget):
         """Reset visible controls without touching the saved round or the draft."""
 
         self.speech_changed.emit(0, "")
-        library_theme.style_widget(self._prompt, "")
         self._prompt.setText(title)
         self._hint.setText(hint)
         self._scroll.verticalScrollBar().setValue(0)

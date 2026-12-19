@@ -6,7 +6,6 @@ Example: a multiple-choice answer uses the same guarded continuation as a correc
 from PySide6 import QtCore
 from PySide6 import QtWidgets
 
-from lexifluent import library_theme
 from lexifluent import i18n
 from lexifluent import comprehension as comp
 from lexifluent import library_practice_controls
@@ -122,13 +121,9 @@ class Card(written.WritingCard):
         """Compose existing input and choice controls; e.g. four long choices wrap inside the passage/question split."""
 
         super().__init__(editor=library_sentence_review.ReviewEdit())
-        self.choices = library_practice_controls.AnswerButtons(count=4, wrap=37)
-        library_theme.style_widget(
-            self.choices, 'QPushButton {font-size:14pt;text-align:left;min-height:58px;padding:10px 14px;}',
-        )
+        self.choices = library_practice_controls.AnswerButtons(count=4)
         self.choices.selected.connect(self.chosen)
         self.layout().insertWidget(4, self.choices)
-        library_theme.style_widget(self._source, 'font-size:20pt;font-weight:600;color:#ffd166;padding:8px 0;')
         self.editor.setPlaceholderText(i18n.tr('Write your answer…'))
         self.editor.setAccessibleName(i18n.tr('Your open answer'))
 

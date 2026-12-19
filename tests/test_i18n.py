@@ -284,7 +284,7 @@ class WidgetTests(unittest.TestCase):
         window._service.apply_retention.return_value = 0
         library_gui.LibraryWindow._save_settings(window, settings.values(), current)
         self.assertEqual(library_theme.saved_exercise_scale(library_db.LibraryDb(self.db.path)), 25)
-        self.assertEqual((choice.font().pointSize(), editor.font().pointSize(), passage.font().pointSize()), (4, 4, 4))
+        self.assertEqual((choice.font().pointSize(), editor.font().pointSize(), passage.font().pointSize()), (8, 8, 8))
         self.assertLess(choice.minimumHeight(), initial[0])
         self.assertLess(editor.minimumHeight(), initial[1])
         self.assertEqual((nav.font().pointSize(), field.font().pointSize()), (10, 10))
@@ -300,7 +300,7 @@ class WidgetTests(unittest.TestCase):
         self.assertEqual(field.value(), 100)
         library_theme.apply_size(10, exercise_scale=100)
         self.assertEqual((choice.minimumHeight(), editor.minimumHeight()), initial)
-        self.assertEqual(choice.font().pointSize(), 17)
+        self.assertEqual(choice.font().pointSize(), 12)
 
     @mock.patch("lexifluent.library_window_actions.QtWidgets.QMessageBox.information")
     @mock.patch("lexifluent.library_settings.startup.is_enabled", return_value=False)

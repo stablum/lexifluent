@@ -91,6 +91,21 @@ class RoundAudio(QtCore.QObject):
             callback()
 
 
+class _SpeechStatus(QtWidgets.QLabel):
+    """Reserve a second line only for live feedback, e.g. audio preparation."""
+
+    def setText(self, text: str) -> None:
+        """Release the row once a preparation message expires."""
+
+        super().setText(text)
+        self.setVisible(bool(text))
+
+    def clear(self) -> None:
+        """Collapse the row on cancellation, e.g. leaving dictation."""
+
+        self.setText('')
+
+
 class Controls(QtWidgets.QWidget):
     """Share one player across the visible modes, e.g. leaving a tab cancels its optional speech."""
 
@@ -125,18 +140,19 @@ class Controls(QtWidgets.QWidget):
         self._stop = QtWidgets.QPushButton(i18n.tr('Stop'))
         self._stop.setEnabled(False)
         self._stop.clicked.connect(self.stop)
-        self._status = QtWidgets.QLabel()
+        self._status = _SpeechStatus()
+        self._status.hide()
         self._status.setTextFormat(QtCore.Qt.TextFormat.PlainText)
         self._status.setWordWrap(True)
         self._round.progress.connect(self._status.setText)
         self._round.finished.connect(self._round_finished)
         actions = QtWidgets.QHBoxLayout()
+        actions.addWidget(self._auto)
         for button in (self._listen, self._stop):
             button.setAutoDefault(False)
             actions.addWidget(button)
         layout = QtWidgets.QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self._auto)
         layout.addLayout(actions)
         layout.addWidget(self._status)
 
