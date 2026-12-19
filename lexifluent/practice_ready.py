@@ -170,6 +170,15 @@ class ReadyDbMixin:
                                    and all(item[key] == value for key, value in policy.items()) for item in rows)
             return row["id"] if healthy else None
 
+    def practice_session_questions(self, kind: str, session: str) -> list[dict]:
+        """Read prompts without marking them shown, e.g. to verify an unopened sound quiz."""
+        if kind not in practice_tracks.QUESTION_KINDS:
+            raise ValueError("Unknown practice mode")
+        with self._connect() as conn:
+            return [dict(row) for row in conn.execute(
+                f"SELECT q.* FROM {kind}_questions q JOIN {kind}_presentations p ON p.question_id=q.id "
+                "WHERE p.session_id=? ORDER BY p.ordinal", (session,))]
+
     def practice_round_available(self, track: practice_tracks.Track, round_id: str) -> bool:
         """Check that a guided round belongs to its track, e.g. resume the Italian → English quiz."""
 
@@ -297,10 +306,7 @@ def serialized(kind: str, version: int, *, materialize: str | None = None):
                 # Recheck under ownership: the learner may have opened a round while this job waited.
                 if session := db.practice_ready(kind, opts, policy):
                     if materialize:
-                        with db._connect() as conn:
-                            rows = [dict(row) for row in conn.execute(
-                                f"SELECT q.* FROM {kind}_questions q JOIN {kind}_presentations p ON p.question_id=q.id "
-                                "WHERE p.session_id=? ORDER BY p.ordinal", (session,))]
+                        rows = db.practice_session_questions(kind, session)
                         getattr(engine, materialize)(opts, rows, report)
                     report(i18n.tr("Loading your prepared round…"))
                     return session

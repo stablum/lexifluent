@@ -137,10 +137,14 @@ class PracticeReady(QtCore.QObject):
         policy = practice_ready.question_policy(engine)
         stock = self._db.practice_stock(track, opts, policy)
         if stock:
+            if track == practice_tracks.Track.SOUND:
+                return not engine.sound_ready(stock)
             if track == practice_tracks.Track.LISTENING:
                 return not engine.audio.ready(stock)
             return False
         if session := self._db.practice_ready(track.kind, opts, policy):
+            if track == practice_tracks.Track.SOUND:
+                return not engine.sound_ready(self._db.practice_session_questions(track.kind, session))
             if track == practice_tracks.Track.LISTENING:
                 return not engine.audio.ready(self._db.listening_questions(session))
             return False

@@ -3459,6 +3459,13 @@ The practice model proposes two real, similar-sounding words and independently
 reviews the three choices. Where eSpeak supports the learning language, a local
 pronunciation check rejects identical pronunciations and choices too far apart in sound. Background preparation
 caches approved choices and the selected voice’s target recordings.
+Sound alike is third in the default Full practice order, so it can start in
+the first four background jobs while you work on the first quiz. An available
+voice and enough eligible single words are required. The scheduler rechecks
+recordings for unopened rounds after a voice change or a missing file.
+If too few choices pass review, approved questions stay cached across retries,
+but the round waits for the full requested count.
+
 For Dutch–English Sound alike with Workers AI, saved words in built-in Dutch
 minimal-pair sets can use those checked choices offline. Other saved words still
 use generated and independently checked choices.

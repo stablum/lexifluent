@@ -71,7 +71,11 @@ class PracticeService:
         if not previous:
             return None
         stock = self._refill_stock(track, opts, previous)
-        return not stock or (opts.direction == practice.Direction.SOUND and not self.audio.cached(self._sound_texts(stock)))
+        return not stock or (opts.direction == practice.Direction.SOUND and not self.sound_ready(stock))
+
+    def sound_ready(self, questions: list[dict]) -> bool:
+        """Verify the selected voice before entry, e.g. after changing presets."""
+        return bool(self.audio.cached(self._sound_texts(questions)))
 
     def _refill_stock(self, track: practice_tracks.Track, opts: practice.RoundOptions, previous: Sequence[dict]) -> list[dict]:
         """Read a replacement only while its source round and answers still match."""
