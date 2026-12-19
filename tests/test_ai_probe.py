@@ -115,6 +115,18 @@ class ProbeTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "No usable response"):
                 target.run({})
 
+    def test_openrouter_overload(self):
+        """Report a busy GLM host and a safe retry time without echoing provider metadata."""
+        profile = self._profile(ai_profiles.Provider.OPENROUTER)
+        target, = ai_probe.targets(ai_profiles.Settings((profile,), profile.id), False)
+        metadata = {"provider_error_code": "overloaded", "raw": "example-secret"}
+        self.assertTrue(ai_http.UpstreamLimit.matches(json.dumps({"error": {"metadata": metadata}})))
+        self.assertFalse(ai_http.UpstreamLimit.matches('{"error":{"code":429,"message":"daily quota"}}'))
+        self.send.side_effect = ai_http.UpstreamLimit("example-secret", status=429, retry_after="5")
+        with self.assertRaisesRegex(RuntimeError, "overloaded.*openrouter/free.*5 s") as caught:
+            target.run({})
+        self.assertNotIn("example-secret", str(caught.exception))
+
     def test_dialog_runs_only_on_request_and_supports_retry(self):
         """Show progress and allow retry without persisting keys or keeping a stale result."""
 

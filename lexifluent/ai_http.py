@@ -32,6 +32,22 @@ class NetworkError(RequestError):
     """Distinguish a transport failure from a bad response, e.g. in a provider test."""
 
 
+class UpstreamLimit(RequestError):
+    """Distinguish a busy model host from an account limit, e.g. OpenRouter's Decart route."""
+
+    @staticmethod
+    def matches(body: str) -> bool:
+        """Recognize only explicit upstream overload signals, never a generic 429."""
+        try:
+            metadata = json.loads(body)["error"]["metadata"]
+        except (ValueError, KeyError, TypeError):
+            return False
+        if not isinstance(metadata, dict):
+            return False
+        return (metadata.get("provider_error_code") == "overloaded"
+                or "rate-limited upstream" in str(metadata.get("raw", "")).lower())
+
+
 class Work(NamedTuple):
     """Describe what is submitted, for example a 90-second hosted Whisper clip."""
 
@@ -111,6 +127,9 @@ class Request(NamedTuple):
                 retry_after = exc.headers.get("Retry-After")
                 quota = self.route_quota and exc.code == 429
                 if quota or exc.code not in _RETRYABLE or attempt == retries or _delay(attempt, retry_after) > 90:
+                    if exc.code == 429 and UpstreamLimit.matches(body):
+                        raise UpstreamLimit(f"{self.provider} HTTP 429: model host temporarily overloaded.",
+                                            status=429, retry_after=retry_after) from None
                     raise RequestError(f"{self.provider} request failed with {status}: {detail}",
                                        status=exc.code, retry_after=retry_after) from None
             except _NETWORK_ERRORS as exc:

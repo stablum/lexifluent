@@ -70,6 +70,14 @@ class Target(NamedTuple):
                 return i18n.tr("The text model replied successfully.")
             except ai_http.NetworkError:
                 raise RuntimeError(i18n.tr("Could not reach the provider. Check the connection and try again.")) from None
+            except ai_http.UpstreamLimit as exc:
+                message = i18n.tr("The model host is temporarily overloaded. Try again later or choose another model.")
+                if self.profile and self.profile.provider == ai_profiles.Provider.OPENROUTER and self.profile.spec.text_model.endswith(":free"):
+                    message = i18n.tr("The model host is temporarily overloaded. Try again later or select openrouter/free.")
+                delay = exc.retry_after or ""
+                if delay.isascii() and delay.isdigit() and len(delay) <= 6:
+                    message += " " + i18n.tr("Suggested wait: {seconds} s", seconds=int(delay))
+                raise RuntimeError(f"HTTP 429 · {message}") from None
             except ai_http.RequestError as exc:
                 raise RuntimeError(self._reason(exc.status)) from None
             except Exception:

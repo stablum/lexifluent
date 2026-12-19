@@ -198,7 +198,7 @@ msgstr "Chiave API"
 msgid "API profile"
 msgstr "Profilo API"
 
-#: lexifluent/ai_probe.py:87
+#: lexifluent/ai_probe.py:95
 msgid "Access denied. Check the API key, account and permissions."
 msgstr "Accesso negato. Controlla la chiave API, l’account e i permessi."
 
@@ -662,11 +662,11 @@ msgstr "Controlla ora"
 msgid "Check sentence"
 msgstr "Verifica frase"
 
-#: lexifluent/ai_probe.py:85
+#: lexifluent/ai_probe.py:93
 msgid "Check the local sign-in and subscription."
 msgstr "Controlla l’accesso sul computer e l’abbonamento."
 
-#: lexifluent/ai_probe.py:83
+#: lexifluent/ai_probe.py:91
 msgid "Check the provider’s quota, rate limits and billing."
 msgstr "Controlla la quota, i limiti di richiesta e la fatturazione del provider."
 
@@ -2555,7 +2555,7 @@ msgstr ""
 msgid "No update for {seconds}s"
 msgstr "{seconds} s senza aggiornamenti"
 
-#: lexifluent/ai_probe.py:91
+#: lexifluent/ai_probe.py:99
 msgid "No usable response. Check that the selected model is available for this account."
 msgstr "Risposta non valida. Verifica che il modello selezionato sia disponibile per questo account."
 
@@ -3229,7 +3229,7 @@ msgstr "Profilo del provider"
 msgid "Provider profiles and selections apply to all language pairs."
 msgstr "I profili dei fornitori e le selezioni valgono per tutte le coppie di lingue."
 
-#: lexifluent/ai_probe.py:89
+#: lexifluent/ai_probe.py:97
 msgid "Provider temporarily unavailable. Try again later."
 msgstr "Provider temporaneamente non disponibile. Riprova più tardi."
 
@@ -4295,6 +4295,11 @@ msgstr "Proposizioni subordinate"
 msgid "Subtitle backups and checkpoints"
 msgstr "Backup e punti di ripresa dei sottotitoli"
 
+#: lexifluent/ai_probe.py:79
+#, python-brace-format
+msgid "Suggested wait: {seconds} s"
+msgstr "Attesa consigliata: {seconds} s"
+
 #: lexifluent/sentence_practice.py:27
 msgid "Superlatives"
 msgstr "Superlativi"
@@ -4381,6 +4386,16 @@ msgstr ""
 #: lexifluent/comprehension_audio.py:59
 msgid "The listening audio is still being prepared."
 msgstr "L’audio è ancora in preparazione."
+
+#: lexifluent/ai_probe.py:74
+msgid "The model host is temporarily overloaded. Try again later or choose another model."
+msgstr "Il server del modello è temporaneamente sovraccarico. Riprova più tardi o scegli un altro modello."
+
+#: lexifluent/ai_probe.py:76
+msgid "The model host is temporarily overloaded. Try again later or select openrouter/free."
+msgstr ""
+"Il server del modello è temporaneamente sovraccarico. Riprova più tardi o seleziona "
+"openrouter/free."
 
 #: lexifluent/library_word_order.py:301
 msgid "The replay uses the valid order closest to your submission."

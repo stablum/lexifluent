@@ -1289,6 +1289,12 @@ The test runs in the background. Text and transcription requests can use
 provider quota or incur charges. The result applies to the selected role.
 A successful test does not save the profile. Choose **Save** to keep changes.
 
+If OpenRouter reports **HTTP 429** with a temporarily overloaded model host,
+the test shows the suggested wait when available. This can happen even with
+unused daily quota. Retry later or edit the profile and select
+**[Free] openrouter/free** to let OpenRouter pick an available free model.
+The test always targets the chosen profile, even when backups are configured.
+
 In **Add profile…** or **Edit profile…**, choose **Compare providers…** beside
 the provider selector to see which jobs each API supports, free allowances,
 card and account requirements, and links to current plan details.
