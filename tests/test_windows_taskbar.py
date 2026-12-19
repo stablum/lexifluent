@@ -38,3 +38,20 @@ class TaskbarTests(unittest.TestCase):
         self.assertEqual(props[3], f"{cfg.WINDOWS_ICON},0")
         self.assertTrue(props[4])
         self.assertEqual(props[5], windows_taskbar.APP_ID)
+
+    def test_icon_refresh_after_show(self):
+        """Get a fresh icon after Qt resumes, e.g. following a slow catalog open."""
+
+        from PySide6 import QtWidgets, QtTest
+
+        app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+        if app.platformName() != "windows":
+            self.skipTest("Requires a native Windows handle")
+        window = QtWidgets.QMainWindow()
+        self.addCleanup(window.close)
+        windows_taskbar.configure(window, cfg.PROJECT_DIR)
+        window.show()
+        initial = window.windowIcon().cacheKey()
+        QtTest.QTest.qWait(650)
+        self.assertFalse(window.windowIcon().isNull())
+        self.assertNotEqual(initial, window.windowIcon().cacheKey())

@@ -451,7 +451,8 @@ Windows uses the multi-size `logo.ico` for the window, tray, taskbar, desktop
 and Start menu. Each library window gives Explorer the icon path and a command
 to reopen the same library. Normal updates refresh both shortcuts when **App
 shortcuts** is enabled. Restart Lexifluent after updating to refresh the running
-taskbar button. Linux uses `logo.png` for the window, tray and launchers.
+taskbar button. Lexifluent reapplies the icon after the window appears so
+Explorer can recover if the library was busy loading. Linux uses `logo.png` for the window, tray and launchers.
 
 After installation, double-click **lexifluent** on your desktop or open it
 from the Start menu. The installer checks that Python and Qt can start before

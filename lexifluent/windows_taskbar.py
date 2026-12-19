@@ -5,6 +5,8 @@ import logging
 from pathlib import Path
 import uuid
 
+from PySide6 import QtCore, QtGui
+
 import lexifluent
 from lexifluent import cfg
 from lexifluent import windows_startup
@@ -41,9 +43,26 @@ def _write(hwnd: int, props: dict[int, str]) -> None:
         release(store)
 
 
+class _TaskbarIcon(QtCore.QObject):
+    """Retry after Explorer times out, e.g. while the first catalog is loading."""
+
+    def eventFilter(self, window, event) -> bool:
+        """Wait for Qt to process events after startup or a restore from the tray."""
+
+        if event.type() == QtCore.QEvent.Type.Show:
+            QtCore.QTimer.singleShot(400, self, self._refresh)
+        return False
+
+    def _refresh(self) -> None:
+        """Create fresh native handles so Explorer reloads even unchanged artwork."""
+
+        self.parent().setWindowIcon(QtGui.QIcon(str(cfg.WINDOWS_ICON)))
+
+
 def configure(window, root: Path) -> None:
     """Brand each native library window, including one opened by switching pairs."""
 
+    window.installEventFilter(_TaskbarIcon(window))
     command = windows_startup.launch_command(root, hidden=False)
     try:
         _write(int(window.winId()), {
