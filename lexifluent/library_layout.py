@@ -43,11 +43,62 @@ def _encode_state(widget: QtWidgets.QHeaderView | QtWidgets.QSplitter) -> str:
     return bytes(widget.saveState().toBase64()).decode("ascii")
 
 
+def _overflows(size: QtCore.QSize, available: QtCore.QSize) -> bool:
+    """Compare both axes independently, e.g. a wide desktop with a bottom panel."""
+
+    return not available.isEmpty() and size.boundedTo(available) != size
+
+
 class LayoutMixin:
     """Own default, persisted, and resettable catalog geometry behavior.
 
     Example: `LibraryWindow` mixes this beside its UI-construction concern.
     """
+
+    def show(self) -> None:
+        """Fit explicit opens, including the first tray restore after a quiet login."""
+
+        if self.isVisible() or self.isFullScreen():
+            super().show()
+            return
+
+        available = self.screen().availableGeometry().size()
+        if not available.isEmpty():
+            self._fit_workspace(available)
+            if _overflows(self.frameSize(), available):
+                self.showMaximized()
+                return
+        super().show()
+        # Some window managers only supply title bar dimensions after mapping.
+        QtCore.QTimer.singleShot(0, self, self._check_frame)
+
+    def _check_frame(self) -> None:
+        """Catch a late frame overflow, e.g. a 900px client on a 900px desktop."""
+
+        if not self.isVisible() or self.windowState() != QtCore.Qt.WindowState.WindowNoState:
+            return
+        available = self.screen().availableGeometry().size()
+        if _overflows(self.frameSize(), available):
+            self.showMaximized()
+
+    def _fit_workspace(self, available: QtCore.QSize) -> None:
+        """Let the desktop shrink the window and keep wide controls reachable, e.g. at 1024px."""
+
+        minimum = self.minimumSize()
+        if _overflows(minimum, available):
+            # Explicit dimensions override Qt's automatic layout minimum.
+            self.setMinimumSize(
+                minimum.width() if minimum.width() <= available.width() else 1,
+                minimum.height() if minimum.height() <= available.height() else 1,
+            )
+        hint = self.minimumSizeHint()
+        if not _overflows(hint, available) or isinstance(self.centralWidget(), QtWidgets.QScrollArea):
+            return
+        scroll = QtWidgets.QScrollArea()
+        scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(self.takeCentralWidget())
+        self.setCentralWidget(scroll)
 
     @contextmanager
     def _preserve_catalog_scroll(self) -> Iterator[None]:

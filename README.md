@@ -1146,6 +1146,11 @@ The desktop library uses Qt's Fusion style and opens in dark mode by default.
 Use the [sun or moon button](#light-and-dark-mode) beside the language pair
 to change the app's appearance. Select the **Quit** power button to the right
 of the language pair to exit the app.
+Lexifluent opens maximized if the normal window (initially 1480 × 900)
+would exceed the desktop space available after panels and taskbars. On very
+small screens, scrollbars keep the workspace controls within reach. You can
+still restore and resize the window.
+
 Use **YouTube Library**, **Vocabulary**, and **Practice** at the top to switch
 between videos, saved words, and exercises. Each uses the full main window
 and keeps its place when you switch, including the catalog filters, the open
