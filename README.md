@@ -3000,7 +3000,8 @@ and 0.41 on Windows. Hovering underlines the word. You can click immediately,
 even before the highlight appears. Each word has its own mouse area so clicks
 outside the words remain available to mpv.
 A click assigns a color, and the underline stays after the local
-database commits the selection. When you reopen a video, previously saved
+database commits the selection. Vocabulary history records the playback
+position at the time of each click. When you reopen a video, previously saved
 words start green and underlined.
 Repeated intentional clicks are all recorded, including double-clicks. Transport
 replays are idempotent and do not create accidental duplicates. Clicking does

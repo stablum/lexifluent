@@ -131,8 +131,12 @@ class MpvVocabularyTests(unittest.TestCase):
                 self.assertEqual(rows["geïnteresseerd"]["videos"], 1)
                 history = db.word_history("nl", "liep")
                 self.assertEqual(len(history), 2)
-                self.assertEqual(history[0]["cue_start_ms"], 7000)
-                self.assertAlmostEqual(history[0]["position_seconds"], 8, delta=0.25)
+                # The fullscreen transition may advance frames. Persist the click, not the seek target.
+                self.assertAlmostEqual(client.clicks[4]["position"], 8, delta=0.25)
+                for event, click in zip(reversed(history), client.clicks[4:6], strict=True):
+                    self.assertEqual(event["cue_start_ms"], 7000)
+                    self.assertTrue(7 <= click["position"] < 11)
+                    self.assertEqual(event["position_seconds"], click["position"])
             finally:
                 gate.set()
                 service.close()
