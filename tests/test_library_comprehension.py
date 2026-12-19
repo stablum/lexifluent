@@ -172,6 +172,12 @@ class ComprehensionFlowTests(unittest.TestCase):
         panel = self._panel()
         view = panel._view
         self.assertIn(fixtures.PARAGRAPHS[0], view.source.browser.toPlainText())
+        requests = []
+        panel.passage_requested.connect(lambda paragraphs, slow: requests.append((paragraphs, slow)))
+        self.assertTrue(view.source._slow.isVisible())
+        view.source._read.click()
+        view.source._slow.click()
+        self.assertEqual(requests, [(fixtures.PARAGRAPHS, False), (fixtures.PARAGRAPHS, True)])
         self.assertEqual(len(view.card.choices.findChildren(QtWidgets.QPushButton)), 4)
         first = self._answer(panel)
         self.assertEqual(panel._run.row['id'], first)
@@ -247,6 +253,7 @@ class ComprehensionFlowTests(unittest.TestCase):
         self._wait(lambda: bool(source.audio._player.calls))
         self.assertEqual(source.browser.toPlainText(), '')
         self.assertFalse(source.reveal.isEnabled())
+        self.assertFalse(source._slow.isVisible())
         source._reveal()
         self.assertEqual(source.browser.toPlainText(), '')
         first = self._answer(panel)

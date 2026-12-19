@@ -137,6 +137,10 @@ class Controls(QtWidgets.QWidget):
         self._listen = QtWidgets.QPushButton(i18n.tr('Read aloud'))
         self._listen.setEnabled(False)
         self._listen.clicked.connect(self._repeat)
+        self._slow = QtWidgets.QPushButton(i18n.tr('Listen slowly · Alt+L'))
+        self._slow.setShortcut("Alt+L")
+        self._slow.setEnabled(False)
+        self._slow.clicked.connect(lambda: self._repeat(slow=True))
         self._stop = QtWidgets.QPushButton(i18n.tr('Stop'))
         self._stop.setEnabled(False)
         self._stop.clicked.connect(self.stop)
@@ -148,7 +152,7 @@ class Controls(QtWidgets.QWidget):
         self._round.finished.connect(self._round_finished)
         actions = QtWidgets.QHBoxLayout()
         actions.addWidget(self._auto)
-        for button in (self._listen, self._stop):
+        for button in (self._listen, self._slow, self._stop):
             button.setAutoDefault(False)
             actions.addWidget(button)
         layout = QtWidgets.QVBoxLayout(self)
@@ -166,6 +170,7 @@ class Controls(QtWidgets.QWidget):
         self._repair_on_replay = False
         self._prompt = cue
         self._listen.setEnabled(cue is not None)
+        self._slow.setEnabled(cue is not None)
         self._listen.setToolTip('' if self._required else text)
         if cue and self.isVisible() and self._autoplay:
             self._wake.start(0)
@@ -212,14 +217,14 @@ class Controls(QtWidgets.QWidget):
         """Play a queued request from cache once the selected round has prepared."""
 
         if self._reading:
-            self.read(self._reading)
+            self.read(*self._reading)
         elif message:
             self._status.setText(i18n.tr('Speech unavailable'))
             self._status.setToolTip(message)
         else:
             self._status.clear()
 
-    def _repeat(self) -> None:
+    def _repeat(self, *, slow: bool = False) -> None:
         """Replay the current visible prompt or correction without changing practice progress."""
 
         if self._prompt:
@@ -227,7 +232,7 @@ class Controls(QtWidgets.QWidget):
                 self._repair_on_replay = False
                 self._round.invalidate()
                 self._round.ensure()
-            self.read([self._prompt[1]])
+            self.read([self._prompt[1]], slow)
 
     def voice_changed(self) -> None:
         """Replay the visible request with the new preset, e.g. an article keeps using the chosen voice."""
@@ -238,22 +243,22 @@ class Controls(QtWidgets.QWidget):
         if reading or (self.isVisible() and self._autoplay):
             self._round.ensure()
         if reading:
-            self.read(reading)
+            self.read(*reading)
         elif self._autoplay and self.isVisible():
             self._repeat()
 
-    def read(self, paragraphs: list[str]) -> None:
+    def read(self, paragraphs: list[str], slow: bool = False) -> None:
         """Queue playback of prepared clips, e.g. reviewing a correction never starts TTS."""
 
         if not self.isVisible() or self.window().isMinimized() or not paragraphs:
             return
         self.stop()
-        self._reading = paragraphs
+        self._reading = paragraphs, slow
         self._stop.setEnabled(True)
         if self._round.busy:
             self._status.setText(i18n.tr('Preparing listening audio…'))
             return
-        task = library_workers.BackgroundTask(lambda _: self._audio.cached(paragraphs))
+        task = library_workers.BackgroundTask(lambda _: self._audio.cached(paragraphs, slow=slow))
         self._task = task
         task.signals.finished.connect(lambda clips: self._prepared(task, clips))
         task.signals.failed.connect(lambda message, _trace: self._failed(task, message))

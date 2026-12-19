@@ -20,7 +20,7 @@ from lexifluent import library_sentence_review
 class PassagePane(QtWidgets.QWidget):
     """Own display-safe source presentation; e.g. transcript text never enters a hidden browser before explicit post-submission reveal."""
 
-    read_requested = QtCore.Signal(list)
+    read_requested = QtCore.Signal(list, bool)
 
     def __init__(self, db, direction, audio) -> None:
         """Keep audio separate from the visible transcript; e.g. source playback can proceed while an open answer is typed."""
@@ -44,12 +44,18 @@ class PassagePane(QtWidgets.QWidget):
         self._read = QtWidgets.QPushButton(i18n.tr('Read passage aloud'))
         self._read.setAutoDefault(False)
         self._read.clicked.connect(self._read_passage)
+        self._slow = QtWidgets.QPushButton(i18n.tr('▶ Slower'))
+        self._slow.setAutoDefault(False)
+        self._slow.clicked.connect(lambda: self._read_passage(slow=True))
         self.note = QtWidgets.QLabel(i18n.tr('The text stays hidden until all answers are submitted.'))
         self.note.setWordWrap(True)
         layout = QtWidgets.QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
         layout.addWidget(self.title)
-        layout.addWidget(self._read)
+        playback = QtWidgets.QHBoxLayout()
+        playback.addWidget(self._read)
+        playback.addWidget(self._slow)
+        layout.addLayout(playback)
         layout.addWidget(self.audio)
         layout.addWidget(self.note)
         layout.addWidget(self.reveal)
@@ -69,6 +75,7 @@ class PassagePane(QtWidgets.QWidget):
         self.note.hide()
         self.reveal.hide()
         self._read.hide()
+        self._slow.hide()
 
     def load(self, session: dict, summary: dict) -> bool:
         """Reveal reading text immediately and listening text only on request; e.g. arriving feedback cannot bypass the transcript gate."""
@@ -83,6 +90,7 @@ class PassagePane(QtWidgets.QWidget):
         listen = self._direction == comp.Direction.LISTEN
         self.audio.setVisible(listen)
         self._read.setVisible(not listen)
+        self._slow.setVisible(not listen)
         if listen:
             self.audio.load(session)
         self.reveal.setVisible(listen and not self._revealed)
@@ -98,11 +106,11 @@ class PassagePane(QtWidgets.QWidget):
             self.browser.hide()
         return changed
 
-    def _read_passage(self) -> None:
+    def _read_passage(self, *, slow=False) -> None:
         """Read the displayed article only, e.g. no listening transcript goes through optional pronunciation."""
 
         if self._direction == comp.Direction.READ and self._content and self.browser.isVisible():
-            self.read_requested.emit(self._content['paragraphs'])
+            self.read_requested.emit(self._content['paragraphs'], slow)
 
     def _show_text(self) -> None:
         """Escape every model-supplied string before rich rendering; e.g. an angle bracket in the story cannot become an interactive link."""

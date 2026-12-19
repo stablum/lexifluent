@@ -324,7 +324,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Ready practice rounds | up to twelve generated destinations with four background workers and one bounded standby per mode. Grammar rounds are assembled locally on entry. |
 | Listening | Dictation in the learning language; 10 questions, configurable 1–50; the transcript and reference translation stay hidden until feedback |
 | Practice voice | one saved preset per language pair for dictation, listening comprehension, and read-aloud. Choose local Piper or ZONOS3-Mini, or cloud-based Speechify or Cartesia. |
-| Optional pronunciation | **Read aloud** in text-based exercises. **Auto-read** is off initially and remembered across practice modes. |
+| Optional pronunciation | **Read aloud** and **Listen slowly** in text-based exercises. **Auto-read** is off initially and remembered across practice modes. |
 | Comprehension | Reading/listening comprehension in the learning language; A1, A2, B1, B2 (default), or C1; 5 paragraphs, 5 four-choice and 3 open questions by default |
 | Comprehension narration | normal and slow clips for the selected local or cloud voice. Switch voices on the same passage and see the transcript and feedback after submitting all answers. |
 | Shared vocabulary learning | word quizzes, translation, verb word-choice corrections and evidenced open comprehension answers share meaning reviews; dictation has its own review schedule and can discover unassessed vocabulary |
@@ -3419,7 +3419,10 @@ go through their usual grading, vocabulary review, activity and reminder rules.
 ### Optional Pronunciation
 
 Choose **Read aloud** beside the practice menu to hear the current text in the
-learning language. Turn on **Auto-read** (**Auto-read Dutch** for Dutch) to hear
+learning language. **Listen slowly** (`Alt+L`) plays the same prompt or feedback
+at a slower speed. Both buttons become available together so hidden answers
+stay hidden. Preparing both speeds can use additional cloud speech quota.
+Turn on **Auto-read** (**Auto-read Dutch** for Dutch) to hear
 it as you work through an exercise.
 The preference is shared across word quizzes, verb exercises, sentence
 translation, and reading comprehension. When translating into your reference
@@ -3433,7 +3436,7 @@ exact wording used for audio. When your individualized correction differs,
 it appears underneath with its own label.
 
 Reading comprehension can read its current question or, with **Read passage
-aloud**, the entire passage. **Stop** interrupts playback. Moving to another
+aloud**, the entire passage. Use **▶ Slower** beside it for the full passage at reduced speed. **Stop** interrupts playback. Moving to another
 question or practice mode cancels speech for the previous one. The library
 prepares and caches recordings with the selected **Voice** in the background
 for resumable and standby rounds, including passages and checked answers.
@@ -3450,7 +3453,10 @@ supplies dictation and listening comprehension.
 Under **Words → Sound alike**, listen to a word from your saved vocabulary and
 choose among three words in the learning language. In Dutch, you might hear *kaart* and choose
 from *kaars*, *vaart* and *kaart*. **Replay word** repeats it in your selected
-practice voice. Once you answer, the correct word and its saved reference-language
+practice voice. **Listen slowly** (`Alt+L`) plays a separately recorded slower
+version of the same word. Both speeds are cached before the round starts.
+Existing rounds with only normal audio need to prepare the slower recording once,
+which can use speech quota with a cloud voice. Once you answer, the correct word and its saved reference-language
 meaning appear together. The round uses the word quiz’s length and early-review
 controls, with its own saved settings. Its listening results have their own
 review dates and accuracy series. They count toward daily listening activity.

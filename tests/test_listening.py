@@ -62,7 +62,7 @@ class ListeningTests(unittest.TestCase):
         self.assertEqual((len(self.provider.calls), len(self.speech.calls)), (1, 1))
 
     def test_optional_pronunciation_reuses_speech_and_never_counts_as_an_answer(self) -> None:
-        """Reuse a validated dictation take and cache only normal audio for optional replay."""
+        """Reuse a validated dictation take and cache both speeds for optional replay."""
 
         report = lambda _: None
         stock = listening_tts.Recordings(self.db).prepare(self.speech, ['Ik lees.'], report)
@@ -75,11 +75,18 @@ class ListeningTests(unittest.TestCase):
         self.assertTrue(messages[-1].endswith('2/2 · 100%'))
         self.assertEqual([path for path, _ in clips[::2]], [normal, normal])
         self.assertEqual([text for text, _ in self.speech.calls], ['Ik lees.', 'Ik schrijf.'])
-        self.assertEqual(set(self.speech.calls[-1][1]), {'normal'})
+        self.assertEqual(set(self.speech.calls[-1][1]), {'normal', 'slow'})
         self.assertEqual(reader.prepare(texts, report), clips)
         self.assertEqual(reader.cached(texts), clips)
+        self.assertEqual([duration for _, duration in reader.cached(texts, slow=True)], [0.2] * 3)
         self.assertIsNone(reader.cached(['Dit is nog niet opgenomen.']))
         self.assertEqual(len(self.speech.calls), 2)
+        self.speech.calls[-1][1]['slow'].unlink()
+        self.assertIsNone(reader.cached(texts, slow=True))
+        self.assertTrue(reader.warm(texts, report))
+        self.assertEqual(set(self.speech.calls[-1][1]), {'slow'})
+        self.assertEqual(reader.cached(texts), clips)
+        self.assertFalse(reader.warm(texts, report))
         self.assertEqual(practice_activity.read(self.db).answers, 0)
 
     def test_transcription_is_local_reveals_english_and_counts_only_submitted_effort(self) -> None:

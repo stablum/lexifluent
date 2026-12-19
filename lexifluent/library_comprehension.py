@@ -39,7 +39,7 @@ class Panel(QtWidgets.QWidget):
     round_prepared = QtCore.Signal(str)
     round_reviewed = QtCore.Signal()
     speech_changed = QtCore.Signal(int, str)
-    passage_requested = QtCore.Signal(list)
+    passage_requested = QtCore.Signal(list, bool)
 
     def __init__(self, db, direction, *, engine=None) -> None:
         """Build without exposing content or calling a provider; e.g. opening Progress does not start a round."""

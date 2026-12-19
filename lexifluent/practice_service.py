@@ -74,7 +74,8 @@ class PracticeService:
 
     def sound_ready(self, questions: list[dict]) -> bool:
         """Verify the selected voice before entry, e.g. after changing presets."""
-        return bool(self.audio.cached(self._sound_texts(questions)))
+        texts = self._sound_texts(questions)
+        return bool(self.audio.cached(texts) and self.audio.cached(texts, slow=True))
 
     def _refill_stock(self, track: practice_tracks.Track, opts: practice.RoundOptions, previous: Sequence[dict]) -> list[dict]:
         """Read a replacement only while its source round and answers still match."""
