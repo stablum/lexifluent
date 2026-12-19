@@ -203,7 +203,8 @@ class PracticeReady(QtCore.QObject):
     def _prepare_track(self, track, opts, engine, fresh: bool, report) -> None:
         """Fill the run's pending round or a regular spare, keeping each track's preparation lease."""
 
-        report("Preparing " + track.label_for(self._db.pair).replace("\n", " · "))
+        label = track.label_for(self._db.pair).replace("\n", " · ")
+        report(i18n.tr("Preparing {value}…", value=label))
         try:
             if fresh:
                 cursor = practice_sequence.Cursor.read(self._db)

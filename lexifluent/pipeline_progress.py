@@ -185,7 +185,7 @@ def emit_failure(error: object) -> None:
         return
     reached = overall_fraction(_last_emitted) if _last_emitted else 0.0
     detail = str(error).strip()
-    label = f"Failed · {detail}" if detail else "Failed"
+    label = i18n.tr("Failed · {download_error}", download_error=detail) if detail else i18n.tr("Failed")
     print(encode(make(video_id, Stage.FAILED, reached, label)), flush=True)
 
 
@@ -231,5 +231,6 @@ def derive_download_update(message: str, current: Update) -> Update | None:
     match = _DOWNLOAD_PERCENT.search(message) if current.stage is Stage.DOWNLOADING else None
     if match:
         fraction = float(match.group("pct")) / 100
-        return make(current.video_id, current.stage, fraction, f"Downloading · {fraction:.0%}")
+        label = i18n.tr("{label} · {value:.0%}", label=i18n.tr(stage_label(current.stage)), value=fraction)
+        return make(current.video_id, current.stage, fraction, label)
     return None

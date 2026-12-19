@@ -17,6 +17,7 @@ from functools import cached_property
 from itertools import islice
 from pathlib import Path
 
+from lexifluent import i18n
 from lexifluent import ai_profiles
 from lexifluent import cfg
 from lexifluent import openai_client
@@ -341,7 +342,10 @@ class TranscriptionReview:
                 state.update(next_cue=targets.stop, edits=[edit._asdict() for edit in edits],
                              formatting=[fmt._asdict() for fmt in formatting])
                 self._save(state)
-                progress.emit(progress.Stage.TRANSCRIBING, 1.0, f"Checking transcription · {targets.stop - 1}/{len(cues)} cues")
+                progress.emit(progress.Stage.TRANSCRIBING, 1.0, i18n.tr(
+                    "Checking transcription · {done}/{total} cues",
+                    done=targets.stop - 1, total=len(cues),
+                ))
         self._publish(source, edits, formatting)
         return bool(edits or formatting)
 
@@ -447,7 +451,10 @@ class TranscriptionReview:
     def _report_batch(targets: range, count: int) -> None:
         """Report the next checkpoint position, e.g. while a prefetched request is still in flight."""
 
-        label = f"Checking transcription · cues {targets.start}-{targets.stop - 1}/{count}"
+        label = i18n.tr(
+            "Checking transcription · cues {start}-{end}/{total}",
+            start=targets.start, end=targets.stop - 1, total=count,
+        )
         print(f"{label}...", flush=True)
         progress.emit(progress.Stage.TRANSCRIBING, 1.0, label)
 

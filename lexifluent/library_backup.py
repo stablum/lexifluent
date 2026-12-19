@@ -11,6 +11,7 @@ from pathlib import Path
 
 from PySide6 import QtCore
 
+from lexifluent import i18n
 from lexifluent import library_workers
 from lexifluent import catalog_backup
 
@@ -35,12 +36,12 @@ class Backups:
             catalog_backup.discard(stale)
         target = self._folder / f"catalog-{catalog_backup.timestamp()}.sqlite3"
         catalog_backup.publish(
-            self._path, target, started=lambda: report("Backup · Saving catalog in the background…"),
+            self._path, target, started=lambda: report(i18n.tr("Backup · Saving catalog in the background…")),
         )
         # Finish rotation even if Quit arrives after publication.
         for old in self._files(".sqlite3")[:-KEEP]:
             old.unlink()
-        report(f"Backup · Saved {target} · newest {KEEP} retained")
+        report(i18n.tr("Backup · Saved {target} · newest {keep} retained", target=target, keep=KEEP))
         return target
 
     def _files(self, suffix: str) -> list[Path]:

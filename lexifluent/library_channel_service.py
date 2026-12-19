@@ -9,6 +9,7 @@ from collections.abc import Callable
 from datetime import datetime
 from datetime import timezone
 
+from lexifluent import i18n
 from lexifluent import cfg
 from lexifluent import library_artifacts
 from lexifluent import library_feed
@@ -59,14 +60,18 @@ class ChannelServiceMixin:
             warning = "Partial refresh: Streams could not be checked; history preserved"
             self.db.set_channel_error(channel.channel_id, warning)
             report(f"{snapshot.title}: {warning}")
-        locale = youtube.metadata_locale(self.db.pair.learning) or "default"
-        entry_word = "entry" if result.pruned == 1 else "entries"
-        pruned = f", {result.pruned} old remote {entry_word} removed"
-        report(
-            f"{snapshot.title}: {len(snapshot.videos)} retained, "
-            f"{len(new_ids)} new{pruned if result.pruned else ''} · "
-            f"YouTube locale requested: {locale} · saved titles changed: {result.titles_changed}"
+        locale = youtube.metadata_locale(self.db.pair.learning) or i18n.tr("default")
+        summary = i18n.tr(
+            "{title}: {kept} retained, {new} new",
+            title=snapshot.title, kept=len(snapshot.videos), new=len(new_ids),
         )
+        if result.pruned:
+            summary += " · " + i18n.tr("Old remote entries removed: {count}", count=result.pruned)
+        titles = i18n.tr(
+            "YouTube locale requested: {locale_name} · saved titles changed: {changed}",
+            locale_name=locale, changed=result.titles_changed,
+        )
+        report(f"{summary} · {titles}")
         return result.queued
 
     @staticmethod

@@ -191,7 +191,7 @@ class PipelineDownloader:
                     record.meta.identity.video_id,
                     progress.Stage.FAILED,
                     progress.overall_fraction(current),
-                    f"Failed · {detail}",
+                    i18n.tr("Failed · {download_error}", download_error=detail),
                 )
                 report(progress.encode(current))
             raise RuntimeError(f"{operation} failed for {record.meta.identity.title}: {detail}")

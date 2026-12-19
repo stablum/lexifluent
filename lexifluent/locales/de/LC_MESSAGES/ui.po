@@ -131,7 +131,7 @@ msgstr " · {deferred:,} zurückgestellt"
 msgid " · {invalid} reported"
 msgstr " · {invalid} gemeldet"
 
-#: lexifluent/library_window_support.py:572
+#: lexifluent/library_window_support.py:574
 #, python-brace-format
 msgid " · {value:.0%} overall"
 msgstr " · insgesamt {value:.0%}"
@@ -360,7 +360,7 @@ msgstr "Höhere Auflösung zulassen, wenn die bevorzugte fehlt"
 msgid "Already queued or processing · {title}"
 msgstr "Bereits in der Warteschlange oder in Verarbeitung · {title}"
 
-#: lexifluent/library_window_support.py:304
+#: lexifluent/library_window_support.py:306
 msgid "Another library task is already running"
 msgstr "Eine andere Bibliotheksaufgabe läuft bereits"
 
@@ -435,6 +435,10 @@ msgstr "Bewertet"
 msgid "Attempts"
 msgstr "Versuche"
 
+#: lexifluent/pipeline.py:433
+msgid "Audio ready"
+msgstr "Audio bereit"
+
 #: lexifluent/library_resources.py:333
 msgid "Audio submitted for transcription"
 msgstr "Audio zur Transkription gesendet"
@@ -443,7 +447,7 @@ msgstr "Audio zur Transkription gesendet"
 msgid "Auto-read"
 msgstr "Automatisch vorlesen"
 
-#: lexifluent/library_window_support.py:665
+#: lexifluent/library_window_support.py:667
 msgid "Automatic channel checks continue in the tray."
 msgstr "Die automatische Kanalprüfung läuft im Infobereich weiter."
 
@@ -479,6 +483,15 @@ msgstr "Verfügbare Blöcke"
 msgid "Background"
 msgstr "Hintergrund"
 
+#: lexifluent/library_backup.py:44
+#, python-brace-format
+msgid "Backup · Saved {target} · newest {keep} retained"
+msgstr "Sicherung · {target} gespeichert · letzte {keep} behalten"
+
+#: lexifluent/library_backup.py:39
+msgid "Backup · Saving catalog in the background…"
+msgstr "Sicherung · Katalog wird im Hintergrund gespeichert…"
+
 #: lexifluent/sentence_practice.py:24
 msgid "Base form"
 msgstr "Grundform"
@@ -492,9 +505,18 @@ msgstr "Davor: {before}"
 msgid "Best available"
 msgstr "Beste verfügbare"
 
+#: lexifluent/pipeline.py:569
+#, python-brace-format
+msgid "Bilingual chapters created · {count}"
+msgstr "Zweisprachige Kapitel erstellt · {count}"
+
 #: lexifluent/library_voice_controls.py:113
 msgid "Browse…"
 msgstr "Durchsuchen …"
+
+#: lexifluent/zonos_install.py:76
+msgid "Building Zonos from source…"
+msgstr "Zonos wird aus dem Quellcode kompiliert…"
 
 #: lexifluent/library_widgets.py:227 lexifluent/library_widgets.py:273
 #: lexifluent/library_widgets.py:348 lexifluent/library_widgets.py:354
@@ -544,11 +566,11 @@ msgstr "Abgebrochen"
 msgid "Cancelling after the current request…"
 msgstr "Abbruch nach Abschluss der laufenden Anfrage …"
 
-#: lexifluent/library_window_support.py:448
+#: lexifluent/library_window_support.py:450
 msgid "Cancelling current operation…"
 msgstr "Aktueller Vorgang wird abgebrochen …"
 
-#: lexifluent/library_window_support.py:455
+#: lexifluent/library_window_support.py:457
 #, python-brace-format
 msgid "Cancelling · {value}"
 msgstr "Abbruch läuft · {value}"
@@ -573,7 +595,7 @@ msgstr "Ursache und Wirkung"
 msgid "Channel"
 msgstr "Kanal"
 
-#: lexifluent/library_window_support.py:255
+#: lexifluent/library_window_support.py:257
 msgid "Channel added"
 msgstr "Kanal hinzugefügt"
 
@@ -581,7 +603,7 @@ msgstr "Kanal hinzugefügt"
 msgid "Channel feed metadata"
 msgstr "Metadaten der Kanalfeeds"
 
-#: lexifluent/library_window_support.py:288
+#: lexifluent/library_window_support.py:290
 #, python-brace-format
 msgid "Channel · {message}"
 msgstr "Kanal · {message}"
@@ -648,6 +670,11 @@ msgstr "Verbform prüfen"
 msgid "Checking"
 msgstr "Prüfung läuft"
 
+#: lexifluent/zonos_install.py:106
+#, python-brace-format
+msgid "Checking Zonos model and voice files · {idx}/{total}"
+msgstr "Zonos-Modell und Sprachdateien werden geprüft · {idx}/{total}"
+
 #: lexifluent/whisper_local.py:113
 msgid "Checking audio gaps"
 msgstr "Audiolücken prüfen"
@@ -660,9 +687,19 @@ msgstr "Prüfung abgebrochen."
 msgid "Checking channel for new videos…"
 msgstr "Kanal wird auf neue Videos geprüft …"
 
+#: lexifluent/library_service.py:372
+#, python-brace-format
+msgid "Checking channel {idx}/{total} · {title}"
+msgstr "Kanal {idx}/{total} wird geprüft · {title}"
+
 #: lexifluent/library_window_support.py:42
 msgid "Checking channels…"
 msgstr "Kanäle werden geprüft …"
+
+#: lexifluent/library_service.py:474
+#, python-brace-format
+msgid "Checking current stream status · {video_id}"
+msgstr "Streamstatus wird geprüft · {video_id}"
 
 #: lexifluent/library_updates.py:140
 msgid "Checking for updates…"
@@ -671,6 +708,25 @@ msgstr "Suche nach Updates…"
 #: lexifluent/library_word_quiz.py:250
 msgid "Checking saved exercises and vocabulary…"
 msgstr "Gespeicherte Übungen und Wortschatz werden überprüft…"
+
+#: lexifluent/pipeline.py:244
+msgid "Checking transcription"
+msgstr "Transkription wird geprüft"
+
+#: lexifluent/transcription_review.py:454
+#, python-brace-format
+msgid "Checking transcription · cues {start}-{end}/{total}"
+msgstr "Transkription wird geprüft · Untertitel {start}-{end}/{total}"
+
+#: lexifluent/transcription_review.py:345
+#, python-brace-format
+msgid "Checking transcription · {done}/{total} cues"
+msgstr "Transkription wird geprüft · {done}/{total} Untertitel"
+
+#: lexifluent/openai_translate.py:307
+#, python-brace-format
+msgid "Checking translation · chunk {idx}/{total}"
+msgstr "Übersetzung wird geprüft · Abschnitt {idx}/{total}"
 
 #: lexifluent/comprehension_service.py:225
 msgid "Checking your answer and the meanings of words used…"
@@ -692,6 +748,11 @@ msgstr "Deine Übersetzung wird geprüft …"
 #, python-brace-format
 msgid "Checking {len} saved vocabulary verbs…"
 msgstr "Gespeicherte Verben werden geprüft: {len} …"
+
+#: lexifluent/library_service.py:328
+#, python-brace-format
+msgid "Checking {url}"
+msgstr "{url} wird geprüft"
 
 #: lexifluent/library_written.py:312
 msgid "Checking…"
@@ -1041,7 +1102,7 @@ msgstr "Korrekturansicht"
 msgid "Correction: {correction}"
 msgstr "Korrektur: {correction}"
 
-#: lexifluent/library_window_support.py:269
+#: lexifluent/library_window_support.py:271
 msgid "Could not add video"
 msgstr "Video konnte nicht hinzugefügt werden"
 
@@ -1058,7 +1119,12 @@ msgstr ""
 "Deine Antwort konnte nicht geprüft werden. Der erste Versuch ist gespeichert.\n"
 "{message}"
 
-#: lexifluent/library_window_support.py:269
+#: lexifluent/library_service.py:385
+#, python-brace-format
+msgid "Could not check {title}: {error}"
+msgstr "{title} konnte nicht geprüft werden: {error}"
+
+#: lexifluent/library_window_support.py:271
 msgid "Could not initialize channel"
 msgstr "Kanal konnte nicht eingerichtet werden"
 
@@ -1293,6 +1359,11 @@ msgstr "Heruntergeladen"
 msgid "Downloaded videos"
 msgstr "Heruntergeladene Videos"
 
+#: lexifluent/library_service.py:228
+#, python-brace-format
+msgid "Downloaded videos indexed · {count}"
+msgstr "Heruntergeladene Videos indiziert · {count}"
+
 #: lexifluent/library_views.py:64
 msgid "Downloaded videos ready to play"
 msgstr "Heruntergeladene Videos, die abgespielt werden können"
@@ -1397,7 +1468,7 @@ msgstr "Fehler"
 msgid "Error types"
 msgstr "Fehlertypen"
 
-#: lexifluent/library_window_support.py:274 lexifluent/library_window_support.py:362
+#: lexifluent/library_window_support.py:276 lexifluent/library_window_support.py:364
 #: lexifluent/library_workspaces.py:103
 #, python-brace-format
 msgid "Error: {message}"
@@ -1468,13 +1539,19 @@ msgid "Extracting audio"
 msgstr "Audio wird extrahiert"
 
 #: lexifluent/library_practice_labels.py:14 lexifluent/pipeline_progress.py:112
+#: lexifluent/pipeline_progress.py:188
 msgid "Failed"
 msgstr "Fehlgeschlagen"
 
-#: lexifluent/library_model.py:192
+#: lexifluent/library_model.py:192 lexifluent/library_pipeline.py:194
+#: lexifluent/pipeline_progress.py:188
 #, python-brace-format
 msgid "Failed · {download_error}"
 msgstr "Fehlgeschlagen · {download_error}"
+
+#: lexifluent/zonos_install.py:65
+msgid "Fetching the open-source Zonos runtime…"
+msgstr "Open-Source-Laufzeitumgebung für Zonos wird heruntergeladen…"
 
 #: lexifluent/comprehension.py:56
 msgid "Fictional news article"
@@ -1493,6 +1570,10 @@ msgstr "Dateiname"
 msgid "Files"
 msgstr "Dateien"
 
+#: lexifluent/pipeline.py:257
+msgid "Files finalized"
+msgstr "Dateien fertiggestellt"
+
 #: lexifluent/library_grammar.py:126
 msgid "Fill gaps in Dutch sentences and review recurring grammar mistakes."
 msgstr "Ergänze niederländische Sätze und übe wiederkehrende Grammatikfehler."
@@ -1508,6 +1589,10 @@ msgstr "Aktionen für gefilterte Videos"
 #: lexifluent/pipeline_progress.py:67
 msgid "Finalizing"
 msgstr "Wird abgeschlossen"
+
+#: lexifluent/pipeline.py:253
+msgid "Finalizing files"
+msgstr "Dateien werden fertiggestellt"
 
 #: lexifluent/grammar_practice.py:49
 msgid "Fixed prepositions"
@@ -1697,6 +1782,11 @@ msgstr ""
 "Gehostetes Whisper lädt die extrahierte Audiospur hoch. Textanbieter erhalten Untertitel und "
 "Übungstexte. Die Anmeldedatenverwaltung des Systems schützt gespeicherte API-Schlüssel."
 
+#: lexifluent/whisper_cloud.py:170
+#, python-brace-format
+msgid "Hosted Whisper · clip {idx}/{total}"
+msgstr "Whisper in der Cloud · Abschnitt {idx}/{total}"
+
 #: lexifluent/library_resources.py:49
 msgid "Hosted transcription"
 msgstr "Gehostete Transkription"
@@ -1772,9 +1862,19 @@ msgstr "Infinitiv"
 msgid "Input tokens"
 msgstr "Eingabetokens"
 
+#: lexifluent/library_removal.py:57
+#, python-brace-format
+msgid "Inspecting file · {path}"
+msgstr "Datei wird geprüft · {path}"
+
 #: lexifluent/library_removal_actions.py:66
 msgid "Inspecting filtered downloads…"
 msgstr "Gefilterte Downloads werden geprüft …"
+
+#: lexifluent/library_removal.py:45
+#, python-brace-format
+msgid "Inspecting yields · {video_id}"
+msgstr "Erstellte Dateien werden geprüft · {video_id}"
 
 #: lexifluent/library_voice_config.py:103
 msgid "Install / repair Zonos"
@@ -1871,12 +1971,12 @@ msgstr "Letzte 7 Tage"
 msgid "Last 90 days"
 msgstr "Letzte 90 Tage"
 
-#: lexifluent/library_window_support.py:82
+#: lexifluent/library_window_support.py:84
 #, python-brace-format
 msgid "Last check: {checked} · Next check: {when}"
 msgstr "Letzte Prüfung: {checked} · Nächste Prüfung: {when}"
 
-#: lexifluent/library_window_support.py:84
+#: lexifluent/library_window_support.py:86
 #, python-brace-format
 msgid "Last completed channel check: {checked_at:%Y-%m-%d %H:%M:%S %Z}."
 msgstr "Letzte abgeschlossene Kanalprüfung: {checked_at:%Y-%m-%d %H:%M:%S %Z}."
@@ -1936,7 +2036,7 @@ msgstr "Das Lexifluent-Update ist fehlgeschlagen (Exitcode {code})."
 msgid "Library started · output root: {out_dir}"
 msgstr "Bibliothek gestartet · Ausgabeverzeichnis: {out_dir}"
 
-#: lexifluent/library_window_support.py:356
+#: lexifluent/library_window_support.py:358
 msgid "Library task failed"
 msgstr "Bibliotheksaufgabe fehlgeschlagen"
 
@@ -2049,7 +2149,7 @@ msgstr "Lokales Whisper-Modell"
 msgid "Local Whisper models"
 msgstr "Lokale Whisper-Modelle"
 
-#: lexifluent/library_window_support.py:203
+#: lexifluent/library_window_support.py:205
 #, python-brace-format
 msgid "Local media scan failed · {message}"
 msgstr "Suche nach lokalen Mediendateien fehlgeschlagen · {message}"
@@ -2125,11 +2225,26 @@ msgstr "Median in Sekunden"
 msgid "Median time"
 msgstr "Mittlere Dauer (Median)"
 
+#: lexifluent/library_service.py:255
+#, python-brace-format
+msgid "Metadata deferred for {hours:g} hours · {video_id} · {error}"
+msgstr "Metadaten um {hours:g} Std. verschoben · {video_id} · {error}"
+
+#: lexifluent/library_service.py:276
+#, python-brace-format
+msgid "Metadata expired by retention · {video_id} · {removed:,} removed"
+msgstr "Aufbewahrungsfrist abgelaufen · {video_id} · {removed:,} entfernt"
+
 #: lexifluent/library_gui.py:55
 msgid "Metadata lookup queue: empty"
 msgstr "Metadaten-Warteschlange: leer"
 
-#: lexifluent/library_window_support.py:142
+#: lexifluent/library_service.py:282
+#, python-brace-format
+msgid "Metadata saved · {title} · {remaining:,} queued"
+msgstr "Metadaten gespeichert · {title} · {remaining:,} in Warteschlange"
+
+#: lexifluent/library_window_support.py:144
 #, python-brace-format
 msgid "Metadata · Queue paused for {minutes} minutes after a failed lookup"
 msgstr "Metadaten · Warteschlange nach fehlgeschlagener Abfrage für {minutes} Minuten pausiert"
@@ -2141,7 +2256,7 @@ msgstr ""
 "Metadaten · {released:,} zurückgestellte Einträge werden mit aktualisierten Browser-Cookies "
 "erneut geprüft"
 
-#: lexifluent/library_window_support.py:215
+#: lexifluent/library_window_support.py:217
 #, python-brace-format
 msgid "Metadata · {message}"
 msgstr "Metadaten · {message}"
@@ -2371,7 +2486,7 @@ msgstr ""
 msgid "No changes to save."
 msgstr "Keine Änderungen zum Speichern."
 
-#: lexifluent/library_window_support.py:85
+#: lexifluent/library_window_support.py:87
 msgid "No channel check has completed yet."
 msgstr "Es wurde noch keine Kanalprüfung abgeschlossen."
 
@@ -2468,6 +2583,11 @@ msgstr "WEITERE KANÄLE"
 msgid "Occurrences"
 msgstr "Vorkommen"
 
+#: lexifluent/library_channel_service.py:69
+#, python-brace-format
+msgid "Old remote entries removed: {count}"
+msgstr "Alte Remote-Einträge entfernt: {count}"
+
 #: lexifluent/library_practice_labels.py:23
 msgid "Omission"
 msgstr "Auslassung"
@@ -2547,7 +2667,7 @@ msgstr "mpv wird geöffnet …"
 msgid "Opening saved word in mpv…"
 msgstr "Gespeichertes Wort wird in mpv geöffnet …"
 
-#: lexifluent/library_window_support.py:387
+#: lexifluent/library_window_support.py:389
 msgid "Operation cancelled"
 msgstr "Vorgang abgebrochen"
 
@@ -2689,7 +2809,7 @@ msgstr "Kompletttraining pausieren"
 msgid "Paused"
 msgstr "Pausiert"
 
-#: lexifluent/library_window_support.py:430
+#: lexifluent/library_window_support.py:432
 #, python-brace-format
 msgid "Paused · {value}"
 msgstr "Pausiert · {value}"
@@ -2736,6 +2856,10 @@ msgstr "Verarbeitungswarteschlange: 1 aktiv · {waiting} wartend"
 msgid "Pipeline queue: {waiting} waiting"
 msgstr "Verarbeitungswarteschlange: {waiting} wartend"
 
+#: lexifluent/pipeline.py:191
+msgid "Pipeline ready"
+msgstr "Verarbeitung bereit"
+
 #: lexifluent/library_video_queue.py:184
 #, python-brace-format
 msgid "Pipeline retries scheduled: {count}"
@@ -2769,12 +2893,12 @@ msgstr "Belegstelle abspielen"
 msgid "Play selected"
 msgstr "Auswahl abspielen"
 
-#: lexifluent/library_window_support.py:509
+#: lexifluent/library_window_support.py:511
 #, python-brace-format
 msgid "Playback error: {message}"
 msgstr "Wiedergabefehler: {message}"
 
-#: lexifluent/library_window_support.py:502
+#: lexifluent/library_window_support.py:504
 msgid "Playback failed"
 msgstr "Wiedergabe fehlgeschlagen"
 
@@ -2786,7 +2910,7 @@ msgstr "Untertitelkopien zur Wiedergabe"
 msgid "Playback volume"
 msgstr "Wiedergabelautstärke"
 
-#: lexifluent/library_window_support.py:527
+#: lexifluent/library_window_support.py:529
 #, python-brace-format
 msgid "Playback · {message}"
 msgstr "Wiedergabe · {message}"
@@ -2889,6 +3013,10 @@ msgstr "Neuen Text vorbereiten"
 msgid "Preparing"
 msgstr "Vorbereitung läuft"
 
+#: lexifluent/zonos_install.py:127
+msgid "Preparing Zonos installation tools…"
+msgstr "Zonos-Installationswerkzeuge werden vorbereitet…"
+
 #: lexifluent/comprehension_service.py:199
 msgid "Preparing a passage with exactly the requested questions…"
 msgstr "Ein Text mit genau den gewünschten Fragen wird vorbereitet …"
@@ -2920,6 +3048,10 @@ msgstr "{len} Verbübungen werden vorbereitet und geprüft …"
 msgid "Preparing audio…"
 msgstr "Audio wird vorbereitet…"
 
+#: lexifluent/practice_round.py:123
+msgid "Preparing checked replacement questions…"
+msgstr "Geprüfte Ersatzfragen werden vorbereitet…"
+
 #: lexifluent/library_comprehension_controls.py:190
 msgid "Preparing correction…"
 msgstr "Korrektur wird vorbereitet …"
@@ -2929,13 +3061,25 @@ msgstr "Korrektur wird vorbereitet …"
 msgid "Preparing listening audio…"
 msgstr "Höraudio wird vorbereitet…"
 
+#: lexifluent/pipeline.py:188
+msgid "Preparing pipeline"
+msgstr "Verarbeitung wird vorbereitet"
+
 #: lexifluent/library_word_order.py:171 lexifluent/word_order_service.py:83
 msgid "Preparing sentence builds…"
 msgstr "Satzbauübungen werden vorbereitet …"
 
+#: lexifluent/pipeline.py:515
+msgid "Preparing speech translation"
+msgstr "Sprachübersetzung wird vorbereitet"
+
 #: lexifluent/library_comprehension.py:155
 msgid "Preparing text…"
 msgstr "Text wird vorbereitet …"
+
+#: lexifluent/pipeline.py:490
+msgid "Preparing translation"
+msgstr "Übersetzung wird vorbereitet"
 
 #: lexifluent/library_voice_config.py:256
 msgid "Preparing voice preview…"
@@ -2964,10 +3108,15 @@ msgstr "Deine Runde wird vorbereitet …"
 msgid "Preparing {name} for this sentence…"
 msgstr "{name} wird für diesen Satz vorbereitet …"
 
-#: lexifluent/library_written.py:183
+#: lexifluent/library_practice_ready.py:207 lexifluent/library_written.py:183
 #, python-brace-format
 msgid "Preparing {value}…"
 msgstr "{value} wird vorbereitet …"
+
+#: lexifluent/zonos_speech.py:59
+#, python-brace-format
+msgid "Preparing {voice} · {idx}/{total} · {speed}"
+msgstr "{voice} wird vorbereitet · {idx}/{total} · {speed}"
 
 #: lexifluent/library_model.py:455
 msgid "Preparing · Download · Audio · Speech-to-text · Translation · Final files"
@@ -3137,13 +3286,22 @@ msgstr "Leseverstehen: {count}"
 msgid "Reading passage"
 msgstr "Lesetext"
 
+#: lexifluent/library_service.py:248
+#, python-brace-format
+msgid "Reading queued metadata · {video_id}"
+msgstr "Metadaten in Warteschlange werden gelesen · {video_id}"
+
 #: lexifluent/library_notifications.py:93
 msgid "Reading time pauses while the pointer is over the balloon."
 msgstr "Die Anzeigezeit pausiert, solange der Mauszeiger über der Benachrichtigung steht."
 
+#: lexifluent/pipeline.py:552
+msgid "Reading timestamped transcript"
+msgstr "Transkript mit Zeitstempeln wird gelesen"
+
 #: lexifluent/library_gui.py:327 lexifluent/library_practice_labels.py:11
-#: lexifluent/library_vocabulary.py:154 lexifluent/library_window_support.py:333
-#: lexifluent/library_window_support.py:487
+#: lexifluent/library_vocabulary.py:154 lexifluent/library_window_support.py:335
+#: lexifluent/library_window_support.py:489
 msgid "Ready"
 msgstr "Bereit"
 
@@ -3325,6 +3483,16 @@ msgstr "Download wird entfernt …"
 msgid "Removing filtered downloads…"
 msgstr "Gefilterte Downloads werden entfernt …"
 
+#: lexifluent/library_removal.py:122
+#, python-brace-format
+msgid "Removing video · {video_id}"
+msgstr "Video wird entfernt · {video_id}"
+
+#: lexifluent/library_yields.py:106
+#, python-brace-format
+msgid "Removing · {path}"
+msgstr "Entfernen · {path}"
+
 #: lexifluent/linux_updater.py:86
 msgid "Reopening Lexifluent…"
 msgstr "Lexifluent wird erneut geöffnet…"
@@ -3332,6 +3500,10 @@ msgstr "Lexifluent wird erneut geöffnet…"
 #: lexifluent/library_voice_controls.py:178
 msgid "Replace expression settings with this starting point; speaker identity stays the same."
 msgstr "Setze die Ausdruckseinstellungen auf diese Ausgangswerte. Die gewählte Stimme bleibt gleich."
+
+#: lexifluent/library_service.py:435
+msgid "Replay is processing · checking downloaded duration before transcription"
+msgstr "Aufzeichnung wird verarbeitet · Dauer des Downloads wird vor der Transkription geprüft"
 
 #: lexifluent/library_word_order.py:58
 msgid "Replay moves"
@@ -3424,7 +3596,7 @@ msgstr "Runde fortsetzen"
 msgid "Resuming interrupted pipeline…"
 msgstr "Unterbrochene Verarbeitung wird fortgesetzt …"
 
-#: lexifluent/library_window_support.py:416
+#: lexifluent/library_window_support.py:418
 #, python-brace-format
 msgid "Resuming · {value}"
 msgstr "Wird fortgesetzt · {value}"
@@ -3468,6 +3640,10 @@ msgstr "Mit der Eingabetaste beginnen."
 #, python-brace-format
 msgid "Return to {tab_name} to continue."
 msgstr "Wechsle zurück zu {tab_name}, um weiterzumachen."
+
+#: lexifluent/pipeline.py:207
+msgid "Reusing completed files"
+msgstr "Fertige Dateien werden wiederverwendet"
 
 #: lexifluent/library_queued_writing.py:303
 msgid "Review corrections"
@@ -3803,6 +3979,11 @@ msgstr "Übungstyp überspringen"
 msgid "Skipped active or pending videos:\n"
 msgstr "Übersprungene aktive oder ausstehende Videos:\n"
 
+#: lexifluent/library_removal.py:119
+#, python-brace-format
+msgid "Skipping active or pending video · {video_id}"
+msgstr "Aktives oder wartendes Video wird übersprungen · {video_id}"
+
 #: lexifluent/library_practice_reminders.py:81
 msgid "Snooze for"
 msgstr "Erinnerung verschieben um"
@@ -3865,6 +4046,10 @@ msgstr "Sprachsynthese"
 msgid "Speech preparation paused."
 msgstr "Sprachvorbereitung pausiert."
 
+#: lexifluent/pipeline.py:531
+msgid "Speech translation complete"
+msgstr "Sprachübersetzung abgeschlossen"
+
 #: lexifluent/library_pronunciation.py:201 lexifluent/library_pronunciation.py:271
 #: lexifluent/library_pronunciation.py:285
 msgid "Speech unavailable"
@@ -3877,6 +4062,10 @@ msgstr "Sprachausgabe nicht verfügbar: "
 #: lexifluent/pipeline_progress.py:64
 msgid "Speech-to-text"
 msgstr "Transkription"
+
+#: lexifluent/pipeline.py:455
+msgid "Speech-to-text complete"
+msgstr "Transkription abgeschlossen"
 
 #: lexifluent/library_practice_labels.py:25
 msgid "Spelling"
@@ -4340,6 +4529,11 @@ msgstr "Archive der übersetzten Untertitel"
 msgid "Translating"
 msgstr "Übersetzung läuft"
 
+#: lexifluent/openai_translate.py:250
+#, python-brace-format
+msgid "Translating subtitles · chunk {idx}/{total}"
+msgstr "Untertitel werden übersetzt · Abschnitt {idx}/{total}"
+
 #: lexifluent/verb_service.py:213
 msgid "Translating the original sentence…"
 msgstr "Ausgangssatz wird übersetzt …"
@@ -4352,6 +4546,10 @@ msgstr "Übersetzung läuft …"
 msgid "Translation"
 msgstr "Übersetzung"
 
+#: lexifluent/pipeline.py:504
+msgid "Translation complete"
+msgstr "Übersetzung abgeschlossen"
+
 #: lexifluent/library_vocabulary.py:262
 #, python-brace-format
 msgid "Translation error: {error}"
@@ -4360,6 +4558,11 @@ msgstr "Übersetzungsfehler: {error}"
 #: lexifluent/library_vocabulary.py:224
 msgid "Translation pending"
 msgstr "Übersetzung ausstehend"
+
+#: lexifluent/openai_translate.py:272
+#, python-brace-format
+msgid "Translation · {ready}/{total} chunks ready"
+msgstr "Übersetzung · {ready}/{total} Abschnitte fertig"
 
 #: lexifluent/ai_profiles.py:56 lexifluent/library_ai_settings.py:79
 #: lexifluent/library_ai_settings.py:313 lexifluent/library_ai_settings.py:327
@@ -4513,6 +4716,10 @@ msgstr ""
 "Nutzt die Abrechnung der OpenAI-API. Berechtigte Konten, die der Weitergabe ihres API-Verkehrs "
 "zustimmen, können bei positivem API-Guthaben täglich Tokens erhalten."
 
+#: lexifluent/pipeline.py:299
+msgid "Using downloaded video"
+msgstr "Heruntergeladenes Video wird verwendet"
+
 #: lexifluent/practice_service.py:236
 msgid "Using previously checked choices while generation is unavailable."
 msgstr ""
@@ -4588,7 +4795,7 @@ msgstr "Video"
 msgid "Video + yields removed"
 msgstr "Video und erzeugte Dateien entfernt"
 
-#: lexifluent/library_window_support.py:252
+#: lexifluent/library_window_support.py:254
 #, python-brace-format
 msgid "Video added · {title}"
 msgstr "Video hinzugefügt · {title}"
@@ -4597,6 +4804,10 @@ msgstr "Video hinzugefügt · {title}"
 #, python-brace-format
 msgid "Video and yields removed {format_timestamp}; history retained"
 msgstr "Video und erzeugte Dateien entfernt: {format_timestamp}. Verlauf bleibt erhalten."
+
+#: lexifluent/pipeline.py:313
+msgid "Video downloaded"
+msgstr "Video heruntergeladen"
 
 #: lexifluent/library_resources.py:45
 msgid "Video downloads"
@@ -4700,7 +4911,7 @@ msgid "Waiting…"
 msgstr "Wartet …"
 
 #: lexifluent/library_model.py:222 lexifluent/library_views.py:70
-#: lexifluent/library_window_support.py:543
+#: lexifluent/library_window_support.py:545
 msgid "Watched"
 msgstr "Angesehen"
 
@@ -4723,7 +4934,7 @@ msgstr "Bis {format_duration} angesehen. Gesamtdauer unbekannt."
 msgid "Watched: more than {percent:g}% reached or mpv reported the end"
 msgstr "Angesehen: mehr als {percent:g}% erreicht oder mpv hat das Ende gemeldet"
 
-#: lexifluent/library_window_support.py:543
+#: lexifluent/library_window_support.py:545
 #, python-brace-format
 msgid "Watching · {fraction:.0%}"
 msgstr "Wiedergabe · {fraction:.0%}"
@@ -4885,9 +5096,14 @@ msgstr "YouTube-ID {video_id}"
 msgid "YouTube Library"
 msgstr "YouTube-Bibliothek"
 
-#: lexifluent/library_window_support.py:664
+#: lexifluent/library_window_support.py:666
 msgid "YouTube Library is still running"
 msgstr "YouTube-Bibliothek läuft weiter"
+
+#: lexifluent/library_channel_service.py:70
+#, python-brace-format
+msgid "YouTube locale requested: {locale_name} · saved titles changed: {changed}"
+msgstr "Angeforderte YouTube-Sprache: {locale_name} · geänderte gespeicherte Titel: {changed}"
 
 #: lexifluent/library_verb_forms.py:21
 msgid "Your Dutch verb form"
@@ -4976,6 +5192,10 @@ msgstr "Dein umformulierter niederländischer Satz"
 msgid "ZONOS runtime and models"
 msgstr "ZONOS-Laufzeit und -Modelle"
 
+#: lexifluent/zonos_install.py:150
+msgid "ZONOS3-Mini installed in your shared user cache."
+msgstr "ZONOS3-Mini wurde im gemeinsamen Benutzercache installiert."
+
 #: lexifluent/library_voice_config.py:205
 msgid "ZONOS3-Mini installed · shared user cache · local CPU runtime"
 msgstr "ZONOS3-Mini installiert · gemeinsamer Benutzer-Cache · lokale CPU-Ausführung"
@@ -4992,6 +5212,10 @@ msgstr "de jarigen (3. Person Plural)"
 #: lexifluent/verb_practice.py:57
 msgid "de koning (third-person singular)"
 msgstr "de koning (3. Person Singular)"
+
+#: lexifluent/library_channel_service.py:63
+msgid "default"
+msgstr "Standard"
 
 #: lexifluent/library_grammar.py:125
 msgid "grammar"
@@ -5020,7 +5244,7 @@ msgstr ""
 "Player: {exe}\n"
 "Versuche auf einem älteren Intel- oder AMD-PC die Standardversion von mpv für x86_64."
 
-#: lexifluent/library_window_support.py:81
+#: lexifluent/library_window_support.py:83
 msgid "never"
 msgstr "nie"
 
@@ -5149,7 +5373,7 @@ msgid_plural "{day}: {count} answers"
 msgstr[0] "{day}: {count} Antwort"
 msgstr[1] "{day}: {count} Antworten"
 
-#: lexifluent/library_window_support.py:87
+#: lexifluent/library_window_support.py:89
 #, python-brace-format
 msgid ""
 "{detail}\n"
@@ -5203,7 +5427,7 @@ msgstr ""
 msgid "{label} · overall {overall:.0%}"
 msgstr "{label} · insgesamt {overall:.0%}"
 
-#: lexifluent/whisper_progress.py:86
+#: lexifluent/pipeline_progress.py:234 lexifluent/whisper_progress.py:86
 #, python-brace-format
 msgid "{label} · {value:.0%}"
 msgstr "{label} · {value:.0%}"
@@ -5349,6 +5573,11 @@ msgstr "{title} · Textverständnis {score:.0%}{language}"
 msgid "{title} · {role} concept"
 msgstr "{title} · Begriff ({role})"
 
+#: lexifluent/library_channel_service.py:64
+#, python-brace-format
+msgid "{title}: {kept} retained, {new} new"
+msgstr "{title}: {kept} behalten, {new} neu"
+
 #: lexifluent/library_queued_writing.py:303
 #, python-brace-format
 msgid "{unseen} corrections to review"
@@ -5402,7 +5631,7 @@ msgstr "{words} unterschiedliche Wörter"
 msgid "Ⅱ  Pause"
 msgstr "Ⅱ  Pause"
 
-#: lexifluent/library_window_support.py:434
+#: lexifluent/library_window_support.py:436
 msgid "Ⅱ Pipeline paused"
 msgstr "Ⅱ Verarbeitung pausiert"
 
@@ -5431,11 +5660,11 @@ msgstr "≈ {minutes} Min. verbleibend"
 msgid "■  Cancel"
 msgstr "■  Abbrechen"
 
-#: lexifluent/library_window_support.py:449
+#: lexifluent/library_window_support.py:451
 msgid "■ Cancellation requested"
 msgstr "■ Abbruch angefordert"
 
-#: lexifluent/library_window_support.py:388
+#: lexifluent/library_window_support.py:390
 #, python-brace-format
 msgid "■ Cancelled · {label}"
 msgstr "■ Abgebrochen · {label}"
@@ -5456,7 +5685,7 @@ msgstr "▶  Fortsetzen"
 msgid "▶ Listen"
 msgstr "▶ Anhören"
 
-#: lexifluent/library_window_support.py:420
+#: lexifluent/library_window_support.py:422
 msgid "▶ Pipeline resumed"
 msgstr "▶ Verarbeitung fortgesetzt"
 
@@ -5476,7 +5705,7 @@ msgstr "▶ Langsamer"
 msgid "▷  Added videos"
 msgstr "▷  Hinzugefügte Videos"
 
-#: lexifluent/library_window_support.py:547
+#: lexifluent/library_window_support.py:549
 #, python-brace-format
 msgid "◆ {title} · Marked watched"
 msgstr "◆ {title} · Als angesehen markiert"
@@ -5485,12 +5714,12 @@ msgstr "◆ {title} · Als angesehen markiert"
 msgid "○  Queued"
 msgstr "○  In der Warteschlange"
 
-#: lexifluent/library_window_support.py:230
+#: lexifluent/library_window_support.py:232
 #, python-brace-format
 msgid "○ Channel queued · {label}"
 msgstr "○ Kanal in der Warteschlange · {label}"
 
-#: lexifluent/library_window_support.py:230
+#: lexifluent/library_window_support.py:232
 #, python-brace-format
 msgid "○ Video queued · {label}"
 msgstr "○ Video eingereiht · {label}"
@@ -5507,7 +5736,7 @@ msgstr "★  ANGEHEFTET"
 msgid "✓ Watched"
 msgstr "✓ Angesehen"
 
-#: lexifluent/library_window_support.py:158
+#: lexifluent/library_window_support.py:160
 #, python-brace-format
 msgid "✗ Metadata maintenance · {message}"
 msgstr "✗ Metadatenpflege · {message}"

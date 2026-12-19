@@ -9,6 +9,7 @@ import tempfile
 from pathlib import Path
 from uuid import uuid4
 
+from lexifluent import i18n
 from lexifluent import ai_http
 from lexifluent import ai_profiles
 from lexifluent import media
@@ -166,7 +167,10 @@ def transcribe(audio: Path, target: Path, checkpoint: Path, args: argparse.Names
             end = min(start + _CHUNK_MS, duration)
             offset = max(0, start - _OVERLAP_MS)
             span = min(duration, end + _OVERLAP_MS) - offset
-            progress.emit(progress.Stage.TRANSCRIBING, idx / chunks, f"Hosted Whisper · clip {idx + 1}/{chunks}")
+            progress.emit(progress.Stage.TRANSCRIBING, idx / chunks, i18n.tr(
+                "Hosted Whisper · clip {idx}/{total}",
+                idx=idx + 1, total=chunks,
+            ))
             proc.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{offset / 1000:.3f}",
                       "-i", audio, "-t", f"{span / 1000:.3f}", "-vn", "-ac", "1", "-ar", "16000",
                       "-c:a", "libmp3lame", "-b:a", "48k", clip])

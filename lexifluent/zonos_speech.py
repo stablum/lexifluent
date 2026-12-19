@@ -7,6 +7,7 @@ import subprocess
 import uuid
 from pathlib import Path
 
+from lexifluent import i18n
 from lexifluent import listening_tts
 from lexifluent import listening_voices
 from lexifluent import proc
@@ -55,7 +56,10 @@ class ZonosSpeech:
         with listening_tts.synthesis("zonos"):
             for idx, (text, paths) in enumerate(jobs, 1):
                 for speed, path in paths.items():
-                    report(f"Preparing {self.config.voice} · {idx}/{len(jobs)} · {speed}")
+                    report(i18n.tr(
+                        "Preparing {voice} · {idx}/{total} · {speed}",
+                        voice=self.config.voice, idx=idx, total=len(jobs), speed=speed,
+                    ))
                     path.parent.mkdir(parents=True, exist_ok=True)
                     temp = path.with_name(path.name + f".{uuid.uuid4().hex}.wav")
                     try:

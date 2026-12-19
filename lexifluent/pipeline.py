@@ -9,6 +9,7 @@ import argparse
 from pathlib import Path
 from typing import NamedTuple
 
+from lexifluent import i18n
 from lexifluent import ai_profiles
 from lexifluent import chapters
 from lexifluent import cfg
@@ -184,10 +185,10 @@ class PipelineRunner:
         Example: CLI and GUI children cannot extract into the same cache concurrently.
         """
 
-        progress.emit(progress.Stage.PREPARING, 0.0, "Preparing pipeline")
+        progress.emit(progress.Stage.PREPARING, 0.0, i18n.tr("Preparing pipeline"))
         self._ensure_requested_tools()
         self._dirs.create()
-        progress.emit(progress.Stage.PREPARING, 1.0, "Pipeline ready")
+        progress.emit(progress.Stage.PREPARING, 1.0, i18n.tr("Pipeline ready"))
 
         source_video_id, video_path = self._resolve_video()
         run_yields = self._build_yields(video_path, source_video_id)
@@ -203,7 +204,7 @@ class PipelineRunner:
             and not self._force_chapters(run_yields)
             and not review_requested
         ):
-            progress.emit(progress.Stage.FINALIZING, 0.0, "Reusing completed files")
+            progress.emit(progress.Stage.FINALIZING, 0.0, i18n.tr("Reusing completed files"))
             self._reuse_ready_yields(run_yields)
             progress.emit(progress.Stage.READY, 1.0)
             return run_yields
@@ -240,7 +241,7 @@ class PipelineRunner:
         if review_requested and not need_primary_generation:
             review.begin()
         if transcription_review.pending_path(run_yields.primary.archive).exists():
-            progress.emit(progress.Stage.TRANSCRIBING, 1.0, "Checking transcription")
+            progress.emit(progress.Stage.TRANSCRIBING, 1.0, i18n.tr("Checking transcription"))
             review.run()
 
         if run_yields.make_reference:
@@ -249,11 +250,11 @@ class PipelineRunner:
             subtitles_changed = need_primary_generation or need_reference_generation
             self._generate_chapters(run_yields, regenerate=subtitles_changed)
 
-        progress.emit(progress.Stage.FINALIZING, 0.0, "Finalizing files")
+        progress.emit(progress.Stage.FINALIZING, 0.0, i18n.tr("Finalizing files"))
         self._delete_audio_if_requested(run_yields)
         if not run_yields.all_ready():
             raise RuntimeError("pipeline finished without all requested usable subtitle and chapter yields")
-        progress.emit(progress.Stage.FINALIZING, 1.0, "Files finalized")
+        progress.emit(progress.Stage.FINALIZING, 1.0, i18n.tr("Files finalized"))
         progress.emit(progress.Stage.READY, 1.0)
         return run_yields
 
@@ -295,7 +296,7 @@ class PipelineRunner:
         if video_path:
             print()
             print(f"Found existing video yield: {video_path}")
-            progress.emit(progress.Stage.DOWNLOADING, 1.0, "Using downloaded video")
+            progress.emit(progress.Stage.DOWNLOADING, 1.0, i18n.tr("Using downloaded video"))
         else:
             proc.require_command("ffmpeg")
             print()
@@ -309,7 +310,7 @@ class PipelineRunner:
                 self._paths,
                 download_args,
             )
-            progress.emit(progress.Stage.DOWNLOADING, 1.0, "Video downloaded")
+            progress.emit(progress.Stage.DOWNLOADING, 1.0, i18n.tr("Video downloaded"))
 
         if min_duration:
             if duration_ms is None or retry_short:
@@ -429,7 +430,7 @@ class PipelineRunner:
         print(f"Extracting mono 16 kHz lossy {self._args.audio_format} audio...")
         progress.emit(progress.Stage.EXTRACTING, 0.0)
         media.extract_audio(run_yields.video, run_yields.audio, self._args.audio_format, self._args.force)
-        progress.emit(progress.Stage.EXTRACTING, 1.0, "Audio ready")
+        progress.emit(progress.Stage.EXTRACTING, 1.0, i18n.tr("Audio ready"))
 
         print()
         backend = f"hosted Whisper on {self._cloud.spec.label}" if self._cloud else "local Whisper"
@@ -451,7 +452,7 @@ class PipelineRunner:
             transcription_review.pending_path(run_yields.primary.archive).unlink(missing_ok=True)
             run_yields.primary.complete()
         checkpoint.unlink(missing_ok=True)
-        progress.emit(progress.Stage.TRANSCRIBING, 1.0, "Speech-to-text complete")
+        progress.emit(progress.Stage.TRANSCRIBING, 1.0, i18n.tr("Speech-to-text complete"))
 
     def _generate_reference_subs(self, run_yields: RunYields, *, regenerate: bool = False) -> None:
         """Generate or reuse English subtitles with the selected provider.
@@ -486,7 +487,7 @@ class PipelineRunner:
 
         print()
         print(f"Generating {opts.reference_language(self._args)} subtitles from indexed primary cue text with OpenAI...")
-        progress.emit(progress.Stage.TRANSLATING, 0.0, "Preparing translation")
+        progress.emit(progress.Stage.TRANSLATING, 0.0, i18n.tr("Preparing translation"))
         openai_translate.translate_srt_with_openai(
             run_yields.primary.sidecar,
             run_yields.reference.sidecar,
@@ -500,7 +501,7 @@ class PipelineRunner:
             force=False,
         )
         run_yields.reference.complete()
-        progress.emit(progress.Stage.TRANSLATING, 1.0, "Translation complete")
+        progress.emit(progress.Stage.TRANSLATING, 1.0, i18n.tr("Translation complete"))
 
     def _generate_whisper_translation(self, run_yields: RunYields) -> None:
         """Generate English subtitles with Whisper's audio translation task.
@@ -511,7 +512,7 @@ class PipelineRunner:
         print()
         print(f"Generating English subtitles from {self._args.language} audio...")
         run_yields.reference.invalidate()
-        progress.emit(progress.Stage.TRANSLATING, 0.0, "Preparing speech translation")
+        progress.emit(progress.Stage.TRANSLATING, 0.0, i18n.tr("Preparing speech translation"))
         media.extract_audio(run_yields.video, run_yields.audio, self._args.audio_format, self._args.force)
         whisper_local.run_whisper(
             run_yields.audio,
@@ -527,7 +528,7 @@ class PipelineRunner:
         run_yields.reference.accept_sidecar_replacement()
         run_yields.reference.finalize(self._args, is_reference=True, label="English")
         run_yields.reference.complete()
-        progress.emit(progress.Stage.TRANSLATING, 1.0, "Speech translation complete")
+        progress.emit(progress.Stage.TRANSLATING, 1.0, i18n.tr("Speech translation complete"))
 
     def _generate_chapters(self, run_yields: RunYields, *, regenerate: bool = False) -> None:
         """Create a durable bilingual chapter plan from final subtitle cues.
@@ -548,7 +549,7 @@ class PipelineRunner:
         print()
         print("Creating bilingual topic chapters with OpenAI...")
         run_yields.chapters.invalidate()
-        progress.emit(progress.Stage.CHAPTERING, 0.0, "Reading timestamped transcript")
+        progress.emit(progress.Stage.CHAPTERING, 0.0, i18n.tr("Reading timestamped transcript"))
         pair = opts.language_pair(self._args)
         reference_path = run_yields.reference.sidecar if pair.learning != pair.reference and run_yields.reference.ready() else None
         duration_ms = media.probe_duration_ms(run_yields.video)
@@ -565,7 +566,7 @@ class PipelineRunner:
             self._args,
         )
         count = len(chapter_set.chapters)
-        progress.emit(progress.Stage.CHAPTERING, 1.0, f"Created {count} bilingual chapters")
+        progress.emit(progress.Stage.CHAPTERING, 1.0, i18n.tr("Bilingual chapters created · {count}", count=count))
         print(f"Created {count} bilingual chapters: {run_yields.chapters.archive}")
 
     def _delete_audio_if_requested(self, run_yields: RunYields) -> None:

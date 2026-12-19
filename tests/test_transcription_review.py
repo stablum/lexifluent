@@ -19,9 +19,11 @@ from unittest import mock
 from lexifluent import ai_profiles
 from lexifluent import cfg
 from lexifluent import cli
+from lexifluent import i18n
 from lexifluent import library_artifacts
 from lexifluent import library_types as types
 from lexifluent import openai_client
+from lexifluent import pipeline_progress as progress
 from lexifluent import srt
 from lexifluent import subtitle_files
 from lexifluent import transcription_audio
@@ -190,6 +192,28 @@ class TranscriptionReviewTests(unittest.TestCase):
         self.assertTrue(verify["text"]["format"]["prefer_function"])
         self.assertTrue(self._pair.ready())
         self.assertEqual(self._pair.sidecar.read_text(encoding="utf-8"), self._source)
+
+    def test_review_progress_uses_interface_language(self) -> None:
+        """Check both counters before display, e.g. Italian while reviewing Dutch audio."""
+
+        self.addCleanup(i18n.configure, i18n.language())
+        captions = {
+            "it": "Verifica della trascrizione",
+            "nl": "Transcriptie controleren",
+            "fr": "Vérification de la transcription",
+            "de": "Transkription wird geprüft",
+            "es": "Verificando la transcripción",
+        }
+        for code, caption in captions.items():
+            with self.subTest(code=code), mock.patch.object(progress, "emit") as emit:
+                i18n.configure(code)
+                self._review.begin()
+                self._run({"edits": []})
+                labels = [call.args[2] for call in emit.call_args_list]
+                self.assertEqual(len(labels), 2)
+                self.assertTrue(all(label.startswith(caption) for label in labels), labels)
+                self.assertIn("1-1/1", labels[0])
+                self.assertIn("1/1", labels[1])
 
     def test_clean_or_uncertain_batch_stays_identical_without_verification(self) -> None:
         """Do not manufacture corrections; e.g. uncertainty costs only the initial request."""

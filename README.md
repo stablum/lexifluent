@@ -1446,6 +1446,12 @@ and weekday names and formatted numeric metrics follow the selected language
 without changing the process-wide locale used by background tools. Navigation
 wraps longer captions and Settings wraps long form rows.
 
+Video jobs use the interface language selected when they start, including
+download percentages, transcription checks and subtitle ranges, translation
+batches, and chapter counts. Channel checks, metadata updates, backups, file
+removal, and practice preparation also use translated progress messages.
+File paths, video titles, and raw errors from external tools retain their original text.
+
 This is an **interface language**, independent of the course languages.
 Vocabulary, translation directions, dictation, passages, saved answers, and
 model-generated teaching feedback keep their original content. In English, the

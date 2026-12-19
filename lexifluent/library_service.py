@@ -12,6 +12,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
+from lexifluent import i18n
 from lexifluent import chapters
 from lexifluent import cfg
 from lexifluent import download_prefs
@@ -224,7 +225,7 @@ class LibraryService(
             if self._artifacts.issue(record) is None and self.chapter_set(video_id):
                 self.db.set_download_error(video_id, None)
         self.db.prune_remote_before(self._channel_policy().published_after)
-        report(f"Indexed {len(scanned)} downloaded video(s)")
+        report(i18n.tr("Downloaded videos indexed · {count}", count=len(scanned)))
         return len(scanned)
 
     def backfill_metadata(self, report: ReportFn = _ignore_report) -> MetadataBackfillResult:
@@ -244,14 +245,17 @@ class LibraryService(
         if wait := self.db.reserve_video_lookup(video_id):
             return MetadataBackfillResult(False, False, remaining, wait)
         self.db.mark_metadata_attempt(video_id)
-        report(f"Reading queued metadata · {video_id}")
+        report(i18n.tr("Reading queued metadata · {video_id}", video_id=video_id))
         try:
             info = self._feed.video_info(f"https://www.youtube.com/watch?v={video_id}")
         except task_cancel.CancelledError:
             raise
         except Exception as exc:
             hours = cfg.DEFAULT_LIBRARY_METADATA_RETRY_HOURS
-            report(f"Metadata deferred for {hours:g} hours · {video_id} · {exc}")
+            report(i18n.tr(
+                "Metadata deferred for {hours:g} hours · {video_id} · {error}",
+                hours=hours, video_id=video_id, error=exc,
+            ))
             return MetadataBackfillResult(True, False, remaining)
 
         # The sidecar is the durable authority that prevents a pruned row from re-queuing.
@@ -269,10 +273,16 @@ class LibraryService(
         if expired:
             removed = self.db.prune_remote_before(policy.published_after)
             remaining = self.metadata_queue_state().pending
-            report(f"Metadata expired by retention · {video_id} · {removed:,} removed")
+            report(i18n.tr(
+                "Metadata expired by retention · {video_id} · {removed:,} removed",
+                video_id=video_id, removed=removed,
+            ))
             return MetadataBackfillResult(True, True, remaining)
         remaining = self.metadata_queue_state().pending
-        report(f"Metadata saved · {info.meta.identity.title} · {remaining:,} queued")
+        report(i18n.tr(
+            "Metadata saved · {title} · {remaining:,} queued",
+            title=info.meta.identity.title, remaining=remaining,
+        ))
         return MetadataBackfillResult(True, True, remaining)
 
     def add_video(self, value: str, *, download: bool = False) -> str:
@@ -315,7 +325,7 @@ class LibraryService(
         channel = self.db.channel(channel_id)
         if not channel:
             raise RuntimeError("tracked channel no longer exists")
-        report(f"Checking {channel.url}")
+        report(i18n.tr("Checking {url}", url=channel.url))
         try:
             sidecars = library_artifacts.MetadataSidecars(self.out_dir)
             self._check_channel(channel, report, sidecars)
@@ -359,7 +369,10 @@ class LibraryService(
         discoveries: list[types.VideoMeta] = []
         try:
             for idx, channel in enumerate(channels, start=1):
-                report(f"Checking channel {idx}/{len(channels)} · {channel.title}")
+                report(i18n.tr(
+                    "Checking channel {idx}/{total} · {title}",
+                    idx=idx, total=len(channels), title=channel.title,
+                ))
                 if channel_started:
                     channel_started(channel.channel_id)
                 try:
@@ -369,7 +382,7 @@ class LibraryService(
                 except Exception as exc:
                     failed = True
                     self.db.set_channel_error(channel.channel_id, str(exc))
-                    report(f"Could not check {channel.title}: {exc}")
+                    report(i18n.tr("Could not check {title}: {error}", title=channel.title, error=exc))
                 if channel_checked:
                     channel_checked()
         finally:
@@ -419,7 +432,7 @@ class LibraryService(
                     duration = record.meta.details.duration
                     if duration is None or not math.isfinite(duration) or duration <= 0:
                         raise RuntimeError("Replay duration is unavailable; cannot verify a complete download")
-                    report("Replay is processing · checking downloaded duration before transcription")
+                    report(i18n.tr("Replay is processing · checking downloaded duration before transcription"))
                 elif status == "post_live":
                     raise RuntimeError("Replay is still processing; double-click its row to try a verified download")
                 else:
@@ -458,7 +471,7 @@ class LibraryService(
         )
         if wait:
             raise RuntimeError(f"Live status was checked recently; retry in {wait} seconds")
-        report(f"Checking current stream status · {video_id}")
+        report(i18n.tr("Checking current stream status · {video_id}", video_id=video_id))
         info = self._feed.video_info(record.meta.identity.url)
         self._save_video_info(info)
         refreshed = self.db.video(video_id)

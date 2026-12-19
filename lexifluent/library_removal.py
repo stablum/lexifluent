@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 
+from lexifluent import i18n
 from lexifluent import library_yields
 from lexifluent import output_lock
 
@@ -41,7 +42,7 @@ class RemovalServiceMixin:
         titles: dict[str, str] = {}
         skipped: list[str] = []
         for video_id in dict.fromkeys(video_ids):
-            report(f"Inspecting yields · {video_id}")
+            report(i18n.tr("Inspecting yields · {video_id}", video_id=video_id))
             if record := records.get(video_id):
                 title = record.meta.identity.title
                 if self._removal_protected(video_id, excluded):
@@ -53,7 +54,7 @@ class RemovalServiceMixin:
         size_bytes = 0
         for item in items:
             for path in item.yields.paths:
-                report(f"Inspecting file · {path}")
+                report(i18n.tr("Inspecting file · {path}", path=path))
                 try:
                     size_bytes += path.lstat().st_size
                 except FileNotFoundError:
@@ -115,10 +116,10 @@ class RemovalServiceMixin:
                 for manifest in current:
                     video_id = manifest.video_id
                     if excluded is not None and self._removal_protected(video_id, excluded):
-                        report(f"Skipping active or pending video · {video_id}")
+                        report(i18n.tr("Skipping active or pending video · {video_id}", video_id=video_id))
                         skipped += 1
                         continue
-                    report(f"Removing video · {video_id}")
+                    report(i18n.tr("Removing video · {video_id}", video_id=video_id))
                     removed += manifest.remove(report)
                     completed.append(video_id)
             finally:

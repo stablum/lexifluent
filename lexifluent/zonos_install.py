@@ -13,6 +13,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
+from lexifluent import i18n
 from lexifluent import cfg
 from lexifluent import proc
 
@@ -61,7 +62,7 @@ def _source(report) -> Path:
 
     directory = root() / "source"
     if not (directory / ".git").is_dir():
-        report("Fetching the open-source Zonos runtime…")
+        report(i18n.tr("Fetching the open-source Zonos runtime…"))
         proc.run(["git", "clone", "--no-checkout", "https://github.com/Zyphra/ZONOS3-Mini.git", directory])
     proc.run(["git", "-C", directory, "fetch", "--depth", "1", "origin", SOURCE])
     proc.run(["git", "-C", directory, "checkout", "--detach", SOURCE])
@@ -72,7 +73,7 @@ def _source(report) -> Path:
 def _build(cmake: Path, source: Path, report) -> Path:
     """Build a native CPU runtime with the local toolchain; e.g. speech generation has no server or Python dependency afterward."""
 
-    report("Building Zonos from source…")
+    report(i18n.tr("Building Zonos from source…"))
     args = [cmake, "-S", source / "servers/ggml", "-B", root() / "build", "-DBUILD_SHARED_LIBS=OFF", "-DBUILD_TESTING=OFF"]
     if os.name == "nt":
         where = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Microsoft Visual Studio/Installer/vswhere.exe"
@@ -102,7 +103,7 @@ def _models(report) -> dict:
     files = {}
     for idx, row in enumerate(rows, 1):
         name = row["rfilename"]
-        report(f"Checking Zonos model and voice files · {idx}/{len(rows)}")
+        report(i18n.tr("Checking Zonos model and voice files · {idx}/{total}", idx=idx, total=len(rows)))
         # Explicit user-cache location is shared with other apps, independent of their working directory.
         path = Path(hf_hub_download(REPO, name, revision=REVISION, cache_dir=model_cache().parent)).resolve()
         if "lfs" in row:
@@ -123,7 +124,7 @@ def install(report) -> dict:
     """Run the pinned build tools in an isolated environment, e.g. installing from the voice dialog."""
 
     proc.require_command("uv")
-    report("Preparing Zonos installation tools…")
+    report(i18n.tr("Preparing Zonos installation tools…"))
     script = "from lexifluent.zonos_install import _install; _install()"
     cmd = ["uv", "--directory", cfg.PROJECT_DIR, "run", "--locked", "--isolated",
            "--only-group", "zonos-build", "python", "-u", "-c", script]
@@ -146,7 +147,7 @@ def _install() -> None:
     temp = root() / "install.json.part"
     temp.write_text(json.dumps(data, indent=2), encoding="utf-8")
     temp.replace(root() / "install.json")
-    report("ZONOS3-Mini installed in your shared user cache.")
+    report(i18n.tr("ZONOS3-Mini installed in your shared user cache."))
 
 
 if __name__ == "__main__":

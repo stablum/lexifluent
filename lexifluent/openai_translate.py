@@ -13,6 +13,7 @@ import textwrap
 from pathlib import Path
 from typing import NamedTuple
 
+from lexifluent import i18n
 from lexifluent import cfg
 from lexifluent import language_pairs
 from lexifluent import opts
@@ -246,7 +247,7 @@ class OpenAISrtTranslator:
 
             progress.emit(
                 progress.Stage.TRANSLATING, ready / chunk.total,
-                f"Translating subtitles · chunk {chunk.number}/{chunk.total}",
+                i18n.tr("Translating subtitles · chunk {idx}/{total}", idx=chunk.number, total=chunk.total),
             )
             key = str(chunk.start)
             draft = drafts.get(key)
@@ -268,7 +269,7 @@ class OpenAISrtTranslator:
             progress.emit(
                 progress.Stage.TRANSLATING,
                 ready / chunk.total,
-                f"Translation · {ready}/{chunk.total} chunks ready",
+                i18n.tr("Translation · {ready}/{total} chunks ready", ready=ready, total=chunk.total),
             )
 
         if blocked:
@@ -303,7 +304,7 @@ class OpenAISrtTranslator:
             print(f"Rechecking saved unapproved translation for {chunk.label}.", flush=True)
         progress.emit(
             progress.Stage.TRANSLATING, ready / chunk.total,
-            f"Checking translation · chunk {chunk.number}/{chunk.total}",
+            i18n.tr("Checking translation · chunk {idx}/{total}", idx=chunk.number, total=chunk.total),
         )
         reviewer = translation_review.TranslationReview(self._args)
         return reviewer.check_and_repair(source_cues, draft, context=context, label=chunk.label)

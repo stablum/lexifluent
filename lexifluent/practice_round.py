@@ -120,7 +120,7 @@ class Build(pd.BaseModel):
                 return list(ready.values())
             if self._deferred or not self.remaining:
                 break
-            self.report("Preparing checked replacement questions…")
+            self.report(i18n.tr("Preparing checked replacement questions…"))
             batch = []
         if len(ready) == self.opts.count or (short and ready):
             return list(ready.values())

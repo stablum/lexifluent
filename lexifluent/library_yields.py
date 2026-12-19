@@ -9,6 +9,7 @@ import re
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import NamedTuple
+from lexifluent import i18n
 
 
 _VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
@@ -102,7 +103,7 @@ class VideoYields(NamedTuple):
         self.validate()
         removed = 0
         for path in self.paths:
-            report(f"Removing · {path}")
+            report(i18n.tr("Removing · {path}", path=path))
             try:
                 path.unlink()
             except FileNotFoundError:
