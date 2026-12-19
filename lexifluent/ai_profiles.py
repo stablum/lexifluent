@@ -88,7 +88,7 @@ SPECS = {
     Provider.OPENAI: ProviderSpec("OpenAI", "https://api.openai.com/v1", cfg.DEFAULT_OPENAI_TRANSLATION_MODEL),
     Provider.CLAUDE: ProviderSpec("Claude subscription", "", "claude-haiku-5-5", requires_key=False),
     Provider.FREEMODEL: ProviderSpec("FreeModel", "https://freemodel.in/v1", cfg.DEFAULT_OPENAI_TRANSLATION_MODEL),
-    Provider.OPENROUTER: ProviderSpec("OpenRouter", "https://openrouter.ai/api/v1", "~openai/gpt-luna-latest"),
+    Provider.OPENROUTER: ProviderSpec("OpenRouter", "https://openrouter.ai/api/v1", "z-ai/glm-5.3:free"),
     Provider.GROQ: ProviderSpec("Groq", "https://api.groq.com/openai/v1", "qwen/qwen3.8-27b", "whisper-large-v3-turbo"),
     Provider.CLOUDFLARE: ProviderSpec(
         "Cloudflare Workers AI", "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai",
@@ -99,6 +99,9 @@ SPECS = {
 }
 
 
+LEGACY_LUNA = "~openai/gpt-luna-latest"
+
+
 class Profile(NamedTuple):
     """Hold a named account and its system keyring reference."""
 
@@ -107,6 +110,9 @@ class Profile(NamedTuple):
     provider: Provider
     account_id: str
     credential: str
+    model: str = ""
+    prompt_schema: bool = False
+    funding: bool = False
 
     @classmethod
     def edited(
@@ -132,13 +138,17 @@ class Profile(NamedTuple):
                 credential = previous.credential
             else:
                 raise ValueError("Enter an API key for this provider.")
-        return cls(previous.id if previous else uuid4().hex, name, provider, account_id, credential)
+        profile = cls(previous.id if previous else uuid4().hex, name, provider, account_id, credential)
+        if previous and previous.provider == provider:
+            return profile._replace(model=previous.model, prompt_schema=previous.prompt_schema, funding=previous.funding)
+        return profile
 
     @property
     def spec(self) -> ProviderSpec:
         """Provide the model IDs for this profile's provider."""
 
-        return SPECS[self.provider]
+        spec = SPECS[self.provider]
+        return spec._replace(text_model=self.model) if self.model else spec
 
     def api_root(self) -> str:
         """Resolve the provider's fixed API origin and the Cloudflare account path."""
@@ -161,13 +171,14 @@ class Profile(NamedTuple):
 
 
 class Settings(NamedTuple):
-    """Select one account per inference role and retain the local Whisper preset."""
+    """Keep ordered text alternatives independent of transcription, e.g. local Whisper."""
 
     profiles: tuple[Profile, ...] = ()
     text_id: str = ""
     speech_id: str = ""
     local_model: str = cfg.DEFAULT_WHISPER_MODEL
     local_device: str = cfg.whisper_device()
+    fallback_ids: tuple[str, ...] = ()
 
     def _selected(self, profile_id: str) -> Profile | None:
         """Resolve a saved selection or fail explicitly if its profile is missing."""
@@ -184,6 +195,19 @@ class Settings(NamedTuple):
         """Use a named text provider or the standard OpenAI environment."""
 
         return self._selected(self.text_id)
+
+    @property
+    def chain(self) -> tuple[Profile, ...]:
+        """Resolve only explicitly selected accounts, e.g. Workers AI then OpenRouter."""
+        if not self.text_id and not self.fallback_ids:
+            return ()
+        ids = (self.text_id, *self.fallback_ids)
+        if not all(ids) or len(set(ids)) != len(ids):
+            raise ValueError("Select each text profile once.")
+        profiles = tuple(self._selected(key) for key in ids)
+        if not all(profile.spec.text_model for profile in profiles):
+            raise ValueError("The selected profile does not support text generation.")
+        return profiles
 
     @property
     def speech(self) -> Profile | None:
@@ -217,10 +241,15 @@ def load(store: _Store) -> Settings:
     # A CPU-only build cannot honor an older CUDA preference. Keep the saved profile intact.
     if cfg.whisper_device() == "cpu":
         data["local_device"] = "cpu"
-    profiles = tuple(Profile(**(row | {"provider": Provider(row["provider"])})) for row in data.pop("profiles", ()))
-    settings = Settings(profiles=profiles, **data)
-    if (text := settings.text) and not text.spec.text_model:
-        raise ValueError("The selected profile does not support text generation.")
+    profiles = []
+    for row in data.pop("profiles", ()):
+        row["provider"] = Provider(row["provider"])
+        if row["provider"] == Provider.OPENROUTER:
+            # 0.7.109 always used paid Luna. Never change an existing account's route silently.
+            row.setdefault("model", LEGACY_LUNA)
+        profiles.append(Profile(**row))
+    settings = Settings(profiles=tuple(profiles), fallback_ids=tuple(data.pop("fallback_ids", ())), **data)
+    _ = settings.chain
     if (speech := settings.speech) and not speech.spec.speech_model:
         raise ValueError("The selected profile does not support transcription.")
     if settings.local_model not in cfg.MODEL_CHOICES or settings.local_device not in {"cpu", "cuda"}:
@@ -231,6 +260,7 @@ def load(store: _Store) -> Settings:
 def save(store: _Store, settings: Settings, keys: dict[str, str]) -> None:
     """Publish profile references after the new keys have been saved to the vault."""
 
+    _ = settings.chain
     before = {profile.credential for profile in load(store).profiles if profile.credential}
     after = {profile.credential for profile in settings.profiles if profile.credential}
     data = settings._asdict() | {"profiles": [profile._asdict() for profile in settings.profiles]}
@@ -271,11 +301,21 @@ def snapshot(settings: Settings | None = None, *, draft_keys: dict[str, str] | N
         _task_settings.reset(token)
 
 
-def text_profile(args: argparse.Namespace | None = None) -> Profile | None:
-    """Resolve the current text provider from a pipeline or GUI task snapshot."""
-
+def text_chain(args: argparse.Namespace | None = None) -> tuple[Profile, ...]:
+    """Use one saved order throughout a task, e.g. an in-flight translation."""
     settings = getattr(args, "_ai_settings", None) or _task_settings.get() or _library_settings
-    return settings.text
+    return settings.chain
+
+
+def text_identity(args: argparse.Namespace | None = None) -> str:
+    """Key reusable work by ordered models, e.g. a fallback answer is not primary-only stock."""
+    return " → ".join(p.spec.text_model for p in text_chain(args))
+
+
+def text_profile(args: argparse.Namespace | None = None) -> Profile | None:
+    """Keep initial prompt planning stable, e.g. when a backup handles part of a batch."""
+    chain = text_chain(args)
+    return chain[0] if chain else None
 
 
 def using_workers_ai() -> bool:

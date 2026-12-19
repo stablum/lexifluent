@@ -34,8 +34,8 @@ class WordTranslator:
     def model(self) -> str:
         """Use the active provider's model in new contextual lookup cache identities."""
 
-        if profile := ai_profiles.text_profile(self._args):
-            return profile.spec.text_model
+        if identity := ai_profiles.text_identity(self._args):
+            return identity
         return getattr(self._args, "openai_translation_model", cfg.DEFAULT_OPENAI_TRANSLATION_MODEL)
 
     def cache_identity(self, ctx: words.Context) -> words.LookupIdentity:

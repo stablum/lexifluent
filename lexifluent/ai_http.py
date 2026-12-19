@@ -20,11 +20,12 @@ _NETWORK_ERRORS = (error.URLError, http.client.HTTPException, OSError)
 class RequestError(RuntimeError):
     """Report a sanitized provider failure with the HTTP status when available."""
 
-    def __init__(self, message: str, *, status: int | None = None) -> None:
+    def __init__(self, message: str, *, status: int | None = None, retry_after: str | None = None) -> None:
         """Keep status available for callers that distinguish quota from transport errors."""
 
         super().__init__(message)
         self.status = status
+        self.retry_after = retry_after
 
 
 class NetworkError(RequestError):
@@ -51,6 +52,7 @@ class Request(NamedTuple):
     extra_headers: tuple[tuple[str, str], ...] = ()
     work: Work = Work()
     method: str = "POST"
+    route_quota: bool = False
 
     def send(self, *, timeout: float, retries: int) -> dict:
         """Return a JSON object or surface a sanitized, provider-specific error."""
@@ -107,8 +109,10 @@ class Request(NamedTuple):
                 status = f"HTTP {exc.code}"
                 # Daily quotas may request hours of backoff. Preserve the job for a later retry.
                 retry_after = exc.headers.get("Retry-After")
-                if exc.code not in _RETRYABLE or attempt == retries or _delay(attempt, retry_after) > 90:
-                    raise RequestError(f"{self.provider} request failed with {status}: {detail}", status=exc.code) from None
+                quota = self.route_quota and exc.code == 429
+                if quota or exc.code not in _RETRYABLE or attempt == retries or _delay(attempt, retry_after) > 90:
+                    raise RequestError(f"{self.provider} request failed with {status}: {detail}",
+                                       status=exc.code, retry_after=retry_after) from None
             except _NETWORK_ERRORS as exc:
                 resources.record(self.work.kind, self.provider, self.work.model, attempts=1)
                 status = self._redact(str(getattr(exc, "reason", exc)))

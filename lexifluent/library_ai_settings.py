@@ -13,6 +13,7 @@ from lexifluent import ai_probe
 from lexifluent import cfg
 from lexifluent import i18n
 from lexifluent import library_theme
+from lexifluent import ai_models, library_ai_models
 from lexifluent import library_settings
 from lexifluent import library_workers
 
@@ -35,8 +36,8 @@ _GUIDE = {
         "https://freemodel.in/docs/free-plan",
     ),
     ai_profiles.Provider.OPENROUTER: (
-        i18n.mark("Use an OpenRouter API key. Requests are billed at the current GPT Luna rate."),
-        "https://openrouter.ai/~openai/gpt-luna-latest",
+        i18n.mark("Free variants need no credit purchase. Other models may require funding or charge per request."),
+        "https://openrouter.ai/collections/free-models/",
     ),
     ai_profiles.Provider.GROQ: (
         i18n.mark("No card required on Free. Published daily limits include up to 200,000 Qwen tokens and "
@@ -174,7 +175,8 @@ class ProfilesPage(QtWidgets.QWidget):
         self._first_show = True
         self._load(ai_profiles.load(self._db))
         self._speech.currentIndexChanged.connect(self._sync_models)
-        self._text.currentIndexChanged.connect(self._sync_models)
+        self._text.currentIndexChanged.connect(self._primary_changed)
+        self._fallbacks.changed.connect(self._draft_changed)
         for choice in (self._text, self._speech, self._model, self._device):
             choice.currentIndexChanged.connect(self._draft_changed)
 
@@ -194,7 +196,7 @@ class ProfilesPage(QtWidgets.QWidget):
         self._keys: dict[str, str] = {}
         self._model.setCurrentText(settings.local_model)
         self._device.setCurrentIndex(self._device.findData(settings.local_device))
-        self._populate(settings.text_id, settings.speech_id)
+        self._populate(settings.text_id, settings.speech_id, order=settings.fallback_ids)
 
     def showEvent(self, event: QtGui.QShowEvent) -> None:
         """Refresh an idle form if profiles were saved in another language pair."""
@@ -288,7 +290,7 @@ class ProfilesPage(QtWidgets.QWidget):
         ai_profiles.use_library_settings(settings)
         self._notice(i18n.tr("AI settings saved."), "success")
         self.saved.emit()
-        if settings.text != previous.text:
+        if settings.chain != previous.chain:
             self.text_changed.emit()
 
     @QtCore.Slot(str, str)
@@ -303,6 +305,8 @@ class ProfilesPage(QtWidgets.QWidget):
         """Build the role selectors and the settings for the active transcription method."""
 
         self._text = QtWidgets.QComboBox()
+        self._text.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self._fallbacks = library_ai_models.Fallbacks()
         self._speech = QtWidgets.QComboBox()
         self._model = QtWidgets.QComboBox()
         self._model.addItems(cfg.MODEL_CHOICES)
@@ -330,6 +334,7 @@ class ProfilesPage(QtWidgets.QWidget):
         self._form.addRow("", manage)
         self._form.addRow(i18n.tr("Translation, review, and practice"), self._text)
         self._form.addRow(i18n.tr("Text model"), self._text_model)
+        self._form.addRow(i18n.tr("Text fallbacks"), self._fallbacks)
         self._form.addRow(self._setup)
         return active
 
@@ -346,17 +351,27 @@ class ProfilesPage(QtWidgets.QWidget):
         speech = self._profiles.get(self._speech.currentData())
         text = self._profiles.get(self._text.currentData())
         self._speech_model.setText(speech.spec.speech_model if speech else "")
-        self._text_model.setText(text.spec.text_model if text else cfg.DEFAULT_OPENAI_TRANSLATION_MODEL)
+        self._text_model.setText(ai_models.model_label(text) if text else cfg.DEFAULT_OPENAI_TRANSLATION_MODEL)
         needs_setup = text is None and not self._has_key
         self._form.setRowVisible(self._setup, needs_setup)
         self._form.setRowVisible(self._text_model, not needs_setup)
+        self._form.setRowVisible(self._fallbacks, text is not None and self._text.count() > 2)
         self._form.setRowVisible(self._speech_model, speech is not None)
         self._form.setRowVisible(self._model, speech is None)
         self._form.setRowVisible(self._device, speech is None)
 
-    def _populate(self, text_id: str, speech_id: str, selected: str = "") -> None:
+    def _primary_changed(self) -> None:
+        """A newly selected primary must never retry itself as a fallback."""
+        key = self._text.currentData()
+        self._fallbacks.populate(self._profiles, key, self._fallbacks.ids() if key else ())
+        self._sync_models()
+
+    def _populate(self, text_id: str, speech_id: str, selected: str = "", *, order=None) -> None:
         """Rebuild choices after editing while preserving valid active selections."""
 
+        if order is None:
+            order = self._fallbacks.ids()
+        blocker = QtCore.QSignalBlocker(self._text)
         self._text.clear()
         fallback = i18n.tr("OpenAI from environment") if self._has_key else i18n.tr(ai_profiles.NO_TEXT_PROVIDER)
         self._text.addItem(fallback, "")
@@ -369,15 +384,21 @@ class ProfilesPage(QtWidgets.QWidget):
         for profile in self._profiles.values():
             label = f"{profile.name} · {profile.spec.label}"
             if profile.spec.text_model:
-                self._text.addItem(label, profile.id)
+                text_label = f"{label} · {ai_models.model_label(profile)}"
+                self._text.addItem(text_label if profile.provider in ai_models.SOURCES else label, profile.id)
             if profile.spec.speech_model:
                 self._speech.addItem(label, profile.id)
-            self._list.addItem(label)
+            self._list.addItem(text_label if profile.spec.text_model else label)
             if profile.id == selected:
                 self._list.setCurrentRow(self._list.count() - 1)
         if self._list.count() and self._list.currentRow() < 0:
             self._list.setCurrentRow(0)
+        # Promote a configured backup if the primary was removed instead of using a paid environment key.
+        if text_id and self._text.findData(text_id) < 0:
+            text_id = next((key for key in order if self._text.findData(key) > 0), "")
         self._text.setCurrentIndex(max(0, self._text.findData(text_id)))
+        blocker.unblock()
+        self._fallbacks.populate(self._profiles, text_id, order if text_id else ())
         self._speech.setCurrentIndex(max(0, self._speech.findData(speech_id)))
         self._sync_models()
         self._draft_changed()
@@ -422,7 +443,7 @@ class ProfilesPage(QtWidgets.QWidget):
 
         settings = ai_profiles.Settings(tuple(self._profiles.values()), self._text.currentData(),
                                         self._speech.currentData(), self._model.currentText(),
-                                        self._device.currentData())
+                                        self._device.currentData(), self._fallbacks.ids())
         keys = {p.credential: self._keys[p.credential] for p in settings.profiles if p.credential in self._keys}
         return settings, keys
 
@@ -504,6 +525,7 @@ class _ProfileDialog(QtWidgets.QDialog):
         super().__init__(parent)
         self.setWindowTitle(i18n.tr("Provider profile"))
         self._previous = profile
+        self._picker = library_ai_models.Picker(profile)
         self._name = QtWidgets.QLineEdit(profile.name if profile else "")
         self._provider = QtWidgets.QComboBox()
         for provider, spec in ai_profiles.SPECS.items():
@@ -530,6 +552,7 @@ class _ProfileDialog(QtWidgets.QDialog):
         self._form.addRow(provider_label, provider_row)
         self._form.addRow(i18n.tr("Transcription model"), self._speech_model)
         self._form.addRow(i18n.tr("Text model"), self._text_model)
+        self._form.addRow(i18n.tr("Text model"), self._picker)
         self._form.addRow(i18n.tr("Text to speech"), self._tts_model)
         self._form.addRow(i18n.tr("Cloudflare account ID"), self._account)
         self._form.addRow(i18n.tr("API key"), self._key)
@@ -550,10 +573,12 @@ class _ProfileDialog(QtWidgets.QDialog):
 
         provider = ai_profiles.Provider(self._provider.currentData())
         spec = ai_profiles.SPECS[provider]
+        self._picker.select(provider)
+        self._form.setRowVisible(self._picker, provider in ai_models.SOURCES)
         for label, model in ((self._speech_model, spec.speech_model), (self._text_model, spec.text_model),
                              (self._tts_model, spec.tts_model)):
             label.setText(model)
-            self._form.setRowVisible(label, bool(model))
+            self._form.setRowVisible(label, bool(model) and not (label is self._text_model and provider in ai_models.SOURCES))
         self._form.setRowVisible(self._account, provider == ai_profiles.Provider.CLOUDFLARE)
         self._form.setRowVisible(self._key, spec.requires_key)
         self._form.setRowVisible(self._signin, provider == ai_profiles.Provider.CLAUDE)
@@ -569,4 +594,7 @@ class _ProfileDialog(QtWidgets.QDialog):
             self._name.text(), provider, self._account.text(), key,
             previous=self._previous,
         )
+        if provider in ai_models.SOURCES:
+            model = self._picker.choice()
+            profile = profile._replace(model=model.id, prompt_schema=model.prompt_schema, funding=model.funding)
         return profile, key

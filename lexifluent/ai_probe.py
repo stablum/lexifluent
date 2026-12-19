@@ -5,7 +5,7 @@ import io
 from typing import NamedTuple
 import wave
 
-from lexifluent import ai_http, ai_profiles, cfg, i18n, resource_usage, whisper_cloud
+from lexifluent import ai_http, ai_models, ai_profiles, cfg, i18n, resource_usage, whisper_cloud
 
 
 class Target(NamedTuple):
@@ -22,7 +22,7 @@ class Target(NamedTuple):
             return f"{i18n.tr('OpenAI from environment')} · {cfg.DEFAULT_OPENAI_TRANSLATION_MODEL}"
         spec = self.profile.spec
         if self.role == resource_usage.Kind.TEXT:
-            model = spec.text_model
+            model = ai_models.model_label(self.profile)
         elif self.role == resource_usage.Kind.TRANSCRIPTION:
             model = f"{i18n.tr('Transcription')} · {spec.speech_model}"
         else:

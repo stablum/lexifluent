@@ -11,7 +11,9 @@ import json
 import jsonschema
 
 from lexifluent import ai_http
+from lexifluent import ai_models
 from lexifluent import ai_profiles
+from lexifluent import ai_quota
 from lexifluent import cfg
 from lexifluent import claude_code
 
@@ -39,11 +41,21 @@ class StructuredOutputError(RuntimeError):
 def responses_api_request(args: argparse.Namespace, payload: dict[str, object]) -> dict[str, object]:
     """Send one structured inference request through the selected text provider."""
 
-    profile = ai_profiles.text_profile(args)
-    if profile is None:
+    chain = ai_profiles.text_chain(args)
+    if not chain:
         root = ai_profiles.SPECS[ai_profiles.Provider.OPENAI].base_url
         return _request(args, f"{root}/responses", "OpenAI", api_key(args), payload)
+    return ai_quota.route(chain, lambda profile: _generate(args, profile, payload))
+
+
+def _generate(args, profile, payload):
+    """Build the selected provider's wire format afresh, e.g. after a Workers AI limit."""
     payload = payload | {"model": profile.spec.text_model}
+    fmt = payload.get("text", {}).get("format", {})
+    if "prefer_function" in fmt and profile.provider != ai_profiles.Provider.CLOUDFLARE:
+        # A Workers verification job may switch to a strict OpenAI-compatible endpoint.
+        clean = {key: value for key, value in fmt.items() if key != "prefer_function"}
+        payload["text"] = payload["text"] | {"format": clean}
     if profile.provider == ai_profiles.Provider.CLAUDE:
         timeout = getattr(args, "openai_timeout", cfg.DEFAULT_OPENAI_TIMEOUT)
         data = claude_code.infer(profile.spec, payload, timeout=timeout)
@@ -76,7 +88,8 @@ def _request(args: argparse.Namespace, url: str, label: str, key: str, payload: 
     retries = max(0, int(getattr(args, "openai_max_retries", cfg.DEFAULT_OPENAI_MAX_RETRIES)))
     if provider == ai_profiles.Provider.CLOUDFLARE:
         timeout, retries = min(timeout, 60), min(retries, 1)
-    return ai_http.Request(url, label, key, body, work=work).send(
+    chained = len(ai_profiles.text_chain(args)) > 1
+    return ai_http.Request(url, label, key, body, work=work, route_quota=chained).send(
         timeout=timeout, retries=0 if single_attempt else retries,
     )
 
@@ -95,6 +108,9 @@ def _chat_request(args: argparse.Namespace, profile: ai_profiles.Profile, payloa
     """Translate the app's prompt and schema to Groq or OpenRouter Chat Completions."""
 
     body = {"model": payload["model"], "messages": _messages(payload)}
+    free = profile.provider == ai_profiles.Provider.OPENROUTER and ai_models.Model(payload["model"]).free
+    if free:
+        body["provider"] = {"max_price": {"prompt": 0, "completion": 0, "request": 0}}
     if limit := payload.get("max_output_tokens"):
         body["max_completion_tokens"] = limit
     if fmt := payload.get("text", {}).get("format"):
@@ -103,14 +119,30 @@ def _chat_request(args: argparse.Namespace, profile: ai_profiles.Profile, payloa
             # Groq requires closed objects with every property required in strict mode.
             # Keep the original schema for best-effort decoding and validate it in the caller.
             schema["strict"] = False
-        body["response_format"] = {"type": fmt["type"], "json_schema": schema}
-        if profile.provider == ai_profiles.Provider.OPENROUTER:
+        if profile.provider == ai_profiles.Provider.OPENROUTER and profile.prompt_schema:
+            # Some free endpoints only accept messages. The caller still validates the result.
+            instruction = "Return only JSON matching this schema: " + json.dumps(schema["schema"], ensure_ascii=False)
+            if body["messages"][0]["role"] == "system":
+                body["messages"][0]["content"] += "\n" + instruction
+            else:
+                body["messages"].insert(0, {"role": "system", "content": instruction})
+        else:
+            body["response_format"] = {"type": fmt["type"], "json_schema": schema}
+        if profile.provider == ai_profiles.Provider.OPENROUTER and "response_format" in body:
             # Only route schema requests to endpoints that honor the supplied parameters.
-            body["provider"] = {"require_parameters": True}
-    if effort := payload.get("reasoning", {}).get("effort"):
+            body.setdefault("provider", {})["require_parameters"] = True
+    if profile.provider != ai_profiles.Provider.OPENROUTER and (effort := payload.get("reasoning", {}).get("effort")):
         body["reasoning_effort"] = effort
     data = _request(args, f"{profile.api_root()}/chat/completions", profile.spec.label, profile.api_key(), body)
-    return _chat_result(data, profile.spec.label)
+    result = _chat_result(data, profile.spec.label)
+    if fmt and profile.prompt_schema:
+        try:
+            text = strip_json_code_fence(result["output_text"])
+            jsonschema.Draft202012Validator(fmt["schema"]).validate(json.loads(text))
+        except (ValueError, jsonschema.ValidationError):
+            raise StructuredOutputError(f"{profile.spec.label} did not return valid structured JSON.") from None
+        result["output_text"] = text
+    return result
 
 
 def _cloudflare_request(args: argparse.Namespace, profile: ai_profiles.Profile, payload: dict) -> dict:

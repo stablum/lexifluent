@@ -303,7 +303,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Managed virtual environment | `.venv` beside the script |
 | Whisper language | `nl` |
 | Primary Whisper model | `turbo` |
-| Library AI providers | Local Whisper and OpenAI from the environment. Named profiles can switch the transcription and text providers independently. |
+| Library AI providers | Local Whisper and OpenAI from the environment. Named text profiles support ordered quota fallback. Transcription and speech synthesis stay independent. |
 | Whisper anti-loop decoding | previous-text conditioning off; word timestamps and hallucination silence skipping on |
 | Whisper gap recovery | one extra decode for up to 8 internal gaps of 8–30 seconds; only confident speech inside those gaps is inserted |
 | English translation provider | `openai` |
@@ -1243,13 +1243,36 @@ offers **Configure AI providers…**. This opens the same tab, where the
 In **Saved provider profiles**, choose **Add profile…** and enter a name and a
 provider. Most providers require an API key. Cloudflare needs your account ID
 and an API token with Workers AI access. In **Active providers**, use the
-dropdowns to choose which profile handles each role and see the model it uses.
+dropdowns to choose the primary profile for each role and see the model it uses.
 Choose **Save** in AI providers to apply the selections to new work across
 all language pairs. The message beside **Save** shows unsaved changes,
 saving progress, success, cancellation, failure or that nothing changed.
 The form temporarily locks during background saves. A failure keeps your
 draft available for another attempt. The success message confirms local
 storage. The provider checks the key when you use it.
+
+**Text fallbacks** appears once a named text provider is selected and another
+text profile is available. Check only the backups you want Lexifluent to use,
+then select a row and use **Move up** or **Move down** to set priority.
+For example, select Workers AI first and check an OpenRouter profile using
+**[Free] z-ai/glm-5.3:free**. Leave paid profiles unchecked to avoid routing
+text to them. Removing a primary profile promotes the first checked backup.
+
+With backups enabled, an HTTP 429 (rate or quota limit) or 402 (payment
+required) sends the same text request to the next checked account, in order.
+This covers translation, review, chapters, vocabulary and practice, including
+automatic background work and CLI runs with `--library-ai`. Each backup can
+receive the same content and use its own quota or balance. The chain never
+appends an environment key. Authentication, network, schema and other errors
+stay with the selected service. Transcription, speech synthesis and **Test
+provider** use only the selected account for that operation.
+
+Within a process, workers skip limited profiles until the server's Retry-After
+time, or midnight UTC for an explicit Workers Free daily exhaustion message.
+Without a reset hint, the wait is one minute for 429 or 15 minutes for 402.
+If all selected profiles are limited, the request fails. Later requests start
+at the highest available priority. A restart clears these temporary timers.
+Usage tracking records the provider and model that handled each attempt.
 
 Use **Test provider…** to check a saved account, an unsaved edit or the
 OpenAI environment key without processing a video. Choose the account
@@ -1275,19 +1298,38 @@ card and account requirements, and links to current plan details.
 | OpenAI | — | GPT-6 Luna | — |
 | Claude subscription | — | Claude Haiku 5.5 | — |
 | FreeModel | — | GPT-6 Luna | — |
-| OpenRouter | — | GPT Luna Latest | — |
+| OpenRouter | — | GLM-5.3 Free by default, selectable free and paid models | — |
 | Groq | Hosted Whisper Large v3 Turbo | Qwen 3.8 27B | — |
-| Cloudflare Workers AI | Hosted Whisper Large v3 Turbo | Gemma 4 26B A4B | — |
+| Cloudflare Workers AI | Hosted Whisper Large v3 Turbo | Gemma 4 26B A4B by default, selectable Workers Free models | — |
 | Speechify | — | — | Simba 3.5 |
 | Cartesia | — | — | Sonic 3.6 |
 
 For **OpenRouter**, create an [OpenRouter API key](https://openrouter.ai/settings/keys),
 add an **OpenRouter** profile in **AI providers**, then select it under
 **Translation, review, and practice** and click **Save**. CLI runs use this
-selection with `--library-ai`. The model ID `~openai/gpt-luna-latest` follows
-the latest Luna release automatically. Requests, including provider tests,
-use OpenRouter credits. Check [current pricing](https://openrouter.ai/~openai/gpt-luna-latest)
-before processing a large library.
+selection with `--library-ai`. New profiles suggest `z-ai/glm-5.3:free`.
+Existing 0.7.109 profiles retain their paid `~openai/gpt-luna-latest` route.
+Edit those profiles to switch to a free model.
+
+In the profile editor, type part of a name in **Text model** and select a
+match. The OpenRouter list starts with [free variants](https://openrouter.ai/collections/free-models/)
+and the [free router](https://openrouter.ai/openrouter/free/). These carry
+**[Free]** and send zero maximum prompt, completion and request prices.
+**Include paid models** also shows **[Paid]** options and separate zero-price
+entries that may require funding. Checking the box alone does not select a
+paid model. Text models without native structured output receive a schema in
+the prompt, with local validation. Quality and endpoint availability vary.
+
+The Cloudflare list cross-checks the [active catalog](https://developers.cloudflare.com/workers-ai/models/)
+against [Neuron pricing and paid-only restrictions](https://developers.cloudflare.com/workers-ai/platform/pricing/).
+**[Workers Free]** means eligible for the shared free allowance. A paid
+Cloudflare account can bill overages before returning a quota error.
+For card-free use, stay on Workers Free and select only free OpenRouter routes.
+
+Both lists load in the background without API keys or inference. Opening the
+editor reuses successful results for up to one hour. **Refresh models** checks
+again immediately. A failed refresh or delisting leaves the saved ID intact
+and shows a warning. A model change applies when you save the profile page.
 
 For **Claude subscription**, install the current
 [native Claude Code CLI](https://code.claude.com/docs/en/setup) and run
@@ -1326,7 +1368,7 @@ inlines nested schema definitions before sending them to Workers AI. If the
 service rejects the grammar with an error such as HTTP 400 / 8007, Lexifluent
 requests a JSON object with the schema in the prompt. It retries an invalid
 structured reply once as a named function result. Every reply must pass the
-original schema locally. Authentication and quota errors are reported directly.
+original schema locally. Authentication errors are reported directly.
 Word and sentence batches constrain response counts and target IDs before
 generation. The quiz still sends well-formed questions for independent review
 when other questions in the batch have invalid choices.

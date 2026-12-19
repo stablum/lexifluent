@@ -79,8 +79,8 @@ class StructuredGenerator:
     def model(self) -> str:
         """Attribute new exercises to the model that will actually generate them."""
 
-        if profile := ai_profiles.text_profile(self._args):
-            return profile.spec.text_model
+        if identity := ai_profiles.text_identity(self._args):
+            return identity
         return getattr(self._args, "openai_practice_model", cfg.DEFAULT_PRACTICE_MODEL)
 
     @staticmethod

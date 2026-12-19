@@ -112,7 +112,7 @@ class ProviderRequestTests(unittest.TestCase):
                 self.assertEqual(openai_client.response_output_text(result), answer)
                 if provider == profiles.Provider.OPENROUTER:
                     self.assertEqual(req.url, "https://openrouter.ai/api/v1/chat/completions")
-                    self.assertEqual(actual["model"], "~openai/gpt-luna-latest")
+                    self.assertEqual(actual["model"], "z-ai/glm-5.3:free")
                     self.assertTrue(actual["provider"]["require_parameters"])
                 if chat:
                     self.assertTrue(req.url.endswith("/v1/chat/completions"))
