@@ -5,7 +5,7 @@ local overlay = mp.create_osd_overlay('ass-events')
 local measure = mp.create_osd_overlay('ass-events')
 measure.hidden, measure.compute_bounds = true, true
 local config, tracks, requests, marks, links, metrics = nil, {}, {}, {}, {}, {}
-local enabled, bound, pending_render = true, false, false
+local enabled, pending_render = true, false
 local boxes, hovered, serial = {}, nil, 0
 local rows, screen = {}, 0
 local selected_tints, tint_idx = {}, 0
@@ -270,7 +270,8 @@ end
 -- Capture mouse-down once, including double-clicks; e.g. two intentional clicks add two entries.
 local function click(e)
     if e and e.event ~= 'down' and e.event ~= 'press' then return end
-    update_hover()
+    -- A window can receive a button event before X11 reports pointer entry.
+    update_hover(true)
     if not hovered or not config then return end
     local _, h = mp.get_osd_size()
     serial = serial + 1
@@ -294,11 +295,40 @@ local function click(e)
     mp.commandv('script-message', 'vocab-click', payload)
 end
 
--- Bind the mouse only over a word; e.g. the normal seekbar and window dragging keep working.
-update_hover = function()
+-- Register the word rectangles before displaying them. A first click can precede hover polling.
+local areas = {}
+local bindings = 'MBTN_LEFT script-binding vocabulary/vocab-click-word\n'
+    .. 'MBTN_LEFT_DBL script-binding vocabulary/vocab-click-word'
+mp.add_key_binding(nil, 'vocab-click-word', click, {complex = true})
+
+-- Reuse input sections across cues, leaving the seekbar and gaps between words to mpv.
+local function bind_words()
+    local count = 0
+    for _, box in ipairs(boxes) do
+        if box.clickable then
+            count = count + 1
+            local name = 'lexifluent-word-' .. count
+            if areas[count] == nil then mp.commandv('define-section', name, bindings, 'force') end
+            if areas[count] ~= box then
+                mp.set_mouse_area(math.floor(box.x0), math.floor(box.y0),
+                    math.ceil(box.x1), math.ceil(box.y1), name)
+                if not areas[count] then mp.commandv('enable-section', name) end
+                areas[count] = box
+            end
+        end
+    end
+    for i = count + 1, #areas do
+        if not areas[i] then break end
+        mp.commandv('disable-section', 'lexifluent-word-' .. i)
+        areas[i] = false
+    end
+end
+
+-- Keep hover decoration independent of input registration, e.g. after a seek.
+update_hover = function(clicked)
     local mouse = mp.get_property_native('mouse-pos', {})
     local hit = nil
-    if enabled and mouse.hover ~= false and mouse.x and mouse.y then
+    if enabled and (clicked == true or mouse.hover ~= false) and mouse.x and mouse.y then
         for _, box in ipairs(boxes) do
             if box.clickable and mouse.x >= box.x0 and mouse.x < box.x1
                 and mouse.y >= box.y0 and mouse.y < box.y1 then hit = box; break end
@@ -307,15 +337,6 @@ update_hover = function()
     local changed = (hovered and mark_key(hovered.track, hovered.cue, hovered.token))
         ~= (hit and mark_key(hit.track, hit.cue, hit.token))
     hovered = hit
-    if hit and not bound then
-        bound = true
-        mp.add_forced_key_binding('MBTN_LEFT', 'vocab-click-word', click, {complex = true})
-        mp.add_forced_key_binding('MBTN_LEFT_DBL', 'vocab-double-word', click, {complex = true})
-    elseif not hit and bound then
-        bound = false
-        mp.remove_key_binding('vocab-click-word')
-        mp.remove_key_binding('vocab-double-word')
-    end
     if changed then schedule() end
 end
 
@@ -367,6 +388,7 @@ render = function()
     if next_screen then screen = screen + 1 end
     events[#events + 1] = feedback(w, h)
     overlay.data = table.concat(events, '\n')
+    bind_words()
     overlay:update()
     -- A namespaced inspectable property also supports genuine mpv integration tests.
     mp.set_property_native('user-data/lexifluent/word-boxes', boxes)

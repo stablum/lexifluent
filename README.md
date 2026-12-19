@@ -2994,9 +2994,12 @@ uv run --no-sync python lexifluent_cli.py `
 
 ### Clickable Subtitle Words And Vocabulary
 
-Launch a video from the library or project CLI with mpv 0.41 or newer, then
-click a word in either prepared subtitle track to save it. Hovering underlines
-the word. A click assigns a color, and the underline stays after the local
+Launch a video from the library or project CLI and click a word in either
+prepared subtitle track to save it. This works with mpv 0.37 on Lubuntu
+and 0.41 on Windows. Hovering underlines the word. You can click immediately,
+even before the highlight appears. Each word has its own mouse area so clicks
+outside the words remain available to mpv.
+A click assigns a color, and the underline stays after the local
 database commits the selection. When you reopen a video, previously saved
 words start green and underlined.
 Repeated intentional clicks are all recorded, including double-clicks. Transport

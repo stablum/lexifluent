@@ -40,7 +40,7 @@ class FakeTranslator(vocabulary_translate.WordTranslator):
         if not self._gate.wait(5):
             raise TimeoutError("mpv did not release the test translation")
         gloss, links = {"geïnteresseerd": ("interested", (2, 3)), "in": ("in", (4,)), "ben": ("am", (2,)),
-                        "liep": ("walked", (2,))}[document["word"]]
+                        "liep": ("walked", (2,)), "walked": ("walked", ())}[document["word"]]
         note = "Adjective describing interest." if gloss == "interested" else ""
         return words.Meaning(gloss, document["word"], "test gloss", "test", note, "", False, links)
 
@@ -97,7 +97,8 @@ class MpvVocabularyTests(unittest.TestCase):
             nl, en = root / "sample.srt", root / "sample.en.srt"
             nl.write_text("1\n00:00:01,006 --> 00:00:06,009\n<i>Ik ben geïnteresseerd</i> in de Nederlandse taal.\n\n"
                           "2\n00:00:07,000 --> 00:00:11,000\nIk liep naar huis.\n", encoding="utf-8")
-            en.write_text("1\n00:00:01,000 --> 00:00:06,000\nI am interested in the Dutch language.\n\n"
+            en.write_text("1\n00:00:01,000 --> 00:00:06,000\nI am interested in the Dutch language "
+                          "and want to learn how to speak it with my friends and family.\n\n"
                           "2\n00:00:07,000 --> 00:00:11,000\nI walked home.\n", encoding="utf-8")
             prefs = playback.PlaybackPrefs.defaults()
             loaded = playback.dual_subtitle_playback_paths([en, nl], prefs, root)
@@ -112,7 +113,7 @@ class MpvVocabularyTests(unittest.TestCase):
             driver = Path(__file__).parent / "fixtures" / "vocabulary_driver.lua"
             try:
                 with mpv_ipc.MpvMonitor(client=client) as monitor:
-                    cmd = ["mpv", "--no-config", "--load-scripts=no", "--osc=no", "--audio=no",
+                    cmd = ["mpv", "--no-config", "--load-scripts=no", "--osc=yes", "--audio=no",
                            "--pause=yes", "--start=2", "--keep-open=yes", "--window-minimized=yes",
                            "--hidpi-window-scale=no", "--sub-auto=no", "--sid=1", "--secondary-sid=2",
                            f"--sub-file={en}", f"--sub-file={loaded[1]}", f"--script={script}",
@@ -122,7 +123,8 @@ class MpvVocabularyTests(unittest.TestCase):
                                   if "[vocabulary]" in line or "vocab-click" in line or "script-binding" in line)
                 self.assertEqual(result.returncode, 0, f"{client.results}\nclicks={client.clicks}\n{debug[-7000:]}")
                 self.assertTrue(client.results[-1]["passed"])
-                self.assertEqual(len(client.clicks), 6)
+                self.assertEqual(len(client.clicks), 7)
+                self.assertEqual(len(db.word_history("en", "walked")), 1)
                 service.close()
                 rows = {row["surface"]: row for row in db.word_summary()}
                 self.assertEqual(rows["geïnteresseerd"]["clicks"], 2)

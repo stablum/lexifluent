@@ -22,9 +22,13 @@ end
 local function click(cue, token, mode, check_hover)
     local item = box(cue, token)
     if not item or pending_click then return end
-    pending_click = true
     local x, y = math.floor((item.x0 + item.x1) / 2), math.floor((item.y0 + item.y1) / 2)
-    mp.commandv('keypress', 'MOUSE_ENTER')
+    if state == 0 then
+        -- No warm-up move or timer. The first input over a word can be the click itself.
+        mp.commandv('mouse', x, y, 0, 'single')
+        return
+    end
+    pending_click = true
     mp.commandv('mouse', x, y)
     mp.add_timeout(0.12, function()
         pending_click = false
@@ -54,7 +58,7 @@ mp.add_periodic_timer(0.1, function()
             boxes = mp.get_property_native('user-data/lexifluent/word-boxes')})))
         mp.commandv('quit', 1)
     elseif state == 0 and box(1, 3) then
-        click(1, 3, nil, true)
+        click(1, 3)
         state = 1
     elseif state == 1 and saved.request == 1 and saved.saved then
         if #feedback ~= 1 or feedback[1].text ~= '1/1 · ...' or feedback[1].meaning ~= '' then
@@ -76,7 +80,7 @@ mp.add_periodic_timer(0.1, function()
         mp.set_property_number('window-scale', 2 / 3)
         state = 3
     elseif state == 3 and select(1, mp.get_osd_size()) == 640 and box(1, 4) then
-        click(1, 4)
+        click(1, 4, nil, true)
         state = 4
     elseif state == 4 and saved.request == 3 and saved.saved then
         if #feedback ~= 2 or feedback[1].text ~= '2/1 · ...' or feedback[2].text ~= '1/1 · ...' then
@@ -153,6 +157,13 @@ mp.add_periodic_timer(0.1, function()
         if #feedback ~= 1 or feedback[1].tint ~= walked_tint or box(2, 2, 1).draw_tint ~= walked_tint then
             return fail('revisiting a clicked cue must reuse the same color for the word and its match')
         end
+        -- Reproduce X11 delivering a button with valid coordinates but no pointer entry.
+        local ref = box(2, 2, 1)
+        mp.commandv('mouse', math.floor((ref.x0 + ref.x1) / 2), math.floor((ref.y0 + ref.y1) / 2))
+        mp.commandv('keypress', 'MOUSE_LEAVE')
+        mp.commandv('keypress', 'MBTN_LEFT')
+        state = 11.5
+    elseif state == 11.5 and saved.request == 7 and saved.saved then
         mp.commandv('keypress', 'v')
         state = 12
     elseif state == 12 then
