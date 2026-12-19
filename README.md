@@ -374,6 +374,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Library activity trace | hidden by default; last `5,000` lines retained per session |
 | Library pipeline display | segmented per-video phase bar with live stage wording |
 | Library watched-progress sample | every `5` seconds during mpv playback |
+| Library playback speed | 100% by default, adjustable in **Settings → Default mpv speed** |
 | mpv Left / Right arrows | exact `−1.5` / `+1.5` second seeks; configurable in Settings and with `--mpv-seek-seconds` |
 | mpv word capture | saved selections are underlined, and colors link each clicked word to its reference text and translation |
 | mpv word translation display | centered stack with each translation visible for at least 6 seconds and until the next subtitle cue appears |
@@ -2905,6 +2906,12 @@ repeats the same step.
 These two bindings override the corresponding user bindings only in this
 project's player processes. Other keys and persistent mpv configuration are
 unchanged.
+
+Set **Settings → Default mpv speed** to a percentage from 25% to 200% and save.
+For example, 80% plays videos at 0.8× normal speed. The library remembers this
+per output root for new mpv windows, including vocabulary playback. Use `[`
+and `]` to adjust the current session without changing the saved default.
+The CLI and standalone mpv keep their own speed settings.
 
 Set **Settings → mpv seek step** to change the library's step in
 seconds. It is saved per output root and applies to newly opened players,

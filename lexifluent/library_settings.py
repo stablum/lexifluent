@@ -106,6 +106,11 @@ class SettingsPage(QtWidgets.QWidget):
         self._watched.setToolTip(
             i18n.tr('Mark watched after more than this percentage is reached, or at the end of the video. Already watched entries keep their status.')
         )
+        self._speed = QtWidgets.QSpinBox()
+        self._speed.setObjectName("mpvSpeedPercent")
+        self._speed.setRange(*cfg.MPV_SPEED_PERCENT_RANGE)
+        self._speed.setSingleStep(5)
+        self._speed.setSuffix(" %")
         self._seek = QtWidgets.QDoubleSpinBox()
         self._seek.setObjectName("mpvSeekSeconds")
         self._seek.setRange(*cfg.MPV_SEEK_SECONDS_RANGE)
@@ -149,6 +154,7 @@ class SettingsPage(QtWidgets.QWidget):
         self._startup.setEnabled(startup.supported())
         form.addRow(i18n.tr('Check every'), self._hours)
         form.addRow(i18n.tr('Watched threshold'), self._watched)
+        form.addRow(i18n.tr('Default mpv speed'), self._speed)
         form.addRow(i18n.tr('mpv seek step'), self._seek)
         form.addRow(i18n.tr('Cookies from browser'), self._cookies)
         form.addRow(i18n.tr('Preferred video resolution'), self._resolution)
@@ -217,6 +223,7 @@ class SettingsPage(QtWidgets.QWidget):
         self._language.setCurrentIndex(self._language.findData(i18n.normalize(values.ui_language)))
         self._hours.setValue(values.check_hours)
         self._watched.setValue(values.watch.percent)
+        self._speed.setValue(values.playback.speed_percent)
         self._seek.setValue(values.playback.seek_seconds)
         self._cookies.setCurrentText(values.cookies_from_browser)
         self._resolution.setCurrentIndex(self._resolution.findData(values.download.resolution))
@@ -275,7 +282,9 @@ class SettingsPage(QtWidgets.QWidget):
             download_prefs.VideoPrefs(self._resolution.currentData(), self._higher.isChecked()),
             playback_progress.WatchPolicy(self._watched.value()),
             self._notifications.values(),
-            playback=self._playback._replace(seek_seconds=self._seek.value()),
+            playback=self._playback._replace(
+                seek_seconds=self._seek.value(), speed_percent=self._speed.value(),
+            ),
             practice_reminders=self._practice_reminders.values(),
             ui_language=self._language.currentData(),
             ui_font_size=self._font_size.value(),

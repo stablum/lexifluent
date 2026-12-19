@@ -42,6 +42,7 @@ class PlaybackPrefs(NamedTuple):
     primary: SubtitleStyle
     secondary: SubtitleStyle
     seek_seconds: float = cfg.DEFAULT_MPV_SEEK_SECONDS
+    speed_percent: int | None = 100
 
     @classmethod
     def defaults(cls) -> PlaybackPrefs:
@@ -79,6 +80,7 @@ class PlaybackPrefs(NamedTuple):
         return cls(
             dual_subs=args.dual_subs,
             seek_seconds=args.mpv_seek_seconds,
+            speed_percent=None,  # Leave CLI playback under the user's mpv configuration.
             primary=SubtitleStyle(
                 args.dual_sub_primary_color,
                 args.dual_sub_primary_pos,
@@ -384,6 +386,8 @@ def play_video(
         "--sub-auto=no", f"--script={seek_script}",
         f"--script-opts-append=lexifluent_seek-seconds={prefs.seek_seconds:g}",
     ]
+    if prefs.speed_percent is not None:
+        args.append(f"--speed={prefs.speed_percent / 100:g}")
     monitor = None
     if session.observer or session.words:
         monitor = mpv_ipc.MpvMonitor(session.observer, client=session.words)

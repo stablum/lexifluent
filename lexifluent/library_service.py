@@ -141,18 +141,23 @@ class LibraryService(
         return download_prefs.VideoPrefs(resolution, allow_higher)
 
     def playback_prefs(self) -> playback.PlaybackPrefs:
-        """Read the durable seek step for new players; e.g. retain 2.5 seconds after restart."""
+        """Validate each setting independently so a bad seek step preserves e.g. 80% speed."""
 
         prefs = playback.PlaybackPrefs.defaults()
-        raw = self.db.setting("mpv_seek_seconds", str(prefs.seek_seconds))
         try:
-            seconds = float(raw)
+            speed = int(self.db.setting("mpv_speed_percent", ""))
+        except ValueError:
+            pass
+        else:
+            low, high = cfg.MPV_SPEED_PERCENT_RANGE
+            if low <= speed <= high:
+                prefs = prefs._replace(speed_percent=speed)
+        try:
+            seconds = float(self.db.setting("mpv_seek_seconds", ""))
         except ValueError:
             return prefs
-        min_seek, max_seek = cfg.MPV_SEEK_SECONDS_RANGE
-        if not min_seek <= seconds <= max_seek:
-            return prefs
-        return prefs._replace(seek_seconds=seconds)
+        low, high = cfg.MPV_SEEK_SECONDS_RANGE
+        return prefs._replace(seek_seconds=seconds) if low <= seconds <= high else prefs
 
     def cookies_from_browser(self) -> str | None:
         """Read the optional yt-dlp browser cookie source.

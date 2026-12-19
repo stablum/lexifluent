@@ -68,6 +68,9 @@ class PlaybackSettingsTests(unittest.TestCase):
         self.addCleanup(dialog.close)
         control = dialog.findChild(QtWidgets.QDoubleSpinBox, "mpvSeekSeconds")
         self.assertEqual(control.value(), cfg.DEFAULT_MPV_SEEK_SECONDS)
+        speed = dialog.findChild(QtWidgets.QSpinBox, "mpvSpeedPercent")
+        self.assertEqual(speed.value(), 100)
+        speed.setValue(83)
         control.setValue(2.75)
         values = dialog.values()
         window = mock.Mock(_service=self._service)
@@ -79,6 +82,7 @@ class PlaybackSettingsTests(unittest.TestCase):
         restored = library_settings.SettingsPage(values._replace(playback=reopened.playback_prefs()))
         self.addCleanup(restored.close)
         self.assertEqual(restored.findChild(QtWidgets.QDoubleSpinBox, "mpvSeekSeconds").value(), 2.75)
+        self.assertEqual(restored.findChild(QtWidgets.QSpinBox, "mpvSpeedPercent").value(), 83)
         reopened.video_dir.mkdir(exist_ok=True)
         video = reopened.video_dir / "aaaaaaaaaaa.mkv"
         video.write_bytes(b"video")
@@ -88,6 +92,7 @@ class PlaybackSettingsTests(unittest.TestCase):
             mock.patch("lexifluent.mpv_process.run") as run,
         ):
             reopened.play("aaaaaaaaaaa")
+            self.assertIn("--speed=0.83", run.call_args.args[0])
             self.assertIn("--script-opts-append=lexifluent_seek-seconds=2.75", run.call_args.args[0])
             # A source outside the catalog takes the independent vocabulary launch path.
             reopened.play_occurrence({
@@ -95,12 +100,26 @@ class PlaybackSettingsTests(unittest.TestCase):
                 "title": "Sample", "url": "", "path": str(video), "language": "nl",
             })
             self.assertEqual(run.call_count, 2)
+            self.assertIn("--speed=0.83", run.call_args.args[0])
             self.assertIn("--script-opts-append=lexifluent_seek-seconds=2.75", run.call_args.args[0])
+
+    def test_missing_or_invalid_speed_keeps_normal_playback(self) -> None:
+        """Protect fresh installs and preserve other settings, e.g. a custom seek step."""
+
+        self._service.db.set_setting("mpv_seek_seconds", 3)
+        self.assertEqual(self._service.playback_prefs().speed_percent, 100)
+        for value in ("bad", "0", "24", "201", "nan"):
+            self._service.db.set_setting("mpv_speed_percent", value)
+            prefs = self._service.playback_prefs()
+            self.assertEqual(prefs.speed_percent, 100)
+            self.assertEqual(prefs.seek_seconds, 3)
 
     def test_invalid_saved_step_uses_default(self) -> None:
         """Recover from corrupt settings before constructing mpv options; e.g. a saved infinity."""
 
+        self._service.db.set_setting("mpv_speed_percent", 75)
         for value in ("bad", "nan", "inf", "0", "-1", "0.01", "3601"):
             with self.subTest(value=value):
                 self._service.db.set_setting("mpv_seek_seconds", value)
+                self.assertEqual(self._service.playback_prefs().speed_percent, 75)
                 self.assertEqual(self._service.playback_prefs().seek_seconds, cfg.DEFAULT_MPV_SEEK_SECONDS)
