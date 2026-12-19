@@ -391,6 +391,9 @@ QPushButton#practicePageButton:focus { border-color: #649bd0; }
 QPushButton#dangerButton, QToolButton#dangerButton { background: #49292d; border-color: #87434b; color: #ffd9dc; font-weight: 600; }
 QPushButton#dangerButton:hover, QToolButton#dangerButton:hover { background: #633238; border-color: #b65661; color: #ffffff; }
 QPushButton#dangerButton:disabled, QToolButton#dangerButton:disabled { color: #8b676a; background: #2d2427; border-color: #493136; }
+QToolButton#detailsToggle, QToolButton#expandDescription { background: #2b313c; border: 1px solid #485567; border-radius: 6px; padding: 5px 8px; }
+QToolButton#detailsToggle:hover, QToolButton#expandDescription:hover { background: #353d49; }
+QToolButton#detailsToggle:checked { background: #26364d; color: #8fc7ff; border-color: #649bd0; }
 QFrame#filterBar { background: #1e232c; border: 1px solid #303844; border-radius: 9px; }
 QLabel#filterEyebrow { color: #778292; font-size: 8pt; font-weight: 700; padding: 0 5px 0 2px; }
 QLabel#filterResult { color: #8f9aaa; padding: 0 3px 0 8px; }

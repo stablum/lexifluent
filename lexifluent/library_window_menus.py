@@ -103,6 +103,7 @@ class MenusMixin:
         decrease_font = view_menu.addAction(i18n.tr("Decrease interface font size"), lambda: self._adjust_font_size(-1))
         decrease_font.setShortcut(QtGui.QKeySequence("Ctrl+-"))
         view_menu.addSeparator()
+        view_menu.addAction(self._ui.catalog.splitter.toggle)
         view_menu.addAction(i18n.tr('Reset column layout'), self._reset_table_layout)
         view_menu.addAction(i18n.tr('Reset video inspector size'), self._reset_catalog_layout)
         view_menu.addSeparator()

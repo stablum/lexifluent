@@ -240,6 +240,7 @@ class WindowActionsMixin:
         table.selectRow(index.row())
         menu = QtWidgets.QMenu(self)
         menu.addAction(self._watched_action)
+        menu.addAction(self._ui.catalog.detail.read)
         record = self._selected_record()
         remove = None
         if record and record.manually_added:

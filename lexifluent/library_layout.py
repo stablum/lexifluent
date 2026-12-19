@@ -9,13 +9,16 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 from PySide6 import QtCore
+from PySide6 import QtGui
 from PySide6 import QtWidgets
 
+from lexifluent import i18n
 from lexifluent import library_model
 
 
 _TABLE_LAYOUT_SETTING = "video_table_header_v1"
 _CATALOG_LAYOUT_SETTING = "video_catalog_splitter_v1"
+_DETAILS_SETTING = "video_details_visibility"
 LAYOUT_SAVE_DELAY_MS = 250
 
 
@@ -47,6 +50,65 @@ def _overflows(size: QtCore.QSize, available: QtCore.QSize) -> bool:
     """Compare both axes independently, e.g. a wide desktop with a bottom panel."""
 
     return not available.isEmpty() and size.boundedTo(available) != size
+
+
+class CatalogSplitter(QtWidgets.QSplitter):
+    """Adapt to available table height until the user chooses, e.g. on a laptop."""
+
+    preference_changed = QtCore.Signal(str)
+
+    def __init__(self, table: QtWidgets.QTableView, detail: QtWidgets.QWidget):
+        """Keep both panes alive so collapsing preserves e.g. chapter selection."""
+
+        super().__init__(QtCore.Qt.Orientation.Vertical)
+        self.setObjectName("catalogSplitter")
+        self.setChildrenCollapsible(False)
+        self.setHandleWidth(9)
+        self.addWidget(table)
+        self.addWidget(detail)
+        self._table = table
+        self._detail = detail
+        self._mode = "auto"
+        self.toggle = QtGui.QAction(i18n.tr("Details"), self)
+        self.toggle.setCheckable(True)
+        self.toggle.setToolTip(i18n.tr("Show or hide video details and chapters"))
+        self.toggle.triggered.connect(self._choose)
+        self._detail.hide()
+
+    def _choose(self, visible: bool) -> None:
+        """Save explicit visibility separately from e.g. the last divider position."""
+
+        self.restore_visibility("open" if visible else "closed")
+        self.preference_changed.emit(self._mode)
+        if visible:
+            QtCore.QTimer.singleShot(0, self, self._reveal_selection)
+
+    def _reveal_selection(self) -> None:
+        """Keep the selected row in sight after expansion, e.g. near the bottom."""
+
+        index = self._table.currentIndex()
+        if index.isValid():
+            horizontal = self._table.horizontalScrollBar()
+            offset = horizontal.value()
+            self._table.scrollTo(index)
+            horizontal.setValue(offset)
+
+    def restore_visibility(self, mode: str) -> None:
+        """Reserve room for six rows plus headers and a normal 240px inspector."""
+
+        self._mode = mode
+        rows = 6 * self._table.verticalHeader().defaultSectionSize()
+        threshold = rows + self._table.horizontalHeader().sizeHint().height() + 240 + self.handleWidth()
+        visible = mode == "open" or (mode != "closed" and self.height() >= threshold)
+        self.toggle.setChecked(visible)
+        self._detail.setVisible(visible)
+
+    def resizeEvent(self, event: QtGui.QResizeEvent) -> None:
+        """Reevaluate automatic visibility, e.g. when maximizing the window."""
+
+        super().resizeEvent(event)
+        if self._mode == "auto":
+            self.restore_visibility("auto")
 
 
 class LayoutMixin:
@@ -182,10 +244,17 @@ class LayoutMixin:
         Example: reopening keeps the detail pane where it was dragged.
         """
 
+        splitter = self._ui.catalog.splitter
+        splitter.restore_visibility(self._service.db.setting(_DETAILS_SETTING, "auto"))
         encoded = self._service.db.setting(_CATALOG_LAYOUT_SETTING, "")
         state = _decode_state(encoded)
         if state is not None:
-            self._ui.catalog.splitter.restoreState(state)
+            splitter.restoreState(state)
+
+    def _store_visibility(self, mode: str) -> None:
+        """Save intentional choices only, e.g. closing Details on a large display."""
+
+        self._service.db.set_setting(_DETAILS_SETTING, mode)
 
     def _schedule_layout_store(self, *_change: int) -> None:
         """Debounce repeated header and splitter drags into one settings write.
@@ -239,6 +308,8 @@ class LayoutMixin:
         Example: View -> Reset video inspector size recovers an awkward split.
         """
 
+        self._store_visibility("auto")
+        self._ui.catalog.splitter.restore_visibility("auto")
         self._apply_default_catalog_layout(self._ui.catalog.splitter)
         self._layout_timer.stop()
         self._store_catalog_layout()

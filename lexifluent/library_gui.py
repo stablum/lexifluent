@@ -88,7 +88,7 @@ class CatalogUi(NamedTuple):
     model: library_model.VideoTableModel
     proxy: library_model.VideoFilterModel
     filters: library_widgets.SmartFilterBar
-    splitter: QtWidgets.QSplitter
+    splitter: library_layout.CatalogSplitter
     detail: library_widgets.DetailPanel
 
 
@@ -461,12 +461,8 @@ class LibraryWindow(
         self._apply_default_table_layout(table, model)
         filters = library_widgets.SmartFilterBar()
         detail = library_widgets.DetailPanel()
-        splitter = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
-        splitter.setObjectName("catalogSplitter")
-        splitter.setChildrenCollapsible(False)
-        splitter.setHandleWidth(9)
-        splitter.addWidget(table)
-        splitter.addWidget(detail)
+        splitter = library_layout.CatalogSplitter(table, detail)
+        filters.add_details_toggle(splitter.toggle)
         self._apply_default_catalog_layout(splitter)
         return CatalogUi(channels, table, model, proxy, filters, splitter, detail)
 
@@ -500,6 +496,7 @@ class LibraryWindow(
         header = self._ui.catalog.table.horizontalHeader()
         header.sectionMoved.connect(self._schedule_layout_store)
         header.sectionResized.connect(self._schedule_layout_store)
+        self._ui.catalog.splitter.preference_changed.connect(self._store_visibility)
         self._ui.catalog.splitter.splitterMoved.connect(self._schedule_layout_store)
         app = QtWidgets.QApplication.instance()
         if app:

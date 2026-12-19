@@ -27,6 +27,7 @@ from lexifluent import library_chapter_actions  # noqa: E402
 from lexifluent import library_channels  # noqa: E402
 from lexifluent import library_db  # noqa: E402
 from lexifluent import library_gui  # noqa: E402
+from lexifluent import library_layout  # noqa: E402
 from lexifluent import library_metadata_db  # noqa: E402
 from lexifluent import library_model  # noqa: E402
 from lexifluent import library_service  # noqa: E402
@@ -142,6 +143,24 @@ class DetailPanelTests(unittest.TestCase):
                 QtWidgets.QAbstractScrollArea.SizeAdjustPolicy.AdjustIgnored,
             )
             self.assertEqual(panel.sizeHint().height(), baseline)
+
+    def test_reader_from_hidden_details(self) -> None:
+        """Read a long plain-text snapshot and dismiss it without opening Details."""
+
+        panel = library_widgets.DetailPanel()
+        record = self._record(Path(__file__))
+        body = "<b>literal</b> & words" + "\nMore text" * 250
+        details = record.meta.details._replace(description=body)
+        panel.set_record(record._replace(meta=record.meta._replace(details=details)))
+        panel.read.trigger()
+        dialog = panel.findChild(QtWidgets.QDialog)
+        reader = dialog.findChild(QtWidgets.QTextEdit, "descriptionReader")
+        self.assertTrue(reader.isReadOnly())
+        self.assertIn(body, reader.toPlainText())
+        self.assertGreater(reader.height(), 2 * panel.minimumHeight())
+        QtTest.QTest.keyClick(dialog, QtCore.Qt.Key.Key_Escape)
+        self.assertFalse(dialog.isVisible())
+        self.assertTrue(panel.isHidden())
 
     def test_settings_round_trip_recent_history_and_date_cutoff(self) -> None:
         """Expose bounded history and an optional calendar cutoff natively.
@@ -675,6 +694,38 @@ class CatalogLayoutTests(unittest.TestCase):
         self.assertIs(catalog.splitter.widget(1), catalog.detail)
         self.assertFalse(catalog.splitter.childrenCollapsible())
 
+    def test_compact_catalog_respects_explicit_choice(self) -> None:
+        """Switch automatically until clicked, e.g. maximizing a short window."""
+
+        catalog = library_gui.LibraryWindow._build_catalog(
+            library_gui.LibraryWindow, QtWidgets.QListWidget()
+        )
+        splitter = catalog.splitter
+        self.addCleanup(splitter.close)
+        choices = QtTest.QSignalSpy(splitter.preference_changed)
+        splitter.resize(960, 420)
+        splitter.show()
+        self._app.processEvents()
+        self.assertTrue(catalog.detail.isHidden())
+        splitter.resize(960, 800)
+        self._app.processEvents()
+        self.assertFalse(catalog.detail.isHidden())
+        self.assertEqual(choices.count(), 0)
+        splitter.setSizes([500, 290])
+        sizes = splitter.sizes()
+        button = catalog.filters.findChild(QtWidgets.QToolButton, "detailsToggle")
+        button.click()
+        self.assertEqual(choices.at(0), ["closed"])
+        self.assertTrue(catalog.detail.isHidden())
+        splitter.resize(960, 850)
+        splitter.resize(960, 800)
+        self.assertTrue(catalog.detail.isHidden())
+        button.click()
+        self._app.processEvents()
+        self.assertEqual(splitter.sizes(), sizes)
+        splitter.resize(960, 420)
+        self.assertFalse(catalog.detail.isHidden())
+
     def test_inspector_split_round_trip(self) -> None:
         """Restore the manually selected inspector height in a fresh splitter.
 
@@ -683,6 +734,8 @@ class CatalogLayoutTests(unittest.TestCase):
 
         source = self._splitter()
         source.setSizes([410, 190])
+        expected = source.sizes()
+        source.restore_visibility("closed")
         source_db = mock.Mock()
         source_window = self._window(self._table()[0], source_db, source)
 
@@ -692,10 +745,15 @@ class CatalogLayoutTests(unittest.TestCase):
         self.assertEqual(key, "video_catalog_splitter_v1")
         target = self._splitter()
         target_db = mock.Mock()
-        target_db.setting.return_value = encoded
+        target_db.setting.side_effect = {"video_details_visibility": "closed", key: encoded}.get
         target_window = self._window(self._table()[0], target_db, target)
         library_gui.LibraryWindow._restore_catalog_layout(target_window)
-        self.assertEqual(target.sizes(), source.sizes())
+        self.assertTrue(target.widget(1).isHidden())
+        self.addCleanup(target.close)
+        target.show()
+        target.restore_visibility("open")
+        self._app.processEvents()
+        self.assertEqual(target.sizes(), expected)
 
     @staticmethod
     def _table() -> tuple[QtWidgets.QTableView, library_model.VideoTableModel]:
@@ -717,11 +775,9 @@ class CatalogLayoutTests(unittest.TestCase):
         Example: `_splitter().sizes()` contains table and inspector heights.
         """
 
-        splitter = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
+        splitter = library_layout.CatalogSplitter(QtWidgets.QTableView(), QtWidgets.QWidget())
         splitter.resize(800, 600)
-        splitter.addWidget(QtWidgets.QWidget())
-        splitter.addWidget(QtWidgets.QWidget())
-        splitter.setChildrenCollapsible(False)
+        splitter.restore_visibility("open")
         return splitter
 
     @staticmethod

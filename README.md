@@ -391,7 +391,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Practice reminder snooze | `12` hours; configurable from `1` to `72` hours; persisted across restarts |
 | Practice activity amount | submitted vocabulary, verb, translation, grammar, dictation and comprehension answers, including mistakes and pending corrections; seven-day bars and monthly calendar |
 | Library column layout | resizable, reorderable, and remembered across launches |
-| Library inspector layout | vertically resizable and remembered across launches |
+| Library inspector layout | automatic on first use, then remembers visibility and divider position |
 | Library execution queue | visible FIFO for video pipelines; one heavy-work lane |
 | Library cancellation | visible Cancel button during active work; `Ctrl+Shift+X` |
 | Library pause/resume | process-tree suspension; `Ctrl+Shift+P` |
@@ -1349,7 +1349,10 @@ selection and keeps each opened pair's position when you switch back.
 Lexifluent requests YouTube titles in the learning language. For example,
 **German · Italian** requests German titles even with an Italian interface.
 YouTube may fall back to another language when a translation or locale is
-unavailable. Use **Check now** to refresh titles in the channel scan range.
+unavailable. When you open an existing non-English learning catalog after
+upgrading, Lexifluent schedules a channel check even if the previous check
+was recent. Saved titles remain visible until each channel finishes. Use
+**Check now** to retry a failed check. Only titles in the scan range refresh.
 Local scans keep those titles even when older downloads contain English metadata.
 
 Each pair owns its channel subscriptions, downloaded files, subtitle and chapter
@@ -1783,11 +1786,22 @@ again when the app exits, then restored on the next launch. Choose **View →
 Reset column layout** to return to the shipped order and readable default
 widths. Sorting remains available by clicking any header.
 
+Use **Details** beside the video filters or **View → Details** to show or hide
+the selected video's description and chapters. The panel starts collapsed when
+there is too little space for the standard panel and six rows. It adapts as you
+resize until you choose a state. That choice survives selection changes and
+restarts. **View → Reset video inspector size** restores automatic visibility
+and the default split.
+
+For a longer read, right-click a video and choose **Expand description**, even
+with Details closed. The same button is beside the title in the panel. The
+resizable reader shows the full title and description. Press **Esc** or **Close**
+to return to the list.
+
 The divider between the video table and selected-video inspector can also be
 dragged vertically. Its position is saved in the same SQLite settings source
 and restored on the next launch. Long descriptions scroll inside the inspector
-instead of changing its height. Choose **View → Reset video inspector size** to
-restore the shipped proportion.
+instead of changing its height.
 
 ### Pipeline Progress And Diagnostics
 

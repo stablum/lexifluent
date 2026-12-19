@@ -237,7 +237,9 @@ class WatchedTests(unittest.TestCase):
         with mock.patch("lexifluent.library_window_actions.QtWidgets.QMenu") as menu_cls:
             menu_cls.return_value.exec.side_effect = lambda _pos: self._window._watched_action.trigger()
             self._window._show_video_context_menu(pos)
-            menu_cls.return_value.addAction.assert_called_once_with(self._window._watched_action)
+            menu_cls.return_value.addAction.assert_has_calls([
+                mock.call(self._window._watched_action), mock.call(ui.detail.read),
+            ])
         self.assertIsNone(self._db.video("aaaaaaaaaaa").playback)
         marked = self._db.video("bbbbbbbbbbb")
         self.assertEqual(marked.playback.position_seconds, 0)

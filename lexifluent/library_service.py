@@ -328,6 +328,16 @@ class LibraryService(
         assert updated is not None
         return updated
 
+    def needs_title_refresh(self) -> bool:
+        """Catch up catalogs last checked before localized discovery, e.g. German after an update."""
+
+        language = self.db.pair.learning
+        return (
+            language != "en"
+            and self.db.setting("channel_title_language", "") != language
+            and bool(self.db.channels())
+        )
+
     def check_all(
         self,
         report: ReportFn = _ignore_report,
@@ -344,6 +354,7 @@ class LibraryService(
         sidecars = library_artifacts.MetadataSidecars(self.out_dir)
         self._scan_local(sidecars, report)
         queued = 0
+        failed = False
         channels = self.db.channels()
         discoveries: list[types.VideoMeta] = []
         try:
@@ -356,6 +367,7 @@ class LibraryService(
                 except task_cancel.CancelledError:
                     raise
                 except Exception as exc:
+                    failed = True
                     self.db.set_channel_error(channel.channel_id, str(exc))
                     report(f"Could not check {channel.title}: {exc}")
                 if channel_checked:
@@ -365,6 +377,8 @@ class LibraryService(
             if discoveries and videos_discovered:
                 videos_discovered(discoveries)
 
+        if not failed:
+            self.db.set_setting("channel_title_language", self.db.pair.learning)
         self.db.set_setting("last_check_at", int(time.time()))
         return queued
 

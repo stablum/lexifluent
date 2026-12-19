@@ -87,6 +87,19 @@ class SmartFilterBar(QtWidgets.QFrame):
         self._actions.setMenu(QtWidgets.QMenu(self._actions))
         layout.addWidget(self._actions)
 
+    def add_details_toggle(self, action: QtGui.QAction) -> None:
+        """Keep Details outside the overflow menu, e.g. at 1024px."""
+
+        button = QtWidgets.QToolButton()
+        button.setObjectName("detailsToggle")
+        button.setDefaultAction(action)
+        button.setToolButtonStyle(QtCore.Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        button.setArrowType(QtCore.Qt.ArrowType.RightArrow)
+        action.toggled.connect(lambda shown: button.setArrowType(
+            QtCore.Qt.ArrowType.DownArrow if shown else QtCore.Qt.ArrowType.RightArrow
+        ))
+        self.layout().addWidget(button)
+
     def set_removal_action(self, action: QtGui.QAction) -> None:
         """Share the window's filtered cleanup action; e.g. Watched → ... → Remove."""
 
@@ -186,7 +199,17 @@ class DetailPanel(QtWidgets.QFrame):
             QtWidgets.QSizePolicy.Policy.Ignored,
         )
         self._description.setObjectName("detailDescription")
-        info_layout.addWidget(self._title)
+        self._title.setTextFormat(QtCore.Qt.TextFormat.PlainText)
+        self.read = QtGui.QAction(i18n.tr("Expand description"), self)
+        self.read.setEnabled(False)
+        self.read.triggered.connect(self._read_description)
+        expand = QtWidgets.QToolButton()
+        expand.setObjectName("expandDescription")
+        expand.setDefaultAction(self.read)
+        heading = QtWidgets.QHBoxLayout()
+        heading.addWidget(self._title, 1)
+        heading.addWidget(expand)
+        info_layout.addLayout(heading)
         info_layout.addWidget(self._facts)
         alert = QtWidgets.QHBoxLayout()
         alert.addWidget(self._error, 1)
@@ -236,6 +259,7 @@ class DetailPanel(QtWidgets.QFrame):
         Example: `detail.set_record(None)` clears stale selection.
         """
 
+        self.read.setEnabled(record is not None)
         self._chapters.clear()
         self._downloaded = bool(record and record.downloaded)
         error = record.download_error if record else None
@@ -275,6 +299,27 @@ class DetailPanel(QtWidgets.QFrame):
         self._facts.setText("  ·  ".join(facts))
         self._description.setPlainText(meta.details.description.strip() or meta.identity.url)
         self._render_chapters(chapter_set)
+
+    def _read_description(self) -> None:
+        """Read a snapshot without losing the list position, e.g. during feed updates."""
+
+        dialog = QtWidgets.QDialog(self)
+        dialog.setAttribute(QtCore.Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.setWindowTitle(self._title.text())
+        layout = QtWidgets.QVBoxLayout(dialog)
+        text = QtWidgets.QTextEdit(readOnly=True)
+        text.setObjectName("descriptionReader")
+        text.document().setDocumentMargin(18)
+        title = html.escape(self._title.text())
+        body = html.escape(self._description.toPlainText())
+        text.setHtml(f"<h2>{title}</h2><p style='white-space: pre-wrap'>{body}</p>")
+        layout.addWidget(text)
+        buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Close)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        available = self.screen().availableGeometry().size()
+        dialog.resize((available * 0.85).boundedTo(QtCore.QSize(850, 900)))
+        dialog.open()
 
     def set_busy(self, busy: bool) -> None:
         """Keep generation disabled while this selected video has pending work.

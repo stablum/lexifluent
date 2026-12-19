@@ -118,6 +118,23 @@ class ChannelRefreshTests(unittest.TestCase):
         self._app.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
         self._tmp.cleanup()
 
+    def test_upgrade_refreshes_cached_titles_before_next_scheduled_check(self) -> None:
+        """Replace an English title on startup even when the previous scan just ran."""
+
+        db = self._service.db
+        db.set_setting("last_check_at", int(time.time()))
+        self._window._schedule_next(initial=True)
+        self.assertEqual(self._window._timer.interval(), 1000)
+        self._window._timer.stop()
+        old = self._old[0]
+        updated = old._replace(identity=old.identity._replace(title="Vandaag"))
+        self._snapshots[self._alpha.url] = self._snapshots[self._alpha.url]._replace(videos=[updated])
+        self._service.check_all()
+        self._window.refresh()
+        self.assertEqual(self._window._ui.catalog.model.title_for(old.identity.video_id), "Vandaag")
+        self._window._schedule_next(initial=True)
+        self.assertGreater(self._window._timer.interval(), 1000)
+
     def test_add_video_button_validates_and_reveals_one_video(self) -> None:
         """Paste a single video from a filtered catalog, e.g. while viewing Alpha's issues."""
 
@@ -415,6 +432,7 @@ class ChannelRefreshTests(unittest.TestCase):
         self.assertNotIn("bbbbbbbbbbb", self._visible_ids())
         self.assertIsNone(self._service.db.channel(self._beta.channel_id).last_error)
         self.assertEqual(self._service.db.setting("last_check_at", "0"), "0")
+        self.assertTrue(self._service.needs_title_refresh())
         self.assertNotIn("Checking…", self._channel_item(self._beta.channel_id).text())
         self.assertFalse(self._window._ui.catalog.channels._timer.isActive())
 

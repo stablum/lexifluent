@@ -74,6 +74,8 @@ class WindowRuntimeMixin(library_window_menus.MenusMixin):
         last_check = int(float(self._service.db.setting("last_check_at", "0")))
         now = int(time.time())
         due = last_check + interval if last_check else now + (1 if initial else interval)
+        if initial and last_check and self._service.needs_title_refresh():
+            due = now + 1
         delay = max(1, due - now)
         self._timer.start(delay * 1000)
         when = i18n.date_text(datetime.fromtimestamp(now + delay).astimezone(), '%a %H:%M')
