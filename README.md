@@ -2937,6 +2937,9 @@ does more:
   before using it to preserve the secondary ASS styling. Older players such
   as Lubuntu 24.04's mpv 0.37.0 load both tracks with their default handling
   of secondary subtitle styles.
+- Clickable subtitles also work on mpv 0.37. Lexifluent escapes overlay text
+  locally when the player lacks `escape-ass` and sends only the JSON payload
+  for each word click.
 
 The default arrangement is:
 

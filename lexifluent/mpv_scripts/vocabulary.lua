@@ -19,7 +19,14 @@ local render, schedule, update_hover
 
 -- Keep text literal, including braces; e.g. subtitle text cannot inject ASS commands.
 local function escape(text)
-    return mp.command_native({'escape-ass', text})
+    -- Older mpv lacks escape-ass. Separate literal backslashes from ASS codes such as \N.
+    return (text:gsub('\\', '\\\226\128\139'):gsub('{', '\\{'):gsub('\n', '\\N'))
+end
+for _, cmd in ipairs(mp.get_property_native('command-list', {})) do
+    if cmd.name == 'escape-ass' then
+        escape = function(text) return (mp.command_native({'escape-ass', text})) end
+        break
+    end
 end
 
 -- Normalize only presentation whitespace; e.g. ASS replaces source line breaks with spaces.
@@ -280,9 +287,11 @@ local function click(e)
     row.request, row.font, row.scale = serial, hovered.font, hovered.size / h
     requests[serial] = {row = row}
     show_feedback(row, '...')
-    mp.commandv('script-message', 'vocab-click', utils.format_json({request = serial,
+    -- mpv 0.37 returns a second JSON status value that commandv would treat as another argument.
+    local payload = utils.format_json({request = serial,
         track = hovered.track, cue = hovered.cue, token = hovered.token,
-        position = mp.get_property_number('time-pos', 0)}))
+        position = mp.get_property_number('time-pos', 0)})
+    mp.commandv('script-message', 'vocab-click', payload)
 end
 
 -- Bind the mouse only over a word; e.g. the normal seekbar and window dragging keep working.

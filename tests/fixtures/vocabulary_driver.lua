@@ -7,7 +7,7 @@ local first_tint, walked_tint
 
 -- Report an observable player failure; e.g. counts disappear after an asynchronous translation.
 local function fail(reason)
-    mp.commandv('script-message', 'vocab-test-result', utils.format_json({state = state, error = reason}))
+    mp.commandv('script-message', 'vocab-test-result', (utils.format_json({state = state, error = reason})))
     mp.commandv('quit', 1)
 end
 
@@ -49,9 +49,9 @@ mp.add_periodic_timer(0.1, function()
     local saved = mp.get_property_native('user-data/lexifluent/last-save', {})
     local feedback = mp.get_property_native('user-data/lexifluent/word-feedback', {})
     if mp.get_time() > deadline then
-        mp.commandv('script-message', 'vocab-test-result', utils.format_json({state = state, timeout = true,
+        mp.commandv('script-message', 'vocab-test-result', (utils.format_json({state = state, timeout = true,
             mouse = mp.get_property_native('mouse-pos'), saved = saved, feedback = feedback,
-            boxes = mp.get_property_native('user-data/lexifluent/word-boxes')}))
+            boxes = mp.get_property_native('user-data/lexifluent/word-boxes')})))
         mp.commandv('quit', 1)
     elseif state == 0 and box(1, 3) then
         click(1, 3, nil, true)
@@ -168,7 +168,7 @@ mp.add_periodic_timer(0.1, function()
         local boxes = mp.get_property_native('user-data/lexifluent/word-boxes', {})
         if #boxes == 0 then
             mp.set_property_bool('fullscreen', false)
-            mp.commandv('script-message', 'vocab-test-result', utils.format_json({state = state, passed = true}))
+            mp.commandv('script-message', 'vocab-test-result', (utils.format_json({state = state, passed = true})))
             mp.commandv('quit', 0)
         end
     end
