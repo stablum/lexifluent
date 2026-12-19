@@ -22,6 +22,7 @@ from lexifluent import library_ai_settings
 from lexifluent import library_db
 from lexifluent import openai_client
 from lexifluent import pipeline
+from lexifluent import provider_credentials
 from lexifluent import runlog
 from lexifluent import srt
 from lexifluent import translation_review
@@ -36,6 +37,36 @@ def _profile(provider, name="Test", key="fake-test-key"):
 
 class ProfileStorageTests(unittest.TestCase):
     """Use a real SQLite catalog and stub the system vault."""
+
+    def test_vault_names_across_upgrades(self):
+        """Read an older profile without moving it, then replace its key under the current name."""
+        old, current = "yt-whisper-subs AI profiles", "lexifluent AI profiles"
+        vault = mock.Mock()
+        self.enterContext(mock.patch.dict(sys.modules, keyring=vault))
+        vault.get_password.side_effect = [None, "existing", "replacement"]
+        self.assertEqual(provider_credentials.get("original"), "existing")
+        vault.set_password.assert_not_called()
+        vault.delete_password.assert_not_called()
+        provider_credentials.put("new", "replacement")
+        vault.set_password.assert_called_once_with(current, "new", "replacement")
+        self.assertEqual(provider_credentials.get("new"), "replacement")
+        self.assertEqual(vault.get_password.call_args_list, [
+            mock.call(current, "original"), mock.call(old, "original"), mock.call(current, "new"),
+        ])
+        vault.delete_password.side_effect = [RuntimeError("missing"), None]
+        provider_credentials.discard("original")
+        self.assertEqual(vault.delete_password.call_args_list, [
+            mock.call(current, "original"), mock.call(old, "original"),
+        ])
+
+    def test_locked_vault_is_not_a_missing_key(self):
+        """A locked vault should fail immediately instead of trying an older credential."""
+        vault = mock.Mock()
+        self.enterContext(mock.patch.dict(sys.modules, keyring=vault))
+        vault.get_password.side_effect = RuntimeError("locked")
+        with self.assertRaisesRegex(RuntimeError, "Unlock"):
+            provider_credentials.get("reference")
+        vault.get_password.assert_called_once_with("lexifluent AI profiles", "reference")
 
     def test_text_setup_and_env_fallback(self):
         """A missing fallback points to the text role while a configured key still works."""

@@ -1361,7 +1361,7 @@ same saved profile.
 
 Select **Local Whisper** to show the local model and CPU or NVIDIA CUDA
 settings. Selecting a cloud transcription profile shows its hosted model.
-Select **OpenAI from environment** to use the usual `OPENAI_API_KEY` or `.env` file.
+Add **OpenAI · .env** to a text order to use `OPENAI_API_KEY` from the environment or `.env` file.
 Whisper's local audio verification is available with local transcription.
 With hosted Whisper, transcript review still checks the text and abstains
 from corrections that require audio confirmation.
@@ -1399,6 +1399,12 @@ Profile names, provider choices, and active selections are shared across
 language pairs in the app-wide SQLite settings. API keys are held by the
 system credential store through `keyring`, such as Windows Credential Locker
 or Secret Service on Linux. Catalog backups contain references to the keys.
+Starting with 0.8.5, new and replacement keys use **lexifluent AI profiles**.
+Existing keys under **yt-whisper-subs AI profiles** still work. Reading or
+testing a profile leaves its key in place. To update the label, re-enter
+the key in **Edit profile…** and save. This does not change the separate
+**OpenAI · .env** source.
+
 After moving to another account or machine, edit the profile and re-enter
 its key in the local credential store. The desktop launcher supports Windows and Linux. Direct CLI invocations continue to use their CLI options and
 environment credentials.

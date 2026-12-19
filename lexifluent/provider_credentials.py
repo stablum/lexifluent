@@ -1,7 +1,11 @@
 """Use the desktop's native credential store for inference API keys."""
 
-# Keep the native vault namespace used by existing provider profiles.
-_SERVICE = "yt-whisper-subs AI profiles"
+import lexifluent
+
+
+_SERVICE = f"{lexifluent.APP_NAME} AI profiles"
+# The vault uses the service name as part of the lookup, including on Windows.
+_LEGACY_SERVICE = "yt-whisper-subs AI profiles"
 
 
 def put(reference: str, secret: str) -> None:
@@ -23,6 +27,8 @@ def get(reference: str) -> str:
 
     try:
         key = keyring.get_password(_SERVICE, reference)
+        if key is None:
+            key = keyring.get_password(_LEGACY_SERVICE, reference)
     except Exception:
         raise RuntimeError("Could not read the API key. Unlock your system credential store.") from None
     if not key:
@@ -35,8 +41,9 @@ def discard(reference: str) -> None:
 
     import keyring
 
-    try:
-        keyring.delete_password(_SERVICE, reference)
-    except Exception:
-        # A vault may become locked while cleanup runs. The committed profile remains usable.
-        pass
+    for service in (_SERVICE, _LEGACY_SERVICE):
+        try:
+            keyring.delete_password(service, reference)
+        except Exception:
+            # Missing or locked entries must not block cleanup under the other service name.
+            continue

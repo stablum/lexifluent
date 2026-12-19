@@ -1,6 +1,6 @@
 [project]
 name = "lexifluent"
-version = "0.8.4"
+version = "0.8.5"
 requires-python = ">=3.14,<3.15"
 dependencies = [
     "yt-dlp[default]",
