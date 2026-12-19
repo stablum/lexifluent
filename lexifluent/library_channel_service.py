@@ -13,6 +13,7 @@ from lexifluent import cfg
 from lexifluent import library_artifacts
 from lexifluent import library_feed
 from lexifluent import library_types as types
+from lexifluent import youtube
 
 
 ReportFn = Callable[[str], None]
@@ -58,11 +59,13 @@ class ChannelServiceMixin:
             warning = "Partial refresh: Streams could not be checked; history preserved"
             self.db.set_channel_error(channel.channel_id, warning)
             report(f"{snapshot.title}: {warning}")
+        locale = youtube.metadata_locale(self.db.pair.learning) or "default"
         entry_word = "entry" if result.pruned == 1 else "entries"
         pruned = f", {result.pruned} old remote {entry_word} removed"
         report(
             f"{snapshot.title}: {len(snapshot.videos)} retained, "
-            f"{len(new_ids)} new{pruned if result.pruned else ''}"
+            f"{len(new_ids)} new{pruned if result.pruned else ''} · "
+            f"YouTube locale requested: {locale} · saved titles changed: {result.titles_changed}"
         )
         return result.queued
 

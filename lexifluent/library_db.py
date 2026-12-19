@@ -66,6 +66,7 @@ class SnapshotResult(NamedTuple):
     new_ids: list[str]
     pruned: int
     queued: list[str]
+    titles_changed: int
 
 
 class LibraryDb(
@@ -214,7 +215,7 @@ class LibraryDb(
             channel = conn.execute("SELECT baseline_at, auto_download FROM channels WHERE id=?", (channel_id,)).fetchone()
             known = {
                 str(row["video_id"]): row
-                for row in conn.execute("SELECT video_id, live_status, live_retry_at FROM videos")
+                for row in conn.execute("SELECT video_id, title, live_status, live_retry_at FROM videos")
             }
             new_ids = [
                 meta.identity.video_id
@@ -237,9 +238,12 @@ class LibraryDb(
                     channel_id,
                 ),
             )
+            titles_changed = 0
             for meta in snapshot.videos:
                 video_id = meta.identity.video_id
                 prior = known.get(video_id)
+                if prior is not None and meta.identity.title not in (video_id, prior["title"]):
+                    titles_changed += 1
                 status = meta.details.live_status
                 if status is None and prior is not None:
                     prev = prior["live_status"]
@@ -261,7 +265,7 @@ class LibraryDb(
             if channel and channel["baseline_at"] is not None and channel["auto_download"]:
                 video_ids = [meta.identity.video_id for meta in snapshot.videos]
                 queued = self._queue_snapshot_downloads(conn, channel_id, video_ids, set(new_ids) - archived)
-        return SnapshotResult(new_ids, pruned, queued)
+        return SnapshotResult(new_ids, pruned, queued, titles_changed)
 
     def channel_video_ids(self, channel_id: int) -> set[str]:
         """Return IDs used to stop adaptive history expansion at overlap.

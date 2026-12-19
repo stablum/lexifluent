@@ -1353,7 +1353,9 @@ unavailable. When you open an existing non-English learning catalog after
 upgrading, Lexifluent schedules a channel check even if the previous check
 was recent. Saved titles remain visible until each channel finishes. Use
 **Check now** to retry a failed check. Only titles in the scan range refresh.
-Local scans keep those titles even when older downloads contain English metadata.
+The channel trace reports the requested YouTube locale and how many existing
+titles changed, excluding new videos. Local scans keep those titles even when
+older downloads contain English metadata.
 
 Each pair owns its channel subscriptions, downloaded files, subtitle and chapter
 yields, download queue, watch history, vocabulary and review schedule, practice

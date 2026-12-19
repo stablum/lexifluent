@@ -113,12 +113,18 @@ ne mr hi as bn pa gu or ta te kn ml si th lo my ka am km zh-CN zh-HK ja ko
 """.split())
 
 
+def metadata_locale(language: str | None) -> str | None:
+    """Map speech codes to YouTube preferences, e.g. Hebrew uses iw."""
+
+    locale = {"he": "iw", "zh": "zh-CN", "yue": "zh-HK", "tl": "fil", "nn": "no"}.get(language, language)
+    return locale if locale in _YOUTUBE_LANGS else None
+
+
 def extractor_args(language: str | None, *, safari: bool = False) -> list[str]:
     """Combine YouTube options in one argument so a Safari retry keeps German titles."""
 
-    locale = {"he": "iw", "zh": "zh-CN", "yue": "zh-HK", "tl": "fil", "nn": "no"}.get(language, language)
     options = ["player_client=web_safari"] if safari else []
-    if locale in _YOUTUBE_LANGS:
+    if locale := metadata_locale(language):
         options.append(f"lang={locale}")
     return ["--extractor-args", "youtube:" + ";".join(options)] if options else []
 

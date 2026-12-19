@@ -129,7 +129,9 @@ class ChannelRefreshTests(unittest.TestCase):
         old = self._old[0]
         updated = old._replace(identity=old.identity._replace(title="Vandaag"))
         self._snapshots[self._alpha.url] = self._snapshots[self._alpha.url]._replace(videos=[updated])
-        self._service.check_all()
+        trace = []
+        self._service.check_all(trace.append)
+        self.assertIn("YouTube locale requested: nl · saved titles changed: 1", "\n".join(trace))
         self._window.refresh()
         self.assertEqual(self._window._ui.catalog.model.title_for(old.identity.video_id), "Vandaag")
         self._window._schedule_next(initial=True)
@@ -397,6 +399,7 @@ class ChannelRefreshTests(unittest.TestCase):
 
         self.assertEqual(self._service.check_all(channel_checked=changed), 0)
         self.assertEqual(observed, ["Offline", "Offline"])
+        self.assertTrue(self._service.needs_title_refresh())
         self.assertIsNotNone(self._service.db.video(self._old[0].identity.video_id))
         self.assertIsNotNone(self._service.db.video("bbbbbbbbbbb"))
 
