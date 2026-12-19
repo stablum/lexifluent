@@ -48,7 +48,7 @@ class ProfileStorageTests(unittest.TestCase):
                 openai_client.api_key(args)
             message = str(caught.exception)
             self.assertIn("AI providers", message)
-            self.assertIn("Translation, review, and practice", message)
+            self.assertIn("Text provider order", message)
             self.assertNotIn("OPENAI_API_KEY", message)
             self.assertFalse(profiles.missing_text("OpenAI authentication failed (HTTP 401)"))
             path.write_text('# example\nexport OPENAI_API_KEY="test-value"\n', encoding="utf-8-sig")
@@ -65,7 +65,7 @@ class ProfileStorageTests(unittest.TestCase):
             db.initialize()
             provider = profiles.Provider.GROQ
             first = _profile(provider)
-            settings = profiles.Settings((first,), first.id, first.id, "small", "cpu")
+            settings = profiles.Settings((first,), (first.id,), first.id, "small", "cpu")
             keys = {}
             with mock.patch.multiple(profiles.provider_credentials, put=keys.__setitem__,
                                      get=keys.__getitem__, discard=keys.pop):
@@ -97,7 +97,7 @@ class ProviderRequestTests(unittest.TestCase):
         for provider in (key for key, spec in profiles.SPECS.items() if spec.text_model and spec.requires_key):
             with self.subTest(provider=provider):
                 profile = _profile(provider)
-                settings = profiles.Settings((profile,), profile.id)
+                settings = profiles.Settings((profile,), (profile.id,))
                 args = argparse.Namespace(_ai_settings=settings)
                 chat = provider in {profiles.Provider.GROQ, profiles.Provider.CLOUDFLARE, profiles.Provider.OPENROUTER}
                 answer = '{"ok":true}'
@@ -141,7 +141,7 @@ class ProviderRequestTests(unittest.TestCase):
         payload = {"model": "default", "instructions": "Translate", "input": "Hallo. Dag.",
                    "text": {"format": {"type": "json_schema", "schema": schema}}}
         profile = _profile(profiles.Provider.CLAUDE, key="")
-        settings = profiles.Settings((profile,), profile.id)
+        settings = profiles.Settings((profile,), (profile.id,))
         args = argparse.Namespace(_ai_settings=settings)
         auth = {"loggedIn": True, "authMethod": "claude.ai", "apiProvider": "firstParty", "subscriptionType": "pro"}
         response = {"subtype": "success", "structured_output": {"cues": ["Hello.", "Bye."]},
@@ -151,7 +151,7 @@ class ProviderRequestTests(unittest.TestCase):
             db.initialize()
             with mock.patch.object(profiles.provider_credentials, "put") as put:
                 profiles.save(db, settings, {})
-                self.assertEqual(profiles.load(db).text, profile)
+                self.assertEqual(profiles.load(db).chain()[0], profile)
                 put.assert_not_called()
             executable = Path(tmp) / "claude"
             executable.touch()
@@ -178,7 +178,7 @@ class ProviderRequestTests(unittest.TestCase):
         """Reject a CLI signed in to Console before it receives any subtitle text."""
 
         profile = _profile(profiles.Provider.CLAUDE, key="")
-        args = argparse.Namespace(_ai_settings=profiles.Settings((profile,), profile.id))
+        args = argparse.Namespace(_ai_settings=profiles.Settings((profile,), (profile.id,)))
         auth = {"loggedIn": True, "authMethod": "api_key", "apiProvider": "firstParty"}
         with tempfile.TemporaryDirectory() as tmp:
             executable = Path(tmp) / "claude"
@@ -193,7 +193,7 @@ class ProviderRequestTests(unittest.TestCase):
         """A syntactically valid but incomplete review must pass the same contract on retry."""
 
         profile = _profile(profiles.Provider.CLOUDFLARE)
-        args = argparse.Namespace(_ai_settings=profiles.Settings((profile,), profile.id))
+        args = argparse.Namespace(_ai_settings=profiles.Settings((profile,), (profile.id,)))
         fmt = translation_review.review_format([5, 6])
         indexes = fmt["schema"]["properties"]["reviewed_indexes"]
         fmt["schema"]["$defs"] = {"CueIndex": indexes["items"]}
@@ -229,7 +229,7 @@ class ProviderRequestTests(unittest.TestCase):
         """Use one call for a valid function reply and one schema retry for incomplete coverage."""
 
         profile = _profile(profiles.Provider.CLOUDFLARE)
-        args = argparse.Namespace(_ai_settings=profiles.Settings((profile,), profile.id))
+        args = argparse.Namespace(_ai_settings=profiles.Settings((profile,), (profile.id,)))
         fmt = translation_review.review_format([5, 6]) | {"prefer_function": True}
         payload = {"model": "default", "input": "Review", "text": {"format": fmt}}
         answer = '{"reviewed_indexes":[5,6],"issues":[]}'
@@ -256,7 +256,7 @@ class ProviderRequestTests(unittest.TestCase):
         """Recover from error 8007 while rejecting invalid JSON even if Cloudflare accepts the request."""
 
         profile = _profile(profiles.Provider.CLOUDFLARE)
-        args = argparse.Namespace(_ai_settings=profiles.Settings((profile,), profile.id))
+        args = argparse.Namespace(_ai_settings=profiles.Settings((profile,), (profile.id,)))
         fmt = translation_review.review_format([5, 6])
         payload = {"model": "default", "instructions": "Review both cues", "input": "Review", "text": {"format": fmt}}
         error = ai_http.RequestError("8007: Failed to compile JSON grammar: Cannot find field $defs", status=400)
@@ -286,7 +286,7 @@ class ProviderRequestTests(unittest.TestCase):
         """A different response envelope cannot restore quota or credentials."""
 
         profile = _profile(profiles.Provider.CLOUDFLARE)
-        args = argparse.Namespace(_ai_settings=profiles.Settings((profile,), profile.id))
+        args = argparse.Namespace(_ai_settings=profiles.Settings((profile,), (profile.id,)))
         payload = {"model": "default", "input": "Review",
                    "text": {"format": translation_review.review_format([1])}}
         for status in (401, 403, 429):
@@ -420,29 +420,27 @@ class ProfileEditorTests(unittest.TestCase):
         luna = _profile(profiles.Provider.FREEMODEL, "Luna access")
         groq = _profile(profiles.Provider.GROQ, "Whisper access")
         cloudflare = _profile(profiles.Provider.CLOUDFLARE, "Workers AI access")
-        settings = profiles.Settings((luna, groq, cloudflare), speech_id=cloudflare.id,
+        settings = profiles.Settings((luna, groq, cloudflare), (), speech_id=cloudflare.id,
                                      local_model="small", local_device="cpu")
         with mock.patch.object(profiles, "load", return_value=settings):
             dialog = library_ai_settings.ProfilesPage(mock.Mock())
         self.addCleanup(dialog.deleteLater)
         self.assertEqual(dialog._speech.findData(luna.id), -1)
-        self.assertTrue(dialog._form.isRowVisible(dialog._speech_model))
+        self.assertFalse(dialog._speech_model.isHidden())
         self.assertEqual(dialog._speech_model.text(), cloudflare.spec.speech_model)
-        self.assertFalse(dialog._form.isRowVisible(dialog._model))
-        self.assertFalse(dialog._form.isRowVisible(dialog._device))
+        self.assertTrue(dialog._local.isHidden())
         dialog._speech.setCurrentIndex(dialog._speech.findData(groq.id))
-        dialog._text.setCurrentIndex(dialog._text.findData(luna.id))
+        dialog._orders.append(luna.id)
         app.processEvents()
         selected, keys = dialog.values()
-        self.assertEqual((selected.text, selected.speech, keys), (luna, groq, {}))
+        self.assertEqual((selected.chain()[0], selected.speech, keys), (luna, groq, {}))
         self.assertEqual(dialog._speech_model.text(), groq.spec.speech_model)
-        self.assertEqual(dialog._text_model.text(), luna.spec.text_model)
+        self.assertIn(luna.spec.text_model, dialog._orders._list.item(0).text())
         dialog._speech.setCurrentIndex(0)
         local, _ = dialog.values()
         self.assertIsNone(local.speech)
-        self.assertFalse(dialog._form.isRowVisible(dialog._speech_model))
-        self.assertTrue(dialog._form.isRowVisible(dialog._model))
-        self.assertTrue(dialog._form.isRowVisible(dialog._device))
+        self.assertTrue(dialog._speech_model.isHidden())
+        self.assertFalse(dialog._local.isHidden())
         self.assertEqual((local.local_model, local.local_device), ("small", "cpu"))
 
     def test_compare_providers_opens_help_without_editing_profile(self):

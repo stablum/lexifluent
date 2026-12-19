@@ -1,4 +1,4 @@
-"""Native model and fallback controls for the shared provider editor."""
+"""Native model controls for the shared provider editor."""
 
 from PySide6 import QtCore, QtWidgets
 
@@ -7,6 +7,8 @@ from lexifluent import ai_models, ai_profiles, i18n, library_workers
 
 class Picker(QtWidgets.QWidget):
     """Refresh public choices off the GUI thread while keeping the selected ID pinned."""
+
+    edited = QtCore.Signal()
 
     def __init__(self, previous):
         """Keep a saved choice through network failures, e.g. when editing just the API key."""
@@ -42,6 +44,7 @@ class Picker(QtWidgets.QWidget):
         self._refresh.clicked.connect(lambda: self._fetch(True))
         self._all.toggled.connect(self._filter)
         self._combo.currentIndexChanged.connect(self._selection)
+        self._combo.editTextChanged.connect(lambda _: self.edited.emit())
 
     def _selection(self):
         """Repeat paid status outside the editable field, e.g. when a long ID scrolls."""
@@ -117,9 +120,11 @@ class Picker(QtWidgets.QWidget):
         typed = self._combo.currentText()
         editing = typed != self._combo.itemText(self._combo.currentIndex())
         current = self._combo.currentData()
-        self._fill(current)
-        if editing:
-            self._combo.setEditText(typed)
+        # A background catalog refresh that preserves the choice must not clear a test in progress.
+        with QtCore.QSignalBlocker(self):
+            self._fill(current)
+            if editing:
+                self._combo.setEditText(typed)
 
     def _filter(self):
         """Return to the free suggestion when the user explicitly hides paid models."""
@@ -149,62 +154,3 @@ class Picker(QtWidgets.QWidget):
         if index < 0 or self._combo.itemText(index) != self._combo.currentText():
             raise ValueError(i18n.tr("Select a model from the list."))
         return self._combo.itemData(index)
-
-
-class Fallbacks(QtWidgets.QWidget):
-    """Check and order additional text profiles without affecting the speech selection."""
-
-    changed = QtCore.Signal()
-
-    def __init__(self):
-        """Use explicit opt-in per profile, e.g. Workers AI followed by free GLM."""
-        super().__init__()
-        self._list = QtWidgets.QListWidget()
-        self._list.setAccessibleName(i18n.tr("Text fallbacks"))
-        self._list.setFixedHeight(self.fontMetrics().height() * 5 + 12)
-        self._list.itemChanged.connect(lambda _: self.changed.emit())
-        layout = QtWidgets.QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        note = QtWidgets.QLabel(i18n.tr("On quota or rate limits, try checked profiles from top to bottom. "
-                                       "They receive the same text and may charge you."))
-        note.setWordWrap(True)
-        layout.addWidget(note)
-        row = QtWidgets.QHBoxLayout()
-        layout.addLayout(row)
-        row.addWidget(self._list, 1)
-        controls = QtWidgets.QVBoxLayout()
-        row.addLayout(controls)
-        for label, step in ((i18n.tr("Move up"), -1), (i18n.tr("Move down"), 1)):
-            button = QtWidgets.QPushButton(label)
-            button.clicked.connect(lambda _, delta=step: self._move(delta))
-            controls.addWidget(button)
-
-    def populate(self, profiles, primary, selected):
-        """Remove the primary from alternatives and preserve checked order through edits."""
-        with QtCore.QSignalBlocker(self._list):
-            self._list.clear()
-            for key in dict.fromkeys((*selected, *profiles)):
-                profile = profiles.get(key)
-                if not profile or key == primary or not profile.spec.text_model:
-                    continue
-                label = f"{profile.name} · {profile.spec.label} · {ai_models.model_label(profile)}"
-                item = QtWidgets.QListWidgetItem(label, self._list)
-                item.setToolTip(label)
-                item.setData(QtCore.Qt.ItemDataRole.UserRole, key)
-                state = QtCore.Qt.CheckState
-                item.setCheckState(state.Checked if key in selected else state.Unchecked)
-        self._list.setCurrentRow(0)
-
-    def _move(self, step):
-        """Move one account without changing its check state."""
-        idx = self._list.currentRow()
-        if idx >= 0 and 0 <= idx + step < self._list.count():
-            self._list.insertItem(idx + step, self._list.takeItem(idx))
-            self._list.setCurrentRow(idx + step)
-            self.changed.emit()
-
-    def ids(self) -> tuple[str, ...]:
-        """Serialize checked rows in priority order, e.g. after moving Groq up."""
-        rows = (self._list.item(i) for i in range(self._list.count()))
-        return tuple(row.data(QtCore.Qt.ItemDataRole.UserRole) for row in rows
-                     if row.checkState() == QtCore.Qt.CheckState.Checked)

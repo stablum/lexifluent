@@ -73,6 +73,21 @@ class ReviewFlowTests(unittest.TestCase):
             openai_translate.translate_srt_with_openai(self._src, self._dst, self._args)
         self.assertEqual(self._api.call_count, len(replies))
 
+    def test_separate_translation_and_review_orders(self):
+        """Keep both models in the checkpoint, e.g. Workers translating with a separate reviewer."""
+        writer = ai_profiles.Profile.edited("Writer", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "fake")
+        reviewer = ai_profiles.Profile.edited("Reviewer", ai_profiles.Provider.OPENROUTER, "", "fake")
+        custom = ((ai_profiles.Purpose.TRANSLATION, (writer.id,)),
+                  (ai_profiles.Purpose.TRANSLATION_REVIEW, (reviewer.id,)))
+        self._args._ai_settings = ai_profiles.Settings((writer, reviewer), (), overrides=custom)
+        self._run(translations("One.", "Two.", "Three.", "Four."), review([1, 2, 3, 4]))
+        calls = self._api.call_args_list
+        self.assertEqual([ai_profiles.text_profile(c.args[0]) for c in calls], [writer, reviewer])
+        checkpoint = openai_translate.TranslationCheckpoint.for_run("", self._cues, self._dst, self._args, 120)
+        self.assertEqual(checkpoint.metadata["model"], writer.spec.text_model)
+        self.assertEqual(checkpoint.metadata["review_model"], reviewer.spec.text_model)
+        self.assertFalse(hasattr(self._args, "openai_translation_model"))
+
     def test_swap_correction_preserves_other_cues_and_timings(self) -> None:
         """Repair a swapped span, then independently review again; e.g. a wrong cue index."""
 
@@ -112,7 +127,7 @@ class ReviewFlowTests(unittest.TestCase):
         """A narrow, complete recheck can clear a false finding without relaxing the publication gate."""
 
         profile = ai_profiles.Profile.edited("Workers", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-key")
-        self._args._ai_settings = ai_profiles.Settings((profile,), text_id=profile.id)
+        self._args._ai_settings = ai_profiles.Settings((profile,), (profile.id,))
         self._run(
             translations("One.", "Two.", "Three.", "Four."), review([1, 2, 3, 4], 1),
             translations("One.", "Two."), review([1, 2, 3], 1),
@@ -130,7 +145,7 @@ class ReviewFlowTests(unittest.TestCase):
         """A last review with exact evidence still blocks an unfaithful translation."""
 
         profile = ai_profiles.Profile.edited("Workers", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-key")
-        self._args._ai_settings = ai_profiles.Settings((profile,), text_id=profile.id)
+        self._args._ai_settings = ai_profiles.Settings((profile,), (profile.id,))
         with self.assertRaisesRegex(RuntimeError, "one fresh retranslation"):
             self._run(
                 translations("Wrong.", "Two.", "Three.", "Four."), review([1, 2, 3, 4], 1),
@@ -154,7 +169,7 @@ class ReviewFlowTests(unittest.TestCase):
         """Give an independently confirmed finding one targeted repair and verify the edited boundary."""
 
         profile = ai_profiles.Profile.edited("Workers", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-key")
-        self._args._ai_settings = ai_profiles.Settings((profile,), text_id=profile.id)
+        self._args._ai_settings = ai_profiles.Settings((profile,), (profile.id,))
         self._run(
             translations("Wrong.", "Two.", "Three.", "Four."), review([1, 2, 3, 4], 1),
             translations("Still wrong.", "Two."), review([1, 2, 3], 1),
@@ -193,7 +208,7 @@ class ReviewFlowTests(unittest.TestCase):
         """Recover from a no-op repair, then independently check the revised cues and guards."""
 
         profile = ai_profiles.Profile.edited("Workers", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-key")
-        self._args._ai_settings = ai_profiles.Settings((profile,), text_id=profile.id)
+        self._args._ai_settings = ai_profiles.Settings((profile,), (profile.id,))
         unchanged = translations("One.", "Wrong.", "Three.")
         self._run(
             translations("One.", "Wrong.", "Three.", "Four."), review([1, 2, 3, 4], 2),

@@ -177,7 +177,7 @@ a new learning and reference language.
     </td>
     <td width="50%" valign="top">
       <strong>AI providers</strong><br>
-      <a href="docs/screenshots/ai-providers.png"><img src="docs/screenshots/ai-providers.png" alt="Separate transcription and text provider selections with named profiles"></a>
+      <a href="docs/screenshots/ai-providers.png"><img src="docs/screenshots/ai-providers.png" alt="Profile tests, text provider order and transcription settings"></a>
     </td>
   </tr>
   <tr>
@@ -303,14 +303,14 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Managed virtual environment | `.venv` beside the script |
 | Whisper language | `nl` |
 | Primary Whisper model | `turbo` |
-| Library AI providers | Local Whisper and OpenAI from the environment. Named text profiles support ordered quota fallback. Transcription and speech synthesis stay independent. |
+| Library AI providers | Local Whisper and OpenAI from the environment. Text jobs share a default provider order with optional per-task orders. Transcription and speech synthesis stay independent. |
 | Whisper anti-loop decoding | previous-text conditioning off; word timestamps and hallucination silence skipping on |
 | Whisper gap recovery | one extra decode for up to 8 internal gaps of 8–30 seconds; only confident speech inside those gaps is inserted |
 | English translation provider | `openai` |
 | OpenAI translation model | `gpt-6-luna` |
 | OpenAI reasoning effort | `medium` |
-| Primary transcription review | enabled for new `transcribe` output; same text provider as translation; up to 40 cues per batch (6 on Workers AI), plus 3 neighbors per side; explicit cue coverage and independent verification |
-| Subtitle semantic review | same model/effort; batches of up to `40` cues, up to `2` standard corrections, then focused repair and fresh retranslation for persistent Workers AI findings |
+| Primary transcription review | enabled for new `transcribe` output; configurable provider order for transcription review; up to 40 cues per batch (6 on Workers AI), plus 3 neighbors per side; explicit cue coverage and independent verification |
+| Subtitle semantic review | configurable provider order for translation review, shared reasoning effort; batches of up to `40` cues, up to `2` standard corrections, then focused repair and fresh retranslation for persistent Workers AI findings |
 | Practice question generation and quality review | `gpt-6-luna`, reasoning `medium` |
 | Verb transformations and diagnostic correction | same dedicated practice model; 10 exercises, configurable 1–50 |
 | Verb forms | infinitive, subject and indicative tense; 10 exercises, configurable 1–50; checked forms graded locally |
@@ -1234,38 +1234,45 @@ The **AI providers** tab opens without a profile or API key. On the first
 visit it shows a loading message. If the editor cannot open, the tab shows
 the cause and a **Try again** button. Diagnostic details go to the activity trace.
 
-Local Whisper handles speech recognition. Translation, review, chapters and
-AI-generated exercises also need a text provider. If no text profile is
-selected and no OpenAI environment key is available, the video warning
-offers **Configure AI providers…**. This opens the same tab, where the
-**Translation, review, and practice** selector identifies the missing setup.
+Local Whisper handles speech recognition. Translation, review, chapters,
+vocabulary and AI-generated exercises need a text provider. The video
+warning for missing setup offers **Configure AI providers…**.
 
-In **Saved provider profiles**, choose **Add profile…** and enter a name and a
-provider. Most providers require an API key. Cloudflare needs your account ID
-and an API token with Workers AI access. In **Active providers**, use the
-dropdowns to choose the primary profile for each role and see the model it uses.
-Choose **Save** in AI providers to apply the selections to new work across
-all language pairs. The message beside **Save** shows unsaved changes,
-saving progress, success, cancellation, failure or that nothing changed.
-The form temporarily locks during background saves. A failure keeps your
-draft available for another attempt. The success message confirms local
-storage. The provider checks the key when you use it.
+1. In **Provider profiles**, choose **Add profile…** and enter a name and a
+   provider. Most providers require an API key. Cloudflare needs your account
+   ID and an API token with Workers AI access. Saving a profile makes it
+   available for selection. It does not add it to an order automatically.
+2. In **Text provider order**, start with **Default for text**. Use **Add to
+   order** for each profile you want. Select a row and use **Move up** or
+   **Move down** to change priority. **Remove** takes it out of that order.
+   **Remove profile** deletes the account from all orders when you save.
+3. For a different order just for exercises, choose **Practice**, uncheck
+   **Use default order** and edit the copy. For example, put Workers AI first
+   and **[Free] z-ai/glm-5.3:free** second. Remove paid entries for free-only
+   use. The task menu marks independent orders **Custom**. Check **Use
+   default order** again to follow future changes to the default. Translation,
+   translation review, transcription review, chapters and vocabulary each
+   have the same option.
+4. Choose **Save** to apply changes to new work across all language pairs.
+   **Cancel** restores saved choices. The status beside **Save** shows
+   progress and confirms storage. A failed save keeps the draft for retry.
 
-**Text fallbacks** appears once a named text provider is selected and another
-text profile is available. Check only the backups you want Lexifluent to use,
-then select a row and use **Move up** or **Move down** to set priority.
-For example, select Workers AI first and check an OpenRouter profile using
-**[Free] z-ai/glm-5.3:free**. Leave paid profiles unchecked to avoid routing
-text to them. Removing a primary profile promotes the first checked backup.
+**OpenAI · .env** appears alongside named profiles when Lexifluent finds
+`OPENAI_API_KEY` in the environment or project `.env`. You can test it and
+place it anywhere in an order. Change the key at its source. Lexifluent
+never copies it into the profile store. Existing orders keep their priority
+on upgrade, including automatic OpenAI use for previously unconfigured
+installations with a key. An explicitly emptied order disables text requests
+for that selection, even if an environment key is present.
 
-With backups enabled, an HTTP 429 (rate or quota limit) or 402 (payment
-required) sends the same text request to the next checked account, in order.
-This covers translation, review, chapters, vocabulary and practice, including
-automatic background work and CLI runs with `--library-ai`. Each backup can
-receive the same content and use its own quota or balance. The chain never
-appends an environment key. Authentication, network, schema and other errors
-stay with the selected service. Transcription, speech synthesis and **Test
-provider** use only the selected account for that operation.
+With multiple profiles, an HTTP 429 (rate or quota limit) or 402 (payment
+required) sends the same text request to the next listed account. This
+includes automatic background work and CLI runs with `--library-ai`.
+Each listed account can receive the same content and use its own quota or
+balance. Authentication, network, schema and other errors stay with the
+selected service. Transcription and speech synthesis retain their own
+selections. Choose the transcription method in **Transcription** and
+configure voices in **Practice → Configure voices**.
 
 Within a process, workers skip limited profiles until the server's Retry-After
 time, or midnight UTC for an explicit Workers Free daily exhaustion message.
@@ -1274,10 +1281,12 @@ If all selected profiles are limited, the request fails. Later requests start
 at the highest available priority. A restart clears these temporary timers.
 Usage tracking records the provider and model that handled each attempt.
 
-Use **Test provider…** to check a saved account, an unsaved edit or the
-OpenAI environment key without processing a video. Choose the account
-and role, then click **Run test**. The active text provider appears first.
-The test leaves provider selections and stored credentials unchanged.
+Select a profile and click the **Test** button bearing its name. For accounts
+that support multiple jobs, choose text generation or transcription beside
+the button. The sample and result appear in place. In **Add profile…** or
+**Edit profile…**, **Run test** checks the current model and key before
+saving, even before you name the profile. A test contacts only that profile
+and leaves provider selections and stored credentials unchanged.
 
 - Text generation requests a short `OK` reply from the configured model.
 - Hosted transcription sends one second of generated silence and checks
@@ -1311,8 +1320,8 @@ card and account requirements, and links to current plan details.
 | Cartesia | — | — | Sonic 3.6 |
 
 For **OpenRouter**, create an [OpenRouter API key](https://openrouter.ai/settings/keys),
-add an **OpenRouter** profile in **AI providers**, then select it under
-**Translation, review, and practice** and click **Save**. CLI runs use this
+add an **OpenRouter** profile in **AI providers**, then use **Add to order** under
+**Text provider order** and click **Save**. CLI runs use this
 selection with `--library-ai`. New profiles suggest `z-ai/glm-5.3:free`.
 Existing 0.7.109 profiles retain their paid `~openai/gpt-luna-latest` route.
 Edit those profiles to switch to a free model.
@@ -1341,7 +1350,7 @@ For **Claude subscription**, install the current
 [native Claude Code CLI](https://code.claude.com/docs/en/setup) and run
 `claude auth login` in a terminal. Choose your
 paid Claude account in the browser. Add a **Claude subscription** profile,
-select it under **Translation, review, and practice**, and click **Save**.
+add it to **Text provider order**, and click **Save**.
 The profile uses the current local Claude Code sign-in and shares its
 [subscription usage limits](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan).
 Lexifluent sends each text request in a fresh Claude Code session with tools
@@ -2787,8 +2796,8 @@ Cost controls are intentionally conservative by default:
 Raise the model, reasoning effort, or context window only when quality demands
 it for a specific source.
 
-The same shared model/effort defaults also apply to word lookups and chapter
-generation; Practice retains its separate Luna policy. Existing finished English
+Word lookups and chapter generation share the OpenAI defaults. In library
+mode, **Vocabulary**, **Chapters** and **Practice** can each use a custom order. Existing finished English
 subtitles are reused as before. Restart the library to load new defaults; use
 `--force-reference` to apply translation and semantic review to an existing video.
 No bulk regeneration runs automatically.
@@ -2824,8 +2833,8 @@ The planner does not trust the model to invent timestamps. It:
 
 If structured output fails local validation, one fresh correction request is
 made with the specific validation error. No incomplete plan is persisted.
-Chapter creation uses the same OpenAI model, reasoning effort, timeout, retry,
-and `.env` settings as translation. It works from the primary transcript even
+Direct CLI chapter creation uses the same OpenAI defaults as translation.
+With `--library-ai`, it follows the **Chapters** order. It works from the primary transcript even
 when no English SRT exists; the planner still produces both title languages.
 
 Native-library downloads request chapters automatically. For an older local
@@ -5090,7 +5099,8 @@ High-level groups:
 | `lexifluent.library_progress` | Native pipeline and watched progress-bar rendering. |
 | `lexifluent.library_layout` | Default, persisted, and resettable table-column and video-inspector geometry. |
 | `lexifluent.library_widgets` | Native smart-filter shelf, dialogs, scroll-bounded bilingual chapter inspector, selected-video details, and activity trace. |
-| `lexifluent.library_settings` / `lexifluent.library_ai_settings` | Settings and AI providers tabs, including draft editing, provider profile management, and the cloud provider guide. |
+| `lexifluent.library_settings` / `lexifluent.library_ai_settings` | Settings and AI providers tabs, including profile editing and the cloud provider guide. |
+| `lexifluent.library_ai_routes` / `lexifluent.library_ai_models` | Task orders, inline provider tests and model selection. |
 | `lexifluent.library_resources` / `lexifluent.library_resource_charts` | Native resource dashboard, sortable breakdowns, and usage charts. |
 | `lexifluent.resource_storage` / `lexifluent.resource_usage` | Live file inventory and shared daily counters for measured transfers and provider-reported usage. |
 | `lexifluent.library_chapter_actions` | GUI chapter generation, live-player seeking, and timestamp-aware playback fallback. |

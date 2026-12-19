@@ -105,6 +105,6 @@ def label(model: Model) -> str:
 def model_label(profile: ai_profiles.Profile) -> str:
     """Repeat the selected tier outside the editor, e.g. for an OpenRouter fallback."""
     name = profile.spec.text_model
-    if profile.provider in SOURCES:
+    if profile.provider in SOURCES or profile.provider == ai_profiles.Provider.OPENAI:
         return label(Model(name, profile.prompt_schema, profile.funding))
     return name

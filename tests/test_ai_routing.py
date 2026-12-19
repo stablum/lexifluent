@@ -9,7 +9,7 @@ from unittest import mock
 from urllib import error
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from PySide6 import QtCore, QtWidgets
+from PySide6 import QtWidgets
 
 from lexifluent import ai_http, ai_models, ai_profiles, ai_quota
 from lexifluent import library_ai_settings, openai_client
@@ -20,7 +20,7 @@ def _settings():
     providers = ai_profiles.Provider
     roles = (providers.CLOUDFLARE, providers.OPENROUTER, providers.OPENAI)
     profiles = tuple(ai_profiles.Profile.edited(p.value, p, "a" * 32, "fake") for p in roles)
-    return ai_profiles.Settings(profiles, profiles[0].id, fallback_ids=tuple(p.id for p in profiles[1:]))
+    return ai_profiles.Settings(profiles, tuple(p.id for p in profiles))
 
 
 class RoutingTests(unittest.TestCase):
@@ -51,7 +51,7 @@ class RoutingTests(unittest.TestCase):
             clock.return_value += 31
             self._send()
         bodies = [json.loads(c.args[0].data) for c in self.read.call_args_list]
-        primary, backup, _ = self.settings.chain
+        primary, backup, _ = self.settings.chain()
         self.assertEqual([body["model"] for body in bodies], [p.spec.text_model for p in (primary, backup, backup, primary)])
         self.assertEqual(bodies[1]["provider"]["max_price"], {"prompt": 0, "completion": 0, "request": 0})
         self.assertEqual(bodies[0]["messages"], bodies[1]["messages"])
@@ -66,7 +66,7 @@ class RoutingTests(unittest.TestCase):
         with self.assertRaises(ai_http.RequestError):
             self._send()
         self.assertEqual(self.read.call_count, 3)
-        self.args._ai_settings = self.settings._replace(fallback_ids=())
+        self.args._ai_settings = self.settings._replace(text_ids=self.settings.text_ids[:1])
         with self.assertRaises(ai_http.RequestError):
             self._send()
         self.assertEqual(self.read.call_count, 4)
@@ -90,10 +90,64 @@ class RoutingTests(unittest.TestCase):
             self._send()
         self.assertIn("api.cloudflare.com", self.read.call_args.args[0].full_url)
 
+    def test_environment_is_an_explicit_step(self):
+        """Use .env only when listed, including after a named account runs out of quota."""
+        env = ai_profiles.ENV.id
+        a, b, _ = self.settings.text_ids
+        orders = ((ai_profiles.Purpose.PRACTICE, (b, env)), (ai_profiles.Purpose.VOCABULARY, ()))
+        self.args._ai_settings = self.settings._replace(text_ids=(a,), overrides=orders)
+        original = self.args
+        self.read.side_effect = [ai_http.RequestError("busy", status=429), b'{"output_text":"OK"}']
+        with mock.patch.object(ai_profiles, "environment_key", return_value="example") as key:
+            self.args = ai_profiles.for_purpose(original, ai_profiles.Purpose.PRACTICE)
+            self._send()
+            self.assertEqual(self.read.call_count, 2)
+            requests = [call.args[0] for call in self.read.call_args_list]
+            self.assertIn("openrouter.ai", requests[0].full_url)
+            self.assertEqual(requests[1].get_header("Authorization"), "Bearer example")
+            self.args = ai_profiles.for_purpose(original, ai_profiles.Purpose.VOCABULARY)
+            with self.assertRaisesRegex(RuntimeError, "No AI text provider"):
+                self._send()
+            key.assert_called_once()
+            self.assertEqual(ai_profiles.text_profile(original).id, a)
+
+    def test_purpose_routing(self):
+        """Verify generators select independent models even when created before a settings change."""
+        from lexifluent import language_pairs, practice_ai, vocabulary_translate
+        a, b, c = self.settings.text_ids
+        tasks = ai_profiles.Purpose
+        generator = practice_ai.StructuredGenerator(pair=language_pairs.DEFAULT)
+        lookup = vocabulary_translate.WordTranslator()
+        settings = self.settings._replace(text_ids=(a,), overrides=((tasks.PRACTICE, (b,)), (tasks.VOCABULARY, (c,))))
+        with ai_profiles.snapshot(settings):
+            self.assertEqual(generator.model, self.settings.profiles[1].spec.text_model)
+            self.assertEqual(lookup.model, self.settings.profiles[2].spec.text_model)
+            self.assertEqual(ai_profiles.text_profile().id, a)
+            self.assertFalse(ai_profiles.using_workers_ai())
+
+    def test_upgrade_and_empty_order(self):
+        """Round-trip the former first-plus-backups document with explicit empty overrides."""
+        store = mock.Mock()
+        ids = self.settings.text_ids
+        store.setting.return_value = json.dumps({"profiles": [p._asdict() for p in self.settings.profiles],
+                                                 "text_id": ids[0], "fallback_ids": ids[1:]})
+        self.assertEqual(ai_profiles.load(store), self.settings)
+        custom = ((ai_profiles.Purpose.CHAPTERS, (ai_profiles.ENV.id,)), (ai_profiles.Purpose.PRACTICE, ()))
+        settings = self.settings._replace(text_ids=(), overrides=custom)
+        ai_profiles.save(store, settings, {})
+        store.setting.return_value = store.set_setting.call_args.args[1]
+        self.assertEqual(ai_profiles.load(store), settings)
+        self.args._ai_settings = settings
+        with mock.patch.object(ai_profiles, "environment_key", return_value="example") as key:
+            with self.assertRaisesRegex(RuntimeError, "No AI text provider"):
+                self._send()
+            key.assert_not_called()
+            self.read.assert_not_called()
+
     def test_prompt_only_model(self):
         """Validate locally when a free endpoint cannot enforce the requested schema."""
-        model = self.settings.chain[1]._replace(model="test/chat:free", prompt_schema=True)
-        self.args._ai_settings = ai_profiles.Settings((model,), model.id)
+        model = self.settings.chain()[1]._replace(model="test/chat:free", prompt_schema=True)
+        self.args._ai_settings = ai_profiles.Settings((model,), (model.id,))
         self.read.return_value = b'{"choices":[{"message":{"content":"[]"}}]}'
         with self.assertRaises(openai_client.StructuredOutputError):
             self._send()
@@ -108,14 +162,14 @@ class RoutingTests(unittest.TestCase):
         profile = self.settings.profiles[1]
         old = {key: value for key, value in profile._asdict().items() if key not in {"model", "funding", "prompt_schema"}}
         store.setting.return_value = json.dumps({"profiles": [old], "text_id": profile.id})
-        self.assertEqual(ai_profiles.load(store).text.spec.text_model, "~openai/gpt-luna-latest")
+        self.assertEqual(ai_profiles.load(store).chain()[0].spec.text_model, "~openai/gpt-luna-latest")
         with mock.patch.object(ai_profiles.provider_credentials, "put"):
             ai_profiles.save(store, self.settings, {p.credential: "secret" for p in self.settings.profiles})
         store.setting.return_value = store.set_setting.call_args.args[1]
         self.assertNotIn("secret", store.setting.return_value)
         self.assertEqual(ai_profiles.load(store), self.settings)
         with self.assertRaises(ValueError):
-            ai_profiles.save(store, self.settings._replace(fallback_ids=(self.settings.text_id,)), {})
+            ai_profiles.save(store, self.settings._replace(text_ids=self.settings.text_ids * 2), {})
 
 
 class ModelTests(unittest.TestCase):
@@ -138,8 +192,8 @@ class ModelTests(unittest.TestCase):
         dialog = library_ai_settings._ProfileDialog(None, None)
         self.addCleanup(dialog.deleteLater)
         dialog._name.setText("Router")
-        dialog._key.setText("key")
         dialog._provider.setCurrentIndex(dialog._provider.findData(router))
+        dialog._key.setText("key")
         picker = dialog._picker
         picker._loaded((router, models))
         self.assertEqual(picker._combo.count(), 1)
@@ -170,16 +224,45 @@ class ModelTests(unittest.TestCase):
                 load()
 
     def test_order_and_removal(self):
-        """Move a checked backup, promote it, then disable fallback without touching speech."""
+        """Reorder the entire list, edit practice separately and prune a deleted profile everywhere."""
         settings = _settings()
         with mock.patch.object(ai_profiles, "load", return_value=settings):
             page = library_ai_settings.ProfilesPage(mock.Mock())
         self.addCleanup(page.deleteLater)
         self.assertEqual(page.values()[0], settings)
-        page._fallbacks._move(1)
-        self.assertEqual(page.values()[0].fallback_ids, settings.fallback_ids[::-1])
-        page._list.setCurrentRow(0)
+        order = page._orders
+        a, b, c = settings.text_ids
+        order._down.click()
+        self.assertEqual(page.values()[0].text_ids, (b, a, c))
+        task = ai_profiles.Purpose.PRACTICE
+        order._purpose.setCurrentIndex(order._purpose.findData(task))
+        self.assertTrue(order._inherit.isChecked())
+        order._inherit.click()
+        order._remove.click()
+        self.assertEqual(page.values()[0].order(task), (a, c))
         page._remove_profile()
-        self.assertEqual(page.values()[0].chain, settings.chain[:0:-1])
-        page._fallbacks._list.item(0).setCheckState(QtCore.Qt.CheckState.Unchecked)
-        self.assertEqual(page.values()[0].fallback_ids, ())
+        self.assertEqual(page.values()[0].order(task), (c,))
+        self.assertEqual(page.values()[0].text_ids, (b, c))
+        order._inherit.click()
+        self.assertEqual(page.values()[0].overrides, ())
+        self.assertEqual(page.values()[0].order(task), (b, c))
+
+    def test_environment_profile(self):
+        """The inherited key can be tested, removed from the order and restored without a vault entry."""
+        settings = ai_profiles.Settings()
+        with mock.patch.object(ai_profiles, "load", return_value=settings), \
+                mock.patch.object(ai_profiles, "environment_key", return_value="secret"):
+            page = library_ai_settings.ProfilesPage(mock.Mock())
+        self.addCleanup(page.deleteLater)
+        self.assertEqual(page._selected(), ai_profiles.ENV)
+        self.assertTrue(page._probe._choice.isHidden())
+        self.assertIn(".env", page._probe._run.text())
+        self.assertEqual(page.values(), (settings, {}))
+        self.assertEqual(page._orders._list.count(), 1)
+        page._remove_profile()
+        self.assertEqual(page._selected(), ai_profiles.ENV)
+        page._orders._remove.click()
+        self.assertEqual(page.values()[0].text_ids, ())
+        page._orders._menu.actions()[0].trigger()
+        self.assertEqual(page.values()[0].chain(), (ai_profiles.ENV,))
+        self.assertFalse(page.values()[0].profiles)

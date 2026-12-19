@@ -53,7 +53,7 @@ def setup_help() -> str:
     """Guide a user with only transcription set up to the separate text selector."""
 
     action = i18n.tr("In {tab}, add or select a profile for {role} and save.",
-                     tab=i18n.tr("AI providers"), role=i18n.tr("Translation, review, and practice"))
+                     tab=i18n.tr("AI providers"), role=i18n.tr("Text provider order"))
     return f"{i18n.tr(NO_TEXT_PROVIDER)}. {action}"
 
 
@@ -170,44 +170,69 @@ class Profile(NamedTuple):
         return key
 
 
+# The environment has a stable routing ID, but never a credential in the catalog.
+ENV = Profile("env:openai", "OpenAI · .env", Provider.OPENAI, "", "")
+
+
+class Purpose(StrEnum):
+    """Distinguish text jobs whose priorities can differ, e.g. practice and translation."""
+
+    TRANSLATION = "translation"
+    TRANSLATION_REVIEW = "translation_review"
+    TRANSCRIPT_REVIEW = "transcription_review"
+    CHAPTERS = "chapters"
+    VOCABULARY = "vocabulary"
+    PRACTICE = "practice"
+
+
 class Settings(NamedTuple):
-    """Keep ordered text alternatives independent of transcription, e.g. local Whisper."""
+    """Keep ordered profile IDs and sparse overrides, e.g. a separate practice order."""
 
     profiles: tuple[Profile, ...] = ()
-    text_id: str = ""
+    # None preserves automatic environment discovery for unconfigured and legacy clients.
+    # An explicitly empty list must never start billing the environment account.
+    text_ids: tuple[str, ...] | None = None
     speech_id: str = ""
     local_model: str = cfg.DEFAULT_WHISPER_MODEL
     local_device: str = cfg.whisper_device()
-    fallback_ids: tuple[str, ...] = ()
+    overrides: tuple[tuple[Purpose, tuple[str, ...]], ...] = ()
 
     def _selected(self, profile_id: str) -> Profile | None:
-        """Resolve a saved selection or fail explicitly if its profile is missing."""
-
+        """Resolve saved IDs without copying environment secrets into the profile store."""
         if not profile_id:
             return None
+        if profile_id == ENV.id:
+            return ENV
         for profile in self.profiles:
             if profile.id == profile_id:
                 return profile
         raise ValueError("The selected AI provider profile is missing.")
 
-    @property
-    def text(self) -> Profile | None:
-        """Use a named text provider or the standard OpenAI environment."""
+    def order(self, purpose=None) -> tuple[str, ...] | None:
+        """Only absent overrides inherit the default, e.g. practice can be explicitly disabled."""
+        return dict(self.overrides).get(purpose, self.text_ids)
 
-        return self._selected(self.text_id)
-
-    @property
-    def chain(self) -> tuple[Profile, ...]:
-        """Resolve only explicitly selected accounts, e.g. Workers AI then OpenRouter."""
-        if not self.text_id and not self.fallback_ids:
-            return ()
-        ids = (self.text_id, *self.fallback_ids)
+    def chain(self, purpose=None) -> tuple[Profile, ...]:
+        """Resolve the selected order, preserving the user's relative priorities."""
+        ids = self.order(purpose) or ()
         if not all(ids) or len(set(ids)) != len(ids):
             raise ValueError("Select each text profile once.")
         profiles = tuple(self._selected(key) for key in ids)
         if not all(profile.spec.text_model for profile in profiles):
             raise ValueError("The selected profile does not support text generation.")
         return profiles
+
+    def validate(self) -> None:
+        """Reject dangling routes before writing credentials or dispatching a request."""
+        if any(profile.id == ENV.id for profile in self.profiles):
+            raise ValueError("Reserved environment profile ID.")
+        self.chain()
+        for purpose, _ in self.overrides:
+            self.chain(purpose)
+        if self.speech and not self.speech.spec.speech_model:
+            raise ValueError("The selected profile does not support transcription.")
+        if self.local_model not in cfg.MODEL_CHOICES or self.local_device not in {"cpu", "cuda"}:
+            raise ValueError("Invalid local Whisper settings.")
 
     @property
     def speech(self) -> Profile | None:
@@ -248,22 +273,26 @@ def load(store: _Store) -> Settings:
             # 0.7.109 always used paid Luna. Never change an existing account's route silently.
             row.setdefault("model", LEGACY_LUNA)
         profiles.append(Profile(**row))
-    settings = Settings(profiles=tuple(profiles), fallback_ids=tuple(data.pop("fallback_ids", ())), **data)
-    _ = settings.chain
-    if (speech := settings.speech) and not speech.spec.speech_model:
-        raise ValueError("The selected profile does not support transcription.")
-    if settings.local_model not in cfg.MODEL_CHOICES or settings.local_device not in {"cpu", "cuda"}:
-        raise ValueError("Invalid local Whisper settings.")
+    first = data.pop("text_id", "")
+    backups = data.pop("fallback_ids", ())
+    ids = data.pop("text_ids", (first, *backups) if first or backups else None)
+    routes = data.pop("overrides", {})
+    if not isinstance(routes, dict):
+        raise ValueError("Invalid text provider orders.")
+    overrides = tuple((Purpose(key), tuple(order)) for key, order in routes.items())
+    settings = Settings(tuple(profiles), tuple(ids) if ids is not None else None, overrides=overrides, **data)
+    settings.validate()
     return settings
 
 
 def save(store: _Store, settings: Settings, keys: dict[str, str]) -> None:
     """Publish profile references after the new keys have been saved to the vault."""
 
-    _ = settings.chain
+    settings.validate()
     before = {profile.credential for profile in load(store).profiles if profile.credential}
     after = {profile.credential for profile in settings.profiles if profile.credential}
     data = settings._asdict() | {"profiles": [profile._asdict() for profile in settings.profiles]}
+    data["overrides"] = dict(settings.overrides)
     added = []
     try:
         for reference in after - before:
@@ -301,10 +330,30 @@ def snapshot(settings: Settings | None = None, *, draft_keys: dict[str, str] | N
         _task_settings.reset(token)
 
 
+def _settings(args) -> Settings:
+    """Honor pipeline snapshots before shared settings, e.g. during an unsaved provider test."""
+    return getattr(args, "_ai_settings", None) or _task_settings.get() or _library_settings
+
+
+def for_purpose(args, purpose: Purpose) -> argparse.Namespace:
+    """Isolate a stage's route without changing the caller, e.g. reviewing a translation."""
+    scoped = argparse.Namespace(**vars(args)) if args is not None else argparse.Namespace()
+    scoped._ai_purpose = purpose
+    # Long-lived practice and vocabulary services resolve their model on each job.
+    if purpose not in (Purpose.PRACTICE, Purpose.VOCABULARY):
+        if identity := text_identity(scoped):
+            scoped.openai_translation_model = identity
+    return scoped
+
+
 def text_chain(args: argparse.Namespace | None = None) -> tuple[Profile, ...]:
-    """Use one saved order throughout a task, e.g. an in-flight translation."""
-    settings = getattr(args, "_ai_settings", None) or _task_settings.get() or _library_settings
-    return settings.chain
+    """Resolve the order for the actual task, e.g. practice rather than subtitle translation."""
+    return _settings(args).chain(getattr(args, "_ai_purpose", Purpose.TRANSLATION))
+
+
+def text_disabled(args) -> bool:
+    """Prevent an empty order from silently using a paid environment key."""
+    return _settings(args).order(getattr(args, "_ai_purpose", Purpose.TRANSLATION)) == ()
 
 
 def text_identity(args: argparse.Namespace | None = None) -> str:
@@ -321,8 +370,9 @@ def text_profile(args: argparse.Namespace | None = None) -> Profile | None:
 def using_workers_ai() -> bool:
     """Apply Workers AI recovery to the current text selection, e.g. a practice preparation job."""
 
-    profile = text_profile()
-    return profile is not None and profile.provider == Provider.CLOUDFLARE
+    chain = _settings(None).chain(Purpose.PRACTICE)
+    return bool(chain and chain[0].provider == Provider.CLOUDFLARE)
+
 
 def speech_profile(args: argparse.Namespace) -> Profile | None:
     """Read the fixed speech selection for a library-owned pipeline."""

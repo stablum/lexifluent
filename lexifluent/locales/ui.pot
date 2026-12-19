@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lexifluent VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-19 22:04+0100\n"
+"POT-Creation-Date: 2026-12-19 22:25+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -151,7 +151,7 @@ msgstr ""
 msgid "A correct guess gets a shorter review interval. Response speed does not affect grading."
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:424
+#: lexifluent/library_ai_settings.py:429
 msgid "A profile with this name already exists."
 msgstr ""
 
@@ -159,13 +159,13 @@ msgstr ""
 msgid "AI providers"
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:270
+#: lexifluent/library_ai_settings.py:267
 msgid ""
 "AI providers changed in another language pair. Choose Cancel to load the latest settings, then "
 "make your changes again."
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:291
+#: lexifluent/library_ai_settings.py:288
 msgid "AI settings saved."
 msgstr ""
 
@@ -173,7 +173,7 @@ msgstr ""
 msgid "AI usage"
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:558
+#: lexifluent/library_ai_settings.py:498
 msgid "API key"
 msgstr ""
 
@@ -181,7 +181,7 @@ msgstr ""
 msgid "API profile"
 msgstr ""
 
-#: lexifluent/ai_probe.py:95
+#: lexifluent/ai_probe.py:80
 msgid "Access denied. Check the API key, account and permissions."
 msgstr ""
 
@@ -198,10 +198,6 @@ msgstr ""
 
 #: lexifluent/library_widgets.py:84
 msgid "Actions for all videos matching the current filters"
-msgstr ""
-
-#: lexifluent/library_ai_settings.py:324
-msgid "Active providers"
 msgstr ""
 
 #: lexifluent/library_practice.py:228 lexifluent/library_resources.py:319
@@ -231,13 +227,8 @@ msgstr ""
 msgid "Add a channel"
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:319
-#, python-brace-format
-msgid "Add a profile below or choose an existing one for {role}, then save."
-msgstr ""
-
-#: lexifluent/library_ai_settings.py:241
-msgid "Add a provider profile before running a test."
+#: lexifluent/library_ai_routes.py:120
+msgid "Add a profile above to get started."
 msgstr ""
 
 #: lexifluent/library_language_pairs.py:139
@@ -248,8 +239,12 @@ msgstr ""
 msgid "Add language pair…"
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:120
+#: lexifluent/library_ai_settings.py:128
 msgid "Add profile…"
+msgstr ""
+
+#: lexifluent/library_ai_routes.py:44
+msgid "Add to order"
 msgstr ""
 
 #: lexifluent/library_order_replay.py:176
@@ -410,7 +405,7 @@ msgstr ""
 msgid "Article"
 msgstr ""
 
-#: lexifluent/ai_probe.py:40
+#: lexifluent/ai_probe.py:18
 msgid "Ask the text model to reply with OK. This may use quota."
 msgstr ""
 
@@ -421,6 +416,10 @@ msgstr ""
 
 #: lexifluent/library_resources.py:319
 msgid "Attempts"
+msgstr ""
+
+#: lexifluent/library_ai_settings.py:121
+msgid "Audio model"
 msgstr ""
 
 #: lexifluent/pipeline.py:433
@@ -596,7 +595,7 @@ msgstr ""
 msgid "Channel · {message}"
 msgstr ""
 
-#: lexifluent/library_resources.py:31
+#: lexifluent/library_ai_routes.py:14 lexifluent/library_resources.py:31
 msgid "Chapters"
 msgstr ""
 
@@ -604,7 +603,7 @@ msgstr ""
 msgid "Characters submitted for speech"
 msgstr ""
 
-#: lexifluent/ai_probe.py:37
+#: lexifluent/ai_probe.py:15
 msgid "Check access to the voice catalog without generating speech."
 msgstr ""
 
@@ -640,11 +639,11 @@ msgstr ""
 msgid "Check sentence"
 msgstr ""
 
-#: lexifluent/ai_probe.py:93
+#: lexifluent/ai_probe.py:78
 msgid "Check the local sign-in and subscription."
 msgstr ""
 
-#: lexifluent/ai_probe.py:91
+#: lexifluent/ai_probe.py:76
 msgid "Check the provider’s quota, rate limits and billing."
 msgstr ""
 
@@ -699,17 +698,17 @@ msgstr ""
 msgid "Checking transcription"
 msgstr ""
 
-#: lexifluent/transcription_review.py:454
+#: lexifluent/transcription_review.py:461
 #, python-brace-format
 msgid "Checking transcription · cues {start}-{end}/{total}"
 msgstr ""
 
-#: lexifluent/transcription_review.py:345
+#: lexifluent/transcription_review.py:352
 #, python-brace-format
 msgid "Checking transcription · {done}/{total} cues"
 msgstr ""
 
-#: lexifluent/openai_translate.py:307
+#: lexifluent/openai_translate.py:314
 #, python-brace-format
 msgid "Checking translation · chunk {idx}/{total}"
 msgstr ""
@@ -742,6 +741,10 @@ msgstr ""
 
 #: lexifluent/library_written.py:316
 msgid "Checking…"
+msgstr ""
+
+#: lexifluent/library_ai_routes.py:120
+msgid "Choose Add to order to include a profile."
 msgstr ""
 
 #: lexifluent/library_language_pairs.py:145
@@ -850,7 +853,7 @@ msgstr ""
 msgid "Cloud speech"
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:557
+#: lexifluent/library_ai_settings.py:497
 msgid "Cloudflare account ID"
 msgstr ""
 
@@ -868,7 +871,7 @@ msgstr ""
 msgid "Compare cloud providers"
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:541
+#: lexifluent/library_ai_settings.py:481
 msgid "Compare providers…"
 msgstr ""
 
@@ -1105,7 +1108,7 @@ msgstr ""
 msgid "Could not measure resources"
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:217 lexifluent/library_workspaces.py:117
+#: lexifluent/library_ai_settings.py:227 lexifluent/library_workspaces.py:117
 msgid "Could not open AI providers."
 msgstr ""
 
@@ -1139,11 +1142,11 @@ msgstr ""
 msgid "Could not prepare this round"
 msgstr ""
 
-#: lexifluent/ai_probe.py:72
+#: lexifluent/ai_probe.py:57
 msgid "Could not reach the provider. Check the connection and try again."
 msgstr ""
 
-#: lexifluent/ai_probe.py:59
+#: lexifluent/ai_probe.py:44
 msgid "Could not read the API key. Check your profile and credential store."
 msgstr ""
 
@@ -1151,7 +1154,7 @@ msgstr ""
 msgid "Could not read usage history"
 msgstr ""
 
-#: lexifluent/library_ai_models.py:114
+#: lexifluent/library_ai_models.py:117
 msgid "Could not refresh models. Kept the previous selection."
 msgstr ""
 
@@ -1159,7 +1162,7 @@ msgstr ""
 msgid "Could not reopen Lexifluent"
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:300
+#: lexifluent/library_ai_settings.py:298
 msgid "Could not save AI profiles"
 msgstr ""
 
@@ -1218,6 +1221,10 @@ msgstr ""
 msgid "Current or previous downloads not watched yet"
 msgstr ""
 
+#: lexifluent/library_ai_routes.py:101
+msgid "Custom"
+msgstr ""
+
 #: lexifluent/library_practice_progress.py:181
 msgid "Daily answer accuracy"
 msgstr ""
@@ -1243,6 +1250,10 @@ msgstr ""
 
 #: lexifluent/library_window_menus.py:103
 msgid "Decrease interface font size"
+msgstr ""
+
+#: lexifluent/library_ai_routes.py:10
+msgid "Default for text"
 msgstr ""
 
 #: lexifluent/library_settings.py:157
@@ -1373,7 +1384,7 @@ msgid ""
 "counts where available. Hover a point to see the types and answer counts."
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:125
+#: lexifluent/library_ai_settings.py:133
 msgid "Edit profile…"
 msgstr ""
 
@@ -1739,7 +1750,7 @@ msgstr ""
 msgid "Horizontal replay"
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:149
+#: lexifluent/library_ai_settings.py:159
 msgid ""
 "Hosted Whisper uploads extracted audio. Text providers receive subtitle and practice text. The "
 "system credential store protects saved API keys."
@@ -1791,7 +1802,7 @@ msgstr ""
 msgid "Include forms not due yet"
 msgstr ""
 
-#: lexifluent/library_ai_models.py:26
+#: lexifluent/library_ai_models.py:28
 msgid "Include paid models"
 msgstr ""
 
@@ -1870,7 +1881,7 @@ msgstr ""
 msgid "Interrupted · ready to resume"
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:426
+#: lexifluent/library_ai_settings.py:431
 msgid "Invalid AI profile"
 msgstr ""
 
@@ -1894,6 +1905,10 @@ msgstr ""
 
 #: lexifluent/library_settings.py:151
 msgid "Keep checking when the window is closed"
+msgstr ""
+
+#: lexifluent/library_ai_routes.py:111 lexifluent/library_ai_settings.py:360
+msgid "Key missing"
 msgstr ""
 
 #: lexifluent/library_vocabulary.py:50
@@ -1970,7 +1985,7 @@ msgstr ""
 msgid "Latest score · {day} · {score}"
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:586
+#: lexifluent/library_ai_settings.py:533
 msgid "Leave blank to keep the saved key"
 msgstr ""
 
@@ -2089,7 +2104,7 @@ msgstr ""
 msgid "Loading Whisper"
 msgstr ""
 
-#: lexifluent/library_ai_models.py:89
+#: lexifluent/library_ai_models.py:92
 msgid "Loading models…"
 msgstr ""
 
@@ -2097,15 +2112,15 @@ msgstr ""
 msgid "Loading your prepared round…"
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:379
+#: lexifluent/library_ai_settings.py:352
 msgid "Local Whisper"
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:331
+#: lexifluent/library_ai_settings.py:323
 msgid "Local Whisper device"
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:330 lexifluent/library_whisper.py:28
+#: lexifluent/library_ai_settings.py:322 lexifluent/library_whisper.py:28
 msgid "Local Whisper model"
 msgstr ""
 
@@ -2126,7 +2141,7 @@ msgstr ""
 msgid "Main and subordinate clause order"
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:332 lexifluent/library_whisper.py:42
+#: lexifluent/library_ai_settings.py:329 lexifluent/library_whisper.py:42
 msgid "Manage Whisper models"
 msgstr ""
 
@@ -2288,11 +2303,11 @@ msgstr ""
 msgid "More video filters"
 msgstr ""
 
-#: lexifluent/library_ai_models.py:177 lexifluent/library_voice_config.py:80
+#: lexifluent/library_ai_routes.py:49 lexifluent/library_voice_config.py:80
 msgid "Move down"
 msgstr ""
 
-#: lexifluent/library_ai_models.py:177 lexifluent/library_voice_config.py:80
+#: lexifluent/library_ai_routes.py:48 lexifluent/library_voice_config.py:80
 msgid "Move up"
 msgstr ""
 
@@ -2433,7 +2448,7 @@ msgid ""
 "allowance resets at 00:00 UTC. Use your account ID and a Workers AI API token."
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:255 lexifluent/library_workspaces.py:95
+#: lexifluent/library_ai_settings.py:252 lexifluent/library_workspaces.py:95
 msgid "No changes to save."
 msgstr ""
 
@@ -2478,7 +2493,7 @@ msgstr ""
 msgid "No update for {seconds}s"
 msgstr ""
 
-#: lexifluent/ai_probe.py:99
+#: lexifluent/ai_probe.py:84
 msgid "No usable response. Check that the selected model is available for this account."
 msgstr ""
 
@@ -2547,10 +2562,8 @@ msgstr ""
 msgid "On disk"
 msgstr ""
 
-#: lexifluent/library_ai_models.py:168
-msgid ""
-"On quota or rate limits, try checked profiles from top to bottom. They receive the same text and "
-"may charge you."
+#: lexifluent/library_ai_routes.py:73
+msgid "On quota or rate limits, the next provider receives the same text. Paid models can incur charges."
 msgstr ""
 
 #: lexifluent/library_notifications.py:94
@@ -2597,10 +2610,6 @@ msgstr ""
 
 #: lexifluent/library_vocabulary.py:70
 msgid "Open source"
-msgstr ""
-
-#: lexifluent/ai_probe.py:22 lexifluent/library_ai_settings.py:376
-msgid "OpenAI from environment"
 msgstr ""
 
 #: lexifluent/library_workspaces.py:117
@@ -2893,7 +2902,7 @@ msgstr ""
 msgid "Possessives"
 msgstr ""
 
-#: lexifluent/library_gui.py:274
+#: lexifluent/library_ai_routes.py:16 lexifluent/library_gui.py:274
 msgid "Practice"
 msgstr ""
 
@@ -3121,7 +3130,7 @@ msgstr ""
 msgid "Primary subtitle archives"
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:551
+#: lexifluent/library_ai_settings.py:120 lexifluent/library_ai_settings.py:491
 msgid "Profile name"
 msgstr ""
 
@@ -3129,19 +3138,24 @@ msgstr ""
 msgid "Progress"
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:548 lexifluent/library_resources.py:338
+#: lexifluent/library_ai_settings.py:120 lexifluent/library_ai_settings.py:488
+#: lexifluent/library_resources.py:338
 msgid "Provider"
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:526
+#: lexifluent/library_ai_settings.py:465
 msgid "Provider profile"
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:148
+#: lexifluent/library_ai_settings.py:146
+msgid "Provider profiles"
+msgstr ""
+
+#: lexifluent/library_ai_settings.py:158
 msgid "Provider profiles and selections apply to all language pairs."
 msgstr ""
 
-#: lexifluent/ai_probe.py:97
+#: lexifluent/ai_probe.py:82
 msgid "Provider temporarily unavailable. Try again later."
 msgstr ""
 
@@ -3327,7 +3341,7 @@ msgstr ""
 msgid "Refresh listening statistics"
 msgstr ""
 
-#: lexifluent/library_ai_models.py:27
+#: lexifluent/library_ai_models.py:29
 msgid "Refresh models"
 msgstr ""
 
@@ -3351,7 +3365,8 @@ msgstr ""
 msgid "Removal is unavailable while processing a video or when this model is selected."
 msgstr ""
 
-#: lexifluent/library_voice_config.py:79 lexifluent/library_whisper.py:66
+#: lexifluent/library_ai_routes.py:50 lexifluent/library_voice_config.py:79
+#: lexifluent/library_whisper.py:66
 msgid "Remove"
 msgstr ""
 
@@ -3392,7 +3407,7 @@ msgstr ""
 msgid "Remove from Added videos"
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:126
+#: lexifluent/library_ai_settings.py:134
 msgid "Remove profile"
 msgstr ""
 
@@ -3645,7 +3660,7 @@ msgstr ""
 msgid "Run logs"
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:474
+#: lexifluent/library_ai_routes.py:186 lexifluent/library_ai_routes.py:208
 msgid "Run test"
 msgstr ""
 
@@ -3657,7 +3672,7 @@ msgstr ""
 msgid "Save and translate some vocabulary words before sentence practice."
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:260
+#: lexifluent/library_ai_settings.py:257
 msgid "Save cancelled. Changes are still unsaved."
 msgstr ""
 
@@ -3673,17 +3688,13 @@ msgstr ""
 msgid "Saved meaning"
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:138
-msgid "Saved provider profiles"
-msgstr ""
-
 #: lexifluent/library_sentences.py:58
 msgid ""
 "Saved words appear in new forms and situations.\n"
 "Other words are included naturally."
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:277
+#: lexifluent/library_ai_settings.py:274
 msgid "Saving AI settings…"
 msgstr ""
 
@@ -3734,7 +3745,7 @@ msgstr ""
 msgid "Seconds to seek backward/forward with mpv's Left/Right arrows. Applies to newly opened players."
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:543
+#: lexifluent/library_ai_settings.py:483
 msgid "See free allowances, billing, and API key requirements."
 msgstr ""
 
@@ -3747,7 +3758,7 @@ msgstr ""
 msgid "Select a downloaded video"
 msgstr ""
 
-#: lexifluent/library_ai_models.py:150
+#: lexifluent/library_ai_models.py:155
 msgid "Select a model from the list."
 msgstr ""
 
@@ -3784,7 +3795,7 @@ msgid ""
 "verbs · current streak {current} days · longest streak {longest} days"
 msgstr ""
 
-#: lexifluent/ai_probe.py:39
+#: lexifluent/ai_probe.py:17
 msgid "Send one second of generated silence to the transcription model. This may use quota."
 msgstr ""
 
@@ -4175,7 +4186,7 @@ msgstr ""
 msgid "Subtitle backups and checkpoints"
 msgstr ""
 
-#: lexifluent/ai_probe.py:79
+#: lexifluent/ai_probe.py:64
 #, python-brace-format
 msgid "Suggested wait: {seconds} s"
 msgstr ""
@@ -4196,6 +4207,10 @@ msgstr ""
 msgid "Target used"
 msgstr ""
 
+#: lexifluent/library_ai_routes.py:58
+msgid "Task"
+msgstr ""
+
 #: lexifluent/library_resources.py:38
 msgid "Temporary and partial files"
 msgstr ""
@@ -4204,23 +4219,24 @@ msgstr ""
 msgid "Tense"
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:509
+#: lexifluent/library_ai_routes.py:262
 msgid "Test failed."
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:503
+#: lexifluent/library_ai_routes.py:262
 msgid "Test passed."
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:458
+#: lexifluent/library_ai_routes.py:185
 msgid "Test provider"
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:168
-msgid "Test provider…"
+#: lexifluent/library_ai_routes.py:208
+#, python-brace-format
+msgid "Test {name}"
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:493
+#: lexifluent/library_ai_routes.py:251
 msgid "Testing provider…"
 msgstr ""
 
@@ -4228,16 +4244,12 @@ msgstr ""
 msgid "Text and questions"
 msgstr ""
 
-#: lexifluent/library_ai_models.py:163 lexifluent/library_ai_settings.py:337
-msgid "Text fallbacks"
-msgstr ""
-
-#: lexifluent/library_resources.py:48
+#: lexifluent/library_ai_routes.py:214 lexifluent/library_resources.py:48
 msgid "Text generation"
 msgstr ""
 
-#: lexifluent/library_ai_models.py:25 lexifluent/library_ai_settings.py:336
-#: lexifluent/library_ai_settings.py:554 lexifluent/library_ai_settings.py:555
+#: lexifluent/library_ai_models.py:27 lexifluent/library_ai_settings.py:121
+#: lexifluent/library_ai_settings.py:494 lexifluent/library_ai_settings.py:495
 msgid "Text model"
 msgstr ""
 
@@ -4245,11 +4257,16 @@ msgstr ""
 msgid "Text model usage"
 msgstr ""
 
+#: lexifluent/ai_profiles.py:56 lexifluent/library_ai_routes.py:28
+msgid "Text provider order"
+msgstr ""
+
 #: lexifluent/library_comprehension.py:484
 msgid "Text reported"
 msgstr ""
 
-#: lexifluent/ai_probe.py:29 lexifluent/library_ai_settings.py:86 lexifluent/library_ai_settings.py:556
+#: lexifluent/library_ai_routes.py:216 lexifluent/library_ai_settings.py:86
+#: lexifluent/library_ai_settings.py:496
 msgid "Text to speech"
 msgstr ""
 
@@ -4265,11 +4282,11 @@ msgstr ""
 msgid "The listening audio is still being prepared."
 msgstr ""
 
-#: lexifluent/ai_probe.py:74
+#: lexifluent/ai_probe.py:59
 msgid "The model host is temporarily overloaded. Try again later or choose another model."
 msgstr ""
 
-#: lexifluent/ai_probe.py:76
+#: lexifluent/ai_probe.py:61
 msgid "The model host is temporarily overloaded. Try again later or select openrouter/free."
 msgstr ""
 
@@ -4289,7 +4306,7 @@ msgstr ""
 msgid "The selected cloud API profile is missing. Update the voice in Configure voices."
 msgstr ""
 
-#: lexifluent/library_ai_models.py:53
+#: lexifluent/library_ai_models.py:56
 msgid "The selected model is no longer listed. Choose another model."
 msgstr ""
 
@@ -4309,7 +4326,7 @@ msgstr ""
 msgid "The text has ended. You can listen again."
 msgstr ""
 
-#: lexifluent/ai_probe.py:70
+#: lexifluent/ai_probe.py:55
 msgid "The text model replied successfully."
 msgstr ""
 
@@ -4321,7 +4338,7 @@ msgstr ""
 msgid "The transcript shows the words you heard. Word credit measures transcription accuracy."
 msgstr ""
 
-#: lexifluent/ai_probe.py:63
+#: lexifluent/ai_probe.py:48
 msgid "The transcription model accepted the test audio."
 msgstr ""
 
@@ -4342,7 +4359,7 @@ msgstr ""
 msgid "These verb forms are not due yet. Try other forms or practise early."
 msgstr ""
 
-#: lexifluent/library_ai_models.py:55
+#: lexifluent/library_ai_models.py:58
 msgid "This model may require credits. Tests and automatic fallback can incur charges."
 msgstr ""
 
@@ -4432,13 +4449,17 @@ msgstr ""
 msgid "Transcribed"
 msgstr ""
 
-#: lexifluent/ai_probe.py:27 lexifluent/library_ai_settings.py:85 lexifluent/library_ai_settings.py:328
-#: lexifluent/library_practice_labels.py:27
+#: lexifluent/library_ai_routes.py:215 lexifluent/library_ai_settings.py:85
+#: lexifluent/library_ai_settings.py:312 lexifluent/library_practice_labels.py:27
 msgid "Transcription"
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:329 lexifluent/library_ai_settings.py:553
+#: lexifluent/library_ai_settings.py:493
 msgid "Transcription model"
+msgstr ""
+
+#: lexifluent/library_ai_routes.py:13
+msgid "Transcription review"
 msgstr ""
 
 #: lexifluent/library_sentence_progress.py:33
@@ -4470,7 +4491,7 @@ msgstr ""
 msgid "Translating"
 msgstr ""
 
-#: lexifluent/openai_translate.py:250
+#: lexifluent/openai_translate.py:257
 #, python-brace-format
 msgid "Translating subtitles · chunk {idx}/{total}"
 msgstr ""
@@ -4483,7 +4504,8 @@ msgstr ""
 msgid "Translating…"
 msgstr ""
 
-#: lexifluent/library_vocabulary.py:50 lexifluent/library_vocabulary.py:51
+#: lexifluent/library_ai_routes.py:11 lexifluent/library_vocabulary.py:50
+#: lexifluent/library_vocabulary.py:51
 msgid "Translation"
 msgstr ""
 
@@ -4500,13 +4522,16 @@ msgstr ""
 msgid "Translation pending"
 msgstr ""
 
-#: lexifluent/openai_translate.py:272
+#: lexifluent/library_ai_routes.py:12
+msgid "Translation review"
+msgstr ""
+
+#: lexifluent/openai_translate.py:279
 #, python-brace-format
 msgid "Translation · {ready}/{total} chunks ready"
 msgstr ""
 
-#: lexifluent/ai_profiles.py:56 lexifluent/library_ai_settings.py:84
-#: lexifluent/library_ai_settings.py:321 lexifluent/library_ai_settings.py:335
+#: lexifluent/library_ai_settings.py:84
 msgid "Translation, review, and practice"
 msgstr ""
 
@@ -4560,7 +4585,7 @@ msgstr ""
 msgid "Type the transformed Dutch sentence…"
 msgstr ""
 
-#: lexifluent/library_ai_models.py:57
+#: lexifluent/library_ai_models.py:60
 msgid "Type to search. Free models have usage limits."
 msgstr ""
 
@@ -4576,7 +4601,7 @@ msgstr ""
 msgid "Unpin selected channel"
 msgstr ""
 
-#: lexifluent/library_ai_settings.py:233 lexifluent/library_settings.py:215
+#: lexifluent/library_ai_settings.py:242 lexifluent/library_settings.py:215
 #: lexifluent/library_workspaces.py:99
 msgid "Unsaved changes"
 msgstr ""
@@ -4619,6 +4644,10 @@ msgstr ""
 msgid ""
 "Use a short, clean recording of one speaker. Leave empty to use the selected built-in voice. "
 "Audio stays local."
+msgstr ""
+
+#: lexifluent/library_ai_routes.py:36
+msgid "Use default order"
 msgstr ""
 
 #: lexifluent/library_ai_settings.py:80
@@ -4782,7 +4811,7 @@ msgstr ""
 msgid "Views"
 msgstr ""
 
-#: lexifluent/library_gui.py:273 lexifluent/library_practice.py:211
+#: lexifluent/library_ai_routes.py:15 lexifluent/library_gui.py:273 lexifluent/library_practice.py:211
 msgid "Vocabulary"
 msgstr ""
 
@@ -4798,7 +4827,7 @@ msgstr ""
 msgid "Voice ID"
 msgstr ""
 
-#: lexifluent/ai_probe.py:68
+#: lexifluent/ai_probe.py:53
 msgid "Voice catalog accessible. Speech synthesis was not tested."
 msgstr ""
 

@@ -25,7 +25,7 @@ class WordTranslator:
     def __init__(self, args: argparse.Namespace | None = None) -> None:
         """Reuse configured credentials with an interactive timeout; e.g. a CLI model override."""
 
-        self._args = argparse.Namespace(**vars(args or argparse.Namespace()))
+        self._args = ai_profiles.for_purpose(args, ai_profiles.Purpose.VOCABULARY)
         self._args.openai_timeout = 30.0
         self._args.openai_max_retries = 0
         self.reasoning = getattr(self._args, "openai_reasoning_effort", cfg.DEFAULT_OPENAI_TRANSLATION_REASONING)

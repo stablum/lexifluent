@@ -295,7 +295,7 @@ class LanguagePairTests(unittest.TestCase):
         qt = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
         italian = language_pairs.LanguagePair.parse("it-en")
         profile = ai_profiles.Profile.edited("Workers AI", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-token")
-        settings = ai_profiles.Settings((profile,), profile.id, profile.id)
+        settings = ai_profiles.Settings((profile,), (profile.id,), profile.id)
 
         with (
             tempfile.TemporaryDirectory() as tmp,
@@ -303,6 +303,7 @@ class LanguagePairTests(unittest.TestCase):
             mock.patch.object(vocabulary_worker.VocabularyService, "resume"),
             mock.patch.object(library_practice_ready.PracticeReady, "check"),
             mock.patch.object(ai_profiles, "_library_settings", ai_profiles.Settings()),
+            mock.patch.object(ai_profiles, "environment_key", return_value=""),
             mock.patch.object(ai_profiles.provider_credentials, "put", side_effect=[RuntimeError("Locked"), None]) as put,
             mock.patch.object(QtWidgets.QMessageBox, "warning") as warn,
             mock.patch.object(library_ai_settings._ProfileDialog, "exec", return_value=QtWidgets.QDialog.DialogCode.Accepted),
@@ -340,7 +341,7 @@ class LanguagePairTests(unittest.TestCase):
             self.assertEqual(page._feedback.text(), "No changes to save.")
             add.click()
             self.assertEqual(page._feedback.text(), "Unsaved changes")
-            page._text.setCurrentIndex(page._text.findData(profile.id))
+            page._orders.append(profile.id)
             page._speech.setCurrentIndex(page._speech.findData(profile.id))
             buttons = page._buttons
             save.click()
@@ -441,7 +442,7 @@ class LanguagePairTests(unittest.TestCase):
         """Use Workers AI on a fresh English–Italian catalog, then join its existing audit from the sidebar."""
         qt = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
         profile = ai_profiles.Profile.edited("Workers AI", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-token")
-        settings = ai_profiles.Settings((profile,), profile.id)
+        settings = ai_profiles.Settings((profile,), (profile.id,))
         opts = comprehension_fixtures.options()
         provider = comprehension_fixtures.Provider()
         audit_started, release = threading.Event(), threading.Event()

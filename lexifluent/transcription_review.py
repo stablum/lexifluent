@@ -284,13 +284,19 @@ class TranscriptionReview:
         self._args = args
         self._path = pending_path(pair.archive)
         self._audio = audio
+
+    def _configure(self) -> None:
+        """Refresh the task and model together on resume, e.g. after changing a review policy."""
+        args = ai_profiles.for_purpose(self._args, ai_profiles.Purpose.TRANSCRIPT_REVIEW)
         profile = ai_profiles.text_profile(args)
         self._cloudflare = profile is not None and profile.provider == ai_profiles.Provider.CLOUDFLARE
         self._requests = api.ReviewRequests(args, cloudflare=self._cloudflare)
+        self._model = getattr(args, "openai_translation_model", cfg.DEFAULT_OPENAI_TRANSLATION_MODEL)
 
     def begin(self) -> None:
         """Snapshot the unedited source before making API calls; e.g. --force-transcription-review."""
 
+        self._configure()
         source = self._pair.sidecar.read_text(encoding="utf-8-sig")
         state = {"source": source, "next_cue": 1, "edits": [], "formatting": [],
                  "audio_checks": {}, "policy": self._policy()}
@@ -305,7 +311,7 @@ class TranscriptionReview:
 
         batch_cues = min(BATCH_CUES, _CLOUDFLARE_REVIEW_CUES) if self._cloudflare else BATCH_CUES
         return {"version": 7, "batch_cues": batch_cues,
-                "model": getattr(self._args, "openai_translation_model", cfg.DEFAULT_OPENAI_TRANSLATION_MODEL),
+                "model": self._model,
                 "reasoning": getattr(self._args, "openai_reasoning_effort", cfg.DEFAULT_OPENAI_TRANSLATION_REASONING),
                 "language": self._args.language,
                 "whisper_model": getattr(self._args, "model", None)}
@@ -318,6 +324,7 @@ class TranscriptionReview:
     def run(self) -> bool:
         """Resume bounded batches, then publish only verified edits; e.g. leave raw SRT intact on API failure."""
 
+        self._configure()
         state, cues, edits, formatting = self._load()
         source = state["source"]
         audio_checks = state["audio_checks"]

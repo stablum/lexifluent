@@ -12,7 +12,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6 import QtCore, QtWidgets
 
-from lexifluent import ai_http, ai_probe, ai_profiles, library_ai_settings, resource_usage
+from lexifluent import ai_http, ai_probe, ai_profiles, library_ai_routes, library_ai_settings, resource_usage
 
 
 class ProbeTests(unittest.TestCase):
@@ -35,8 +35,7 @@ class ProbeTests(unittest.TestCase):
         for provider in (ai_profiles.Provider.GROQ, ai_profiles.Provider.CLOUDFLARE,
                          ai_profiles.Provider.OPENAI, ai_profiles.Provider.FREEMODEL, ai_profiles.Provider.OPENROUTER):
             profile = self._profile(provider)
-            settings = ai_profiles.Settings((profile,), text_id=profile.id)
-            target = ai_probe.targets(settings, True)[0]
+            target = ai_probe.Target(profile, resource_usage.Kind.TEXT)
             self.assertEqual(target.profile, profile)
             responses = provider in {ai_profiles.Provider.OPENAI, ai_profiles.Provider.FREEMODEL}
             reply = {"output_text": "OK"} if responses else {"choices": [{"message": {"content": "OK"}}]}
@@ -53,8 +52,7 @@ class ProbeTests(unittest.TestCase):
 
         for provider in (ai_profiles.Provider.GROQ, ai_profiles.Provider.CLOUDFLARE):
             profile = self._profile(provider)
-            settings = ai_profiles.Settings((profile,), speech_id=profile.id)
-            target = ai_probe.targets(settings, False)[0]
+            target = ai_probe.Target(profile, resource_usage.Kind.TRANSCRIPTION)
             self.assertEqual(target.role, resource_usage.Kind.TRANSCRIPTION)
             if provider == ai_profiles.Provider.GROQ:
                 self.send.return_value = b'{"segments":[]}'
@@ -76,7 +74,7 @@ class ProbeTests(unittest.TestCase):
 
         for provider in (ai_profiles.Provider.SPEECHIFY, ai_profiles.Provider.CARTESIA):
             profile = self._profile(provider)
-            target, = ai_probe.targets(ai_profiles.Settings((profile,)), False)
+            target = ai_probe.Target(profile, resource_usage.Kind.SPEECH)
             self.send.return_value = b'{"voices":[]}' if provider == ai_profiles.Provider.SPEECHIFY else b'{"data":[]}'
             self.assertIn("catalog", target.run({}))
             request = self.send.call_args.args[0]
@@ -87,7 +85,7 @@ class ProbeTests(unittest.TestCase):
         """Check the local subscription path without requesting a stored API key."""
 
         profile = self._profile(ai_profiles.Provider.CLAUDE)
-        target, = ai_probe.targets(ai_profiles.Settings((profile,)), False)
+        target = ai_probe.Target(profile, resource_usage.Kind.TEXT)
         with mock.patch("lexifluent.claude_code.infer", return_value={"result": "OK", "usage": {}}) as infer:
             self.assertIn("successfully", target.run({}))
         infer.assert_called_once()
@@ -97,7 +95,7 @@ class ProbeTests(unittest.TestCase):
     def test_no_secrets_in_results(self):
         """Map request errors to actionable guidance without showing a provider's raw response."""
 
-        target, = ai_probe.targets(ai_profiles.Settings(), True)
+        target = ai_probe.Target(ai_profiles.ENV, resource_usage.Kind.TEXT)
         with mock.patch.dict(os.environ, {"OPENAI_API_KEY": "example-secret"}):
             for status, hint in ((401, "Access denied"), (403, "permissions"), (429, "quota"), (503, "later")):
                 self.send.side_effect = ai_http.RequestError("example-secret", status=status)
@@ -118,7 +116,7 @@ class ProbeTests(unittest.TestCase):
     def test_openrouter_overload(self):
         """Report a busy GLM host and a safe retry time without echoing provider metadata."""
         profile = self._profile(ai_profiles.Provider.OPENROUTER)
-        target, = ai_probe.targets(ai_profiles.Settings((profile,), profile.id), False)
+        target = ai_probe.Target(profile, resource_usage.Kind.TEXT)
         metadata = {"provider_error_code": "overloaded", "raw": "example-secret"}
         self.assertTrue(ai_http.UpstreamLimit.matches(json.dumps({"error": {"metadata": metadata}})))
         self.assertFalse(ai_http.UpstreamLimit.matches('{"error":{"code":429,"message":"daily quota"}}'))
@@ -132,8 +130,8 @@ class ProbeTests(unittest.TestCase):
 
         app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
         profile = self._profile(ai_profiles.Provider.GROQ)
-        choices = ai_probe.targets(ai_profiles.Settings((profile,)), False)
-        dialog = library_ai_settings._TestDialog(choices, {}, None)
+        dialog = library_ai_routes.Probe(lambda: (profile, {}))
+        dialog.select(profile.provider)
         self.addCleanup(dialog.deleteLater)
         self.send.assert_not_called()
         self.send.side_effect = [ai_http.RequestError("bad", status=401), b'{"choices":[{"message":{"content":"OK"}}]}']
@@ -148,3 +146,25 @@ class ProbeTests(unittest.TestCase):
         dialog._choice.setCurrentIndex(1)
         self.assertEqual(dialog._result.text(), "")
         self.assertIn("silence", dialog._description.text())
+
+    def test_editor_checks_a_draft_and_discards_late_results(self):
+        """Run without a name or Save, then change the key before delivery."""
+        app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+        dialog = library_ai_settings._ProfileDialog(None, None)
+        self.addCleanup(dialog.deleteLater)
+        dialog._key.setText("test-secret")
+        self.send.return_value = b'{"output_text":"OK"}'
+        probe = dialog._probe
+        probe._run.click()
+        dialog._key.setText("different")
+        self.assertTrue(QtCore.QThreadPool.globalInstance().waitForDone(5000))
+        app.processEvents()
+        self.assertEqual(self.send.call_args.args[0].token, "test-secret")
+        self.assertEqual(probe._result.text(), "")
+        self.assertTrue(probe._run.isEnabled())
+        self.vault.assert_not_called()
+        dialog._provider.setCurrentIndex(dialog._provider.findData(ai_profiles.Provider.GROQ))
+        self.assertFalse(dialog._key.text())
+        probe._run.click()
+        self.assertIn("API key", probe._result.text())
+        self.send.assert_called_once()

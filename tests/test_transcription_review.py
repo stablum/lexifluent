@@ -117,7 +117,7 @@ class TranscriptionReviewTests(unittest.TestCase):
         self._pair.sidecar.write_text(source, encoding="utf-8")
         self._pair.sync_archive()
         profile = ai_profiles.Profile.edited("Workers", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-key")
-        args = argparse.Namespace(language="en", _ai_settings=ai_profiles.Settings((profile,), text_id=profile.id))
+        args = argparse.Namespace(language="en", _ai_settings=ai_profiles.Settings((profile,), (profile.id,)))
         self._review = review.TranscriptionReview(self._pair, args)
         self._review.begin()
         api = self._run({"edits": [], "reviewed_cues": [1]}, {"edits": []}, {"edits": []})
@@ -138,7 +138,8 @@ class TranscriptionReviewTests(unittest.TestCase):
         self._pair.sidecar.write_text(source, encoding="utf-8")
         self._pair.sync_archive()
         profile = ai_profiles.Profile.edited("Workers", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-key")
-        settings = ai_profiles.Settings((profile,), text_id=profile.id)
+        custom = ((ai_profiles.Purpose.TRANSCRIPT_REVIEW, (profile.id,)),)
+        settings = ai_profiles.Settings((profile,), (), overrides=custom)
         second = threading.Event()
         path = review.pending_path(self._pair.archive)
 
@@ -146,7 +147,8 @@ class TranscriptionReviewTests(unittest.TestCase):
             """Hold cues 1–6 until 7–12 are already reviewed, then fail the second batch."""
 
             indexes = json.loads(payload["input"])["editable_cues"]
-            self.assertEqual(ai_profiles.text_profile(), profile)
+            self.assertEqual(ai_profiles.text_profile(_args), profile)
+            self.assertIsNone(ai_profiles.text_profile())
             if indexes[0] == 1:
                 self.assertTrue(second.wait(5), "the next proposal should start while cue 1 is waiting")
             elif indexes[0] == 7:
@@ -167,7 +169,7 @@ class TranscriptionReviewTests(unittest.TestCase):
         """Keep reviewed cue text when a Gemma proposal is malformed."""
 
         profile = ai_profiles.Profile.edited("Workers", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-key")
-        args = argparse.Namespace(language="en", _ai_settings=ai_profiles.Settings((profile,), text_id=profile.id))
+        args = argparse.Namespace(language="en", _ai_settings=ai_profiles.Settings((profile,), (profile.id,)))
         self._review = review.TranscriptionReview(self._pair, args)
         self._review.begin()
         self._run({"edits": [], "formatting": [
@@ -180,7 +182,7 @@ class TranscriptionReviewTests(unittest.TestCase):
         """A covered batch can finish when Gemma fails to verify its own suggestion."""
 
         profile = ai_profiles.Profile.edited("Workers", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-key")
-        args = argparse.Namespace(language="en", _ai_settings=ai_profiles.Settings((profile,), text_id=profile.id))
+        args = argparse.Namespace(language="en", _ai_settings=ai_profiles.Settings((profile,), (profile.id,)))
         self._review = review.TranscriptionReview(self._pair, args)
         self._review.begin()
         formatting = {"cue": 1, "original": "Ze bleef erg leiden onder de pijn.",

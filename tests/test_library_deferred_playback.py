@@ -370,7 +370,7 @@ class DeferredPlaybackTests(unittest.TestCase):
         self.assertIn("provider IA", model.progress_at(row).label)
         self.assertIn("16:00", model.index(row, 0).data(QtCore.Qt.ItemDataRole.ToolTipRole))
         self.assertNotIn("OPENAI_API_KEY", catalog.detail._error.toPlainText())
-        self.assertIn("Traduzione", catalog.detail._error.toPlainText())
+        self.assertIn("Ordine dei provider", catalog.detail._error.toPlainText())
         catalog.detail._providers.click()
         opening = window._workspaces.currentWidget()
         self.assertIn("Apertura", opening._message.text())
@@ -386,10 +386,10 @@ class DeferredPlaybackTests(unittest.TestCase):
         self._app.processEvents()
         page = window._ai_providers
         self.assertIs(window._workspaces.currentWidget(), page)
-        self.assertIn("Nessun provider", page._text.currentText())
-        self.assertTrue(page._form.isRowVisible(page._setup))
-        self.assertFalse(page._form.isRowVisible(page._text_model))
+        self.assertIn("Nessun provider", page._orders._empty.text())
+        self.assertFalse(page._orders._empty.isHidden())
         self.assertTrue(page._list.isHidden())
+        self.assertTrue(page._probe.isHidden())
 
     def test_retry_replaces_stale_whisper_warning(self) -> None:
         """Exercise a timer retry, reselection during speech-to-text, and a different failure."""

@@ -13,7 +13,7 @@ import textwrap
 from pathlib import Path
 from typing import NamedTuple
 
-from lexifluent import i18n
+from lexifluent import ai_profiles, i18n
 from lexifluent import cfg
 from lexifluent import language_pairs
 from lexifluent import opts
@@ -113,17 +113,24 @@ class TranslationCheckpoint(NamedTuple):
         context_cues = int(
             getattr(args, "openai_translation_context_cues", cfg.DEFAULT_OPENAI_TRANSLATION_CONTEXT_CUES)
         )
+        translation = ai_profiles.for_purpose(args, ai_profiles.Purpose.TRANSLATION)
         metadata = {
             "schema": 3,
             "source_format": "cue_json_v1",
             "semantic_review": translation_review.PROMPT_VERSION,
             "source_sha256": text_sha256(source_srt),
             "cue_count": len(source_cues),
-            "model": getattr(args, "openai_translation_model", cfg.DEFAULT_OPENAI_TRANSLATION_MODEL),
+            "model": getattr(translation, "openai_translation_model", cfg.DEFAULT_OPENAI_TRANSLATION_MODEL),
             "reasoning_effort": getattr(args, "openai_reasoning_effort", cfg.DEFAULT_OPENAI_TRANSLATION_REASONING),
             "chunk_cues": chunk_size,
             "context_cues": context_cues,
         }
+        review = ai_profiles.for_purpose(args, ai_profiles.Purpose.TRANSLATION_REVIEW)
+        model = getattr(review, "openai_translation_model", cfg.DEFAULT_OPENAI_TRANSLATION_MODEL)
+        if ai_profiles.text_disabled(review):
+            metadata["review_model"] = None
+        elif model != metadata["model"]:
+            metadata["review_model"] = model
         if (pair := opts.language_pair(args)) != language_pairs.DEFAULT:
             metadata["languages"] = pair.key
         return cls(path=openai_translation_checkpoint_path(english_srt_path), metadata=metadata)

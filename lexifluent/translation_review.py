@@ -86,9 +86,9 @@ class TranslationReview:
     def __init__(self, args: argparse.Namespace) -> None:
         """Use the selected translation policy for fresh stateless requests; e.g. Luna/medium."""
 
-        self._args = args
+        self._args = ai_profiles.for_purpose(args, ai_profiles.Purpose.TRANSLATION_REVIEW)
         self._pair = opts.language_pair(args)
-        profile = ai_profiles.text_profile(args)
+        profile = ai_profiles.text_profile(self._args)
         self._cloudflare = profile is not None and profile.provider == ai_profiles.Provider.CLOUDFLARE
 
     def check_and_repair(

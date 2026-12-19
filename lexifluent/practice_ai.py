@@ -64,12 +64,14 @@ def _label_schema(schema: dict) -> None:
 class StructuredGenerator:
     """Keep HTTP policy outside linguistic tasks; e.g. a failed correction can be retried explicitly."""
 
+    _purpose = ai_profiles.Purpose.PRACTICE
+
     def __init__(
         self, args: argparse.Namespace | None = None, *, pair: language_pairs.LanguagePair,
     ) -> None:
         """Use the dedicated practice model; e.g. verb exercises do not change subtitle settings."""
 
-        self._args = argparse.Namespace(**vars(args or argparse.Namespace()))
+        self._args = ai_profiles.for_purpose(args, self._purpose)
         self.pair = pair
         self._args.openai_timeout = 90.0
         self._args.openai_max_retries = 0

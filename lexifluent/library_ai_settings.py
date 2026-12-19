@@ -9,7 +9,7 @@ from PySide6 import QtGui
 from PySide6 import QtWidgets
 
 from lexifluent import ai_profiles
-from lexifluent import ai_probe
+from lexifluent import library_ai_routes
 from lexifluent import cfg
 from lexifluent import i18n
 from lexifluent import library_theme
@@ -112,10 +112,18 @@ class ProfilesPage(QtWidgets.QWidget):
         super().__init__(parent)
         self._db = db
         self._pipeline_busy = pipeline_busy
-        active = self._active_section()
-        self._list = QtWidgets.QListWidget()
-        self._list.setMinimumHeight(140)
+        self._orders = library_ai_routes.Orders()
+        self._probe = library_ai_routes.Probe(self._probe_source)
+        self._list = QtWidgets.QTreeWidget()
+        self._list.setRootIsDecorated(False)
+        self._list.setObjectName("aiProfiles")
+        self._list.setHeaderLabels([i18n.tr("Profile name"), i18n.tr("Provider"),
+                                    i18n.tr("Text model"), i18n.tr("Audio model")])
+        self._list.header().setStretchLastSection(False)
+        self._list.header().setSectionResizeMode(2, QtWidgets.QHeaderView.ResizeMode.Stretch)
+        self._list.setFixedHeight(self.fontMetrics().height() * 8 + 12)
         self._list.itemDoubleClicked.connect(lambda _item: self._edit_profile())
+        self._list.currentItemChanged.connect(self._selection_changed)
         actions = QtWidgets.QHBoxLayout()
         add = QtWidgets.QPushButton(i18n.tr("Add profile…"))
         add.clicked.connect(lambda: self._edit_profile(add=True))
@@ -135,16 +143,18 @@ class ProfilesPage(QtWidgets.QWidget):
         )
         buttons.accepted.connect(self._save)
         buttons.rejected.connect(self._reload)
-        saved = QtWidgets.QGroupBox(i18n.tr("Saved provider profiles"))
+        saved = QtWidgets.QGroupBox(i18n.tr("Provider profiles"))
         saved.setProperty("providerSection", True)
         saved_layout = QtWidgets.QVBoxLayout(saved)
         saved_layout.addWidget(self._list)
         saved_layout.addLayout(actions)
+        saved_layout.addWidget(self._probe)
         content = QtWidgets.QWidget()
         sections = QtWidgets.QVBoxLayout(content)
         sections.setContentsMargins(0, 0, 0, 0)
-        sections.addWidget(active)
         sections.addWidget(saved)
+        sections.addWidget(self._orders)
+        sections.addWidget(self._transcription())
         scope = i18n.tr("Provider profiles and selections apply to all language pairs.")
         privacy = i18n.tr(
             "Hosted Whisper uploads extracted audio. Text providers receive subtitle and practice text. "
@@ -165,9 +175,6 @@ class ProfilesPage(QtWidgets.QWidget):
         self._buttons = buttons
         self._feedback = library_theme.save_label()
         footer = QtWidgets.QHBoxLayout()
-        self._test = QtWidgets.QPushButton(i18n.tr("Test provider…"))
-        self._test.clicked.connect(self._test_provider)
-        footer.addWidget(self._test)
         footer.addWidget(self._feedback, 1)
         footer.addWidget(buttons)
         layout.addLayout(footer)
@@ -175,9 +182,9 @@ class ProfilesPage(QtWidgets.QWidget):
         self._first_show = True
         self._load(ai_profiles.load(self._db))
         self._speech.currentIndexChanged.connect(self._sync_models)
-        self._text.currentIndexChanged.connect(self._primary_changed)
-        self._fallbacks.changed.connect(self._draft_changed)
-        for choice in (self._text, self._speech, self._model, self._device):
+        self._orders.changed.connect(self._draft_changed)
+        self._orders.selected.connect(self._select_profile)
+        for choice in (self._speech, self._model, self._device):
             choice.currentIndexChanged.connect(self._draft_changed)
 
     def _load(self, settings: ai_profiles.Settings, *, only_changes: bool = False) -> None:
@@ -193,10 +200,13 @@ class ProfilesPage(QtWidgets.QWidget):
         self._has_key = has_key
         self._saved = settings
         self._profiles = {profile.id: profile for profile in settings.profiles}
+        if has_key or any(ai_profiles.ENV.id in (settings.order(role) or ()) for role in (None, *ai_profiles.Purpose)):
+            self._profiles[ai_profiles.ENV.id] = ai_profiles.ENV
+        self._orders.load(settings, self._profiles, has_key)
         self._keys: dict[str, str] = {}
         self._model.setCurrentText(settings.local_model)
         self._device.setCurrentIndex(self._device.findData(settings.local_device))
-        self._populate(settings.text_id, settings.speech_id, order=settings.fallback_ids)
+        self._populate(settings.speech_id)
 
     def showEvent(self, event: QtGui.QShowEvent) -> None:
         """Refresh an idle form if profiles were saved in another language pair."""
@@ -222,7 +232,6 @@ class ProfilesPage(QtWidgets.QWidget):
         self._saving = state == "saving"
         self._editor.setEnabled(not self._saving)
         self._buttons.setEnabled(not self._saving)
-        self._test.setEnabled(not self._saving)
         library_theme.feedback(self._feedback, message, state)
 
     def _draft_changed(self) -> None:
@@ -231,18 +240,6 @@ class ProfilesPage(QtWidgets.QWidget):
         if not self._saving:
             dirty = self.values()[0] != self._saved
             self._notice(i18n.tr("Unsaved changes") if dirty else "")
-
-    def _test_provider(self) -> None:
-        """Test the current form, e.g. verify a replacement key before committing it."""
-
-        settings, keys = self.values()
-        choices = ai_probe.targets(settings, self._has_key)
-        if not choices:
-            self._notice(i18n.tr("Add a provider profile before running a test."), "error")
-            return
-        dialog = _TestDialog(choices, keys, self)
-        dialog.exec()
-        dialog.deleteLater()
 
     def _save(self) -> None:
         """Serialize vault writes off the GUI thread while keeping the draft intact."""
@@ -290,7 +287,8 @@ class ProfilesPage(QtWidgets.QWidget):
         ai_profiles.use_library_settings(settings)
         self._notice(i18n.tr("AI settings saved."), "success")
         self.saved.emit()
-        if settings.chain != previous.chain:
+        role = ai_profiles.Purpose.PRACTICE
+        if settings.order(role) != previous.order(role) or settings.chain(role) != previous.chain(role):
             self.text_changed.emit()
 
     @QtCore.Slot(str, str)
@@ -301,12 +299,8 @@ class ProfilesPage(QtWidgets.QWidget):
         self._notice(f"{title}. {message}", "error")
         QtWidgets.QMessageBox.warning(self, title, message)
 
-    def _active_section(self) -> QtWidgets.QGroupBox:
-        """Build the role selectors and the settings for the active transcription method."""
-
-        self._text = QtWidgets.QComboBox()
-        self._text.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self._fallbacks = library_ai_models.Fallbacks()
+    def _transcription(self) -> QtWidgets.QGroupBox:
+        """Keep audio processing independent of the text order, e.g. local Whisper."""
         self._speech = QtWidgets.QComboBox()
         self._model = QtWidgets.QComboBox()
         self._model.addItems(cfg.MODEL_CHOICES)
@@ -315,28 +309,27 @@ class ProfilesPage(QtWidgets.QWidget):
             self._device.addItem("NVIDIA CUDA", "cuda")
         self._device.addItem("CPU", "cpu")
         self._speech_model = QtWidgets.QLabel()
-        self._text_model = QtWidgets.QLabel()
-        self._setup = QtWidgets.QLabel(i18n.tr(
-            "Add a profile below or choose an existing one for {role}, then save.",
-            role=i18n.tr("Translation, review, and practice"),
-        ))
-        self._setup.setWordWrap(True)
-        active = QtWidgets.QGroupBox(i18n.tr("Active providers"))
-        active.setProperty("providerSection", True)
-        self._form = QtWidgets.QFormLayout(active)
-        self._form.setRowWrapPolicy(QtWidgets.QFormLayout.RowWrapPolicy.WrapLongRows)
-        self._form.addRow(i18n.tr("Transcription"), self._speech)
-        self._form.addRow(i18n.tr("Transcription model"), self._speech_model)
-        self._form.addRow(i18n.tr("Local Whisper model"), self._model)
-        self._form.addRow(i18n.tr("Local Whisper device"), self._device)
+        group = QtWidgets.QGroupBox(i18n.tr("Transcription"))
+        group.setProperty("providerSection", True)
+        row = QtWidgets.QHBoxLayout(group)
+        row.addWidget(self._speech, 1)
+        self._speech.setAccessibleName(group.title())
+        self._speech.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        row.addWidget(self._speech_model)
+        self._local = QtWidgets.QWidget()
+        controls = QtWidgets.QHBoxLayout(self._local)
+        controls.setContentsMargins(0, 0, 0, 0)
+        for title, combo in ((i18n.tr("Local Whisper model"), self._model),
+                             (i18n.tr("Local Whisper device"), self._device)):
+            label = QtWidgets.QLabel(title)
+            label.setBuddy(combo)
+            controls.addWidget(label)
+            controls.addWidget(combo)
+        row.addWidget(self._local)
         manage = QtWidgets.QPushButton(i18n.tr("Manage Whisper models"))
         manage.clicked.connect(self._manage_models)
-        self._form.addRow("", manage)
-        self._form.addRow(i18n.tr("Translation, review, and practice"), self._text)
-        self._form.addRow(i18n.tr("Text model"), self._text_model)
-        self._form.addRow(i18n.tr("Text fallbacks"), self._fallbacks)
-        self._form.addRow(self._setup)
-        return active
+        row.addWidget(manage)
+        return group
 
     def _manage_models(self) -> None:
         """Manage the shared cache even when a hosted provider is selected."""
@@ -346,76 +339,88 @@ class ProfilesPage(QtWidgets.QWidget):
         library_whisper.ModelDialog(self._db, self._pipeline_busy, self).exec()
 
     def _sync_models(self) -> None:
-        """Show the active model for each role and reveal local controls for Local Whisper."""
-
+        """Reveal device controls only for local transcription."""
         speech = self._profiles.get(self._speech.currentData())
-        text = self._profiles.get(self._text.currentData())
         self._speech_model.setText(speech.spec.speech_model if speech else "")
-        self._text_model.setText(ai_models.model_label(text) if text else cfg.DEFAULT_OPENAI_TRANSLATION_MODEL)
-        needs_setup = text is None and not self._has_key
-        self._form.setRowVisible(self._setup, needs_setup)
-        self._form.setRowVisible(self._text_model, not needs_setup)
-        self._form.setRowVisible(self._fallbacks, text is not None and self._text.count() > 2)
-        self._form.setRowVisible(self._speech_model, speech is not None)
-        self._form.setRowVisible(self._model, speech is None)
-        self._form.setRowVisible(self._device, speech is None)
+        self._speech_model.setVisible(bool(speech))
+        self._local.setVisible(speech is None)
 
-    def _primary_changed(self) -> None:
-        """A newly selected primary must never retry itself as a fallback."""
-        key = self._text.currentData()
-        self._fallbacks.populate(self._profiles, key, self._fallbacks.ids() if key else ())
-        self._sync_models()
-
-    def _populate(self, text_id: str, speech_id: str, selected: str = "", *, order=None) -> None:
-        """Rebuild choices after editing while preserving valid active selections."""
-
-        if order is None:
-            order = self._fallbacks.ids()
-        blocker = QtCore.QSignalBlocker(self._text)
-        self._text.clear()
-        fallback = i18n.tr("OpenAI from environment") if self._has_key else i18n.tr(ai_profiles.NO_TEXT_PROVIDER)
-        self._text.addItem(fallback, "")
-        self._speech.clear()
-        self._speech.addItem(i18n.tr("Local Whisper"), "")
-        self._list.clear()
-        self._list.setVisible(bool(self._profiles))
-        for button in self._profile_actions:
-            button.setVisible(bool(self._profiles))
-        for profile in self._profiles.values():
-            label = f"{profile.name} · {profile.spec.label}"
-            if profile.spec.text_model:
-                text_label = f"{label} · {ai_models.model_label(profile)}"
-                self._text.addItem(text_label if profile.provider in ai_models.SOURCES else label, profile.id)
-            if profile.spec.speech_model:
-                self._speech.addItem(label, profile.id)
-            self._list.addItem(text_label if profile.spec.text_model else label)
-            if profile.id == selected:
-                self._list.setCurrentRow(self._list.count() - 1)
-        if self._list.count() and self._list.currentRow() < 0:
-            self._list.setCurrentRow(0)
-        # Promote a configured backup if the primary was removed instead of using a paid environment key.
-        if text_id and self._text.findData(text_id) < 0:
-            text_id = next((key for key in order if self._text.findData(key) > 0), "")
-        self._text.setCurrentIndex(max(0, self._text.findData(text_id)))
-        blocker.unblock()
-        self._fallbacks.populate(self._profiles, text_id, order if text_id else ())
-        self._speech.setCurrentIndex(max(0, self._speech.findData(speech_id)))
+    def _populate(self, speech_id: str, selected: str = "") -> None:
+        """Refresh all uses of a profile, e.g. after changing its model."""
+        with QtCore.QSignalBlocker(self._list), QtCore.QSignalBlocker(self._speech):
+            self._speech.clear()
+            self._speech.addItem(i18n.tr("Local Whisper"), "")
+            self._list.clear()
+            for profile in self._profiles.values():
+                spec = profile.spec
+                if spec.speech_model:
+                    self._speech.addItem(f"{profile.name} · {spec.label}", profile.id)
+                model = ai_models.model_label(profile) if spec.text_model else "—"
+                if profile == ai_profiles.ENV and not self._has_key:
+                    model = i18n.tr("Key missing")
+                audio = spec.speech_model or spec.tts_model or "—"
+                item = QtWidgets.QTreeWidgetItem(self._list, [profile.name, spec.label, model, audio])
+                item.setToolTip(0, profile.name)
+                item.setToolTip(3, audio)
+                item.setData(0, QtCore.Qt.ItemDataRole.UserRole, profile.id)
+                item.setToolTip(2, model)
+                if profile == ai_profiles.ENV:
+                    item.setToolTip(0, f"OPENAI_API_KEY · {cfg.DEFAULT_OPENAI_ENV_FILE}")
+                if profile.id == selected:
+                    self._list.setCurrentItem(item)
+            if not self._list.currentItem():
+                self._list.setCurrentItem(self._list.topLevelItem(0))
+            self._list.setVisible(bool(self._profiles))
+            self._list.setColumnHidden(3, not any(p.spec.speech_model or p.spec.tts_model for p in self._profiles.values()))
+            for idx in (0, 1, 3):
+                self._list.resizeColumnToContents(idx)
+                width = self._list.columnWidth(idx)
+                self._list.setColumnWidth(idx, min(width + 10, self.fontMetrics().height() * (15 if idx == 3 else 11)))
+            self._speech.setCurrentIndex(max(0, self._speech.findData(speech_id)))
+        self._orders.update_profiles()
+        self._selection_changed()
         self._sync_models()
         self._draft_changed()
 
     def _selected(self) -> ai_profiles.Profile | None:
-        """Resolve the account behind the selected profile list row."""
+        """Resolve the selected account by stable ID even after editing its name."""
+        if not (item := self._list.currentItem()):
+            return None
+        key = item.data(0, QtCore.Qt.ItemDataRole.UserRole)
+        return self._profiles[key]
 
-        row = self._list.currentRow()
-        return tuple(self._profiles.values())[row] if row >= 0 else None
+    def _select_profile(self, key: str):
+        """Keep the test target in sync with a click on the ordered list."""
+        for idx in range(self._list.topLevelItemCount()):
+            item = self._list.topLevelItem(idx)
+            if item.data(0, QtCore.Qt.ItemDataRole.UserRole) == key:
+                self._list.setCurrentItem(item)
+                break
+
+    def _selection_changed(self):
+        """Keep .env read-only but testable, e.g. alongside a saved OpenAI key."""
+        profile = self._selected()
+        for button in self._profile_actions:
+            button.setVisible(bool(self._profiles))
+            button.setEnabled(profile is not None and profile != ai_profiles.ENV)
+        self._probe.setVisible(profile is not None and (profile != ai_profiles.ENV or self._has_key))
+        if profile:
+            self._probe.select(profile.provider, profile.name)
+
+    def _probe_source(self):
+        """Use a staged key only for the selected profile, e.g. after editing."""
+        profile = self._selected()
+        key = self._keys.get(profile.credential)
+        return profile, {profile.credential: key} if key else {}
 
     def _edit_profile(self, *, add: bool = False) -> None:
         """Collect one replacement key without showing a previously saved secret."""
 
         previous = None if add else self._selected()
-        if previous is None and not add:
+        if not add and previous in (None, ai_profiles.ENV):
             return
-        dialog = _ProfileDialog(previous, self)
+        draft = self._keys.get(previous.credential, "") if previous else ""
+        dialog = _ProfileDialog(previous, self, draft=draft)
         while dialog.exec() == QtWidgets.QDialog.DialogCode.Accepted:
             try:
                 profile, key = dialog.values()
@@ -428,103 +433,38 @@ class ProfilesPage(QtWidgets.QWidget):
             self._profiles[profile.id] = profile
             if key:
                 self._keys[profile.credential] = key
-            self._populate(self._text.currentData(), self._speech.currentData(), profile.id)
+            self._populate(self._speech.currentData(), profile.id)
             break
+        dialog.deleteLater()
 
     def _remove_profile(self) -> None:
         """Stage a removal and return any affected role to its built-in choice."""
 
-        if profile := self._selected():
+        profile = self._selected()
+        if profile and profile != ai_profiles.ENV:
             del self._profiles[profile.id]
-            self._populate(self._text.currentData(), self._speech.currentData())
+            self._populate(self._speech.currentData())
 
     def values(self) -> tuple[ai_profiles.Settings, dict[str, str]]:
         """Return the chosen settings and the pending keys that are still referenced."""
-
-        settings = ai_profiles.Settings(tuple(self._profiles.values()), self._text.currentData(),
-                                        self._speech.currentData(), self._model.currentText(),
-                                        self._device.currentData(), self._fallbacks.ids())
+        profiles = tuple(p for p in self._profiles.values() if p != ai_profiles.ENV)
+        ids, overrides = self._orders.values()
+        settings = ai_profiles.Settings(profiles, ids, self._speech.currentData(), self._model.currentText(),
+                                        self._device.currentData(), overrides)
         keys = {p.credential: self._keys[p.credential] for p in settings.profiles if p.credential in self._keys}
         return settings, keys
-
-
-class _TestDialog(QtWidgets.QDialog):
-    """Run a single explicit check, e.g. transcription with an unsaved Groq profile."""
-
-    def __init__(self, targets: list[ai_probe.Target], keys: dict[str, str], parent):
-        """Explain the sample before the user authorizes a request."""
-
-        super().__init__(parent)
-        self.setWindowTitle(i18n.tr("Test provider"))
-        self._keys = keys
-        self._choice = QtWidgets.QComboBox()
-        for target in targets:
-            self._choice.addItem(target.label, target)
-        self._description = QtWidgets.QLabel()
-        self._result = QtWidgets.QLabel()
-        layout = QtWidgets.QVBoxLayout(self)
-        layout.addWidget(self._choice)
-        for label in (self._description, self._result):
-            label.setWordWrap(True)
-            label.setTextFormat(QtCore.Qt.TextFormat.PlainText)
-            label.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
-            layout.addWidget(label)
-        buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Close)
-        buttons.rejected.connect(self.reject)
-        self._run = buttons.addButton(i18n.tr("Run test"), QtWidgets.QDialogButtonBox.ButtonRole.ActionRole)
-        self._run.clicked.connect(self._start)
-        layout.addWidget(buttons)
-        self._choice.currentIndexChanged.connect(self._reset)
-        self._reset()
-        self.resize(max(480, self.sizeHint().width()), self.fontMetrics().height() * 12)
-
-    def _reset(self) -> None:
-        """Discard the last result when switching accounts or roles."""
-
-        self._description.setText(self._choice.currentData().description)
-        self._result.clear()
-
-    def _start(self) -> None:
-        """Run off the GUI thread with a snapshot of the form's draft credentials."""
-
-        target, keys = self._choice.currentData(), self._keys
-        self._choice.setEnabled(False)
-        self._run.setEnabled(False)
-        library_theme.feedback(self._result, i18n.tr("Testing provider…"), "saving")
-        task = library_workers.BackgroundTask(lambda _: target.run(keys))
-        task.signals.finished.connect(self._finished)
-        task.signals.failed.connect(self._failed)
-        QtCore.QThreadPool.globalInstance().start(task)
-
-    @QtCore.Slot(object)
-    def _finished(self, message: str) -> None:
-        """Show a successful check without marking the profile as saved."""
-
-        self._show_result(i18n.tr("Test passed."), message, "success")
-
-    @QtCore.Slot(str, str)
-    def _failed(self, message: str, _trace: str) -> None:
-        """Keep diagnostic traces out of the result, e.g. for rejected credentials."""
-
-        self._show_result(i18n.tr("Test failed."), message, "error")
-
-    def _show_result(self, title: str, message: str, state: str) -> None:
-        """Keep the result visible and allow another check in the same dialog."""
-
-        library_theme.feedback(self._result, f"{title} {message}", state)
-        self._choice.setEnabled(True)
-        self._run.setEnabled(True)
 
 
 class _ProfileDialog(QtWidgets.QDialog):
     """Enter an account once, then reuse it for the provider's available models."""
 
-    def __init__(self, profile: ai_profiles.Profile | None, parent: QtWidgets.QWidget) -> None:
+    def __init__(self, profile: ai_profiles.Profile | None, parent: QtWidgets.QWidget, *, draft="") -> None:
         """Show the provider's model and only the credential fields it needs."""
 
         super().__init__(parent)
         self.setWindowTitle(i18n.tr("Provider profile"))
         self._previous = profile
+        self._draft = draft
         self._picker = library_ai_models.Picker(profile)
         self._name = QtWidgets.QLineEdit(profile.name if profile else "")
         self._provider = QtWidgets.QComboBox()
@@ -559,6 +499,11 @@ class _ProfileDialog(QtWidgets.QDialog):
         self._signin = QtWidgets.QLabel(i18n.tr(_GUIDE[ai_profiles.Provider.CLAUDE][0]))
         self._signin.setWordWrap(True)
         self._form.addRow(self._signin)
+        self._probe = library_ai_routes.Probe(self._probe_source)
+        self._form.addRow(self._probe)
+        for field in (self._name, self._account, self._key):
+            field.textChanged.connect(self._probe.reset)
+        self._picker.edited.connect(self._probe.reset)
         buttons = QtWidgets.QDialogButtonBox(
             QtWidgets.QDialogButtonBox.StandardButton.Ok | QtWidgets.QDialogButtonBox.StandardButton.Cancel,
         )
@@ -573,6 +518,8 @@ class _ProfileDialog(QtWidgets.QDialog):
 
         provider = ai_profiles.Provider(self._provider.currentData())
         spec = ai_profiles.SPECS[provider]
+        self._key.clear()
+        self._probe.select(provider)
         self._picker.select(provider)
         self._form.setRowVisible(self._picker, provider in ai_models.SOURCES)
         for label, model in ((self._speech_model, spec.speech_model), (self._text_model, spec.text_model),
@@ -585,13 +532,23 @@ class _ProfileDialog(QtWidgets.QDialog):
         reuse = self._previous is not None and self._previous.provider == provider
         self._key.setPlaceholderText(i18n.tr("Leave blank to keep the saved key") if reuse else "")
 
-    def values(self) -> tuple[ai_profiles.Profile, str]:
+    def _probe_source(self):
+        """Test without requiring a display name or saving a draft key."""
+        profile, key = self.values(testing=True)
+        if not key and self._previous and profile.credential == self._previous.credential:
+            key = self._draft
+        return profile, {profile.credential: key} if key else {}
+
+    def values(self, *, testing=False) -> tuple[ai_profiles.Profile, str]:
         """Validate one profile and return its new key separately from its metadata."""
 
         provider = ai_profiles.Provider(self._provider.currentData())
         key = self._key.text().strip() if ai_profiles.SPECS[provider].requires_key else ""
+        name = self._name.text().strip()
+        if testing and not name:
+            name = ai_profiles.SPECS[provider].label
         profile = ai_profiles.Profile.edited(
-            self._name.text(), provider, self._account.text(), key,
+            name, provider, self._account.text(), key,
             previous=self._previous,
         )
         if provider in ai_models.SOURCES:

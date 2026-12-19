@@ -11,7 +11,7 @@ import math
 from pathlib import Path
 from typing import NamedTuple
 
-from lexifluent import cfg
+from lexifluent import ai_profiles, cfg
 from lexifluent import chapters
 from lexifluent import language_pairs
 from lexifluent import openai_client
@@ -61,7 +61,7 @@ class OpenAIChapterer:
     ) -> None:
         self._source = source
         self._files = files
-        self._args = args
+        self._args = ai_profiles.for_purpose(args, ai_profiles.Purpose.CHAPTERS)
 
     def run(self) -> chapters.ChapterSet:
         """Generate chapters in one stateless request plus one repair if needed.

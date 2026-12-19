@@ -11,7 +11,7 @@ import json
 import pydantic as pd
 
 from lexifluent import practice
-from lexifluent import practice_ai
+from lexifluent import ai_profiles, practice_ai
 from lexifluent import vocabulary
 from lexifluent import vocabulary_learning as learning
 
@@ -177,6 +177,8 @@ _MORPHOLOGY = (
 
 class Generator(practice_ai.StructuredGenerator):
     """Share generation and verification across accretion sources; e.g. no fresh grading request for listening."""
+
+    _purpose = ai_profiles.Purpose.VOCABULARY
 
     def analyse(self, jobs: list[dict]) -> list[Analysis]:
         """Discover only grounded lexical facts in one batch; e.g. an English quiz distractor identifies its Dutch counterpart."""

@@ -45,11 +45,12 @@ def main() -> int:
             settings = ai_profiles.load(db) if db.path.is_file() else ai_profiles.Settings()
             args._ai_settings = settings
             args.model, args.device = settings.local_model, settings.local_device
-            if settings.text:
-                args.openai_translation_model = ai_profiles.text_identity(args)
+            translation = settings.chain(ai_profiles.Purpose.TRANSLATION)
+            review = settings.chain(ai_profiles.Purpose.TRANSLATION_REVIEW)
+            if translation or review:
                 limits = {ai_profiles.Provider.CLOUDFLARE: ai_profiles.CLOUDFLARE_TEXT_CUES,
                           ai_profiles.Provider.GROQ: 40}
-                limit = min((limits[p.provider] for p in settings.chain if p.provider in limits), default=0)
+                limit = min((limits[p.provider] for p in (*translation, *review) if p.provider in limits), default=0)
                 if limit:
                     args.openai_translation_chunk_cues = min(args.openai_translation_chunk_cues or limit, limit)
     except (OSError, RuntimeError, ValueError, sqlite3.Error) as exc:

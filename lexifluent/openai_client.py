@@ -43,6 +43,8 @@ def responses_api_request(args: argparse.Namespace, payload: dict[str, object]) 
 
     chain = ai_profiles.text_chain(args)
     if not chain:
+        if ai_profiles.text_disabled(args):
+            raise RuntimeError(ai_profiles.setup_help())
         root = ai_profiles.SPECS[ai_profiles.Provider.OPENAI].base_url
         return _request(args, f"{root}/responses", "OpenAI", api_key(args), payload)
     return ai_quota.route(chain, lambda profile: _generate(args, profile, payload))
@@ -72,7 +74,8 @@ def _generate(args, profile, payload):
         return {"output_text": output, "usage": data["usage"], "provider": profile.spec.label}
     root = profile.api_root()
     if profile.provider in {ai_profiles.Provider.OPENAI, ai_profiles.Provider.FREEMODEL}:
-        return _request(args, f"{root}/responses", profile.spec.label, profile.api_key(), payload)
+        key = api_key(args) if profile.id == ai_profiles.ENV.id else profile.api_key()
+        return _request(args, f"{root}/responses", profile.spec.label, key, payload)
     if profile.provider == ai_profiles.Provider.CLOUDFLARE:
         return _cloudflare_request(args, profile, payload)
     return _chat_request(args, profile, payload)

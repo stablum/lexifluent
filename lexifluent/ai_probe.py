@@ -5,56 +5,41 @@ import io
 from typing import NamedTuple
 import wave
 
-from lexifluent import ai_http, ai_models, ai_profiles, cfg, i18n, resource_usage, whisper_cloud
+from lexifluent import ai_http, ai_profiles, cfg, i18n, resource_usage, whisper_cloud
+
+
+def description(role: resource_usage.Kind) -> str:
+    """Describe what leaves the computer, e.g. a second of generated silence."""
+
+    if role == resource_usage.Kind.SPEECH:
+        return i18n.tr("Check access to the voice catalog without generating speech.")
+    if role == resource_usage.Kind.TRANSCRIPTION:
+        return i18n.tr("Send one second of generated silence to the transcription model. This may use quota.")
+    return i18n.tr("Ask the text model to reply with OK. This may use quota.")
 
 
 class Target(NamedTuple):
     """Distinguish the roles of the same account, e.g. Groq text and transcription."""
 
-    profile: ai_profiles.Profile | None
+    profile: ai_profiles.Profile
     role: resource_usage.Kind
-
-    @property
-    def label(self) -> str:
-        """Identify the exact account and model before any request is sent."""
-
-        if self.profile is None:
-            return f"{i18n.tr('OpenAI from environment')} · {cfg.DEFAULT_OPENAI_TRANSLATION_MODEL}"
-        spec = self.profile.spec
-        if self.role == resource_usage.Kind.TEXT:
-            model = ai_models.model_label(self.profile)
-        elif self.role == resource_usage.Kind.TRANSCRIPTION:
-            model = f"{i18n.tr('Transcription')} · {spec.speech_model}"
-        else:
-            model = i18n.tr("Text to speech")
-        return f"{self.profile.name} · {spec.label} · {model}"
-
-    @property
-    def description(self) -> str:
-        """Describe what leaves the computer, e.g. a second of generated silence."""
-
-        if self.role == resource_usage.Kind.SPEECH:
-            return i18n.tr("Check access to the voice catalog without generating speech.")
-        if self.role == resource_usage.Kind.TRANSCRIPTION:
-            return i18n.tr("Send one second of generated silence to the transcription model. This may use quota.")
-        return i18n.tr("Ask the text model to reply with OK. This may use quota.")
 
     def run(self, keys: dict[str, str]) -> str:
         """Use only the selected account for this request, without publishing any edits."""
 
-        settings = ai_profiles.Settings()
-        if self.profile:
-            settings = settings._replace(profiles=(self.profile,))
-            if self.role == resource_usage.Kind.TEXT:
-                settings = settings._replace(text_id=self.profile.id)
-            elif self.role == resource_usage.Kind.TRANSCRIPTION:
-                settings = settings._replace(speech_id=self.profile.id)
+        env = self.profile == ai_profiles.ENV
+        settings = ai_profiles.Settings(() if env else (self.profile,))
+        if self.role == resource_usage.Kind.TEXT:
+            settings = settings._replace(text_ids=(self.profile.id,))
+        elif self.role == resource_usage.Kind.TRANSCRIPTION:
+            settings = settings._replace(speech_id=self.profile.id)
         with ai_profiles.snapshot(settings, draft_keys=keys):
             try:
-                if self.profile and self.profile.spec.requires_key:
+                if env:
+                    if not ai_profiles.environment_key(cfg.DEFAULT_OPENAI_ENV_FILE):
+                        raise ValueError
+                elif self.profile.spec.requires_key:
                     self.profile.api_key()
-                elif not self.profile and not ai_profiles.environment_key(cfg.DEFAULT_OPENAI_ENV_FILE):
-                    raise ValueError
             except (RuntimeError, ValueError, OSError):
                 raise RuntimeError(i18n.tr("Could not read the API key. Check your profile and credential store.")) from None
             try:
@@ -72,7 +57,7 @@ class Target(NamedTuple):
                 raise RuntimeError(i18n.tr("Could not reach the provider. Check the connection and try again.")) from None
             except ai_http.UpstreamLimit as exc:
                 message = i18n.tr("The model host is temporarily overloaded. Try again later or choose another model.")
-                if self.profile and self.profile.provider == ai_profiles.Provider.OPENROUTER and self.profile.spec.text_model.endswith(":free"):
+                if self.profile.provider == ai_profiles.Provider.OPENROUTER and self.profile.spec.text_model.endswith(":free"):
                     message = i18n.tr("The model host is temporarily overloaded. Try again later or select openrouter/free.")
                 delay = exc.retry_after or ""
                 if delay.isascii() and delay.isdigit() and len(delay) <= 6:
@@ -89,7 +74,7 @@ class Target(NamedTuple):
 
         if status in {402, 429}:
             message = i18n.tr("Check the provider’s quota, rate limits and billing.")
-        elif self.profile and not self.profile.spec.requires_key:
+        elif not self.profile.spec.requires_key:
             message = i18n.tr("Check the local sign-in and subscription.")
         elif status in {401, 403}:
             message = i18n.tr("Access denied. Check the API key, account and permissions.")
@@ -123,19 +108,3 @@ class Target(NamedTuple):
             stream.writeframes(bytes(32_000))
         work = ai_http.Work(self.role, self.profile.spec.speech_model, audio_ms=1000)
         whisper_cloud.transcribe_clip(self.profile, "en", audio.getvalue(), work, timeout=30, retries=0)
-
-
-def targets(settings: ai_profiles.Settings, has_key: bool) -> list[Target]:
-    """Offer active roles first and include draft profiles before their first save."""
-
-    roles = resource_usage.Kind
-    choices = [Target(None, roles.TEXT)] if has_key else []
-    for profile in settings.profiles:
-        if profile.spec.text_model:
-            choices.append(Target(profile, roles.TEXT))
-        if profile.spec.speech_model:
-            choices.append(Target(profile, roles.TRANSCRIPTION))
-        if profile.spec.tts_model:
-            choices.append(Target(profile, roles.SPEECH))
-    priority = [Target(settings.text, roles.TEXT), Target(settings.speech, roles.TRANSCRIPTION)]
-    return sorted(choices, key=lambda item: priority.index(item) if item in priority else len(priority))

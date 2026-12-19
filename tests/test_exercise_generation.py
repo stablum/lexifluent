@@ -51,7 +51,7 @@ class ExerciseRecoveryTests(unittest.TestCase):
         self.db = library_db.LibraryDb(root / "library" / "catalog.sqlite3")
         self.db.initialize()
         profile = ai_profiles.Profile.edited("Workers AI", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-token")
-        self.enterContext(ai_profiles.snapshot(ai_profiles.Settings((profile,), text_id=profile.id)))
+        self.enterContext(ai_profiles.snapshot(ai_profiles.Settings((profile,), (profile.id,))))
 
     def test_sound_round_can_start_with_no_workers_ai(self):
         """Supply reviewed Dutch contrasts for saved words and still prepare their audio."""
@@ -140,8 +140,11 @@ class WorkersAIExerciseTests(unittest.TestCase):
                     for item in saved.get("profiles", []) if item["provider"] == provider.value]
         if not profiles:
             raise RuntimeError("The selected catalog has no saved Cloudflare Workers AI profile")
-        profile = next((item for item in profiles if item.id == saved.get("text_id")), profiles[0])
-        cls.settings = ai_profiles.Settings((profile,), text_id=profile.id)
+        default = saved.get("text_ids") or [saved.get("text_id")]
+        order = saved.get("overrides", {}).get("practice", default)
+        by_id = {item.id: item for item in profiles}
+        profile = next((by_id[key] for key in order if key in by_id), profiles[0])
+        cls.settings = ai_profiles.Settings((profile,), (profile.id,))
         profile.api_key()  # Fail before running every track if this process cannot access the vault.
 
     def test_word_quizzes(self):
@@ -219,7 +222,7 @@ class WorkersAIExerciseTests(unittest.TestCase):
             finally:
                 entries = resource_usage.Ledger(root).entries()
                 workers = [entry.usage for entry in entries if entry.kind == resource_usage.Kind.TEXT
-                           and entry.provider == self.settings.text.spec.label]
+                           and entry.provider == self.settings.chain()[0].spec.label]
                 attempts = sum(usage.attempts for usage in workers)
                 replies = sum(usage.responses for usage in workers)
                 print(f"  {name}: {replies}/{attempts} Workers AI HTTP replies in {time.monotonic() - started:.1f}s", flush=True)

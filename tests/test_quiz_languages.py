@@ -27,7 +27,7 @@ class QuizLanguages(unittest.TestCase):
     def test_workers_retries_german_choices(self):
         """Even an always-approving auditor must never publish kaufen and geben."""
         profile = ai_profiles.Profile.edited("Workers AI", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-token")
-        settings = ai_profiles.Settings((profile,), profile.id)
+        settings = ai_profiles.Settings((profile,), (profile.id,))
         attempts = []
 
         def respond(request, **kwargs):

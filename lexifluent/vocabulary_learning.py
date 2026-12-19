@@ -10,7 +10,7 @@ from typing import Literal
 import pydantic as pd
 
 from lexifluent import practice
-from lexifluent import practice_ai
+from lexifluent import ai_profiles, practice_ai
 from lexifluent import vocabulary
 
 
@@ -95,6 +95,8 @@ class Capture(pd.BaseModel):
 
 class LearningGenerator(practice_ai.StructuredGenerator):
     """Enrich existing corrections once without altering grades; e.g. recover a previously recorded veilig/zeker confusion."""
+
+    _purpose = ai_profiles.Purpose.VOCABULARY
 
     def extract(self, document: dict) -> Corrections:
         """Reuse saved correction evidence rather than re-evaluating the answer; e.g. historical enrichment spends no question-generation tokens."""
