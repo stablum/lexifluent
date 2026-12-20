@@ -123,6 +123,9 @@ class UpdateCheck(QtCore.QObject):
         self._stopped = False
         self._checking = False
         self._manual = False
+        # A manual check must be able to start even when every practice worker is busy.
+        self._pool = QtCore.QThreadPool(self)
+        self._pool.setMaxThreadCount(1)
         self._timer = QtCore.QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.timeout.connect(self._check)
@@ -155,7 +158,7 @@ class UpdateCheck(QtCore.QObject):
         task = library_workers.BackgroundTask(self._latest)
         task.signals.finished.connect(self._finished)
         task.signals.failed.connect(self._failed)
-        QtCore.QThreadPool.globalInstance().start(task)
+        self._pool.start(task)
 
     @staticmethod
     def _latest(_report) -> releases.Release | None:

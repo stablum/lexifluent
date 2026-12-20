@@ -583,7 +583,9 @@ saving fails so you can retry after unlocking the keyring.
 
 The desktop app checks GitHub version tags in the background shortly after
 startup and once a day while it is open. Click the status bar (including the
-installed version) to check immediately. A newer stable version adds an
+installed version) to check immediately. Update checks run on a dedicated
+worker so they can start even when practice preparation and corrections
+occupy all shared workers. A newer stable version adds an
 **Update available** action next to the installed version in the status bar.
 In a Git checkout, select **Update available** to quit Lexifluent and start the
 updater. It waits for the desktop and its tray icon to exit, shows installation
