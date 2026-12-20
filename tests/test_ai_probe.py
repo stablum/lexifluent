@@ -32,8 +32,9 @@ class ProbeTests(unittest.TestCase):
     def test_text_models_and_draft_key_isolation(self):
         """Use the temporary key for just the selected provider and ignore unrelated active accounts."""
 
-        for provider in (ai_profiles.Provider.GROQ, ai_profiles.Provider.CLOUDFLARE,
-                         ai_profiles.Provider.OPENAI, ai_profiles.Provider.FREEMODEL, ai_profiles.Provider.OPENROUTER):
+        for provider, spec in ai_profiles.SPECS.items():
+            if not spec.text_model or not spec.requires_key:
+                continue
             profile = self._profile(provider)
             target = ai_probe.Target(profile, resource_usage.Kind.TEXT)
             self.assertEqual(target.profile, profile)
@@ -76,6 +77,25 @@ class ProbeTests(unittest.TestCase):
                 self.send.return_value = b'{"output_text":"OK","choices":[{"message":{"content":"OK"}}]}'
                 ai_probe.Target(profile, resource_usage.Kind.TEXT).run({})
                 self.assertEqual(json.loads(self.send.call_args.args[0].body)[key], expected)
+
+    def test_sambanova_efforts(self):
+        """Check each SambaCloud probe on the wire, e.g. Gemma takes a boolean switch."""
+        base = self._profile(ai_profiles.Provider.SAMBANOVA)
+        self.send.return_value = b'{"choices":[{"message":{"content":"OK"}}]}'
+        for model, effort in (("gpt-oss-120b", "medium"), ("GLM-5.3", "max"), ("MiniMax-M3.1-Flash", "xhigh"),
+                              ("gemma-4-31B-it", "off"), ("gemma-4-31B-it", "on"), ("GLM-5.3", "")):
+            with self.subTest(model=model, effort=effort):
+                profile = base._replace(model=model, effort=effort)
+                ai_probe.Target(profile, resource_usage.Kind.TEXT).run({})
+                body = json.loads(self.send.call_args.args[0].body)
+                self.assertEqual(body["model"], model)
+                self.assertEqual(body["max_completion_tokens"], 128 if effort == "off" else 2048)
+                if effort in ("on", "off"):
+                    self.assertEqual(body["chat_template_kwargs"], {"enable_thinking": effort == "on"})
+                    self.assertNotIn("reasoning_effort", body)
+                else:
+                    self.assertEqual(body.get("reasoning_effort"), effort or None)
+                    self.assertNotIn("chat_template_kwargs", body)
 
     def test_silent_transcription(self):
         """Send a valid in-memory WAV through both hosted Whisper adapters."""

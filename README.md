@@ -1285,10 +1285,11 @@ learns separately for each task, even when two tasks inherit the same order.
 The saved order and the model list used to identify reusable work stay stable.
 
 Keep the profiles you want to compete next to one another. Free OpenRouter
-variants, Workers Free models, direct ModelScope quota models and **Groq**
-form one group. Other profiles form a separate group. Groq is treated as
+variants, Workers Free models, direct ModelScope quota models, **Groq** and
+**SambaNova** GPT-OSS 120B and Gemma 4 31B form one group. Other profiles
+form a separate group. Groq and these two SambaNova models are treated as
 free-tier eligible regardless of account plan. Check your plan before adding
-it. Listed accounts may receive the same text and use quota or incur charges.
+them. Listed accounts may receive the same text and use quota or incur charges.
 Keep paid profiles out of the list for free-only use. A later group can take
 over on quota or payment limits (HTTP 429 or 402).
 
@@ -1371,6 +1372,7 @@ card and account requirements, and links to current plan details.
 | OpenRouter | — | GLM-5.3 Free by default, selectable free and paid models | — |
 | ModelScope | — | Qwen 3.8 27B by default, selectable | — |
 | Groq | Hosted Whisper Large v3 Turbo | Qwen 3.8 27B by default, selectable | — |
+| SambaNova | — | GPT-OSS 120B by default, selectable | — |
 | Cloudflare Workers AI | Hosted Whisper Large v3 Turbo | Gemma 4 26B A4B by default, selectable Workers Free models | — |
 | Speechify | — | — | Simba 3.5 |
 | Cartesia | — | — | Sonic 3.6 |
@@ -1381,6 +1383,29 @@ add an **OpenRouter** profile in **AI providers**, then use **Add to order** und
 selection with `--library-ai`. New profiles suggest `z-ai/glm-5.3:free`.
 Existing 0.7.109 profiles retain their paid `~openai/gpt-luna-latest` route.
 Edit those profiles to switch to a free model.
+
+For **SambaNova**, create a [SambaCloud API key](https://cloud.sambanova.ai/apis)
+and choose **AI providers → Add profile… → SambaNova**. Select a model and
+**Thinking effort**, then choose **Run test** to check the draft. Add the
+profile to **Text provider order** and **Save**. The CLI uses the same order
+with `--library-ai`. **Automatic** leaves reasoning to SambaNova.
+
+| SambaNova model | Thinking effort in addition to Automatic |
+| --- | --- |
+| `gpt-oss-120b` (default) | low, medium, high |
+| `gemma-4-31B-it` | off, on |
+| `GLM-5.3` | low, high, max |
+| `MiniMax-M3.1-Flash` | low, medium, high, xhigh, max |
+
+The picker checks the [public catalog](https://api.sambanova.ai/v1/models)
+without sending a key and keeps built-in suggestions if offline. SambaNova
+lists these as [preview models](https://docs.sambanova.ai/docs/en/models/sambacloud-models).
+**[Free quota]** marks GPT-OSS and Gemma on accounts without a payment method.
+Linking a payment method switches the account to the Developer tier. Check
+[SambaNova limits](https://docs.sambanova.ai/docs/en/models/rate-limits)
+before enabling background work. Lexifluent treats GLM and MiniMax as paid
+because the free-tier table does not list them. Tests also use quota and can
+allow up to 2,048 output tokens for automatic reasoning.
 
 Choose **ModelScope (.ai)** for an [international token](https://modelscope.ai/my/myaccesstoken)
 or **ModelScope (.cn)** for a [Chinese site token](https://modelscope.cn/my/myaccesstoken).

@@ -11,6 +11,10 @@ from urllib import request
 from lexifluent import ai_http, ai_profiles, ai_thinking, i18n
 
 
+# Keep routing eligibility explicit even if the suggested model changes.
+_SAMBA_QUOTA = {"gpt-oss-120b", "gemma-4-31B-it"}
+
+
 class Model(NamedTuple):
     """Keep request capabilities alongside an ID, e.g. a chat model without native schemas."""
 
@@ -20,7 +24,9 @@ class Model(NamedTuple):
     efforts: tuple[str, ...] = ()
 
     def quota(self, provider: ai_profiles.Provider) -> bool:
-        """Bare ModelScope IDs use quota credits, e.g. :DashScope selects external billing."""
+        """Identify routes with a published allowance, e.g. direct ModelScope IDs."""
+        if provider == ai_profiles.Provider.SAMBANOVA:
+            return self.id in _SAMBA_QUOTA
         return provider in ai_profiles.MODELSCOPE_REGIONS and ":" not in self.id
 
     @property
@@ -90,24 +96,37 @@ def _modelscope(provider: ai_profiles.Provider) -> list[Model]:
             if family.fullmatch(name := row["id"]) and not excluded.search(name)]
 
 
+def _sambanova() -> list[Model]:
+    """Intersect the public feed with supported chat models, e.g. drop retired previews."""
+    provider = ai_profiles.Provider.SAMBANOVA
+    spec = ai_profiles.SPECS[provider]
+    rows = json.loads(_read(spec.base_url + "/models"))["data"]
+    supported = {spec.text_model, *OPTIONS[provider]}
+    return [Model(row["id"]) for row in rows if row["id"] in supported and row.get("active", True)]
+
+
 SOURCES = {
+    ai_profiles.Provider.SAMBANOVA: _sambanova,
     ai_profiles.Provider.CLOUDFLARE: _workers,
     ai_profiles.Provider.OPENROUTER: _openrouter,
     **{region: functools.partial(_modelscope, region) for region in ai_profiles.MODELSCOPE_REGIONS},
 }
-# Account lists stay local to the editor. Never reuse one key's entitlements for another.
+# Built-in alternatives are available even if a catalog refresh fails.
 OPTIONS = {
+    ai_profiles.Provider.SAMBANOVA: ("gemma-4-31B-it", "GLM-5.3", "MiniMax-M3.1-Flash"),
     ai_profiles.Provider.GROQ: ("openai/gpt-oss-20b", "openai/gpt-oss-120b"),
     ai_profiles.Provider.OPENAI: ("gpt-6.2-sol", "gpt-6.3-astra"),
     ai_profiles.Provider.FREEMODEL: ("gpt-6.2-sol", "gpt-6.3-astra"),
     ai_profiles.Provider.CLAUDE: ("sonnet", "opus"),
 }
 SELECTABLE = SOURCES.keys() | OPTIONS.keys()
+# Account lists stay local to the editor. Never reuse one key's entitlements for another.
+ACCOUNT_CATALOGS = OPTIONS.keys() - SOURCES.keys() - {ai_profiles.Provider.CLAUDE}
 
 
 def account_models(provider: ai_profiles.Provider, key: str) -> tuple[Model, ...]:
     """Limit account results to text families, e.g. skip Whisper and safety classifiers."""
-    if not key or provider not in OPTIONS or provider == ai_profiles.Provider.CLAUDE:
+    if not key or provider not in ACCOUNT_CATALOGS:
         raise ValueError("Missing model catalog credentials")
     req = request.Request(ai_profiles.SPECS[provider].base_url + "/models")
     req.add_unredirected_header("Authorization", f"Bearer {key}")
@@ -145,7 +164,7 @@ def catalog(provider: ai_profiles.Provider, *, refresh: bool = False) -> tuple[M
 
 def label(model: Model, provider: ai_profiles.Provider | None = None) -> str:
     """Keep billing visible even when the end of a long model ID is clipped."""
-    if provider in OPTIONS and provider != ai_profiles.Provider.OPENAI:
+    if provider in OPTIONS and provider not in SOURCES and provider != ai_profiles.Provider.OPENAI:
         return model.id
     if model.quota(provider):
         tier = i18n.tr("Free quota")

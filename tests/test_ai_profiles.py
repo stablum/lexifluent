@@ -130,8 +130,7 @@ class ProviderRequestTests(unittest.TestCase):
                 profile = _profile(provider)
                 settings = profiles.Settings((profile,), (profile.id,))
                 args = argparse.Namespace(_ai_settings=settings)
-                chat = provider in {*profiles.MODELSCOPE_REGIONS, profiles.Provider.GROQ,
-                                    profiles.Provider.CLOUDFLARE, profiles.Provider.OPENROUTER}
+                chat = provider not in {profiles.Provider.OPENAI, profiles.Provider.FREEMODEL}
                 answer = '{"ok":true}'
                 response = ({"choices": [{"message": {"content": answer}, "finish_reason": "stop"}],
                              "usage": {"prompt_tokens": 10}} if chat else {"output_text": answer})
@@ -142,6 +141,10 @@ class ProviderRequestTests(unittest.TestCase):
                 actual = json.loads(req.body)
                 self.assertEqual(actual["model"], profile.spec.text_model)
                 self.assertEqual(openai_client.response_output_text(result), answer)
+                if provider == profiles.Provider.SAMBANOVA:
+                    self.assertEqual(req.url, "https://api.sambanova.ai/v1/chat/completions")
+                    self.assertEqual(actual["model"], "gpt-oss-120b")
+                    self.assertNotIn("reasoning_effort", actual)
                 if provider == profiles.Provider.OPENROUTER:
                     self.assertEqual(req.url, "https://openrouter.ai/api/v1/chat/completions")
                     self.assertEqual(actual["model"], "z-ai/glm-5.3:free")

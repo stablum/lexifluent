@@ -68,6 +68,21 @@ class RoutingTests(unittest.TestCase):
         self.assertNotIn("chat_template_kwargs", second)
         self.assertEqual(second["reasoning"], {"effort": "max"})
 
+    def test_sambanova_backup(self):
+        """A limited OpenRouter profile must not pass its routing or effort settings to SambaNova."""
+        primary = self.settings.chain()[1]._replace(effort="max")
+        backup = ai_profiles.Profile.edited("Backup", ai_profiles.Provider.SAMBANOVA, "", "fake")
+        profiles = (primary, backup._replace(effort="low"))
+        self.args._ai_settings = ai_profiles.Settings(profiles, (primary.id, backup.id))
+        self.read.side_effect = [ai_http.RequestError("quota", status=429), b'{"choices":[{"message":{"content":"{}"}}]}']
+        self._send()
+        first, second = [json.loads(c.args[0].data) for c in self.read.call_args_list]
+        self.assertEqual(first["reasoning"], {"effort": "max"})
+        self.assertEqual(second["reasoning_effort"], "low")
+        self.assertNotIn("reasoning", second)
+        self.assertNotIn("provider", second)
+        self.assertEqual(first["response_format"], second["response_format"])
+
     def test_quota_switch_and_reset(self):
         """A rate-limited key is skipped by subsequent jobs until Retry-After expires."""
         limit = error.HTTPError("url", 429, "limit", {"Retry-After": "30"}, io.BytesIO(b"limited"))
@@ -244,6 +259,45 @@ class ModelTests(unittest.TestCase):
             reopened = library_ai_settings._ProfileDialog(profile, None)
             self.addCleanup(reopened.deleteLater)
             self.assertEqual(reopened.values()[0].model, profile.model)
+
+    def test_sambanova_catalog_and_efforts(self):
+        """Keep profile effort through refresh and reopening, e.g. GLM max after Gemma off."""
+        provider = ai_profiles.Provider.SAMBANOVA
+        levels = {
+            "gpt-oss-120b": ["", "low", "medium", "high"],
+            "gemma-4-31B-it": ["", "off", "on"],
+            "GLM-5.3": ["", "low", "high", "max"],
+            "MiniMax-M3.1-Flash": ["", "low", "medium", "high", "xhigh", "max"],
+        }
+        rows = [{"id": name} for name in (*levels, "unknown-embedding")]
+        with mock.patch.object(ai_models, "_read", return_value=json.dumps({"data": rows})) as read:
+            models = ai_models.SOURCES[provider]()
+        read.assert_called_once_with("https://api.sambanova.ai/v1/models")
+        self.assertNotIn(provider, ai_models.ACCOUNT_CATALOGS)
+        self.assertEqual({m.id for m in models}, set(levels))
+        profile = ai_profiles.Profile.edited("Samba", provider, "", "fake")
+        dialog = library_ai_settings._ProfileDialog(profile, None)
+        self.addCleanup(dialog.deleteLater)
+        picker = dialog._picker
+        picker._loaded((provider, models))
+        indices = {picker._combo.itemData(i).id: i for i in range(picker._combo.count())}
+        self.assertEqual(indices.keys(), levels.keys())
+        for name, idx in indices.items():
+            picker._combo.setCurrentIndex(idx)
+            choices = [picker._effort.itemData(i) for i in range(picker._effort.count())]
+            self.assertEqual(choices, levels[name])
+            self.assertEqual(picker.effort(), "")
+            quota = name in {"gpt-oss-120b", "gemma-4-31B-it"}
+            self.assertEqual(ai_health.allowance(dialog.values()[0]), quota)
+            self.assertIn("[Free quota]" if quota else "[Paid]", picker._combo.currentText())
+            picker._effort.setCurrentIndex(1 if name == "gemma-4-31B-it" else len(choices) - 1)
+        picker._combo.setCurrentIndex(indices["GLM-5.3"])
+        picker._loaded((provider, models))
+        saved = dialog.values()[0]
+        self.assertEqual((saved.model, saved.effort), ("GLM-5.3", "max"))
+        reopened = library_ai_settings._ProfileDialog(saved, None)
+        self.addCleanup(reopened.deleteLater)
+        self.assertEqual(reopened._picker._effort.currentData(), "max")
 
     def test_modelscope_catalog(self):
         """Filter image and embedding routes even when the feed omits modality metadata."""

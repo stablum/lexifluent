@@ -41,7 +41,10 @@ def levels(provider: ai_profiles.Provider, name: str) -> tuple[str, ...]:
                 return ("none", "default", *_LEVELS)
             if model.startswith("openai/gpt-oss"):
                 return _LEVELS
-        case ai_profiles.Provider.CLOUDFLARE | ai_profiles.Provider.MODELSCOPE | ai_profiles.Provider.MODELSCOPE_AI:
+        case ai_profiles.Provider.SAMBANOVA if model == "minimax-m3.1-flash":
+            return (*_LEVELS, "xhigh", "max")
+        case (ai_profiles.Provider.CLOUDFLARE | ai_profiles.Provider.MODELSCOPE |
+              ai_profiles.Provider.MODELSCOPE_AI | ai_profiles.Provider.SAMBANOVA):
             if "qwen4-" in model:
                 return ("off", "low", "high", "xhigh")
             if "qwen3.8" in model:

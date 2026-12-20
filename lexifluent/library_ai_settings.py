@@ -18,7 +18,7 @@ from lexifluent import library_settings
 from lexifluent import library_workers
 
 
-# Allowances checked against these provider pages on 2026-12-07.
+# Each provider links to its current plan or account requirements.
 _GUIDE = {
     ai_profiles.Provider.OPENAI: (
         i18n.mark("Uses OpenAI API billing. Eligible accounts that opt in to share API traffic can receive daily "
@@ -51,6 +51,10 @@ _GUIDE = {
         i18n.mark("No card required on Free. Published daily limits include up to 200,000 Qwen tokens and "
                   "8 hours of Whisper audio. Shorter rate limits also apply."),
         "https://console.groq.com/docs/rate-limits",
+    ),
+    ai_profiles.Provider.SAMBANOVA: (
+        library_ai_models.SAMBA_BILLING,
+        "https://docs.sambanova.ai/docs/en/models/rate-limits",
     ),
     ai_profiles.Provider.CLOUDFLARE: (
         i18n.mark("No card required on Workers Free. Text and transcription share 10,000 Neurons each day. "

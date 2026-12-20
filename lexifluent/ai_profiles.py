@@ -67,6 +67,7 @@ class Provider(StrEnum):
     MODELSCOPE_AI = "modelscope_ai"
     MODELSCOPE = "modelscope"
     GROQ = "groq"
+    SAMBANOVA = "sambanova"
     CLOUDFLARE = "cloudflare"
     SPEECHIFY = "speechify"
     CARTESIA = "cartesia"
@@ -97,6 +98,7 @@ SPECS = {
     Provider.MODELSCOPE_AI: ProviderSpec("ModelScope (.ai)", "https://api-inference.modelscope.ai/v1", "Qwen/Qwen3.8-27B"),
     Provider.MODELSCOPE: ProviderSpec("ModelScope (.cn)", "https://api-inference.modelscope.cn/v1", "Qwen/Qwen3.8-27B"),
     Provider.GROQ: ProviderSpec("Groq", "https://api.groq.com/openai/v1", "qwen/qwen3.8-27b", "whisper-large-v3-turbo"),
+    Provider.SAMBANOVA: ProviderSpec("SambaNova", "https://api.sambanova.ai/v1", "gpt-oss-120b"),
     Provider.CLOUDFLARE: ProviderSpec(
         "Cloudflare Workers AI", "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai",
         "@cf/google/gemma-4-26b-a4b-it", "@cf/openai/whisper-large-v3-turbo",
