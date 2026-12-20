@@ -72,7 +72,21 @@ def _workers() -> list[Model]:
     return [Model(name) for name in priced - paid if name.rsplit("/", 1)[-1] in active]
 
 
-SOURCES = {ai_profiles.Provider.CLOUDFLARE: _workers, ai_profiles.Provider.OPENROUTER: _openrouter}
+def _modelscope() -> list[Model]:
+    """The public feed lacks modalities, so limit discovery to known chat families."""
+    root = ai_profiles.SPECS[ai_profiles.Provider.MODELSCOPE].base_url
+    rows = json.loads(_read(root + "/models"))["data"]
+    family = re.compile(r"(?:Qwen/Qwen[3-9]|deepseek-ai/DeepSeek-[VR]|MiniMax/MiniMax-M|ZhipuAI/GLM-|moonshotai/Kimi-)[\w.-]*", re.I)
+    excluded = re.compile("image|embed|rerank|audio|tts|asr|guard|vision|omni|base|thinking", re.I)
+    return [Model(name, prompt_schema=True) for row in rows
+            if family.fullmatch(name := row["id"]) and not excluded.search(name)]
+
+
+SOURCES = {
+    ai_profiles.Provider.CLOUDFLARE: _workers,
+    ai_profiles.Provider.OPENROUTER: _openrouter,
+    ai_profiles.Provider.MODELSCOPE: _modelscope,
+}
 # Account lists stay local to the editor. Never reuse one key's entitlements for another.
 OPTIONS = {
     ai_profiles.Provider.GROQ: ("openai/gpt-oss-20b", "openai/gpt-oss-120b"),
@@ -123,7 +137,7 @@ def catalog(provider: ai_profiles.Provider, *, refresh: bool = False) -> tuple[M
 
 def label(model: Model, provider: ai_profiles.Provider | None = None) -> str:
     """Keep billing visible even when the end of a long model ID is clipped."""
-    if provider in OPTIONS and provider != ai_profiles.Provider.OPENAI:
+    if provider == ai_profiles.Provider.MODELSCOPE or (provider in OPTIONS and provider != ai_profiles.Provider.OPENAI):
         return model.id
     if model.free:
         tier = i18n.tr("Workers Free") if model.id.startswith("@cf/") else i18n.tr("Free")
@@ -138,5 +152,5 @@ def model_label(profile: ai_profiles.Profile) -> str:
     """Repeat the selected tier outside the editor, e.g. for an OpenRouter fallback."""
     name = profile.spec.text_model
     if profile.provider in SOURCES or profile.provider == ai_profiles.Provider.OPENAI:
-        return label(Model(name, profile.prompt_schema, profile.funding))
+        return label(Model(name, profile.prompt_schema, profile.funding), profile.provider)
     return name

@@ -64,6 +64,7 @@ class Provider(StrEnum):
     CLAUDE = "claude"
     FREEMODEL = "freemodel"
     OPENROUTER = "openrouter"
+    MODELSCOPE = "modelscope"
     GROQ = "groq"
     CLOUDFLARE = "cloudflare"
     SPEECHIFY = "speechify"
@@ -90,6 +91,7 @@ SPECS = {
     Provider.CLAUDE: ProviderSpec("Claude subscription", "", "claude-haiku-5-5", requires_key=False),
     Provider.FREEMODEL: ProviderSpec("FreeModel", "https://freemodel.in/v1", cfg.DEFAULT_OPENAI_TRANSLATION_MODEL),
     Provider.OPENROUTER: ProviderSpec("OpenRouter", "https://openrouter.ai/api/v1", GLM_53_FREE),
+    Provider.MODELSCOPE: ProviderSpec("ModelScope", "https://api-inference.modelscope.cn/v1", "Qwen/Qwen3.8-27B"),
     Provider.GROQ: ProviderSpec("Groq", "https://api.groq.com/openai/v1", "qwen/qwen3.8-27b", "whisper-large-v3-turbo"),
     Provider.CLOUDFLARE: ProviderSpec(
         "Cloudflare Workers AI", "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai",

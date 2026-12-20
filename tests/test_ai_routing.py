@@ -216,6 +216,17 @@ class ModelTests(unittest.TestCase):
             self.addCleanup(reopened.deleteLater)
             self.assertEqual(reopened.values()[0].model, profile.model)
 
+    def test_modelscope_catalog(self):
+        """Filter image and embedding routes even when the feed omits modality metadata."""
+        provider = ai_profiles.Provider.MODELSCOPE
+        ids = ["Qwen/Qwen3.5-27B", "Qwen/Qwen-Image-Edit", "Qwen/Qwen3-Embedding-8B"]
+        feed = json.dumps({"data": [{"id": name} for name in ids]})
+        with mock.patch.object(ai_models, "_read", return_value=feed) as read:
+            models = ai_models.SOURCES[provider]()
+        read.assert_called_once_with("https://api-inference.modelscope.cn/v1/models")
+        self.assertEqual(models, [ai_models.Model(ids[0], prompt_schema=True)])
+        self.assertEqual(ai_models.label(models[0], provider), ids[0])
+
     def test_groq_catalog(self):
         """Only offer active text models, e.g. exclude Whisper and retired routes."""
         ids = ["openai/gpt-oss-20b", "whisper-large-v3", "openai/gpt-oss-safeguard-20b"]

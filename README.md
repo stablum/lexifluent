@@ -1335,6 +1335,7 @@ card and account requirements, and links to current plan details.
 | Claude subscription | — | Claude Haiku 5.5 by default, selectable | — |
 | FreeModel | — | GPT-6 Luna by default, selectable | — |
 | OpenRouter | — | GLM-5.3 Free by default, selectable free and paid models | — |
+| ModelScope | — | Qwen 3.8 27B by default, selectable | — |
 | Groq | Hosted Whisper Large v3 Turbo | Qwen 3.8 27B by default, selectable | — |
 | Cloudflare Workers AI | Hosted Whisper Large v3 Turbo | Gemma 4 26B A4B by default, selectable Workers Free models | — |
 | Speechify | — | — | Simba 3.5 |
@@ -1346,6 +1347,12 @@ add an **OpenRouter** profile in **AI providers**, then use **Add to order** und
 selection with `--library-ai`. New profiles suggest `z-ai/glm-5.3:free`.
 Existing 0.7.109 profiles retain their paid `~openai/gpt-luna-latest` route.
 Edit those profiles to switch to a free model.
+
+For **ModelScope**, paste a [ModelScope access token](https://modelscope.cn/my/myaccesstoken)
+in **API key**. The searchable list refreshes from the public inference catalog
+without sending your token. It includes recognized chat families only. Availability
+and quotas depend on your account. Test the selected model, save the profile
+and add it to your text provider order. Structured answers are validated locally.
 
 Groq, OpenAI and FreeModel show built-in text suggestions immediately. Enter a key
 or reuse the saved key and click **Refresh models** to list matching account

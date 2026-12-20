@@ -39,6 +39,10 @@ _GUIDE = {
         i18n.mark("Free variants need no credit purchase. Other models may require funding or charge per request."),
         "https://openrouter.ai/collections/free-models/",
     ),
+    ai_profiles.Provider.MODELSCOPE: (
+        i18n.mark("See free allowances, billing, and API key requirements."),
+        "https://modelscope.cn/my/myaccesstoken",
+    ),
     ai_profiles.Provider.GROQ: (
         i18n.mark("No card required on Free. Published daily limits include up to 200,000 Qwen tokens and "
                   "8 hours of Whisper audio. Shorter rate limits also apply."),

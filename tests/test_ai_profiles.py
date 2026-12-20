@@ -130,7 +130,7 @@ class ProviderRequestTests(unittest.TestCase):
                 profile = _profile(provider)
                 settings = profiles.Settings((profile,), (profile.id,))
                 args = argparse.Namespace(_ai_settings=settings)
-                chat = provider in {profiles.Provider.GROQ, profiles.Provider.CLOUDFLARE, profiles.Provider.OPENROUTER}
+                chat = provider in {profiles.Provider.MODELSCOPE, profiles.Provider.GROQ, profiles.Provider.CLOUDFLARE, profiles.Provider.OPENROUTER}
                 answer = '{"ok":true}'
                 response = ({"choices": [{"message": {"content": answer}, "finish_reason": "stop"}],
                              "usage": {"prompt_tokens": 10}} if chat else {"output_text": answer})
@@ -155,6 +155,11 @@ class ProviderRequestTests(unittest.TestCase):
                         self.assertEqual(actual["chat_template_kwargs"], {"enable_thinking": False})
                         self.assertEqual(actual["max_completion_tokens"], 4096)
                         self.assertEqual(send.call_args.kwargs, {"timeout": 60, "retries": 0})
+                    elif provider == profiles.Provider.MODELSCOPE:
+                        self.assertEqual(req.url, "https://api-inference.modelscope.cn/v1/chat/completions")
+                        self.assertNotIn("response_format", actual)
+                        self.assertNotIn("reasoning_effort", actual)
+                        self.assertIn(json.dumps(schema), actual["messages"][0]["content"])
                     else:
                         self.assertEqual(actual["response_format"]["json_schema"]["schema"], schema)
                     self.assertEqual(result["usage"]["input_tokens"], 10)

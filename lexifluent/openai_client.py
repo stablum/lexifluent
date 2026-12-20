@@ -108,9 +108,12 @@ def _messages(payload: dict) -> list[dict[str, str]]:
 
 
 def _chat_request(args: argparse.Namespace, profile: ai_profiles.Profile, payload: dict) -> dict:
-    """Translate the app's prompt and schema to Groq or OpenRouter Chat Completions."""
+    """Translate the app's prompt and schema to Chat Completions."""
 
     body = {"model": payload["model"], "messages": _messages(payload)}
+    # ModelScope chat routes vary in schema support. Validate prompted JSON locally.
+    scope = profile.provider == ai_profiles.Provider.MODELSCOPE
+    prompt_schema = scope or profile.prompt_schema
     free = profile.provider == ai_profiles.Provider.OPENROUTER and ai_models.Model(payload["model"]).free
     if free:
         body["provider"] = {"max_price": {"prompt": 0, "completion": 0, "request": 0}}
@@ -118,14 +121,14 @@ def _chat_request(args: argparse.Namespace, profile: ai_profiles.Profile, payloa
             # GLM requires reasoning and defaults to max, which can monopolize every standby worker.
             body["reasoning"] = {"effort": "low"}
     if limit := payload.get("max_output_tokens"):
-        body["max_completion_tokens"] = limit
+        body["max_tokens" if scope else "max_completion_tokens"] = limit
     if fmt := payload.get("text", {}).get("format"):
         schema = {k: v for k, v in fmt.items() if k != "type"}
         if schema.get("strict") and not _strict_objects(schema["schema"]):
             # Groq requires closed objects with every property required in strict mode.
             # Keep the original schema for best-effort decoding and validate it in the caller.
             schema["strict"] = False
-        if profile.prompt_schema:
+        if prompt_schema:
             # Some free endpoints only accept messages. The caller still validates the result.
             instruction = "Return only JSON matching this schema: " + json.dumps(schema["schema"], ensure_ascii=False)
             if body["messages"][0]["role"] == "system":
@@ -137,11 +140,11 @@ def _chat_request(args: argparse.Namespace, profile: ai_profiles.Profile, payloa
         if profile.provider == ai_profiles.Provider.OPENROUTER and "response_format" in body:
             # Only route schema requests to endpoints that honor the supplied parameters.
             body.setdefault("provider", {})["require_parameters"] = True
-    if profile.provider != ai_profiles.Provider.OPENROUTER and not profile.prompt_schema and (effort := payload.get("reasoning", {}).get("effort")):
+    if profile.provider != ai_profiles.Provider.OPENROUTER and not prompt_schema and (effort := payload.get("reasoning", {}).get("effort")):
         body["reasoning_effort"] = effort
     data = _request(args, f"{profile.api_root()}/chat/completions", profile.spec.label, profile.api_key(), body)
     result = _chat_result(data, profile.spec.label)
-    if fmt and profile.prompt_schema:
+    if fmt and prompt_schema:
         try:
             text = strip_json_code_fence(result["output_text"])
             jsonschema.Draft202012Validator(fmt["schema"]).validate(json.loads(text))
