@@ -465,7 +465,7 @@ class _ProfileDialog(QtWidgets.QDialog):
         self.setWindowTitle(i18n.tr("Provider profile"))
         self._previous = profile
         self._draft = draft
-        self._picker = library_ai_models.Picker(profile)
+        self._picker = library_ai_models.Picker(profile, self._catalog_key)
         self._name = QtWidgets.QLineEdit(profile.name if profile else "")
         self._provider = QtWidgets.QComboBox()
         for provider, spec in ai_profiles.SPECS.items():
@@ -521,16 +521,26 @@ class _ProfileDialog(QtWidgets.QDialog):
         self._key.clear()
         self._probe.select(provider)
         self._picker.select(provider)
-        self._form.setRowVisible(self._picker, provider in ai_models.SOURCES)
+        self._form.setRowVisible(self._picker, provider in ai_models.SELECTABLE)
         for label, model in ((self._speech_model, spec.speech_model), (self._text_model, spec.text_model),
                              (self._tts_model, spec.tts_model)):
             label.setText(model)
-            self._form.setRowVisible(label, bool(model) and not (label is self._text_model and provider in ai_models.SOURCES))
+            self._form.setRowVisible(label, bool(model) and not (label is self._text_model and provider in ai_models.SELECTABLE))
         self._form.setRowVisible(self._account, provider == ai_profiles.Provider.CLOUDFLARE)
         self._form.setRowVisible(self._key, spec.requires_key)
         self._form.setRowVisible(self._signin, provider == ai_profiles.Provider.CLAUDE)
         reuse = self._previous is not None and self._previous.provider == provider
         self._key.setPlaceholderText(i18n.tr("Leave blank to keep the saved key") if reuse else "")
+
+    def _catalog_key(self):
+        """Read a draft independently of the search text, e.g. before picking a model."""
+        key = self._key.text().strip()
+        provider = ai_profiles.Provider(self._provider.currentData())
+        if not key and self._previous and self._previous.provider == provider:
+            return self._draft or self._previous.api_key
+        if not key:
+            raise ValueError(i18n.tr("Key missing"))
+        return key
 
     def _probe_source(self):
         """Test without requiring a display name or saving a draft key."""
@@ -551,7 +561,7 @@ class _ProfileDialog(QtWidgets.QDialog):
             name, provider, self._account.text(), key,
             previous=self._previous,
         )
-        if provider in ai_models.SOURCES:
+        if provider in ai_models.SELECTABLE:
             model = self._picker.choice()
             profile = profile._replace(model=model.id, prompt_schema=model.prompt_schema, funding=model.funding)
         return profile, key

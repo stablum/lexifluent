@@ -65,12 +65,12 @@ def _generate(args, profile, payload):
             document = data.get("structured_output")
             validator = jsonschema.Draft202012Validator(fmt["schema"])
             if document is None or not validator.is_valid(document):
-                raise StructuredOutputError("Claude Haiku did not return valid structured JSON.")
+                raise StructuredOutputError("Claude did not return valid structured JSON.")
             output = json.dumps(document, ensure_ascii=False)
         else:
             output = data.get("result")
             if not isinstance(output, str) or not output.strip():
-                raise StructuredOutputError("Claude Haiku did not return complete text.")
+                raise StructuredOutputError("Claude did not return complete text.")
         return {"output_text": output, "usage": data["usage"], "provider": profile.spec.label}
     root = profile.api_root()
     if profile.provider in {ai_profiles.Provider.OPENAI, ai_profiles.Provider.FREEMODEL}:
@@ -125,7 +125,7 @@ def _chat_request(args: argparse.Namespace, profile: ai_profiles.Profile, payloa
             # Groq requires closed objects with every property required in strict mode.
             # Keep the original schema for best-effort decoding and validate it in the caller.
             schema["strict"] = False
-        if profile.provider == ai_profiles.Provider.OPENROUTER and profile.prompt_schema:
+        if profile.prompt_schema:
             # Some free endpoints only accept messages. The caller still validates the result.
             instruction = "Return only JSON matching this schema: " + json.dumps(schema["schema"], ensure_ascii=False)
             if body["messages"][0]["role"] == "system":
@@ -137,7 +137,7 @@ def _chat_request(args: argparse.Namespace, profile: ai_profiles.Profile, payloa
         if profile.provider == ai_profiles.Provider.OPENROUTER and "response_format" in body:
             # Only route schema requests to endpoints that honor the supplied parameters.
             body.setdefault("provider", {})["require_parameters"] = True
-    if profile.provider != ai_profiles.Provider.OPENROUTER and (effort := payload.get("reasoning", {}).get("effort")):
+    if profile.provider != ai_profiles.Provider.OPENROUTER and not profile.prompt_schema and (effort := payload.get("reasoning", {}).get("effort")):
         body["reasoning_effort"] = effort
     data = _request(args, f"{profile.api_root()}/chat/completions", profile.spec.label, profile.api_key(), body)
     result = _chat_result(data, profile.spec.label)

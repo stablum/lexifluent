@@ -1,4 +1,4 @@
-"""Discover text models and billing tiers from public metadata without sending keys."""
+"""Discover text models and billing tiers from public and account catalogs."""
 
 import json
 import re
@@ -23,7 +23,7 @@ class Model(NamedTuple):
         return self.id.startswith("@cf/") or self.id.endswith(":free") or self.id == "openrouter/free"
 
 
-def _read(url: str) -> str:
+def _read(url: str | request.Request) -> str:
     """Bound catalog downloads, e.g. refresh a profile on a slow connection."""
     with request.urlopen(url, timeout=12) as response:
         body = response.read(8_000_001)
@@ -73,6 +73,36 @@ def _workers() -> list[Model]:
 
 
 SOURCES = {ai_profiles.Provider.CLOUDFLARE: _workers, ai_profiles.Provider.OPENROUTER: _openrouter}
+# Account lists stay local to the editor. Never reuse one key's entitlements for another.
+OPTIONS = {
+    ai_profiles.Provider.GROQ: ("openai/gpt-oss-20b", "openai/gpt-oss-120b"),
+    ai_profiles.Provider.OPENAI: ("gpt-6.2-sol", "gpt-6.3-astra"),
+    ai_profiles.Provider.FREEMODEL: ("gpt-6.2-sol", "gpt-6.3-astra"),
+    ai_profiles.Provider.CLAUDE: ("sonnet", "opus"),
+}
+SELECTABLE = SOURCES.keys() | OPTIONS.keys()
+
+
+def account_models(provider: ai_profiles.Provider, key: str) -> tuple[Model, ...]:
+    """Limit account results to text families, e.g. skip Whisper and safety classifiers."""
+    if not key or provider not in OPTIONS or provider == ai_profiles.Provider.CLAUDE:
+        raise ValueError("Missing model catalog credentials")
+    req = request.Request(ai_profiles.SPECS[provider].base_url + "/models")
+    req.add_unredirected_header("Authorization", f"Bearer {key}")
+    rows = json.loads(_read(req))["data"]
+    groq = provider == ai_profiles.Provider.GROQ
+    pattern = r"(?:openai/gpt-oss-|qwen/qwen|llama-)[0-9][\w.-]*" if groq else r"gpt-[56][\w.-]*"
+    models = set()
+    for row in rows:
+        name = row["id"]
+        if not row.get("active", True) or not re.fullmatch(pattern, name, re.I):
+            continue
+        if re.search("audio|realtime|search|transcribe|tts|image|codex|chat|pro(?:-|$)", name):
+            continue
+        models.add(Model(name, prompt_schema=groq and name.startswith("llama-")))
+    return tuple(sorted(models))
+
+
 _cache = {}
 _lock = threading.Lock()
 
@@ -91,8 +121,10 @@ def catalog(provider: ai_profiles.Provider, *, refresh: bool = False) -> tuple[M
     return models
 
 
-def label(model: Model) -> str:
+def label(model: Model, provider: ai_profiles.Provider | None = None) -> str:
     """Keep billing visible even when the end of a long model ID is clipped."""
+    if provider in OPTIONS and provider != ai_profiles.Provider.OPENAI:
+        return model.id
     if model.free:
         tier = i18n.tr("Workers Free") if model.id.startswith("@cf/") else i18n.tr("Free")
     elif model.funding:

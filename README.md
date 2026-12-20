@@ -1331,11 +1331,11 @@ card and account requirements, and links to current plan details.
 
 | Provider | Transcription | Translation, review, chapters, vocabulary, and practice | Practice speech |
 | --- | --- | --- | --- |
-| OpenAI | — | GPT-6 Luna | — |
-| Claude subscription | — | Claude Haiku 5.5 | — |
-| FreeModel | — | GPT-6 Luna | — |
+| OpenAI | — | GPT-6 Luna by default, selectable | — |
+| Claude subscription | — | Claude Haiku 5.5 by default, selectable | — |
+| FreeModel | — | GPT-6 Luna by default, selectable | — |
 | OpenRouter | — | GLM-5.3 Free by default, selectable free and paid models | — |
-| Groq | Hosted Whisper Large v3 Turbo | Qwen 3.8 27B | — |
+| Groq | Hosted Whisper Large v3 Turbo | Qwen 3.8 27B by default, selectable | — |
 | Cloudflare Workers AI | Hosted Whisper Large v3 Turbo | Gemma 4 26B A4B by default, selectable Workers Free models | — |
 | Speechify | — | — | Simba 3.5 |
 | Cartesia | — | — | Sonic 3.6 |
@@ -1346,6 +1346,14 @@ add an **OpenRouter** profile in **AI providers**, then use **Add to order** und
 selection with `--library-ai`. New profiles suggest `z-ai/glm-5.3:free`.
 Existing 0.7.109 profiles retain their paid `~openai/gpt-luna-latest` route.
 Edit those profiles to switch to a free model.
+
+Groq, OpenAI and FreeModel show built-in text suggestions immediately. Enter a key
+or reuse the saved key and click **Refresh models** to list matching account
+models (Groq Qwen, GPT-OSS and Llama, or GPT-5/6 text models on the Responses
+API). This sends the key to that provider’s models endpoint without generating
+text. FreeModel needs `models:read`. Suggestions may be unavailable on your plan.
+Use **Test** to check the selected model. Claude subscription profiles also
+offer the Sonnet and Opus aliases through Claude Code. Audio choices are independent.
 
 In the profile editor, type part of a name in **Text model** and select a
 match. The OpenRouter list starts with [free variants](https://openrouter.ai/collections/free-models/)

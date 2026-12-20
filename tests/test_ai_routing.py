@@ -199,6 +199,34 @@ class ModelTests(unittest.TestCase):
         """Use real widget state without displaying windows."""
         cls.app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 
+    def test_account_choices(self):
+        """Reopen each alternate choice, e.g. Groq GPT-OSS instead of Qwen."""
+        for provider in ai_models.OPTIONS:
+            dialog = library_ai_settings._ProfileDialog(None, None)
+            self.addCleanup(dialog.deleteLater)
+            dialog._provider.setCurrentIndex(dialog._provider.findData(provider))
+            dialog._name.setText("Example")
+            dialog._key.setText("example")
+            picker = dialog._picker
+            self.assertGreater(picker._combo.count(), 1)
+            picker._combo.setCurrentIndex(1)
+            profile, _ = dialog.values()
+            self.assertNotEqual(profile.model, ai_profiles.SPECS[provider].text_model)
+            reopened = library_ai_settings._ProfileDialog(profile, None)
+            self.addCleanup(reopened.deleteLater)
+            self.assertEqual(reopened.values()[0].model, profile.model)
+
+    def test_groq_catalog(self):
+        """Only offer active text models, e.g. exclude Whisper and retired routes."""
+        ids = ["openai/gpt-oss-20b", "whisper-large-v3", "openai/gpt-oss-safeguard-20b"]
+        rows = [{"id": name} for name in ids] + [{"id": "qwen/qwen3", "active": False}]
+        with mock.patch.object(ai_models, "_read", return_value=json.dumps({"data": rows})) as read:
+            models = ai_models.account_models(ai_profiles.Provider.GROQ, "example")
+        self.assertEqual(models, (ai_models.Model(ids[0]),))
+        req = read.call_args.args[0]
+        self.assertEqual(req.full_url, "https://api.groq.com/openai/v1/models")
+        self.assertEqual(req.get_header("Authorization"), "Bearer example")
+
     def test_tiers_and_model_selection(self):
         """Distinguish a free variant from a zero-price funded route and a paid model."""
         router = ai_profiles.Provider.OPENROUTER

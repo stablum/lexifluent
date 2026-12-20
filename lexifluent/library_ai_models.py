@@ -10,10 +10,11 @@ class Picker(QtWidgets.QWidget):
 
     edited = QtCore.Signal()
 
-    def __init__(self, previous):
+    def __init__(self, previous, source=None):
         """Keep a saved choice through network failures, e.g. when editing just the API key."""
         super().__init__()
         self._previous = previous
+        self._source = source
         self._provider = None
         self._models = ()
         self._tasks = {}
@@ -65,18 +66,23 @@ class Picker(QtWidgets.QWidget):
         self._provider = provider
         self._models = ()
         self._status.clear()
-        if provider not in ai_models.SOURCES:
+        if provider not in ai_models.SELECTABLE:
             return
         prev = self._previous
         if prev and prev.provider == provider:
             model = ai_models.Model(prev.spec.text_model, prev.prompt_schema, prev.funding)
         else:
             model = ai_models.Model(ai_profiles.SPECS[provider].text_model)
+        self._refresh.setVisible(provider != ai_profiles.Provider.CLAUDE)
+        self._refresh.setEnabled(provider not in self._tasks)
+        if provider in ai_models.OPTIONS:
+            names = (ai_profiles.SPECS[provider].text_model, *ai_models.OPTIONS[provider])
+            self._models = tuple(map(ai_models.Model, names))
         self._all.setVisible(provider == ai_profiles.Provider.OPENROUTER)
         with QtCore.QSignalBlocker(self._all):
             self._all.setChecked(not model.free)
         self._fill(model)
-        if self.isVisible():
+        if self.isVisible() and provider in ai_models.SOURCES:
             self._fetch(False)
 
     def showEvent(self, event):
@@ -93,9 +99,21 @@ class Picker(QtWidgets.QWidget):
         if provider in self._tasks:
             return
 
+        credential = None
+        if provider in ai_models.OPTIONS:
+            try:
+                credential = self._source()
+            except ValueError as exc:
+                self._refresh.setEnabled(True)
+                self._status.setText(str(exc))
+                return
+
         def load(_report):
             """Tag completion with its provider so a late reply cannot replace another list."""
             try:
+                if credential:
+                    key = credential() if callable(credential) else credential
+                    return provider, ai_models.account_models(provider, key)
                 return provider, ai_models.catalog(provider, refresh=refresh)
             except Exception:
                 return provider, ()
@@ -143,7 +161,7 @@ class Picker(QtWidgets.QWidget):
         self._combo.clear()
         for model in sorted(models.values(), key=lambda m: (m.id != default, not m.free, m.id)):
             if model.free or self._all.isChecked():
-                self._combo.addItem(ai_models.label(model), model)
+                self._combo.addItem(ai_models.label(model, self._provider), model)
                 if model.id == current.id:
                     self._combo.setCurrentIndex(self._combo.count() - 1)
         self._selection()
