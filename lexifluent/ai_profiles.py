@@ -64,6 +64,7 @@ class Provider(StrEnum):
     CLAUDE = "claude"
     FREEMODEL = "freemodel"
     OPENROUTER = "openrouter"
+    MODELSCOPE_AI = "modelscope_ai"
     MODELSCOPE = "modelscope"
     GROQ = "groq"
     CLOUDFLARE = "cloudflare"
@@ -86,12 +87,15 @@ class ProviderSpec(NamedTuple):
 CLOUDFLARE_TEXT_CUES = 12
 GLM_53_FREE = "z-ai/glm-5.3:free"
 
+MODELSCOPE_REGIONS = (Provider.MODELSCOPE_AI, Provider.MODELSCOPE)
+
 SPECS = {
     Provider.OPENAI: ProviderSpec("OpenAI", "https://api.openai.com/v1", cfg.DEFAULT_OPENAI_TRANSLATION_MODEL),
     Provider.CLAUDE: ProviderSpec("Claude subscription", "", "claude-haiku-5-5", requires_key=False),
     Provider.FREEMODEL: ProviderSpec("FreeModel", "https://freemodel.in/v1", cfg.DEFAULT_OPENAI_TRANSLATION_MODEL),
     Provider.OPENROUTER: ProviderSpec("OpenRouter", "https://openrouter.ai/api/v1", GLM_53_FREE),
-    Provider.MODELSCOPE: ProviderSpec("ModelScope", "https://api-inference.modelscope.cn/v1", "Qwen/Qwen3.8-27B"),
+    Provider.MODELSCOPE_AI: ProviderSpec("ModelScope (.ai)", "https://api-inference.modelscope.ai/v1", "Qwen/Qwen3.8-27B"),
+    Provider.MODELSCOPE: ProviderSpec("ModelScope (.cn)", "https://api-inference.modelscope.cn/v1", "Qwen/Qwen3.8-27B"),
     Provider.GROQ: ProviderSpec("Groq", "https://api.groq.com/openai/v1", "qwen/qwen3.8-27b", "whisper-large-v3-turbo"),
     Provider.CLOUDFLARE: ProviderSpec(
         "Cloudflare Workers AI", "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai",
@@ -116,6 +120,7 @@ class Profile(NamedTuple):
     model: str = ""
     prompt_schema: bool = False
     funding: bool = False
+    effort: str = ""
 
     @classmethod
     def edited(
@@ -143,7 +148,8 @@ class Profile(NamedTuple):
                 raise ValueError("Enter an API key for this provider.")
         profile = cls(previous.id if previous else uuid4().hex, name, provider, account_id, credential)
         if previous and previous.provider == provider:
-            return profile._replace(model=previous.model, prompt_schema=previous.prompt_schema, funding=previous.funding)
+            return profile._replace(model=previous.model, prompt_schema=previous.prompt_schema,
+                                    funding=previous.funding, effort=previous.effort)
         return profile
 
     @property
@@ -373,7 +379,9 @@ def includes_models(saved: str, current: str) -> bool:
 
 def text_identity(args: argparse.Namespace | None = None) -> str:
     """Key reusable work by ordered models, e.g. a fallback answer is not primary-only stock."""
-    return _MODEL_SEPARATOR.join(p.spec.text_model for p in text_chain(args))
+    return _MODEL_SEPARATOR.join(
+        f"{p.spec.text_model} [{p.effort}]" if p.effort else p.spec.text_model for p in text_chain(args)
+    )
 
 
 def text_profile(args: argparse.Namespace | None = None) -> Profile | None:

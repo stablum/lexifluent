@@ -1285,7 +1285,7 @@ selected service. Queued exercise corrections have an HTTP time budget of
 90 seconds per answer, shared across grading and follow-up checks. Exercise
 preparation allows up to 90 seconds for each generation or review request,
 including time spent switching providers. A full round can take several
-requests. GLM-5.3 Free uses low reasoning effort during preparation.
+requests. GLM-5.3 Free uses low reasoning effort during preparation unless the profile overrides it.
 For both corrections and preparation, if the next available profile and the
 current one both use free OpenRouter or Workers AI models, a slow request
 can move to the next one after 25 seconds. A timeout alone never routes a
@@ -1348,11 +1348,28 @@ selection with `--library-ai`. New profiles suggest `z-ai/glm-5.3:free`.
 Existing 0.7.109 profiles retain their paid `~openai/gpt-luna-latest` route.
 Edit those profiles to switch to a free model.
 
-For **ModelScope**, paste a [ModelScope access token](https://modelscope.cn/my/myaccesstoken)
-in **API key**. The searchable list refreshes from the public inference catalog
-without sending your token. It includes recognized chat families only. Availability
-and quotas depend on your account. Test the selected model, save the profile
-and add it to your text provider order. Structured answers are validated locally.
+Choose **ModelScope (.ai)** for an [international token](https://modelscope.ai/my/myaccesstoken)
+or **ModelScope (.cn)** for a [Chinese site token](https://modelscope.cn/my/myaccesstoken).
+Existing profiles stay on .cn until you change them. The app never tries your
+token on the other site automatically. For HTTP 401, check the selected site.
+If HTTP 403 asks you to bind an account, [link Alibaba Cloud](https://modelscope.ai/my/settings/account)
+even if your email is verified.
+
+The list loads recognized chat models from the selected public catalog without
+sending a token. **[Free quota]** marks direct ModelScope routes that consume
+account credits. The label does not check your balance or eligibility.
+Commercial provider routes such as `:DashScope` use external billing and are
+marked **[Paid]** if already saved. The picker only discovers direct routes.
+
+In **AI providers → Edit profile**, choose **Thinking effort** below the text
+model when it supports a known control. **Automatic** keeps the task or provider
+default, including low for Claude Code and thinking off for Workers AI.
+OpenRouter choices come from model metadata. Some models offer only on/off.
+An explicit choice applies to new requests, including profile tests and
+background preparation. Each fallback uses its own profile. Changing effort
+changes the cache identity for generated work. Higher levels may increase
+latency and consume more tokens. **Run test** checks the selected route before
+saving. An explicit thinking level can raise the test output cap to 2,048 tokens.
 
 Groq, OpenAI and FreeModel show built-in text suggestions immediately. Enter a key
 or reuse the saved key and click **Refresh models** to list matching account

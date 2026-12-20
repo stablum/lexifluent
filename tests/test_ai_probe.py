@@ -47,6 +47,36 @@ class ProbeTests(unittest.TestCase):
             self.assertNotIn(b"draft-secret", request.body)
             self.assertEqual(profile.api_key(), "stored")
 
+    def test_modelscope_access(self):
+        """Distinguish a region mismatch from account linking without leaking server text."""
+        profile = self._profile(ai_profiles.Provider.MODELSCOPE_AI)
+        target = ai_probe.Target(profile, resource_usage.Kind.TEXT)
+        for status, hint in ((401, ".ai or .cn"), (403, "modelscope.ai/my/settings/account")):
+            self.send.side_effect = ai_http.RequestError("Please bind your Alibaba Cloud account. secret", status=status)
+            with self.assertRaises(RuntimeError) as failure:
+                target.run({})
+            self.assertIn(hint, str(failure.exception))
+            self.assertNotIn("secret", str(failure.exception))
+
+    def test_effort_overrides(self):
+        """Inspect the actual probe payload for each HTTP dialect."""
+        providers = ai_profiles.Provider
+        cases = [
+            (providers.MODELSCOPE_AI, "xhigh", "reasoning_effort", "xhigh"),
+            (providers.MODELSCOPE, "off", "chat_template_kwargs", {"enable_thinking": False}),
+            (providers.GROQ, "none", "reasoning_effort", "none"),
+            (providers.CLOUDFLARE, "on", "chat_template_kwargs", {"enable_thinking": True}),
+            (providers.OPENROUTER, "high", "reasoning", {"effort": "high"}),
+            (providers.OPENAI, "max", "reasoning", {"effort": "max"}),
+            (providers.FREEMODEL, "low", "reasoning", {"effort": "low"}),
+        ]
+        for provider, effort, key, expected in cases:
+            with self.subTest(provider=provider):
+                profile = self._profile(provider)._replace(effort=effort)
+                self.send.return_value = b'{"output_text":"OK","choices":[{"message":{"content":"OK"}}]}'
+                ai_probe.Target(profile, resource_usage.Kind.TEXT).run({})
+                self.assertEqual(json.loads(self.send.call_args.args[0].body)[key], expected)
+
     def test_silent_transcription(self):
         """Send a valid in-memory WAV through both hosted Whisper adapters."""
 

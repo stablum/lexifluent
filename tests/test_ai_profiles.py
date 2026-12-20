@@ -130,7 +130,8 @@ class ProviderRequestTests(unittest.TestCase):
                 profile = _profile(provider)
                 settings = profiles.Settings((profile,), (profile.id,))
                 args = argparse.Namespace(_ai_settings=settings)
-                chat = provider in {profiles.Provider.MODELSCOPE, profiles.Provider.GROQ, profiles.Provider.CLOUDFLARE, profiles.Provider.OPENROUTER}
+                chat = provider in {*profiles.MODELSCOPE_REGIONS, profiles.Provider.GROQ,
+                                    profiles.Provider.CLOUDFLARE, profiles.Provider.OPENROUTER}
                 answer = '{"ok":true}'
                 response = ({"choices": [{"message": {"content": answer}, "finish_reason": "stop"}],
                              "usage": {"prompt_tokens": 10}} if chat else {"output_text": answer})
@@ -155,8 +156,9 @@ class ProviderRequestTests(unittest.TestCase):
                         self.assertEqual(actual["chat_template_kwargs"], {"enable_thinking": False})
                         self.assertEqual(actual["max_completion_tokens"], 4096)
                         self.assertEqual(send.call_args.kwargs, {"timeout": 60, "retries": 0})
-                    elif provider == profiles.Provider.MODELSCOPE:
-                        self.assertEqual(req.url, "https://api-inference.modelscope.cn/v1/chat/completions")
+                    elif provider in profiles.MODELSCOPE_REGIONS:
+                        region = "ai" if provider == profiles.Provider.MODELSCOPE_AI else "cn"
+                        self.assertEqual(req.url, f"https://api-inference.modelscope.{region}/v1/chat/completions")
                         self.assertNotIn("response_format", actual)
                         self.assertNotIn("reasoning_effort", actual)
                         self.assertIn(json.dumps(schema), actual["messages"][0]["content"])
@@ -176,7 +178,7 @@ class ProviderRequestTests(unittest.TestCase):
         }
         payload = {"model": "default", "instructions": "Translate", "input": "Hallo. Dag.",
                    "text": {"format": {"type": "json_schema", "schema": schema}}}
-        profile = _profile(profiles.Provider.CLAUDE, key="")
+        profile = _profile(profiles.Provider.CLAUDE, key="")._replace(effort="high")
         settings = profiles.Settings((profile,), (profile.id,))
         args = argparse.Namespace(_ai_settings=settings)
         auth = {"loggedIn": True, "authMethod": "claude.ai", "apiProvider": "firstParty", "subscriptionType": "pro"}
@@ -199,6 +201,7 @@ class ProviderRequestTests(unittest.TestCase):
             self.assertEqual(run.call_args_list[0].args[0][1:], ["auth", "status"])
             cmd = run.call_args.args[0]
             self.assertEqual(cmd[cmd.index("--model") + 1], "claude-haiku-5-5")
+            self.assertEqual(cmd[cmd.index("--effort") + 1], "high")
             self.assertEqual(cmd[cmd.index("--tools") + 1], "")
             self.assertEqual(run.call_args.kwargs["prompt"], payload["input"])
             grammar = json.loads(cmd[cmd.index("--json-schema") + 1])

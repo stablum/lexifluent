@@ -16,7 +16,7 @@ from lexifluent import resource_usage as resources
 _SIGN_IN = "Run claude auth login in a terminal and sign in with a paid Claude plan."
 
 
-def infer(spec: ai_profiles.ProviderSpec, payload: dict, *, timeout: float) -> dict:
+def infer(spec: ai_profiles.ProviderSpec, payload: dict, *, timeout: float, effort: str) -> dict:
     """Run a bounded Haiku request using the user's own Claude Code login."""
 
     binary = "claude.exe" if os.name == "nt" else "claude"
@@ -38,7 +38,7 @@ def infer(spec: ai_profiles.ProviderSpec, payload: dict, *, timeout: float) -> d
                 or auth.get("subscriptionType") in {None, "", "free"}):
             raise ai_http.RequestError(f"Claude Code could not confirm a paid Claude login. {_SIGN_IN}", status=401)
 
-        cmd = [executable, "-p", "--model", spec.text_model, "--effort", "low",
+        cmd = [executable, "-p", "--model", spec.text_model, "--effort", effort,
                "--output-format", "json", "--tools", "", "--no-chrome",
                "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
                "--disallowedTools", "mcp__*", "--disable-slash-commands",

@@ -11,7 +11,7 @@ from urllib import error
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6 import QtWidgets
 
-from lexifluent import ai_http, ai_models, ai_profiles, ai_quota
+from lexifluent import ai_http, ai_models, ai_profiles, ai_quota, ai_thinking
 from lexifluent import library_ai_settings, openai_client
 
 
@@ -39,6 +39,18 @@ class RoutingTests(unittest.TestCase):
         fmt = {"type": "json_schema", "name": "example", "schema": {"type": "object"}}
         payload = {"input": "Hallo", "text": {"format": fmt}, "model": "unselected"}
         return openai_client.responses_api_request(self.args, payload)
+
+    def test_fallback_efforts(self):
+        """A rate limit must rebuild the effort override for the selected backup."""
+        primary, backup, _ = self.settings.chain()
+        profiles = (primary._replace(effort="on"), backup._replace(effort="max"))
+        self.args._ai_settings = ai_profiles.Settings(profiles, (primary.id, backup.id))
+        self.read.side_effect = [ai_http.RequestError("quota", status=429), b'{"choices":[{"message":{"content":"{}"}}]}']
+        self._send()
+        first, second = [json.loads(c.args[0].data) for c in self.read.call_args_list]
+        self.assertTrue(first["chat_template_kwargs"]["enable_thinking"])
+        self.assertNotIn("chat_template_kwargs", second)
+        self.assertEqual(second["reasoning"], {"effort": "max"})
 
     def test_quota_switch_and_reset(self):
         """A rate-limited key is skipped by subsequent jobs until Retry-After expires."""
@@ -225,7 +237,53 @@ class ModelTests(unittest.TestCase):
             models = ai_models.SOURCES[provider]()
         read.assert_called_once_with("https://api-inference.modelscope.cn/v1/models")
         self.assertEqual(models, [ai_models.Model(ids[0], prompt_schema=True)])
-        self.assertEqual(ai_models.label(models[0], provider), ids[0])
+        self.assertEqual(ai_models.label(models[0], provider), f"[Free quota]  {ids[0]}")
+        external = ai_models.Model(ids[0] + ":DashScope")
+        self.assertEqual(ai_models.label(external, provider), f"[Paid]  {external.id}")
+
+    def test_picker_effort(self):
+        """Keep overrides across refresh and reopening, without leaking into other models."""
+        provider = ai_profiles.Provider.OPENROUTER
+        profile = ai_profiles.Profile.edited("Test", provider, "", "fake")
+        dialog = library_ai_settings._ProfileDialog(profile, None)
+        self.addCleanup(dialog.deleteLater)
+        picker = dialog._picker
+        info = {"mandatory": True, "supported_efforts": ["high", "low", "none"]}
+        models = (ai_models.Model(profile.spec.text_model, efforts=ai_thinking.router_levels({"reasoning": info})),
+                  ai_models.Model("openrouter/free"))
+        picker._loaded((provider, models))
+        self.assertEqual([picker._effort.itemData(i) for i in range(3)], ["", "low", "high"])
+        self.assertEqual(picker._effort.count(), 3)
+        picker._effort.setCurrentIndex(2)
+        picker._combo.setCurrentIndex(1)
+        self.assertTrue(picker._effort.isHidden())
+        self.assertEqual(dialog.values()[0].effort, "")
+        picker._combo.setCurrentIndex(0)
+        picker._loaded((provider, models))
+        saved = dialog.values()[0]
+        self.assertEqual(saved.effort, "high")
+        reopened = library_ai_settings._ProfileDialog(saved, None)
+        self.addCleanup(reopened.deleteLater)
+        self.assertEqual(reopened._picker._effort.currentData(), "high")
+
+    def test_international_qwen_profile(self):
+        """Show the quota and Qwen4 options in the same profile the user tests."""
+        provider = ai_profiles.Provider.MODELSCOPE_AI
+        model = ai_models.Model("Qwen/Qwen4-35B-A3B", prompt_schema=True)
+        profile = ai_profiles.Profile.edited("Demo", provider, "", "fake")._replace(model=model.id)
+        dialog = library_ai_settings._ProfileDialog(profile, None)
+        self.addCleanup(dialog.deleteLater)
+        picker = dialog._picker
+        picker._loaded((provider, (model,)))
+        self.assertIn("[Free quota]", picker._combo.currentText())
+        self.assertIn("credits", picker._status.text())
+        options = [picker._effort.itemData(i) for i in range(picker._effort.count())]
+        self.assertEqual(options, ["", "off", "low", "high", "xhigh"])
+        picker._effort.setCurrentIndex(1)
+        selected, _ = dialog._probe_source()
+        self.assertEqual(ai_thinking.chat_options(selected), {"reasoning_effort": "off"})
+        self.assertIn("[Free quota]", ai_models.model_label(selected))
+        self.assertEqual(selected.model, model.id)
 
     def test_groq_catalog(self):
         """Only offer active text models, e.g. exclude Whisper and retired routes."""

@@ -2,7 +2,7 @@
 
 from PySide6 import QtCore, QtWidgets
 
-from lexifluent import ai_models, ai_profiles, i18n, library_workers
+from lexifluent import ai_models, ai_profiles, ai_thinking, i18n, library_workers
 
 
 class Picker(QtWidgets.QWidget):
@@ -18,6 +18,14 @@ class Picker(QtWidgets.QWidget):
         self._provider = None
         self._models = ()
         self._tasks = {}
+        self._choices = {}
+        if previous:
+            self._choices[previous.provider, previous.spec.text_model] = previous.effort
+        self._effort = QtWidgets.QComboBox()
+        self._effort_label = QtWidgets.QLabel(i18n.tr("Thinking effort"))
+        self._effort_label.setBuddy(self._effort)
+        self._effort.setAccessibleName(self._effort_label.text())
+        self._effort.currentIndexChanged.connect(self._remember)
         self._combo = QtWidgets.QComboBox()
         self._combo.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self._combo.setMinimumContentsLength(46)
@@ -37,6 +45,8 @@ class Picker(QtWidgets.QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self._combo)
         row = QtWidgets.QHBoxLayout()
+        row.addWidget(self._effort_label)
+        row.addWidget(self._effort)
         row.addWidget(self._all)
         row.addStretch()
         row.addWidget(self._refresh)
@@ -47,14 +57,55 @@ class Picker(QtWidgets.QWidget):
         self._combo.currentIndexChanged.connect(self._selection)
         self._combo.editTextChanged.connect(lambda _: self.edited.emit())
 
+    def _remember(self):
+        """Keep edits per model while browsing, e.g. switching back to Qwen."""
+        model = self._combo.currentData()
+        if model:
+            self._choices[self._provider, model.id] = self._effort.currentData()
+            self.edited.emit()
+
+    def effort(self) -> str:
+        """Return the chosen override, e.g. empty keeps the task default."""
+        return self._choices.get((self._provider, self.choice().id), "")
+
+    def _sync_effort(self, model):
+        """Show only supported levels and retain saved choices during offline editing."""
+        key = self._provider, model.id
+        selected = self._choices.get(key, "")
+        levels = model.efforts or ai_thinking.levels(*key)
+        if selected and selected not in levels:
+            if not self._models or model not in self._models:
+                levels = (*levels, selected)
+            else:
+                self._choices.pop(key, None)
+                selected = ""
+        with QtCore.QSignalBlocker(self._effort):
+            self._effort.clear()
+            automatic = i18n.tr("Automatic")
+            if self._provider == ai_profiles.Provider.CLAUDE:
+                automatic += " (low)"
+            elif self._provider == ai_profiles.Provider.CLOUDFLARE:
+                automatic += " (off)"
+            self._effort.addItem(automatic, "")
+            for level in levels:
+                self._effort.addItem(level, level)
+            self._effort.setCurrentIndex(self._effort.findData(selected))
+        self._effort.setVisible(bool(levels))
+        self._effort_label.setVisible(bool(levels))
+
     def _selection(self):
         """Repeat paid status outside the editable field, e.g. when a long ID scrolls."""
         model = self._combo.currentData()
-        if not model or self._provider in self._tasks:
+        if not model:
+            return
+        self._sync_effort(model)
+        if self._provider in self._tasks:
             return
         self._combo.lineEdit().home(False)
         if self._models and model.id not in {entry.id for entry in self._models}:
             message = i18n.tr("The selected model is no longer listed. Choose another model.")
+        elif model.quota(self._provider):
+            message = i18n.tr("Each request uses ModelScope credits. Free quota depends on your account.")
         elif not model.free:
             message = i18n.tr("This model may require credits. Tests and automatic fallback can incur charges.")
         else:
@@ -150,6 +201,7 @@ class Picker(QtWidgets.QWidget):
         if not self._all.isChecked() and not model.free:
             model = ai_models.Model(ai_profiles.SPECS[self._provider].text_model)
         self._fill(model)
+        self.edited.emit()
 
     def _fill(self, current):
         """Keep the suggestion first, followed by free alternatives and then paid options."""
@@ -158,12 +210,14 @@ class Picker(QtWidgets.QWidget):
         models.setdefault(current.id, current)
         if not self._models:
             models.setdefault(default, ai_models.Model(default))
+        blocker = QtCore.QSignalBlocker(self._combo)
         self._combo.clear()
         for model in sorted(models.values(), key=lambda m: (m.id != default, not m.free, m.id)):
             if model.free or self._all.isChecked():
                 self._combo.addItem(ai_models.label(model, self._provider), model)
                 if model.id == current.id:
                     self._combo.setCurrentIndex(self._combo.count() - 1)
+        blocker.unblock()
         self._selection()
 
     def choice(self) -> ai_models.Model:

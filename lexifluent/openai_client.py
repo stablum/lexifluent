@@ -11,7 +11,7 @@ import json
 import jsonschema
 
 from lexifluent import ai_http
-from lexifluent import ai_models
+from lexifluent import ai_models, ai_thinking
 from lexifluent import ai_profiles
 from lexifluent import ai_quota
 from lexifluent import cfg
@@ -60,7 +60,7 @@ def _generate(args, profile, payload):
         payload["text"] = payload["text"] | {"format": clean}
     if profile.provider == ai_profiles.Provider.CLAUDE:
         timeout = getattr(args, "openai_timeout", cfg.DEFAULT_OPENAI_TIMEOUT)
-        data = claude_code.infer(profile.spec, payload, timeout=timeout)
+        data = claude_code.infer(profile.spec, payload, timeout=timeout, effort=profile.effort or "low")
         if fmt := payload.get("text", {}).get("format"):
             document = data.get("structured_output")
             validator = jsonschema.Draft202012Validator(fmt["schema"])
@@ -74,6 +74,8 @@ def _generate(args, profile, payload):
         return {"output_text": output, "usage": data["usage"], "provider": profile.spec.label}
     root = profile.api_root()
     if profile.provider in {ai_profiles.Provider.OPENAI, ai_profiles.Provider.FREEMODEL}:
+        if profile.effort:
+            payload["reasoning"] = payload.get("reasoning", {}) | {"effort": profile.effort}
         key = api_key(args) if profile.id == ai_profiles.ENV.id else profile.api_key()
         return _request(args, f"{root}/responses", profile.spec.label, key, payload)
     if profile.provider == ai_profiles.Provider.CLOUDFLARE:
@@ -112,7 +114,7 @@ def _chat_request(args: argparse.Namespace, profile: ai_profiles.Profile, payloa
 
     body = {"model": payload["model"], "messages": _messages(payload)}
     # ModelScope chat routes vary in schema support. Validate prompted JSON locally.
-    scope = profile.provider == ai_profiles.Provider.MODELSCOPE
+    scope = profile.provider in ai_profiles.MODELSCOPE_REGIONS
     prompt_schema = scope or profile.prompt_schema
     free = profile.provider == ai_profiles.Provider.OPENROUTER and ai_models.Model(payload["model"]).free
     if free:
@@ -140,8 +142,7 @@ def _chat_request(args: argparse.Namespace, profile: ai_profiles.Profile, payloa
         if profile.provider == ai_profiles.Provider.OPENROUTER and "response_format" in body:
             # Only route schema requests to endpoints that honor the supplied parameters.
             body.setdefault("provider", {})["require_parameters"] = True
-    if profile.provider != ai_profiles.Provider.OPENROUTER and not prompt_schema and (effort := payload.get("reasoning", {}).get("effort")):
-        body["reasoning_effort"] = effort
+    body.update(ai_thinking.chat_options(profile, payload.get("reasoning", {}).get("effort", "")))
     data = _request(args, f"{profile.api_root()}/chat/completions", profile.spec.label, profile.api_key(), body)
     result = _chat_result(data, profile.spec.label)
     if fmt and prompt_schema:
@@ -160,7 +161,7 @@ def _cloudflare_request(args: argparse.Namespace, profile: ai_profiles.Profile, 
     fmt = payload.get("text", {}).get("format")
     body = {
         "model": payload["model"], "messages": _messages(payload),
-        "chat_template_kwargs": {"enable_thinking": False},
+        **ai_thinking.chat_options(profile),
         "max_completion_tokens": payload.get("max_output_tokens", 4096),
         "temperature": 0,
     }

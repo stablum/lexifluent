@@ -64,6 +64,14 @@ class Target(NamedTuple):
                     message += " " + i18n.tr("Suggested wait: {seconds} s", seconds=int(delay))
                 raise RuntimeError(f"HTTP 429 · {message}") from None
             except ai_http.RequestError as exc:
+                if self.profile.provider in ai_profiles.MODELSCOPE_REGIONS:
+                    if exc.status == 401:
+                        hint = i18n.tr("Choose the ModelScope site where you created the token (.ai or .cn).")
+                        raise RuntimeError(f"HTTP 401 - {hint}") from None
+                    if exc.status == 403 and "bind your alibaba cloud account" in str(exc).lower():
+                        hint = i18n.tr("Link your Alibaba Cloud account in ModelScope account settings.")
+                        domain = "ai" if self.profile.provider == ai_profiles.Provider.MODELSCOPE_AI else "cn"
+                        raise RuntimeError(f"HTTP 403 - {hint} https://modelscope.{domain}/my/settings/account") from None
                 raise RuntimeError(self._reason(exc.status)) from None
             except Exception:
                 # Never display a raw provider payload or an exception that may echo a credential.
@@ -91,7 +99,7 @@ class Target(NamedTuple):
 
         args = argparse.Namespace(openai_timeout=30, openai_max_retries=0, library_ai=True)
         payload = {"model": cfg.DEFAULT_OPENAI_TRANSLATION_MODEL, "input": "Reply with only the word OK.",
-                   "max_output_tokens": 128}
+                   "max_output_tokens": 2048 if self.profile.effort not in {"", "none", "off"} else 128}
         response = openai_client.responses_api_request(args, payload)
         if response.get("error") or response.get("status") in {"failed", "incomplete"}:
             raise ValueError

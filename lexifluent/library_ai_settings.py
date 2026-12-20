@@ -39,6 +39,10 @@ _GUIDE = {
         i18n.mark("Free variants need no credit purchase. Other models may require funding or charge per request."),
         "https://openrouter.ai/collections/free-models/",
     ),
+    ai_profiles.Provider.MODELSCOPE_AI: (
+        i18n.mark("Link your Alibaba Cloud account in ModelScope account settings."),
+        "https://modelscope.ai/my/settings/account",
+    ),
     ai_profiles.Provider.MODELSCOPE: (
         i18n.mark("See free allowances, billing, and API key requirements."),
         "https://modelscope.cn/my/myaccesstoken",
@@ -567,5 +571,6 @@ class _ProfileDialog(QtWidgets.QDialog):
         )
         if provider in ai_models.SELECTABLE:
             model = self._picker.choice()
-            profile = profile._replace(model=model.id, prompt_schema=model.prompt_schema, funding=model.funding)
+            profile = profile._replace(model=model.id, prompt_schema=model.prompt_schema,
+                                       funding=model.funding, effort=self._picker.effort())
         return profile, key
