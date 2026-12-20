@@ -227,7 +227,10 @@ class PracticeService:
             batch = build.take(pending[offset:offset + 6])
             if not batch:
                 break
-            build.batch(cached, i18n.tr('Preparing and checking {len} choices…', len=len(batch)))
+            if direction == practice.Direction.SOUND:
+                build.sound_batch(cached, len(batch))
+            else:
+                build.batch(cached, i18n.tr('Preparing and checking {len} choices…', len=len(batch)))
             try:
                 results = self._provider.generate(batch, direction)
                 cached.update(self._cache(batch, results, direction, policy))

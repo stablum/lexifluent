@@ -68,12 +68,19 @@ class RoundAudio(QtCore.QObject):
             stock = pronunciation_stock.Stock(self._db, audio=self._audio())
             task = library_workers.BackgroundTask(lambda report: stock.prepare_session(track, session, report))
             self._task = task
+            task.signals.progress.connect(self._progress)
             task.signals.finished.connect(lambda _: self._complete(task, ''))
             task.signals.failed.connect(lambda message, _: self._complete(task, message))
             task.signals.cancelled.connect(lambda: self._complete(task, ''))
             self.progress.emit(i18n.tr('Preparing listening audio…'))
             QtCore.QThreadPool.globalInstance().start(task, 1)
         return False
+
+    @QtCore.Slot(str)
+    def _progress(self, message: str) -> None:
+        """Ignore obsolete audio reports after switching rounds or voices."""
+        if self._task and self.sender() is self._task.signals:
+            self.progress.emit(message)
 
     def _complete(self, task, message: str) -> None:
         """Let optional audio errors leave text practice usable."""

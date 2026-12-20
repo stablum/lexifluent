@@ -74,7 +74,10 @@ class ExerciseRecoveryTests(unittest.TestCase):
         opts = practice.RoundOptions(direction=practice.Direction.SOUND, count=2)
         with mock.patch.object(openai_client, "responses_api_request", side_effect=ai_http.NetworkError("offline")) as send:
             with self.assertRaises(ai_http.NetworkError):
-                engine.start(opts, lambda _: None)
+                messages = []
+                engine.start(opts, messages.append)
+        self.assertIn("1/2 · 50%", messages[-1])
+        self.assertIn("Checking words 2/2", messages[-1])
         self.assertIsNone(self.db.practice_active())
         send.assert_called_once()
 

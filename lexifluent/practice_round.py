@@ -101,6 +101,12 @@ class Build(pd.BaseModel):
         """Include prior passes and this pass's cache hits before a slow provider call."""
         self.report.checked(self._base + len(ready), message)
 
+    def sound_batch(self, ready: dict, size: int) -> None:
+        """Show the missing word slots being checked together without giving away answers."""
+        done = self._base + len(ready)
+        slots = str(done + 1) if size == 1 else f'{done + 1}–{done + size}'
+        self.report.checked(done, i18n.tr('Checking words {slots}/{total}', slots=slots, total=self.opts.count))
+
     def fill(self, plan: Plan) -> list[dict]:
         """Keep approved questions and top up only deficits; e.g. a failed distractor set is replaced without repeating successful work."""
 

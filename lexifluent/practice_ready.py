@@ -9,6 +9,7 @@ import functools
 import contextlib
 import json
 import os
+import threading
 import time
 import uuid
 
@@ -257,19 +258,33 @@ def question_policy(engine, direction=None) -> dict:
     return dict(model=provider.model, reasoning=provider.reasoning, prompt_version=version)
 
 
+# The unique lease token scopes live messages to the actual worker and catalog.
+_live: dict[str, str] = {}
+_live_lock = threading.Lock()
+
+
+def waiting(status: dict) -> str:
+    """Follow the lease owner even when a manual restart joins a Full Practice job."""
+    with _live_lock:
+        message = _live.get(status.get("owner"))
+    return message or i18n.tr("Waiting for background preparation to finish…")
+
+
 @contextlib.contextmanager
 def preparing(db, track: str, report):
     """Share generation ownership, cancellation and cooldown across round shapes; e.g. a passage audit cannot race a second foreground request."""
 
     owner = f"{os.getpid()}:{psutil.Process().create_time()}:{uuid.uuid4().hex}"
     while not db.practice_prepare_claim(track, owner):
-        report(i18n.tr("Waiting for background preparation to finish…"))
+        report(waiting(db.practice_prepare_status(track)))
         time.sleep(.25)
     error, reason, delay = '', '', 0
 
     def progress(message):
         """Renew only the current lease at worker milestones; e.g. a cancelled task cannot publish readiness for another owner."""
 
+        with _live_lock:
+            _live[owner] = message
         report(message)
         if not db.practice_prepare_touch(track, owner):
             raise RuntimeError('A newer preparation owns this mode.')
@@ -289,6 +304,8 @@ def preparing(db, track: str, report):
             reason = "transient"
         raise
     finally:
+        with _live_lock:
+            _live.pop(owner, None)
         db.practice_prepare_done(track, owner, error, delay=delay, reason=reason)
 
 

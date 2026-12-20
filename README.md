@@ -3190,8 +3190,13 @@ the count against the requested size alongside the first question.
 
 Sound alike, dictation and listening comprehension keep the question count
 visible while showing a separate audio count and percentage per voice, including
-reused clips. Batched voices advance after each batch. A round with 100% of
-its questions validated can still be waiting for audio.
+reused clips. A round with 100% of its questions validated can still be
+waiting for audio. Piper reports each recording, even inside a batch.
+**Recording 9/10 · 80% complete** means eight recordings are ready and the
+ninth is in progress. Sound alike shows the word positions being checked
+without revealing the answers. Opening a round or restarting it while another
+job owns that exercise in this app shows the ongoing job’s progress. Before a
+worker starts, only the wait time and waiting message are available.
 
 While the library is open or in the tray, preparation starts as soon as the
 selected language pair opens. Reading and listening passages can be prepared

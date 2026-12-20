@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import threading
@@ -231,8 +232,16 @@ class PiperSpeech:
                 python = python.with_name("python.exe")
             boot = "import sys; sys.path.insert(0,sys.argv[1]); from lexifluent.listening_synth import main; main(sys.argv[2])"
             report(i18n.tr('Preparing listening audio…'))
+            def relay(line: str) -> str:
+                """Use Piper's job boundary after the preceding WAVs were validated and published."""
+                if isinstance(report, AudioProgress) and (match := re.fullmatch(r'Preparing Piper speech (\d+)/(\d+)', line)):
+                    idx, size = map(int, match.groups())
+                    if 1 <= idx <= size == len(jobs):
+                        report.recording(idx)
+                return line
+
             result = proc.run([python, "-c", boot, str(cfg.PROJECT_DIR), str(manifest.resolve())],
-                              capture_stdout=True, stream_stdout=True, check=False, timeout=90)
+                              capture_stdout=True, stream_stdout=True, check=False, timeout=90, output_filter=relay)
             if result.returncode:
                 raise RuntimeError("Piper speech synthesis failed: " + (result.stdout or "native worker exited")[-1400:])
         except subprocess.TimeoutExpired:
@@ -289,17 +298,29 @@ class AudioCache:
             conn.executemany('INSERT OR IGNORE INTO listening_audio VALUES(?,?)', [(qid, assets[text]) for qid, text in texts.items()])
 
 
-def audio_progress(report, done: int, total: int):
-    """Keep verified clip counts visible during a batch, e.g. while Piper loads."""
-    # Floor the completion ratio so unfinished batches never round up to 100%.
-    suffix = f"{done}/{total} · {100 * done // total}%"
+class AudioProgress:
+    """Separate the current recording from completed clips, e.g. recording 5 at 40%."""
 
-    def update(message: str) -> None:
-        """Preserve provider details, e.g. first-use voice downloads."""
-        report(f"{message} · {suffix}")
+    def __init__(self, report, done: int, total: int) -> None:
+        """Carry verified clips across batches, e.g. Piper starts batch two at 8/10."""
+        self._report, self._base, self._total = report, done, total
+        self._done = done
+        self(i18n.tr('Preparing listening audio…'))
 
-    update(i18n.tr('Preparing listening audio…'))
-    return update
+    def recording(self, idx: int) -> None:
+        """Count only earlier jobs, e.g. the first slow take is still part of word one."""
+        self._done = self._base + idx - 1
+        self._report(i18n.tr('Recording {current}/{total} · {percent}% complete',
+                             current=self._done + 1, total=self._total, percent=self._percent))
+
+    @property
+    def _percent(self) -> int:
+        """Floor the completion ratio so unfinished clips never round up to 100%."""
+        return 100 * self._done // self._total
+
+    def __call__(self, message: str) -> None:
+        """Keep the completed count visible during other stages, e.g. loading a voice."""
+        self._report(f"{message} · {self._done}/{self._total} · {self._percent}%")
 
 
 class Recordings:
@@ -322,11 +343,11 @@ class Recordings:
         assets = {}
         unique = dict.fromkeys(texts)
         for group in batched(unique, getattr(engine, "batch_size", PiperSpeech.batch_size)):
-            progress = audio_progress(report, len(assets), len(unique))
+            progress = AudioProgress(report, len(assets), len(unique))
             with cache_writes(engine.profile):
                 assets.update(self._prepare(engine, group, progress))
         if assets:
-            audio_progress(report, len(assets), len(unique))
+            AudioProgress(report, len(assets), len(unique))
         return assets
 
     def _prepare(self, engine, texts, report) -> dict[str, str]:

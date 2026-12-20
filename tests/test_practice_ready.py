@@ -370,7 +370,13 @@ class ReadyTests(unittest.TestCase):
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
             background = pool.submit(ready.prepare, lambda _: None)
             self.assertTrue(entered.wait(5))
-            foreground = pool.submit(engine.start, opts, lambda message: waiting.set() if "background" in message else None)
+
+            def observe(message):
+                """Wait for the actual batch count instead of a generic busy notice."""
+                if "Validated questions 0/2 · 0%" in message and "sentence pairs" in message:
+                    waiting.set()
+
+            foreground = pool.submit(engine.start, opts, observe)
             self.assertTrue(waiting.wait(5))
             release.set()
             background.result(timeout=5)

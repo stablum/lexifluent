@@ -248,6 +248,26 @@ class ListeningTests(unittest.TestCase):
         self.assertTrue(self.db.listening_audio_valid(self.db.listening_audio(rows[0]["id"])))
         self.assertEqual(len(self.provider.calls), 1)
 
+    def test_piper_reports_each_recording_across_batches(self):
+        """Show job nine of ten at 80% while both speeds of that job are pending."""
+        speech = listening_tts.PiperSpeech(self.db.path.parent, language=self.db.pair.learning)
+        speech._model = self.db.path.parent / "test.onnx"
+        messages = []
+        progress = listening_tts.AudioProgress(messages.append, 8, 10)
+
+        def worker(cmd, *, output_filter, **kwargs):
+            """Replay the actual line boundaries emitted by the isolated Piper worker."""
+            for idx in (1, 2):
+                line = f"Preparing Piper speech {idx}/2"
+                self.assertEqual(output_filter(line), line)
+            return subprocess.CompletedProcess(cmd, 0)
+
+        with mock.patch.object(listening_tts.proc, "run", side_effect=worker):
+            speech.render_many([("secret", {}), ("answer", {})], progress)
+        self.assertIn("Recording 9/10 · 80% complete", messages[-2])
+        self.assertIn("Recording 10/10 · 90% complete", messages[-1])
+        self.assertFalse(any("secret" in msg or "100%" in msg for msg in messages))
+
     def test_native_speech_failure_is_reported_and_manifest_is_cleaned(self) -> None:
         """Contain native runtime exits in the child process; e.g. a failed espeak initialization cannot terminate the GUI host."""
 
