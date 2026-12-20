@@ -1638,8 +1638,9 @@ python -m unittest tests.test_library_backup -v
 
 ### Adding a Single Video
 
-In **YouTube Library**, choose **＋ Add video** above **Track channel**, or
-use **Video → Add video…**. Paste a YouTube video link or its 11-character ID
+The **YouTube Library** sidebar has two blue buttons, **＋ Add video** and
+**＋ Track channel**. Choose **＋ Add video** or use **Video → Add video…**.
+Paste a YouTube video link or its 11-character ID
 and select **OK**. Watch links, `youtu.be` shares, Shorts, live links and embeds
 work. A watch link from a playlist adds only the selected video. The app
 doesn't subscribe to its channel or fetch the playlist.

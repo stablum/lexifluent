@@ -377,10 +377,7 @@ class LibraryWindow(
             )
 
     def _build_sidebar(self) -> tuple[QtWidgets.QFrame, QtWidgets.QListWidget]:
-        """Create the library filters and channel-subscription list.
-
-        Example: `_build_sidebar()` returns its frame and channel list.
-        """
+        """Give both ways to grow the library equal prominence, e.g. adding one video."""
 
         sidebar = QtWidgets.QFrame()
         sidebar.setObjectName("sidebar")
@@ -389,21 +386,19 @@ class LibraryWindow(
         layout.setContentsMargins(16, 20, 16, 16)
         channels = library_channels.ChannelList()
         channels.setObjectName("channelList")
-        add = QtWidgets.QPushButton(i18n.tr('＋  Track channel'))
-        add.setObjectName("primaryButton")
-        add.clicked.connect(self._add_channel)
-        video = QtWidgets.QPushButton(i18n.tr("＋  Add video"))
-        video.clicked.connect(self._add_video)
         layout.addWidget(channels, 1)
-        layout.addWidget(video)
-        layout.addWidget(add)
+        for label, action in (
+            (i18n.tr("＋  Add video"), self._add_video),
+            (i18n.tr("＋  Track channel"), self._add_channel),
+        ):
+            button = QtWidgets.QPushButton(label)
+            button.setObjectName("primaryButton")
+            button.clicked.connect(action)
+            layout.addWidget(button)
         return sidebar, channels
 
     def _build_header(self) -> tuple[HeaderUi, QtWidgets.QHBoxLayout]:
-        """Keep search and common video actions directly accessible.
-
-        Example: `_build_header()` returns controls plus their layout.
-        """
+        """Keep frequent actions such as Download next to the library search box."""
 
         layout = QtWidgets.QHBoxLayout()
         layout.setSpacing(6)
@@ -602,10 +597,7 @@ class LibraryWindow(
             self._update_actions()
 
     def _refresh_channels(self) -> None:
-        """Rebuild the sidebar while preserving the logical selected filter.
-
-        Example: `_refresh_channels()` reflects a newly tracked channel.
-        """
+        """Preserve the sidebar filter when rebuilding the list, e.g. after tracking a channel."""
 
         widget = self._ui.catalog.channels
         widget.blockSignals(True)
