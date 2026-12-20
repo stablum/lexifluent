@@ -97,7 +97,7 @@ class Target(NamedTuple):
 
         from lexifluent import openai_client
 
-        args = argparse.Namespace(openai_timeout=30, openai_max_retries=0, library_ai=True)
+        args = argparse.Namespace(openai_timeout=30, openai_max_retries=0, library_ai=True, _provider_test=True)
         # SambaCloud models such as GLM can reason even with automatic effort.
         thinking = self.profile.effort not in {"", "none", "off"}
         if not self.profile.effort and self.profile.provider == ai_profiles.Provider.SAMBANOVA:

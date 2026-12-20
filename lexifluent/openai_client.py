@@ -11,6 +11,7 @@ import json
 import jsonschema
 
 from lexifluent import ai_http
+from lexifluent import i18n
 from lexifluent import ai_models, ai_thinking
 from lexifluent import ai_profiles
 from lexifluent import ai_quota
@@ -41,6 +42,19 @@ class StructuredOutputError(ai_http.InvalidOutput):
 def responses_api_request(args: argparse.Namespace, payload: dict[str, object]) -> dict[str, object]:
     """Send one structured inference request through the selected text provider."""
 
+    purpose = ai_profiles.text_purpose(args)
+    label = ai_profiles.TASKS.get(purpose, i18n.mark("Text generation"))
+    if getattr(args, "_provider_test", False):
+        label = i18n.mark("Test provider")
+    token = ai_http.text_task.set(i18n.tr(label))
+    try:
+        return _route(args, payload)
+    finally:
+        ai_http.text_task.reset(token)
+
+
+def _route(args, payload):
+    """Apply the configured fallback order, e.g. when translation exhausts a quota."""
     chain = ai_profiles.text_chain(args)
     if not chain:
         if ai_profiles.text_disabled(args):

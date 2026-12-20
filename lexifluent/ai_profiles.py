@@ -196,6 +196,17 @@ class Purpose(StrEnum):
     PRACTICE = "practice"
 
 
+TASKS = {
+    None: i18n.mark("Default for text"),
+    Purpose.TRANSLATION: i18n.mark("Translation"),
+    Purpose.TRANSLATION_REVIEW: i18n.mark("Translation review"),
+    Purpose.TRANSCRIPT_REVIEW: i18n.mark("Transcription review"),
+    Purpose.CHAPTERS: i18n.mark("Chapters"),
+    Purpose.VOCABULARY: i18n.mark("Vocabulary"),
+    Purpose.PRACTICE: i18n.mark("Practice"),
+}
+
+
 class Settings(NamedTuple):
     """Keep ordered profile IDs and sparse overrides, e.g. a separate practice order."""
 

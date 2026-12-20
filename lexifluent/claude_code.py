@@ -52,6 +52,7 @@ def infer(spec: ai_profiles.ProviderSpec, payload: dict, *, timeout: float, effo
             cmd.extend(("--json-schema", schema))
         if limit := payload.get("max_output_tokens"):
             env["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] = str(limit)
+        ai_http.Work(model=spec.text_model).announce(spec.label)
         code, data = _run(cmd, options, timeout=min(timeout, 120), prompt=payload["input"])
 
     usage = data.get("usage") or {}

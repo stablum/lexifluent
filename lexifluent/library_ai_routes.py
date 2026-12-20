@@ -6,17 +6,6 @@ from lexifluent import ai_models, ai_probe, ai_profiles, i18n
 from lexifluent import library_theme, library_workers, resource_usage
 
 
-_TASKS = {
-    None: i18n.mark("Default for text"),
-    ai_profiles.Purpose.TRANSLATION: i18n.mark("Translation"),
-    ai_profiles.Purpose.TRANSLATION_REVIEW: i18n.mark("Translation review"),
-    ai_profiles.Purpose.TRANSCRIPT_REVIEW: i18n.mark("Transcription review"),
-    ai_profiles.Purpose.CHAPTERS: i18n.mark("Chapters"),
-    ai_profiles.Purpose.VOCABULARY: i18n.mark("Vocabulary"),
-    ai_profiles.Purpose.PRACTICE: i18n.mark("Practice"),
-}
-
-
 class Orders(QtWidgets.QGroupBox):
     """Edit a shared order or an independent copy, e.g. use free models for practice."""
 
@@ -31,7 +20,7 @@ class Orders(QtWidgets.QGroupBox):
         self._profiles = {}
         self._purpose = QtWidgets.QComboBox()
         self._purpose.setAccessibleName(self.title())
-        for purpose, label in _TASKS.items():
+        for purpose, label in ai_profiles.TASKS.items():
             self._purpose.addItem(i18n.tr(label), purpose)
         self._inherit = QtWidgets.QCheckBox(i18n.tr("Use default order"))
         self._inherit.clicked.connect(self._toggle)
@@ -98,7 +87,7 @@ class Orders(QtWidgets.QGroupBox):
         inherited = purpose not in self._orders
         self._inherit.setVisible(purpose is not None)
         self._inherit.setChecked(inherited)
-        for idx, (key, label) in enumerate(_TASKS.items()):
+        for idx, (key, label) in enumerate(ai_profiles.TASKS.items()):
             custom = key is not None and key in self._orders
             self._purpose.setItemText(idx, i18n.tr(label) + (" · " + i18n.tr("Custom") if custom else ""))
         ids = self._orders.get(purpose, self._orders[None])

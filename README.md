@@ -1947,6 +1947,10 @@ Alt+Tab entry remain visible. This keeps computational work visually quiet
 without hiding the application the user explicitly asked to open.
 
 Open the **Activity trace** tab for a full-window view of the same live log.
+Lines starting with **AI →** identify outgoing generation, transcription and
+speech requests by task, provider and model when available. Each retry (↻)
+or fallback gets its own line. These summaries omit prompts, replies and keys.
+A line indicates an attempt, not a successful result or a confirmed charge.
 **Copy all** and **Clear** act on the shared history in both views.
 Choose **View → Activity trace** or press **Ctrl+Shift+L** to open the dockable
 trace panel. It timestamps download progress, command lines, ffmpeg and Whisper

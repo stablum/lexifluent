@@ -88,6 +88,11 @@ class UpstreamLimit(RequestError):
                 or "rate-limited upstream" in str(metadata.get("raw", "")).lower())
 
 
+# Worker-local purpose survives retries and provider switches within one text job.
+text_task = contextvars.ContextVar("text_task", default=None)
+activity = None  # The desktop supplies a thread-safe Qt signal.
+
+
 class Work(NamedTuple):
     """Describe what is submitted, for example a 90-second hosted Whisper clip."""
 
@@ -95,6 +100,29 @@ class Work(NamedTuple):
     model: str = ""
     audio_ms: int = 0
     characters: int = 0
+
+
+    def announce(self, provider: str, attempt: int = 0) -> None:
+        """Report only public request metadata, e.g. Practice · Groq · model."""
+        if activity is None and not resources.enabled():
+            return
+        if self.kind == resources.Kind.TRANSCRIPTION:
+            task = i18n.tr("Transcription")
+        elif self.kind == resources.Kind.SPEECH:
+            task = i18n.tr("Cloud speech") if self.characters else i18n.tr("Test provider")
+        else:
+            task = text_task.get() or i18n.tr("Text generation")
+        parts = [task, provider, self.model]
+        if self.audio_ms:
+            parts.append(f"{self.audio_ms / 1000:g} s")
+        if attempt:
+            parts.append(f"↻ {attempt + 1}")
+        line = "AI → " + " · ".join(filter(None, parts))
+        if activity is not None:
+            activity(line)
+        else:
+            # Pipeline subprocesses forward stdout to the library trace.
+            print(line, flush=True)
 
 
 class Request(NamedTuple):
@@ -156,6 +184,7 @@ class Request(NamedTuple):
             try:
                 if report := progress.get():
                     report("", provider=self.provider, model=self.work.model)
+                self.work.announce(self.provider, attempt)
                 return _read(req, timeout)
             except DeadlineExceeded:
                 resources.record(self.work.kind, self.provider, self.work.model, attempts=1, sent=len(self.body))

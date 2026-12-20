@@ -464,6 +464,23 @@ class TrayNotificationTests(unittest.TestCase):
         self.assertEqual(loaded.delay_seconds, 30)
         self.assertEqual(loaded.duration_seconds, 600)
 
+    def test_trace_provider_attempt(self) -> None:
+        """Forward a worker request to both views without exposing its payload or credentials."""
+        from lexifluent import ai_http
+
+        trace = self._window._ui.trace
+        req = ai_http.Request("https://example.org/private", "Groq", "private-key", b"private prompt",
+                              work=ai_http.Work(model="example-model"))
+        with mock.patch.object(ai_http, "_read", return_value=b'{"text":"private reply"}') as read:
+            worker = threading.Thread(target=req.send, kwargs=dict(timeout=5, retries=0))
+            worker.start()
+            worker.join(5)
+            read.assert_called_once()
+        expected = "AI → Text generation · Groq · example-model"
+        self._wait_for(lambda: expected in trace.page.output.toPlainText())
+        line = next(row for row in trace._output.toPlainText().splitlines() if expected in row)
+        self.assertNotIn("private", line)
+
     def test_trace_tab_shares_dock_history(self) -> None:
         """Verify both views see past and live messages, e.g. after clearing the tab."""
         window = self._window

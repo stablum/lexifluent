@@ -12,7 +12,7 @@ from PySide6 import QtCore
 from PySide6 import QtGui
 from PySide6 import QtWidgets
 
-from lexifluent import ai_profiles
+from lexifluent import ai_http, ai_profiles
 from lexifluent import i18n
 from lexifluent import chapters
 from lexifluent import cfg
@@ -388,6 +388,15 @@ class DetailPanel(QtWidgets.QFrame):
         self._generate.setEnabled(self._downloaded and not self._busy)
 
 
+class _ProviderEvents(QtCore.QObject):
+    """Deliver worker messages to live windows, e.g. during practice preparation."""
+
+    message = QtCore.Signal(str)
+
+
+_provider_events = _ProviderEvents()
+
+
 class ActivityTrace(QtWidgets.QDockWidget):
     """Retain timestamped GUI and subprocess activity in an optional dock.
 
@@ -409,6 +418,8 @@ class ActivityTrace(QtWidgets.QDockWidget):
         self._output = dock.output
         self.page = _TracePanel()
         self.page.output.setDocument(self._output.document())
+        _provider_events.message.connect(self.append_message)
+        ai_http.activity = _provider_events.message.emit
 
     @QtCore.Slot(str)
     def append_message(self, message: str) -> None:
