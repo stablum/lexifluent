@@ -4,6 +4,7 @@ from concurrent import futures
 import contextlib
 import contextvars
 import http.client
+import io
 import json
 import threading
 import time
@@ -17,6 +18,7 @@ from lexifluent import task_cancel
 
 # Per-worker observer keeps unrelated preparation traffic out of correction status.
 progress = contextvars.ContextVar("http_progress", default=None)
+preparing = contextvars.ContextVar("preparing_round", default=False)
 _deadline = contextvars.ContextVar("http_deadline", default=None)
 
 
@@ -53,11 +55,13 @@ class NetworkError(RequestError):
 
 
 class DeadlineExceeded(NetworkError):
-    """Identify a slow correction separately from connectivity failures, e.g. DNS errors."""
+    """Distinguish a wall-clock limit from socket failures, e.g. a provider sending keepalives."""
 
     def __init__(self) -> None:
         """Explain how to recover, e.g. retry a saved translation."""
-        super().__init__(i18n.tr("Correction timed out. Your answer is saved."))
+        message = (i18n.tr("Exercise preparation timed out. Approved questions are saved.")
+                   if preparing.get() else i18n.tr("Correction timed out. Your answer is saved."))
+        super().__init__(message)
 
 
 class UpstreamLimit(RequestError):
@@ -174,7 +178,7 @@ class Request(NamedTuple):
                 status = self._redact(str(getattr(exc, "reason", exc)))
                 if attempt == retries:
                     raise NetworkError(f"{self.provider} request failed: {status}") from None
-            delay = _delay(attempt, retry_after)
+            delay = min(_delay(attempt, retry_after), max(0, remaining()))
             print(f"{self.provider} request failed ({status}); retrying {attempt + 1}/{retries} in {delay:g}s...")
             if control := task_cancel.current():
                 control.delay(delay)
@@ -192,32 +196,58 @@ def _read(req: request.Request, timeout: float) -> bytes:
     """Isolate blocking network I/O so cancelling practice never waits for a provider timeout."""
 
     control = task_cancel.current()
-    if control is None:
+    if control is None and remaining() == float("inf"):
         with request.urlopen(req, timeout=timeout) as response:
             return response.read()
 
     result = futures.Future()
-    if remaining() <= 0:
+    timeout = min(timeout, remaining())
+    if timeout <= 0:
         raise DeadlineExceeded()
     headers = threading.Event()
     report = progress.get()
     started = time.monotonic()
+    end = started + remaining()
 
     def receive() -> None:
         """Only handle the wire request here, leaving retries and library writes with the worker."""
         try:
-            control.checkpoint()
-            with request.urlopen(req, timeout=timeout) as response:
+            if control:
+                control.checkpoint()
+            try:
+                opened = request.urlopen(req, timeout=timeout)
+            except error.HTTPError as exc:
+                # Reading a slow error body must also stay off the waiting worker.
                 headers.set()
-                result.set_result(response.read())
+                with exc:
+                    body = exc.read(8_000)
+                raise error.HTTPError(exc.url, exc.code, exc.reason, exc.headers, io.BytesIO(body)) from None
+            with opened as response:
+                headers.set()
+                if end == float("inf") or not isinstance(response, http.client.HTTPResponse):
+                    result.set_result(response.read())
+                    return
+                # Check between chunks so periodic keepalives cannot keep an abandoned reader alive.
+                body = bytearray()
+                while time.monotonic() < end:
+                    if control:
+                        control.checkpoint()
+                    chunk = response.read1(65536)
+                    if not chunk:
+                        result.set_result(bytes(body))
+                        return
+                    body.extend(chunk)
+                result.set_exception(DeadlineExceeded())
         except BaseException as exc:
             result.set_exception(exc)
 
-    control.checkpoint()
-    threading.Thread(target=receive, name="provider-request", daemon=True).start()
+    if control:
+        control.checkpoint()
+    threading.Thread(target=receive, name="provider-request", daemon=True, context=contextvars.copy_context()).start()
     previous = None
     while not result.done():
-        control.checkpoint()
+        if control:
+            control.checkpoint()
         if remaining() <= 0:
             raise DeadlineExceeded()
         elapsed = int(time.monotonic() - started)
@@ -226,7 +256,9 @@ def _read(req: request.Request, timeout: float) -> bytes:
             phase = i18n.tr("Reading response") if state[0] else i18n.tr("Connecting or waiting for headers")
             report(f"{phase} · {elapsed // 60}:{elapsed % 60:02}")
             previous = state
-        futures.wait([result], timeout=0.15)
+        futures.wait([result], timeout=min(0.15, max(0, remaining())))
+    if remaining() <= 0:
+        raise DeadlineExceeded()
     raw = result.result()
     if report:
         report(i18n.tr("Received {size} bytes", size=len(raw)))

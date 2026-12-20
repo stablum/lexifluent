@@ -228,7 +228,7 @@ class PracticeDbMixin:
                 SELECT q.*,COUNT(p.shown_at) AS uses FROM practice_questions q
                 LEFT JOIN practice_presentations p ON p.question_id=q.id
                 WHERE q.lookup_id IN (SELECT value FROM json_each(:lookup_ids)) AND q.direction=:direction
-                AND q.prompt_version=:prompt_version AND q.model=:model AND q.reasoning=:reasoning
+                AND q.prompt_version=:prompt_version AND includes_models(q.model,:model) AND q.reasoning=:reasoning
                 AND q.flagged_at IS NULL GROUP BY q.id ORDER BY uses,q.id DESC
             """, params)
             pools = {key: [] for key in lookup_ids}

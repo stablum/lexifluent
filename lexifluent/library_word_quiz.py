@@ -271,7 +271,7 @@ class WordQuiz(QtWidgets.QWidget):
 
         task = library_workers.BackgroundTask(prepare)
         self._task = task
-        library_preparation.Preparation(task, self._status)
+        library_preparation.Preparation(task, self._status, self._db, self._track.value)
         task.signals.finished.connect(self._prepared)
         task.signals.failed.connect(self._failed)
         task.signals.cancelled.connect(self._cancelled)

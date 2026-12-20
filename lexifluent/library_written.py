@@ -211,7 +211,7 @@ class WrittenPanel(QtWidgets.QWidget):
         task = library_workers.BackgroundTask(fn)
         self._task = task
         if operation == "prepare":
-            library_preparation.Preparation(task, self._view.status)
+            library_preparation.Preparation(task, self._view.status, self._db, self._mode.settings_key.removesuffix("_options"))
         else:
             task.signals.progress.connect(self._view.status.setText)
         task.signals.finished.connect(finished)

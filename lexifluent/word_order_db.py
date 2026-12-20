@@ -88,7 +88,7 @@ class WordOrderDbMixin:
             rows = conn.execute(
                 "SELECT q.*,COUNT(p.shown_at) AS uses FROM word_order_questions q "
                 "LEFT JOIN word_order_presentations p ON p.question_id=q.id WHERE q.flagged_at IS NULL "
-                "AND q.variant=:variant AND q.extras=:extras AND q.model=:model AND q.reasoning=:reasoning "
+                "AND q.variant=:variant AND q.extras=:extras AND includes_models(q.model,:model) AND q.reasoning=:reasoning "
                 "AND q.prompt_version=:prompt_version GROUP BY q.id ORDER BY uses,q.id DESC",
                 {**policy, "extras": opts.extras, "variant": opts.variant.value})
             return [dict(row) for row in rows]

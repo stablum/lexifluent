@@ -35,7 +35,7 @@ def _free(profile):
 
 
 def route(chain, send):
-    """Preserve provider order, e.g. slow free corrections may try a free backup."""
+    """Preserve provider order, e.g. a slow free request may try a free backup."""
     if len(chain) == 1:
         return send(chain[0])  # Direct probes and single-provider jobs retain ordinary retries.
     last = None
@@ -46,9 +46,9 @@ def route(chain, send):
         with _lock:
             if _until.get(profile, 0) > time.time():
                 continue
+            backup = next((p for p in chain[idx + 1:] if _until.get(p, 0) <= time.time()), None)
         if slow and not _free(profile):
             break
-        backup = chain[idx + 1] if idx + 1 < len(chain) else None
         timed = ai_http.remaining() < float("inf") and backup and _free(profile) and _free(backup)
         try:
             if timed:
@@ -59,7 +59,7 @@ def route(chain, send):
         except ai_http.DeadlineExceeded as exc:
             if not timed or ai_http.remaining() <= 0:
                 raise
-            logging.getLogger(__name__).warning("Slow correction from %s · %s after 25s",
+            logging.getLogger(__name__).warning("Slow response from %s · %s after 25s",
                                                 profile.spec.label, profile.spec.text_model)
             slow = True
             last = exc

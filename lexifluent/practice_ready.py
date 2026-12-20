@@ -12,10 +12,11 @@ import os
 import threading
 import time
 import uuid
+from typing import NamedTuple
 
 import psutil
 
-from lexifluent import ai_http
+from lexifluent import ai_http, ai_profiles
 from lexifluent import i18n
 from lexifluent import openai_client
 from lexifluent import practice
@@ -60,6 +61,12 @@ class RoundNotReady(RuntimeError):
     def __init__(self) -> None:
         """Report a recoverable cache miss, e.g. after changing the round settings."""
         super().__init__(i18n.tr('This round is still being prepared.'))
+
+
+def approved(row, policy: dict) -> bool:
+    """Match checked exercises to the current models and exact review policy, e.g. after reordering."""
+    return all(ai_profiles.includes_models(row[key], value) if key == "model" else row[key] == value
+               for key, value in policy.items())
 
 
 class ReadyDbMixin:
@@ -169,7 +176,7 @@ class ReadyDbMixin:
             rows = conn.execute(f"SELECT p.shown_at,q.model,q.reasoning,q.prompt_version,q.flagged_at FROM {kind}_presentations p "
                                 f"JOIN {kind}_questions q ON q.id=p.question_id WHERE p.session_id=?", (row["id"],)).fetchall()
             healthy = len(rows) == opts.count and all(item["shown_at"] is None and item["flagged_at"] is None
-                                   and all(item[key] == value for key, value in policy.items()) for item in rows)
+                                   and approved(item, policy) for item in rows)
             return row["id"] if healthy else None
 
     def practice_session_questions(self, kind: str, session: str) -> list[dict]:
@@ -226,7 +233,8 @@ class ReadyDbMixin:
         """Locate approved questions never presented; e.g. stopping a round returns its unseen questions to useful stock."""
 
         key = {"practice": "lookup_id", "verb": "target_id"}[kind]
-        where = " AND ".join(f"q.{name}=:{name}" for name in policy)
+        where = " AND ".join("includes_models(q.model,:model)" if name == "model" else f"q.{name}=:{name}"
+                             for name in policy)
         with self._connect() as conn:
             rows = conn.execute(f"SELECT q.{key} FROM {kind}_questions q LEFT JOIN {kind}_presentations p ON p.question_id=q.id "
                                 f"WHERE q.flagged_at IS NULL AND {where} AND q.id NOT IN (SELECT value FROM json_each(:reserved)) "
@@ -258,16 +266,29 @@ def question_policy(engine, direction=None) -> dict:
     return dict(model=provider.model, reasoning=provider.reasoning, prompt_version=version)
 
 
-# The unique lease token scopes live messages to the actual worker and catalog.
-_live: dict[str, str] = {}
+class _Live(NamedTuple):
+    """Keep an attempt's original clock even after progress renews its SQLite lease."""
+    path: object
+    track: str
+    started: float
+    message: str = ""
+
+
+_live: dict[str, _Live] = {}
 _live_lock = threading.Lock()
+
+
+def current(db, track: str) -> _Live | None:
+    """Let a panel join its own catalog's worker without reading SQLite on the UI thread."""
+    with _live_lock:
+        return next((job for job in reversed(_live.values()) if job.path == db.path and job.track == track), None)
 
 
 def waiting(status: dict) -> str:
     """Follow the lease owner even when a manual restart joins a Full Practice job."""
     with _live_lock:
-        message = _live.get(status.get("owner"))
-    return message or i18n.tr("Waiting for background preparation to finish…")
+        job = _live.get(status.get("owner"))
+    return (job and job.message) or i18n.tr("Waiting for background preparation to finish…")
 
 
 @contextlib.contextmanager
@@ -279,18 +300,22 @@ def preparing(db, track: str, report):
         report(waiting(db.practice_prepare_status(track)))
         time.sleep(.25)
     error, reason, delay = '', '', 0
+    job = _Live(db.path, track, time.monotonic())
+    with _live_lock:
+        _live[owner] = job
 
     def progress(message):
         """Renew only the current lease at worker milestones; e.g. a cancelled task cannot publish readiness for another owner."""
 
         with _live_lock:
-            _live[owner] = message
+            _live[owner] = job._replace(message=message)
         report(message)
         if not db.practice_prepare_touch(track, owner):
             raise RuntimeError('A newer preparation owns this mode.')
 
     try:
-        yield progress
+        with ai_http.preparing.set(True):
+            yield progress
     except Exception as exc:
         error = '' if isinstance(exc, (task_cancel.CancelledError, RoundNotReady)) else str(exc)
         if isinstance(exc, practice_round.IncompleteRound):

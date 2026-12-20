@@ -108,7 +108,7 @@ class ComprehensionService:
         if session['shown_at'] is not None or not self._untouched_match(session['id'], opts):
             return False
         passage = self._db.comprehension_passage(session['passage_id'])
-        return passage['flagged_at'] is None and all(passage[key] == value for key, value in self.policy.items())
+        return passage['flagged_at'] is None and practice_ready.approved(passage, self.policy)
 
     def _reserve(self, opts, report) -> str:
         """Reserve audited text before releasing shared pool ownership; e.g. concurrent reading/listening fills cannot claim the same unfinished draft."""

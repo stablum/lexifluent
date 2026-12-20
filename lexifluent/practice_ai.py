@@ -6,6 +6,7 @@ Example: vocabulary generation and verb correction share credentials and strict 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import re
 from collections.abc import Collection
@@ -13,7 +14,7 @@ from typing import Literal
 
 import pydantic as pd
 
-from lexifluent import ai_profiles
+from lexifluent import ai_http, ai_profiles
 from lexifluent import cfg
 from lexifluent import language_pairs
 from lexifluent import openai_client
@@ -121,7 +122,10 @@ class StructuredGenerator:
         if timeout is not None:
             args = argparse.Namespace(**vars(self._args))
             args.openai_timeout = timeout
-        result = openai_client.responses_api_request(args, payload)
+        # A socket timeout alone resets every time the provider sends another byte.
+        limit = ai_http.budget(min(90, args.openai_timeout)) if ai_http.preparing.get() else contextlib.nullcontext()
+        with limit:
+            result = openai_client.responses_api_request(args, payload)
         if control := task_cancel.current():
             control.checkpoint()
         output = openai_client.response_output_text(result)

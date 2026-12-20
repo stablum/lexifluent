@@ -24,7 +24,8 @@ class ComprehensionDbMixin(comprehension_review_db.ComprehensionReviewDbMixin):
                   'mc': opts.mc, 'open': opts.open, 'direction': opts.direction.value}
         with self._connect() as conn:
             row = conn.execute(
-                "SELECT t.* FROM comprehension_passages t WHERE model=:model AND reasoning=:reasoning AND version=:version "
+                "SELECT t.* FROM comprehension_passages t WHERE reasoning=:reasoning AND version=:version "
+                "AND (model=:model OR (validation_json IS NOT NULL AND includes_models(model,:model))) "
                 "AND flagged_at IS NULL AND error='' AND (content_key=:exact OR "
                 "(validation_json IS NOT NULL AND json_remove(content_key,'$.mc','$.open')=json(:passage) "
                 "AND json_extract(content_key,'$.mc')>=:mc AND json_extract(content_key,'$.open')>=:open)) "
@@ -121,7 +122,7 @@ class ComprehensionDbMixin(comprehension_review_db.ComprehensionReviewDbMixin):
         with self._connect() as conn:
             row = conn.execute("SELECT s.* FROM comprehension_sessions s JOIN comprehension_passages t ON t.id=s.passage_id "
                                "WHERE s.direction=? AND s.status='ready' AND json_remove(t.content_key,'$.mc','$.open')=json(?) "
-                               "AND json_extract(s.options_json,'$.mc')=? AND json_extract(s.options_json,'$.open')=? AND t.model=? AND t.reasoning=? "
+                               "AND json_extract(s.options_json,'$.mc')=? AND json_extract(s.options_json,'$.open')=? AND includes_models(t.model,?) AND t.reasoning=? "
                                "AND t.version=? AND t.flagged_at IS NULL ORDER BY s.created_at LIMIT 1",
                                (opts.direction.value, opts.content_key(include_counts=False), opts.mc, opts.open,
                                 policy['model'], policy['reasoning'], policy['version'])).fetchone()

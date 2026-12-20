@@ -61,7 +61,7 @@ class VerbDbMixin:
             rows = conn.execute(
                 "SELECT q.*,COUNT(p.shown_at) AS uses FROM verb_questions q "
                 "LEFT JOIN verb_presentations p ON p.question_id=q.id WHERE q.target_id=:target_id "
-                "AND q.model=:model AND q.reasoning=:reasoning AND q.prompt_version=:prompt_version "
+                "AND includes_models(q.model,:model) AND q.reasoning=:reasoning AND q.prompt_version=:prompt_version "
                 "AND q.flagged_at IS NULL GROUP BY q.id ORDER BY uses,q.id DESC", {"target_id": target_id, **policy})
             return [dict(row) for row in rows]
 

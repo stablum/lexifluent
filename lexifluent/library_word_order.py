@@ -29,8 +29,7 @@ class Panel(QtWidgets.QWidget):
         super().__init__()
         self._db = db
         self._variant = word_order.Variant(variant)
-        track = practice_tracks.Track.for_options("word_order", word_order.Options(variant=self._variant))
-        self._key = track.settings_key
+        self._track = practice_tracks.Track.for_options("word_order", word_order.Options(variant=self._variant))
         self._engine = engine or word_order_service.Service(db)
         self._round, self._row, self._task = None, None, None
         self._started, self._finished, self._closed = 0.0, False, False
@@ -83,7 +82,7 @@ class Panel(QtWidgets.QWidget):
         """Apply extra-block counts and length only to a new round."""
 
         try:
-            opts = word_order.Options.model_validate_json(self._db.setting(self._key, '{}'))
+            opts = word_order.Options.model_validate_json(self._db.setting(self._track.settings_key, '{}'))
         except ValueError:
             opts = word_order.Options()
         self._count, self._extras = QtWidgets.QSpinBox(), QtWidgets.QSpinBox()
@@ -167,7 +166,7 @@ class Panel(QtWidgets.QWidget):
         self._fresh = self._fresh or fresh
         opts = word_order.Options(count=self._count.value(), extras=self._extras.value(),
                                  include_early=self._early.isChecked(), variant=self._variant)
-        self._db.set_setting(self._key, opts.model_dump_json())
+        self._db.set_setting(self._track.settings_key, opts.model_dump_json())
         self._counter.clear()
         self._idle(i18n.tr('Preparing sentence builds…'), '')
         self._again.hide()
@@ -183,7 +182,7 @@ class Panel(QtWidgets.QWidget):
 
         task = library_workers.BackgroundTask(prepare)
         self._task = task
-        library_preparation.Preparation(task, self._hint)
+        library_preparation.Preparation(task, self._hint, self._db, self._track.value)
         task.signals.finished.connect(self._prepared)
         task.signals.failed.connect(self._failed)
         task.signals.cancelled.connect(self._paused)

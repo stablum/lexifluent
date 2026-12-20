@@ -177,7 +177,7 @@ class Panel(QtWidgets.QWidget):
 
         task = library_workers.BackgroundTask(prepare)
         self._task = task
-        library_preparation.Preparation(task, self._view.status)
+        library_preparation.Preparation(task, self._view.status, self._db, "comprehension:" + opts.direction.value)
         task.signals.finished.connect(self._prepared)
         task.signals.failed.connect(self._failed)
         task.signals.cancelled.connect(self._cancelled)

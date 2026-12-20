@@ -83,12 +83,13 @@ class ProviderSpec(NamedTuple):
 
 # Keep Gemma requests small enough to preserve cue coverage.
 CLOUDFLARE_TEXT_CUES = 12
+GLM_53_FREE = "z-ai/glm-5.3:free"
 
 SPECS = {
     Provider.OPENAI: ProviderSpec("OpenAI", "https://api.openai.com/v1", cfg.DEFAULT_OPENAI_TRANSLATION_MODEL),
     Provider.CLAUDE: ProviderSpec("Claude subscription", "", "claude-haiku-5-5", requires_key=False),
     Provider.FREEMODEL: ProviderSpec("FreeModel", "https://freemodel.in/v1", cfg.DEFAULT_OPENAI_TRANSLATION_MODEL),
-    Provider.OPENROUTER: ProviderSpec("OpenRouter", "https://openrouter.ai/api/v1", "z-ai/glm-5.3:free"),
+    Provider.OPENROUTER: ProviderSpec("OpenRouter", "https://openrouter.ai/api/v1", GLM_53_FREE),
     Provider.GROQ: ProviderSpec("Groq", "https://api.groq.com/openai/v1", "qwen/qwen3.8-27b", "whisper-large-v3-turbo"),
     Provider.CLOUDFLARE: ProviderSpec(
         "Cloudflare Workers AI", "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai",
@@ -356,9 +357,21 @@ def text_disabled(args) -> bool:
     return _settings(args).order(getattr(args, "_ai_purpose", Purpose.TRANSLATION)) == ()
 
 
+_MODEL_SEPARATOR = " → "
+
+
+def includes_models(saved: str, current: str) -> bool:
+    """Reuse approved stock only if every possible author remains selected, e.g. after adding a backup."""
+    if saved == current:
+        return True
+    if not saved or _MODEL_SEPARATOR not in current:
+        return False
+    return set(saved.split(_MODEL_SEPARATOR)).issubset(current.split(_MODEL_SEPARATOR))
+
+
 def text_identity(args: argparse.Namespace | None = None) -> str:
     """Key reusable work by ordered models, e.g. a fallback answer is not primary-only stock."""
-    return " → ".join(p.spec.text_model for p in text_chain(args))
+    return _MODEL_SEPARATOR.join(p.spec.text_model for p in text_chain(args))
 
 
 def text_profile(args: argparse.Namespace | None = None) -> Profile | None:

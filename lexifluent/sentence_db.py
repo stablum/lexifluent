@@ -45,7 +45,7 @@ class SentenceDbMixin(sentence_review_db.SentenceReviewDbMixin):
         sql = f"""
         SELECT q.*,COUNT(p.shown_at) AS uses FROM sentence_questions q
         LEFT JOIN sentence_presentations p ON p.question_id=q.id
-        WHERE q.flagged_at IS NULL AND q.direction=:direction AND q.model=:model
+        WHERE q.flagged_at IS NULL AND q.direction=:direction AND includes_models(q.model,:model)
           AND q.reasoning=:reasoning AND q.prompt_version=:prompt_version
           AND (:scene='mixed' OR q.scene=:scene)
           AND (SELECT COUNT(*) FROM sentence_question_words w WHERE w.question_id=q.id)<=:words
@@ -89,7 +89,7 @@ class SentenceDbMixin(sentence_review_db.SentenceReviewDbMixin):
                                 "(SELECT COUNT(*) FROM sentence_question_words w WHERE w.question_id=q.id) AS word_count "
                                 "FROM sentence_question_states s "
                                 "JOIN sentence_questions q ON q.id=s.question_id WHERE s.due_at<=:now "
-                                "AND q.flagged_at IS NULL AND q.direction=:direction AND q.model=:model "
+                                "AND q.flagged_at IS NULL AND q.direction=:direction AND includes_models(q.model,:model) "
                                 "AND q.reasoning=:reasoning AND q.prompt_version=:prompt_version ORDER BY s.due_at,q.id",
                                 {**policy, "now": now})
             return [dict(row) for row in rows]

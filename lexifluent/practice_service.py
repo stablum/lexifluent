@@ -162,7 +162,7 @@ class PracticeService:
         for row in previous:
             lookup_id = row["lookup_id"]
             if (lookup_id not in eligible or row["outcome"] is not None or row["flagged_at"] is not None
-                    or any(row[key] != value for key, value in generation.items())):
+                    or not practice_ready.approved(row, generation)):
                 continue
             try:
                 self._choices(row)

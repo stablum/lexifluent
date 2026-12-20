@@ -21,7 +21,7 @@ from lexifluent import library_metadata_db
 from lexifluent import library_schema
 from lexifluent import playback_progress as playback
 from lexifluent import vocabulary_db
-from lexifluent import practice_db
+from lexifluent import ai_profiles, practice_db
 from lexifluent import verb_db
 from lexifluent import verb_catalog_db
 from lexifluent import sentence_db
@@ -108,6 +108,7 @@ class LibraryDb(
         conn = sqlite3.connect(self.path, timeout=30)
         conn.row_factory = sqlite3.Row
         conn.create_function("learning_language", 0, lambda: self.pair.learning, deterministic=True)
+        conn.create_function("includes_models", 2, ai_profiles.includes_models, deterministic=True)
         conn.execute("PRAGMA foreign_keys = ON")
         try:
             yield conn

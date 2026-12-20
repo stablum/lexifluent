@@ -1281,12 +1281,16 @@ required) sends the same text request to the next listed account. This
 includes automatic background work and CLI runs with `--library-ai`.
 Each listed account can receive the same content and use its own quota or
 balance. Authentication, network, schema and other errors stay with the
-selected service. Queued exercise corrections have a separate HTTP time budget
-of 90 seconds per answer, shared across grading and follow-up checks. When two
-consecutive profiles use free OpenRouter or Workers AI models, a slow request
+selected service. Queued exercise corrections have an HTTP time budget of
+90 seconds per answer, shared across grading and follow-up checks. Exercise
+preparation allows up to 90 seconds for each generation or review request,
+including time spent switching providers. A full round can take several
+requests. GLM-5.3 Free uses low reasoning effort during preparation.
+For both corrections and preparation, if the next available profile and the
+current one both use free OpenRouter or Workers AI models, a slow request
 can move to the next one after 25 seconds. A timeout alone never routes a
 request to a paid model. An abandoned request may still consume provider quota.
-If time runs out, the answer stays saved for retry and the queue can advance.
+Saved answers and approved questions remain available for retry.
 Transcription and speech synthesis retain their own
 selections. Choose the transcription method in **Transcription** and
 configure voices in **Practice → Configure voices**.
@@ -3193,9 +3197,10 @@ Switching direction does not end the other direction's round, replace its
 choices, or lose a typed draft. Progress and Activity remain in the separate
 Tracking group. The direction dropdowns have been removed from round options.
 
-During round preparation, the status line shows elapsed **MM:SS** since the
-panel started waiting, including time in the queue. Joining a background job
-shows its latest stage. **Validated questions 4/10 · 40%** means four of the
+When you open an exercise already being prepared in this app, the status line
+shows **Background**, elapsed **MM:SS** since that job began and its latest
+stage. Otherwise the clock starts when the panel begins waiting, including
+time in the queue. **Validated questions 4/10 · 40%** means four of the
 ten requested questions have passed review. This includes reusable approvals
 and unanswered questions carried into Full Practice. Counts advance by checked
 batch. Rejected drafts and retries add no credit. Reading and listening
@@ -3260,7 +3265,11 @@ wait unless early practice was explicitly enabled.
 
 Questions from stopped rounds or changed settings remain cached. When a round
 size changes, eligible, never-shown approvals fill the new round first. Due
-dates, current filters and the model policy still apply. The adaptive selector
+dates, current filters and the model policy still apply. Reordering providers
+or adding a backup keeps approved questions and passages eligible when every
+model in their saved order is still selected. Removing a model excludes work
+that might have come from it. The prompt version and reasoning setting must
+still match. The adaptive selector
 ranks targets within the available stock and fills any shortfall from eligible
 targets.
 Background work reuses checked questions. When a Word quiz review is due
@@ -3836,7 +3845,7 @@ ratings, cached offline rounds, semantic rejection, atomic/idempotent answers,
 reporting and schedule replay, interruption/resume, native buttons, and multi-day
 analytics. Generation uses the existing Responses client and follows
 [OpenAI's structured output contract](https://developers.openai.com/api/docs/guides/structured-outputs).
-Cache-policy tests also verify that model/reasoning changes generate fresh
+Cache-policy tests also verify that replacing a model or changing reasoning generates fresh
 questions without losing prior answers or silently falling back to another policy.
 
 ### Verb Forms
@@ -5140,7 +5149,7 @@ High-level groups:
 | `lexifluent.grammar_practice`, `grammar_db`, `library_grammar` | Dutch gap selection, independent review cards, and native rounds and topic progress. |
 | `lexifluent.practice_tracks`, `practice_stock` | Shared destination identity and ordered relational standby plans without exposure or answer-history side effects. |
 | `lexifluent.practice_sequence`, `library_practice_sequence` | Shared Full practice position, pending modes and guided navigation. |
-| `lexifluent.library_practice_ready`, `practice_ready` | Two-slot background scheduler, per-direction leases, atomic standby consumption and bounded failure backoff. |
+| `lexifluent.library_practice_ready`, `practice_ready` | Four background workers, per-direction leases, live progress, atomic standby consumption and bounded failure backoff. |
 | `lexifluent.practice_ai` | Shared strict Responses transport and dedicated practice model policy. |
 | `lexifluent.verb_practice`, `verb_syllabus` | Typed transformation contracts, constrained Dutch syllabus and error-aware NumPy selection. |
 | `lexifluent.verb_generate`, `verb_service` | Independent linguistic generation/audit, bounded repairs, durable correction orchestration and approved-answer fast path. |

@@ -114,6 +114,9 @@ def _chat_request(args: argparse.Namespace, profile: ai_profiles.Profile, payloa
     free = profile.provider == ai_profiles.Provider.OPENROUTER and ai_models.Model(payload["model"]).free
     if free:
         body["provider"] = {"max_price": {"prompt": 0, "completion": 0, "request": 0}}
+        if ai_http.preparing.get() and payload["model"] == ai_profiles.GLM_53_FREE:
+            # GLM requires reasoning and defaults to max, which can monopolize every standby worker.
+            body["reasoning"] = {"effort": "low"}
     if limit := payload.get("max_output_tokens"):
         body["max_completion_tokens"] = limit
     if fmt := payload.get("text", {}).get("format"):
@@ -187,7 +190,7 @@ def _cloudflare_request(args: argparse.Namespace, profile: ai_profiles.Profile, 
         except StructuredOutputError:
             pass
         except ai_http.RequestError as exc:
-            if exc.status not in _STRUCTURED_RETRY_STATUSES:
+            if isinstance(exc, ai_http.DeadlineExceeded) or exc.status not in _STRUCTURED_RETRY_STATUSES:
                 raise
         print(f"{label} did not return valid {name} data. Retrying once with a JSON schema.", flush=True)
 
@@ -200,7 +203,7 @@ def _cloudflare_request(args: argparse.Namespace, profile: ai_profiles.Profile, 
             if prefer_function:
                 raise
         except ai_http.RequestError as exc:
-            if prefer_function or exc.status not in _STRUCTURED_RETRY_STATUSES:
+            if prefer_function or isinstance(exc, ai_http.DeadlineExceeded) or exc.status not in _STRUCTURED_RETRY_STATUSES:
                 raise
             if "failed to compile json grammar" in str(exc).casefold():
                 grammar = None

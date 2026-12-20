@@ -6,7 +6,7 @@ Example: preparing the next round cannot stop the current one or count questions
 import json
 import time
 
-from lexifluent import practice_tracks
+from lexifluent import practice_ready, practice_tracks
 
 
 SCHEMA = "\n".join(f"""
@@ -101,7 +101,7 @@ class StockDbMixin:
                                 f"JOIN {kind}_questions q ON q.id=p.question_id {join}"
                                 "WHERE p.direction=? ORDER BY p.ordinal", (direction,)).fetchall()
             valid = len(rows) == expected["count"] and all(row["flagged_at"] is None and (not scope or row[scope[0]] == scope[1])
-                                                   and all(row[key] == value for key, value in policy.items()) for row in rows)
+                                                   and practice_ready.approved(row, policy) for row in rows)
             return [{**dict(row), **json.loads(row["display_json"])} for row in rows] if valid else []
 
     @staticmethod

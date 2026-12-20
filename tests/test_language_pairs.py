@@ -436,6 +436,8 @@ class LanguagePairTests(unittest.TestCase):
                 window._prepare_to_quit()
                 window.hide()
                 QtCore.QThreadPool.globalInstance().waitForDone(10000)
+                # Disconnect late update notices before the next test pumps Qt events.
+                sessions.deleteLater()
                 window.deleteLater()
                 qt.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
 
