@@ -97,11 +97,11 @@ msgstr " par section"
 msgid " · Last removed {format_timestamp}"
 msgstr " · Dernière suppression le {format_timestamp}"
 
-#: lexifluent/library_sentence_review.py:296
+#: lexifluent/library_sentence_review.py:309
 msgid " · Not viewed yet"
 msgstr " · Non consultée"
 
-#: lexifluent/library_sentence_review.py:296
+#: lexifluent/library_sentence_review.py:309
 msgid " · Viewed"
 msgstr " · Consultée"
 
@@ -996,7 +996,7 @@ msgstr "Configurer les voix…"
 msgid "Conjugate a Dutch verb for a given subject and tense."
 msgstr "Conjuguez un verbe néerlandais au temps indiqué avec le sujet donné."
 
-#: lexifluent/ai_http.py:195
+#: lexifluent/ai_http.py:226
 msgid "Connecting or waiting for headers"
 msgstr "Connexion ou attente des en-têtes"
 
@@ -1076,7 +1076,7 @@ msgstr ""
 "Correction de votre réponse\n"
 "{sentence}"
 
-#: lexifluent/library_sentence_review.py:280 lexifluent/library_sentence_review.py:284
+#: lexifluent/library_sentence_review.py:293 lexifluent/library_sentence_review.py:297
 msgid "Correction in progress"
 msgstr "Correction en cours"
 
@@ -1084,11 +1084,11 @@ msgstr "Correction en cours"
 msgid "Correction in progress…"
 msgstr "Correction en cours…"
 
-#: lexifluent/library_sentence_review.py:281
+#: lexifluent/library_sentence_review.py:294
 msgid "Correction needs retry"
 msgstr "Correction à relancer"
 
-#: lexifluent/library_sentence_review.py:281 lexifluent/library_sentence_review.py:284
+#: lexifluent/library_sentence_review.py:294 lexifluent/library_sentence_review.py:297
 msgid "Correction queued"
 msgstr "Correction en attente"
 
@@ -1096,21 +1096,25 @@ msgstr "Correction en attente"
 msgid "Correction queued…"
 msgstr "Correction en attente…"
 
-#: lexifluent/library_sentence_review.py:286
+#: lexifluent/library_sentence_review.py:299
 msgid "Correction ready"
 msgstr "Correction prête"
 
-#: lexifluent/library_sentence_review.py:279
+#: lexifluent/library_sentence_review.py:292
 msgid "Correction ready · Correct"
 msgstr "Correction prête · Correct"
 
-#: lexifluent/library_sentence_review.py:279
+#: lexifluent/library_sentence_review.py:292
 msgid "Correction ready · To revisit"
 msgstr "Correction prête · À revoir"
 
 #: lexifluent/library_written.py:337
 msgid "Correction saved · read it, then click Continue or press Enter"
 msgstr "Correction enregistrée · lisez-la puis cliquez sur Continuer ou appuyez sur Entrée"
+
+#: lexifluent/ai_http.py:60
+msgid "Correction timed out. Your answer is saved."
+msgstr "Délai de correction dépassé. Votre réponse est enregistrée."
 
 #: lexifluent/library_queued_writing.py:215
 msgid "Correction unavailable · your answer is saved."
@@ -2598,7 +2602,7 @@ msgstr "Réponse inutilisable. Vérifiez que le modèle sélectionné est access
 msgid "No words ready yet"
 msgstr "Aucun mot prêt"
 
-#: lexifluent/library_sentence_review.py:289
+#: lexifluent/library_sentence_review.py:302
 msgid "Not answered"
 msgstr "Sans réponse"
 
@@ -3294,7 +3298,7 @@ msgstr "Question"
 msgid "Question reported · excluded from grading"
 msgstr "Question signalée · exclue de l’évaluation"
 
-#: lexifluent/library_sentence_review.py:297
+#: lexifluent/library_sentence_review.py:310
 #, python-brace-format
 msgid "Question {ordinal} · {title}{consulted}"
 msgstr "Question {ordinal} · {title}{consulted}"
@@ -3303,7 +3307,7 @@ msgstr "Question {ordinal} · {title}{consulted}"
 msgid "Questions"
 msgstr "Questions"
 
-#: lexifluent/library_queued_writing.py:29 lexifluent/library_sentence_review.py:265
+#: lexifluent/library_queued_writing.py:29 lexifluent/library_sentence_review.py:264
 msgid "Questions and corrections"
 msgstr "Questions et corrections"
 
@@ -3370,7 +3374,7 @@ msgstr "Texte à lire"
 msgid "Reading queued metadata · {video_id}"
 msgstr "Lecture des métadonnées en attente · {video_id}"
 
-#: lexifluent/ai_http.py:195
+#: lexifluent/ai_http.py:226
 msgid "Reading response"
 msgstr "Lecture de la réponse"
 
@@ -3414,7 +3418,7 @@ msgstr "Raisonnement"
 msgid "Received"
 msgstr "Reçu"
 
-#: lexifluent/ai_http.py:201
+#: lexifluent/ai_http.py:232
 #, python-brace-format
 msgid "Received {size} bytes"
 msgstr "{size} octets reçus"
@@ -3632,7 +3636,7 @@ msgid "Report text or question"
 msgstr "Signaler le texte ou une question"
 
 #: lexifluent/library_comprehension_progress.py:92 lexifluent/library_practice_labels.py:13
-#: lexifluent/library_sentence_review.py:280 lexifluent/library_sentence_review.py:283
+#: lexifluent/library_sentence_review.py:293 lexifluent/library_sentence_review.py:296
 msgid "Reported"
 msgstr "Signalé"
 
@@ -3710,7 +3714,7 @@ msgid "Retry checking"
 msgstr "Relancer la vérification"
 
 #: lexifluent/library_comprehension_view.py:173 lexifluent/library_queued_writing.py:217
-#: lexifluent/library_sentence_review.py:284
+#: lexifluent/library_sentence_review.py:297
 msgid "Retry correction"
 msgstr "Relancer la correction"
 
@@ -3952,7 +3956,7 @@ msgstr ""
 msgid "Sent"
 msgstr "Envoyé"
 
-#: lexifluent/library_sentence_review.py:265
+#: lexifluent/library_sentence_review.py:264
 msgid "Sentence question history"
 msgstr "Historique des questions de phrases"
 
@@ -4554,7 +4558,7 @@ msgid "Title"
 msgstr "Titre"
 
 #: lexifluent/library_practice_labels.py:12 lexifluent/library_sentence_progress.py:42
-#: lexifluent/library_sentence_review.py:283 lexifluent/library_verb_progress.py:39
+#: lexifluent/library_sentence_review.py:296 lexifluent/library_verb_progress.py:39
 msgid "To revisit"
 msgstr "À revoir"
 
@@ -5088,7 +5092,7 @@ msgstr "Vue : plus de {percent:g}% atteint ou fin signalée par mpv"
 msgid "Watching · {fraction:.0%}"
 msgstr "Visionnage · {fraction:.0%}"
 
-#: lexifluent/library_comprehension_controls.py:162 lexifluent/library_sentence_review.py:283
+#: lexifluent/library_comprehension_controls.py:162 lexifluent/library_sentence_review.py:296
 msgid "Well understood"
 msgstr "Bien compris"
 

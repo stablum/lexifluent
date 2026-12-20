@@ -71,6 +71,25 @@ class RoutingTests(unittest.TestCase):
             self._send()
         self.assertEqual(self.read.call_count, 4)
 
+    def test_slow_correction_uses_free_backup_only(self):
+        """A stalled free model may switch once, without reaching paid OpenAI."""
+        chain = ai_profiles.text_chain(self.args)
+        calls = []
+
+        def send(profile):
+            """Record the time available to each model before simulating a stall."""
+            calls.append((profile, round(ai_http.remaining())))
+            raise ai_http.DeadlineExceeded()
+
+        with ai_http.budget(90), self.assertRaises(ai_http.DeadlineExceeded):
+            ai_quota.route(chain, send)
+        self.assertEqual(calls, [(chain[0], 25), (chain[1], 90)])
+        self.assertFalse(ai_quota._until)
+        ordinary = mock.Mock(side_effect=ai_http.DeadlineExceeded())
+        with self.assertRaises(ai_http.DeadlineExceeded):
+            ai_quota.route(chain, ordinary)
+        ordinary.assert_called_once_with(chain[0])
+
     def test_auth_failure_does_not_send_text_elsewhere(self):
         """Even a configured paid backup stays idle for a rejected key."""
         self.read.side_effect = ai_http.RequestError("auth", status=401)

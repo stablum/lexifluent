@@ -120,7 +120,7 @@ class Checks(QtCore.QObject):
                 report(f"#{presentation_id}.{request_no} \u00b7 {route} \u00b7 {phase}")
 
             try:
-                with ai_http.progress.set(network):
+                with ai_http.progress.set(network), ai_http.budget(90):
                     engine.check(presentation_id, progress)
             except task_cancel.CancelledError:
                 self._queue.done(presentation_id, self._owner, cancelled=True)

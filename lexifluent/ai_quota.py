@@ -5,7 +5,7 @@ import logging
 import threading
 import time
 
-from lexifluent import ai_http, ai_profiles, task_cancel
+from lexifluent import ai_http, ai_models, ai_profiles, task_cancel
 
 
 _lock = threading.Lock()
@@ -28,19 +28,42 @@ def _deadline(profile, error) -> float:
     return now + (900 if error.status == 402 else 60)
 
 
+def _free(profile):
+    """Restrict latency fallback to known free routes, e.g. OpenRouter free variants."""
+    supported = {ai_profiles.Provider.OPENROUTER, ai_profiles.Provider.CLOUDFLARE}
+    return profile.provider in supported and ai_models.Model(profile.spec.text_model).free
+
+
 def route(chain, send):
-    """Retry the same request only for a limit or exhausted credits, never for a bad key."""
+    """Preserve provider order, e.g. slow free corrections may try a free backup."""
     if len(chain) == 1:
         return send(chain[0])  # Direct probes and single-provider jobs retain ordinary retries.
     last = None
-    for profile in chain:
+    slow = False
+    for idx, profile in enumerate(chain):
         if control := task_cancel.current():
             control.checkpoint()
         with _lock:
             if _until.get(profile, 0) > time.time():
                 continue
+        if slow and not _free(profile):
+            break
+        backup = chain[idx + 1] if idx + 1 < len(chain) else None
+        timed = ai_http.remaining() < float("inf") and backup and _free(profile) and _free(backup)
         try:
-            result = send(profile)
+            if timed:
+                with ai_http.budget(25):
+                    result = send(profile)
+            else:
+                result = send(profile)
+        except ai_http.DeadlineExceeded as exc:
+            if not timed or ai_http.remaining() <= 0:
+                raise
+            logging.getLogger(__name__).warning("Slow correction from %s · %s after 25s",
+                                                profile.spec.label, profile.spec.text_model)
+            slow = True
+            last = exc
+            continue
         except ai_http.RequestError as exc:
             if exc.status not in (402, 429):
                 raise

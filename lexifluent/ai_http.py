@@ -1,6 +1,7 @@
 """Send provider requests with bounded retries and credential-safe diagnostics."""
 
 from concurrent import futures
+import contextlib
 import contextvars
 import http.client
 import json
@@ -16,6 +17,21 @@ from lexifluent import task_cancel
 
 # Per-worker observer keeps unrelated preparation traffic out of correction status.
 progress = contextvars.ContextVar("http_progress", default=None)
+_deadline = contextvars.ContextVar("http_deadline", default=None)
+
+
+@contextlib.contextmanager
+def budget(seconds: float):
+    """Bound nested requests by the earlier deadline, e.g. a second grading pass."""
+    end = time.monotonic() + seconds
+    with _deadline.set(min(end, _deadline.get() or end)):
+        yield
+
+
+def remaining() -> float:
+    """Share wall time across calls, e.g. validation retries cannot reset the clock."""
+    end = _deadline.get()
+    return float("inf") if end is None else end - time.monotonic()
 
 _RETRYABLE = {408, 409, 425, 429, 500, 502, 503, 504}
 _NETWORK_ERRORS = (error.URLError, http.client.HTTPException, OSError)
@@ -34,6 +50,14 @@ class RequestError(RuntimeError):
 
 class NetworkError(RequestError):
     """Distinguish a transport failure from a bad response, e.g. in a provider test."""
+
+
+class DeadlineExceeded(NetworkError):
+    """Identify a slow correction separately from connectivity failures, e.g. DNS errors."""
+
+    def __init__(self) -> None:
+        """Explain how to recover, e.g. retry a saved translation."""
+        super().__init__(i18n.tr("Correction timed out. Your answer is saved."))
 
 
 class UpstreamLimit(RequestError):
@@ -120,6 +144,9 @@ class Request(NamedTuple):
                 if report := progress.get():
                     report("", provider=self.provider, model=self.work.model)
                 return _read(req, timeout)
+            except DeadlineExceeded:
+                resources.record(self.work.kind, self.provider, self.work.model, attempts=1, sent=len(self.body))
+                raise
             except error.HTTPError as exc:
                 if report:
                     report(f"HTTP {exc.code}")
@@ -170,6 +197,8 @@ def _read(req: request.Request, timeout: float) -> bytes:
             return response.read()
 
     result = futures.Future()
+    if remaining() <= 0:
+        raise DeadlineExceeded()
     headers = threading.Event()
     report = progress.get()
     started = time.monotonic()
@@ -189,6 +218,8 @@ def _read(req: request.Request, timeout: float) -> bytes:
     previous = None
     while not result.done():
         control.checkpoint()
+        if remaining() <= 0:
+            raise DeadlineExceeded()
         elapsed = int(time.monotonic() - started)
         state = headers.is_set(), elapsed
         if report and state != previous:

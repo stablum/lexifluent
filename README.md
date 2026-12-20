@@ -1272,7 +1272,13 @@ required) sends the same text request to the next listed account. This
 includes automatic background work and CLI runs with `--library-ai`.
 Each listed account can receive the same content and use its own quota or
 balance. Authentication, network, schema and other errors stay with the
-selected service. Transcription and speech synthesis retain their own
+selected service. Queued exercise corrections have a separate HTTP time budget
+of 90 seconds per answer, shared across grading and follow-up checks. When two
+consecutive profiles use free OpenRouter or Workers AI models, a slow request
+can move to the next one after 25 seconds. A timeout alone never routes a
+request to a paid model. An abandoned request may still consume provider quota.
+If time runs out, the answer stays saved for retry and the queue can advance.
+Transcription and speech synthesis retain their own
 selections. Choose the transcription method in **Transcription** and
 configure voices in **Practice → Configure voices**.
 
