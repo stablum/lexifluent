@@ -8,6 +8,7 @@ import time
 
 import pydantic as pd
 
+from lexifluent import ai_performance
 from lexifluent import i18n
 from lexifluent import comprehension as comp
 from lexifluent import comprehension_audio
@@ -15,7 +16,7 @@ from lexifluent import comprehension_generate
 from lexifluent import openai_client
 from lexifluent import practice
 from lexifluent import practice_ready
-from lexifluent import practice_round
+from lexifluent import practice_round, practice_tracks
 from lexifluent import word_select
 from lexifluent import verb_practice
 
@@ -127,9 +128,15 @@ class ComprehensionService:
         reason = ''
         for attempt in range(1, MAX_DRAFTS + 1):
             try:
-                row = row or self._generate(opts, words, report, reason=reason)
-                return self._review_draft(row, opts, report)
+                track = practice_tracks.Track.for_options("comprehension", opts)
+                stage = "review" if row else "generate"
+                with ai_performance.exercise(track.value, self._db.pair, stage) as job:
+                    row = row or self._generate(opts, words, report, reason=reason)
+                    result = self._review_draft(row, opts, report)
+                    job.checked(int(result["id"] == row["id"]), 1)
+                    return result
             except comp.DraftRejected as exc:
+                job.checked(0, 1)
                 reason = str(exc)
                 if row is not None:
                     self._db.comprehension_reject(row['id'], reason)
@@ -152,15 +159,19 @@ class ComprehensionService:
                 raise
             report(i18n.tr('Revising questions flagged by the independent review…'))
             try:
-                fixed = self._provider.repair_questions(passage, exc.questions, opts.level)
+                track = practice_tracks.Track.for_options("comprehension", opts)
+                with ai_performance.exercise(track.value, self._db.pair, "repair") as repair:
+                    fixed = self._provider.repair_questions(passage, exc.questions, opts.level)
             except (ValueError, openai_client.StructuredOutputError) as err:
                 raise comp.DraftRejected(f'{exc}\n{err}') from err
             pid = self._db.comprehension_cache(fixed, opts, words, self.policy, replaces=(row['id'], str(exc)))
         try:
             self._audit_draft(pid, fixed, opts, words, report)
         except comp.DraftRejected as exc:
+            repair.checked(0, 1)
             self._db.comprehension_reject(pid, str(exc))
             raise
+        repair.checked(1, 1)
         return self._db.comprehension_passage(pid)
 
     def _audit_draft(self, passage_id: int, passage: comp.Passage, opts, targets: list[dict], report) -> None:
@@ -238,7 +249,8 @@ class ComprehensionService:
                                words=[comp.WordResult(word_id=wid, correct=True, explanation='') for wid in question.word_ids], errors=[], vocabulary=[])
         else:
             passage = self._db.comprehension_passage(row['passage_id'])['content']
-            grade = self._provider.grade(dict(paragraphs=passage['paragraphs'], question=question.model_dump(), learner_answer=row['answer_text']))
+            with ai_performance.exercise("comprehension:" + row["direction"], self._db.pair, "grade"):
+                grade = self._provider.grade(dict(paragraphs=passage['paragraphs'], question=question.model_dump(), learner_answer=row['answer_text']))
         grade.check(row['answer_text'], question)
         policy = policy or dict(model=comp.EXACT_MATCH if exact else self._provider.model,
                                 reasoning='none' if exact else self._provider.reasoning, version=comprehension_generate.GRADE_VERSION)

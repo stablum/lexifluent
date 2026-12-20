@@ -13,10 +13,11 @@ from PySide6 import QtCore
 from PySide6 import QtGui
 from PySide6 import QtWidgets
 
-from lexifluent import i18n
+from lexifluent import ai_profiles, i18n
 from lexifluent import language_pairs
 from lexifluent import library_resource_charts as charts
 from lexifluent import library_workers
+from lexifluent import practice_tracks
 from lexifluent import resource_storage as storage
 from lexifluent import resource_usage as usage
 
@@ -109,7 +110,7 @@ def _section(layout: QtWidgets.QVBoxLayout, title: str) -> None:
 class _NumericCell(QtWidgets.QTableWidgetItem):
     """Keep human-readable units and numeric sort order together."""
 
-    def __init__(self, value: int, formatter: Callable[[int], str]) -> None:
+    def __init__[T: (int, float)](self, value: T, formatter: Callable[[T], str]) -> None:
         """Store raw bytes or tokens separately from the formatted number."""
 
         super().__init__(formatter(value))
@@ -382,12 +383,91 @@ class _Activity:
         self._ai_table.fill(rows, 7)
 
 
+_STAGES = {"generate": i18n.mark("Generation"), "review": i18n.mark("Review"),
+           "grade": i18n.mark("Correction"), "repair": i18n.mark("Repair")}
+
+
+def _task_label(task: str) -> str:
+    """Localize stable task keys at display time, e.g. Italian names for German exercises."""
+    if task in ai_profiles.TASKS:
+        return i18n.tr(ai_profiles.TASKS[task])
+    try:
+        track, course, stage = task.split("/")
+        pair = language_pairs.LanguagePair.parse(course)
+        name = practice_tracks.Track(track).label_for(pair).replace("\n", " · ")
+        return f"{name} · {course} · {i18n.tr(_STAGES[stage])}"
+    except (ValueError, KeyError):
+        return task
+
+
+def _rate(passed: int, total: int) -> _NumericCell:
+    """Show sample size alongside the sortable rate, e.g. one out of one."""
+    if not total:
+        return _NumericCell(-1, lambda _: "—")
+    return _NumericCell(passed / total, lambda n: f"{i18n.number(n, '.1%')} ({passed}/{total})")
+
+
+class _Performance:
+    """Compare models on one task at a time, e.g. writing or reviewing German word order."""
+
+    def __init__(self, tabs: QtWidgets.QTabWidget) -> None:
+        """Share date controls with AI usage while keeping model comparisons visible on small screens."""
+        layout = _scrolled_tab(tabs, i18n.tr("Model performance"))
+        self._data = {}
+        self._task = QtWidgets.QComboBox()
+        self._task.setAccessibleName(i18n.tr("Task"))
+        self._task.currentIndexChanged.connect(self._show_task)
+        layout.addWidget(self._task)
+        metrics = (i18n.tr("Valid replies"), i18n.tr("Approved drafts"), i18n.tr("Invalid output"),
+                   i18n.tr("Limits"), i18n.tr("Other failures"), i18n.tr("Average time"))
+        # Leave room for complete model names on a compact laptop.
+        headers = tuple(label.replace(" ", "\n", 1) for label in metrics)
+        self._table = _Table((i18n.tr("Text model"), *headers), 160)
+        header = self._table.horizontalHeader()
+        header.setSectionResizeMode(0, QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
+        header.setStretchLastSection(True)
+        self._table.verticalHeader().setSectionResizeMode(QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
+        layout.addWidget(self._table, 1)
+        layout.addWidget(_note(i18n.tr(
+            "Valid replies passed format checks. Approved drafts passed exercise checks. "
+            "Compare sample sizes before choosing a model. Limits include HTTP 402 and 429."
+        )))
+
+    def populate(self, results: Sequence[usage.Result]) -> None:
+        """Pool daily counts by task and model without averaging percentages."""
+        selected = self._task.currentData()
+        self._data = defaultdict(lambda: defaultdict(usage.Performance))
+        for row in results:
+            self._data[row.task][row.provider, row.model] += row.stats
+        with QtCore.QSignalBlocker(self._task):
+            self._task.clear()
+            for task in sorted(self._data, key=_task_label):
+                self._task.addItem(_task_label(task), task)
+            if not self._data:
+                self._task.addItem(i18n.tr("Usage appears as work runs"))
+            self._task.setEnabled(bool(self._data))
+            self._task.setCurrentIndex(max(0, self._task.findData(selected)))
+        self._show_task()
+
+    def _show_task(self) -> None:
+        """Rank usable replies first and allow sorting by approval or speed."""
+        rows = []
+        for (provider, model), m in self._data.get(self._task.currentData(), {}).items():
+            other = m.attempts - m.usable - m.invalid - m.limited
+            counts = [_NumericCell(n, charts.count) for n in (m.invalid, m.limited, other)]
+            avg = m.elapsed_ms / (1000 * m.attempts) if m.attempts else 0
+            rows.append((f"{model}\n{provider}", _rate(m.usable, m.attempts), _rate(m.approved, m.checked),
+                         *counts, _NumericCell(avg, lambda n: i18n.number(n, ".2f") + " s")))
+        self._table.fill(rows, 1)
+
+
 class _Reading(NamedTuple):
     """Carry both measurements back to the main thread along with nonfatal read errors."""
 
     disk: storage.Snapshot
     history: tuple[usage.Entry, ...] | None
     error: str = ""
+    results: tuple[usage.Result, ...] = ()
 
 
 class ResourcesPage(QtWidgets.QWidget):
@@ -404,6 +484,7 @@ class ResourcesPage(QtWidgets.QWidget):
         self._task: library_workers.BackgroundTask | None = None
         self._last_scan: datetime | None = None
         self._history: tuple[usage.Entry, ...] = ()
+        self._results: tuple[usage.Result, ...] = ()
         root_layout = QtWidgets.QVBoxLayout(self)
         root_layout.setContentsMargins(22, 14, 22, 10)
         root_layout.setSpacing(10)
@@ -442,6 +523,7 @@ class ResourcesPage(QtWidgets.QWidget):
         tabs.tabBar().setObjectName("resourceViews")
         self._disk = _Disk(_scrolled_tab(tabs, i18n.tr("Disk usage")))
         self._activity = _Activity(tabs)
+        self._performance = _Performance(tabs)
         root_layout.addWidget(tabs, 1)
 
     def showEvent(self, event: QtGui.QShowEvent) -> None:
@@ -474,7 +556,8 @@ class ResourcesPage(QtWidgets.QWidget):
 
         disk = storage.scan(self._root, self._venv)
         try:
-            return _Reading(disk, usage.Ledger(self._root).entries())
+            ledger = usage.Ledger(self._root)
+            return _Reading(disk, ledger.entries(), results=ledger.results())
         except (OSError, sqlite3.Error, ValueError) as exc:
             return _Reading(disk, None, str(exc))
 
@@ -488,6 +571,7 @@ class ResourcesPage(QtWidgets.QWidget):
         self._cards[0].setText(charts.byte_size(reading.disk.scopes.get(storage.ALL_OUTPUT, _EMPTY_DISK).size))
         if reading.history is not None:
             self._history = reading.history
+            self._results = reading.results
         self._render_history()
         if reading.error:
             self._message.setText(i18n.tr("Could not read usage history"))
@@ -510,6 +594,7 @@ class ResourcesPage(QtWidgets.QWidget):
         days = self._period.currentData()
         start = today - timedelta(days=days - 1) if days else date.min
         entries = [entry for entry in self._history if start <= entry.day <= today]
+        self._performance.populate([r for r in self._results if start <= r.day <= today])
         totals = self._activity.populate(entries, days, today)
         self._cards[1].setText(charts.byte_size(totals.received))
         self._cards[2].setText(charts.byte_size(totals.sent))

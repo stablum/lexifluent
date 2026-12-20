@@ -1230,14 +1230,38 @@ finishes. Switching back to the tab also refreshes older readings.
   characters submitted for synthesis. Transcription duration includes overlap
   between clips. These are usage figures. Provider billing can use different
   rates or units.
+- **Model performance** compares text models for one **Task** at a time.
+  Select a task such as **Word order · de-it · Generation**. Click **Valid
+  replies**, **Approved drafts** or **Average time** to sort in either direction.
+  Check the counts beside each percentage before drawing conclusions from a small sample.
+  Each row identifies the provider, requested model and any explicit effort override.
+  Profiles with the same combination share a row.
 
-The **Usage period** selector applies to the Network and AI charts and the
+**Valid replies** counts requests that returned usable, correctly formatted
+output. **Invalid output**, quota or payment **Limits** (HTTP 429 and 402)
+and **Other failures** account for the remaining attempts. Average time
+includes failed attempts. Each provider tried during fallback gets its own
+result. Internal retries on that provider count together. Single-provider
+jobs count too. Provider tests, cancelled requests and cache hits are excluded.
+
+**Approved drafts** measures how many evaluated exercise drafts passed local
+checks and independent review. An exercise writer gets credit even if another
+model reviewed it. Each question counts once for word, sentence, ordering
+and verb batches. A comprehension passage with its questions counts as one
+draft. Repairs have their own results. An em dash means there were no evaluated
+drafts for that row, for example when a model only reviewed answers.
+Approval reflects the checks used by Lexifluent and can miss language errors.
+
+The **Usage period** selector applies to model performance, the Network and AI charts and the
 usage cards. Choose the last 7, 30, or 90 days, or all recorded usage. Wider
 ranges group nearby days so the charts remain readable. Lexifluent 0.7.22 starts
 recording daily counters under `library/resource-usage.sqlite3` in the base
 output directory. The desktop app and CLI share those counters across language
 pairs. The ledger contains dates, operation types, provider and model names,
-and numeric totals.
+and numeric totals. Model performance starts with 0.8.25 and adds task,
+exercise language pair and stage where available. These local totals do not
+include prompts, generated text, learner answers, profile names or credentials.
+Earlier usage records lack the information needed to reconstruct these results.
 
 ### AI Providers
 
@@ -1294,7 +1318,10 @@ Keep paid profiles out of the list for free-only use. A later group can take
 over on quota or payment limits (HTTP 429 or 402).
 
 - Lexifluent ranks each available profile by its last 12 attempts for that
-  task. A success costs up to 45 seconds of measured time, a failure counts
+  task. For exercise batches it learns separately by exercise, language pair
+  and stage, so a failed Word order generation does not lower a model's
+  ranking for reviewing those exercises. Draft approval rates are for
+  comparison only. A success costs up to 45 seconds of measured time, a failure counts
   as 60 seconds, and a new profile starts with one 5-second estimate.
   Each newer result reduces the weight of older results by 30%. Most of the
   weight (90%) halves every ten minutes. The remaining 10% halves daily,
@@ -1445,6 +1472,11 @@ downloads now identify Lexifluent by name, version and public project URL.
 Use **Refresh models** to check account access without generating text.
 A 403 with a different response can have another cause, such as a model
 permission restriction.
+
+Groq can return **HTTP 400** with code **`json_validate_failed`** when
+its model produces an answer outside the requested schema. Lexifluent treats
+this as invalid output. Word order can then replace the rejected batch
+within its normal preparation budget. Other HTTP 400 errors still surface.
 
 In the profile editor, type part of a name in **Text model** and select a
 match. The OpenRouter list starts with [free variants](https://openrouter.ai/collections/free-models/)
@@ -4468,6 +4500,12 @@ existing rounds, drafts and history. **Phrase and clause order** instead uses
 four to seven intact multiword units, such as a subject phrase, a time phrase or
 a whole subordinate clause. It practises larger sentence structures, including
 fronted clauses, embedded clauses and coordination.
+
+The generator requests 5–10 solution tiles for Word order and 4–7 for
+Phrase and clause order, plus exactly the selected number of extra blocks.
+The reference text must translate the sentence. Both modes check the shuffled
+blocks independently before saving. Version 0.8.25 refreshes the prepared
+question pool for these two modes while keeping saved rounds and history.
 
 Read the English prompt, then click the Dutch blocks in order. Drag a block
 before or after another, or click to return it to the bank. With the keyboard,

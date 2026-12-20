@@ -30,6 +30,11 @@ class Variant(enum.StrEnum):
     PHRASES = "phrases"
 
     @property
+    def tile_limits(self) -> tuple[int, int]:
+        """Share inclusive solution sizes between generation and grading, e.g. four to seven phrases."""
+        return (5, 10) if self == self.WORDS else (4, 7)
+
+    @property
     def label(self) -> str:
         """Name the movable units directly on the practice and progress buttons."""
 
@@ -101,9 +106,9 @@ class Draft(Proposal):
         """Reject malformed builds before audit, e.g. two visually indistinguishable tiles."""
 
         phrases = opts.variant == Variant.PHRASES
-        allowed = range(4, 8) if phrases else range(5, 11)
+        minimum, maximum = opts.variant.tile_limits
         if (self.word_id != word_id or self.pattern not in opts.variant.patterns
-                or len(self.extras) != opts.extras or len(self.tiles) not in allowed):
+                or len(self.extras) != opts.extras or not minimum <= len(self.tiles) <= maximum):
             raise ValueError("Sentence builder targets, patterns or extra block counts do not match")
         labels = [normalized(tile) for tile in self.bank]
         limit = 95 if phrases else 60

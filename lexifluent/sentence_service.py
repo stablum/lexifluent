@@ -9,6 +9,7 @@ import json
 import operator
 import time
 
+from lexifluent import ai_performance
 from lexifluent import i18n
 from lexifluent import openai_client
 from lexifluent import practice_round
@@ -134,8 +135,11 @@ class SentenceService:
             originals = {plan["anchor_word_id"]: plan for plan in batch}
             build.batch(ready, i18n.tr('Preparing and checking {len} sentence pairs…', len=len(document)))
             try:
-                generated = self._provider.generate(document, build.opts.direction, metrics["kinds"])
-                approved, rejected = self._cache(generated, originals, policy)
+                track = practice_tracks.Track.for_options("sentence", build.opts)
+                with ai_performance.exercise(track.value, self._db.pair) as job:
+                    generated = self._provider.generate(document, build.opts.direction, metrics["kinds"])
+                    approved, rejected = self._cache(generated, originals, policy)
+                    job.checked(len(approved), len(batch))
             except (ValueError, openai_client.StructuredOutputError) as exc:
                 approved, rejected = {}, dict.fromkeys(originals, str(exc))
             ready.update(approved)
@@ -208,7 +212,8 @@ class SentenceService:
             grade = sentences.Grade(confident=True, correct=True, corrected=row["answer_text"], corrected_meaning=content[source_key],
                                      explanation=content["explanation"], words=words, errors=[], vocabulary=[])
         else:
-            grade = self._provider.grade({"direction": row["direction"], "exercise": content, "learner_answer": row["answer_text"]})
+            with ai_performance.exercise("sentence:" + row["direction"], self._db.pair, "grade"):
+                grade = self._provider.grade({"direction": row["direction"], "exercise": content, "learner_answer": row["answer_text"]})
         grade.check(row["answer_text"], content, row["direction"])
         report(i18n.tr('Saving sentence and vocabulary feedback…'))
         return self._db.sentence_grade(presentation_id, grade, {"model": "approved_exact_match" if exact else self._provider.model,

@@ -161,6 +161,12 @@ class Profile(NamedTuple):
         spec = SPECS[self.provider]
         return spec._replace(text_model=self.model) if self.model else spec
 
+    @property
+    def text_label(self) -> str:
+        """Distinguish effort overrides for the same model, e.g. in performance statistics."""
+        name = self.spec.text_model
+        return f"{name} [{self.effort}]" if self.effort else name
+
     def api_root(self) -> str:
         """Resolve the provider's fixed API origin and the Cloudflare account path."""
 
@@ -397,9 +403,7 @@ def includes_models(saved: str, current: str) -> bool:
 
 def text_identity(args: argparse.Namespace | None = None) -> str:
     """Key reusable work by ordered models, e.g. a fallback answer is not primary-only stock."""
-    return _MODEL_SEPARATOR.join(
-        f"{p.spec.text_model} [{p.effort}]" if p.effort else p.spec.text_model for p in text_chain(args)
-    )
+    return _MODEL_SEPARATOR.join(p.text_label for p in text_chain(args))
 
 
 def text_profile(args: argparse.Namespace | None = None) -> Profile | None:

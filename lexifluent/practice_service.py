@@ -12,6 +12,7 @@ import time
 from collections.abc import Callable
 from collections.abc import Sequence
 
+from lexifluent import ai_performance
 from lexifluent import i18n
 from lexifluent import openai_client
 from lexifluent import practice_round
@@ -232,8 +233,12 @@ class PracticeService:
             else:
                 build.batch(cached, i18n.tr('Preparing and checking {len} choices…', len=len(batch)))
             try:
-                results = self._provider.generate(batch, direction)
-                cached.update(self._cache(batch, results, direction, policy))
+                track = practice_tracks.Track.for_options("practice", build.opts)
+                with ai_performance.exercise(track.value, self._db.pair) as job:
+                    results = self._provider.generate(batch, direction)
+                    approved = self._cache(batch, results, direction, policy)
+                    job.checked(len(approved), len(batch))
+                cached.update(approved)
             except (ValueError, openai_client.StructuredOutputError) as exc:
                 for row in batch:
                     row["previous_rejection"] = str(exc)

@@ -8,7 +8,8 @@ from __future__ import annotations
 import operator
 import time
 
-from lexifluent import i18n
+from lexifluent import ai_performance
+from lexifluent import i18n, openai_client
 from lexifluent import practice_round
 from lexifluent import practice
 from lexifluent import practice_ready
@@ -130,8 +131,11 @@ class VerbService:
                         for row in batch]
             build.batch(ready, i18n.tr('Preparing and checking {len} verb exercises…', len=len(document)))
             try:
-                approved, rejected = self._checked(document, policy)
-            except ValueError as exc:
+                track = practice_tracks.Track.for_options("verb", build.opts)
+                with ai_performance.exercise(track.value, self._db.pair) as job:
+                    approved, rejected = self._checked(document, policy)
+                    job.checked(len(approved), len(batch))
+            except (ValueError, openai_client.StructuredOutputError) as exc:
                 approved, rejected = {}, {row["target_id"]: str(exc) for row in batch}
             except Exception:
                 if all(row["target_id"] in ready for row in batch):
@@ -193,7 +197,8 @@ class VerbService:
                                 axes=[verbs.Axis(axis=axis, correct=True) for axis in verbs.AXES], vocabulary=[])
         else:
             target = {key: row[key] for key in ("lemma", "family", "tense", "subject", "structure")}
-            grade = self._provider.grade({"target": target, "exercise": content, "learner_answer": row["answer_text"]})
+            with ai_performance.exercise("verb", self._db.pair, "grade"):
+                grade = self._provider.grade({"target": target, "exercise": content, "learner_answer": row["answer_text"]})
         grade.check(row["answer_text"])
         report(i18n.tr('Saving correction…'))
         provenance = {"model": "approved_exact_match" if exact else self._provider.model,

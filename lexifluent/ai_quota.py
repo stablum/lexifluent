@@ -5,7 +5,7 @@ import email.utils
 import logging
 import time
 
-from lexifluent import ai_health, ai_http, ai_profiles, task_cancel
+from lexifluent import ai_health, ai_http, ai_performance, ai_profiles, task_cancel
 
 
 _LOG = logging.getLogger(__name__)
@@ -29,8 +29,8 @@ def _deadline(profile, error) -> float:
 
 def route(chain, send, *, task=ai_profiles.Purpose.TRANSLATION, usable=None):
     """Try each selected profile at most once, e.g. switch free hosts after an outage."""
-    if len(chain) == 1:
-        return send(chain[0])  # Direct probes and single-provider jobs retain ordinary retries.
+    pinned = len(chain) == 1
+    task = ai_performance.task(task)
     router = ai_health.current
     pending = list(chain)
     last = None
@@ -39,22 +39,26 @@ def route(chain, send, *, task=ai_profiles.Purpose.TRANSLATION, usable=None):
             control.checkpoint()
         if ai_http.remaining() <= 0:
             raise ai_http.DeadlineExceeded()
-        if not (choice := router.choose(pending, task, explore=last is None)):
+        choice = ai_health.Choice(chain[0], ()) if pinned else router.choose(pending, task, explore=last is None)
+        if not choice:
             break
         profile = choice.profile
         pending.remove(profile)
         backup = bool(choice.peers) and ai_health.allowance(profile)
         timed = backup and ai_http.remaining() < float("inf")
         started = time.monotonic()
-        status, until = None, 0.0
+        status, until, invalid = None, 0.0, False
         try:
             with ai_http.budget(25) if timed else contextlib.nullcontext():
                 result = send(profile)
         except ai_http.InvalidOutput:
             status = 0
+            invalid = True
             raise
         except ai_http.RequestError as exc:
             status = exc.status or 0
+            if pinned:
+                raise
             if status in {402, 403, 429}:
                 until = _deadline(profile, exc)
                 _LOG.warning("%s · %s unavailable (HTTP %s)", profile.spec.label, profile.spec.text_model, status)
@@ -67,13 +71,22 @@ def route(chain, send, *, task=ai_profiles.Purpose.TRANSLATION, usable=None):
                 _LOG.info("Switching text provider after %s failed (%s)",
                           profile.spec.label, status or type(exc).__name__)
             last = exc
+        except RuntimeError:
+            # Local provider errors, e.g. an unavailable CLI or credential store.
+            status = 0
+            raise
         else:
-            status = 200 if usable is None or usable(profile, result) else 0
+            invalid = usable is not None and not usable(profile, result)
+            status = 0 if invalid else 200
             if last:
                 _LOG.info("Used fallback %s · %s", profile.spec.label, profile.spec.text_model)
             return result
         finally:
-            router.finish(choice, task, time.monotonic() - started, status, until)
+            elapsed = time.monotonic() - started
+            if not pinned:
+                router.finish(choice, task, elapsed, status, until)
+            if status is not None:
+                ai_performance.record(profile, task, elapsed, status, invalid=invalid)
     if last:
         raise last
     raise ai_http.RequestError("All selected text providers are waiting for quota or rate limits to reset.", status=429)

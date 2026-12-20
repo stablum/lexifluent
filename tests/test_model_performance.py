@@ -1,0 +1,136 @@
+"""Replay the German–Italian Groq error and inspect the resulting task totals."""
+
+import io
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest import mock
+from urllib import error
+
+from lexifluent import ai_health, ai_http, ai_performance, ai_profiles, ai_quota
+from lexifluent import language_pairs, library_db, practice_round, resource_usage
+from lexifluent import word_order, word_order_generate, word_order_service
+from tests import practice_fixtures
+
+
+def _failure(code="json_validate_failed"):
+    """Reproduce a body cut off by the HTTP reader, e.g. a batch with 13 tiles."""
+    data = {"message": "Generated JSON does not match the expected schema. maxItems: got 13, want 10",
+            "code": code, "failed_generation": "private draft" * 1000}
+    body = io.BytesIO(json.dumps({"error": data}).encode())
+    return error.HTTPError("url", 400, "Bad request", {}, body)
+
+
+class PerformanceTests(unittest.TestCase):
+    """Exercise the real request and caching path with deterministic provider replies."""
+
+    def setUp(self):
+        """Pin a Groq profile and isolate both ledgers, e.g. on a fresh laptop."""
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.pair = language_pairs.LanguagePair.parse("de-it")
+        self.db = library_db.LibraryDb(self.pair.root(root) / "library/catalog.sqlite3")
+        self.db.initialize()
+        practice_fixtures.seed(self.db, [("Stil", "stile", "Ihr Stil ist klar.")])
+        self.profile = ai_profiles.Profile.edited("private account", ai_profiles.Provider.GROQ, "", "fake")
+        settings = ai_profiles.Settings((self.profile,), (self.profile.id,))
+        self.enterContext(ai_profiles.snapshot(settings, draft_keys={self.profile.credential: "secret-key"}))
+        self.enterContext(resource_usage.track(root))
+        self.enterContext(ai_health.track(root))
+        self.ledger = resource_usage.Ledger(root)
+        self.engine = word_order_service.Service(self.db)
+        self.opts = word_order.Options(count=1)
+
+    def test_bad_completion_then_approved_replacement(self):
+        """One malformed generation consumes a draft slot and never reaches the independent solver."""
+        tiles = ["sie", "liest", "das Buch,", "weil", "ihr", "der Stil", "gefällt"]
+        calls = []
+
+        def respond(req, timeout):
+            """Choose the canonical solution from the explicitly numbered shuffled blocks."""
+            data = json.loads(req.data)
+            doc = json.loads(data["messages"][1]["content"])
+            calls.append(doc)
+            if len(calls) == 1:
+                raise _failure()
+            if "targets" in doc:
+                target, = doc["targets"]
+                self.assertNotIn("private draft", str(target))
+                extras = [dict(text=t, why="Cambia il significato.") for t in ("er", "obwohl")]
+                result = {"questions": [dict(word_id=target["word_id"], target_form="Stil",
+                         pattern=target["pattern"], reference_text="Legge il libro perché le piace lo stile.",
+                         tiles=tiles, extras=extras, explanation="Il verbo va alla fine della subordinata.")]}
+            else:
+                q, = doc["questions"]
+                ids = {block["text"]: block["id"] for block in q["blocks"]}
+                order = [ids[t.lower()] for t in tiles]
+                result = {"verdicts": [dict(word_id=q["word_id"], valid=True, reason="", orders=[order])]}
+            return json.dumps({"choices": [{"message": {"content": json.dumps(result)}}]}).encode()
+
+        with mock.patch.object(ai_http, "_read", side_effect=respond):
+            session = self.engine.start(self.opts, lambda msg: None)
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(len(self.db.practice_session_questions("word_order", session)), 1)
+        rows = {r.task: r.stats for r in self.ledger.results()}
+        gen = rows["word_order/de-it/generate"]
+        self.assertEqual((gen.attempts, gen.usable, gen.invalid, gen.checked, gen.approved), (2, 1, 1, 1, 1))
+        self.assertEqual(rows["word_order/de-it/review"].usable, 1)
+        for value in ("private draft", "private account", "secret-key", "Stil", self.profile.credential):
+            self.assertNotIn(value.encode(), self.ledger.path.read_bytes())
+
+    def test_failure_boundaries(self):
+        """Exhaust exactly two draft attempts, but surface a real request error immediately."""
+        with mock.patch.object(ai_http, "_read", side_effect=[_failure(), _failure()]) as read:
+            with self.assertRaises(practice_round.IncompleteRound):
+                self.engine.start(self.opts, lambda msg: None)
+            self.assertEqual(read.call_count, 2)
+        with mock.patch.object(ai_http, "_read", side_effect=_failure("invalid_schema")) as read:
+            with self.assertRaises(ai_http.RequestError):
+                self.engine.start(self.opts, lambda msg: None)
+            self.assertEqual(read.call_count, 1)
+
+    def test_variant_schema(self):
+        """Constrain both solution and extra sizes, including a zero-distractor request."""
+        generator = word_order_generate.Generator(pair=self.pair)
+        for variant, bounds, count in (("words", (5, 10), 0), ("phrases", (4, 7), 3)):
+            opts = word_order.Options(variant=variant, extras=count)
+            with mock.patch.object(ai_http, "_read", side_effect=_failure("invalid_schema")) as read:
+                with self.assertRaises(ai_http.RequestError):
+                    generator.generate([{"word_id": 13}], opts)
+            request = json.loads(read.call_args.args[0].data)
+            schema = request["response_format"]["json_schema"]["schema"]
+            fields = schema["$defs"]["Proposal"]["properties"]
+            self.assertIn("reference_text", fields)
+            for name, limits in (("tiles", bounds), ("extras", (count, count))):
+                self.assertEqual((fields[name]["minItems"], fields[name]["maxItems"]), limits)
+
+    def test_fallback_writer_and_reviewer(self):
+        """Only the replacement writer receives draft credit, even when the original model reviews."""
+        backup = self.profile._replace(model="openai/gpt-oss-120b", effort="low")
+        chain = (self.profile, backup)
+        send = mock.Mock(side_effect=[ai_http.RequestError("busy", status=429), "draft"])
+        with ai_performance.exercise("word_order", self.pair) as job:
+            ai_quota.route(chain, send)
+            ai_quota.route((self.profile,), lambda _: "audit")
+            job.checked(1, 2)
+        rows = {(r.task, r.model): r.stats for r in self.ledger.results()}
+        task = "word_order/de-it/generate"
+        self.assertEqual(rows[task, self.profile.spec.text_model].limited, 1)
+        writer = rows[task, "openai/gpt-oss-120b [low]"]
+        self.assertEqual((writer.approved, writer.checked), (1, 2))
+        self.assertEqual(rows["word_order/de-it/review", self.profile.spec.text_model].checked, 0)
+
+    def test_routing_learns_by_exercise_and_stage(self):
+        """A failed Word order draft leaves the same model eligible for review and phrase writing."""
+        backup = self.profile._replace(model="openai/gpt-oss-120b")
+        chain = (self.profile, backup)
+        calls = []
+        with ai_performance.exercise("word_order", self.pair):
+            with self.assertRaises(ai_http.InvalidOutput):
+                ai_quota.route(chain, mock.Mock(side_effect=ai_http.InvalidOutput("bad draft")))
+        with ai_performance.exercise("word_order", self.pair):
+            ai_quota.route(chain, calls.append)
+            ai_quota.route(chain, calls.append)
+        with ai_performance.exercise("word_order:phrases", self.pair):
+            ai_quota.route(chain, calls.append)
+        self.assertEqual(calls, [backup, self.profile, self.profile])

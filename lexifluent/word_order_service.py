@@ -6,11 +6,12 @@ import operator
 import random
 import time
 
+from lexifluent import ai_performance
 from lexifluent import ai_profiles, i18n
 from lexifluent import openai_client
 from lexifluent import practice
 from lexifluent import practice_ready
-from lexifluent import practice_round
+from lexifluent import practice_round, practice_tracks
 from lexifluent import word_order
 from lexifluent import word_order_generate
 from lexifluent import word_select
@@ -78,7 +79,11 @@ class Service:
                 break
             build.batch(ready, i18n.tr('Preparing sentence builds…'))
             try:
-                ready.update(self._audit_batch(batch, build.opts, stock, patterns, policy))
+                track = practice_tracks.Track.for_options("word_order", build.opts)
+                with ai_performance.exercise(track.value, self._db.pair) as job:
+                    approved = self._audit_batch(batch, build.opts, stock, patterns, policy)
+                    job.checked(len(approved), len(batch))
+                ready.update(approved)
             except (ValueError, openai_client.StructuredOutputError) as exc:
                 for row in batch:
                     row["quality_feedback"] = str(exc)

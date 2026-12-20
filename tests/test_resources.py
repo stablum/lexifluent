@@ -150,6 +150,13 @@ class ResourceTests(unittest.TestCase):
                 date.today() - timedelta(days=40), usage.Kind.TEXT, "Provider", "test-model",
                 usage.Usage(reports=1, responses=1, tokens=6),
             ))
+            for age, task, model, stats in (
+                (0, "word_order/de-it/generate", "first", usage.Performance(3, 2, 1, 0, 900, 4, 3)),
+                (0, "word_order/de-it/generate", "second", usage.Performance(1, 1, 0, 0, 100, 2, 0)),
+                (40, "word_order/de-it/generate", "first", usage.Performance(1, 0, 0, 1)),
+                (0, "word_order/de-it/review", "first", usage.Performance(1, 1)),
+            ):
+                usage.Ledger(root).add(usage.Result(date.today() - timedelta(days=age), task, "Groq", model, stats))
             service = library_service.LibraryService(root, {"python": Path(sys.executable)})
             window = library_gui.LibraryWindow(service)
             self.addCleanup(window.deleteLater)
@@ -170,13 +177,22 @@ class ResourceTests(unittest.TestCase):
                 self.assertIs(page.window(), window)
                 self.assertEqual([card.text() for card in page._cards], ["0 B", "2.0 KiB", "1.0 KiB", "3"])
                 inner = page.findChild(QtWidgets.QTabWidget)
-                for subtab in (1, 2):
+                for subtab in (1, 2, 3):
                     inner.setCurrentIndex(subtab)
                     app.processEvents()
                     self.assertIsInstance(page.grab(), QtGui.QPixmap)
                 self.assertEqual(page._activity._ai_table.item(0, 1).text(), "test-model")
                 self.assertEqual(page._activity._ai_table.item(0, 4).text(), "—")
+                task, table = page._performance._task, page._performance._table
+                task.setCurrentIndex(task.findData("word_order/de-it/review"))
+                self.assertEqual(table.item(0, 2).text(), "—")
+                task.setCurrentIndex(task.findData("word_order/de-it/generate"))
+                self.assertIn("second", table.item(0, 0).text())
+                self.assertIn("3/4", table.item(1, 2).text())
+                self.assertIn("2/3", table.item(1, 1).text())
                 page._period.setCurrentIndex(page._period.findData(0))
+                self.assertIn("2/4", table.item(1, 1).text())
+                self.assertEqual(table.item(1, 4).text(), "1")
                 self.assertEqual(page._cards[3].text(), "9")
                 tabs.setCurrentIndex(0)
                 tabs.setCurrentIndex(idx)

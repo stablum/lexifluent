@@ -88,9 +88,10 @@ class StructuredGenerator:
 
     @staticmethod
     def _draft_batch[T: pd.BaseModel](batch: type[T], draft: type[pd.BaseModel], id_field: str,
-                                    ids: Collection[int]) -> type[T]:
+                                    ids: Collection[int], **fields) -> type[T]:
         """Constrain array size and IDs at the provider, e.g. only two planned sentence anchors can appear."""
-        item = pd.create_model(draft.__name__, __base__=draft, **{id_field: (Literal[tuple(ids)], ...)})
+        fields[id_field] = (Literal[tuple(ids)], ...)
+        item = pd.create_model(draft.__name__, __base__=draft, **fields)
         size = pd.Field(min_length=len(ids), max_length=len(ids))
         return pd.create_model(batch.__name__, __base__=batch, questions=(list[item], size))
 

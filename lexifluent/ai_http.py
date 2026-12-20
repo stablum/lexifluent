@@ -11,6 +11,8 @@ import time
 from typing import NamedTuple
 from urllib import error, request
 
+import pydantic_core
+
 import lexifluent
 from lexifluent import cfg, i18n, releases
 from lexifluent import resource_usage as resources
@@ -46,12 +48,23 @@ _NETWORK_ERRORS = (error.URLError, http.client.HTTPException, OSError)
 class RequestError(RuntimeError):
     """Report a sanitized provider failure with the HTTP status when available."""
 
-    def __init__(self, message: str, *, status: int | None = None, retry_after: str | None = None) -> None:
+    def __init__(self, message: str, *, status: int | None = None, retry_after: str | None = None,
+                 code: str | None = None) -> None:
         """Keep status available for callers that distinguish quota from transport errors."""
 
         super().__init__(message)
         self.status = status
         self.retry_after = retry_after
+        self.code = code
+
+    @staticmethod
+    def provider_code(body: str) -> str | None:
+        """Read the error envelope even when the 8 KB limit cuts off a long failed generation."""
+        try:
+            code = pydantic_core.from_json(body, allow_partial=True)["error"]["code"]
+        except (ValueError, KeyError, TypeError):
+            return None
+        return code if isinstance(code, str) else None
 
 
 class InvalidOutput(RuntimeError):
@@ -102,7 +115,6 @@ class Work(NamedTuple):
     audio_ms: int = 0
     characters: int = 0
 
-
     def announce(self, provider: str, attempt: int = 0) -> None:
         """Report only public request metadata, e.g. Practice · Groq · model."""
         if activity is None and not resources.enabled():
@@ -125,7 +137,11 @@ class Work(NamedTuple):
             activity(line)
         else:
             # Pipeline subprocesses forward stdout to the library trace.
-            print(line, flush=True)
+            try:
+                print(line, flush=True)
+            except UnicodeEncodeError:
+                # Redirected Windows output may lack even the arrow in the prefix.
+                print(line.encode("ascii", "replace").decode(), flush=True)
 
 
 class Request(NamedTuple):
@@ -211,7 +227,7 @@ class Request(NamedTuple):
                         raise UpstreamLimit(f"{self.provider} HTTP 429: model host temporarily overloaded.",
                                             status=429, retry_after=retry_after) from None
                     raise RequestError(f"{self.provider} request failed with {status}: {detail}",
-                                       status=exc.code, retry_after=retry_after) from None
+                                       status=exc.code, retry_after=retry_after, code=RequestError.provider_code(body)) from None
             except _NETWORK_ERRORS as exc:
                 if report:
                     report(type(exc).__name__)

@@ -59,8 +59,9 @@ def _route(args, payload):
     if not chain:
         if ai_profiles.text_disabled(args):
             raise RuntimeError(ai_profiles.setup_help())
-        root = ai_profiles.SPECS[ai_profiles.Provider.OPENAI].base_url
-        return _request(args, f"{root}/responses", "OpenAI", api_key(args), payload)
+        chain = (ai_profiles.ENV._replace(model=payload.get("model", "")),)
+    if getattr(args, "_provider_test", False):
+        return _generate(args, chain[0], payload)
 
     def usable(profile, result):
         """Score native schemas without disrupting caller repair, e.g. a partial subtitle batch."""
@@ -177,7 +178,14 @@ def _chat_request(args: argparse.Namespace, profile: ai_profiles.Profile, payloa
             # Only route schema requests to endpoints that honor the supplied parameters.
             body.setdefault("provider", {})["require_parameters"] = True
     body.update(ai_thinking.chat_options(profile, payload.get("reasoning", {}).get("effort", "")))
-    data = _request(args, f"{profile.api_root()}/chat/completions", profile.spec.label, profile.api_key(), body)
+    try:
+        data = _request(args, f"{profile.api_root()}/chat/completions", profile.spec.label, profile.api_key(), body)
+    except ai_http.RequestError as exc:
+        # Groq rejects the completion itself. Let the caller replace it within its normal draft budget.
+        if (profile.provider == ai_profiles.Provider.GROQ and "response_format" in body
+                and exc.status == 400 and exc.code == "json_validate_failed"):
+            raise StructuredOutputError("Groq rejected the generated JSON. Check field constraints and array sizes.") from None
+        raise
     result = _chat_result(data, profile.spec.label)
     if fmt and prompt_schema:
         try:
