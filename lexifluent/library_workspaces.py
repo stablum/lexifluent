@@ -230,6 +230,7 @@ class WorkspacesMixin:
             page.activity_changed.connect(self._notifications.check_practice)
             page.activity_changed.connect(self.practice_changed)
             page.preparation_requested.connect(self.practice_changed)
+            page.track_changed.connect(self.statusBar().requests.select)
             page.voice_changed.connect(self.voice_changed)
             page.show_page(activity, sequence=sequence)
         except Exception:

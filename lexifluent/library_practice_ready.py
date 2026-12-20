@@ -14,6 +14,7 @@ from PySide6 import QtCore
 
 from lexifluent import i18n
 from lexifluent import language_pairs
+from lexifluent import library_requests
 from lexifluent import library_workers
 from lexifluent import listening_voices
 from lexifluent import practice_ready
@@ -33,6 +34,7 @@ class PracticeReady(QtCore.QObject):
     """Keep the next exercises ready with bounded workers and one lease per destination."""
 
     changed = QtCore.Signal()
+    status = QtCore.Signal(object, str)
     _candidate = QtCore.Signal(object)
 
     def __init__(self, db, parent=None, *, modes=None, speech=None) -> None:
@@ -209,19 +211,18 @@ class PracticeReady(QtCore.QObject):
 
         label = track.label_for(self._db.pair).replace("\n", " · ")
         try:
-            report(i18n.tr("Preparing {value}…", value=label))
-            if fresh:
-                cursor = practice_sequence.Cursor.read(self._db)
-                if cursor is None or track not in cursor.remaining or cursor.round_for(self._db, track):
+            with library_requests.Job(label, track).observe(self.status):
+                report(i18n.tr("Preparing {value}…", value=label))
+                if fresh:
+                    cursor = practice_sequence.Cursor.read(self._db)
+                    if cursor is None or track not in cursor.remaining or cursor.round_for(self._db, track):
+                        return
+                    if track.kind == "practice":
+                        engine.refill(opts, report, background=True)
+                        return
+                elif track == practice_tracks.Track.LISTENING and engine.prepare_resumed_dictation(report):
                     return
-                if track.kind == "practice":
-                    engine.refill(opts, report, background=True)
-                else:
-                    engine.start(opts, report, cached_first=True, background=True, fresh=True)
-                return
-            if track == practice_tracks.Track.LISTENING and engine.prepare_resumed_dictation(report):
-                return
-            engine.start(opts, report, cached_first=True, background=True)
+                engine.start(opts, report, cached_first=True, background=True, fresh=fresh)
         except Exception:
             if control := task_cancel.current():
                 control.checkpoint()

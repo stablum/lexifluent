@@ -89,6 +89,7 @@ class PracticeView(QtWidgets.QWidget):
     activity_changed = QtCore.Signal()
     voice_changed = QtCore.Signal()
     preparation_requested = QtCore.Signal()
+    track_changed = QtCore.Signal(object)
 
     def __init__(self, service, parent=None, *, engine=None, preparation=None) -> None:
         """Construct direct practice destinations with one native page state; e.g. each direction keeps its draft when another is selected."""
@@ -234,6 +235,7 @@ class PracticeView(QtWidgets.QWidget):
     def _tab_changed(self, idx: int) -> None:
         """Activate only the selected destination; e.g. opening a reverse quiz cannot expose its sibling's next question."""
 
+        self.track_changed.emit(list(practice_tracks.Track)[idx] if idx in self._panels else None)
         self._pronunciation.stop()
         self._pronunciation.listening_question(idx == Page.SOUND)
         self._voice_bar.setVisible(idx in self._panels)
@@ -377,6 +379,7 @@ class PracticeView(QtWidgets.QWidget):
         super().showEvent(event)
         self._schedule_nav_refresh()
         idx = self._tabs.currentIndex()
+        self.track_changed.emit(list(practice_tracks.Track)[idx] if idx in self._panels else None)
         if idx == Page.ACTIVITY:
             self._activity.refresh()
         elif idx == Page.PROGRESS:
@@ -391,6 +394,7 @@ class PracticeView(QtWidgets.QWidget):
         """Stop playback when leaving Practice or minimizing the main window."""
 
         self._nav_timer.stop()
+        self.track_changed.emit(None)
         self._stop_audio()
         super().hideEvent(event)
 

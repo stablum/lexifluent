@@ -9,6 +9,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from lexifluent import cfg
 from lexifluent import i18n
+from lexifluent import library_requests
 from lexifluent import library_workers
 from lexifluent import proc
 from lexifluent import releases
@@ -80,17 +81,13 @@ class UpdateStatusBar(QtWidgets.QStatusBar):
         super().__init__(parent)
         self.setCursor(QtCore.Qt.CursorShape.PointingHandCursor)
         self.setToolTip(i18n.tr("Check for updates"))
+        self.requests = library_requests.Activity(self)
         self._feedback = QtWidgets.QLabel()
         self.addPermanentWidget(self._feedback)
         self._feedback.hide()
         self._feedback_timer = QtCore.QTimer(self)
         self._feedback_timer.setSingleShot(True)
         self._feedback_timer.timeout.connect(self._feedback.hide)
-
-    @QtCore.Slot(str)
-    def show_correction(self, message: str) -> None:
-        """Expire the last heartbeat automatically, e.g. when grading ends."""
-        self.showMessage(message, 3000)
 
     @QtCore.Slot(str)
     def show_check_status(self, message: str) -> None:

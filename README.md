@@ -3494,6 +3494,15 @@ library prepares and caches later rounds and their listening audio in the
 background. Opening a mode directly from the sidebar uses the same prepared
 round. For example, an Italian speaker learning English can use the Italian →
 English quiz while the app prepares later English exercises.
+
+The status bar shows live provider requests for background exercise preparation,
+including Word order generation and review. It gives priority to the selected
+exercise and shows the exercise name, request number, provider, model, connection
+stage and elapsed time. Hover over the bar to see concurrent requests. For
+example, **(+2)** means two other jobs are reporting activity. The exercise
+panel keeps its own question count and total preparation time. Cached rounds
+and local processing can run without a provider request.
+
 Each round starts at question one with its configured length. For
 example, if you submitted five answers in a 15-question English → Dutch Word
 quiz, the background refill carries over its ten eligible unanswered prompts and

@@ -1,6 +1,7 @@
 """Check visible round feedback without a speech model or provider account."""
 
 import os
+import threading
 import unittest
 from unittest import mock
 
@@ -10,7 +11,8 @@ from PySide6 import QtCore
 from PySide6 import QtTest
 from PySide6 import QtWidgets
 
-from lexifluent import language_pairs
+from lexifluent import ai_http, language_pairs
+from lexifluent import library_requests, library_updates
 from lexifluent import library_practice_ready
 from lexifluent import library_preparation
 from lexifluent import library_pronunciation
@@ -26,6 +28,57 @@ class PreparationTests(unittest.TestCase):
     def setUpClass(cls):
         """Own native widgets for the test process, e.g. a real status label."""
         cls.app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+    def test_word_order_request_reaches_footer(self):
+        """Join a real background worker while its simulated HTTP response is pending."""
+        bar = library_updates.UpdateStatusBar(None)
+        self.addCleanup(bar.deleteLater)
+        ready = library_practice_ready.PracticeReady(mock.Mock(pair=language_pairs.DEFAULT), modes={})
+        self.addCleanup(ready.stop)
+        ready.status.connect(bar.requests.update)
+        track = practice_tracks.Track.WORD_ORDER
+        bar.requests.select(track)
+        release = threading.Event()
+        work = ai_http.Work(model="openrouter/free")
+        req = ai_http.Request("https://example.invalid", "OpenRouter", "secret", b"private", work=work)
+        engine = mock.Mock()
+        engine.start.side_effect = lambda *args, **kwargs: req._transmit(10, 0)
+        with mock.patch.object(ai_http.request, "urlopen") as connect:
+            connect.return_value.__enter__.return_value.read.side_effect = lambda: release.wait(5) and b"{}"
+            ready._schedule((track, object(), engine, False))
+            try:
+                for _ in range(150):
+                    if "Reading response" in bar.currentMessage():
+                        break
+                    QtTest.QTest.qWait(20)
+                self.assertIn("Word order #1 · OpenRouter · openrouter/free · Reading response", bar.currentMessage())
+                self.assertNotIn("secret", bar.toolTip())
+                self.assertNotIn("private", bar.toolTip())
+            finally:
+                release.set()
+                self.assertTrue(ready._pool.waitForDone(2000))
+            self.app.processEvents()
+            self.assertEqual(bar.currentMessage(), "")
+
+    def test_selected_request_survives_other_heartbeats(self):
+        """Keep two routes visible on hover while selecting the displayed exercise."""
+        bar = library_updates.UpdateStatusBar(None)
+        self.addCleanup(bar.deleteLater)
+        first = library_requests.Job("Words", practice_tracks.Track.WORD_ORDER)
+        other = library_requests.Job("Phrases", practice_tracks.Track.PHRASE_ORDER)
+        bar.requests.update(other, "Cloudflare")
+        bar.requests.select(first.track)
+        bar.requests.update(first, "OpenRouter")
+        bar.requests.update(other, "Cloudflare 0:05")
+        self.assertEqual(bar.currentMessage(), "OpenRouter  (+1)")
+        self.assertIn("Cloudflare 0:05", bar.toolTip())
+        bar.requests.select(other.track)
+        self.assertIn("Cloudflare", bar.currentMessage())
+        bar.requests.update(other, "")
+        self.assertEqual(bar.currentMessage(), "OpenRouter")
+        bar.showMessage("Video download")
+        bar.requests.update(first, "")
+        self.assertEqual(bar.currentMessage(), "Video download")
 
     def test_silent_wait_and_terminal_signals(self):
         """Keep counting without reports and surrender the label on every exit."""
@@ -50,7 +103,7 @@ class PreparationTests(unittest.TestCase):
         audio.progress.connect(messages.append)
         audio.bind(practice_tracks.Track.SOUND, 'session')
         pool = mock.Mock()
-        with mock.patch.object(QtCore.QThreadPool, 'globalInstance', return_value=pool):
+        with mock.patch.object(library_workers.Pool, 'pool', return_value=pool):
             self.assertFalse(audio.ensure())
             task = pool.start.call_args.args[0]
             task.signals.progress.emit('Recording 5/10 · 40% complete')
