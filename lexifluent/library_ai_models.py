@@ -103,7 +103,7 @@ class Picker(QtWidgets.QWidget):
         task = library_workers.BackgroundTask(load)
         self._tasks[provider] = task
         task.signals.finished.connect(self._loaded)
-        QtCore.QThreadPool.globalInstance().start(task)
+        library_workers.Pool.UTILITY.pool().start(task)
 
     @QtCore.Slot(object)
     def _loaded(self, result):

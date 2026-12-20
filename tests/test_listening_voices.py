@@ -23,6 +23,7 @@ import shiboken6
 
 from tests import listening_fixtures as audio
 from tests import sentence_fixtures as fixtures
+from lexifluent import library_workers
 from lexifluent import library_db
 from lexifluent import library_listening
 from lexifluent import library_practice_ready
@@ -92,6 +93,8 @@ class VoiceTests(unittest.TestCase):
             if shiboken6.isValid(obj):
                 obj.close() if isinstance(obj, QtWidgets.QWidget) else obj.stop()
         QtCore.QThreadPool.globalInstance().waitForDone(5000)
+        for group in library_workers.Pool:
+            group.pool().waitForDone(5000)
         for obj in self._objects:
             if shiboken6.isValid(obj):
                 obj.deleteLater()

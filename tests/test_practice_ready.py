@@ -24,6 +24,7 @@ from tests import listening_fixtures
 from tests import practice_fixtures
 from tests import sentence_fixtures
 from tests import verb_fixtures
+from lexifluent import library_workers
 from lexifluent import ai_http
 from lexifluent import practice_round
 from lexifluent import library_db
@@ -91,7 +92,9 @@ class ReadyTests(unittest.TestCase):
 
         ready.stop()
         self.assertTrue(ready._pool.waitForDone(15000))
-        if ready._speech_task or ready._verb_index:
+        if ready._speech_task:
+            self.assertTrue(library_workers.Pool.SPEECH.pool().waitForDone(15000))
+        if ready._verb_index:
             self.assertTrue(QtCore.QThreadPool.globalInstance().waitForDone(15000))
         self.app.processEvents()
 

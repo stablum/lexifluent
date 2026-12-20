@@ -176,7 +176,7 @@ class Narration(QtWidgets.QWidget):
         task.signals.finished.connect(lambda rows: self._repaired(task, rows))
         task.signals.failed.connect(lambda message: self._failed(task, message))
         task.signals.cancelled.connect(lambda: self._failed(task, i18n.tr('Speech preparation paused.')))
-        QtCore.QThreadPool.globalInstance().start(task)
+        library_workers.Pool.SPEECH.pool().start(task)
 
     def _progress(self, task, message) -> None:
         """Ignore obsolete voice progress as well as obsolete results; e.g. an old Zonos task cannot overwrite Piper's playback label."""

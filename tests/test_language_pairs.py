@@ -15,6 +15,7 @@ from unittest import mock
 from PySide6 import QtCore, QtTest, QtWidgets
 
 from tests import comprehension_fixtures, practice_fixtures
+from lexifluent import library_workers
 from lexifluent import ai_http
 from lexifluent import ai_profiles
 from lexifluent import library_ai_settings
@@ -348,7 +349,7 @@ class LanguagePairTests(unittest.TestCase):
             self.assertFalse(save.isEnabled())
             self.assertIn("Saving", page._feedback.text())
             save.click()
-            self.assertTrue(QtCore.QThreadPool.globalInstance().waitForDone(5000))
+            self.assertTrue(library_workers.Pool.UTILITY.pool().waitForDone(5000))
             qt.processEvents()
             self.assertTrue(save.isEnabled())
             self.assertIn("Locked", page._feedback.text())
@@ -358,7 +359,7 @@ class LanguagePairTests(unittest.TestCase):
             original._workspace_tabs.setCurrentIndex(provider_tab)
             self.assertIs(original._workspaces.currentWidget(), page)
             save.click()
-            self.assertTrue(QtCore.QThreadPool.globalInstance().waitForDone(5000))
+            self.assertTrue(library_workers.Pool.UTILITY.pool().waitForDone(5000))
             qt.processEvents()
             self.assertTrue(save.isEnabled())
             self.assertEqual(page._feedback.text(), "AI settings saved.")

@@ -22,6 +22,7 @@ import shiboken6
 
 from tests import listening_fixtures as audio
 from tests import sentence_fixtures as fixtures
+from lexifluent import library_workers
 from lexifluent import i18n
 from lexifluent import library_db
 from lexifluent import library_listening
@@ -76,6 +77,8 @@ class ListeningFlowTests(unittest.TestCase):
         if shiboken6.isValid(self.dialog):
             self.dialog.close()
         QtCore.QThreadPool.globalInstance().waitForDone(5000)
+        for group in library_workers.Pool:
+            group.pool().waitForDone(5000)
         self.app.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
 
     def _wait(self, predicate) -> None:
@@ -263,7 +266,7 @@ class ListeningFlowTests(unittest.TestCase):
                 self.app.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
                 self.assertFalse(shiboken6.isValid(card))
                 release.set()
-                self.assertTrue(QtCore.QThreadPool.globalInstance().waitForDone(4000))
+                self.assertTrue(library_workers.Pool.SPEECH.pool().waitForDone(4000))
                 self.app.processEvents()
                 errors.assert_not_called()
 

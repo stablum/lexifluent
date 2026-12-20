@@ -217,7 +217,7 @@ class VoiceDialog(QtWidgets.QDialog):
         self._task.signals.finished.connect(self._installed)
         self._task.signals.failed.connect(self._failed)
         self._task.signals.cancelled.connect(self._cancelled)
-        QtCore.QThreadPool.globalInstance().start(self._task)
+        library_workers.Pool.UTILITY.pool().start(self._task)
 
     def _installed(self, _result) -> None:
         """Refresh only after verified setup completes; e.g. failed builds never show Installed."""
@@ -259,7 +259,7 @@ class VoiceDialog(QtWidgets.QDialog):
         self._task.signals.finished.connect(self._previewed)
         self._task.signals.failed.connect(self._failed)
         self._task.signals.cancelled.connect(self._cancelled)
-        QtCore.QThreadPool.globalInstance().start(self._task)
+        library_workers.Pool.SPEECH.pool().start(self._task)
 
     def _previewed(self, result: dict) -> None:
         """Play only a preview that still matches the editor; e.g. an old take cannot be mistaken for newly adjusted settings."""

@@ -568,6 +568,13 @@ identifies background workers still finishing, and returns exit code 130.
 Cancelled practice tasks stop waiting for provider replies and retry delays.
 A provider may still process and bill a request it already received.
 
+The desktop app reserves separate workers for tasks that can run during
+slow AI requests. Two utility workers handle settings saves, cached
+pronunciation playback, model lists and voice installation. Two speech
+workers handle synthesis, previews and recording repairs. These limits
+apply across language windows. Cached playback and settings saves take
+priority over queued utility work. Update checks have their own worker.
+
 For unattended setup on a supported distribution, use
 `sh ./install.sh --install-tools --yes` with passwordless sudo for missing
 packages. Plain `sh ./install.sh` without a terminal refreshes the locked app

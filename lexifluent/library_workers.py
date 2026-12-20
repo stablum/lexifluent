@@ -5,6 +5,7 @@ Example: `BackgroundTask(fn).signals.finished.connect(handler)`.
 
 from __future__ import annotations
 
+import enum
 import traceback
 from collections.abc import Callable
 from typing import Any
@@ -17,6 +18,24 @@ from lexifluent import task_cancel
 
 if TYPE_CHECKING:
     from lexifluent import library_service
+
+
+class Pool(enum.StrEnum):
+    """Isolate desktop work from provider calls, e.g. replay cached speech during grading."""
+
+    UTILITY = "desktop-utility"
+    SPEECH = "desktop-speech"
+
+    def pool(self) -> QtCore.QThreadPool:
+        """Share bounded workers across windows and drain them at app exit, e.g. after a preview."""
+
+        app = QtCore.QCoreApplication.instance()
+        pool = app.findChild(QtCore.QThreadPool, self.value)
+        if pool is None:
+            pool = QtCore.QThreadPool(app)
+            pool.setObjectName(self.value)
+            pool.setMaxThreadCount(2)
+        return pool
 
 
 class TaskSignals(QtCore.QObject):

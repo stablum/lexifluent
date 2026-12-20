@@ -27,6 +27,7 @@ import shiboken6
 
 from tests import listening_fixtures
 from tests import practice_fixtures
+from lexifluent import library_workers
 from lexifluent import language_pairs
 from lexifluent import library_db
 from lexifluent import library_practice
@@ -70,6 +71,8 @@ class PracticeViewTests(unittest.TestCase):
         if shiboken6.isValid(self.dialog):
             self.dialog.close()
         QtCore.QThreadPool.globalInstance().waitForDone(10000)
+        for group in library_workers.Pool:
+            group.pool().waitForDone(10000)
         self.app.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
 
     def _dialog(self):
@@ -422,7 +425,7 @@ class PracticeViewTests(unittest.TestCase):
         self.dialog._nav._buttons.button(library_practice.Page.WORD_NL_EN).click()
         self._wait_ready()
         text = self.quiz._current['content']['surface']
-        pool = QtCore.QThreadPool.globalInstance()
+        pool = library_workers.Pool.UTILITY.pool()
         with mock.patch.object(controls._player, 'play') as play:
             controls._listen.click()
             self.assertTrue(pool.waitForDone(5000))
@@ -469,7 +472,7 @@ class PracticeViewTests(unittest.TestCase):
             self.assertEqual(self.quiz._prompt.text(), 'Which word did you hear?')
             self.assertEqual(len({c["text"] for c in row["choices"]}), 3)
             controls._listen.click()
-            self.assertTrue(QtCore.QThreadPool.globalInstance().waitForDone(5000))
+            self.assertTrue(library_workers.Pool.UTILITY.pool().waitForDone(5000))
             self.app.processEvents()
             self.assertEqual(play.call_count, 2)
             paths = speech.calls[0][1]
@@ -477,7 +480,7 @@ class PracticeViewTests(unittest.TestCase):
             self.assertTrue(controls._slow.isVisible())
             self.assertEqual(controls._slow.shortcut().toString(), 'Alt+L')
             controls._slow.click()
-            self.assertTrue(QtCore.QThreadPool.globalInstance().waitForDone(5000))
+            self.assertTrue(library_workers.Pool.UTILITY.pool().waitForDone(5000))
             self.app.processEvents()
             play.assert_called_with(paths['slow'], 0.2)
             self.assertEqual(self.quiz._result.text(), '')

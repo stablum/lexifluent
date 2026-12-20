@@ -213,7 +213,7 @@ class ListeningCard(library_sentences.SentenceCard):
         self._task = task
         task.signals.finished.connect(lambda _: self._repaired(task))
         task.signals.failed.connect(lambda message, _: self._repair_failed(task, message))
-        QtCore.QThreadPool.globalInstance().start(task)
+        library_workers.Pool.SPEECH.pool().start(task)
 
     def _repaired(self, task) -> None:
         """Replay only the repaired question still on screen; e.g. a late completion cannot speak the previous exercise."""

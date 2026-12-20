@@ -73,7 +73,7 @@ class RoundAudio(QtCore.QObject):
             task.signals.failed.connect(lambda message, _: self._complete(task, message))
             task.signals.cancelled.connect(lambda: self._complete(task, ''))
             self.progress.emit(i18n.tr('Preparing listening audio…'))
-            QtCore.QThreadPool.globalInstance().start(task, 1)
+            library_workers.Pool.SPEECH.pool().start(task, 1)
         return False
 
     @QtCore.Slot(str)
@@ -270,7 +270,7 @@ class Controls(QtWidgets.QWidget):
         task.signals.finished.connect(lambda clips: self._prepared(task, clips))
         task.signals.failed.connect(lambda message, _trace: self._failed(task, message))
         task.signals.cancelled.connect(lambda: self._cancelled(task))
-        QtCore.QThreadPool.globalInstance().start(task, 1)
+        library_workers.Pool.UTILITY.pool().start(task, 1)
 
     def _cancelled(self, task) -> None:
         """Clear the preparing indicator after a cancellation from the speech worker."""

@@ -326,7 +326,7 @@ class PracticeReady(QtCore.QObject):
         task.signals.finished.connect(self._speech_finished)
         task.signals.failed.connect(self._speech_failed)
         task.signals.cancelled.connect(self._speech_cancelled)
-        QtCore.QThreadPool.globalInstance().start(task, -1)
+        library_workers.Pool.SPEECH.pool().start(task, -1)
 
     def voice_changed(self) -> None:
         """Give missing recordings for the new selection an immediate preparation turn."""

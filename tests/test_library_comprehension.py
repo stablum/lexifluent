@@ -20,6 +20,7 @@ from PySide6 import QtWidgets
 from tests import comprehension_fixtures as fixtures
 from tests import listening_fixtures as speech
 from tests import sentence_fixtures
+from lexifluent import library_workers
 from lexifluent import comprehension as comp
 from lexifluent import comprehension_service
 from lexifluent import library_checks
@@ -63,6 +64,8 @@ class ComprehensionFlowTests(unittest.TestCase):
             panel.close()
         library_checks.Checks.shared(self.db, kind='comprehension').stop()
         QtCore.QThreadPool.globalInstance().waitForDone(5000)
+        for group in library_workers.Pool:
+            group.pool().waitForDone(5000)
         self.app.processEvents()
         for panel in self.panels:
             panel.deleteLater()

@@ -275,7 +275,7 @@ class ProfilesPage(QtWidgets.QWidget):
         task = library_workers.BackgroundTask(persist)
         task.signals.finished.connect(self._saved_ok)
         task.signals.failed.connect(self._save_failed)
-        QtCore.QThreadPool.globalInstance().start(task)
+        library_workers.Pool.UTILITY.pool().start(task, 1)
 
     @QtCore.Slot(object)
     def _saved_ok(self, settings: ai_profiles.Settings) -> None:
