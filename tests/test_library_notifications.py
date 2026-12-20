@@ -464,6 +464,22 @@ class TrayNotificationTests(unittest.TestCase):
         self.assertEqual(loaded.delay_seconds, 30)
         self.assertEqual(loaded.duration_seconds, 600)
 
+    def test_trace_tab_shares_dock_history(self) -> None:
+        """Verify both views see past and live messages, e.g. after clearing the tab."""
+        window = self._window
+        trace = window._ui.trace
+        trace.append_message("before opening")
+        tabs = window._workspace_tabs
+        idx = next(i for i in range(tabs.count()) if tabs.tabText(i) == "Activity trace")
+        tabs.setCurrentIndex(idx)
+        self.assertIs(window._workspaces.currentWidget(), trace.page)
+        self.assertIn("before opening", trace.page.output.toPlainText())
+        trace.toggleViewAction().trigger()
+        trace.append_message("live message")
+        self.assertIn("live message", trace.page.output.toPlainText())
+        trace.page.output.clear()
+        self.assertEqual(trace._output.toPlainText(), "")
+
     def test_workspace_tabs_keep_catalog_and_practice_state_in_one_window(self) -> None:
         """Open Activity from the tray, then switch tabs without recounting the open quiz question."""
 

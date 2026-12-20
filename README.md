@@ -1861,6 +1861,8 @@ policy: its console is suppressed, but its video window, taskbar icon, and
 Alt+Tab entry remain visible. This keeps computational work visually quiet
 without hiding the application the user explicitly asked to open.
 
+Open the **Activity trace** tab for a full-window view of the same live log.
+**Copy all** and **Clear** act on the shared history in both views.
 Choose **View → Activity trace** or press **Ctrl+Shift+L** to open the dockable
 trace panel. It timestamps download progress, command lines, ffmpeg and Whisper
 output, OpenAI translation/chapter stages and token usage, channel checks, task

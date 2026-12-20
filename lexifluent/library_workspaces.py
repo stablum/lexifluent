@@ -11,7 +11,7 @@ from lexifluent import library_theme
 from lexifluent import library_vocabulary
 
 
-_LIBRARY_TAB, VOCABULARY_TAB, _PRACTICE_TAB, _SETTINGS_TAB, _AI_PROVIDERS_TAB, _RESOURCES_TAB = range(6)
+_LIBRARY_TAB, VOCABULARY_TAB, _PRACTICE_TAB, _SETTINGS_TAB, _AI_PROVIDERS_TAB, _RESOURCES_TAB, _TRACE_TAB = range(7)
 
 
 class WorkspaceOpening(QtWidgets.QWidget):
@@ -185,6 +185,7 @@ class WorkspacesMixin:
             _SETTINGS_TAB: self._show_settings,
             _AI_PROVIDERS_TAB: self._show_ai_providers,
             _RESOURCES_TAB: self._show_resources,
+            _TRACE_TAB: lambda: self._select_workspace(_TRACE_TAB, self._ui.trace.page),
         }[idx]
         show()
 

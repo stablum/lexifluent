@@ -279,6 +279,7 @@ class LibraryWindow(
         self._workspace_tabs.addTab(i18n.tr("Settings"))
         self._workspace_tabs.addTab(i18n.tr("AI providers"))
         self._workspace_tabs.addTab(i18n.tr("Resources"))
+        self._workspace_tabs.addTab(i18n.tr("Activity trace"))
         self._workspace_tabs.currentChanged.connect(self._workspace_changed)
         shell = QtWidgets.QWidget()
         layout = QtWidgets.QVBoxLayout(shell)
@@ -302,6 +303,7 @@ class LibraryWindow(
         self.setCentralWidget(shell)
 
         trace = library_widgets.ActivityTrace(self)
+        self._workspaces.addWidget(trace.page)
         self.addDockWidget(QtCore.Qt.DockWidgetArea.BottomDockWidgetArea, trace)
         trace_visible = self._service.db.setting("trace_visible", "0") in {"1", "True", "true"}
         trace.setVisible(trace_visible)

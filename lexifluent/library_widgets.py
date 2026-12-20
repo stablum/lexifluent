@@ -404,28 +404,11 @@ class ActivityTrace(QtWidgets.QDockWidget):
             | QtWidgets.QDockWidget.DockWidgetFeature.DockWidgetFloatable
         )
         self.setFeatures(features)
-        panel = QtWidgets.QWidget()
-        layout = QtWidgets.QVBoxLayout(panel)
-        layout.setContentsMargins(10, 8, 10, 10)
-        layout.setSpacing(6)
-        toolbar = QtWidgets.QHBoxLayout()
-        note = QtWidgets.QLabel(i18n.tr('Live output is retained while this panel is hidden.'))
-        note.setObjectName("traceNote")
-        copy = QtWidgets.QPushButton(i18n.tr('Copy all'))
-        clear = QtWidgets.QPushButton(i18n.tr('Clear'))
-        toolbar.addWidget(note, 1)
-        toolbar.addWidget(copy)
-        toolbar.addWidget(clear)
-        self._output = QtWidgets.QPlainTextEdit()
-        self._output.setObjectName("activityTrace")
-        self._output.setReadOnly(True)
-        self._output.setLineWrapMode(QtWidgets.QPlainTextEdit.LineWrapMode.NoWrap)
-        self._output.document().setMaximumBlockCount(cfg.DEFAULT_LIBRARY_TRACE_LINES)
-        copy.clicked.connect(self._copy_all)
-        clear.clicked.connect(self._output.clear)
-        layout.addLayout(toolbar)
-        layout.addWidget(self._output, 1)
-        self.setWidget(panel)
+        dock = _TracePanel()
+        self.setWidget(dock)
+        self._output = dock.output
+        self.page = _TracePanel()
+        self.page.output.setDocument(self._output.document())
 
     @QtCore.Slot(str)
     def append_message(self, message: str) -> None:
@@ -441,8 +424,37 @@ class ActivityTrace(QtWidgets.QDockWidget):
         timestamp = i18n.date_text(datetime.now().astimezone(), '%Y-%m-%d %H:%M:%S')
         text = "\n".join(f"[{timestamp}] {line}" for line in lines)
         self._output.appendPlainText(text)
-        scroll_bar = self._output.verticalScrollBar()
-        scroll_bar.setValue(scroll_bar.maximum())
+        for view in (self._output, self.page.output):
+            scroll_bar = view.verticalScrollBar()
+            scroll_bar.setValue(scroll_bar.maximum())
+
+
+class _TracePanel(QtWidgets.QWidget):
+    """Give each view independent controls, e.g. copy from the tab while the dock floats."""
+
+    def __init__(self) -> None:
+        """Build a read-only viewer for live output, e.g. download progress."""
+        super().__init__()
+        layout = QtWidgets.QVBoxLayout(self)
+        layout.setContentsMargins(10, 8, 10, 10)
+        layout.setSpacing(6)
+        toolbar = QtWidgets.QHBoxLayout()
+        note = QtWidgets.QLabel(i18n.tr('Live output is retained while this panel is hidden.'))
+        note.setObjectName("traceNote")
+        copy = QtWidgets.QPushButton(i18n.tr('Copy all'))
+        clear = QtWidgets.QPushButton(i18n.tr('Clear'))
+        toolbar.addWidget(note, 1)
+        toolbar.addWidget(copy)
+        toolbar.addWidget(clear)
+        self.output = QtWidgets.QPlainTextEdit()
+        self.output.setObjectName("activityTrace")
+        self.output.setReadOnly(True)
+        self.output.setLineWrapMode(QtWidgets.QPlainTextEdit.LineWrapMode.NoWrap)
+        self.output.document().setMaximumBlockCount(cfg.DEFAULT_LIBRARY_TRACE_LINES)
+        copy.clicked.connect(self._copy_all)
+        clear.clicked.connect(self.output.clear)
+        layout.addLayout(toolbar)
+        layout.addWidget(self.output, 1)
 
     def _copy_all(self) -> None:
         """Copy the complete retained trace without changing selection state.
@@ -450,7 +462,7 @@ class ActivityTrace(QtWidgets.QDockWidget):
         Example: the Copy all button invokes `_copy_all()`.
         """
 
-        QtGui.QGuiApplication.clipboard().setText(self._output.toPlainText())
+        QtGui.QGuiApplication.clipboard().setText(self.output.toPlainText())
 
 
 class _AddSourceDialog(QtWidgets.QDialog):
