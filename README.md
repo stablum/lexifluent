@@ -1413,6 +1413,14 @@ text. FreeModel needs `models:read`. Suggestions may be unavailable on your plan
 Use **Test** to check the selected model. Claude subscription profiles also
 offer the Sonnet and Opus aliases through Claude Code. Audio choices are independent.
 
+If Groq reports **HTTP 403** with the plain-text message **error code: 1010**,
+Cloudflare rejected the HTTP client signature before Groq could check the
+API key. Update to 0.8.21 or later. Provider requests and model catalog
+downloads now identify Lexifluent by name, version and public project URL.
+Use **Refresh models** to check account access without generating text.
+A 403 with a different response can have another cause, such as a model
+permission restriction.
+
 In the profile editor, type part of a name in **Text model** and select a
 match. The OpenRouter list starts with [free variants](https://openrouter.ai/collections/free-models/)
 and the [free router](https://openrouter.ai/openrouter/free/). These carry

@@ -11,10 +11,14 @@ import time
 from typing import NamedTuple
 from urllib import error, request
 
-from lexifluent import cfg, i18n
+import lexifluent
+from lexifluent import cfg, i18n, releases
 from lexifluent import resource_usage as resources
 from lexifluent import task_cancel
 
+
+# Groq's edge rejects the default Python-urllib identity with HTTP 403 / Cloudflare 1010.
+USER_AGENT = f"Lexifluent/{lexifluent.__version__} (+{releases.REPOSITORY})"
 
 # Per-worker observer keeps unrelated preparation traffic out of correction status.
 progress = contextvars.ContextVar("http_progress", default=None)
@@ -143,7 +147,8 @@ class Request(NamedTuple):
     def _transmit(self, timeout: float, retries: int) -> bytes:
         """Retry transient failures and count attempts that did not return usable HTTP bodies."""
 
-        headers = dict(self.extra_headers) | {"Authorization": f"Bearer {self.token}", "Content-Type": self.content_type}
+        headers = {"User-Agent": USER_AGENT, **dict(self.extra_headers),
+                   "Authorization": f"Bearer {self.token}", "Content-Type": self.content_type}
         req = request.Request(self.url, data=self.body if self.method == "POST" else None,
                               headers=headers, method=self.method)
         for attempt in range(retries + 1):

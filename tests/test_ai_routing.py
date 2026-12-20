@@ -11,8 +11,9 @@ from urllib import error
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6 import QtWidgets
 
+import lexifluent
 from lexifluent import ai_health, ai_http, ai_models, ai_profiles, ai_quota, ai_thinking
-from lexifluent import library_ai_settings, openai_client
+from lexifluent import library_ai_settings, openai_client, resource_usage, whisper_cloud
 
 
 def _settings():
@@ -39,6 +40,21 @@ class RoutingTests(unittest.TestCase):
         fmt = {"type": "json_schema", "name": "example", "schema": {"type": "object"}}
         payload = {"input": "Hallo", "text": {"format": fmt}, "model": "unselected"}
         return openai_client.responses_api_request(self.args, payload)
+
+    def test_groq_client_identity(self):
+        """Check both Groq POST paths at the wire boundary, e.g. a hosted Whisper probe."""
+        profile = ai_profiles.Profile.edited("Groq", ai_profiles.Provider.GROQ, "", "fake")
+        self.args._ai_settings = ai_profiles.Settings((profile,), (profile.id,))
+        self.read.side_effect = [b'{"choices":[{"message":{"content":"{}"}}]}', b'{"segments":[]}']
+        self._send()
+        work = ai_http.Work(resource_usage.Kind.TRANSCRIPTION, profile.spec.speech_model)
+        whisper_cloud.transcribe_clip(profile, "en", b"RIFF", work)
+        chat, audio = (call.args[0] for call in self.read.call_args_list)
+        self.assertTrue(audio.get_header("Content-type").startswith("multipart/form-data;"))
+        for req in (chat, audio):
+            self.assertEqual(req.get_header("Authorization"), "Bearer token")
+            self.assertEqual(req.get_header("User-agent"), ai_http.USER_AGENT)
+            self.assertTrue(req.get_header("User-agent").startswith(f"Lexifluent/{lexifluent.__version__} "))
 
     def test_fallback_efforts(self):
         """A rate limit must rebuild the effort override for the selected backup."""
@@ -290,12 +306,15 @@ class ModelTests(unittest.TestCase):
         """Only offer active text models, e.g. exclude Whisper and retired routes."""
         ids = ["openai/gpt-oss-20b", "whisper-large-v3", "openai/gpt-oss-safeguard-20b"]
         rows = [{"id": name} for name in ids] + [{"id": "qwen/qwen3", "active": False}]
-        with mock.patch.object(ai_models, "_read", return_value=json.dumps({"data": rows})) as read:
+        body = io.BytesIO(json.dumps({"data": rows}).encode())
+        with mock.patch.object(ai_models.request, "urlopen", return_value=body) as read:
             models = ai_models.account_models(ai_profiles.Provider.GROQ, "example")
         self.assertEqual(models, (ai_models.Model(ids[0]),))
         req = read.call_args.args[0]
         self.assertEqual(req.full_url, "https://api.groq.com/openai/v1/models")
         self.assertEqual(req.get_header("Authorization"), "Bearer example")
+        self.assertNotIn("Authorization", req.headers)
+        self.assertEqual(req.get_header("User-agent"), ai_http.USER_AGENT)
 
     def test_tiers_and_model_selection(self):
         """Distinguish a free variant from a zero-price funded route and a paid model."""

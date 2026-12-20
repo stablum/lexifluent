@@ -8,7 +8,7 @@ import time
 from typing import NamedTuple
 from urllib import request
 
-from lexifluent import ai_profiles, ai_thinking, i18n
+from lexifluent import ai_http, ai_profiles, ai_thinking, i18n
 
 
 class Model(NamedTuple):
@@ -31,7 +31,9 @@ class Model(NamedTuple):
 
 def _read(url: str | request.Request) -> str:
     """Bound catalog downloads, e.g. refresh a profile on a slow connection."""
-    with request.urlopen(url, timeout=12) as response:
+    req = request.Request(url) if isinstance(url, str) else url
+    req.add_header("User-Agent", ai_http.USER_AGENT)
+    with request.urlopen(req, timeout=12) as response:
         body = response.read(8_000_001)
     if len(body) > 8_000_000:
         raise ValueError("Oversized model catalog")
