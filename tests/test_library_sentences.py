@@ -26,6 +26,7 @@ from lexifluent import library_db
 from lexifluent import library_listening
 from lexifluent import library_practice
 from lexifluent import library_pronunciation
+from lexifluent import library_sentence_review
 from lexifluent import library_theme
 from lexifluent import practice
 from lexifluent import practice_activity
@@ -34,6 +35,30 @@ from lexifluent import pronunciation
 from lexifluent import sentence_practice
 from lexifluent import sentence_service
 from lexifluent import sentence_stats
+
+
+class MarkerTests(unittest.TestCase):
+    """Check the shared history list with real Qt layout, e.g. a compact laptop."""
+
+    def test_scrolling_markers_fit(self):
+        """Keep two digits and feedback visible, e.g. after enlarging exercise text."""
+
+        app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+        rows = [dict(id=i, ordinal=i, answer_text=None, outcome=None, state=None,
+                     viewed_at=None, shown_at=1, session_status="active", error=None)
+                for i in range(1, 51)]
+        rows[-1].update(answer_text="ok", outcome="correct")
+        for comprehension in (False, True):
+            rail = library_sentence_review.QuestionRail(comprehension=comprehension)
+            rail.resize(82, 320)
+            rail.refresh(rows, 50)
+            rail.show()
+            for size in (12, 20, 14):
+                rail.setStyleSheet(f"QListWidget {{font-size:{size}pt;}} QListWidget::item {{padding:9px 4px;}}")
+                app.processEvents()
+                self.assertTrue(rail.verticalScrollBar().isVisible())
+                self.assertGreaterEqual(rail.viewport().width(), rail.sizeHintForColumn(0))
+            rail.close()
 
 
 class SentenceFlowTests(unittest.TestCase):

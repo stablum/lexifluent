@@ -4431,6 +4431,9 @@ localized hover annotations and a Dutch model answer, rubric points, explanation
 and supporting evidence. Independent dictionary-check failures retain the semantic
 grade proposal, so retrying does not repeat the completed grading request.
 
+The question list in sentence translation, dictation, verb practice and reading
+and listening comprehension adjusts to the rendered numbers and status symbols,
+including bold unseen feedback, and reserves space for the scrollbar.
 The narrow rail shows unanswered, queued, checking, failed, correct/wrong and
 unseen-correction states. Revisit earlier questions without changing submitted
 answers. After the last submission, unseen corrections are offered first; clicking

@@ -260,7 +260,6 @@ class QuestionRail(QtWidgets.QListWidget):
         """Keep the overview beside the question; e.g. fifty answers scroll independently of their feedback."""
 
         super().__init__()
-        self.setFixedWidth(82)
         self._comprehension = comprehension
         self.setAccessibleName(name or (i18n.tr('Questions and corrections') if comprehension else i18n.tr('Sentence question history')))
         self.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.NoSelection)
@@ -269,6 +268,20 @@ class QuestionRail(QtWidgets.QListWidget):
                           "QListWidget::item {padding:9px 4px;border-radius:5px;} "
                           "QListWidget::item:selected {background:#33465e;border:1px solid #93b4db;}")
         self.itemClicked.connect(lambda item: self.chosen.emit(item.data(QtCore.Qt.ItemDataRole.UserRole)))
+
+    def _fit_markers(self) -> None:
+        """Reserve scrollbar space even before layout, e.g. when opening a long round."""
+
+        self.ensurePolished()
+        width = self.sizeHintForColumn(0) + self.verticalScrollBar().sizeHint().width()
+        self.setFixedWidth(max(82, width + 2 * self.frameWidth()))
+
+    def changeEvent(self, event: QtCore.QEvent) -> None:
+        """Remeasure existing markers after live changes, e.g. exercise zoom."""
+
+        super().changeEvent(event)
+        if event.type() in (QtCore.QEvent.Type.FontChange, QtCore.QEvent.Type.StyleChange) and self.count():
+            self._fit_markers()
 
     def refresh(self, rows: list[dict], current: int | None) -> None:
         """Derive outcomes from saved answers and queue state; e.g. an arrived wrong correction uses a red cross rather than a spinner."""
@@ -306,4 +319,5 @@ class QuestionRail(QtWidgets.QListWidget):
             self.addItem(item)
             if row["id"] == current:
                 self.setCurrentItem(item)
+        self._fit_markers()
         self.verticalScrollBar().setValue(scroll)
