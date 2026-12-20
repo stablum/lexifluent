@@ -36,7 +36,8 @@ class Queue:
                 if row['lease_until'] <= now or not practice_ready.owner_alive(row['owner']):
                     conn.execute(f"UPDATE {kind}_checks SET state='queued',owner=NULL,lease_until=0 WHERE presentation_id=?", (row['presentation_id'],))
             params = (self._local,) if kind == 'sentence' else ()
-            row = conn.execute(f"SELECT p.id FROM {kind}_presentations p JOIN {kind}_checks c ON c.presentation_id=p.id "
+            track = "'verb'" if kind == "verb" else f"'{kind}:' || s.direction"
+            row = conn.execute(f"SELECT p.id, {track} AS track FROM {kind}_presentations p JOIN {kind}_checks c ON c.presentation_id=p.id "
                                f"JOIN {kind}_questions q ON q.id=p.question_id JOIN {kind}_sessions s ON s.id=p.session_id "
                                "WHERE c.state='queued' AND p.outcome IS NULL "
                                f"AND {scope} ORDER BY p.answered_at,p.id LIMIT 1", params).fetchone()
@@ -44,7 +45,7 @@ class Queue:
                 return None
             conn.execute(f"UPDATE {kind}_checks SET state='checking',owner=?,lease_until=?,attempts=attempts+1,error='' "
                          "WHERE presentation_id=?", (owner, now + 900, row['id']))
-            return {'id': row['id']}
+            return dict(row)
 
     def touch(self, presentation_id: int, owner: str) -> None:
         """Renew ownership between provider operations; e.g. lexical metadata repair stays within the same job."""

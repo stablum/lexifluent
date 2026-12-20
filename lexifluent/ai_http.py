@@ -89,6 +89,7 @@ class UpstreamLimit(RequestError):
 
 
 # Worker-local purpose survives retries and provider switches within one text job.
+exercise = contextvars.ContextVar("exercise", default=None)
 text_task = contextvars.ContextVar("text_task", default=None)
 activity = None  # The desktop supplies a thread-safe Qt signal.
 
@@ -112,6 +113,8 @@ class Work(NamedTuple):
             task = i18n.tr("Cloud speech") if self.characters else i18n.tr("Test provider")
         else:
             task = text_task.get() or i18n.tr("Text generation")
+        if label := exercise.get():
+            task = label if self.kind == resources.Kind.TEXT else f"{label} · {task}"
         parts = [task, provider, self.model]
         if self.audio_ms:
             parts.append(f"{self.audio_ms / 1000:g} s")

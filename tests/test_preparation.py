@@ -43,7 +43,7 @@ class PreparationTests(unittest.TestCase):
         req = ai_http.Request("https://example.invalid", "OpenRouter", "secret", b"private", work=work)
         engine = mock.Mock()
         engine.start.side_effect = lambda *args, **kwargs: req._transmit(10, 0)
-        with mock.patch.object(ai_http.request, "urlopen") as connect:
+        with mock.patch.object(ai_http.request, "urlopen") as connect, mock.patch.object(ai_http, "activity") as log:
             connect.return_value.__enter__.return_value.read.side_effect = lambda: release.wait(5) and b"{}"
             ready._schedule((track, object(), engine, False))
             try:
@@ -52,6 +52,7 @@ class PreparationTests(unittest.TestCase):
                         break
                     QtTest.QTest.qWait(20)
                 self.assertIn("Word order #1 · OpenRouter · openrouter/free · Reading response", bar.currentMessage())
+                log.assert_called_once_with("AI → Preparing · Word order · OpenRouter · openrouter/free")
                 self.assertNotIn("secret", bar.toolTip())
                 self.assertNotIn("private", bar.toolTip())
             finally:
@@ -59,6 +60,18 @@ class PreparationTests(unittest.TestCase):
                 self.assertTrue(ready._pool.waitForDone(2000))
             self.app.processEvents()
             self.assertEqual(bar.currentMessage(), "")
+
+    def test_correction_trace_scope(self):
+        """Keep correction labels local to the job, e.g. on a reused worker thread."""
+        with mock.patch.object(ai_http, "activity") as log:
+            work = ai_http.Work(model="example")
+            with library_requests.Job("#12").observe(mock.Mock(), correction="Reading"):
+                work.announce("Groq")
+            work.announce("Groq")
+            self.assertEqual(log.call_args_list, [
+                mock.call("AI → Correction · Reading · Groq · example"),
+                mock.call("AI → Text generation · Groq · example"),
+            ])
 
     def test_selected_request_survives_other_heartbeats(self):
         """Keep two routes visible on hover while selecting the displayed exercise."""

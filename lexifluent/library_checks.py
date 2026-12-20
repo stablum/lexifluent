@@ -99,6 +99,9 @@ class Checks(QtCore.QObject):
             return
         presentation_id, engine = self._job["id"], self._engine
 
+        track = practice_tracks.Track(self._job["track"])
+        label = track.label_for(self._db.pair).replace("\n", " · ")
+
         def check(report):
             """Finalize ownership in the worker even after UI closure; e.g. a late response cannot strand its job in checking state."""
 
@@ -110,7 +113,7 @@ class Checks(QtCore.QObject):
 
             job = library_requests.Job(f"#{presentation_id}")
             try:
-                with job.observe(self.status), ai_http.budget(90):
+                with job.observe(self.status, correction=label), ai_http.budget(90):
                     engine.check(presentation_id, progress)
             except task_cancel.CancelledError:
                 self._queue.done(presentation_id, self._owner, cancelled=True)

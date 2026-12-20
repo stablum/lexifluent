@@ -1950,6 +1950,9 @@ Open the **Activity trace** tab for a full-window view of the same live log.
 Lines starting with **AI →** identify outgoing generation, transcription and
 speech requests by task, provider and model when available. Each retry (↻)
 or fallback gets its own line. These summaries omit prompts, replies and keys.
+For practice, the log distinguishes preparation from answer correction and
+names the exercise, including the language direction where applicable.
+Local grading and cached rounds generate no AI request lines.
 A line indicates an attempt, not a successful result or a confirmed charge.
 **Copy all** and **Clear** act on the shared history in both views.
 Choose **View → Activity trace** or press **Ctrl+Shift+L** to open the dockable

@@ -17,7 +17,7 @@ class Job:
         self.track = track
 
     @contextlib.contextmanager
-    def observe(self, signal):
+    def observe(self, signal, *, correction=None):
         """Relay safe HTTP metadata independently of panel progress, e.g. during an audit."""
         number = 0
         route = ""
@@ -31,8 +31,10 @@ class Job:
             prefix = f"{self.label} #{number}" if self.track else f"{self.label}.{number}"
             signal.emit(self, " · ".join(filter(None, (prefix, route, phase))))
 
+        phase = i18n.tr("Correction") if correction else i18n.tr("Preparing")
+        summary = f"{phase} · {correction or self.label}"
         try:
-            with ai_http.progress.set(network):
+            with ai_http.progress.set(network), ai_http.exercise.set(summary):
                 yield
         finally:
             if number:
