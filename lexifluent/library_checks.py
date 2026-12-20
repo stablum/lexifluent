@@ -10,6 +10,7 @@ import psutil
 from PySide6 import QtCore
 from PySide6 import QtWidgets
 
+from lexifluent import ai_http
 from lexifluent import library_workers
 from lexifluent import practice_tracks
 from lexifluent import sentence_service
@@ -20,6 +21,7 @@ from lexifluent import correction_queue
 class Checks(QtCore.QObject):
     """Own one correction lane per catalog and task type; e.g. local dictation never waits for a translation API timeout."""
 
+    status = QtCore.Signal(str)
     changed = QtCore.Signal(int)
 
     @classmethod
@@ -106,8 +108,20 @@ class Checks(QtCore.QObject):
                 self._queue.touch(presentation_id, self._owner)
                 report(message)
 
+            request_no = 0
+            route = ""
+
+            def network(phase, *, provider="", model=""):
+                """Keep request identity across heartbeats, e.g. after a quota fallback."""
+                nonlocal request_no, route
+                if provider:
+                    request_no += 1
+                    route = f"{provider} \u00b7 {model}"
+                report(f"#{presentation_id}.{request_no} \u00b7 {route} \u00b7 {phase}")
+
             try:
-                engine.check(presentation_id, progress)
+                with ai_http.progress.set(network):
+                    engine.check(presentation_id, progress)
             except task_cancel.CancelledError:
                 self._queue.done(presentation_id, self._owner, cancelled=True)
                 raise
@@ -120,6 +134,7 @@ class Checks(QtCore.QObject):
 
         task = library_workers.BackgroundTask(check)
         self._task = task
+        task.signals.progress.connect(self.status.emit)
         task.signals.finished.connect(self._done)
         task.signals.failed.connect(self._done)
         task.signals.cancelled.connect(self._done)

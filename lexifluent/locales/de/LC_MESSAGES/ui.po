@@ -247,11 +247,11 @@ msgstr "Kanal hinzufügen"
 msgid "Add a profile above to get started."
 msgstr "Fügen Sie oben ein Profil hinzu, um zu beginnen."
 
-#: lexifluent/library_language_pairs.py:143
+#: lexifluent/library_language_pairs.py:144
 msgid "Add language pair"
 msgstr "Sprachpaar hinzufügen"
 
-#: lexifluent/library_language_pairs.py:98
+#: lexifluent/library_language_pairs.py:99
 msgid "Add language pair…"
 msgstr "Sprachpaar hinzufügen …"
 
@@ -704,7 +704,7 @@ msgstr "Kanäle werden geprüft …"
 msgid "Checking current stream status · {video_id}"
 msgstr "Streamstatus wird geprüft · {video_id}"
 
-#: lexifluent/library_updates.py:140
+#: lexifluent/library_updates.py:145
 msgid "Checking for updates…"
 msgstr "Suche nach Updates…"
 
@@ -770,7 +770,7 @@ msgstr "Wird geprüft …"
 msgid "Choose Add to order to include a profile."
 msgstr "Wählen Sie „Zur Liste hinzufügen“, um ein Profil aufzunehmen."
 
-#: lexifluent/library_language_pairs.py:149
+#: lexifluent/library_language_pairs.py:150
 msgid "Choose a language"
 msgstr "Sprache auswählen"
 
@@ -989,6 +989,10 @@ msgstr "Stimmen konfigurieren …"
 msgid "Conjugate a Dutch verb for a given subject and tense."
 msgstr "Konjugiere ein niederländisches Verb passend zu Subjekt und Zeitform."
 
+#: lexifluent/ai_http.py:195
+msgid "Connecting or waiting for headers"
+msgstr "Verbindung oder Warten auf Header"
+
 #: lexifluent/comprehension.py:58
 msgid "Connections and references"
 msgstr "Zusammenhänge und Bezüge"
@@ -1118,7 +1122,7 @@ msgstr "Korrektur: {correction}"
 msgid "Could not add video"
 msgstr "Video konnte nicht hinzugefügt werden"
 
-#: lexifluent/library_updates.py:181
+#: lexifluent/library_updates.py:186
 msgid "Could not check for updates"
 msgstr "Updates konnten nicht geprüft werden"
 
@@ -1152,7 +1156,7 @@ msgstr "KI-Anbieter konnten nicht geöffnet werden."
 msgid "Could not open Practice."
 msgstr "Übungen konnten nicht geöffnet werden."
 
-#: lexifluent/library_language_pairs.py:120
+#: lexifluent/library_language_pairs.py:121
 msgid "Could not open language pair"
 msgstr "Sprachpaar konnte nicht geöffnet werden"
 
@@ -1993,7 +1997,7 @@ msgstr "Sprachniveau"
 msgid "Language pair"
 msgstr "Sprachpaar"
 
-#: lexifluent/library_language_pairs.py:162
+#: lexifluent/library_language_pairs.py:163
 msgid "Language to learn"
 msgstr "Lernsprache"
 
@@ -2068,7 +2072,7 @@ msgstr "Lass „{block}“ weg. {reason}"
 msgid "Leave this much output level below clipping. Higher values are quieter."
 msgstr "Dieser Pegelabstand zur Übersteuerungsgrenze bleibt frei. Höhere Werte führen zu leiserer Ausgabe."
 
-#: lexifluent/library_updates.py:171
+#: lexifluent/library_updates.py:176
 msgid "Lexifluent is up to date"
 msgstr "Lexifluent ist auf dem neuesten Stand"
 
@@ -2690,7 +2694,7 @@ msgstr "Bibliothek öffnen"
 msgid "Open on YouTube"
 msgstr "Auf YouTube öffnen"
 
-#: lexifluent/library_language_pairs.py:155
+#: lexifluent/library_language_pairs.py:156
 msgid "Open pair"
 msgstr "Sprachpaar öffnen"
 
@@ -3361,6 +3365,10 @@ msgstr "Lesetext"
 msgid "Reading queued metadata · {video_id}"
 msgstr "Metadaten in Warteschlange werden gelesen · {video_id}"
 
+#: lexifluent/ai_http.py:195
+msgid "Reading response"
+msgstr "Antwort wird gelesen"
+
 #: lexifluent/library_notifications.py:93
 msgid "Reading time pauses while the pointer is over the balloon."
 msgstr "Die Anzeigezeit pausiert, solange der Mauszeiger über der Benachrichtigung steht."
@@ -3401,6 +3409,11 @@ msgstr "Schlussfolgern"
 msgid "Received"
 msgstr "Empfangen"
 
+#: lexifluent/ai_http.py:201
+#, python-brace-format
+msgid "Received {size} bytes"
+msgstr "{size} Bytes empfangen"
+
 #: lexifluent/library_settings.py:162
 msgid "Recent history"
 msgstr "Neuester Verlauf"
@@ -3414,7 +3427,7 @@ msgstr "Erfasst am"
 msgid "Recording {current}/{total} · {percent}% complete"
 msgstr "Aufnahme {current}/{total} · {percent}% abgeschlossen"
 
-#: lexifluent/library_language_pairs.py:163
+#: lexifluent/library_language_pairs.py:164
 msgid "Reference language"
 msgstr "Referenzsprache"
 
@@ -4774,7 +4787,7 @@ msgstr "Ungesehen"
 msgid "Upcoming"
 msgstr "Anstehend"
 
-#: lexifluent/library_gui.py:335 lexifluent/library_updates.py:28 lexifluent/library_updates.py:170
+#: lexifluent/library_gui.py:335 lexifluent/library_updates.py:28 lexifluent/library_updates.py:175
 #, python-brace-format
 msgid "Update {version} available"
 msgstr "Update {version} verfügbar"

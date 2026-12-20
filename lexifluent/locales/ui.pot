@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lexifluent VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-20 15:05+0100\n"
+"POT-Creation-Date: 2026-12-20 15:08+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -231,11 +231,11 @@ msgstr ""
 msgid "Add a profile above to get started."
 msgstr ""
 
-#: lexifluent/library_language_pairs.py:143
+#: lexifluent/library_language_pairs.py:144
 msgid "Add language pair"
 msgstr ""
 
-#: lexifluent/library_language_pairs.py:98
+#: lexifluent/library_language_pairs.py:99
 msgid "Add language pair…"
 msgstr ""
 
@@ -686,7 +686,7 @@ msgstr ""
 msgid "Checking current stream status · {video_id}"
 msgstr ""
 
-#: lexifluent/library_updates.py:140
+#: lexifluent/library_updates.py:145
 msgid "Checking for updates…"
 msgstr ""
 
@@ -752,7 +752,7 @@ msgstr ""
 msgid "Choose Add to order to include a profile."
 msgstr ""
 
-#: lexifluent/library_language_pairs.py:149
+#: lexifluent/library_language_pairs.py:150
 msgid "Choose a language"
 msgstr ""
 
@@ -962,6 +962,10 @@ msgstr ""
 msgid "Conjugate a Dutch verb for a given subject and tense."
 msgstr ""
 
+#: lexifluent/ai_http.py:195
+msgid "Connecting or waiting for headers"
+msgstr ""
+
 #: lexifluent/comprehension.py:58
 msgid "Connections and references"
 msgstr ""
@@ -1089,7 +1093,7 @@ msgstr ""
 msgid "Could not add video"
 msgstr ""
 
-#: lexifluent/library_updates.py:181
+#: lexifluent/library_updates.py:186
 msgid "Could not check for updates"
 msgstr ""
 
@@ -1121,7 +1125,7 @@ msgstr ""
 msgid "Could not open Practice."
 msgstr ""
 
-#: lexifluent/library_language_pairs.py:120
+#: lexifluent/library_language_pairs.py:121
 msgid "Could not open language pair"
 msgstr ""
 
@@ -1932,7 +1936,7 @@ msgstr ""
 msgid "Language pair"
 msgstr ""
 
-#: lexifluent/library_language_pairs.py:162
+#: lexifluent/library_language_pairs.py:163
 msgid "Language to learn"
 msgstr ""
 
@@ -2007,7 +2011,7 @@ msgstr ""
 msgid "Leave this much output level below clipping. Higher values are quieter."
 msgstr ""
 
-#: lexifluent/library_updates.py:171
+#: lexifluent/library_updates.py:176
 msgid "Lexifluent is up to date"
 msgstr ""
 
@@ -2601,7 +2605,7 @@ msgstr ""
 msgid "Open on YouTube"
 msgstr ""
 
-#: lexifluent/library_language_pairs.py:155
+#: lexifluent/library_language_pairs.py:156
 msgid "Open pair"
 msgstr ""
 
@@ -3265,6 +3269,10 @@ msgstr ""
 msgid "Reading queued metadata · {video_id}"
 msgstr ""
 
+#: lexifluent/ai_http.py:195
+msgid "Reading response"
+msgstr ""
+
 #: lexifluent/library_notifications.py:93
 msgid "Reading time pauses while the pointer is over the balloon."
 msgstr ""
@@ -3305,6 +3313,11 @@ msgstr ""
 msgid "Received"
 msgstr ""
 
+#: lexifluent/ai_http.py:201
+#, python-brace-format
+msgid "Received {size} bytes"
+msgstr ""
+
 #: lexifluent/library_settings.py:162
 msgid "Recent history"
 msgstr ""
@@ -3318,7 +3331,7 @@ msgstr ""
 msgid "Recording {current}/{total} · {percent}% complete"
 msgstr ""
 
-#: lexifluent/library_language_pairs.py:163
+#: lexifluent/library_language_pairs.py:164
 msgid "Reference language"
 msgstr ""
 
@@ -4628,7 +4641,7 @@ msgstr ""
 msgid "Upcoming"
 msgstr ""
 
-#: lexifluent/library_gui.py:335 lexifluent/library_updates.py:28 lexifluent/library_updates.py:170
+#: lexifluent/library_gui.py:335 lexifluent/library_updates.py:28 lexifluent/library_updates.py:175
 #, python-brace-format
 msgid "Update {version} available"
 msgstr ""

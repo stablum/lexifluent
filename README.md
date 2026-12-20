@@ -4033,7 +4033,12 @@ Open the **Practice** tab and choose **Sentences · English →
 Dutch** or **Sentences · Dutch → English** button. The first question appears automatically.
 Translate the complete English sentence into Dutch, then press **Enter** or
 **Submit & next**. Your first attempt is saved immediately and the next question
-opens while correction runs in the background. Direction comes from the selected
+opens while correction runs in the background. The library footer shows the
+answer ID and request number (#22.2 means the second HTTP request for answer 22),
+provider, model and elapsed minutes and seconds for each correction request.
+Waiting for headers includes connection setup. Reading a response means headers
+arrived and the body is pending. The timer measures waiting time and cannot
+confirm that the model is generating tokens. Direction comes from the selected
 top-level page; **Sentence round options** selects 1–50 sentences (default 10), a
 maximum of 1–3 saved words per sentence (default 2), a life context and optional early review.
 Preferences apply to the next round; **New sentence round** prepares and checks

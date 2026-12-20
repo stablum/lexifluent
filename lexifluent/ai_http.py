@@ -1,6 +1,7 @@
 """Send provider requests with bounded retries and credential-safe diagnostics."""
 
 from concurrent import futures
+import contextvars
 import http.client
 import json
 import threading
@@ -8,10 +9,13 @@ import time
 from typing import NamedTuple
 from urllib import error, request
 
-from lexifluent import cfg
+from lexifluent import cfg, i18n
 from lexifluent import resource_usage as resources
 from lexifluent import task_cancel
 
+
+# Per-worker observer keeps unrelated preparation traffic out of correction status.
+progress = contextvars.ContextVar("http_progress", default=None)
 
 _RETRYABLE = {408, 409, 425, 429, 500, 502, 503, 504}
 _NETWORK_ERRORS = (error.URLError, http.client.HTTPException, OSError)
@@ -113,8 +117,12 @@ class Request(NamedTuple):
         for attempt in range(retries + 1):
             retry_after = None
             try:
+                if report := progress.get():
+                    report("", provider=self.provider, model=self.work.model)
                 return _read(req, timeout)
             except error.HTTPError as exc:
+                if report:
+                    report(f"HTTP {exc.code}")
                 with exc:
                     raw = exc.read(8_000)
                 resources.record(
@@ -133,6 +141,8 @@ class Request(NamedTuple):
                     raise RequestError(f"{self.provider} request failed with {status}: {detail}",
                                        status=exc.code, retry_after=retry_after) from None
             except _NETWORK_ERRORS as exc:
+                if report:
+                    report(type(exc).__name__)
                 resources.record(self.work.kind, self.provider, self.work.model, attempts=1)
                 status = self._redact(str(getattr(exc, "reason", exc)))
                 if attempt == retries:
@@ -160,21 +170,36 @@ def _read(req: request.Request, timeout: float) -> bytes:
             return response.read()
 
     result = futures.Future()
+    headers = threading.Event()
+    report = progress.get()
+    started = time.monotonic()
 
     def receive() -> None:
         """Only handle the wire request here, leaving retries and library writes with the worker."""
         try:
             control.checkpoint()
             with request.urlopen(req, timeout=timeout) as response:
+                headers.set()
                 result.set_result(response.read())
         except BaseException as exc:
             result.set_exception(exc)
 
     control.checkpoint()
     threading.Thread(target=receive, name="provider-request", daemon=True).start()
-    while not futures.wait([result], timeout=0.15).done:
+    previous = None
+    while not result.done():
         control.checkpoint()
-    return result.result()
+        elapsed = int(time.monotonic() - started)
+        state = headers.is_set(), elapsed
+        if report and state != previous:
+            phase = i18n.tr("Reading response") if state[0] else i18n.tr("Connecting or waiting for headers")
+            report(f"{phase} · {elapsed // 60}:{elapsed % 60:02}")
+            previous = state
+        futures.wait([result], timeout=0.15)
+    raw = result.result()
+    if report:
+        report(i18n.tr("Received {size} bytes", size=len(raw)))
+    return raw
 
 
 def _delay(attempt: int, retry_after: str | None) -> float:

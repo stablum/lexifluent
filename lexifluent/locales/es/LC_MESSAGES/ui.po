@@ -247,11 +247,11 @@ msgstr "Añadir un canal"
 msgid "Add a profile above to get started."
 msgstr "Añade un perfil arriba para empezar."
 
-#: lexifluent/library_language_pairs.py:143
+#: lexifluent/library_language_pairs.py:144
 msgid "Add language pair"
 msgstr "Añadir un par de idiomas"
 
-#: lexifluent/library_language_pairs.py:98
+#: lexifluent/library_language_pairs.py:99
 msgid "Add language pair…"
 msgstr "Añadir un par de idiomas…"
 
@@ -704,7 +704,7 @@ msgstr "Comprobando canales…"
 msgid "Checking current stream status · {video_id}"
 msgstr "Verificando el estado de la emisión · {video_id}"
 
-#: lexifluent/library_updates.py:140
+#: lexifluent/library_updates.py:145
 msgid "Checking for updates…"
 msgstr "Buscando actualizaciones…"
 
@@ -770,7 +770,7 @@ msgstr "Comprobando…"
 msgid "Choose Add to order to include a profile."
 msgstr "Elige «Añadir a la lista» para incluir un perfil."
 
-#: lexifluent/library_language_pairs.py:149
+#: lexifluent/library_language_pairs.py:150
 msgid "Choose a language"
 msgstr "Elige un idioma"
 
@@ -991,6 +991,10 @@ msgstr "Configurar voces…"
 msgid "Conjugate a Dutch verb for a given subject and tense."
 msgstr "Conjuga un verbo neerlandés para el sujeto y el tiempo indicados."
 
+#: lexifluent/ai_http.py:195
+msgid "Connecting or waiting for headers"
+msgstr "Conectando o esperando cabeceras"
+
 #: lexifluent/comprehension.py:58
 msgid "Connections and references"
 msgstr "Conexiones y referencias"
@@ -1120,7 +1124,7 @@ msgstr "Corrección: {correction}"
 msgid "Could not add video"
 msgstr "No se pudo añadir el vídeo"
 
-#: lexifluent/library_updates.py:181
+#: lexifluent/library_updates.py:186
 msgid "Could not check for updates"
 msgstr "No se pudo buscar actualizaciones"
 
@@ -1154,7 +1158,7 @@ msgstr "No se pudo abrir la pestaña de proveedores de IA."
 msgid "Could not open Practice."
 msgstr "No se pudieron abrir los ejercicios."
 
-#: lexifluent/library_language_pairs.py:120
+#: lexifluent/library_language_pairs.py:121
 msgid "Could not open language pair"
 msgstr "No se pudo abrir el par de idiomas"
 
@@ -1991,7 +1995,7 @@ msgstr "Nivel de idioma"
 msgid "Language pair"
 msgstr "Par de idiomas"
 
-#: lexifluent/library_language_pairs.py:162
+#: lexifluent/library_language_pairs.py:163
 msgid "Language to learn"
 msgstr "Idioma que quieres aprender"
 
@@ -2066,7 +2070,7 @@ msgstr "Omite «{block}». {reason}"
 msgid "Leave this much output level below clipping. Higher values are quieter."
 msgstr "Margen entre el nivel de salida y el de saturación. Los valores más altos reducen el volumen."
 
-#: lexifluent/library_updates.py:171
+#: lexifluent/library_updates.py:176
 msgid "Lexifluent is up to date"
 msgstr "Lexifluent está actualizado"
 
@@ -2683,7 +2687,7 @@ msgstr "Abrir biblioteca"
 msgid "Open on YouTube"
 msgstr "Abrir en YouTube"
 
-#: lexifluent/library_language_pairs.py:155
+#: lexifluent/library_language_pairs.py:156
 msgid "Open pair"
 msgstr "Abrir par de idiomas"
 
@@ -3352,6 +3356,10 @@ msgstr "Texto de lectura"
 msgid "Reading queued metadata · {video_id}"
 msgstr "Leyendo metadatos en cola · {video_id}"
 
+#: lexifluent/ai_http.py:195
+msgid "Reading response"
+msgstr "Leyendo respuesta"
+
 #: lexifluent/library_notifications.py:93
 msgid "Reading time pauses while the pointer is over the balloon."
 msgstr "El tiempo de lectura se detiene mientras el puntero está sobre la notificación."
@@ -3392,6 +3400,11 @@ msgstr "Razonamiento"
 msgid "Received"
 msgstr "Recibidos"
 
+#: lexifluent/ai_http.py:201
+#, python-brace-format
+msgid "Received {size} bytes"
+msgstr "{size} bytes recibidos"
+
 #: lexifluent/library_settings.py:162
 msgid "Recent history"
 msgstr "Historial reciente"
@@ -3405,7 +3418,7 @@ msgstr "Registrado el"
 msgid "Recording {current}/{total} · {percent}% complete"
 msgstr "Grabación {current}/{total} · {percent}% completado"
 
-#: lexifluent/library_language_pairs.py:163
+#: lexifluent/library_language_pairs.py:164
 msgid "Reference language"
 msgstr "Idioma de referencia"
 
@@ -4764,7 +4777,7 @@ msgstr "Sin ver"
 msgid "Upcoming"
 msgstr "A continuación"
 
-#: lexifluent/library_gui.py:335 lexifluent/library_updates.py:28 lexifluent/library_updates.py:170
+#: lexifluent/library_gui.py:335 lexifluent/library_updates.py:28 lexifluent/library_updates.py:175
 #, python-brace-format
 msgid "Update {version} available"
 msgstr "Actualización {version} disponible"

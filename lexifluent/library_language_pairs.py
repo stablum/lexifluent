@@ -66,6 +66,7 @@ class Sessions(QtCore.QObject):
             backup.message.connect(window._ui.trace.append_message)
             self.parent().aboutToQuit.connect(backup.stop)
             for checks in library_checks.Checks.for_catalog(service.db):
+                checks.status.connect(window.statusBar().show_correction)
                 checks.resume()
             preparation = library_practice_ready.PracticeReady(service.db, self)
             window._practice_preparation = preparation

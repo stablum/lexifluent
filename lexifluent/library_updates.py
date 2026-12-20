@@ -88,6 +88,11 @@ class UpdateStatusBar(QtWidgets.QStatusBar):
         self._feedback_timer.timeout.connect(self._feedback.hide)
 
     @QtCore.Slot(str)
+    def show_correction(self, message: str) -> None:
+        """Expire the last heartbeat automatically, e.g. when grading ends."""
+        self.showMessage(message, 3000)
+
+    @QtCore.Slot(str)
     def show_check_status(self, message: str) -> None:
         """Display check feedback alongside existing pipeline activity."""
 
