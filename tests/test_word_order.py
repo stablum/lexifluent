@@ -18,9 +18,11 @@ from lexifluent import library_word_order
 from lexifluent import practice
 from lexifluent import practice_activity
 from lexifluent import practice_ready
+from lexifluent import practice_round
 from lexifluent import practice_score
 from lexifluent import practice_tracks
 from lexifluent import word_order
+from lexifluent import word_order_generate
 from lexifluent import word_order_service
 
 
@@ -113,21 +115,50 @@ class OrderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verdict.check(word_order.Draft.model_validate_json(row["body_json"]))
 
-    def test_blind_solver_can_reorder_the_same_tiles(self):
-        """Store the verified order and its remapped IDs while continuing to reject decoys."""
+    def test_blind_solver_cannot_replace_the_writer(self):
+        """A different permutation alone cannot override the sentence used for the grammar explanation."""
 
         original = self.provider.audit
 
-        def rebase(proposals, variant):
+        def disagree(proposals, variant):
             """Confirm just the alternate ordering from the fixture solver."""
             return [item.model_copy(update={"orders": [item.orders[1]]}) for item in original(proposals, variant)]
 
-        with mock.patch.object(self.provider, "audit", side_effect=rebase):
-            session = self.engine.start(word_order.Options(count=1), lambda _: None)
-        row = self.db.word_order_current(session)
-        draft = word_order.Draft.model_validate_json(row["body_json"])
-        self.assertEqual(draft.tiles[2], "als het regent")
-        self.assertEqual(self.db.word_order_answer(row["id"], [0, 1, 2, 3, 4], 900)["outcome"], "correct")
+        opts = word_order.Options(count=1)
+        with mock.patch.object(self.provider, "audit", side_effect=disagree), self.assertRaises(practice_round.IncompleteRound):
+            self.engine.start(opts, lambda _: None)
+        self.assertFalse(self.db.word_order_stock(opts, practice_ready.question_policy(self.engine)))
+
+    def test_literal_solutions_in_both_modes(self):
+        """Only complete matching blocks count, e.g. no numeric IDs or rewritten phrases."""
+        for variant in word_order.Variant:
+            opts = word_order.Options(count=1, variant=variant)
+            target = dict(word_id=1, lemma="lopen", pattern=variant.patterns[0])
+            draft, = self.provider.generate([target], opts)
+            tiles = draft.prompt_blocks[:len(draft.tiles)]
+            alt = tiles[1:] + tiles[:1]
+            result = dict(word_id=1, rejection="", orders=[alt, tiles])
+            solution, = word_order_generate.Verdicts(verdicts=[result]).verdicts
+            verdict = solution.verdict(draft)
+            verdict.check(draft)
+            self.assertEqual(verdict.orders[0], list(range(1, len(tiles))) + [0])
+            with self.assertRaises(ValueError):
+                word_order_generate.Verdicts(verdicts=[dict(result, orders=[list(range(len(tiles)))])])
+            for block in ("unknown", tiles[1], draft.extras[0].text):
+                bad = dict(result, orders=[tiles, [block, *tiles[1:]]])
+                solution, = word_order_generate.Verdicts(verdicts=[bad]).verdicts
+                with self.assertRaises(ValueError):
+                    solution.verdict(draft).check(draft)
+
+    def test_legacy_numeric_stock_is_skipped(self):
+        """A previously staged question cannot enter a fresh round after the audit changes."""
+        opts = word_order.Options(count=1)
+        self.engine.start(opts, lambda _: None, background=True)
+        with self.db._connect() as conn:
+            conn.execute("UPDATE word_order_questions SET prompt_version=2")
+        with self.assertRaises(practice_ready.RoundNotReady):
+            self.engine.start(opts, lambda _: None, cached_only=True)
+        self.assertFalse(self.db.word_order_stock(opts, practice_ready.question_policy(self.engine)))
 
     def test_variants_consume_independent_stock_and_keep_both_rounds(self):
         """Practice clauses without stopping a word round or mixing the two progress histories."""

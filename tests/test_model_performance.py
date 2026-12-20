@@ -31,7 +31,6 @@ class PerformanceTests(unittest.TestCase):
         self.pair = language_pairs.LanguagePair.parse("de-it")
         self.db = library_db.LibraryDb(self.pair.root(root) / "library/catalog.sqlite3")
         self.db.initialize()
-        practice_fixtures.seed(self.db, [("Stil", "stile", "Ihr Stil ist klar.")])
         self.profile = ai_profiles.Profile.edited("private account", ai_profiles.Provider.GROQ, "", "fake")
         settings = ai_profiles.Settings((self.profile,), (self.profile.id,))
         self.enterContext(ai_profiles.snapshot(settings, draft_keys={self.profile.credential: "secret-key"}))
@@ -43,11 +42,12 @@ class PerformanceTests(unittest.TestCase):
 
     def test_bad_completion_then_approved_replacement(self):
         """One malformed generation consumes a draft slot and never reaches the independent solver."""
+        practice_fixtures.seed(self.db, [("Stil", "stile", "Ihr Stil ist klar.")])
         tiles = ["sie", "liest", "das Buch,", "weil", "ihr", "der Stil", "gefällt"]
         calls = []
 
         def respond(req, timeout):
-            """Choose the canonical solution from the explicitly numbered shuffled blocks."""
+            """Choose the canonical solution from the shuffled text, e.g. keep 'der Stil' intact."""
             data = json.loads(req.data)
             doc = json.loads(data["messages"][1]["content"])
             calls.append(doc)
@@ -62,9 +62,8 @@ class PerformanceTests(unittest.TestCase):
                          tiles=tiles, extras=extras, explanation="Il verbo va alla fine della subordinata.")]}
             else:
                 q, = doc["questions"]
-                ids = {block["text"]: block["id"] for block in q["blocks"]}
-                order = [ids[t.lower()] for t in tiles]
-                result = {"verdicts": [dict(word_id=q["word_id"], valid=True, reason="", orders=[order])]}
+                self.assertCountEqual(q["blocks"], [t.lower() for t in tiles] + ["er", "obwohl"])
+                result = {"verdicts": [dict(word_id=q["word_id"], rejection="", orders=[tiles])]}
             return json.dumps({"choices": [{"message": {"content": json.dumps(result)}}]}).encode()
 
         with mock.patch.object(ai_http, "_read", side_effect=respond):
@@ -78,8 +77,43 @@ class PerformanceTests(unittest.TestCase):
         for value in ("private draft", "private account", "secret-key", "Stil", self.profile.credential):
             self.assertNotIn(value.encode(), self.ledger.path.read_bytes())
 
+    def test_german_review_cannot_move_ist_into_the_weil_clause(self):
+        """Replay the HP correction through a rejected review, replacement, cache and local grading."""
+        practice_fixtures.seed(self.db, [("hart", "duro", "Der Stein ist hart.")])
+        correct = "Der Stein ist hart, weil er lange im Wasser lag."
+        wrong = "Der Stein hart, weil er ist im Wasser lange lag."
+        replies = iter([wrong.split(), correct.split()])
+        reviews = []
+
+        def respond(req, timeout):
+            """Keep the writer consistent and vary just the independent German reconstruction."""
+            data = json.loads(req.data)
+            doc = json.loads(data["messages"][1]["content"])
+            if "targets" in doc:
+                target, = doc["targets"]
+                extras = [dict(text=t, why="Cambia il significato.") for t in ("weich", "obwohl")]
+                result = {"questions": [dict(word_id=target["word_id"], target_form="hart",
+                          pattern=target["pattern"], reference_text="La pietra è dura, perché è rimasta a lungo nell'acqua.",
+                          tiles=correct.split(), extras=extras, explanation="Il verbo ist segue il soggetto Der Stein.")]}
+            else:
+                q, = doc["questions"]
+                reviews.append(q)
+                self.assertCountEqual(q["blocks"], correct.lower().split() + ["weich", "obwohl"])
+                result = {"verdicts": [dict(word_id=q["word_id"], rejection="", orders=[next(replies)])]}
+            return json.dumps({"choices": [{"message": {"content": json.dumps(result)}}]}).encode()
+
+        with mock.patch.object(ai_http, "_read", side_effect=respond):
+            session = self.engine.start(self.opts, lambda _: None)
+        self.assertEqual(len(reviews), 2)
+        row = self.db.word_order_current(session)
+        self.assertEqual(json.loads(row["body_json"])["dutch"], correct)
+        answer = self.db.word_order_answer(row["id"], list(range(10)), 800)
+        self.assertEqual(answer["outcome"], "correct")
+        self.assertEqual(json.loads(answer["grade_json"])["partial"], 1.0)
+
     def test_failure_boundaries(self):
         """Exhaust exactly two draft attempts, but surface a real request error immediately."""
+        practice_fixtures.seed(self.db, [("Stil", "stile", "Ihr Stil ist klar.")])
         with mock.patch.object(ai_http, "_read", side_effect=[_failure(), _failure()]) as read:
             with self.assertRaises(practice_round.IncompleteRound):
                 self.engine.start(self.opts, lambda msg: None)

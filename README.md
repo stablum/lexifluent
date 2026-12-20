@@ -4505,10 +4505,11 @@ fronted clauses, embedded clauses and coordination.
 The generator requests 5–10 solution tiles for Word order and 4–7 for
 Phrase and clause order, plus exactly the selected number of extra blocks.
 The reference text must translate the sentence. Both modes check the shuffled
-blocks independently before saving. Version 0.8.25 refreshes the prepared
-question pool for these two modes while keeping saved rounds and history.
+blocks independently before saving. From 0.8.27, new rounds in both modes
+skip questions prepared under the older review rules. Rounds already in
+progress and recorded scores keep their original answers and grading.
 
-Read the English prompt, then click the Dutch blocks in order. Drag a block
+Read the reference-language prompt, then click the learning-language blocks in order. Drag a block
 before or after another, or click to return it to the bank. With the keyboard,
 press Space on a block to move it between lists and Ctrl+Left or Ctrl+Right to
 reorder a selected block. Blocks stay lowercase while you solve, and the
@@ -4516,18 +4517,20 @@ correction shows the original capitalization. Each mode has its own **Round
 options**, drafts, standby and progress. Options include round length, extra
 blocks and early vocabulary review.
 
-An independent solver evaluates each shuffled bank before the question is
-cached. It rejects ambiguous extra blocks and records valid alternate orders
-that use the same set of blocks. The displayed source sentence is assembled
-from the solver-approved tiles, including when the solver confirms a different
-order of the same tiles. **Check answer** grades locally. For a wrong
+An independent solver reconstructs the sentence from shuffled block text
+without seeing the writer’s order. Lexifluent maps the returned words and
+phrases to block IDs locally. The solver must reproduce the writer’s full
+sentence. It can also approve alternative orders using the same blocks.
+If the two disagree or a solution changes, repeats, omits or adds a block,
+Lexifluent rejects the exercise and tries a replacement within the round’s
+preparation budget. **Check answer** grades locally. For a wrong
 answer, the dark, color-outlined blocks move along curved paths within **Your
 sentence**, starting in your submitted order. Extra blocks move out and
 missing blocks slide in. Replay the movement or scrub through it with the
 slider. Select **Arrow diagram** to compare the two orders with colored arrows.
-Feedback explains the Dutch construction and why each selected
+Feedback explains the construction and why each selected
 extra block is unsuitable. The shared read-aloud controls can play the displayed
-Dutch model sentence after checking.
+model sentence after checking.
 
 New questions use the Word quiz's English-to-Dutch vocabulary selector, including
 its review dates and error weights. If the round length changes, both modes reuse

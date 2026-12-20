@@ -120,8 +120,7 @@ class Service:
             word_id = row["word_id"]
             if verdict := verdicts.get(word_id):
                 try:
-                    draft, verdict = verdict.align(drafts[word_id], self._db.pair.learning)
-                    ready[word_id] = self._db.word_order_cache(draft, verdict, row, opts, policy)
+                    ready[word_id] = self._db.word_order_cache(drafts[word_id], verdict, row, opts, policy)
                 except ValueError as exc:
                     row["quality_feedback"] = str(exc)
         return ready

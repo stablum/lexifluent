@@ -139,21 +139,8 @@ class Verdict(practice.Content):
     reason: str
     orders: list[list[int]] = pd.Field(max_length=24)
 
-    def align(self, draft: Draft, language: str) -> tuple[Draft, "Verdict"]:
-        """Adopt a blind-solved order of the intended tiles, e.g. a valid clause placement the writer missed."""
-
-        expected = list(range(len(draft.tiles)))
-        if (not self.valid or not self.orders or expected in self.orders
-                or any(sorted(order) != expected for order in self.orders)):
-            return draft, self
-        order = self.orders[0]
-        tiles = [draft.tiles[idx] for idx in order]
-        positions = {idx: pos for pos, idx in enumerate(order)}
-        verdict = self.model_copy(update={"orders": [[positions[idx] for idx in alt] for alt in self.orders]})
-        return draft.model_copy(update={"tiles": tiles}).as_draft(language), verdict
-
     def check(self, draft: Draft) -> None:
-        """A decoy in any valid reconstruction disqualifies the exercise."""
+        """Require independent agreement on the writer's sentence, even with valid alternatives."""
 
         expected = list(range(len(draft.tiles)))
         orders = [tuple(order) for order in self.orders]
@@ -163,12 +150,6 @@ class Verdict(practice.Content):
             raise ValueError("The reviewer did not independently reconstruct the required blocks")
         if len(expected) == 4 and len(set(orders)) == 24:
             raise ValueError("Every ordering works, so this exercise cannot test order")
-
-
-class Verdicts(practice.Content):
-    """Keep a separate independent verdict per vocabulary target."""
-
-    verdicts: list[Verdict]
 
 
 class Grade(pd.BaseModel):
