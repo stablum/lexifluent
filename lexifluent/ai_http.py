@@ -50,6 +50,10 @@ class RequestError(RuntimeError):
         self.retry_after = retry_after
 
 
+class InvalidOutput(RuntimeError):
+    """Mark a provider reply as unusable for routing, e.g. malformed structured JSON."""
+
+
 class NetworkError(RequestError):
     """Distinguish a transport failure from a bad response, e.g. in a provider test."""
 

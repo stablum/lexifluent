@@ -1,0 +1,217 @@
+"""Rank text profiles from recent local outcomes, e.g. a fast but flaky model."""
+
+import collections
+import contextlib
+import hashlib
+import itertools
+import json
+import logging
+import sqlite3
+import threading
+import time
+from pathlib import Path
+from typing import NamedTuple
+
+import numpy as np
+
+from lexifluent import ai_http, ai_models, ai_profiles
+
+
+_DAY = 86400
+_RETENTION = 7 * _DAY
+_HALF_LIFE = 600
+_WINDOW = 12
+_RECHECK_AFTER = 9
+_LOG = logging.getLogger(__name__)
+
+
+def allowance(profile: ai_profiles.Profile) -> bool:
+    """Pool free-tier routes including Groq, whose actual billing depends on the account."""
+    model = ai_models.Model(profile.spec.text_model)
+    if profile.provider == ai_profiles.Provider.GROQ or model.quota(profile.provider):
+        return True
+    return profile.provider in {ai_profiles.Provider.CLOUDFLARE, ai_profiles.Provider.OPENROUTER} and model.free
+
+
+def _key(profile: ai_profiles.Profile) -> str:
+    """Isolate model and key edits without storing account details, e.g. a new credential reference."""
+    identity = profile._replace(name="", model=profile.spec.text_model)
+    return hashlib.sha256(json.dumps(identity).encode()).hexdigest()
+
+
+class Sample(NamedTuple):
+    """Record only timing and outcome, e.g. a timeout after 25 seconds."""
+
+    key: str
+    task: str
+    stamp: float
+    elapsed: float
+    status: int
+    until: float
+    explored: bool
+
+
+class History:
+    """Share a short journal with CLI workers, e.g. between consecutive video jobs."""
+
+    def __init__(self, root: Path | None = None):
+        """Use memory alone outside a library, e.g. in isolated routing tests."""
+        self._path = root / "library" / "ai-routing.sqlite3" if root else None
+        self._local = collections.deque(maxlen=4096)
+
+    @contextlib.contextmanager
+    def _connect(self):
+        """Keep lock waits short so a busy journal cannot stall a correction."""
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        with contextlib.closing(sqlite3.connect(self._path, timeout=0.1)) as conn, conn:
+            conn.execute("""CREATE TABLE IF NOT EXISTS attempts (
+                profile TEXT, task TEXT, stamp REAL, elapsed REAL, status INTEGER, until REAL, explored INTEGER
+            )""")
+            yield conn
+
+    def add(self, sample: Sample) -> None:
+        """Append atomically and prune stale evidence, retaining longer quota blocks."""
+        if self._path:
+            try:
+                with self._connect() as conn:
+                    conn.execute("INSERT INTO attempts VALUES (?, ?, ?, ?, ?, ?, ?)", sample)
+                    conn.execute("""
+                        DELETE FROM attempts WHERE until <= ? AND (stamp < ? OR rowid IN (
+                            SELECT rowid FROM attempts WHERE profile = ? AND task = ?
+                            ORDER BY stamp DESC, rowid DESC LIMIT -1 OFFSET ?
+                        ))
+                    """, (sample.stamp, sample.stamp - _RETENTION, sample.key, sample.task, _WINDOW))
+                return
+            except (OSError, sqlite3.Error) as exc:
+                _LOG.warning("Keeping AI routing sample in memory: %s", exc)
+        self._local.append(sample)
+
+    def recent(self, task, now):
+        """Include limits across tasks, e.g. a key exhausted by chapter generation."""
+        since = now - _RETENTION
+        rows = [s for s in self._local if s.until > now or (s.task == task and s.stamp >= since)]
+        if self._path and self._path.is_file():
+            try:
+                with self._connect() as conn:
+                    query = "SELECT * FROM attempts WHERE until > ? OR (task = ? AND stamp >= ?)"
+                    rows.extend(Sample(*row) for row in conn.execute(query, (now, task, since)))
+            except (OSError, sqlite3.Error) as exc:
+                _LOG.warning("Could not read AI routing history: %s", exc)
+        return sorted(rows, key=lambda row: row.stamp, reverse=True)
+
+
+def _cost(samples, now):
+    """Estimate seconds lost per attempt, e.g. reject fast errors as a speed advantage."""
+    # One optimistic 5 s prior lets an unknown model compete with a slow incumbent.
+    if not samples:
+        return 5.0
+    # w_i = 0.7^i times a mixture of two exponential decays, newest observation first.
+    ages = np.array([now - s.stamp for s in samples]).clip(min=0)
+    # Keep a weak baseline overnight while reacting quickly to today's traffic.
+    decay = 0.9 * np.exp2(-ages / _HALF_LIFE) + 0.1 * np.exp2(-ages / _DAY)
+    weights = 0.7 ** np.arange(len(samples)) * decay
+    # L = capped latency on success, or a full minute of lost work on failure.
+    losses = [min(s.elapsed, 45) if s.status == 200 else 60 for s in samples]
+    # A successful recheck is evidence the outage ended. Retain a smaller penalty for flakiness.
+    for idx, sample in enumerate(samples):
+        if sample.explored and sample.status == 200:
+            weights[idx + 1:] *= 0.1
+            break
+    return float((5 + weights @ losses) / (1 + weights.sum()))
+
+
+class Choice(NamedTuple):
+    """Keep fallback permissions with the reservation, e.g. after a free host fails."""
+
+    profile: ai_profiles.Profile
+    peers: tuple[ai_profiles.Profile, ...]
+    explored: bool = False
+
+
+class Router:
+    """Reserve one profile at a time so parallel practice jobs see each other's load."""
+
+    def __init__(self, root: Path | None = None):
+        """Share only completed observations across processes, e.g. after a desktop restart."""
+        self._history = History(root)
+        self._busy = collections.Counter()
+        self._exploring = set()
+        self._lock = threading.Lock()
+
+    def choose(self, chain, task, *, explore):
+        """Rank the first available billing group and occasionally revisit a neglected route."""
+        with self._lock:
+            now = time.time()
+            rows = self._history.recent(task, now)
+            blocked = {s.key for s in rows if s.until > now and s.status != 403}
+            denied = {s.key for s in rows if s.until > now and s.status == 403}
+            for _, group in itertools.groupby(chain, allowance):
+                eligible = [p for p in group if _key(p) not in blocked]
+                available = [p for p in eligible if _key(p) not in denied]
+                if available:
+                    break
+                if eligible:
+                    # A forbidden free route must never unlock a billed fallback on the next job.
+                    raise ai_http.RequestError("Text providers temporarily unavailable after HTTP 403.", status=403)
+            else:
+                return None
+            profile, explored = self._rank(available, rows, now, explore and task not in self._exploring)
+            if explored:
+                self._exploring.add(task)
+            self._busy[profile] += 1
+            return Choice(profile, tuple(p for p in available if p != profile), explored)
+
+    def _rank(self, profiles, rows, now, explore):
+        """Prefer low estimated cost, breaking close calls with the user's original order."""
+        if len(profiles) == 1:
+            return profiles[0], False
+        keys = {_key(p): p for p in profiles}
+        history = {p: [] for p in profiles}
+        recent = []
+        for sample in rows:
+            if p := keys.get(sample.key):
+                if len(recent) < _RECHECK_AFTER and sample.stamp > now - 3600:
+                    recent.append(sample)
+                if len(history[p]) < _WINDOW:
+                    history[p].append(sample)
+        # Revisit the oldest idle alternative after nine attempts or ten minutes of lighter use.
+        idle = [p for p in profiles if not self._busy[p]]
+        stale = now - _HALF_LIFE
+        due = len(recent) == _RECHECK_AFTER or any(s.stamp <= stale for s in recent)
+        if explore and idle and due and not any(s.explored and s.stamp > stale for s in recent):
+            oldest = min(idle, key=lambda p: history[p][0].stamp if history[p] else -1)
+            _LOG.info("Rechecking %s · %s", oldest.spec.label, oldest.spec.text_model)
+            return oldest, True
+        # Small order bias (at most 1 s), plus 5 s per concurrent request.
+        costs = {p: _cost(history[p], now) + min(idx * 0.25, 1) + 5 * self._busy[p]
+                 for idx, p in enumerate(profiles)}
+        best = min(costs, key=costs.get)
+        _LOG.info("Adaptive text choice %s · %s (estimated cost %.1f s)",
+                  best.spec.label, best.spec.text_model, costs[best])
+        return best, False
+
+    def finish(self, choice, task, elapsed, status, until):
+        """Release every reservation, skipping unobserved outcomes such as user cancellation."""
+        with self._lock:
+            profile = choice.profile
+            if choice.explored:
+                self._exploring.discard(task)
+            self._busy[profile] -= 1
+            if not self._busy[profile]:
+                del self._busy[profile]
+            if status is not None:
+                self._history.add(Sample(_key(profile), task, time.time(), elapsed, status, until, choice.explored))
+
+
+current = Router()
+
+
+@contextlib.contextmanager
+def track(root: Path):
+    """Bind the shared output root for the lifetime of the app, including Qt workers."""
+    global current
+    previous, current = current, Router(root)
+    try:
+        yield
+    finally:
+        current = previous

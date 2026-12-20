@@ -1,15 +1,14 @@
-"""Share provider cooldowns across text workers, e.g. after a daily Workers AI limit."""
+"""Apply quota and retry boundaries around adaptive text selection."""
 
+import contextlib
 import email.utils
 import logging
-import threading
 import time
 
-from lexifluent import ai_http, ai_models, ai_profiles, task_cancel
+from lexifluent import ai_health, ai_http, ai_profiles, task_cancel
 
 
-_lock = threading.Lock()
-_until: dict[ai_profiles.Profile, float] = {}
+_LOG = logging.getLogger(__name__)
 
 
 def _deadline(profile, error) -> float:
@@ -25,56 +24,63 @@ def _deadline(profile, error) -> float:
                 pass
     if profile.provider == ai_profiles.Provider.CLOUDFLARE and "daily free allocation" in str(error).lower():
         return (int(now) // 86400 + 1) * 86400  # Workers Free resets at midnight UTC.
-    return now + (900 if error.status == 402 else 60)
+    return now + (900 if error.status in {402, 403} else 60)
 
 
-def _free(profile):
-    """Restrict latency fallback to known free routes, e.g. OpenRouter free variants."""
-    supported = {ai_profiles.Provider.OPENROUTER, ai_profiles.Provider.CLOUDFLARE}
-    return profile.provider in supported and ai_models.Model(profile.spec.text_model).free
-
-
-def route(chain, send):
-    """Preserve provider order, e.g. a slow free request may try a free backup."""
+def route(chain, send, *, task=ai_profiles.Purpose.TRANSLATION, usable=None):
+    """Try each selected profile at most once, e.g. switch free hosts after an outage."""
     if len(chain) == 1:
         return send(chain[0])  # Direct probes and single-provider jobs retain ordinary retries.
+    router = ai_health.current
+    pending = list(chain)
     last = None
-    slow = False
-    for idx, profile in enumerate(chain):
+    while pending:
         if control := task_cancel.current():
             control.checkpoint()
-        with _lock:
-            if _until.get(profile, 0) > time.time():
-                continue
-            backup = next((p for p in chain[idx + 1:] if _until.get(p, 0) <= time.time()), None)
-        if slow and not _free(profile):
+        if ai_http.remaining() <= 0:
+            raise ai_http.DeadlineExceeded()
+        if not (choice := router.choose(pending, task, explore=last is None)):
             break
-        timed = ai_http.remaining() < float("inf") and backup and _free(profile) and _free(backup)
+        profile = choice.profile
+        pending.remove(profile)
+        backup = bool(choice.peers) and ai_health.allowance(profile)
+        timed = backup and ai_http.remaining() < float("inf")
+        started = time.monotonic()
+        status, until = None, 0.0
         try:
-            if timed:
-                with ai_http.budget(25):
-                    result = send(profile)
-            else:
+            with ai_http.budget(25) if timed else contextlib.nullcontext():
                 result = send(profile)
-        except ai_http.DeadlineExceeded as exc:
-            if not timed or ai_http.remaining() <= 0:
-                raise
-            logging.getLogger(__name__).warning("Slow response from %s · %s after 25s",
-                                                profile.spec.label, profile.spec.text_model)
-            slow = True
-            last = exc
-            continue
+        except ai_http.InvalidOutput:
+            status = 0
+            raise
         except ai_http.RequestError as exc:
-            if exc.status not in (402, 429):
-                raise
-            with _lock:
-                _until[profile] = max(_until.get(profile, 0), _deadline(profile, exc))
-            logging.getLogger(__name__).warning("%s quota or rate limit (HTTP %s)", profile.spec.label, exc.status)
+            status = exc.status or 0
+            if status in {402, 403, 429}:
+                until = _deadline(profile, exc)
+                _LOG.warning("%s · %s unavailable (HTTP %s)", profile.spec.label, profile.spec.text_model, status)
+            if status not in {402, 429}:
+                retry = status == 403 or (backup and _transient(exc, timed))
+                if not retry or not choice.peers or ai_http.remaining() <= 0:
+                    raise
+                # Once a non-quota error occurs, even a later 429 cannot trigger paid spillover.
+                pending = list(choice.peers)
+                _LOG.info("Switching text provider after %s failed (%s)",
+                          profile.spec.label, status or type(exc).__name__)
             last = exc
-            continue
-        if profile != chain[0]:
-            logging.getLogger(__name__).info("Used fallback %s · %s", profile.spec.label, profile.spec.text_model)
-        return result
+        else:
+            status = 200 if usable is None or usable(profile, result) else 0
+            if last:
+                _LOG.info("Used fallback %s · %s", profile.spec.label, profile.spec.text_model)
+            return result
+        finally:
+            router.finish(choice, task, time.monotonic() - started, status, until)
     if last:
         raise last
     raise ai_http.RequestError("All selected text providers are waiting for quota or rate limits to reset.", status=429)
+
+
+def _transient(error, timed):
+    """Distinguish a local time slice or temporary outage from an exhausted job budget."""
+    if isinstance(error, ai_http.DeadlineExceeded):
+        return timed
+    return isinstance(error, ai_http.NetworkError) or error.status in {408, 500, 502, 503, 504}

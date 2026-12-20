@@ -355,14 +355,19 @@ def for_purpose(args, purpose: Purpose) -> argparse.Namespace:
     return scoped
 
 
+def text_purpose(args) -> Purpose:
+    """Keep the default task identical for settings and feedback, e.g. an unscoped CLI translation."""
+    return getattr(args, "_ai_purpose", Purpose.TRANSLATION)
+
+
 def text_chain(args: argparse.Namespace | None = None) -> tuple[Profile, ...]:
     """Resolve the order for the actual task, e.g. practice rather than subtitle translation."""
-    return _settings(args).chain(getattr(args, "_ai_purpose", Purpose.TRANSLATION))
+    return _settings(args).chain(text_purpose(args))
 
 
 def text_disabled(args) -> bool:
     """Prevent an empty order from silently using a paid environment key."""
-    return _settings(args).order(getattr(args, "_ai_purpose", Purpose.TRANSLATION)) == ()
+    return _settings(args).order(text_purpose(args)) == ()
 
 
 _MODEL_SEPARATOR = " → "
@@ -390,11 +395,10 @@ def text_profile(args: argparse.Namespace | None = None) -> Profile | None:
     return chain[0] if chain else None
 
 
-def using_workers_ai() -> bool:
-    """Apply Workers AI recovery to the current text selection, e.g. a practice preparation job."""
-
-    chain = _settings(None).chain(Purpose.PRACTICE)
-    return bool(chain and chain[0].provider == Provider.CLOUDFLARE)
+def using_workers_ai(args=None) -> bool:
+    """Plan compatible batches before dispatch, e.g. Workers AI may win from third place."""
+    chain = _settings(None).chain(Purpose.PRACTICE) if args is None else text_chain(args)
+    return any(p.provider == Provider.CLOUDFLARE for p in chain)
 
 
 def speech_profile(args: argparse.Namespace) -> Profile | None:

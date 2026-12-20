@@ -246,7 +246,7 @@ msgstr "Een YouTube-video toevoegen"
 msgid "Add a channel"
 msgstr "Kanaal toevoegen"
 
-#: lexifluent/library_ai_routes.py:120
+#: lexifluent/library_ai_routes.py:122
 msgid "Add a profile above to get started."
 msgstr "Voeg hierboven een profiel toe om te beginnen."
 
@@ -723,12 +723,12 @@ msgstr "Opgeslagen oefeningen en woordenschat controleren…"
 msgid "Checking transcription"
 msgstr "Transcriptie controleren"
 
-#: lexifluent/transcription_review.py:461
+#: lexifluent/transcription_review.py:460
 #, python-brace-format
 msgid "Checking transcription · cues {start}-{end}/{total}"
 msgstr "Transcriptie controleren · ondertitels {start}-{end}/{total}"
 
-#: lexifluent/transcription_review.py:352
+#: lexifluent/transcription_review.py:351
 #, python-brace-format
 msgid "Checking transcription · {done}/{total} cues"
 msgstr "Transcriptie controleren · {done}/{total} ondertitels"
@@ -773,7 +773,7 @@ msgstr "{url} controleren"
 msgid "Checking…"
 msgstr "Controleren…"
 
-#: lexifluent/library_ai_routes.py:120
+#: lexifluent/library_ai_routes.py:122
 msgid "Choose Add to order to include a profile."
 msgstr "Kies ‘Aan volgorde toevoegen’ om een profiel op te nemen."
 
@@ -998,7 +998,7 @@ msgstr "Stemmen instellen…"
 msgid "Conjugate a Dutch verb for a given subject and tense."
 msgstr "Vervoeg een Nederlands werkwoord voor het gegeven onderwerp en de gegeven tijd."
 
-#: lexifluent/ai_http.py:256
+#: lexifluent/ai_http.py:260
 msgid "Connecting or waiting for headers"
 msgstr "Verbinden of wachten op headers"
 
@@ -1114,7 +1114,7 @@ msgstr "Correctie klaar · Opnieuw oefenen"
 msgid "Correction saved · read it, then click Continue or press Enter"
 msgstr "Correctie opgeslagen · lees deze en klik op Doorgaan of druk op Enter"
 
-#: lexifluent/ai_http.py:63
+#: lexifluent/ai_http.py:67
 msgid "Correction timed out. Your answer is saved."
 msgstr "Tijd voor correctie verstreken. Je antwoord is opgeslagen."
 
@@ -1276,7 +1276,7 @@ msgstr "Huidige beschikbaarheid kon niet worden bevestigd. Dubbelklik om opnieuw
 msgid "Current or previous downloads not watched yet"
 msgstr "Huidige of eerdere downloads die nog niet zijn bekeken"
 
-#: lexifluent/library_ai_routes.py:101
+#: lexifluent/library_ai_routes.py:103
 msgid "Custom"
 msgstr "Aangepast"
 
@@ -1539,7 +1539,7 @@ msgstr "Uitgesloten van beoordeling en adaptieve herhaling."
 msgid "Excluded from grading and adaptive review. Your submitted effort stays recorded."
 msgstr "Uitgesloten van beoordeling en adaptieve herhaling. Je ingediende inspanning blijft vastgelegd."
 
-#: lexifluent/ai_http.py:62
+#: lexifluent/ai_http.py:66
 msgid "Exercise preparation timed out. Approved questions are saved."
 msgstr "De voorbereiding van de oefening duurde te lang. Goedgekeurde vragen zijn opgeslagen."
 
@@ -1997,7 +1997,7 @@ msgstr "Spring naar {timestamp}"
 msgid "Keep checking when the window is closed"
 msgstr "Blijven controleren wanneer het venster gesloten is"
 
-#: lexifluent/library_ai_routes.py:111 lexifluent/library_ai_settings.py:368
+#: lexifluent/library_ai_routes.py:113 lexifluent/library_ai_settings.py:368
 #: lexifluent/library_ai_settings.py:550
 msgid "Key missing"
 msgstr "Sleutel ontbreekt"
@@ -2675,12 +2675,6 @@ msgstr "Op apparaat"
 #: lexifluent/library_whisper.py:51
 msgid "On disk"
 msgstr "Op schijf"
-
-#: lexifluent/library_ai_routes.py:73
-msgid "On quota or rate limits, the next provider receives the same text. Paid models can incur charges."
-msgstr ""
-"Bij een quotum- of aanvraaglimiet ontvangt de volgende provider dezelfde tekst. Betaalde modellen"
-" kunnen kosten met zich meebrengen."
 
 #: lexifluent/library_notifications.py:94
 msgid "Only while hidden or minimized"
@@ -3385,7 +3379,7 @@ msgstr "Leestekst"
 msgid "Reading queued metadata · {video_id}"
 msgstr "Metadata in wachtrij lezen · {video_id}"
 
-#: lexifluent/ai_http.py:256
+#: lexifluent/ai_http.py:260
 msgid "Reading response"
 msgstr "Antwoord lezen"
 
@@ -3429,7 +3423,7 @@ msgstr "Redeneren"
 msgid "Received"
 msgstr "Ontvangen"
 
-#: lexifluent/ai_http.py:264
+#: lexifluent/ai_http.py:268
 #, python-brace-format
 msgid "Received {size} bytes"
 msgstr "{size} bytes ontvangen"
@@ -3805,7 +3799,7 @@ msgstr "Rondes"
 msgid "Run logs"
 msgstr "Uitvoeringslogboeken"
 
-#: lexifluent/library_ai_routes.py:186 lexifluent/library_ai_routes.py:208
+#: lexifluent/library_ai_routes.py:188 lexifluent/library_ai_routes.py:210
 msgid "Run test"
 msgstr "Test starten"
 
@@ -4384,24 +4378,24 @@ msgstr "Tijdelijke en gedeeltelijke bestanden"
 msgid "Tense"
 msgstr "Tijd"
 
-#: lexifluent/library_ai_routes.py:262
+#: lexifluent/library_ai_routes.py:264
 msgid "Test failed."
 msgstr "Test mislukt."
 
-#: lexifluent/library_ai_routes.py:262
+#: lexifluent/library_ai_routes.py:264
 msgid "Test passed."
 msgstr "Test geslaagd."
 
-#: lexifluent/library_ai_routes.py:185
+#: lexifluent/library_ai_routes.py:187
 msgid "Test provider"
 msgstr "Provider testen"
 
-#: lexifluent/library_ai_routes.py:208
+#: lexifluent/library_ai_routes.py:210
 #, python-brace-format
 msgid "Test {name}"
 msgstr "{name} testen"
 
-#: lexifluent/library_ai_routes.py:251
+#: lexifluent/library_ai_routes.py:253
 msgid "Testing provider…"
 msgstr "Provider wordt getest…"
 
@@ -4409,7 +4403,7 @@ msgstr "Provider wordt getest…"
 msgid "Text and questions"
 msgstr "Tekst en vragen"
 
-#: lexifluent/library_ai_routes.py:214 lexifluent/library_resources.py:48
+#: lexifluent/library_ai_routes.py:216 lexifluent/library_resources.py:48
 msgid "Text generation"
 msgstr "Tekstgeneratie"
 
@@ -4430,7 +4424,7 @@ msgstr "Volgorde van tekstproviders"
 msgid "Text reported"
 msgstr "Tekst gemeld"
 
-#: lexifluent/library_ai_routes.py:216 lexifluent/library_ai_settings.py:94
+#: lexifluent/library_ai_routes.py:218 lexifluent/library_ai_settings.py:94
 #: lexifluent/library_ai_settings.py:504
 msgid "Text to speech"
 msgstr "Tekst naar spraak"
@@ -4540,6 +4534,16 @@ msgstr "Dit model kan tegoed vereisen. Tests en automatisch overschakelen kunnen
 msgid "This order also works."
 msgstr "Deze volgorde is ook goed."
 
+#: lexifluent/library_ai_routes.py:73
+msgid ""
+"This order is a starting point. Lexifluent learns from speed and failures and retries recovered "
+"providers. Groq joins the free group. Check your plan. Listed providers may receive the same text"
+" and charge for it."
+msgstr ""
+"Deze volgorde is het uitgangspunt. Lexifluent houdt rekening met snelheid en fouten en probeert "
+"uitgevallen providers later opnieuw. Groq valt in de gratis groep. Controleer je abonnement. "
+"Providers in de lijst kunnen dezelfde tekst ontvangen en kosten in rekening brengen."
+
 #: lexifluent/practice_ready.py:63
 msgid "This round is still being prepared."
 msgstr "Deze ronde wordt nog voorbereid."
@@ -4626,7 +4630,7 @@ msgstr ""
 msgid "Transcribed"
 msgstr "Getranscribeerd"
 
-#: lexifluent/library_ai_routes.py:215 lexifluent/library_ai_settings.py:93
+#: lexifluent/library_ai_routes.py:217 lexifluent/library_ai_settings.py:93
 #: lexifluent/library_ai_settings.py:320 lexifluent/library_practice_labels.py:27
 msgid "Transcription"
 msgstr "Transcriptie"

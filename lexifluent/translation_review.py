@@ -88,8 +88,7 @@ class TranslationReview:
 
         self._args = ai_profiles.for_purpose(args, ai_profiles.Purpose.TRANSLATION_REVIEW)
         self._pair = opts.language_pair(args)
-        profile = ai_profiles.text_profile(self._args)
-        self._cloudflare = profile is not None and profile.provider == ai_profiles.Provider.CLOUDFLARE
+        self._cloudflare = ai_profiles.using_workers_ai(self._args)
 
     def check_and_repair(
         self, cues: list[srt.SubtitleCue], texts: list[str], *,

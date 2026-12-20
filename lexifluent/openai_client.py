@@ -34,7 +34,7 @@ def api_key(args: argparse.Namespace) -> str:
     return key
 
 
-class StructuredOutputError(RuntimeError):
+class StructuredOutputError(ai_http.InvalidOutput):
     """Distinguish malformed model output from authorization and quota failures."""
 
 
@@ -47,7 +47,27 @@ def responses_api_request(args: argparse.Namespace, payload: dict[str, object]) 
             raise RuntimeError(ai_profiles.setup_help())
         root = ai_profiles.SPECS[ai_profiles.Provider.OPENAI].base_url
         return _request(args, f"{root}/responses", "OpenAI", api_key(args), payload)
-    return ai_quota.route(chain, lambda profile: _generate(args, profile, payload))
+
+    def usable(profile, result):
+        """Score native schemas without disrupting caller repair, e.g. a partial subtitle batch."""
+        if result.get("error") or result.get("status") in ("failed", "incomplete"):
+            return False
+        # These clients already validate locally before returning.
+        if profile.provider in (ai_profiles.Provider.CLOUDFLARE, ai_profiles.Provider.CLAUDE,
+                                *ai_profiles.MODELSCOPE_REGIONS) or profile.prompt_schema:
+            return True
+        schema = payload.get("text", {}).get("format", {}).get("schema")
+        try:
+            text = response_output_text(result)
+            if schema is None:
+                return True
+            document = json.loads(strip_json_code_fence(text))
+        except (ValueError, RuntimeError):
+            return False
+        return jsonschema.Draft202012Validator(schema).is_valid(document)
+
+    return ai_quota.route(chain, lambda profile: _generate(args, profile, payload),
+                          task=ai_profiles.text_purpose(args), usable=usable)
 
 
 def _generate(args, profile, payload):
@@ -290,7 +310,7 @@ def _chat_result(data: dict, label: str, *, function: str | None = None) -> dict
         choice = data["choices"][0]
         finish = choice.get("finish_reason")
         if finish == "content_filter":
-            raise RuntimeError(f"{label} filtered the completion.")
+            raise ai_http.InvalidOutput(f"{label} filtered the completion.")
         message = choice["message"]
         if function:
             call, = message["tool_calls"]

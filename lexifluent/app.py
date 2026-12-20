@@ -9,7 +9,7 @@ import os
 import sqlite3
 import sys
 
-from lexifluent import ai_profiles
+from lexifluent import ai_health, ai_profiles
 from lexifluent import cli
 from lexifluent import i18n
 from lexifluent import language_pairs
@@ -61,7 +61,8 @@ def main() -> int:
     with runlog.RunLogger(log_path):
         runlog.print_run_header(args, out_dir, log_path)
         try:
-            with resource_usage.track(app_root), ai_profiles.snapshot(getattr(args, "_ai_settings", None)):
+            with (resource_usage.track(app_root), ai_health.track(app_root),
+                  ai_profiles.snapshot(getattr(args, "_ai_settings", None))):
                 return pipeline.run_pipeline(args, proc.venv_paths(), out_dir, log_path)
         except Exception as exc:
             progress.emit_failure(exc)

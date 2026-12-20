@@ -70,7 +70,9 @@ class Orders(QtWidgets.QGroupBox):
             tools.addWidget(button)
         row.addLayout(tools)
         layout.addLayout(row)
-        note = QtWidgets.QLabel(i18n.tr("On quota or rate limits, the next provider receives the same text. Paid models can incur charges."))
+        note = QtWidgets.QLabel(i18n.tr(
+            "This order is a starting point. Lexifluent learns from speed and failures and retries recovered providers. "
+            "Groq joins the free group. Check your plan. Listed providers may receive the same text and charge for it."))
         note.setWordWrap(True)
         note.setObjectName("settingsNote")
         layout.addWidget(note)

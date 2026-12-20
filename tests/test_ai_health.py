@@ -1,0 +1,211 @@
+"""Replay changing service conditions through the text router without live quota."""
+
+import argparse
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+from urllib import error
+
+from lexifluent import ai_health, ai_http, ai_profiles, ai_quota, openai_client, task_cancel
+
+
+def _profiles():
+    """Reproduce the six-profile Lubuntu order with synthetic account references."""
+    provider = ai_profiles.Provider
+    models = (
+        (provider.MODELSCOPE_AI, "Qwen/Qwen4-35B-A3B", "off"),
+        (provider.GROQ, "openai/gpt-oss-120b", "low"),
+        (provider.GROQ, "qwen/qwen3.8-27b", "low"),
+        (provider.OPENROUTER, ai_profiles.GLM_53_FREE, "low"),
+        (provider.CLOUDFLARE, "", "off"),
+        (provider.OPENROUTER, "openrouter/free", ""),
+    )
+    profiles = []
+    for kind, name, effort in models:
+        profile = ai_profiles.Profile.edited(kind.value, kind, "a" * 32, "fake")
+        profiles.append(profile._replace(model=name, effort=effort))
+    return tuple(profiles)
+
+
+class RoutingTests(unittest.TestCase):
+    """Measure which provider actually receives each request, including rejected attempts."""
+
+    def setUp(self):
+        """Start each scenario cold with a clock shared by dispatch and scoring."""
+        self.chain = _profiles()
+        self.enterContext(mock.patch.object(ai_health, "current", ai_health.Router()))
+        self.now = 10000
+        clock = mock.Mock()
+        clock.time.side_effect = clock.monotonic.side_effect = lambda: self.now
+        for module in (ai_health, ai_quota):
+            self.enterContext(mock.patch.object(module, "time", clock))
+
+    def test_preparation_forbidden_on_second_and_third(self):
+        """A limited ModelScope followed by two Groq 403s must reach a free OpenRouter."""
+        order = tuple(p.id for p in self.chain)
+        settings = ai_profiles.Settings(self.chain, order)
+        args = argparse.Namespace(_ai_settings=settings, openai_max_retries=0)
+        args = ai_profiles.for_purpose(args, ai_profiles.Purpose.PRACTICE)
+        payload = {"input": "example", "text": {"format": {
+            "type": "json_schema", "name": "draft", "schema": {"type": "object"}}}}
+        denied = [error.HTTPError("url", code, "busy", {}, io.BytesIO()) for code in (429, 403, 403)]
+        reply = b'{"choices":[{"message":{"content":"{}"}}]}'
+        with (mock.patch.object(ai_profiles.provider_credentials, "get", return_value="token"),
+              mock.patch.object(ai_http, "_read", side_effect=[*denied, reply, reply]) as read,
+              ai_http.preparing.set(True), ai_http.budget(90)):
+            for _ in range(2):
+                result = openai_client.responses_api_request(args, payload)
+                self.assertEqual(result["output_text"], "{}")
+        bodies = [json.loads(c.args[0].data) for c in read.call_args_list]
+        self.assertEqual([body["model"] for body in bodies], [p.spec.text_model for p in self.chain[:4]] +
+                         [ai_profiles.GLM_53_FREE])
+        self.assertEqual(bodies[-1]["provider"]["max_price"]["request"], 0)
+        self.assertEqual(ai_profiles.text_chain(args), self.chain)
+
+    def test_latency_drift_and_task_isolation(self):
+        """A quick second model should win until it slows, without changing vocabulary routing."""
+        first, second = chain = self.chain[:2]
+        delays = {first: 13, second: 1}
+
+        def send(profile):
+            """Consume simulated seconds, e.g. one second for a healthy Groq reply."""
+            self.now += delays[profile]
+            return profile
+
+        self.assertEqual(ai_quota.route(chain, send), first)
+        for _ in range(4):
+            self.assertEqual(ai_quota.route(chain, send), second)
+        self.assertEqual(ai_quota.route(chain, send, task=ai_profiles.Purpose.VOCABULARY), first)
+        delays.update({first: 1, second: 40})
+        self.assertEqual(ai_quota.route(chain, send), second)
+        self.assertEqual(ai_quota.route(chain, send), first)
+        self.now += 8 * 86400
+        self.assertEqual(ai_quota.route(chain, send), first)
+
+    def test_learned_speed_survives_overnight_restart(self):
+        """A fresh router can still prefer yesterday's fast model before collecting new data."""
+        first, second = chain = self.chain[:2]
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+        def send(profile):
+            """Model a slow successful primary, so no cooldown can explain the preference."""
+            self.now += 18 if profile == first else 2
+            return profile
+
+        with ai_health.track(root):
+            self.assertEqual(ai_quota.route(chain, send), first)
+            self.assertEqual(ai_quota.route(chain, send), second)
+        self.now += 12 * 3600
+        with ai_health.track(root):
+            self.assertEqual(ai_quota.route(chain, send), second)
+        with ai_health.track(root / "independent"):
+            self.assertEqual(ai_quota.route(chain, send), first)
+
+    def test_native_schema_failure_is_not_rewarded(self):
+        """A fast Groq result with invalid JSON remains repairable but loses priority."""
+        chain = self.chain[1:3]
+        settings = ai_profiles.Settings(chain, tuple(p.id for p in chain))
+        args = argparse.Namespace(_ai_settings=settings)
+        fmt = {"type": "json_schema", "name": "draft", "schema": {"type": "object"}}
+        payload = {"input": "example", "text": {"format": fmt}}
+        bad = b'{"choices":[{"message":{"content":"[]"}}]}'
+        good = b'{"choices":[{"message":{"content":"{}"}}]}'
+        with (mock.patch.object(ai_profiles.provider_credentials, "get", return_value="token"),
+              mock.patch.object(ai_http, "_read", side_effect=[bad, good]) as read):
+            self.assertEqual(openai_client.responses_api_request(args, payload)["output_text"], "[]")
+            self.assertEqual(openai_client.responses_api_request(args, payload)["output_text"], "{}")
+        self.assertEqual([json.loads(c.args[0].data)["model"] for c in read.call_args_list],
+                         [p.spec.text_model for p in chain])
+
+    def test_real_request_exploration(self):
+        """Give a neglected route a turn even when the incumbent keeps succeeding."""
+        first, second = chain = self.chain[:2]
+        calls = []
+        for _ in range(11):
+            self.now += 1
+            ai_quota.route(chain, calls.append)
+        self.assertEqual(calls, [first] * 9 + [second, first])
+
+    def test_denied_provider_recovers_first_place(self):
+        """A low-traffic user can rediscover a repaired provider without waiting for ten requests."""
+        first, second = chain = self.chain[:2]
+        calls = []
+
+        def send(profile):
+            """Deny the first call, then make the recovered model faster than its replacement."""
+            calls.append(profile)
+            if len(calls) == 1:
+                raise ai_http.RequestError("denied", status=403)
+            self.now += 1 if profile == first else 10
+
+        ai_quota.route(chain, send)
+        self.now += 650
+        ai_quota.route(chain, send)
+        self.now += 250
+        ai_quota.route(chain, send)
+        ai_quota.route(chain, send)
+        self.assertEqual(calls, [first, second, second, first, first])
+
+    def test_parallel_jobs_and_cancellation(self):
+        """Overlapping jobs spread out and a cancelled attempt releases its reservation."""
+        calls = []
+
+        def overlap(profile):
+            """Start a second job while the first is still waiting for a response."""
+            calls.append(profile)
+            ai_quota.route(self.chain, calls.append)
+            raise task_cancel.CancelledError
+
+        with self.assertRaises(task_cancel.CancelledError):
+            ai_quota.route(self.chain, overlap)
+        self.assertEqual(calls, list(self.chain[:2]))
+        ai_quota.route(self.chain, calls.append, task=ai_profiles.Purpose.CHAPTERS)
+        self.assertEqual(calls[-1], self.chain[0])
+
+    def test_restart_and_credential_change(self):
+        """Persist a denial across jobs until Retry-After, isolating a replacement key."""
+        first, second = chain = self.chain[:2]
+        failure = ai_http.RequestError("private message", status=403, retry_after="120")
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        with ai_health.track(root):
+            send = mock.Mock(side_effect=[failure, "ok"])
+            self.assertEqual(ai_quota.route(chain, send), "ok")
+        with ai_health.track(root):
+            calls = []
+            ai_quota.route(chain, calls.append, task=ai_profiles.Purpose.PRACTICE)
+            changed = first._replace(credential="new")
+            ai_quota.route((changed, second), calls.append, task=ai_profiles.Purpose.CHAPTERS)
+            self.now += 121
+            ai_quota.route(chain, calls.append, task=ai_profiles.Purpose.VOCABULARY)
+            self.assertEqual(calls, [second, changed, first])
+        data = (root / "library" / "ai-routing.sqlite3").read_bytes()
+        for private in (first.credential, first.id, first.spec.text_model, str(failure)):
+            self.assertNotIn(private.encode(), data)
+
+    def test_failure_boundaries(self):
+        """A non-quota switch followed by exhaustion must never reach paid OpenAI."""
+        chain = (*self.chain[:2], ai_profiles.ENV)
+        for failure in (ai_http.NetworkError("offline"), ai_http.RequestError("busy", status=503),
+                        ai_http.RequestError("forbidden", status=403)):
+            with self.subTest(failure=failure), mock.patch.object(ai_health, "current", ai_health.Router()):
+                send = mock.Mock(side_effect=[failure, ai_http.RequestError("limit", status=429)])
+                with self.assertRaisesRegex(ai_http.RequestError, "limit"):
+                    ai_quota.route(chain, send)
+                self.assertEqual([c.args[0] for c in send.call_args_list], list(chain[:2]))
+                if failure.status == 403:
+                    with self.assertRaisesRegex(ai_http.RequestError, "403"):
+                        ai_quota.route(chain, send)
+                    self.assertEqual(send.call_count, 2)
+
+    def test_malformed_reply_loses_priority(self):
+        """Schema errors count against the model without replaying the same request."""
+        send = mock.Mock(side_effect=openai_client.StructuredOutputError("invalid"))
+        with self.assertRaises(openai_client.StructuredOutputError):
+            ai_quota.route(self.chain, send)
+        send.assert_called_once_with(self.chain[0])
+        calls = []
+        ai_quota.route(self.chain, calls.append)
+        self.assertEqual(calls, [self.chain[1]])

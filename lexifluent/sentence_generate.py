@@ -190,8 +190,7 @@ class SentenceGenerator(learning.LearningGenerator):
             "register and life context. If in doubt mark invalid with a concrete reason; do not silently repair it. "
             "If response_error is present, repeat the audit using EVERY required slot and the exact response schema."
         )
-        profile = ai_profiles.text_profile(self._args)
-        repair_links = profile is not None and profile.provider == ai_profiles.Provider.CLOUDFLARE
+        repair_links = ai_profiles.using_workers_ai(self._args)
         checked = {}
         for attempt in range(2):
             fields = {key: (sentences.AuditDecision, ...) for key in audit["questions"]}

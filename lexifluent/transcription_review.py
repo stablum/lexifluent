@@ -288,8 +288,7 @@ class TranscriptionReview:
     def _configure(self) -> None:
         """Refresh the task and model together on resume, e.g. after changing a review policy."""
         args = ai_profiles.for_purpose(self._args, ai_profiles.Purpose.TRANSCRIPT_REVIEW)
-        profile = ai_profiles.text_profile(args)
-        self._cloudflare = profile is not None and profile.provider == ai_profiles.Provider.CLOUDFLARE
+        self._cloudflare = ai_profiles.using_workers_ai(args)
         self._requests = api.ReviewRequests(args, cloudflare=self._cloudflare)
         self._model = getattr(args, "openai_translation_model", cfg.DEFAULT_OPENAI_TRANSLATION_MODEL)
 

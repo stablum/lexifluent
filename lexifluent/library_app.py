@@ -17,7 +17,7 @@ from pathlib import Path
 from PySide6 import QtCore, QtGui, QtWidgets
 
 import lexifluent
-from lexifluent import cfg
+from lexifluent import ai_health, cfg
 from lexifluent import library_theme
 from lexifluent import i18n
 from lexifluent import language_pairs
@@ -168,7 +168,7 @@ def main(argv: list[str] | None = None) -> int:
     qt_app.setQuitOnLastWindowClosed(False)
     try:
         out_dir = language_pairs.output_base(pipeline.resolve_output_dir(args.out_dir))
-        with output_lock.OutputLock(out_dir, "library"), resource_usage.track(out_dir):
+        with output_lock.OutputLock(out_dir, "library"), resource_usage.track(out_dir), ai_health.track(out_dir):
             registry = language_pairs.Registry(out_dir)
             sessions = library_language_pairs.Sessions(registry, proc.venv_paths(), qt_app)
             library_locale.install(qt_app, sessions.settings.setting("ui_language", "en"))

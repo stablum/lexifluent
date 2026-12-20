@@ -12,7 +12,7 @@ from unittest import mock
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6 import QtWidgets
 
-from lexifluent import ai_http, ai_profiles, ai_quota
+from lexifluent import ai_health, ai_http, ai_profiles
 from lexifluent import library_db, library_practice_ready, library_preparation, library_workers
 from lexifluent import practice_ready, practice_tracks, word_order, word_order_service
 from tests import sentence_fixtures, test_word_order
@@ -130,7 +130,7 @@ class StandbyTests(unittest.TestCase):
 
         with (
             ai_profiles.snapshot(settings, draft_keys={p.credential: "fake" for p in profiles}),
-            mock.patch.dict(ai_quota._until, clear=True),
+            mock.patch.object(ai_health, "current", ai_health.Router()),
             mock.patch.object(ai_http, "_read", side_effect=stall),
             self.assertRaisesRegex(ai_http.DeadlineExceeded, "Exercise preparation"),
         ):

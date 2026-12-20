@@ -11,7 +11,7 @@ from urllib import error
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6 import QtWidgets
 
-from lexifluent import ai_http, ai_models, ai_profiles, ai_quota, ai_thinking
+from lexifluent import ai_health, ai_http, ai_models, ai_profiles, ai_quota, ai_thinking
 from lexifluent import library_ai_settings, openai_client
 
 
@@ -31,7 +31,7 @@ class RoutingTests(unittest.TestCase):
         self.settings = _settings()
         self.args = argparse.Namespace(_ai_settings=self.settings, openai_max_retries=3)
         self.enterContext(mock.patch.object(ai_profiles.provider_credentials, "get", return_value="token"))
-        self.enterContext(mock.patch.dict(ai_quota._until, clear=True))
+        self.enterContext(mock.patch.object(ai_health, "current", ai_health.Router()))
         self.read = self.enterContext(mock.patch.object(ai_http, "_read"))
 
     def _send(self):
@@ -56,7 +56,7 @@ class RoutingTests(unittest.TestCase):
         """A rate-limited key is skipped by subsequent jobs until Retry-After expires."""
         limit = error.HTTPError("url", 429, "limit", {"Retry-After": "30"}, io.BytesIO(b"limited"))
         reply = b'{"choices":[{"message":{"content":"{}"}}]}'
-        self.read.side_effect = [limit, reply, reply, reply]
+        self.read.side_effect = [limit, reply, reply, ai_http.RequestError("busy", status=429), reply]
         with mock.patch.object(ai_quota.time, "time", return_value=1000) as clock:
             self._send()
             self._send()
@@ -64,7 +64,9 @@ class RoutingTests(unittest.TestCase):
             self._send()
         bodies = [json.loads(c.args[0].data) for c in self.read.call_args_list]
         primary, backup, _ = self.settings.chain()
-        self.assertEqual([body["model"] for body in bodies], [p.spec.text_model for p in (primary, backup, backup, primary)])
+        # A reset restores eligibility. The healthy backup still ranks first until it too hits a limit.
+        expected = (primary, backup, backup, backup, primary)
+        self.assertEqual([body["model"] for body in bodies], [p.spec.text_model for p in expected])
         self.assertEqual(bodies[1]["provider"]["max_price"], {"prompt": 0, "completion": 0, "request": 0})
         self.assertEqual(bodies[0]["messages"], bodies[1]["messages"])
         self.assertEqual(bodies[0]["response_format"], bodies[1]["response_format"])
@@ -96,7 +98,6 @@ class RoutingTests(unittest.TestCase):
         with ai_http.budget(90), self.assertRaises(ai_http.DeadlineExceeded):
             ai_quota.route(chain, send)
         self.assertEqual(calls, [(chain[0], 25), (chain[1], 90)])
-        self.assertFalse(ai_quota._until)
         ordinary = mock.Mock(side_effect=ai_http.DeadlineExceeded())
         with self.assertRaises(ai_http.DeadlineExceeded):
             ai_quota.route(chain, ordinary)

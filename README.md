@@ -303,7 +303,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Managed virtual environment | `.venv` beside the script |
 | Whisper language | `nl` |
 | Primary Whisper model | `turbo` |
-| Library AI providers | Local Whisper and OpenAI from the environment. Text jobs share a default provider order with optional per-task orders. Transcription and speech synthesis stay independent. |
+| Library AI providers | Local Whisper and OpenAI from the environment. Text jobs adapt to recent performance within the default or per-task provider order. Transcription and speech synthesis stay independent. |
 | Whisper anti-loop decoding | previous-text conditioning off; word timestamps and hallucination silence skipping on |
 | Whisper gap recovery | one extra decode for up to 8 internal gaps of 8–30 seconds; only confident speech inside those gaps is inserted |
 | English translation provider | `openai` |
@@ -1255,7 +1255,7 @@ warning for missing setup offers **Configure AI providers…**.
    available for selection. It does not add it to an order automatically.
 2. In **Text provider order**, start with **Default for text**. Use **Add to
    order** for each profile you want. Select a row and use **Move up** or
-   **Move down** to change priority. **Remove** takes it out of that order.
+   **Move down** to change initial priority. **Remove** takes it out of that order.
    **Remove profile** deletes the account from all orders when you save.
 3. For a different order just for exercises, choose **Practice**, uncheck
    **Use default order** and edit the copy. For example, put Workers AI first
@@ -1271,35 +1271,69 @@ warning for missing setup offers **Configure AI providers…**.
 **OpenAI · .env** appears alongside named profiles when Lexifluent finds
 `OPENAI_API_KEY` in the environment or project `.env`. You can test it and
 place it anywhere in an order. Change the key at its source. Lexifluent
-never copies it into the profile store. Existing orders keep their priority
+never copies it into the profile store. Existing orders keep their starting priority
 on upgrade, including automatic OpenAI use for previously unconfigured
 installations with a key. An explicitly emptied order disables text requests
 for that selection, even if an environment key is present.
 
-With multiple profiles, an HTTP 429 (rate or quota limit) or 402 (payment
-required) sends the same text request to the next listed account. This
-includes automatic background work and CLI runs with `--library-ai`.
-Each listed account can receive the same content and use its own quota or
-balance. Authentication, network, schema and other errors stay with the
-selected service. Queued exercise corrections have an HTTP time budget of
+#### Adaptive text routing
+
+The saved order is the starting preference for desktop jobs, background
+preparation and CLI runs with `--library-ai`. Only listed profiles can receive
+the text. A single profile stays pinned. With several profiles, Lexifluent
+learns separately for each task, even when two tasks inherit the same order.
+The saved order and the model list used to identify reusable work stay stable.
+
+Keep the profiles you want to compete next to one another. Free OpenRouter
+variants, Workers Free models, direct ModelScope quota models and **Groq**
+form one group. Other profiles form a separate group. Groq is treated as
+free-tier eligible regardless of account plan. Check your plan before adding
+it. Listed accounts may receive the same text and use quota or incur charges.
+Keep paid profiles out of the list for free-only use. A later group can take
+over on quota or payment limits (HTTP 429 or 402).
+
+- Lexifluent ranks each available profile by its last 12 attempts for that
+  task. A success costs up to 45 seconds of measured time, a failure counts
+  as 60 seconds, and a new profile starts with one 5-second estimate.
+  Each newer result reduces the weight of older results by 30%. Most of the
+  weight (90%) halves every ten minutes. The remaining 10% halves daily,
+  retaining a weak preference overnight. Lower scores win. Saved order breaks close calls
+  and concurrent work adds five seconds per active request in this process.
+- After nine attempts or ten minutes of lighter use, the next real job can
+  revisit the least recently tried idle profile. A successful recheck cuts
+  the weight of pre-recovery history by 90%. There are no scheduled test
+  calls. The router measures request outcomes, including malformed replies
+  caught by the provider client. It cannot judge linguistic quality.
+- HTTP 403 temporarily excludes the denied profile and retries within its
+  group. For example, if ModelScope hits a limit and both Groq models deny
+  access, preparation can continue on a listed free OpenRouter model.
+  Network errors, HTTP 408 and common server failures can also switch
+  between free-tier profiles. HTTP 401 and schema errors return to the
+  caller without sending that request to another profile.
+
+Queued exercise corrections have an HTTP time budget of
 90 seconds per answer, shared across grading and follow-up checks. Exercise
 preparation allows up to 90 seconds for each generation or review request,
 including time spent switching providers. A full round can take several
 requests. GLM-5.3 Free uses low reasoning effort during preparation unless the profile overrides it.
-For both corrections and preparation, if the next available profile and the
-current one both use free OpenRouter or Workers AI models, a slow request
-can move to the next one after 25 seconds. A timeout alone never routes a
-request to a paid model. An abandoned request may still consume provider quota.
+For both corrections and preparation, a slow free-tier request can move
+to another available profile in its group after 25 seconds. A timeout
+alone never unlocks the paid group. An abandoned request may still consume provider quota.
 Saved answers and approved questions remain available for retry.
 Transcription and speech synthesis retain their own
 selections. Choose the transcription method in **Transcription** and
 configure voices in **Practice → Configure voices**.
 
-Within a process, workers skip limited profiles until the server's Retry-After
+Workers skip limited profiles until the server's Retry-After
 time, or midnight UTC for an explicit Workers Free daily exhaustion message.
-Without a reset hint, the wait is one minute for 429 or 15 minutes for 402.
-If all selected profiles are limited, the request fails. Later requests start
-at the highest available priority. A restart clears these temporary timers.
+Without a reset hint, the wait is one minute for 429 or 15 minutes for 402
+or 403. When all eligible profiles are blocked, the request fails.
+The desktop app and CLI share recent results and cooldowns across restarts in
+`library/ai-routing.sqlite3` under the output root. It stores a profile
+fingerprint, task, timing, outcome, cooldown and recheck flag. Prompts,
+replies and keys stay out of this journal. Scores are rebuilt from those
+observations on demand. The journal keeps up to 12 results per task and
+profile for seven days, pruning on writes and retaining longer active cooldowns.
 Usage tracking records the provider and model that handled each attempt.
 
 Select a profile and click the **Test** button bearing its name. For accounts
@@ -1425,8 +1459,9 @@ Internal split times are estimated within the original segment. Cue
 compaction also keeps merged cues within two lines. A retry reuses completed
 clips for unchanged audio, model, and language. Provider limits and billing
 follow the selected account's plan. A provider error leaves the work
-retryable and keeps the selected provider. For Gemma on Cloudflare, subtitle
-review uses at most six cues per request and translation uses at most 12.
+retryable and keeps the selected provider. When Workers AI is in a task's
+order, Lexifluent plans compatible batches before choosing the provider.
+Transcription review uses at most six cues per request and translation uses at most 12.
 A malformed or incomplete review reply is retried in two smaller groups.
 After confirming cue coverage, Lexifluent discards malformed suggestions
 and independently verifies eligible edits. If verification returns malformed
@@ -5197,6 +5232,7 @@ High-level groups:
 | `lexifluent.library_widgets` | Native smart-filter shelf, dialogs, scroll-bounded bilingual chapter inspector, selected-video details, and activity trace. |
 | `lexifluent.library_settings` / `lexifluent.library_ai_settings` | Settings and AI providers tabs, including profile editing and the cloud provider guide. |
 | `lexifluent.library_ai_routes` / `lexifluent.library_ai_models` | Task orders, inline provider tests and model selection. |
+| `lexifluent.ai_health` / `lexifluent.ai_quota` | Recent text request outcomes, adaptive selection, recovery and quota boundaries. |
 | `lexifluent.library_resources` / `lexifluent.library_resource_charts` | Native resource dashboard, sortable breakdowns, and usage charts. |
 | `lexifluent.resource_storage` / `lexifluent.resource_usage` | Live file inventory and shared daily counters for measured transfers and provider-reported usage. |
 | `lexifluent.library_chapter_actions` | GUI chapter generation, live-player seeking, and timestamp-aware playback fallback. |
