@@ -23,6 +23,7 @@ class Options(verbs.Options):
     """Restrict standalone practice to indicative tenses and pronoun subjects."""
 
     variant: ClassVar[str] = VARIANT
+    count: int = pd.Field(default=5, ge=1, le=50)
     focuses: ClassVar[dict[str, str]] = {
         **{key: verbs.FOCUSES[key] for key in ("all", "everyday", "conditionals")},
         **{key: label for key, label in verbs.TENSE_LABELS.items() if key not in _CONTEXTUAL_TENSES},

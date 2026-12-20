@@ -59,14 +59,14 @@ SKILLS = {"detail": i18n.mark('Details'), "inference": i18n.mark('Inferences'), 
 
 
 class Options(pd.BaseModel):
-    """Configure content independently from narration; e.g. five choices and three open answers accompany one passage."""
+    """Configure content independently from narration, e.g. two choice questions and one open response."""
 
     direction: Direction = Direction.READ
     genre: Literal["mixed", "story", "article", "essay"] = "mixed"
     level: Level = Level.B2
     paragraphs: int = pd.Field(default=5, ge=2, le=10)
-    mc: int = pd.Field(default=5, ge=0, le=20)
-    open: int = pd.Field(default=3, ge=0, le=15)
+    mc: int = pd.Field(default=2, ge=0, le=20)
+    open: int = pd.Field(default=1, ge=0, le=15)
     words: int = pd.Field(default=8, ge=0, le=20)
     include_early: bool = False
 
@@ -80,7 +80,7 @@ class Options(pd.BaseModel):
 
     @property
     def count(self) -> int:
-        """Count actual questions rather than passages; e.g. 5 + 3 always presents eight questions."""
+        """Count questions across both formats, e.g. 2 + 1 gives three questions per passage."""
 
         return self.mc + self.open
 

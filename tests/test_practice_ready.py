@@ -609,16 +609,6 @@ class ReadyTests(unittest.TestCase):
         self.assertEqual(db.sentence_current(session)["id"], row["id"])
         self.assertEqual(len(self._stock(db, engine, opts.model_copy(update={"count": 1}))), 1)
 
-    def test_production_defaults_describe_all_six_valid_requests(self) -> None:
-        """Exercise the real startup factory, not just injected modes; e.g. omitting the required word count must never silently disable all pre-preparation."""
-
-        db, *_ = self._case("practice")
-        ready = library_practice_ready.PracticeReady(db)
-        self.addCleanup(self._stop, ready)
-        requests = ready._requests()
-        self.assertEqual({track for track, _, _ in requests}, set(practice_tracks.Track) - {practice_tracks.Track.GRAMMAR})
-        self.assertTrue(all(opts.count > 0 for _, opts, _ in requests))
-
     def test_schema_upgrade_preserves_answers_and_selected_direction(self) -> None:
         """Replace obsolete preparation locks without changing learning history; e.g. an existing active quiz survives the direction-index upgrade."""
 

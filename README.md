@@ -312,20 +312,20 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Primary transcription review | enabled for new `transcribe` output; configurable provider order for transcription review; up to 40 cues per batch (6 on Workers AI), plus 3 neighbors per side; explicit cue coverage and independent verification |
 | Subtitle semantic review | configurable provider order for translation review, shared reasoning effort; batches of up to `40` cues, up to `2` standard corrections, then focused repair and fresh retranslation for persistent Workers AI findings |
 | Practice question generation and quality review | `gpt-6-luna`, reasoning `medium` |
-| Verb transformations and diagnostic correction | same dedicated practice model; 10 exercises, configurable 1–50 |
-| Verb forms | infinitive, subject and indicative tense; 10 exercises, configurable 1–50; checked forms graded locally |
+| Verb transformations and diagnostic correction | same dedicated practice model, 3 exercises, configurable 1–50 |
+| Verb forms | infinitive, subject and indicative tense, 5 exercises, configurable 1–50, checked forms graded locally |
 | Verb sources | saved Dutch vocabulary plus 36 starter verbs; captured verbs receive extra priority |
 | Verb sentence meanings | Show translation / Alt+E reveals the source meaning; feedback includes the corrected sentence's translation |
-| Reverse word quiz | Three choices by default, with optional typed recall for the same saved words and review schedule |
-| Sentence translations | Both directions, English → Dutch by default. Round size 1–50 (default 10). Maximum 1–3 saved targets per sentence (default 2). |
-| Dutch grammar practice | Mixed or focused rounds with up to 8 gaps by default (configurable 1–20), local feedback and independent spaced review |
+| Word quizzes and Sound alike | 5 questions each, configurable 1–50. The reverse quiz offers three choices by default and optional typed recall for the same saved words and review schedule. |
+| Sentence translations | Both directions, English → Dutch by default. Round size 1–50 (default 3). Maximum 1–3 saved targets per sentence (default 2). |
+| Dutch grammar practice | Mixed or focused rounds with up to 5 gaps by default (configurable 1–20), local feedback and independent spaced review |
 | Sentence generation, audit and correction | same dedicated `gpt-6-luna` / `medium` practice model; varied life contexts and word forms |
-| Word order and Phrase and clause order | 10 questions each, configurable 1–30, with 2 extra blocks per question, configurable 0–4 |
+| Word order and Phrase and clause order | 3 questions each, configurable 1–30, with 2 extra blocks per question, configurable 0–4 |
 | Ready practice rounds | up to twelve generated destinations with four background workers and one bounded standby per mode. Grammar rounds are assembled locally on entry. |
-| Listening | Dictation in the learning language; 10 questions, configurable 1–50; the transcript and reference translation stay hidden until feedback |
+| Listening | Dictation in the learning language, 3 questions, configurable 1–50. The transcript and reference translation stay hidden until feedback. |
 | Practice voice | one saved preset per language pair for dictation, listening comprehension, and read-aloud. Choose local Piper or ZONOS3-Mini, or cloud-based Speechify or Cartesia. |
 | Optional pronunciation | **Read aloud** and **Listen slowly** in text-based exercises. **Auto-read** is off initially and remembered across practice modes. |
-| Comprehension | Reading/listening comprehension in the learning language; A1, A2, B1, B2 (default), or C1; 5 paragraphs, 5 four-choice and 3 open questions by default |
+| Comprehension | Reading and listening in the learning language at A1, A2, B1, B2 (default), or C1. Each passage defaults to 5 paragraphs, 2 multiple-choice questions and 1 open question. |
 | Comprehension narration | normal and slow clips for the selected local or cloud voice. Switch voices on the same passage and see the transcript and feedback after submitting all answers. |
 | Shared vocabulary learning | word quizzes, translation, verb word-choice corrections and evidenced open comprehension answers share meaning reviews; dictation has its own review schedule and can discover unassessed vocabulary |
 | Vocabulary accretion | independent background lane; up to 12 discoveries per batch; cached positive/negative analyses; positive proposals independently verified before publication |
@@ -3368,10 +3368,11 @@ making another round for a mode you can already resume.
 It checks for missing stock in the worker pool every five seconds and after
 practice activity or a job finishes. One check runs at a time, with repeated
 requests combined into one follow-up. Catalog reads and audio-file verification
-can proceed while the quiz shows its result. Saved preferences apply per destination; shared
-previous preferences supply first-use defaults. Default word rounds explicitly
-include their required ten-term length, so startup cannot fail before beginning
-preparation. Preparation uses the selected AI text profile, including Workers
+can proceed while the quiz shows its result. Each exercise keeps its saved
+round size. Word quizzes and sentence exercises also honor older shared
+preferences. Without a saved size, the exercise screen and background preparation
+use the same 3- or 5-question default. Resuming a round keeps its original length.
+Preparation uses the selected AI text profile, including Workers
 AI when configured. Saving a different text profile retries failed preparation
 without waiting for the earlier provider's cooldown.
 Starting or restarting Full practice wakes these workers immediately and gives
@@ -3391,7 +3392,7 @@ round you can resume first. A fresh Full practice round gives its own
 recordings priority.
 
 Workers AI follows the same round length as other providers, including on a
-fresh install. If only one of ten questions passes review, it stays cached for
+fresh install. If only one of five questions passes review, it stays cached for
 retry. A previously prepared one-question standby round can only open when the
 selected length is one. If too few distinct targets are eligible, add vocabulary,
 enable early review for saved words or choose a smaller round in that mode.
@@ -3773,7 +3774,7 @@ first question using your saved settings. No **Start round** or **Resume round**
 click is required. **Word quiz** is a learning exercise with feedback, rather
 than a timed exam or a proficiency score. Choose direction with its top-level
 button. Use **Round options** to choose a length of **1–50 distinct terms**
-(default 10), and optional early review. **New round** applies those settings;
+(default 5), and optional early review. **New round** applies those settings;
 it replaces an unfinished round while retaining its answer history. Occasional
 setup and **End this round** live in that popover instead of the question path.
 In **English → Dutch**, turn on **Type answers instead of choosing** in **Round
@@ -4042,7 +4043,7 @@ An already-saved question without a source meaning gets background translation
 on its first reveal, cached separately without rewriting the original exercise;
 a failure offers **Retry translation** and leaves the answer untouched.
 
-**Verb round options** configures **1–50 exercises** (default **10**), an adaptive
+**Verb round options** configures **1–50 exercises** (default **3**), an adaptive
 mixed syllabus or a particular tense/mood, a subject, a sentence situation, and
 optional early review. Its **Verbs** selector offers **My vocabulary + starter
 verbs** (default), **My vocabulary only**, or **Starter verbs only**.
@@ -4213,7 +4214,7 @@ provider, model and elapsed minutes and seconds for each correction request.
 Waiting for headers includes connection setup. Reading a response means headers
 arrived and the body is pending. The timer measures waiting time and cannot
 confirm that the model is generating tokens. Direction comes from the selected
-top-level page; **Sentence round options** selects 1–50 sentences (default 10), a
+top-level page; **Sentence round options** selects 1–50 sentences (default 3), a
 maximum of 1–3 saved words per sentence (default 2), a life context and optional early review.
 Preferences apply to the next round; **New sentence round** prepares and checks
 replacement content before ending an unfinished round. Switching back to the
@@ -4556,8 +4557,8 @@ the settings to a new round. Each mode has its own settings:
 - Language level: A1, A2, B1, B2 (default), or C1.
 - Paragraphs: 2–10, with 5 by default. A1 aims for 15–30 words per paragraph,
   A2 for 25–45, and B1 through C1 for 45–85.
-- Multiple-choice questions: 0–20 (default 5), each with four substantial buttons.
-- Open questions: 0–15 (default 3), answered in Dutch; together 1–30 questions.
+- Choose 0–20 multiple-choice questions (default 2), each with four answer choices.
+- Choose 0–15 open questions (default 1), answered in Dutch. The combined total must be 1–30.
 - Maximum words from your vocabulary: 0–20 (default 8). With a maximum of 5,
   the writer receives up to 25 eligible candidates and can use any 0–5 that fit.
 - Optional early review. Luisterbegrip's **Stem** selector and **Stemmen instellen…** sit beside its playback controls and apply to the current passage.
@@ -4681,7 +4682,7 @@ and its meaning in the pair's reference language. The full spoken sentence
 appears in green with its translation below.
 Hover meanings reuse saved bilingual evidence. When a phrase has no saved
 equivalent, feedback looks it up in the background and caches it for review.
-Round options control the actual sentence count (1–50, default 10), maximum saved
+Round options control the actual sentence count (1–50, default 3), maximum saved
 targets per sentence (1–3, default 2), life context and early practice. As with
 translation, the anchor is required and the writer chooses suitable companions.
 

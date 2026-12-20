@@ -53,7 +53,7 @@ class Options(pd.BaseModel):
 
     model_config = pd.ConfigDict(extra="forbid")
     direction: Direction = Direction.EN_NL
-    count: int = pd.Field(default=10, ge=1, le=50)
+    count: int = pd.Field(default=3, ge=1, le=50)
     words: int = pd.Field(default=2, ge=1, le=3)
     scene: str = "mixed"
     include_early: bool = False

@@ -188,10 +188,10 @@ class Verdicts(Content):
 
 
 class RoundOptions(Content):
-    """Bound a configurable round; e.g. ten distinct terms with optional early review."""
+    """Bound a configurable round, e.g. five distinct terms with optional early review."""
 
     direction: Direction
-    count: int = pd.Field(ge=1, le=50)
+    count: int = pd.Field(default=5, ge=1, le=50)
     include_early: bool = False
     typed: bool = pd.Field(default=False, exclude_if=lambda typed: not typed)
 

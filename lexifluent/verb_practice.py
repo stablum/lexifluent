@@ -81,7 +81,7 @@ class Options(pd.BaseModel):
     focuses: ClassVar[dict[str, str]] = {**FOCUSES, **TENSE_LABELS}
     subjects: ClassVar[dict[str, str]] = SUBJECTS
     structures: ClassVar[dict[str, str]] = STRUCTURES
-    count: int = pd.Field(default=10, ge=1, le=50)
+    count: int = pd.Field(default=3, ge=1, le=50)
     focus: str = "all"
     subject: str = "all"
     structure: str = "all"

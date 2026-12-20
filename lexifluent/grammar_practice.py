@@ -23,7 +23,7 @@ class Options(practice.Content):
     """Choose a mixed or focused round, for example eight gaps on adjective endings."""
 
     topic: str = ""
-    count: int = pd.Field(default=8, ge=1, le=20)
+    count: int = pd.Field(default=5, ge=1, le=20)
     include_early: bool = False
 
     @pd.field_validator("topic")

@@ -96,7 +96,7 @@ class RoundControls(QtWidgets.QWidget):
         self._direction = direction
         self.count = QtWidgets.QSpinBox()
         self.count.setRange(1, 50)
-        self.count.setValue(10)
+        self.count.setValue(practice.RoundOptions(direction=direction).count)
         self.count.setSuffix("")
         self.early = QtWidgets.QCheckBox(i18n.tr('Include words not due yet'))
         self.typed = None

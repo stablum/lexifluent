@@ -36,7 +36,7 @@ class WordQuiz(QtWidgets.QWidget):
 
         super().__init__()
         self._db, self._direction = db, direction
-        self._track = practice_tracks.Track.for_options("practice", practice.RoundOptions(direction=direction, count=10))
+        self._track = practice_tracks.Track.for_options("practice", practice.RoundOptions(direction=direction))
         self._engine = engine or practice_service.PracticeService(db)
         self._session = db.practice_active(direction.value)
         self._current = self._task = self._empty = None

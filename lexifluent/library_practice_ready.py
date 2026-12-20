@@ -77,7 +77,7 @@ class PracticeReady(QtCore.QObject):
             from lexifluent import word_order
             from lexifluent import word_order_service
 
-            self._modes = {"practice": (practice.RoundOptions(direction=practice.Direction.NL_EN, count=10), practice_service.PracticeService(self._db)),
+            self._modes = {"practice": (practice.RoundOptions(direction=practice.Direction.NL_EN), practice_service.PracticeService(self._db)),
                            "sentence": (sentence_practice.Options(), sentence_service.SentenceService(self._db)),
                            "word_order": (word_order.Options(), word_order_service.Service(self._db)),
                            'comprehension': (comprehension.Options(), comprehension_service.ComprehensionService(self._db))}
@@ -100,7 +100,8 @@ class PracticeReady(QtCore.QObject):
                 continue
             if track == practice_tracks.Track.VERB_FORMS:
                 defaults = defaults if isinstance(defaults, verb_forms.Options) else verb_forms.Options()
-            fallback = "" if track == practice_tracks.Track.VERB_FORMS else self._db.setting(track.kind + "_options", "")
+            # Only word and sentence directions inherit legacy shared settings, as in their editors.
+            fallback = self._db.setting(track.kind + "_options", "") if track.kind in {"practice", "sentence"} else ""
             saved = self._db.setting(track.settings_key, fallback)
             try:
                 opts = type(defaults).model_validate_json(saved) if saved else defaults
