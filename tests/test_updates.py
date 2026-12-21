@@ -28,7 +28,7 @@ class Updates(unittest.TestCase):
             with mock.patch.object(releases.request, "urlopen", return_value=BytesIO(json.dumps(refs).encode())):
                 release = releases.latest()
         self.assertEqual(release, releases.Release("0.7.100"))
-        self.assertEqual(release.url, releases.REPOSITORY + "/tree/0.7.100#first-launch-and-updates")
+        self.assertEqual(release.url, releases.REPOSITORY + "/blob/0.7.100/docs/install.md#first-launch-and-updates")
 
     def test_installer_reexecutes_new_code_without_repeating_update(self) -> None:
         """Run the upgraded installer and forward the user's engine options."""

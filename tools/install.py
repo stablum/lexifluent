@@ -164,9 +164,9 @@ def main(argv: list[str] | None = None) -> int:
     if not js:
         missing.append("Deno or Node")
     if missing:
-        hint = "See Quick Start in README.md."
+        hint = "See docs/install.md."
         if args.linux_setup:
-            hint = "Run ./install.sh --install-tools or see Linux Quick Start in README.md."
+            hint = "Run ./install.sh --install-tools or see Linux and WSL in docs/install.md."
         print("Video tools missing or outdated: " + ", ".join(missing) + ". " + hint)
     return 0
 

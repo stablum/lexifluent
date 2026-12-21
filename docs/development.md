@@ -1,0 +1,214 @@
+# Development
+
+Running the tests, maintaining interface translations, and releasing new versions. Back to the [README](../README.md).
+
+## Tests And Verification
+
+When changing the project, useful verification commands are:
+
+```powershell
+python -m compileall .\lexifluent_cli.py .\lexifluent .\tests
+python -m unittest discover -s tests
+python -m py_compile .\lexifluent_cli.py
+uv run --no-sync python lexifluent_cli.py --help
+uv run --no-sync python -m lexifluent --help
+uv run --no-sync python lexifluent.pyw --help
+```
+
+The tracked tests cover the OpenAI translator's timing preservation, chunk
+repair, and checkpoint cleanup; bilingual chapter density, stateless payloads,
+validation repair, exact timestamp mapping, persistence, and mpv sidecars;
+`SubtitlePair` archive hydration, syncing,
+compaction, and backup behavior; metadata-preserving yt-dlp commands; shared
+playback policy, CLI seek-step validation, native seek-step save/reload, and
+propagation to normal and vocabulary playback; channel normalization and timestamp mapping; SQLite catalog
+semantics; playback IPC event handling; the strict configurable watched boundary,
+settings persistence and active-session changes, manual completion without fake progress, saved
+progress classification, accurate watched percentages (including removed entries
+and unknown duration), sticky completion persistence, and one-time activity
+announcements; smart
+view classification, live transitions, search-scoped counts, combined Pinned and
+Other channels navigation and subscription changes, sidecar ingestion;
+persisted live-probe pacing, explicit double-click overrides, unknown-state
+handling, pending stream releases,
+external-file reconciliation, and stale error/progress cleanup;
+native table-header resizing, reordering, persistence, and reset behavior;
+resizable inspector geometry, long-description containment, and split persistence;
+channel additions queued during active video work; per-channel activity feedback and refreshes before
+batch completion, GUI-thread delivery, browsing-state preservation, and partial
+results after cancellation; empty and stream-only channel
+identity recovery, with failed lookups preserving history; the crucial future-only
+automatic-download baseline; bounded adaptive feed scans; and complete-snapshot
+retention that preserves local media; playback dispatch during active work,
+one-time playback after a repeated pipeline-row activation, target preservation
+across selection changes, and cancellation/failure cleanup;
+single-Dutch-track mpv selection; invalid-yield repair classification; exact
+single-video and filtered removal isolation, composed channel/search/watched
+scope, stale/foreign manifests, writer ownership, protected playback and jobs,
+one-pass directory inventory, junction rejection, and partial-batch cancellation
+and file-error reconciliation; and active process-tree cancellation.
+Notification tests cover grouped worker delivery on the GUI thread before
+auto-downloads, baseline/archive/repeat suppression, cancellation after commit,
+fixed-delay ID deduplication, current pin membership, immediate deactivation,
+hidden-only delivery, dismissal and hover timers, exact title navigation,
+persisted settings, large scrollable batches, and multi-monitor tray positioning.
+Practice reminder tests cover snooze/restart persistence, close/Escape/stop,
+the 24-hour practice interval across midnight/restart, vocabulary, verb and sentence credit,
+long local days, inactivity wording, first practice, both sections in the same
+balloon, grouping delay, independent video timeout and practice snooze,
+opening without completion credit, settings, and routing into the embedded
+Practice tab. Workspace tests cover tab switching with the same catalog search
+and quiz question, and reopening Practice from the tray while maximized.
+Activity tests exercise real SQLite answers,
+both directions, mistakes, idempotency, reported/unanswered questions, local
+answer dates, zero days, streaks, and native calendar navigation.
+Practice-flow tests cover automatic start/resume, stable answer positions,
+double-click and held-key guards, card/answer/keyboard continuation, explanations
+and reports, settings-entry isolation, round completion, healthy empty states,
+one-round early review, cached opening without variant replenishment, safe
+replacement failure, cancellation on close, and no hidden exposures on analytics.
+The progress tests additionally cover protocol round trips, opt-in CLI behavior,
+phase weighting, tool percentage recognition, GUI-child scoping, and terminal
+failure reporting.
+Bootstrap tests cover normal managed-GUI exit propagation and Ctrl+C cleanup;
+startup checks cover selective archive reads and local scanning after window creation;
+native Windows startup tests check actual window visibility and tray restoration
+when Qt's visibility state disagrees with Windows;
+the subprocess tests independently require child termination before an
+interrupt returns terminal control.
+
+Yield-recovery tests cover failed translation and chapter regeneration followed
+by a fresh runner, invalid sidecar recovery from a valid archive, failed atomic
+copies, cancelled/forced audio extraction, source/output cache invalidation,
+source audio shorter than its video container, and write-lock release before
+playback. Ownership tests exercise real cross-process exclusion, abrupt owner
+death, PID reuse, live/paused owner protection, old-schema migration, and all
+three pruning paths while an unfinished job exists.
+
+Exercise translation, review and correction without making an API call:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest tests.test_transcription_review tests.test_openai_translate tests.test_translation_review -v
+```
+
+The mocked tests exercise exact source timestamps, missing/duplicate translation
+repair, cue swaps, sparse correction spans, review coverage, bounded failure,
+whole-file mode, and resuming only reviewed checkpoints. They also check the
+Luna defaults and model-specific reasoning validation.
+
+Transcription tests cover verified sound-alike replacements, repeated regional
+word repairs, lexical limits,
+the reported `middelig gebruik` compound confusion, joins/splits inside one cue,
+strict cue coverage and restarting an unfinished older-policy review,
+punctuation/case isolation, quantity/whitespace protection, doubtful candidate
+rejection, exact timestamp/line-break preservation, partial publication and
+batch recovery, external edits, GUI issue invalidation, the local opt-out, and
+explicit review of cached subtitles without rerunning Whisper.
+
+Audio-gap tests cover bounded internal ranges, overlapping original cues,
+absolute retry timestamps, preservation of existing speech, reuse of decoding
+policy, confidence/no-speech checks, non-finite scores, repeated noise output,
+and skipping ordinary short pauses. Run them without CUDA with:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest tests.test_whisper_local tests.test_whisper_gaps -v
+```
+
+Check compaction routing for default OpenAI mode:
+
+```powershell
+python -c "import argparse; from lexifluent import opts; args=argparse.Namespace(compact_subs='reference', reference_translation_provider='openai', compact_primary_for_openai_translation=True); print(opts.should_compact_subtitles(args, is_reference=False)); print(opts.should_compact_subtitles(args, is_reference=True))"
+```
+
+Expected output:
+
+```text
+True
+False
+```
+
+For a real API smoke test, use a tiny SRT and the `.env` file. Keep it tiny to
+avoid unnecessary cost.
+
+Run the isolated backup and background-startup checks:
+
+```powershell
+python -m unittest tests.test_library_backup -v
+```
+
+## Interface Translations
+
+Translations use Python's standard [gettext catalogs](https://docs.python.org/3/library/gettext.html):
+English source messages in code, a shared `lexifluent/locales/ui.pot`, and
+editable UTF-8 `locales/{nl,fr,it,de,es}/LC_MESSAGES/ui.po` files with shipped compiled
+`ui.mo` catalogs. Babel supplies catalog validation/compilation and locale
+formatting; Qt supplies [native control translations](https://doc.qt.io/qt-6/localization.html).
+No translation API or runtime internet access is needed. Missing messages or
+unsupported language codes fall back to English.
+
+For maintenance, wrap complete literal UI messages with `i18n.tr()`, interpolate
+named fields **after** translation, and use `i18n.nt()` for singular/plural
+messages. Use a gettext context (`ctx="voice style"`, for example) when identical
+English words have different meanings, such as Clear in a log versus a voice.
+Mark shared source labels with `i18n.mark()` and translate them when
+displayed, so importing modules before locale initialization cannot freeze
+English labels. Keep persisted keys, model prompts and exercise text separate
+from presentation. The extractor reads literal calls from the Python AST;
+dynamic dictionary lookups are never mistaken for translatable storage keys.
+The supported-language registry lives in `i18n.LANGUAGES`.
+
+After editing UI messages, update catalogs, edit any new translations with a
+gettext editor such as Poedit, then compile and validate:
+
+```powershell
+.venv\Scripts\python.exe tools\update_translations.py
+.venv\Scripts\python.exe tools\update_translations.py --check
+.venv\Scripts\python.exe -m unittest tests.test_i18n -v
+```
+
+The update command reports missing/fuzzy entries and rejects changed placeholder
+names, conversions or format specifications. `--check` also verifies that the
+shipped compiled catalogs match their editable sources. The regression tests
+render every catalog message, exercise language-specific plurals and separators,
+construct the actual settings/practice widgets in all six languages, check
+native Save captions and stable exercise identities, and persist a language
+through the real Settings save path without restarting in-flight work.
+
+Release verification for **0.6.10**: all 893 catalog messages validate; the
+629-test suite has 626 passes, two skips and one existing offscreen Qt Alt+E
+verb-help failure (`test_source_english_reveal_is_instant_scoped_and_preserves_typing`).
+That same test also fails unchanged on the preceding `0.6.9` commit.
+
+## Documentation
+
+[README.md](../README.md) is the short landing page: what Lexifluent is, the
+screenshots, a quick start and an index of these pages. Everything else lives
+in one topic page under `docs/`, so each fact has a single home. Update the page
+that owns a behavior together with the code change, link to other pages
+instead of repeating them, and check that relative links and `#anchors` still
+resolve after renaming a heading. `lexifluent/releases.py` links the in-app
+update notice to `docs/install.md#first-launch-and-updates`, and the installer
+scripts under `tools/` point to `docs/install.md` and `docs/troubleshooting.md`.
+
+## Versioning And Releases
+
+Versions are `major.minor.patch`. The major number changes only on request,
+the minor number after considerable changes (at most once every 14 days), and
+the patch number for everything else. The version lives in
+`lexifluent/__init__.py`, `pyproject.toml` and the `lexifluent` entry of
+`uv.lock`. Each release commit starts with the version number and is tagged
+with it; the in-app update check looks for those tags on GitHub.
+## Possible Future Improvements
+
+These are intentionally not implemented yet:
+
+- Extend the existing YouTube metadata sidecar with subtitle-generation models,
+  compaction settings, prompt version, and generation timestamps.
+- Add a `--translate-existing-srt` mode for translating an SRT without touching
+  video/audio.
+- Add an optional OpenAI SDK implementation if API usage grows.
+- Broaden tests around SRT parser edge cases, CLI validation, and cheap-reuse
+  orchestration without invoking external tools.
+- Add provider metadata into generated subtitle comments or adjacent JSON.
+- Add better language detection handoff so `--language auto` can still trigger
+  English translation when Whisper detects Dutch.

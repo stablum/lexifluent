@@ -29,7 +29,7 @@ class Release(NamedTuple):
     def url(self) -> str:
         """Open the upgrade instructions from the available version."""
 
-        return f"{REPOSITORY}/tree/{self.tag}#first-launch-and-updates"
+        return f"{REPOSITORY}/blob/{self.tag}/docs/install.md#first-launch-and-updates"
 
 
 def latest() -> Release | None:

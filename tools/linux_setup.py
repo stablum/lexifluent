@@ -181,7 +181,7 @@ def _prepare(selection: dict[str, bool], family: Packages | None, *, yes: bool) 
     missing_video = [name for name, cmds in video.items() if not all(map(shutil.which, cmds))]
     if selection["desktop_libs"] or missing_video:
         if family is None:
-            raise RuntimeError("Automatic system packages are unavailable here. See Linux Quick Start in README.md.")
+            raise RuntimeError("Automatic system packages are unavailable here. See Linux and WSL in docs/install.md.")
         packages = list(family.qt) if selection["desktop_libs"] else []
         packages += [family.ffmpeg if name == "ffmpeg" else name for name in missing_video]
         if missing := family.missing(packages):

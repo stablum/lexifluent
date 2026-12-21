@@ -46,10 +46,10 @@ def check_runtime(paths: dict[str, Path]) -> None:
     if result.returncode:
         if os.name == "nt":
             code = result.returncode & 0xFFFFFFFF  # Windows process status is a 32-bit value.
-            hint = "See Windows installation or startup fails in README.md."
+            hint = "See Windows installation or startup fails in docs/troubleshooting.md."
             status = f"0x{code:08X}"
         else:
-            hint = "Run ./install.sh --install-tools to set up Qt libraries or see Linux troubleshooting in README.md."
+            hint = "Run ./install.sh --install-tools to set up Qt libraries or see Linux installation or startup fails in docs/troubleshooting.md."
             status = str(result.returncode)
         raise RuntimeError(f"The desktop runtime failed to initialize (exit {status}). {hint}")
 
