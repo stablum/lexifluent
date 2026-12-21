@@ -55,6 +55,21 @@ class SentenceTests(unittest.TestCase):
         self.db.sentence_submit(row["id"], answer or row["content"][key], 2200)
         return self.engine.check(row["id"], lambda _: None)
 
+    def test_writer_repeated_features_count_once(self):
+        """Normalize a repeated label before audit, e.g. two plural tags on one noun."""
+        word = sentences.WordUse(word_id=2, dutch_forms=["fietsen"], english_forms=["bicycles"],
+                                 features=["plural", "plural"], explanation="Plural noun")
+        self.assertEqual(word.features, ["plural"])
+
+    def test_base_form_cannot_smuggle_an_imperative_into_grading(self):
+        """Reject conflicting draft tags, e.g. a German infinitive falsely labelled imperative."""
+        row = self.db.sentence_current(self._round())
+        draft = sentences.Draft.model_validate(row["content"])
+        draft.words[0].features = ["base", "imperative"]
+        plan = dict(words=row["content"]["words"], anchor_word_id=draft.anchor_word_id, max_words=3, allow_context_change=True)
+        with self.assertRaisesRegex(ValueError, "base alone"):
+            draft.check(plan)
+
     def test_two_directions_have_distinct_word_and_sentence_schedules(self) -> None:
         """Keep reading and writing histories separate; e.g. successful English comprehension cannot imply Dutch production mastery."""
 

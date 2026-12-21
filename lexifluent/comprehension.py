@@ -6,7 +6,7 @@ Example: reading and listening share an audited story but keep independent attem
 import enum
 import json
 import re
-from typing import Literal, Self
+from typing import Literal
 
 import pydantic as pd
 
@@ -122,61 +122,91 @@ class Criterion(practice.Content):
     text: str = pd.Field(min_length=3, max_length=600)
 
 
-class Question(practice.Content):
+class Stem(practice.Content):
+    """Share the visible prompt and skill, e.g. an inference question."""
+
+    skill: Literal["detail", "inference", "cause", "argument", "tone", "reference"]
+    prompt: str = pd.Field(min_length=8, max_length=1200)
+
+
+class Question(Stem):
     """Keep answer keys private until feedback; e.g. an inference question has exactly one defensible choice."""
 
     key: int = pd.Field(ge=1, le=30)
     kind: Literal["mc", "open"]
-    skill: Literal["detail", "inference", "cause", "argument", "tone", "reference"]
-    prompt: str = pd.Field(min_length=8, max_length=1200)
+    evidence: list[Evidence] = pd.Field(min_length=1, max_length=4)
     choices: list[Choice] = pd.Field(max_length=4)
     correct_idx: int | None
     answer: str = pd.Field(min_length=2, max_length=1800)
     rubric: list[Criterion] = pd.Field(max_length=5)
-    evidence: list[Evidence] = pd.Field(min_length=1, max_length=4)
     word_ids: list[int] = pd.Field(max_length=8)
 
 
-class Passage(practice.Content):
-    """Store a complete auditable exercise before media preparation; e.g. failed speech synthesis never discards paid text."""
+class Text(practice.Content):
+    """Share the source between authoring and review, e.g. a short story with optional word tags."""
 
     title: str = pd.Field(min_length=3, max_length=180)
     genre: Literal["story", "article", "essay"]
     paragraphs: list[str] = pd.Field(min_length=2, max_length=10)
     targets: list[Target] = pd.Field(max_length=20)
+
+    def sources(self) -> dict[int, Evidence]:
+        """Index verbatim passages for citations, e.g. sentence 7 in paragraph 2."""
+        lines = {}
+        for idx, paragraph in enumerate(self.paragraphs, 1):
+            for sentence in re.split(r'(?<=[.!?。！？])\s+', paragraph.strip()):
+                if 3 <= len(sentence) <= 1200:
+                    lines[len(lines) + 1] = Evidence(paragraph=idx, quote=sentence)
+        if not lines:
+            raise DraftRejected("The passage has no usable supporting sentences.")
+        return lines
+
+    def check_text(self, opts: Options) -> None:
+        """Reject an unusable text before spending quota on questions, e.g. a very short B2 article."""
+        if len(self.paragraphs) != opts.paragraphs or any(len(p.split()) < opts.level.min_paragraph_words for p in self.paragraphs):
+            raise DraftRejected("The passage has the wrong paragraph count or length.")
+        if opts.genre != "mixed" and self.genre != opts.genre:
+            raise DraftRejected("The passage genre does not match the request.")
+
+    def grounded(self, candidates: set[int], limit: int) -> list[Target]:
+        """Drop unsupported optional tags before review, e.g. a lemma absent from the inflected text."""
+
+        text = "\n\n".join(self.paragraphs)
+        found = {}
+        for target in self.targets:
+            if target.word_id not in candidates or len(found) >= limit:
+                continue
+            if all(form.strip() and re.search(r"(?<!\w)" + re.escape(form) + r"(?!\w)", text, re.I)
+                   for form in target.forms):
+                found.setdefault(target.word_id, target)
+        return list(found.values())
+
+
+class Writing(Text):
+    """Keep unfinished drafts separate from playable passages, e.g. three of eight questions after a timeout."""
+
+    kinds: list[Literal["mc", "open"]] = pd.Field(min_length=1, max_length=30)
+    questions: list[Question] = pd.Field(default_factory=list)
+
+
+class Passage(Text):
+    """Store a complete auditable exercise before media preparation; e.g. failed speech synthesis never discards paid text."""
+
     questions: list[Question] = pd.Field(min_length=1, max_length=30)
-
-    def locate_evidence(self) -> Self:
-        """Correct a misplaced paragraph number when the exact quotation identifies one source uniquely."""
-
-        passage = self.model_copy(deep=True)
-        for question in passage.questions:
-            for item in question.evidence:
-                if item.paragraph <= len(self.paragraphs) and item.quote in self.paragraphs[item.paragraph - 1]:
-                    continue
-                matches = [idx for idx, text in enumerate(self.paragraphs, 1) if item.quote in text]
-                if len(matches) == 1:
-                    item.paragraph = matches[0]
-        return passage
 
     def check(self, opts: Options, candidate_ids: set[int]) -> None:
         """Check the requested shape and collect question defects for focused repair, e.g. a wrong quote."""
 
-        if len(self.paragraphs) != opts.paragraphs or any(len(p.split()) < opts.level.min_paragraph_words for p in self.paragraphs):
-            raise DraftRejected("The passage has the wrong paragraph count or length.")
+        self.check_text(opts)
         if sum(q.kind == "mc" for q in self.questions) != opts.mc or sum(q.kind == "open" for q in self.questions) != opts.open:
             raise DraftRejected("The multiple-choice or open question count does not match the request.")
-        if opts.genre != "mixed" and self.genre != opts.genre:
-            raise DraftRejected("The passage genre does not match the request.")
         target_ids = {t.word_id for t in self.targets}
         if len(target_ids) > opts.words:
             raise DraftRejected(f"The passage uses more than {opts.words} selected words.")
         if target_ids - candidate_ids or len(self.targets) != len(target_ids):
             raise DraftRejected("The passage refers to unknown or duplicate vocabulary targets.")
-        text = "\n\n".join(self.paragraphs)
-        for target in self.targets:
-            if any(not form.strip() or not re.search(r"(?<!\w)" + re.escape(form) + r"(?!\w)", text, re.I) for form in target.forms):
-                raise DraftRejected("A reported word form is missing from the passage.")
+        if self.grounded(candidate_ids, opts.words) != self.targets:
+            raise DraftRejected("A reported word form is missing from the passage.")
         if {q.key for q in self.questions} != set(range(1, opts.count + 1)):
             raise DraftRejected("Question numbers are missing or duplicated.")
         issues = []
@@ -199,6 +229,11 @@ class Passage(practice.Content):
                 return "A multiple-choice question needs four choices and one correct answer."
             if len({c.text.casefold().strip() for c in q.choices}) != 4:
                 return "Answer choices are duplicated."
+            # A verbatim sentence among three short answers can expose the key without testing comprehension.
+            lengths = [len(choice.text.split()) for choice in q.choices]
+            others = [size for idx, size in enumerate(lengths) if idx != q.correct_idx]
+            if lengths[q.correct_idx] > max(6, 2 * max(others)):
+                return "The supported option stands out by length. Give four concise answers of comparable length."
         elif q.choices or q.correct_idx is not None or not 1 <= len(q.rubric) <= 5:
             return "An open question needs fixed scoring criteria."
         if len({c.key for c in q.rubric}) != len(q.rubric):

@@ -459,17 +459,24 @@ class LanguagePairTests(unittest.TestCase):
             self.assertEqual(data["model"], profile.spec.text_model)
             self.assertIn("Learning language: English. Reference language: Italian.", data["messages"][0]["content"])
             name = data["response_format"]["json_schema"]["name"]
-            if name == "passage":
-                document = json.loads(data["messages"][1]["content"])
-                self.assertEqual(document["words"], [])
-                passage = provider.generate(document)
-                result = passage
+            if name in {"passage", "questions"}:
+                if name == "passage":
+                    document = json.loads(data["messages"][1]["content"])
+                    self.assertEqual(document["words"], [])
+                    passage = provider.generate(document)
+                props = data["response_format"]["json_schema"]["schema"]["properties"]
+                result = comprehension_fixtures.writer_response(passage, props)
             else:
                 self.assertEqual(name, "audit")
                 audit_started.set()
                 self.assertTrue(release.wait(10))
-                result = provider.audit(passage, opts.level)
-            return {"choices": [{"message": {"content": result.model_dump_json()}, "finish_reason": "stop"}]}
+                questions = json.loads(data["messages"][1]["content"])["questions"]
+                decisions = []
+                for q in questions:
+                    idx = next((i for i, text in enumerate(q["choices"]) if text.startswith("Om eerst")), None)
+                    decisions.append(dict(key=q["key"], valid=True, answer_idx=idx, unsupported_word_ids=[], explanation="OK"))
+                result = dict(questions=decisions, passage_issue="")
+            return {"choices": [{"message": {"content": json.dumps(result)}, "finish_reason": "stop"}]}
 
         with (
             tempfile.TemporaryDirectory() as tmp,
@@ -506,14 +513,14 @@ class LanguagePairTests(unittest.TestCase):
                 qt.processEvents()
                 panel = view._tabs.currentWidget()
                 self.assertIsNotNone(panel._task)
-                self.assertEqual(send.call_count, 2)
+                self.assertEqual(send.call_count, 3)
                 release.set()
                 deadline = time.monotonic() + 10
                 while panel._run.row is None and time.monotonic() < deadline:
                     QtTest.QTest.qWait(20)
                 self.assertIsNotNone(panel._run.row, db.practice_prepare_status(track.value))
                 self.assertEqual(len(provider.generated), 1)
-                self.assertEqual(send.call_count, 2)
+                self.assertEqual(send.call_count, 3)
                 self.assertEqual(db.comprehension_summary(panel.round_id)["submitted"], 0)
             finally:
                 release.set()

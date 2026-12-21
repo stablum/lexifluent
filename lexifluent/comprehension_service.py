@@ -129,9 +129,11 @@ class ComprehensionService:
         for attempt in range(1, MAX_DRAFTS + 1):
             try:
                 track = practice_tracks.Track.for_options("comprehension", opts)
-                stage = "review" if row else "generate"
+                stage = "review" if row and not row["writing"] else "generate"
                 with ai_performance.exercise(track.value, self._db.pair, stage) as job:
-                    row = row or self._generate(opts, words, report, reason=reason)
+                    if stage == "generate":
+                        with job.writing():
+                            row = self._generate(opts, words, report, reason=reason, pending=row)
                     result = self._review_draft(row, opts, report)
                     job.checked(int(result["id"] == row["id"]), 1)
                     return result
@@ -161,7 +163,8 @@ class ComprehensionService:
             try:
                 track = practice_tracks.Track.for_options("comprehension", opts)
                 with ai_performance.exercise(track.value, self._db.pair, "repair") as repair:
-                    fixed = self._provider.repair_questions(passage, exc.questions, opts.level)
+                    with repair.writing():
+                        fixed = self._provider.repair_questions(passage, exc.questions, opts.level)
             except (ValueError, openai_client.StructuredOutputError) as err:
                 raise comp.DraftRejected(f'{exc}\n{err}') from err
             pid = self._db.comprehension_cache(fixed, opts, words, self.policy, replaces=(row['id'], str(exc)))
@@ -200,7 +203,7 @@ class ComprehensionService:
         chosen = word_select.Selector(practice.ReviewPolicy()).select(rows, selection, time.time())
         return [dict(practice.lexeme(row), word_id=row["word_id"], lookup_id=row["lookup_id"]) for row in chosen]
 
-    def _generate(self, opts: comp.Options, words: list[dict], report, *, reason: str) -> dict:
+    def _generate(self, opts: comp.Options, words: list[dict], report, *, reason: str, pending: dict | None) -> dict:
         """Checkpoint a fresh exercise, e.g. review errors guide it without copying the rejected text."""
 
         with self._db._connect() as conn:
@@ -210,11 +213,28 @@ class ComprehensionService:
         document = dict(options=json.loads(opts.content_key()), words=words, weak_skills=skills,
                         recent_titles=self._db.comprehension_recent(), previous_rejection=reason)
         report(i18n.tr('Preparing a passage with exactly the requested questions…'))
+        pid = pending['id'] if pending else None
+
+        def save(draft):
+            """Keep the original candidate snapshot and passage ID through interrupted writing."""
+            nonlocal pid
+            if pid is None:
+                pid = self._db.comprehension_cache(draft, opts, words, self.policy)
+            else:
+                self._db.comprehension_continue(pid, draft)
+
         try:
-            passage = self._provider.generate(document)
+            resume = comp.Writing.model_validate_json(pending['body_json']) if pending else None
+            passage = self._provider.generate(document, resume=resume, save=save)
+        except comp.DraftRejected as exc:
+            if pid:
+                self._db.comprehension_reject(pid, str(exc))
+            raise
         except (pd.ValidationError, openai_client.StructuredOutputError) as exc:
+            if pid:
+                self._db.comprehension_reject(pid, str(exc))
             raise comp.DraftRejected('The generated round has an invalid structure.') from exc
-        pid = self._db.comprehension_cache(passage, opts, words, self.policy)
+        save(passage)
         return self._db.comprehension_passage(pid)
 
     def prepare_media(self, passage_id: int, opts, report) -> None:

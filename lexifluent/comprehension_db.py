@@ -24,7 +24,8 @@ class ComprehensionDbMixin(comprehension_review_db.ComprehensionReviewDbMixin):
                   'mc': opts.mc, 'open': opts.open, 'direction': opts.direction.value}
         with self._connect() as conn:
             row = conn.execute(
-                "SELECT t.* FROM comprehension_passages t WHERE reasoning=:reasoning AND version=:version "
+                "SELECT t.*,json_type(body_json,'$.kinds') IS NOT NULL AS writing "
+                "FROM comprehension_passages t WHERE reasoning=:reasoning AND version=:version "
                 "AND (model=:model OR (validation_json IS NOT NULL AND includes_models(model,:model))) "
                 "AND flagged_at IS NULL AND error='' AND (content_key=:exact OR "
                 "(validation_json IS NOT NULL AND json_remove(content_key,'$.mc','$.open')=json(:passage) "
@@ -34,7 +35,7 @@ class ComprehensionDbMixin(comprehension_review_db.ComprehensionReviewDbMixin):
                 "ORDER BY validation_json IS NULL,content_key<>:exact,id LIMIT 1", params).fetchone()
             return dict(row) if row else None
 
-    def comprehension_cache(self, passage: comp.Passage, opts, targets: list[dict], policy: dict,
+    def comprehension_cache(self, passage: comp.Passage | comp.Writing, opts, targets: list[dict], policy: dict,
                             *, replaces: tuple[int, str] | None = None) -> int:
         """Checkpoint generated text before independent review; e.g. a reviewer outage leaves a reusable draft."""
 
@@ -47,6 +48,15 @@ class ComprehensionDbMixin(comprehension_review_db.ComprehensionReviewDbMixin):
                 conn.execute("UPDATE comprehension_passages SET error=? WHERE id=? AND validation_json IS NULL",
                              (reason[:3000], old_id))
             return cursor.lastrowid
+
+    def comprehension_continue(self, pid: int, draft: comp.Writing | comp.Passage) -> None:
+        """Advance only an unpublished draft under the shared text lease, e.g. save the next three questions."""
+        with self._connect() as conn:
+            changed = conn.execute("UPDATE comprehension_passages SET body_json=? WHERE id=? AND validation_json IS NULL "
+                                   "AND error='' AND flagged_at IS NULL AND json_type(body_json,'$.kinds')='array'",
+                                   (draft.model_dump_json(), pid))
+            if not changed.rowcount:
+                raise ValueError("This draft is no longer available for writing.")
 
     def comprehension_passage(self, passage_id: int) -> dict:
         """Read private source material for its own exercise; e.g. the listening view decides when the transcript may be rendered."""

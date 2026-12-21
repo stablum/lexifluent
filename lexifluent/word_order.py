@@ -102,7 +102,7 @@ class Draft(Proposal):
 
         return [block.lower() for block in self.bank]
 
-    def check(self, word_id: int, opts: Options) -> None:
+    def check(self, word_id: int, opts: Options, *, language: str = "") -> None:
         """Reject malformed builds before audit, e.g. two visually indistinguishable tiles."""
 
         phrases = opts.variant == Variant.PHRASES
@@ -121,6 +121,13 @@ class Draft(Proposal):
                 raise ValueError("Use multiword constituents throughout, with at least two solution blocks of three words or more")
         if normalized(self.dutch) != normalized(" ".join(self.tiles)):
             raise ValueError("The source blocks do not reconstruct the learning-language sentence")
+        if normalized(self.english) == normalized(self.dutch):
+            raise ValueError("The reference translation copies the learning-language sentence.")
+        if language == "de":
+            # A comma elsewhere, e.g. before a relative clause, cannot separate the reason clause.
+            for match in re.finditer(r"\b(\w+)\s+(?:weil|obwohl|sodass)\b", self.dutch, re.I):
+                if match[1].casefold() not in {"und", "oder", "auch", "nur", "gerade", "nicht", "aber", "sondern"}:
+                    raise ValueError("Separate the German subordinate clause with a comma on the preceding tile.")
         if not re.search(rf"(?<!\w){re.escape(self.target_form.strip())}(?!\w)", self.dutch, re.I):
             raise ValueError("The saved vocabulary form is missing from the learning-language sentence")
 

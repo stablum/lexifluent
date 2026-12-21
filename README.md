@@ -1287,7 +1287,9 @@ warning for missing setup offers **Configure AI providers…**.
    use. The task menu marks independent orders **Custom**. Check **Use
    default order** again to follow future changes to the default. Translation,
    translation review, transcription review, chapters and vocabulary each
-   have the same option.
+   have the same option. Sentence and verb exercises use **Practice** for
+   both preparation and correction, including repairs to the feedback.
+   Later enrichment of historical corrections uses **Vocabulary**.
 4. Choose **Save** to apply changes to new work across all language pairs.
    **Cancel** restores saved choices. The status beside **Save** shows
    progress and confirms storage. A failed save keeps the draft for retry.
@@ -1336,8 +1338,13 @@ over on quota or payment limits (HTTP 429 or 402).
   group. For example, if ModelScope hits a limit and both Groq models deny
   access, preparation can continue on a listed free OpenRouter model.
   Network errors, HTTP 408 and common server failures can also switch
-  between free-tier profiles. HTTP 401 and schema errors return to the
-  caller without sending that request to another profile.
+  between free-tier profiles. During timed practice preparation and
+  correction, a malformed response can trigger one format retry on another
+  available free-tier profile within the same time budget. That retry cannot
+  reach a paid group. A single selected profile stays pinned. Authentication
+  failures (HTTP 401) and explicit chat content filters stop the request.
+  Workers AI receives a simplified grammar for strings that combine a pattern
+  with length limits. Lexifluent still checks both constraints locally.
 
 Queued exercise corrections have an HTTP time budget of
 90 seconds per answer, shared across grading and follow-up checks. Exercise
@@ -1352,8 +1359,10 @@ Transcription and speech synthesis retain their own
 selections. Choose the transcription method in **Transcription** and
 configure voices in **Practice → Configure voices**.
 
-Workers skip limited profiles until the server's Retry-After
-time, or midnight UTC for an explicit Workers Free daily exhaustion message.
+Workers skip limited profiles until the server's Retry-After time.
+OpenRouter's daily free-model limit can also supply a reset timestamp
+inside the error response. An explicit Workers Free daily exhaustion
+message uses midnight UTC.
 Without a reset hint, the wait is one minute for 429 or 15 minutes for 402
 or 403. When all eligible profiles are blocked, the request fails.
 The desktop app and CLI share recent results and cooldowns across restarts in
@@ -4271,10 +4280,11 @@ eligible companions to choose from and uses only those that fit naturally.
 Only the words selected for the sentence are assessed. With a small eligible
 vocabulary, reduce the round size or enable early review to fill the round.
 
-Generation and a separate quality audit use **`gpt-6-luna` / `medium`** with the
-existing practice credentials, strict structured responses and `store: false`.
-Audits check naturalness, saved senses, matching bilingual meaning, evidence for
-each form and answer alternatives. The audit also aligns exact phrases across
+Generation and a separate quality audit use the configured **Practice**
+providers and structured responses. Audits check naturalness, saved senses,
+matching bilingual meaning and evidence for each form. Duplicate form tags
+count once. A draft cannot mix the base form with a specific grammatical tag.
+The audit also aligns exact phrases across
 both sentences, including supporting details outside the saved targets such as
 where an action happens or what it applies to. Local checks reject approvals
 with missing or invented phrase evidence. Natural paraphrases and split Dutch
@@ -4328,20 +4338,25 @@ Valid synonyms and natural alternative phrasing are accepted. In English → Dut
 using a different valid Dutch synonym earns sentence credit but does not certify
 recall of the saved lexeme; that word stays eligible for vocabulary review.
 English synonyms in Dutch → English can demonstrate comprehension normally.
-Exact approved reference answers can be graded locally; other answers, including
-approved paraphrases, receive per-word model assessment. An uncertain or failed
-correction stays pending, without recording a learning failure.
+An exact match with the audited example is graded locally. Other answers
+receive per-word assessment. The grader ignores suggested alternatives in
+older exercises. Before awarding full credit, a separate request compares
+the submitted translation with the source, without seeing the example answer
+or the first verdict. It must account for both whole sentences, including
+details such as time and place. This uses additional provider quota and can
+use the same model. An incomplete alignment gets one review-only retry.
 
 The grader validates the complete response **before** enriching vocabulary or
 committing feedback. A malformed or contradictory response receives at most one
 repair request with the rejected proposal and the specific validation reason.
 For example, an error cannot simultaneously fail a target whose meaning and
-tested forms were assessed as correct: sentence-level construction errors retain
-their correction without inventing a vocabulary failure. Valid feedback takes
-one grading request as before. Genuine uncertainty and transport failures remain
-pending for explicit retry; they do not trigger this repair step. If the repaired
-response is still invalid, the saved first attempt and learning history remain
-unchanged. Correction provenance records grading policy version 5.
+tested forms were assessed as correct. The grader must account for every
+saved word and its features. If the provider swaps the two audited sentences
+exactly, Lexifluent restores the requested answer language. A copied source
+sentence cannot serve as the translation when the audited texts differ.
+Persistent disagreement, uncertainty and unresolved provider failures leave
+the saved attempt pending for **Retry correction**. They do not lower your
+score. New translation corrections record grading policy version 8.
 
 The first typed attempt and its queue entry commit **together before correction
 starts**. One application-owned worker corrects queued sentences in submission
@@ -4504,7 +4519,12 @@ fronted clauses, embedded clauses and coordination.
 
 The generator requests 5–10 solution tiles for Word order and 4–7 for
 Phrase and clause order, plus exactly the selected number of extra blocks.
-The reference text must translate the sentence. Both modes check the shuffled
+The reference text must translate the sentence. Newly generated exercises
+are rejected locally if the translation just copies the original, even
+with different case or punctuation. German clauses with *weil*, *obwohl*
+or *sodass* also need a comma in the sentence. The independent solver knows
+how many blocks to leave out and must identify the distractors itself.
+Both modes check the shuffled
 blocks independently before saving. From 0.8.27, new rounds in both modes
 skip questions prepared under the older review rules. Rounds already in
 progress and recorded scores keep their original answers and grading.
@@ -4543,13 +4563,12 @@ correctly ordered block sequence, and results by construction. Each submission
 counts toward Activity and the practice reminder. The same preparer serves a
 standby round and Full Practice.
 
-### Dutch Reading And Listening Comprehension
+### Reading And Listening Comprehension
 
 Choose **Practice → Passages → Reading comprehension** or **Listening comprehension**
-(**Leesbegrip** or **Luisterbegrip** in Dutch). These passages come with Dutch
-questions, answers, explanations and writing corrections. The controls follow
-the library language. Both modes use the configured practice model
-(`gpt-6-luna`, reasoning `medium`).
+(**Leesbegrip** or **Luisterbegrip** in Dutch). Passages, questions, answers,
+explanations and writing corrections use the learning language. The controls
+follow the library language. Both modes use the **Practice** provider order.
 
 **Round options** (**Ronde-opties** in Dutch) shows the question mix for the
 displayed round above the settings for the next text. A resumed round keeps its
@@ -4561,7 +4580,7 @@ the settings to a new round. Each mode has its own settings:
 - Paragraphs: 2–10, with 5 by default. A1 aims for 15–30 words per paragraph,
   A2 for 25–45, and B1 through C1 for 45–85.
 - Choose 0–20 multiple-choice questions (default 2), each with four answer choices.
-- Choose 0–15 open questions (default 1), answered in Dutch. The combined total must be 1–30.
+- Choose 0–15 open questions (default 1), answered in the learning language. The combined total must be 1–30.
 - Maximum words from your vocabulary: 0–20 (default 8). With a maximum of 5,
   the writer receives up to 25 eligible candidates and can use any 0–5 that fit.
 - Optional early review. Luisterbegrip's **Stem** selector and **Stemmen instellen…** sit beside its playback controls and apply to the current passage.
@@ -4571,7 +4590,20 @@ details. A2 adds simple sequencing and reasons. Independent review checks whethe
 the passage and questions suit the selected beginner level. Select **Prepare new
 text** in **Round options** to start a passage at the new level.
 
-The requested question counts are exact. Independent review solves every choice
+The requested counts are exact. Each question has a required slot for its
+type, including during repairs. The writer first creates one passage, then
+writes up to three questions per request. A default round takes two writing
+requests before review. Five multiple-choice and three open questions take
+four. A timeout or rate limit during writing preserves the passage and
+completed question batches. Retrying with the same options and provider
+configuration continues from the first missing batch, even after restart.
+The draft stays unavailable for practice until the entire set passes review.
+The writer cites sentence numbers and Lexifluent copies the original
+text into the evidence. Optional vocabulary tags without matching
+forms in the text are dropped. Lexifluent shuffles the supported choice among
+three distractors and flags answers that stand out by length.
+
+Independent review solves every choice
 question without the proposed answer key, checking that exactly one option is
 supported and the other plausible answers are wrong for a concrete reason.
 Questions cover detail, inference, cause, argument, tone and reference; weak
@@ -4601,7 +4633,7 @@ Multiple-choice answers contribute to passage comprehension scores. Open answers
 can contribute a word review when the response demonstrates a specific word's
 meaning. Real lexical mistakes
 in an open answer independently verify and add both the intended dictionary
-concept and any genuine inappropriate Dutch word with its own correct English
+concept and any genuine inappropriate learning-language word with its own correct reference-language
 meaning. These receive the same shared failed word review as a wrong word-quiz
 answer. Verified compounds enter the existing component-discovery pipeline.
 
@@ -4610,9 +4642,12 @@ the application's durable background queue, so you can continue immediately.
 Partial comprehension is the proportion of fixed content criteria met; accurate
 paraphrases are accepted and grammar is tracked separately. A 50% content answer
 therefore shows real progress even when the whole answer is not yet correct.
-Pending or failed corrections have no fabricated zero score. Corrections retain
-localized hover annotations and a Dutch model answer, rubric points, explanations
-and supporting evidence. Independent dictionary-check failures retain the semantic
+Pending or failed corrections have no fabricated zero score. If the grader
+repeats an incomplete answer unchanged, feedback shows the reviewed example
+instead. A language failure with no recorded error or verified vocabulary
+correction is excluded from writing accuracy. Corrections retain localized
+hover annotations, rubric points, explanations and supporting evidence.
+Independent dictionary-check failures retain the semantic
 grade proposal, so retrying does not repeat the completed grading request.
 
 The question list in sentence translation, dictation, verb practice and reading

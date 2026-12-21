@@ -96,7 +96,7 @@ class WordOrderDbMixin:
     def word_order_cache(self, draft, verdict, target: dict, opts, policy: dict) -> dict:
         """Cache only independently verified bilingual builds linked to their exact vocabulary sighting."""
 
-        draft.check(target["word_id"], opts)
+        draft.check(target["word_id"], opts, language=self.pair.learning)
         verdict.check(draft)
         with self._connect() as conn:
             row = conn.execute("SELECT word_id FROM vocab_lookups WHERE id=?", (target["lookup_id"],)).fetchone()

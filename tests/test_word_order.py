@@ -129,6 +129,21 @@ class OrderTests(unittest.TestCase):
             self.engine.start(opts, lambda _: None)
         self.assertFalse(self.db.word_order_stock(opts, practice_ready.question_policy(self.engine)))
 
+    def test_copied_translation_and_missing_clause_boundary(self):
+        """Reject the HP's copied German prompt even if a blind solver accepts the order."""
+        tiles = ["In diesem Fall", "wird der Arzt kommen,", "weil der Patient", "krank ist"]
+        opts = word_order.Options(variant=word_order.Variant.PHRASES, extras=0)
+        proposal = word_order.Proposal(word_id=1, tiles=tiles, pattern="embedded", target_form="Fall",
+                                       extras=[], english=" ".join(tiles).lower(), explanation="Controlla il verbo.")
+        with self.assertRaisesRegex(ValueError, "copies"):
+            proposal.as_draft("de").check(1, opts, language="de")
+        proposal.english = "In questo caso il medico verrà perché il paziente è malato."
+        proposal.as_draft("de").check(1, opts, language="de")
+        proposal.tiles[1] = proposal.tiles[1].rstrip(",")
+        proposal.tiles[0] = "Im ersten Fall, im zweiten Fall"
+        with self.assertRaisesRegex(ValueError, "comma"):
+            proposal.as_draft("de").check(1, opts, language="de")
+
     def test_literal_solutions_in_both_modes(self):
         """Only complete matching blocks count, e.g. no numeric IDs or rewritten phrases."""
         for variant in word_order.Variant:

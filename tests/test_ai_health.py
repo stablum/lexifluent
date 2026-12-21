@@ -65,6 +65,24 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(bodies[-1]["provider"]["max_price"]["request"], 0)
         self.assertEqual(ai_profiles.text_chain(args), self.chain)
 
+    def test_openrouter_daily_limit_survives_short_backoff(self):
+        """Respect a nested reset time even without Retry-After, e.g. the HP's daily quota response."""
+        profile, backup = self.chain[3:5]
+        headers = {"X-RateLimit-Reset": "13600000", "X-RateLimit-Remaining": "0"}
+        detail = {"message": "Rate limit exceeded: free-models-per-day.", "metadata": {"headers": headers}}
+        body = json.dumps({"error": detail}).encode()
+        limit = error.HTTPError("url", 429, "busy", {}, io.BytesIO(body))
+        request = ai_http.Request("https://example.test", "OpenRouter", "fake", b"{}", route_quota=True)
+        with mock.patch.object(ai_http, "_read", side_effect=limit), mock.patch.object(ai_http, "time", ai_quota.time):
+            with self.assertRaises(ai_http.RequestError) as failure:
+                request.send(timeout=90, retries=0)
+        self.assertEqual(failure.exception.retry_after, "3600")
+        send = mock.Mock(side_effect=[failure.exception, "ok"])
+        ai_quota.route((profile, backup), send)
+        self.now += 360
+        self.assertEqual(ai_quota.route((profile, backup), lambda p: p), backup)
+        self.assertIsNone(ai_http._daily_retry('{"error":{"message":"other"}}'))
+
     def test_latency_drift_and_task_isolation(self):
         """A quick second model should win until it slows, without changing vocabulary routing."""
         first, second = chain = self.chain[:2]
@@ -199,6 +217,33 @@ class RoutingTests(unittest.TestCase):
                     with self.assertRaisesRegex(ai_http.RequestError, "403"):
                         ai_quota.route(chain, send)
                     self.assertEqual(send.call_count, 2)
+
+    def test_timed_practice_retries_invalid_structure_once_with_free_peer(self):
+        """Recover one malformed reply in the current budget, e.g. a missing paraphrase review."""
+        practice = ai_profiles.Purpose.PRACTICE
+        for bad in (openai_client.StructuredOutputError("broken"), "invalid"):
+            send = mock.Mock(side_effect=[bad, "good"])
+            with self.subTest(bad=bad), ai_http.budget(90):
+                result = ai_quota.route(self.chain, send, task=practice, usable=lambda _, value: value == "good")
+                self.assertEqual(result, "good")
+                self.assertEqual(len({call.args[0] for call in send.call_args_list}), 2)
+
+    def test_content_filter_is_not_a_format_failure(self):
+        """Stop on a filtered completion even when a free peer is available."""
+        reply = {"choices": [{"finish_reason": "content_filter"}]}
+        send = mock.Mock(side_effect=lambda _: openai_client._chat_result(reply, "test"))
+        with ai_http.budget(90), self.assertRaises(ai_http.FilteredOutput):
+            ai_quota.route(self.chain, send, task=ai_profiles.Purpose.PRACTICE)
+        self.assertEqual(send.call_count, 1)
+
+    def test_format_recovery_cannot_spill_into_paid_provider(self):
+        """Keep paid profiles idle even when the second free account returns a quota error."""
+        for second in (openai_client.StructuredOutputError("invalid"), ai_http.RequestError("quota", status=429)):
+            send = mock.Mock(side_effect=[openai_client.StructuredOutputError("invalid"), second])
+            with self.subTest(second=second), ai_http.budget(90), self.assertRaises(type(second)):
+                ai_quota.route((*self.chain[:2], ai_profiles.ENV), send, task=ai_profiles.Purpose.PRACTICE)
+            self.assertEqual(send.call_count, 2)
+            self.assertNotIn(mock.call(ai_profiles.ENV), send.call_args_list)
 
     def test_malformed_reply_loses_priority(self):
         """Schema errors count against the model without replaying the same request."""

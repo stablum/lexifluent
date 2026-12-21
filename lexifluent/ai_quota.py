@@ -30,6 +30,8 @@ def _deadline(profile, error) -> float:
 def route(chain, send, *, task=ai_profiles.Purpose.TRANSLATION, usable=None):
     """Try each selected profile at most once, e.g. switch free hosts after an outage."""
     pinned = len(chain) == 1
+    # One malformed exercise response can move to a free peer within the same time budget.
+    retry_format = task == ai_profiles.Purpose.PRACTICE and ai_http.remaining() < float("inf")
     task = ai_performance.task(task)
     router = ai_health.current
     pending = list(chain)
@@ -51,10 +53,18 @@ def route(chain, send, *, task=ai_profiles.Purpose.TRANSLATION, usable=None):
         try:
             with ai_http.budget(25) if timed else contextlib.nullcontext():
                 result = send(profile)
-        except ai_http.InvalidOutput:
+            invalid = usable is not None and not usable(profile, result)
+            if invalid and retry_format and backup:
+                raise ai_http.InvalidOutput("Invalid practice response")
+        except ai_http.InvalidOutput as exc:
             status = 0
             invalid = True
-            raise
+            if isinstance(exc, ai_http.FilteredOutput) or not (retry_format and backup):
+                raise
+            retry_format = False
+            pending = list(choice.peers)
+            last = exc
+            _LOG.info("Switching practice provider after malformed output from %s", profile.spec.label)
         except ai_http.RequestError as exc:
             status = exc.status or 0
             if pinned:
@@ -76,7 +86,6 @@ def route(chain, send, *, task=ai_profiles.Purpose.TRANSLATION, usable=None):
             status = 0
             raise
         else:
-            invalid = usable is not None and not usable(profile, result)
             status = 0 if invalid else 200
             if last:
                 _LOG.info("Used fallback %s · %s", profile.spec.label, profile.spec.text_model)

@@ -282,6 +282,11 @@ def _cloudflare_grammar(schema: dict) -> dict | None:
             key: expand(value, active) for key, value in node.items()
             if key not in {"$defs", "$ref"} and (key != "uniqueItems" or node.get("type") != "array")
         }
+        # Workers' function grammar cannot combine a regex with length bounds (e.g. quiz cues).
+        # The original schema still enforces both on every response.
+        if node.get("type") == "string" and "pattern" in node:
+            fields.pop("minLength", None)
+            fields.pop("maxLength", None)
         if (ref := node.get("$ref")) is None:
             return fields
         if ref in active or ref not in refs:
@@ -332,7 +337,7 @@ def _chat_result(data: dict, label: str, *, function: str | None = None) -> dict
         choice = data["choices"][0]
         finish = choice.get("finish_reason")
         if finish == "content_filter":
-            raise ai_http.InvalidOutput(f"{label} filtered the completion.")
+            raise ai_http.FilteredOutput(f"{label} filtered the completion.")
         message = choice["message"]
         if function:
             call, = message["tool_calls"]

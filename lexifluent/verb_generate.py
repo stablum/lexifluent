@@ -71,7 +71,7 @@ class Provider(Protocol):
         ...
 
 
-class VerbGenerator(learning.LearningGenerator):
+class VerbGenerator(learning.GradingGenerator):
     """Use independent generation and audit followed by diagnostic answer checking."""
 
     def generate(self, targets: list[dict]) -> list[dict]:

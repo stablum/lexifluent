@@ -19,6 +19,25 @@ def options(**values):
     return comp.Options(**dict(dict(paragraphs=3, mc=2, open=1, words=3, include_early=True), **values))
 
 
+def writer_response(passage, properties):
+    """Encode the required writer slots from a fixture, e.g. five choices and three open answers."""
+    data = passage.model_dump(exclude={'questions'}) if 'title' in properties else {}
+    for kind in ('mc', 'open'):
+        questions = (q for q in passage.questions if q.kind == kind)
+        slots = (key for key in properties if key.startswith(kind + '_'))
+        for key in slots:
+            q = next(questions)
+            item = q.model_dump(exclude={'kind', 'key', 'correct_idx', 'choices', 'evidence'})
+            item['citations'] = [3]
+            if kind == 'mc':
+                for field in ('answer', 'word_ids', 'rubric'):
+                    del item[field]
+                item['distractors'] = [choice.model_dump() for choice in q.choices]
+                item['supported'] = item['distractors'].pop(q.correct_idx)
+            data[key] = item
+    return data
+
+
 class Provider:
     """Count requests while preserving production schemas; e.g. a restart must reuse an unfinished audit rather than generate another story."""
 
@@ -35,7 +54,7 @@ class Provider:
         self.verify_available = True
         self.accepted = None
 
-    def generate(self, document):
+    def generate(self, document, *, resume=None, save=None):
         """Create requested counts with grounded exact evidence; e.g. all target forms occur in a naturally inflected sentence."""
 
         self.generated.append(document)

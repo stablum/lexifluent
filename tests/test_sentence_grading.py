@@ -14,6 +14,7 @@ from lexifluent import language_pairs
 from lexifluent import library_db
 from lexifluent import practice_activity
 from lexifluent import sentence_generate
+from lexifluent import sentence_practice
 from lexifluent import sentence_service
 
 
@@ -131,6 +132,75 @@ class SentenceGradingTests(unittest.TestCase):
             self.engine.check(self.row["id"], lambda _: None)
         self.assertEqual(self.request.call_count, 1)
         self.assertIsNone(self.db.sentence_get(self.row["id"])["outcome"])
+
+    def test_known_pair_reversal_restores_answer_language(self):
+        """Recover an exact swap of both audited fields, including the full-sentence omission feedback."""
+        for direction in ("en_nl", "nl_en"):
+            learning = direction == "en_nl"
+            source, target = (fixtures.ENGLISH, fixtures.DUTCH) if learning else (fixtures.DUTCH, fixtures.ENGLISH)
+            answer = self.answer if learning else fixtures.ENGLISH.replace("would possibly", "possibly would")
+            document = dict(direction=direction, exercise=self.row["content"], learner_answer=answer)
+            grade = fixtures.FakeSentenceProvider().grade(document)
+            grade.corrected, grade.corrected_meaning = source, target
+            grade.errors[0].correction = source
+            self.request.return_value = self._response(grade)
+            result = sentence_generate.SentenceGenerator(pair=language_pairs.DEFAULT).grade(document)
+            self.assertEqual((result.corrected, result.corrected_meaning), (target, source))
+            self.assertEqual(result.errors[0].correction, target)
+            grade.corrected_meaning = source
+            with self.assertRaisesRegex(ValueError, "copies the source"):
+                grade.check(answer, document["exercise"], direction)
+
+    def test_cached_alternative_cannot_excuse_missing_details(self):
+        """Dispute a fluent but incomplete answer even if an old draft listed it as an alternative."""
+        exercise = dict(self.row["content"], alternatives=[self.answer])
+        doc = dict(direction="en_nl", exercise=exercise, learner_answer=self.answer)
+        wrong_pass = self.grade.model_copy(update=dict(correct=True, corrected=self.answer, errors=[]))
+        disputed = {"valid": False, "reason": "Omitted part of the sentence.", "links": []}
+        self.request.side_effect = [self._response(wrong_pass), {"output_text": json.dumps(disputed)}, self._response(self.grade)]
+        result = sentence_generate.SentenceGenerator(pair=language_pairs.DEFAULT).grade(doc)
+        self.assertFalse(result.correct)
+        first, blind, retry = [json.loads(call.args[1]["input"]) for call in self.request.call_args_list]
+        self.assertNotIn("alternatives", first["exercise"])
+        self.assertEqual(blind, {"dutch": self.answer, "english": fixtures.ENGLISH})
+        self.assertEqual(retry["previous_rejection"], disputed["reason"])
+        self.assertEqual(exercise["alternatives"], [self.answer])
+
+    def test_independent_paraphrase_requires_both_sides(self):
+        """Approve a complete equivalent but leave repeated disagreement ungraded, e.g. a missing destination."""
+        answer = fixtures.ENGLISH.replace("cleverest", "smartest")
+        doc = dict(direction="nl_en", exercise=self.row["content"], learner_answer=answer)
+        grade = fixtures.FakeSentenceProvider().grade(doc)
+        generator = sentence_generate.SentenceGenerator(pair=language_pairs.DEFAULT)
+        links = json.loads(json.dumps(fixtures.MEANING_LINKS).replace("cleverest", "smartest"))
+        review = dict(valid=True, links=links, reason="")
+        self.request.side_effect = [self._response(grade), {"output_text": json.dumps(review)}]
+        self.assertTrue(generator.grade(doc).correct)
+        review.update(valid=False, links=[], reason="Missing destination")
+        self.request.side_effect = [self._response(grade), {"output_text": json.dumps(review)}, self._response(grade)]
+        with self.assertRaisesRegex(ValueError, "Missing destination"):
+            generator.grade(doc)
+
+    def test_malformed_alignment_retries_only_the_review(self):
+        """A missing link in a paraphrase review cannot turn an acceptable synonym into a failure."""
+        answer = fixtures.ENGLISH.replace("cleverest", "smartest")
+        doc = dict(direction="nl_en", exercise=self.row["content"], learner_answer=answer)
+        grade = fixtures.FakeSentenceProvider().grade(doc)
+        generator = sentence_generate.SentenceGenerator(pair=language_pairs.DEFAULT)
+        bad = {"output_text": json.dumps(dict(valid=True, links=[], reason=""))}
+        self.request.side_effect = [self._response(grade), bad, bad]
+        with self.assertRaisesRegex(ValueError, "review was incomplete"):
+            generator.grade(doc)
+        names = [call.args[1]["text"]["format"]["name"] for call in self.request.call_args_list]
+        self.assertEqual(names, ["grade", "auditdecision", "auditdecision"])
+
+    def test_separated_evidence_still_needs_coverage(self):
+        """Interpret ellipses as two fragments, e.g. 'bere ... acqua' cannot cover missing 'solo'."""
+        link = dict(dutch=["Wasser trinken"], english=["bere ... acqua"])
+        review = sentence_practice.AuditDecision(valid=True, reason="", links=[link])
+        review.check_pair(dutch="Wasser trinken", english="bere acqua")
+        with self.assertRaisesRegex(ValueError, "solo"):
+            review.check_pair(dutch="Wasser trinken", english="bere solo acqua")
 
     def test_valid_feedback_needs_only_one_request(self):
         """Keep normal corrections fast and economical; e.g. the repair budget is unused when diagnostics already agree."""

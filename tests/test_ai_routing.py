@@ -14,6 +14,7 @@ from PySide6 import QtWidgets
 import lexifluent
 from lexifluent import ai_health, ai_http, ai_models, ai_profiles, ai_quota, ai_thinking
 from lexifluent import library_ai_settings, openai_client, resource_usage, whisper_cloud
+from lexifluent import language_pairs, sentence_generate, verb_generate, vocabulary_learning
 
 
 def _settings():
@@ -40,6 +41,15 @@ class RoutingTests(unittest.TestCase):
         fmt = {"type": "json_schema", "name": "example", "schema": {"type": "object"}}
         payload = {"input": "Hallo", "text": {"format": fmt}, "model": "unselected"}
         return openai_client.responses_api_request(self.args, payload)
+
+    def test_written_exercises_follow_practice_override(self):
+        """Separate live grading from later enrichment, e.g. Practice on OpenRouter and Vocabulary on Workers AI."""
+        vocab, practice, _ = self.settings.chain()
+        routes = ((ai_profiles.Purpose.PRACTICE, (practice.id,)), (ai_profiles.Purpose.VOCABULARY, (vocab.id,)))
+        with ai_profiles.snapshot(self.settings._replace(overrides=routes)):
+            for generator in (sentence_generate.SentenceGenerator, verb_generate.VerbGenerator):
+                self.assertEqual(generator(pair=language_pairs.DEFAULT).model, practice.text_label)
+            self.assertEqual(vocabulary_learning.LearningGenerator(pair=language_pairs.DEFAULT).model, vocab.text_label)
 
     def test_groq_client_identity(self):
         """Check both Groq POST paths at the wire boundary, e.g. a hosted Whisper probe."""

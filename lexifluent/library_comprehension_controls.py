@@ -157,7 +157,11 @@ class Card(written.WritingCard):
         grade, q = row['grade'], row['content']
         exact = row['model'] == comp.EXACT_MATCH
         explanation = '' if exact else grade['explanation']
-        self.show_feedback(written.Feedback(correct=row['score'] == 1, corrected=grade['corrected'], translation='',
+        # A fluent non-answer can be returned unchanged, e.g. "Ich weiß es nicht." is no correction.
+        corrected = grade['corrected']
+        if q['kind'] == 'open' and row['score'] < 1 and corrected.strip().casefold() == row['answer_text'].strip().casefold():
+            corrected = q['answer']
+        self.show_feedback(written.Feedback(correct=row['score'] == 1, corrected=corrected, translation='',
                                             explanation=explanation, errors=[]))
         title = i18n.tr('Well understood') if row['score'] == 1 else i18n.tr('Partly understood') if row['score'] else i18n.tr('Review the explanation')
         language = '' if row['language_correct'] is None else i18n.tr(' · language correct') if row['language_correct'] else i18n.tr(' · language errors corrected')

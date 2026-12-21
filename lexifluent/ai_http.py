@@ -6,6 +6,7 @@ import contextvars
 import http.client
 import io
 import json
+import math
 import threading
 import time
 from typing import NamedTuple
@@ -71,6 +72,10 @@ class InvalidOutput(RuntimeError):
     """Mark a provider reply as unusable for routing, e.g. malformed structured JSON."""
 
 
+class FilteredOutput(InvalidOutput):
+    """Keep an explicit refusal terminal, e.g. a chat provider's content filter."""
+
+
 class NetworkError(RequestError):
     """Distinguish a transport failure from a bad response, e.g. in a provider test."""
 
@@ -99,6 +104,19 @@ class UpstreamLimit(RequestError):
             return False
         return (metadata.get("provider_error_code") == "overloaded"
                 or "rate-limited upstream" in str(metadata.get("raw", "")).lower())
+
+
+def _daily_retry(body: str) -> str | None:
+    """Read OpenRouter's nested reset timestamp in milliseconds only for an exhausted daily allowance."""
+    try:
+        detail = json.loads(body)["error"]
+        headers = detail["metadata"]["headers"]
+        if "free-models-per-day" not in detail["message"] or int(headers["X-RateLimit-Remaining"]) != 0:
+            return None
+        seconds = math.ceil(int(headers["X-RateLimit-Reset"]) / 1000 - time.time())
+        return str(seconds) if 0 < seconds <= 86400 else None
+    except (ValueError, KeyError, TypeError, OverflowError):
+        return None
 
 
 # Worker-local purpose survives retries and provider switches within one text job.
@@ -221,6 +239,8 @@ class Request(NamedTuple):
                 status = f"HTTP {exc.code}"
                 # Daily quotas may request hours of backoff. Preserve the job for a later retry.
                 retry_after = exc.headers.get("Retry-After")
+                if not retry_after and exc.code == 429:
+                    retry_after = _daily_retry(body)
                 quota = self.route_quota and exc.code == 429
                 if quota or exc.code not in _RETRYABLE or attempt == retries or _delay(attempt, retry_after) > 90:
                     if exc.code == 429 and UpstreamLimit.matches(body):

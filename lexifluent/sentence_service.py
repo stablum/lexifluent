@@ -197,7 +197,7 @@ class SentenceService:
                                                                   "grade_version": listening_grade.VERSION})
         writing_learning = row["direction"] == sentences.Direction.EN_NL
         answer_key, source_key = ("dutch", "english") if writing_learning else ("english", "dutch")
-        # Approved alternatives may replace a saved lexeme with a synonym, which still needs per-word assessment.
+        # Only the audited target can skip grading. Synonyms still need a per-word assessment.
         exact = verb_practice.normalized(row["answer_text"]) == verb_practice.normalized(content[answer_key])
         report(i18n.tr('Checking your translation…'))
         if exact:

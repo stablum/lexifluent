@@ -93,10 +93,8 @@ class Capture(pd.BaseModel):
     provenance: dict
 
 
-class LearningGenerator(practice_ai.StructuredGenerator):
-    """Enrich existing corrections once without altering grades; e.g. recover a previously recorded veilig/zeker confusion."""
-
-    _purpose = ai_profiles.Purpose.VOCABULARY
+class GradingGenerator(practice_ai.StructuredGenerator):
+    """Keep lexical repairs on the exercise's own route, e.g. during a sentence correction."""
 
     def extract(self, document: dict) -> Corrections:
         """Reuse saved correction evidence rather than re-evaluating the answer; e.g. historical enrichment spends no question-generation tokens."""
@@ -120,6 +118,12 @@ class LearningGenerator(practice_ai.StructuredGenerator):
         except ValueError:
             grade = grade.model_copy(update={"vocabulary": self.extract(document).vocabulary})
         return grade
+
+
+class LearningGenerator(GradingGenerator):
+    """Use Vocabulary only for standalone enrichment, e.g. revisiting an old correction."""
+
+    _purpose = ai_profiles.Purpose.VOCABULARY
 
 
 def document(kind: str, row: dict) -> dict:

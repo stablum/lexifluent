@@ -63,6 +63,7 @@ class PerformanceTests(unittest.TestCase):
             else:
                 q, = doc["questions"]
                 self.assertCountEqual(q["blocks"], [t.lower() for t in tiles] + ["er", "obwohl"])
+                self.assertEqual((q["use"], q["leave_out"]), (len(tiles), 2))
                 result = {"verdicts": [dict(word_id=q["word_id"], rejection="", orders=[tiles])]}
             return json.dumps({"choices": [{"message": {"content": json.dumps(result)}}]}).encode()
 
@@ -153,6 +154,20 @@ class PerformanceTests(unittest.TestCase):
         writer = rows[task, "openai/gpt-oss-120b [low]"]
         self.assertEqual((writer.approved, writer.checked), (1, 2))
         self.assertEqual(rows["word_order/de-it/review", self.profile.spec.text_model].checked, 0)
+
+    def test_passage_question_batches_stay_on_generation_route(self):
+        """Count a passage once for approval, e.g. its question writer does not act as the reviewer."""
+        chain = (self.profile,)
+        with ai_performance.exercise("passage", self.pair) as job:
+            with job.writing():
+                for part in ("text", "questions", "questions"):
+                    ai_quota.route(chain, lambda _: part)
+            ai_quota.route(chain, lambda _: "audit")
+            job.checked(1, 1)
+        rows = {r.task: r.stats for r in self.ledger.results()}
+        draft = rows["passage/de-it/generate"]
+        self.assertEqual((draft.attempts, draft.approved, draft.checked), (3, 1, 1))
+        self.assertEqual(rows["passage/de-it/review"].attempts, 1)
 
     def test_routing_learns_by_exercise_and_stage(self):
         """A failed Word order draft leaves the same model eligible for review and phrase writing."""

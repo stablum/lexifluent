@@ -19,6 +19,7 @@ from tests import listening_fixtures as speech
 from tests import sentence_fixtures
 from lexifluent import comprehension as comp
 from lexifluent import comprehension_audio
+from lexifluent import comprehension_generate
 from lexifluent import comprehension_service
 from lexifluent import comprehension_stats
 from lexifluent import correction_queue
@@ -54,6 +55,66 @@ class ComprehensionTests(unittest.TestCase):
 
         row = next(row for row in self.db.comprehension_history(session) if row['kind'] == kind)
         return self.db.comprehension_open(row['id'])
+
+    def test_writer_cannot_swap_question_types_or_publish_ungrounded_words(self):
+        """Replay the HP mix and both single-kind cases, including a fabricated vocabulary tag."""
+        writer = comprehension_generate.Generator(pair=self.db.pair)
+
+        def respond(_args, payload):
+            """Use each named slot once, e.g. assemble the same question mix with local numbering."""
+            props = payload['text']['format']['schema']['properties']
+            if 'title' not in props:
+                context = json.loads(payload['input'])
+                self.assertEqual(context['sentences']['3'], 'Het besluit is nog niet definitief.')
+                self.assertEqual([w['word_id'] for w in context['targets']], [2])
+                self.assertLessEqual(len(props), 3)
+            return {'output_text': json.dumps(fixtures.writer_response(passage, props))}
+
+        words = [dict(word_id=1, lemma='fiets'), dict(word_id=2, lemma='slim')]
+        for mc, opened in ((5, 3), (2, 0), (0, 3)):
+            opts = fixtures.options(mc=mc, open=opened)
+            passage = fixtures.Provider().generate(dict(options=opts.model_dump(), words=words))
+            passage.targets[0].forms = ['absent']
+            with self.subTest(mc=mc, opened=opened), mock.patch('lexifluent.openai_client.responses_api_request', respond):
+                result = writer.generate(dict(options=json.loads(opts.content_key()), words=words))
+                result.check(opts, {1, 2})
+                self.assertEqual([t.word_id for t in result.targets], [2])
+                for q in result.questions:
+                    self.assertFalse(q.word_ids)
+                    if q.kind == 'mc':
+                        self.assertTrue(q.choices[q.correct_idx].text.startswith('Om eerst'))
+                        self.assertEqual(q.answer, q.choices[q.correct_idx].text)
+
+    def test_interrupted_question_batches_resume_after_restart(self):
+        """A rate limit on batch two must not spend quota on the same passage or first three questions again."""
+        opts = fixtures.options(mc=5, open=3, words=0)
+        passage = self.provider.generate(dict(options=opts.model_dump(), words=[]))
+        sizes = []
+
+        def respond(_args, payload):
+            """Interrupt one provider call and then honor the saved, shuffled question slots."""
+            data = json.loads(payload['input'])
+            props = payload['text']['format']['schema']['properties']
+            sizes.append(len(data['previous_prompts']) if 'previous_prompts' in data else None)
+            if len(sizes) == 3:
+                raise TimeoutError('question batch interrupted')
+            return {'output_text': json.dumps(fixtures.writer_response(passage, props))}
+
+        with mock.patch('lexifluent.openai_client.responses_api_request', respond):
+            engine = comprehension_service.ComprehensionService(self.db)
+            with self.assertRaises(TimeoutError):
+                engine.start(opts, lambda _: None)
+            saved = self.db.comprehension_pool(opts, engine.policy)
+            self.assertTrue(saved['writing'])
+            self.assertIsNone(self.db.comprehension_active('read'))
+            self.assertEqual(len(json.loads(saved['body_json'])['questions']), 3)
+            writer = comprehension_generate.Generator(pair=self.db.pair)
+            engine = comprehension_service.ComprehensionService(self.db, writer)
+            with mock.patch.object(writer, 'audit', side_effect=self.provider.audit):
+                session = engine.start(opts, lambda _: None)
+        self.assertEqual(sizes, [None, 0, 3, 3, 6])
+        self.assertEqual(self.db.comprehension_session(session)['passage_id'], saved['id'])
+        self.assertEqual(len(self.db.comprehension_history(session)), 8)
 
     def test_exact_open_answer_uses_the_passage_rubric_without_fixed_feedback(self):
         """Give full local credit using the approved criteria and no fixed-language explanation."""
@@ -204,7 +265,7 @@ class ComprehensionTests(unittest.TestCase):
         ]
         generate, audit = self.provider.generate, self.provider.audit
 
-        def generate_short_retry(document):
+        def generate_short_retry(document, **_kwargs):
             """Use short paragraphs after the first audit explains the level problem."""
 
             passage = generate(document)
@@ -248,7 +309,7 @@ class ComprehensionTests(unittest.TestCase):
 
         generate, audit = self.provider.generate, self.provider.audit
 
-        def use_one(document):
+        def use_one(document, **_kwargs):
             """Pick a single suitable candidate from the ranked list."""
 
             return generate(dict(document, words=document['words'][:1]))
@@ -276,19 +337,36 @@ class ComprehensionTests(unittest.TestCase):
         self.assertEqual(len(self.provider.audited), 1)
         self.assertFalse(self.provider.repaired)
 
-    def test_exact_quote_can_recover_its_unique_paragraph(self):
-        """Correct a misplaced paragraph number while leaving invented or ambiguous quotes for review."""
-
+    def test_repair_uses_numbered_evidence_and_keeps_original_kind(self):
+        """Bind even a single repair to its old type and the exact passage, e.g. a flagged choice."""
+        generator = comprehension_generate.Generator(pair=self.db.pair)
         passage = self.provider.generate({"options": self.opts.model_dump(mode="json"), "words": []})
-        wrong, ambiguous, missing = [question.evidence[0] for question in passage.questions]
-        wrong.paragraph = ambiguous.paragraph = missing.paragraph = 3
-        passage.paragraphs[1] += " De proef blijft open."
-        passage.paragraphs[0] += " De proef blijft open."
-        ambiguous.quote = "De proef blijft open."
-        missing.quote = "Dit citaat komt nergens voor."
-        fixed = passage.locate_evidence()
-        self.assertEqual([q.evidence[0].paragraph for q in fixed.questions], [1, 3, 3])
-        self.assertEqual(wrong.paragraph, 3)
+        rejected = (comp.QuestionIssue(key=2, explanation='Ambiguous choices'),)
+        data = fixtures.writer_response(passage, ['mc_2'])
+        with mock.patch('lexifluent.openai_client.responses_api_request') as send:
+            data['mc_2']['citations'] = [4, 4]
+            send.return_value = {'output_text': json.dumps(data)}
+            fixed = generator.repair_questions(passage, rejected, self.opts.level)
+            fixed.check(self.opts, set())
+            self.assertEqual(fixed.questions[0], passage.questions[0])
+            self.assertEqual(fixed.questions[2], passage.questions[2])
+            item, = fixed.questions[1].evidence
+            self.assertEqual(item.paragraph, 2)
+            self.assertIn(item.quote, passage.paragraphs[1])
+            data['mc_2']['citations'] = [999]
+            send.return_value = {'output_text': json.dumps(data)}
+            with self.assertRaisesRegex(comp.DraftRejected, 'outside the passage'):
+                generator.repair_questions(passage, rejected, self.opts.level)
+
+    def test_quote_among_short_choices_needs_repair(self):
+        """Catch a whole sentence as the odd answer to a pronoun question, even with exact evidence."""
+        passage = self.provider.generate({"options": self.opts.model_dump(mode="json"), "words": []})
+        question = passage.questions[0]
+        for choice, text in zip(question.choices, ("De boot", passage.paragraphs[0], "De muis", "De bal"), strict=True):
+            choice.text = text
+        with self.assertRaisesRegex(comp.DraftRejected, "stands out by length") as rejected:
+            passage.check(self.opts, set())
+        self.assertEqual([q.key for q in rejected.exception.questions], [question.key])
 
     def test_bad_evidence_is_repaired_before_independent_review(self):
         """Replace a bad quote on a fixed passage before asking the auditor to solve it."""
@@ -296,7 +374,7 @@ class ComprehensionTests(unittest.TestCase):
         generate, repair = self.provider.generate, self.provider.repair_questions
         quote = 'Het besluit is nog niet definitief.'
 
-        def bad_quote(document):
+        def bad_quote(document, **_kwargs):
             """Simulate a quote that paraphrases the source."""
 
             passage = generate(document)

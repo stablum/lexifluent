@@ -116,7 +116,10 @@ class ComprehensionReviewDbMixin:
             grade.check(row['answer_text'], question)
             feedback = grade.model_dump(mode='json')
             feedback.update(correct=grade.score == 1, evidence=[e.model_dump() for e in question.evidence])
-            self._comprehension_result(conn, row, feedback, grade.score, grade.language_correct, policy)
+          # An unsupported language failure (e.g. a grammatical non-answer) cannot count against writing accuracy.
+            if not (grade.language_correct or grade.errors or grade.vocabulary):
+                feedback['language_correct'] = None
+            self._comprehension_result(conn, row, feedback, grade.score, feedback['language_correct'], policy)
             for word in grade.words:
                 if word.correct is not None:
                     lookup = conn.execute('SELECT lookup_id FROM comprehension_targets WHERE passage_id=? AND word_id=?', (row['passage_id'], word.word_id)).fetchone()

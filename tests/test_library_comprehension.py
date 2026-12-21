@@ -198,6 +198,25 @@ class ComprehensionFlowTests(unittest.TestCase):
         self.assertTrue(panel.rect().contains(view.action.mapTo(panel, view.action.rect().bottomRight())))
         self.assertEqual(practice_activity.read(self.db).answers, 3)
 
+    def test_unchanged_incomplete_answer_shows_audited_example(self):
+        """A fluent non-answer earns no content credit and must not appear as its own correction."""
+        panel = self._panel(mc=0, open=1)
+        row = panel._run.row
+        answer = 'Ik weet het niet.'
+        question = row['content']
+        grade = self.provider.grade(dict(question=question))
+        for item in grade.criteria:
+            item.met = False
+        self.provider.grade_result = grade.model_copy(update=dict(corrected=answer, language_correct=False))
+        panel._view.card.editor.setPlainText(answer)
+        panel._view.action.click()
+        self._wait(lambda: self.db.comprehension_get(row['id'])['grade'] is not None)
+        panel._jump(row['id'])
+        self.assertEqual(panel._view.card._correction.text(), question['answer'])
+        self.assertIsNone(self.db.comprehension_get(row['id'])['language_correct'])
+        self.assertNotIn("language errors", panel._view.card._verdict.text())
+        self.assertEqual(self.db.comprehension_get(row['id'])['answer_text'], answer)
+
     def test_retry_rechecks_saved_draft_when_previous_round_can_be_resumed(self):
         """Try again continues the requested preparation while an earlier round stays resumable."""
 

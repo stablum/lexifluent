@@ -77,6 +77,13 @@ class WordUse(practice.Content):
     features: list[Form] = pd.Field(min_length=1, max_length=5)
     explanation: str = pd.Field(min_length=3, max_length=700)
 
+    @pd.field_validator("features")
+    @classmethod
+    def distinct_features(cls, values: list[Form]) -> list[Form]:
+        """Count each grammatical feature once, e.g. a repeated plural tag before independent review."""
+
+        return list(dict.fromkeys(values))
+
 
 class Draft(practice.Content):
     """Pair natural sentences around saved learning targets; e.g. supporting vocabulary is freely allowed."""
@@ -102,12 +109,12 @@ class Draft(practice.Content):
         if self.scene not in SCENES or (not plan["allow_context_change"] and self.scene != plan["scene"]):
             raise ValueError("The sentence changed its requested life context")
         for row in self.words:
+            if "base" in row.features and len(row.features) > 1:
+                raise ValueError(f"Choose either base alone or specific grammatical tags for word {row.word_id}.")
             for language, text, forms in (("learning", self.dutch, row.dutch_forms), ("reference", self.english, row.english_forms)):
                 for form in forms:
                     if not form.strip() or form.casefold() not in text.casefold():
                         raise ValueError(f"The {language} evidence {form!r} for word {row.word_id} is absent from its sentence; use exact substrings.")
-            if len(row.features) != len(set(row.features)):
-                raise ValueError("Duplicate word-form targets")
         if any(not text.strip() or len(text) > 1000 for text in self.alternatives):
             raise ValueError("Invalid accepted sentence alternative")
         return ids
@@ -132,17 +139,22 @@ class MeaningLink(practice.Content):
     dutch: list[str] = pd.Field(min_length=1)
     english: list[str] = pd.Field(min_length=1)
 
+    @pd.field_validator("dutch", "english")
+    @classmethod
+    def split_fragments(cls, pieces: list[str]) -> list[str]:
+        """Parse separated evidence such as 'bere ... acqua' before checking every span and intervening word."""
+        return [part.strip() for piece in pieces for part in re.split(r"\s+(?:\.{3}|…)\s+", piece)]
+
 
 class AuditDecision(Decision):
     """Require evidence beyond the saved words; e.g. 'from the menu' needs a Dutch counterpart."""
 
     links: list[MeaningLink]
 
-    def check(self, draft: Draft) -> None:
+    def check_pair(self, *, dutch: str, english: str) -> None:
         """Check that accepted links exist and cover both texts; e.g. a fabricated counterpart cannot pass."""
 
-        for field, role in (("dutch", "learning"), ("english", "reference")):
-            text = getattr(draft, field)
+        for field, role, text in (("dutch", "learning", dutch), ("english", "reference", english)):
             covered = set()
             for link in self.links:
                 for fragment in getattr(link, field):
@@ -215,6 +227,27 @@ class Grade(practice.Content):
     errors: list[Error] = pd.Field(max_length=15)
     vocabulary: list[learning.Correction] = pd.Field(max_length=10)
 
+    @classmethod
+    def for_targets(cls, targets: list[dict]) -> type[Grade]:
+        """Constrain the wire format to saved targets, e.g. one noun cannot acquire extra tense results."""
+        ids = tuple(word["word_id"] for word in targets)
+        features = tuple(dict.fromkeys(f for word in targets for f in word["features"]))
+        counts = [len(word["features"]) for word in targets]
+        form = pd.create_model("FormResult", __base__=FormResult, feature=(Literal[features], ...))
+        bounds = pd.Field(min_length=min(counts), max_length=max(counts))
+        word = pd.create_model("WordResult", __base__=WordResult, word_id=(Literal[ids], ...), forms=(list[form], bounds))
+        size = pd.Field(min_length=len(ids), max_length=len(ids))
+        return pd.create_model("Grade", __base__=cls, words=(list[word], size))
+
+    def orient(self, source: str, target: str) -> None:
+        """Recover only an exact reversal of the audited pair, e.g. German feedback for an Italian answer."""
+        if self.correct or (self.corrected, self.corrected_meaning) != (source, target):
+            return
+        self.corrected, self.corrected_meaning = target, source
+        for error in self.errors:
+            if error.correction == source:
+                error.correction = target
+
     def check(self, answer: str, content: dict, direction: str) -> None:
         """Reject fabricated or inconsistent diagnostics; e.g. a whole-sentence failure cannot blindly punish unrelated words."""
 
@@ -228,9 +261,16 @@ class Grade(practice.Content):
             raise ValueError("Correction contradicts the punctuation and spelling policy")
         affected = set()
         source = content["english" if direction == "en_nl" else "dutch"]
+        if direction != "listen_nl":
+            target = content["dutch" if direction == "en_nl" else "english"]
+            original = verb_practice.normalized(source)
+            if original != verb_practice.normalized(target) and verb_practice.normalized(self.corrected) == original:
+                raise ValueError("The correction copies the source instead of translating it into the answer language.")
         for error in self.errors:
-            if any(not form.strip() or form not in source for form in error.source_forms):
-                raise ValueError("Correction evidence was absent from the original source sentence")
+            for form in error.source_forms:
+                if not form.strip() or form not in source:
+                    raise ValueError(f"Correction evidence was absent from the original source sentence: {form!r}. "
+                                     "Copy an exact source span or use [] for a global error.")
             if error.evidence and error.evidence.casefold() not in answer.casefold():
                 raise ValueError("Correction evidence was absent from the submitted sentence")
             if len(error.word_ids) != len(set(error.word_ids)) or not set(error.word_ids) <= set(words):
@@ -242,7 +282,8 @@ class Grade(practice.Content):
         for word in self.words:
             features = {row.feature for row in word.forms}
             if len(features) != len(word.forms) or features != expected[word.word_id]:
-                raise ValueError("A grammatical form was omitted or invented in grading")
+                required = sorted(expected[word.word_id])
+                raise ValueError(f"Return exactly the features {required} for word {word.word_id}, using null if unassessable.")
             if any(row.correct is False for row in word.forms) and word.form_correct is not False:
                 raise ValueError("An inflection result contradicts its word grade")
             if not word.correct and word.word_id not in affected:

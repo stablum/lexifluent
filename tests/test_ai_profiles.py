@@ -294,6 +294,23 @@ class ProviderRequestTests(unittest.TestCase):
                     retry = json.loads(send.call_args_list[1].args[0].body)
                     self.assertEqual(retry["response_format"]["type"], "json_schema")
 
+    def test_cloudflare_quiz_cue_grammar_keeps_local_bounds(self):
+        """A grammar-safe cue still rejects a newline or 81 characters after a function response."""
+        from lexifluent import practice
+
+        import jsonschema
+
+        schema = practice.WordDraft.model_json_schema()
+        cue = schema["properties"]["cue"]
+        wire = openai_client._cloudflare_grammar(schema)["properties"]["cue"]
+        self.assertEqual(wire["pattern"], cue["pattern"])
+        self.assertNotIn("maxLength", wire)
+        self.assertEqual(cue["maxLength"], 80)
+        for value in ("a" * 81, "two\nlines"):
+            validator = jsonschema.Draft202012Validator(cue)
+            with self.assertRaises(openai_client.StructuredOutputError):
+                openai_client._validate_cloudflare_result({"output_text": json.dumps(value)}, validator)
+
     def test_cloudflare_grammar_failure_retries_in_json_object_mode(self):
         """Recover from error 8007 while rejecting invalid JSON even if Cloudflare accepts the request."""
 

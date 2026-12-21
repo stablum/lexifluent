@@ -16,6 +16,17 @@ class Exercise:
         self._key = f"{track}/{pair.key}"
         self._stage = stage
         self._author: usage.Result | None = None
+        self._writing = False
+
+    @contextlib.contextmanager
+    def writing(self):
+        """Keep all parts of one draft in generation, e.g. a passage and its question batches."""
+        self._writing = True
+        try:
+            yield
+        finally:
+            self._writing = False
+            self._stage = "review"
 
     @property
     def task(self) -> str:
@@ -25,8 +36,9 @@ class Exercise:
     def received(self, result: usage.Result) -> None:
         """After the initial draft, subsequent calls in this batch independently review it."""
         if self._stage in {"generate", "repair"}:
-            self._author = result
-            self._stage = "review"
+            self._author = self._author or result
+            if not self._writing:
+                self._stage = "review"
 
     def checked(self, approved: int, total: int) -> None:
         """Count only completed evaluations against the writer, e.g. omit interrupted audits."""

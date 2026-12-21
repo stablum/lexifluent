@@ -107,7 +107,7 @@ class Service:
         for row, target in zip(rows, targets, strict=True):
             draft = drafts[row["word_id"]]
             try:
-                draft.check(row["word_id"], opts)
+                draft.check(row["word_id"], opts, language=self._db.pair.learning)
                 if draft.pattern != target["pattern"]:
                     raise ValueError("Keep the requested clause or verb-order pattern.")
             except ValueError as exc:
