@@ -144,6 +144,18 @@ class OrderTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "comma"):
             proposal.as_draft("de").check(1, opts, language="de")
 
+    def test_german_phrase_cannot_leave_its_article_behind(self):
+        """Reject the HP's split noun phrase without confusing a separable verb with an article."""
+        opts = word_order.Options(variant=word_order.Variant.PHRASES, extras=0)
+        tiles = ["Heute weht ein", "starker Wind,", "obwohl die Sonne", "hell am Himmel steht"]
+        draft = word_order.Proposal(word_id=1, tiles=tiles, pattern="fronting", target_form="Wind", extras=[],
+                                    english="Oggi soffia un vento forte, sebbene il sole splenda luminoso nel cielo.",
+                                    explanation="Il verbo va alla fine della subordinata.")
+        with self.assertRaisesRegex(ValueError, "article"):
+            draft.as_draft("de").check(1, opts, language="de")
+        draft.tiles = ["Der Mann kauft ein", "und geht danach", "bei starkem Wind", "nach Hause"]
+        draft.as_draft("de").check(1, opts, language="de")
+
     def test_literal_solutions_in_both_modes(self):
         """Only complete matching blocks count, e.g. no numeric IDs or rewritten phrases."""
         for variant in word_order.Variant:
@@ -152,25 +164,81 @@ class OrderTests(unittest.TestCase):
             draft, = self.provider.generate([target], opts)
             tiles = draft.prompt_blocks[:len(draft.tiles)]
             alt = tiles[1:] + tiles[:1]
-            result = dict(word_id=1, rejection="", orders=[alt, tiles])
-            solution, = word_order_generate.Verdicts(verdicts=[result]).verdicts
+            result = dict(rejection="", orders=[alt, tiles])
+            solution = word_order_generate.Solution(**result)
             verdict = solution.verdict(draft)
             verdict.check(draft)
             self.assertEqual(verdict.orders[0], list(range(1, len(tiles))) + [0])
             with self.assertRaises(ValueError):
-                word_order_generate.Verdicts(verdicts=[dict(result, orders=[list(range(len(tiles)))])])
+                word_order_generate.Solution(**dict(result, orders=[list(range(len(tiles)))]))
             for block in ("unknown", tiles[1], draft.extras[0].text):
                 bad = dict(result, orders=[tiles, [block, *tiles[1:]]])
-                solution, = word_order_generate.Verdicts(verdicts=[bad]).verdicts
+                solution = word_order_generate.Solution(**bad)
                 with self.assertRaises(ValueError):
                     solution.verdict(draft).check(draft)
+
+    def test_blind_schema_hides_solution_and_audit_checks_translation(self):
+        """Bind every block to its own bank and reject missing details even after blind agreement."""
+        generator = word_order_generate.Generator(pair=self.db.pair)
+        opts = word_order.Options(count=1)
+        target = dict(word_id=1, lemma="lopen", meaning="walk", pattern="subordinate")
+        draft, = self.provider.generate([target], opts)
+        tiles = draft.prompt_blocks[:len(draft.tiles)]
+        alt = tiles[1:] + tiles[:1]
+        result = {"q_1": dict(rejection="", orders=[tiles, alt])}
+        incomplete = dict(valid=True, reason="", links=[dict(dutch=["ik"], english=["I"])])
+        with (
+            mock.patch("lexifluent.word_order_generate.random.shuffle", lambda bank: bank.reverse()),
+            mock.patch("lexifluent.openai_client.responses_api_request") as call,
+        ):
+            rejected = dict(valid=False, reason="Invalid order")
+            audit = {"q_1": incomplete, "alt_1_0": rejected}
+            call.side_effect = [{"output_text": json.dumps(obj)} for obj in (result, audit)]
+            verdict, = generator.audit([(target, draft)], opts.variant)
+            self.assertFalse(verdict.valid)
+            self.assertIn("without a matched counterpart", verdict.reason)
+            solve, review = [entry.args[1] for entry in call.call_args_list]
+            blind = json.loads(solve["input"])["questions"]["q_1"]
+            self.assertEqual(blind["blocks"], draft.prompt_blocks[::-1])
+            self.assertNotIn("dutch", blind)
+            order = solve["text"]["format"]["schema"]["$defs"]["q_1"]["properties"]["orders"]["items"]
+            self.assertEqual(order["items"]["enum"], blind["blocks"])
+            self.assertEqual(order["minItems"], len(tiles))
+            confirmed = json.loads(review["input"])["questions"]["q_1"]
+            self.assertEqual(confirmed["dutch"], draft.dutch)
+            self.assertEqual(confirmed["alternatives"], {"alt_1_0": " ".join(draft.tiles[1:] + draft.tiles[:1])})
+            incomplete["links"] = [dict(dutch=[draft.dutch], english=[draft.english])]
+            call.side_effect = [{"output_text": json.dumps(obj)} for obj in (result, audit)]
+            verdict, = generator.audit([(target, draft)], opts.variant)
+            verdict.check(draft)
+            self.assertEqual(verdict.orders, [list(range(len(tiles)))])
+
+    def test_structural_repair_keeps_word_and_pattern_within_budget(self):
+        """A duplicated tile gets one targeted retry, e.g. no third draft for a one-question round."""
+        original = self.provider.generate
+        requests = []
+
+        def duplicate(targets, opts):
+            """Repeat the same broken extra to verify the replacement budget."""
+            requests.extend(targets)
+            draft, = original(targets, opts)
+            draft.extras[0].text = draft.tiles[0]
+            return [draft]
+
+        with mock.patch.object(self.provider, "generate", side_effect=duplicate), self.assertRaises(practice_round.IncompleteRound):
+            self.engine.start(word_order.Options(count=1), lambda _: None)
+        first, repair = requests
+        self.assertEqual(repair["word_id"], first["word_id"])
+        self.assertEqual(repair["pattern"], first["pattern"])
+        self.assertEqual(repair["previous_draft"]["tiles"][0], repair["previous_draft"]["extras"][0]["text"])
+        self.assertIn("distinct", repair["quality_feedback"])
 
     def test_legacy_numeric_stock_is_skipped(self):
         """A previously staged question cannot enter a fresh round after the audit changes."""
         opts = word_order.Options(count=1)
         self.engine.start(opts, lambda _: None, background=True)
         with self.db._connect() as conn:
-            conn.execute("UPDATE word_order_questions SET prompt_version=2")
+            conn.execute("UPDATE word_order_questions SET prompt_version=3")
         with self.assertRaises(practice_ready.RoundNotReady):
             self.engine.start(opts, lambda _: None, cached_only=True)
         self.assertFalse(self.db.word_order_stock(opts, practice_ready.question_policy(self.engine)))

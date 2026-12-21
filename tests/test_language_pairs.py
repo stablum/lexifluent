@@ -471,11 +471,11 @@ class LanguagePairTests(unittest.TestCase):
                 audit_started.set()
                 self.assertTrue(release.wait(10))
                 questions = json.loads(data["messages"][1]["content"])["questions"]
-                decisions = []
+                decisions = {}
                 for q in questions:
                     idx = next((i for i, text in enumerate(q["choices"]) if text.startswith("Om eerst")), None)
-                    decisions.append(dict(key=q["key"], valid=True, answer_idx=idx, unsupported_word_ids=[], explanation="OK"))
-                result = dict(questions=decisions, passage_issue="")
+                    decisions[f'q_{q["key"]}'] = dict(valid=True, answer_idx=idx, unsupported_word_ids=[], unasked_criteria=[], explanation="OK")
+                result = dict(decisions, passage_issue="")
             return {"choices": [{"message": {"content": json.dumps(result)}, "finish_reason": "stop"}]}
 
         with (

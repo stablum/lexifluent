@@ -1,6 +1,7 @@
 """Define bilingual sentence-building questions and instant, alternative-aware grading."""
 
 import enum
+from itertools import pairwise
 import re
 
 import pydantic as pd
@@ -69,8 +70,9 @@ class Proposal(practice.Content):
     """Receive the source sentence once as tiles, e.g. a finite verb separate from its subject."""
 
     word_id: int
-    english: str = pd.Field(min_length=12, max_length=330)
     tiles: list[str] = pd.Field(min_length=4, max_length=10)
+    # Generate the statement before its translation, e.g. avoid copying German into the first text field.
+    english: str = pd.Field(min_length=12, max_length=330, description="Complete reference-language translation of the tiles.")
     extras: list[Extra] = pd.Field(max_length=4)
     pattern: str
     explanation: str = pd.Field(min_length=16, max_length=850)
@@ -107,9 +109,10 @@ class Draft(Proposal):
 
         phrases = opts.variant == Variant.PHRASES
         minimum, maximum = opts.variant.tile_limits
-        if (self.word_id != word_id or self.pattern not in opts.variant.patterns
-                or len(self.extras) != opts.extras or not minimum <= len(self.tiles) <= maximum):
-            raise ValueError("Sentence builder targets, patterns or extra block counts do not match")
+        if self.word_id != word_id or self.pattern not in opts.variant.patterns or not minimum <= len(self.tiles) <= maximum:
+            raise ValueError("Sentence builder targets, patterns or tile counts do not match")
+        if len(self.extras) != opts.extras:
+            raise ValueError(f"Supply {opts.extras} distinct distractors that differ from every solution block.")
         labels = [normalized(tile) for tile in self.bank]
         limit = 95 if phrases else 60
         if (not all(labels) or len(set(labels)) != len(labels)
@@ -124,6 +127,13 @@ class Draft(Proposal):
         if normalized(self.english) == normalized(self.dutch):
             raise ValueError("The reference translation copies the learning-language sentence.")
         if language == "de":
+            if phrases:
+                # Check the noun too. A final "ein" can be a verb particle, e.g. "kauft ein".
+                for left, right in pairwise(self.tiles):
+                    if not re.search(r"\b(?:der|die|das|dem|den|des|ein(?:e[smnr]?)?)$", left, re.I):
+                        continue
+                    if re.match(r"(?:[a-zäöüß]+e[smnr]?\s+)?[A-ZÄÖÜ]", right):
+                        raise ValueError("Keep the German article, modifiers and noun together in one phrase.")
             # A comma elsewhere, e.g. before a relative clause, cannot separate the reason clause.
             for match in re.finditer(r"\b(\w+)\s+(?:weil|obwohl|sodass)\b", self.dutch, re.I):
                 if match[1].casefold() not in {"und", "oder", "auch", "nur", "gerade", "nicht", "aber", "sondern"}:

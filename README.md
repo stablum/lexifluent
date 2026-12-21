@@ -4283,7 +4283,12 @@ vocabulary, reduce the round size or enable early review to fill the round.
 Generation and a separate quality audit use the configured **Practice**
 providers and structured responses. Audits check naturalness, saved senses,
 matching bilingual meaning and evidence for each form. Duplicate form tags
-count once. A draft cannot mix the base form with a specific grammatical tag.
+count once. If a provider labels a word both **base** and **singular**, only
+**singular** goes to review. Where the part of speech is unknown, the writer
+chooses the form freely. Lexifluent can swap reversed form labels when every
+fragment is present on the other side. The reviewer still checks both
+languages, each word and its features. Conflicting singular and plural tags
+prevent approval.
 The audit also aligns exact phrases across
 both sentences, including supporting details outside the saved targets such as
 where an action happens or what it applies to. Local checks reject approvals
@@ -4344,7 +4349,9 @@ older exercises. Before awarding full credit, a separate request compares
 the submitted translation with the source, without seeing the example answer
 or the first verdict. It must account for both whole sentences, including
 details such as time and place. This uses additional provider quota and can
-use the same model. An incomplete alignment gets one review-only retry.
+use the same model. The same check applies when the grader proposes a
+correction that differs from the approved translation. An incomplete
+alignment gets one review-only retry.
 
 The grader validates the complete response **before** enriching vocabulary or
 committing feedback. A malformed or contradictory response receives at most one
@@ -4352,11 +4359,14 @@ repair request with the rejected proposal and the specific validation reason.
 For example, an error cannot simultaneously fail a target whose meaning and
 tested forms were assessed as correct. The grader must account for every
 saved word and its features. If the provider swaps the two audited sentences
-exactly, Lexifluent restores the requested answer language. A copied source
+exactly, Lexifluent restores the requested answer language. It can also use
+the approved pair when every target meaning failed, both feedback fields
+repeat the same text, a correction quotes the entire prompt and there are
+no vocabulary additions. A copied source
 sentence cannot serve as the translation when the audited texts differ.
 Persistent disagreement, uncertainty and unresolved provider failures leave
 the saved attempt pending for **Retry correction**. They do not lower your
-score. New translation corrections record grading policy version 8.
+score. New translation corrections record grading policy version 9.
 
 The first typed attempt and its queue entry commit **together before correction
 starts**. One application-owned worker corrects queued sentences in submission
@@ -4522,10 +4532,12 @@ Phrase and clause order, plus exactly the selected number of extra blocks.
 The reference text must translate the sentence. Newly generated exercises
 are rejected locally if the translation just copies the original, even
 with different case or punctuation. German clauses with *weil*, *obwohl*
-or *sodass* also need a comma in the sentence. The independent solver knows
+or *sodass* also need a comma in the sentence. German phrase rounds check
+for an article left on the previous tile, as in *Heute weht ein | starker Wind*.
+The independent solver knows
 how many blocks to leave out and must identify the distractors itself.
 Both modes check the shuffled
-blocks independently before saving. From 0.8.27, new rounds in both modes
+blocks independently before saving. From 0.8.30, new rounds in both modes
 skip questions prepared under the older review rules. Rounds already in
 progress and recorded scores keep their original answers and grading.
 
@@ -4537,13 +4549,21 @@ correction shows the original capitalization. Each mode has its own **Round
 options**, drafts, standby and progress. Options include round length, extra
 blocks and early vocabulary review.
 
+When you request one to three distractors, the writer can supply one spare
+to replace a duplicate. The exercise still has exactly the requested number.
+A malformed draft can get a focused repair for the same word and pattern
+within the round’s existing limit of two draft attempts per requested item.
+
 An independent solver reconstructs the sentence from shuffled block text
-without seeing the writer’s order. Lexifluent maps the returned words and
-phrases to block IDs locally. The solver must reproduce the writer’s full
-sentence. It can also approve alternative orders using the same blocks.
-If the two disagree or a solution changes, repeats, omits or adds a block,
-Lexifluent rejects the exercise and tries a replacement within the round’s
-preparation budget. **Check answer** grades locally. For a wrong
+without seeing the writer’s order. Each question has a separate response
+slot restricted to its own bank and the required number of blocks.
+Lexifluent maps the returned text to block IDs locally. The solver must
+reproduce the writer’s full sentence before another request checks grammar
+and aligns the two languages. That check costs additional provider quota.
+Each proposed alternative needs its own approval. If another set of blocks
+also works, the exercise is ambiguous and gets rejected. Every accepted
+order must use each required block exactly once. **Check answer** grades
+locally. For a wrong
 answer, the dark, color-outlined blocks move along curved paths within **Your
 sentence**, starting in your submitted order. Extra blocks move out and
 missing blocks slide in. Replay the movement or scrub through it with the
@@ -4595,8 +4615,10 @@ type, including during repairs. The writer first creates one passage, then
 writes up to three questions per request. A default round takes two writing
 requests before review. Five multiple-choice and three open questions take
 four. A timeout or rate limit during writing preserves the passage and
-completed question batches. Retrying with the same options and provider
-configuration continues from the first missing batch, even after restart.
+saved questions. A malformed batch gets one retry. If only question five
+cites a nonexistent sentence, Lexifluent saves four and six and requests
+five again. Retrying with the same options and provider configuration fills
+only empty slots, even after restart.
 The draft stays unavailable for practice until the entire set passes review.
 The writer cites sentence numbers and Lexifluent copies the original
 text into the evidence. Optional vocabulary tags without matching
@@ -4605,9 +4627,15 @@ three distractors and flags answers that stand out by length. A repeated
 prompt or the same answer tied to the same supporting sentence triggers
 repair of the later question. The other questions stay in place.
 
-Independent review solves every choice
+Independent review has a required response slot for each question. It solves every choice
 question without the proposed answer key, checking that exactly one option is
 supported and the other plausible answers are wrong for a concrete reason.
+It flags open questions whose scoring criteria demand an unrequested detail,
+repeat a given fact or would deny the example answer full credit. For
+example, asking which object someone used should not require restating
+why they used it. From 0.8.30, fresh rounds use the new review rules. A
+partly written passage from the previous policy can finish under the new
+review. Existing sessions and recorded grades retain their original rubric.
 Questions cover detail, inference, cause, argument, tone and reference; weak
 question skills help guide future composition. Every question retains exact
 supporting quotes and paragraph references. Evidence and counts are checked
@@ -4644,6 +4672,9 @@ the application's durable background queue, so you can continue immediately.
 Partial comprehension is the proportion of fixed content criteria met; accurate
 paraphrases are accepted and grammar is tracked separately. A 50% content answer
 therefore shows real progress even when the whole answer is not yet correct.
+The grader must return the exact rubric keys and the selected word IDs.
+An incomplete or malformed assessment gets one repair attempt. An explicitly
+uncertain assessment stays pending for the learner to retry.
 Pending or failed corrections have no fabricated zero score. If the grader
 repeats an incomplete answer unchanged, feedback shows the reviewed example
 instead. A language failure with no recorded error or verified vocabulary
@@ -4699,7 +4730,7 @@ accuracy, skills, shared vocabulary evidence, confusions and round history.
 once, including pending corrections; replaying a recording adds no answer credit.
 
 ```powershell
-python -m unittest tests.test_comprehension tests.test_library_comprehension -v
+python -m unittest tests.test_comprehension tests.test_comprehension_writing tests.test_library_comprehension -v
 ```
 
 ### Listening Practice

@@ -496,6 +496,31 @@ class SentenceLanguageTests(unittest.TestCase):
     pair = language_pairs.LanguagePair.parse("en-it")
 
     @mock.patch("lexifluent.openai_client.responses_api_request")
+    def test_only_audited_normalizations_can_become_exercises(self, request):
+        """Replay the HP's form errors, e.g. reversed German and Italian labels with an extra base tag."""
+        generator = sentence_generate.SentenceGenerator(pair=language_pairs.LanguagePair.parse("de-it"))
+        plan = dict(anchor_word_id=7, scene="home", allow_context_change=False, max_words=1,
+                    words=[dict(word_id=7, surface="Tisch", meaning="tavolo")])
+        word = dict(word_id=7, learning_forms=["tavolo"], reference_forms=["Tisch"],
+                    features=["singular", "base"], explanation="Tisch è singolare.")
+        draft = dict(anchor_word_id=7, scene="home", learning_text="Der Tisch ist neu.", reference_text="Il tavolo è nuovo.",
+                     words=[word], alternatives=[], explanation="Si parla del tavolo.")
+        audit = {"q_7": dict(valid=False, reason="Independent rejection", links=[])}
+        request.side_effect = [{"output_text": json.dumps(obj)} for obj in ({"questions": [draft]}, audit)]
+        result, = generator.generate([plan], sentences.Direction.LISTEN, [])
+        reviewed = json.loads(request.call_args.args[1]["input"])["questions"]["q_7"]["draft"]
+        self.assertEqual(reviewed["words"], [dict(word, learning_forms=["Tisch"], reference_forms=["tavolo"],
+                                                  features=["singular"])])
+        self.assertFalse(result["verdict"]["valid"])
+        self.assertEqual(result["verdict"]["reason"], "Independent rejection")
+        for defect in (dict(learning_forms=["Tisch"], reference_forms=["Tisch"]), dict(features=["singular", "plural"])):
+            with self.subTest(defect=defect):
+                bad = dict(draft, words=[dict(word, **defect)])
+                request.side_effect = [{"output_text": json.dumps({"questions": [bad]})}]
+                result, = generator.generate([plan], sentences.Direction.EN_NL, [])
+                self.assertFalse(result["verdict"]["valid"])
+
+    @mock.patch("lexifluent.openai_client.responses_api_request")
     def test_generation_and_audit_use_explicit_language_roles(self, request) -> None:
         """Generate and audit both directions and dictation without Dutch or English in the course."""
 

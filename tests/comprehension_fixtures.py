@@ -96,7 +96,7 @@ class Provider:
             raise OSError('Auditor unavailable')
         flag = self.reject_first and len(self.audited) == 1
         return comp.Audit(passage_issue='', questions=[
-            comp.AuditQuestion(key=q.key, valid=not (flag and q.key == 1), answer_idx=q.correct_idx, unsupported_word_ids=[],
+            comp.AuditQuestion(key=q.key, valid=not (flag and q.key == 1), answer_idx=q.correct_idx, unsupported_word_ids=[], unasked_criteria=[],
                                explanation='Vraag 2 verraadt het antwoord.' if flag and q.key == 1 else 'Eenduidig onderbouwd.')
             for q in passage.questions])
 

@@ -165,7 +165,7 @@ class ComprehensionService:
                 with ai_performance.exercise(track.value, self._db.pair, "repair") as repair:
                     with repair.writing():
                         fixed = self._provider.repair_questions(passage, exc.questions, opts.level)
-            except (ValueError, openai_client.StructuredOutputError) as err:
+            except ValueError as err:
                 raise comp.DraftRejected(f'{exc}\n{err}') from err
             pid = self._db.comprehension_cache(fixed, opts, words, self.policy, replaces=(row['id'], str(exc)))
         try:
@@ -185,7 +185,7 @@ class ComprehensionService:
         for attempt in range(2):
             try:
                 verdict = self._provider.audit(passage, opts.level)
-                self._db.comprehension_approve(passage_id, verdict)
+                self._db.comprehension_approve(passage_id, verdict, version=comprehension_generate.VERSION)
             except (comp.AuditIncomplete, pd.ValidationError, openai_client.StructuredOutputError) as exc:
                 if attempt:
                     raise comp.AuditIncomplete('The independent passage review was incomplete.') from exc
@@ -230,8 +230,13 @@ class ComprehensionService:
             if pid:
                 self._db.comprehension_reject(pid, str(exc))
             raise
-        except (pd.ValidationError, openai_client.StructuredOutputError) as exc:
-            if pid:
+        except openai_client.StructuredOutputError as exc:
+            # A malformed question response says nothing about an already saved passage.
+            if pid is not None:
+                raise
+            raise comp.DraftRejected('The generated passage has an invalid structure.') from exc
+        except pd.ValidationError as exc:
+            if pid is not None:
                 self._db.comprehension_reject(pid, str(exc))
             raise comp.DraftRejected('The generated round has an invalid structure.') from exc
         save(passage)

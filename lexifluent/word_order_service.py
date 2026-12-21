@@ -84,6 +84,14 @@ class Service:
                     approved = self._audit_batch(batch, build.opts, stock, patterns, policy)
                     job.checked(len(approved), len(batch))
                 ready.update(approved)
+                # Spend replacement slots on actionable feedback before switching to unrelated words.
+                repair = [row for row in batch if row.get("previous_draft") and row["word_id"] not in ready]
+                if repair := build.take(repair):
+                    build.batch(ready, i18n.tr("Preparing checked replacement questions…"))
+                    with ai_performance.exercise(track.value, self._db.pair, "repair") as job:
+                        approved = self._audit_batch(repair, build.opts, stock, patterns, policy)
+                        job.checked(len(approved), len(repair))
+                    ready.update(approved)
             except (ValueError, openai_client.StructuredOutputError) as exc:
                 for row in batch:
                     row["quality_feedback"] = str(exc)
@@ -98,7 +106,11 @@ class Service:
         targets = []
         for row in rows:
             data = dict(practice.lexeme(row), word_id=row["word_id"])
-            data["pattern"] = patterns.pick()
+            if previous := row.pop("previous_draft", None):
+                data["previous_draft"] = previous
+                data["pattern"] = previous["pattern"]
+            else:
+                data["pattern"] = patterns.pick()
             data["recent_examples"] = [json.loads(q["body_json"])["english"] for q in stock.get(row["lookup_id"], [])[:2]]
             data["quality_feedback"] = row.get("quality_feedback", "")
             targets.append(data)
@@ -112,6 +124,8 @@ class Service:
                     raise ValueError("Keep the requested clause or verb-order pattern.")
             except ValueError as exc:
                 row["quality_feedback"] = str(exc)
+                if draft.pattern == target["pattern"] and "previous_draft" not in target:
+                    row["previous_draft"] = draft.model_dump(exclude={"dutch"})
                 continue
             proposals.append((target, draft))
         verdicts = _by_word(self._provider.audit(proposals, opts.variant), [target for target, _ in proposals]) if proposals else {}

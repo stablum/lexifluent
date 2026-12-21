@@ -84,6 +84,20 @@ class WordUse(practice.Content):
 
         return list(dict.fromkeys(values))
 
+    def prepare_for_audit(self, dutch: str, english: str) -> None:
+        """Resolve redundant or reversed labels before review, e.g. base plus singular for Haus."""
+        if len(self.features) > 1 and "base" in self.features:
+            self.features.remove("base")
+
+        def present(forms: list[str], text: str) -> bool:
+            """Require exact evidence on the proposed side, e.g. never infer an absent inflection."""
+            return all(form.strip() and form.casefold() in text.casefold() for form in forms)
+
+        if present(self.dutch_forms, dutch) and present(self.english_forms, english):
+            return
+        if present(self.dutch_forms, english) and present(self.english_forms, dutch):
+            self.dutch_forms, self.english_forms = self.english_forms, self.dutch_forms
+
 
 class Draft(practice.Content):
     """Pair natural sentences around saved learning targets; e.g. supporting vocabulary is freely allowed."""
@@ -111,6 +125,8 @@ class Draft(practice.Content):
         for row in self.words:
             if "base" in row.features and len(row.features) > 1:
                 raise ValueError(f"Choose either base alone or specific grammatical tags for word {row.word_id}.")
+            if {"singular", "plural"} <= set(row.features):
+                raise ValueError(f"Choose one grammatical number for word {row.word_id}.")
             for language, text, forms in (("learning", self.dutch, row.dutch_forms), ("reference", self.english, row.english_forms)):
                 for form in forms:
                     if not form.strip() or form.casefold() not in text.casefold():
@@ -157,11 +173,16 @@ class AuditDecision(Decision):
         for field, role, text in (("dutch", "learning", dutch), ("english", "reference", english)):
             covered = set()
             for link in self.links:
-                for fragment in getattr(link, field):
+                # Tokenized alignments may include commas alongside words, e.g. ["Mann", ",", "der"].
+                fragments = [piece for piece in getattr(link, field) if re.search(r"\w", piece)]
+                if not fragments:
+                    raise ValueError(f"A {role} language audit fragment contains no words.")
+                for fragment in fragments:
                     fragment = fragment.strip()
-                    if not re.search(r"\w", fragment):
-                        raise ValueError(f"A {role} language audit fragment contains no words.")
-                    pattern = rf"(?<!\w){re.escape(fragment)}(?!\w)"
+                    # Elided articles like Italian L' can be immediately followed by a noun.
+                    left = r"(?<!\w)" if re.match(r"\w", fragment) else ""
+                    right = r"(?!\w)" if re.search(r"\w$", fragment) else ""
+                    pattern = left + re.escape(fragment) + right
                     matches = list(re.finditer(pattern, text, re.IGNORECASE))
                     if not matches:
                         raise ValueError(f"The {role} language audit fragment {fragment!r} is absent from its sentence.")
@@ -240,8 +261,15 @@ class Grade(practice.Content):
         return pd.create_model("Grade", __base__=cls, words=(list[word], size))
 
     def orient(self, source: str, target: str) -> None:
-        """Recover only an exact reversal of the audited pair, e.g. German feedback for an Italian answer."""
-        if self.correct or (self.corrected, self.corrected_meaning) != (source, target):
+        """Recover unambiguous wrong-language feedback from the audited pair, e.g. a wholly unrelated answer."""
+        if self.correct:
+            return
+        reversed_pair = (self.corrected, self.corrected_meaning) == (source, target)
+        # A provider may translate the learner's unrelated reply into both fields and cite the entire prompt as its fix.
+        copied_reply = (self.corrected == self.corrected_meaning and not self.vocabulary
+                        and all(not word.meaning_correct for word in self.words)
+                        and any(error.correction == source for error in self.errors))
+        if not (reversed_pair or copied_reply):
             return
         self.corrected, self.corrected_meaning = target, source
         for error in self.errors:
@@ -266,6 +294,11 @@ class Grade(practice.Content):
             original = verb_practice.normalized(source)
             if original != verb_practice.normalized(target) and verb_practice.normalized(self.corrected) == original:
                 raise ValueError("The correction copies the source instead of translating it into the answer language.")
+            if original != verb_practice.normalized(target) and (
+                verb_practice.normalized(self.corrected) == verb_practice.normalized(self.corrected_meaning)
+                or any(verb_practice.normalized(e.correction) == original for e in self.errors)
+            ):
+                raise ValueError("Use the answer language for every correction and the source language for its translation.")
         for error in self.errors:
             for form in error.source_forms:
                 if not form.strip() or form not in source:

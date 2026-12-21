@@ -74,7 +74,7 @@ class Selector(word_select.Selector):
         weights = np.array([(1 + 3 * rates.get(key, 1 / 3)) / (1 + 2 * used.get(key, 0)) for key in choices])
         return str(self._rng.choice(choices, p=weights / weights.sum()))
 
-    def _form(self, row: dict, metrics: list[dict]) -> str:
+    def _form(self, row: dict, metrics: list[dict]) -> str | None:
         """Suggest valid morphological families from the saved part of speech; e.g. gradable adjectives can request a superlative."""
 
         pos = row["part_of_speech"] or ""
@@ -87,7 +87,8 @@ class Selector(word_select.Selector):
         elif re.search(r"\b(pronoun|determiner|voornaamwoord)\b", pos, re.I):
             choices = ["person", "possessive", "plural"]
         else:
-            choices = ["base"]
+            # Unknown or localized part of speech gives no basis for requesting an uninflected form.
+            return None
         rates = {item["feature"]: (item["failures"] + 1) / (item["attempts"] + 3) for item in metrics}
         weights = np.array([1 + 4 * rates.get(key, 1 / 3) for key in choices])
         return str(self._rng.choice(choices, p=weights / weights.sum()))

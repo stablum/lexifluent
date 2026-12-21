@@ -151,6 +151,34 @@ class SentenceGradingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "copies the source"):
                 grade.check(answer, document["exercise"], direction)
 
+    def test_unrelated_answer_translated_into_both_feedback_fields(self):
+        """Recover the HP failure only when the full prompt is cited for a complete miss."""
+        grade = self.grade.model_copy(deep=True)
+        grade.corrected = grade.corrected_meaning = "Io dormo sempre."
+        for word in grade.words:
+            word.meaning_correct = False
+        grade.errors[0].word_ids = [w.word_id for w in grade.words]
+        grade.errors[0].correction = fixtures.ENGLISH
+        self.request.return_value = self._response(grade)
+        result = self.engine.check(self.row["id"], lambda _: None)
+        self.assertEqual(result["grade"]["corrected"], fixtures.DUTCH)
+        self.assertEqual(result["grade"]["corrected_meaning"], fixtures.ENGLISH)
+        self.assertEqual(result["grade"]["errors"][0]["correction"], fixtures.DUTCH)
+        grade.errors[0].correction = "ongeveer"
+        grade.orient(fixtures.ENGLISH, fixtures.DUTCH)
+        with self.assertRaisesRegex(ValueError, "answer language"):
+            grade.check(self.answer, self.row["content"], "en_nl")
+
+    def test_novel_correction_requires_alignment_with_original_prompt(self):
+        """A correct failure verdict cannot endorse unrelated feedback, e.g. a translation of the mistake."""
+        unrelated = self.grade.model_copy(update={"corrected": "Ik slaap altijd."})
+        disputed = {"valid": False, "reason": "Different subject and verb.", "links": []}
+        self.request.side_effect = [self._response(unrelated), {"output_text": json.dumps(disputed)}, self._response(self.grade)]
+        result = self.engine.check(self.row["id"], lambda _: None)
+        self.assertEqual(result["grade"]["corrected"], fixtures.DUTCH)
+        compare = json.loads(self.request.call_args_list[1].args[1]["input"])
+        self.assertEqual(compare, {"dutch": unrelated.corrected, "english": fixtures.ENGLISH})
+
     def test_cached_alternative_cannot_excuse_missing_details(self):
         """Dispute a fluent but incomplete answer even if an old draft listed it as an alternative."""
         exercise = dict(self.row["content"], alternatives=[self.answer])
@@ -201,6 +229,15 @@ class SentenceGradingTests(unittest.TestCase):
         review.check_pair(dutch="Wasser trinken", english="bere acqua")
         with self.assertRaisesRegex(ValueError, "solo"):
             review.check_pair(dutch="Wasser trinken", english="bere solo acqua")
+
+    def test_tokenized_article_and_punctuation_need_real_words(self):
+        """Accept L' before uomo, while a comma alone cannot cover any piece of the translation."""
+        link = dict(dutch=["Der", "Mann", ","], english=["L'", "uomo", ","])
+        review = sentence_practice.AuditDecision(valid=True, reason="", links=[link])
+        review.check_pair(dutch="Der Mann,", english="L'uomo,")
+        review.links[0].english = [","]
+        with self.assertRaisesRegex(ValueError, "no words"):
+            review.check_pair(dutch="Der Mann,", english="L'uomo,")
 
     def test_valid_feedback_needs_only_one_request(self):
         """Keep normal corrections fast and economical; e.g. the repair budget is unused when diagnostics already agree."""

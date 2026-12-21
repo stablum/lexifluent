@@ -262,12 +262,18 @@ class QuestionIssue(practice.Content):
     explanation: str
 
 
-class AuditQuestion(QuestionIssue):
-    """Require a blind independent answer and ambiguity check; e.g. disagreement with the proposed answer prevents publication."""
+class Decision(practice.Content):
+    """Keep the review independent of numbering, e.g. the response slot identifies question five."""
 
+    explanation: str
     valid: bool
     answer_idx: int | None
     unsupported_word_ids: list[int]
+    unasked_criteria: list[str]
+
+
+class AuditQuestion(Decision, QuestionIssue):
+    """Bind the blind answer and rubric check to the stored question, e.g. for focused repair."""
 
 
 class DraftRejected(ValueError):
@@ -309,9 +315,19 @@ class Audit(practice.Content):
             raise AuditIncomplete("The reviewer referred to unknown vocabulary targets.")
         if self.passage_issue.strip():
             raise DraftRejected(self.passage_issue)
-        rejected = tuple(q for q in self.questions if not q.valid or q.answer_idx != expected[q.key].correct_idx)
+        rejected = []
+        for q in self.questions:
+            question = expected[q.key]
+            if q.unasked_criteria:
+                if set(q.unasked_criteria) - {criterion.key for criterion in question.rubric}:
+                    raise AuditIncomplete("The reviewer referred to unknown rubric criteria.")
+                keys = ", ".join(q.unasked_criteria)
+                reason = f"Only score distinct requested facts covered by the model answer. Revise {keys}. {q.explanation}"
+                rejected.append(QuestionIssue(key=q.key, explanation=reason))
+            elif not q.valid or q.answer_idx != question.correct_idx:
+                rejected.append(q)
         if rejected:
-            raise DraftRejected.from_questions(rejected)
+            raise DraftRejected.from_questions(tuple(rejected))
         return unsupported
 
 
@@ -370,6 +386,19 @@ class Grade(practice.Content):
     words: list[WordResult]
     errors: list[Error]
     vocabulary: list[learning.Correction]
+
+    @classmethod
+    def for_question(cls, question: Question) -> type[Grade]:
+        """Constrain the provider to this rubric and its word tags, e.g. no invented vocabulary grades."""
+        keys = tuple(item.key for item in question.rubric)
+        ids = tuple(question.word_ids)
+        criterion = pd.create_model('CriterionResult', __base__=CriterionResult, key=(Literal[keys], ...))
+        word = WordResult
+        if ids:
+            word = pd.create_model('WordResult', __base__=word, word_id=(Literal[ids], ...))
+        criteria = pd.Field(min_length=len(keys), max_length=len(keys))
+        words = pd.Field(min_length=len(ids), max_length=len(ids))
+        return pd.create_model('Grade', __base__=cls, criteria=(list[criterion], criteria), words=(list[word], words))
 
     def check(self, answer: str, question: Question) -> None:
         """Ground all grading in the frozen rubric and actual answer; e.g. uncertain grading never advances shared review state."""

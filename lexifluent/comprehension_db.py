@@ -25,7 +25,8 @@ class ComprehensionDbMixin(comprehension_review_db.ComprehensionReviewDbMixin):
         with self._connect() as conn:
             row = conn.execute(
                 "SELECT t.*,json_type(body_json,'$.kinds') IS NOT NULL AS writing "
-                "FROM comprehension_passages t WHERE reasoning=:reasoning AND version=:version "
+                "FROM comprehension_passages t WHERE reasoning=:reasoning "
+                "AND (version=:version OR (:version=3 AND version=2 AND validation_json IS NULL)) "
                 "AND (model=:model OR (validation_json IS NOT NULL AND includes_models(model,:model))) "
                 "AND flagged_at IS NULL AND error='' AND (content_key=:exact OR "
                 "(validation_json IS NOT NULL AND json_remove(content_key,'$.mc','$.open')=json(:passage) "
@@ -66,7 +67,7 @@ class ComprehensionDbMixin(comprehension_review_db.ComprehensionReviewDbMixin):
         row['content'] = json.loads(row['body_json'])
         return row
 
-    def comprehension_approve(self, passage_id: int, verdict: comp.Audit) -> None:
+    def comprehension_approve(self, passage_id: int, verdict: comp.Audit, *, version: int) -> None:
         """Publish a completely audited set and shuffle its choices once; e.g. reopening never changes an answer's button positions."""
 
         with self._connect() as conn:
@@ -91,8 +92,8 @@ class ComprehensionDbMixin(comprehension_review_db.ComprehensionReviewDbMixin):
             conn.executemany("INSERT INTO comprehension_targets VALUES(?,?,?)",
                              [(passage_id, t.word_id, candidates[t.word_id]) for t in passage.targets])
             audit = dict(verdict=verdict.model_dump(), choice_orders=orders)
-            conn.execute("UPDATE comprehension_passages SET body_json=?,validation_json=?,error='' WHERE id=?",
-                         (passage.model_dump_json(), json.dumps(audit), passage_id))
+            conn.execute("UPDATE comprehension_passages SET body_json=?,validation_json=?,version=?,error='' WHERE id=?",
+                         (passage.model_dump_json(), json.dumps(audit), version, passage_id))
 
     def comprehension_reject(self, passage_id: int, error: str) -> None:
         """Retain rejected evidence without offering it again; e.g. repair generation can inspect the exact ambiguity."""

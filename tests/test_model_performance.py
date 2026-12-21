@@ -22,6 +22,14 @@ def _failure(code="json_validate_failed"):
     return error.HTTPError("url", 400, "Bad request", {}, body)
 
 
+def _confirm(questions):
+    """Supply a complete bilingual alignment after the separate blind reconstruction."""
+    key, = questions
+    pair = questions[key]
+    link = dict(learning_text=[pair["learning_text"]], reference_text=[pair["reference_text"]])
+    return {key: dict(valid=True, reason="", links=[link])}
+
+
 class PerformanceTests(unittest.TestCase):
     """Exercise the real request and caching path with deterministic provider replies."""
 
@@ -60,21 +68,22 @@ class PerformanceTests(unittest.TestCase):
                 result = {"questions": [dict(word_id=target["word_id"], target_form="Stil",
                          pattern=target["pattern"], reference_text="Legge il libro perché le piace lo stile.",
                          tiles=tiles, extras=extras, explanation="Il verbo va alla fine della subordinata.")]}
-            else:
-                q, = doc["questions"]
+            elif "blocks" in (q := next(iter(doc["questions"].values()))):
                 self.assertCountEqual(q["blocks"], [t.lower() for t in tiles] + ["er", "obwohl"])
                 self.assertEqual((q["use"], q["leave_out"]), (len(tiles), 2))
-                result = {"verdicts": [dict(word_id=q["word_id"], rejection="", orders=[tiles])]}
+                result = {next(iter(doc["questions"])): dict(rejection="", orders=[[t.lower() for t in tiles]])}
+            else:
+                result = _confirm(doc["questions"])
             return json.dumps({"choices": [{"message": {"content": json.dumps(result)}}]}).encode()
 
         with mock.patch.object(ai_http, "_read", side_effect=respond):
             session = self.engine.start(self.opts, lambda msg: None)
-        self.assertEqual(len(calls), 3)
+        self.assertEqual(len(calls), 4)
         self.assertEqual(len(self.db.practice_session_questions("word_order", session)), 1)
         rows = {r.task: r.stats for r in self.ledger.results()}
         gen = rows["word_order/de-it/generate"]
         self.assertEqual((gen.attempts, gen.usable, gen.invalid, gen.checked, gen.approved), (2, 1, 1, 1, 1))
-        self.assertEqual(rows["word_order/de-it/review"].usable, 1)
+        self.assertEqual(rows["word_order/de-it/review"].usable, 2)
         for value in ("private draft", "private account", "secret-key", "Stil", self.profile.credential):
             self.assertNotIn(value.encode(), self.ledger.path.read_bytes())
 
@@ -83,7 +92,7 @@ class PerformanceTests(unittest.TestCase):
         practice_fixtures.seed(self.db, [("hart", "duro", "Der Stein ist hart.")])
         correct = "Der Stein ist hart, weil er lange im Wasser lag."
         wrong = "Der Stein hart, weil er ist im Wasser lange lag."
-        replies = iter([wrong.split(), correct.split()])
+        replies = iter([wrong.lower().split(), correct.lower().split()])
         reviews = []
 
         def respond(req, timeout):
@@ -96,11 +105,12 @@ class PerformanceTests(unittest.TestCase):
                 result = {"questions": [dict(word_id=target["word_id"], target_form="hart",
                           pattern=target["pattern"], reference_text="La pietra è dura, perché è rimasta a lungo nell'acqua.",
                           tiles=correct.split(), extras=extras, explanation="Il verbo ist segue il soggetto Der Stein.")]}
-            else:
-                q, = doc["questions"]
+            elif "blocks" in (q := next(iter(doc["questions"].values()))):
                 reviews.append(q)
                 self.assertCountEqual(q["blocks"], correct.lower().split() + ["weich", "obwohl"])
-                result = {"verdicts": [dict(word_id=q["word_id"], rejection="", orders=[next(replies)])]}
+                result = {next(iter(doc["questions"])): dict(rejection="", orders=[next(replies)])}
+            else:
+                result = _confirm(doc["questions"])
             return json.dumps({"choices": [{"message": {"content": json.dumps(result)}}]}).encode()
 
         with mock.patch.object(ai_http, "_read", side_effect=respond):
@@ -136,7 +146,7 @@ class PerformanceTests(unittest.TestCase):
             schema = request["response_format"]["json_schema"]["schema"]
             fields = schema["$defs"]["Proposal"]["properties"]
             self.assertIn("reference_text", fields)
-            for name, limits in (("tiles", bounds), ("extras", (count, count))):
+            for name, limits in (("tiles", bounds), ("extras", (count, count + 1 if count else 0))):
                 self.assertEqual((fields[name]["minItems"], fields[name]["maxItems"]), limits)
 
     def test_fallback_writer_and_reviewer(self):
