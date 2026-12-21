@@ -4601,7 +4601,9 @@ The draft stays unavailable for practice until the entire set passes review.
 The writer cites sentence numbers and Lexifluent copies the original
 text into the evidence. Optional vocabulary tags without matching
 forms in the text are dropped. Lexifluent shuffles the supported choice among
-three distractors and flags answers that stand out by length.
+three distractors and flags answers that stand out by length. A repeated
+prompt or the same answer tied to the same supporting sentence triggers
+repair of the later question. The other questions stay in place.
 
 Independent review solves every choice
 question without the proposed answer key, checking that exactly one option is

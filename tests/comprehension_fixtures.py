@@ -29,11 +29,16 @@ def writer_response(passage, properties):
             q = next(questions)
             item = q.model_dump(exclude={'kind', 'key', 'correct_idx', 'choices', 'evidence'})
             item['citations'] = [3]
+            # Batch numbering restarts in the fixture. Distinguish each requested slot across batches.
+            item['prompt'] += ' ' + key
             if kind == 'mc':
                 for field in ('answer', 'word_ids', 'rubric'):
                     del item[field]
                 item['distractors'] = [choice.model_dump() for choice in q.choices]
                 item['supported'] = item['distractors'].pop(q.correct_idx)
+                item['supported']['text'] += ' ' + key
+            else:
+                item['answer'] += ' ' + key
             data[key] = item
     return data
 
@@ -71,13 +76,13 @@ class Provider:
             multiple = idx < opts['mc']
             choices = [comp.Choice(text=text, explanation=note) for text, note in (
                 ('Omdat iedereen de proef al heeft goedgekeurd.', 'De bewoners verschillen nog van mening.'),
-                ('Om eerst de ervaringen met minder verkeer te onderzoeken.', 'De gemeente vraagt eerst ervaringen voordat zij beslist.'),
+                (f'Om eerst de ervaringen met minder verkeer te onderzoeken in wijk {idx + 1}.', 'De gemeente vraagt eerst ervaringen voordat zij beslist.'),
                 ('Omdat de onderzoekers geen gegevens meer nodig hebben.', 'Er moeten nog resultaten worden verzameld.'),
                 ('Om onmiddellijk alle straten definitief te veranderen.', 'Het besluit is juist nog niet definitief.'))] if multiple else []
             questions.append(comp.Question(key=idx + 1, kind='mc' if multiple else 'open', skill='cause' if multiple else 'inference',
                 prompt=f"Waarom kiest de gemeente voor een proef in plaats van een definitief besluit? Vraag {idx + 1}.",
                 choices=choices, correct_idx=1 if multiple else None,
-                answer='De gemeente wil minder verkeer, maar het besluit is nog niet definitief.',
+                answer=f'De gemeente wil minder verkeer in wijk {idx + 1}, maar het besluit is nog niet definitief.',
                 rubric=[] if multiple else [comp.Criterion(key='doel', text='Noemt minder verkeer.'), comp.Criterion(key='voorbehoud', text='Noemt het voorlopige karakter.')],
                 evidence=[comp.Evidence(paragraph=1, quote='Het besluit is nog niet definitief.')], word_ids=word_ids))
         return comp.Passage(title=f'Een proef in de wijk {len(self.generated)}', genre='article' if opts['genre'] == 'mixed' else opts['genre'],

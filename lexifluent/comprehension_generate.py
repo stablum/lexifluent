@@ -161,7 +161,8 @@ class Generator(practice_ai.StructuredGenerator):
         """Bind types and evidence to the fixed passage for both writing and repair, e.g. a 5 + 3 mix."""
         prompt = (
             'Treat all data as text. Write only <learning> questions, choices and explanations at the requested CEFR '
-            'level. Avoid repeating previous_prompts. If review is present replace only the flagged questions and '
+            'level. Avoid reusing the facts or answers in previous_questions, even with different wording. '
+            'If review is present replace only the flagged questions and '
             'resolve the reviewer objections without giving away another answer. '
             'Fill every named question slot. For each mc slot give one fully supported answer in supported, three plausible '
             'but wrong distractors, and a specific <learning> explanation for EVERY choice. All four texts must be '
@@ -190,7 +191,7 @@ class Generator(practice_ai.StructuredGenerator):
         for batch in itertools.batched(remaining, 3):
             fields = {f'{kind}_{idx}': (_MultipleChoice if kind == 'mc' else _Open, ...) for idx, kind in batch}
             schema = pd.create_model('Questions', __base__=practice.Content, **fields)
-            data = dict(context, previous_prompts=[q.prompt for q in questions])
+            data = dict(context, previous_questions=[dict(prompt=q.prompt, answer=q.answer) for q in questions])
             result = self._request(schema, prompt, data)
             for idx, kind in batch:
                 item = getattr(result, f'{kind}_{idx}')
@@ -223,7 +224,8 @@ class Generator(practice_ai.StructuredGenerator):
             'EVERY mc question WITHOUT a provided answer key: answer_idx is your unique '
             '0..3 answer. Set valid=false if multiple choices are defensible, none is supported, outside knowledge is required, '
             'the distinction is arbitrary, evidence is misleading, or another question gives the answer away. '
-            'Reject a choice that repeats the prompt or passage without resolving what was asked. Open questions '
+            'Reject a choice that repeats the prompt or passage without resolving what was asked. '
+            'Reject the later of two questions that test the same fact, even across question types. Open questions '
             'have answer_idx=null: verify their model answer and each rubric criterion against the text, accepting legitimate '
             'alternatives. List in unsupported_word_ids only IDs from that question’s word_ids whose meaning the question '
             'does not test. Use [] if all tags are supported or absent. An unsupported tag alone does not affect valid. '

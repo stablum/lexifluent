@@ -12,6 +12,7 @@ import pydantic as pd
 
 from lexifluent import i18n
 from lexifluent import practice
+from lexifluent import verb_practice
 from lexifluent import vocabulary_learning as learning
 
 
@@ -210,8 +211,21 @@ class Passage(Text):
         if {q.key for q in self.questions} != set(range(1, opts.count + 1)):
             raise DraftRejected("Question numbers are missing or duplicated.")
         issues = []
+        prompts, facts = set(), set()
         for q in self.questions:
-            if issue := self._question_issue(q, target_ids):
+            issue = self._question_issue(q, target_ids)
+            if not issue:
+                # Different wording can still ask for the same fact, e.g. what was on the kitchen table.
+                prompt = verb_practice.normalized(q.prompt)
+                answer = q.answer if q.kind == "open" else q.choices[q.correct_idx].text
+                key = verb_practice.normalized(answer)
+                support = {(key, item.paragraph, item.quote) for item in q.evidence}
+                if prompt in prompts or facts.intersection(support):
+                    issue = "This repeats an earlier question. Ask about a different fact with different evidence."
+                else:
+                    prompts.add(prompt)
+                    facts.update(support)
+            if issue:
                 issues.append(QuestionIssue(key=q.key, explanation=issue))
         if issues:
             raise DraftRejected.from_questions(tuple(issues))

@@ -95,7 +95,7 @@ class ComprehensionTests(unittest.TestCase):
             """Interrupt one provider call and then honor the saved, shuffled question slots."""
             data = json.loads(payload['input'])
             props = payload['text']['format']['schema']['properties']
-            sizes.append(len(data['previous_prompts']) if 'previous_prompts' in data else None)
+            sizes.append(len(data['previous_questions']) if 'previous_questions' in data else None)
             if len(sizes) == 3:
                 raise TimeoutError('question batch interrupted')
             return {'output_text': json.dumps(fixtures.writer_response(passage, props))}
@@ -357,6 +357,24 @@ class ComprehensionTests(unittest.TestCase):
             send.return_value = {'output_text': json.dumps(data)}
             with self.assertRaisesRegex(comp.DraftRejected, 'outside the passage'):
                 generator.repair_questions(passage, rejected, self.opts.level)
+
+    def test_reworded_question_with_same_answer_and_evidence_needs_repair(self):
+        """Repair only the duplicate kitchen-table question while allowing a different fact in the same sentence."""
+        opts = fixtures.options(mc=0, open=3)
+        passage = self.provider.generate(dict(options=opts.model_dump(), words=[]))
+        first, other, duplicate = passage.questions
+        first.prompt = 'Was befand sich auf dem Tisch in der Küche?'
+        first.answer = 'Ein Stück Brot und ein Glas Wein.'
+        duplicate.prompt = 'Was lag auf dem Tisch in der Küche?'
+        duplicate.answer = first.answer.upper().rstrip('.')
+        with self.assertRaisesRegex(comp.DraftRejected, 'repeats') as failure:
+            passage.check(opts, set())
+        self.assertEqual([q.key for q in failure.exception.questions], [duplicate.key])
+        duplicate.answer = 'Etwas anderes.'
+        passage.check(opts, set())
+        duplicate.prompt = other.prompt
+        with self.assertRaisesRegex(comp.DraftRejected, 'repeats'):
+            passage.check(opts, set())
 
     def test_quote_among_short_choices_needs_repair(self):
         """Catch a whole sentence as the odd answer to a pronoun question, even with exact evidence."""
