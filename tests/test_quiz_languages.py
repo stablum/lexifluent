@@ -22,7 +22,7 @@ class QuizLanguages(unittest.TestCase):
         self.db = library_db.LibraryDb(pair.root(Path(tmp.name)) / "library" / "catalog.sqlite3")
         self.db.initialize()
         practice_fixtures.seed(self.db, [("kriegen", "ottenere / ricevere", "Wir kriegen Post.")])
-        self.opts = practice.RoundOptions(direction=practice.Direction.NL_EN, count=1)
+        self.opts = practice.RoundOptions(direction=practice.Direction.TO_REFERENCE, count=1)
 
     def test_workers_retries_german_choices(self):
         """Even an always-approving auditor must never publish kaufen and geben."""
@@ -60,8 +60,8 @@ class QuizLanguages(unittest.TestCase):
 
     def test_resume_skips_old_mixed_choices_without_grading(self):
         """Reopen a pre-fix presentation with the wrong languages already shuffled."""
-        key = self.db.word_candidates("nl_en")[0]["lookup_id"]
-        item = dict(lookup_id=key, direction="nl_en", body_json="{}", validation_json="{}",
+        key = self.db.word_candidates("to_reference")[0]["lookup_id"]
+        item = dict(lookup_id=key, direction="to_reference", body_json="{}", validation_json="{}",
                     model="old", reasoning="low", prompt_version=2)
         saved = self.db.practice_cache([item])[key]
         choices = [{"text": word} for word in ("comprare", "ottenere", "geben")]
@@ -74,14 +74,14 @@ class QuizLanguages(unittest.TestCase):
     def test_laptop_distractors_and_shared_words(self):
         """Check individual intrusions, phrases, legitimate overlap and reverse direction."""
         pair = self.db.pair
-        forward = practice.Direction.NL_EN
+        forward = practice.Direction.TO_REFERENCE
         shared = [dict(text=word) for word in ("radio", "auto", "hotel")]
         for word in "erleben mitmachen Maske verkleidet klingen hören kaufen geben herkommen überholen".split():
             with self.subTest(word=word), self.assertRaisesRegex(ValueError, "Italian"):
                 practice.display_choices([*shared[:2], dict(text=word)], pair, forward)
         self.assertEqual(practice.display_choices(shared, pair, forward), shared)
         german = [dict(text=word) for word in ("kaufen", "geben", "hören")]
-        for direction in (practice.Direction.EN_NL, practice.Direction.SOUND):
+        for direction in (practice.Direction.TO_LEARNING, practice.Direction.SOUND):
             self.assertEqual(practice.display_choices(german, pair, direction), german)
         with self.assertRaisesRegex(ValueError, "Italian"):
             practice.display_choices([*shared[:2], dict(text="andare kaufen")], pair, forward)

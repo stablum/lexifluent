@@ -10,15 +10,15 @@ from lexifluent import pronunciation
 
 # The UI reads these approved answers, so speech can be ready before grading.
 _FIELDS = {
-    tracks.Track.WORD_NL_EN: ('surface',),
-    tracks.Track.WORD_EN_NL: ('answer',),
+    tracks.Track.WORD_TO_REFERENCE: ('surface',),
+    tracks.Track.WORD_TO_LEARNING: ('answer',),
     tracks.Track.SOUND: ('surface',),
     tracks.Track.VERBS: ('source', 'answer'),
     tracks.Track.VERB_FORMS: ('answer',),
-    tracks.Track.SENTENCE_EN_NL: ('dutch',),
-    tracks.Track.SENTENCE_NL_EN: ('dutch',),
-    tracks.Track.WORD_ORDER: ('dutch',),
-    tracks.Track.PHRASE_ORDER: ('dutch',),
+    tracks.Track.SENTENCE_TO_LEARNING: ('learning_text',),
+    tracks.Track.SENTENCE_TO_REFERENCE: ('learning_text',),
+    tracks.Track.WORD_ORDER: ('learning_text',),
+    tracks.Track.PHRASE_ORDER: ('learning_text',),
 }
 
 

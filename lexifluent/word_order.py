@@ -72,7 +72,7 @@ class Proposal(practice.Content):
     word_id: int
     tiles: list[str] = pd.Field(min_length=4, max_length=10)
     # Generate the statement before its translation, e.g. avoid copying German into the first text field.
-    english: str = pd.Field(min_length=12, max_length=330, description="Complete reference-language translation of the tiles.")
+    reference_text: str = pd.Field(min_length=12, max_length=330, description="Complete reference-language translation of the tiles.")
     extras: list[Extra] = pd.Field(max_length=4)
     pattern: str
     explanation: str = pd.Field(min_length=16, max_length=850)
@@ -84,13 +84,13 @@ class Proposal(practice.Content):
         text = " ".join(self.tiles).rstrip(".!? ")
         initial = 2 if language == "nl" and text.casefold().startswith("ij") else 1
         sentence = text[:initial].upper() + text[initial:] + "."
-        return Draft(dutch=sentence, **self.model_dump(exclude={"dutch"}))
+        return Draft(learning_text=sentence, **self.model_dump(exclude={"learning_text"}))
 
 
 class Draft(Proposal):
     """Keep the verified full sentence for review, e.g. replay or read-aloud after solving."""
 
-    dutch: str = pd.Field(min_length=12, max_length=330)
+    learning_text: str = pd.Field(min_length=12, max_length=330)
 
     @property
     def bank(self) -> list[str]:
@@ -122,9 +122,9 @@ class Draft(Proposal):
             lengths = [len(label.split()) for label in labels]
             if min(lengths) < 2 or sum(length >= 3 for length in lengths[:len(self.tiles)]) < 2:
                 raise ValueError("Use multiword constituents throughout, with at least two solution blocks of three words or more")
-        if normalized(self.dutch) != normalized(" ".join(self.tiles)):
+        if normalized(self.learning_text) != normalized(" ".join(self.tiles)):
             raise ValueError("The source blocks do not reconstruct the learning-language sentence")
-        if normalized(self.english) == normalized(self.dutch):
+        if normalized(self.reference_text) == normalized(self.learning_text):
             raise ValueError("The reference translation copies the learning-language sentence.")
         if language == "de":
             if phrases:
@@ -135,10 +135,10 @@ class Draft(Proposal):
                     if re.match(r"(?:[a-zäöüß]+e[smnr]?\s+)?[A-ZÄÖÜ]", right):
                         raise ValueError("Keep the German article, modifiers and noun together in one phrase.")
             # A comma elsewhere, e.g. before a relative clause, cannot separate the reason clause.
-            for match in re.finditer(r"\b(\w+)\s+(?:weil|obwohl|sodass)\b", self.dutch, re.I):
+            for match in re.finditer(r"\b(\w+)\s+(?:weil|obwohl|sodass)\b", self.learning_text, re.I):
                 if match[1].casefold() not in {"und", "oder", "auch", "nur", "gerade", "nicht", "aber", "sondern"}:
                     raise ValueError("Separate the German subordinate clause with a comma on the preceding tile.")
-        if not re.search(rf"(?<!\w){re.escape(self.target_form.strip())}(?!\w)", self.dutch, re.I):
+        if not re.search(rf"(?<!\w){re.escape(self.target_form.strip())}(?!\w)", self.learning_text, re.I):
             raise ValueError("The saved vocabulary form is missing from the learning-language sentence")
 
 

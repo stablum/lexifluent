@@ -59,7 +59,7 @@ class PracticeViewTests(unittest.TestCase):
         self.db = library_db.LibraryDb(Path(tmp.name) / "catalog.sqlite3")
         self.db.initialize()
         practice_fixtures.seed(self.db)
-        opts = practice.RoundOptions(direction=practice.Direction.NL_EN, count=4)
+        opts = practice.RoundOptions(direction=practice.Direction.TO_REFERENCE, count=4)
         self.db.set_setting("practice_options", opts.model_dump_json())
         self.engine = practice_service.PracticeService(self.db, practice_fixtures.FakeGenerator())
         self.dialog = self._dialog()
@@ -81,7 +81,7 @@ class PracticeViewTests(unittest.TestCase):
         dialog = library_practice.PracticeView(SimpleNamespace(db=self.db), engine=self.engine)
         dialog.resize(1160, 900)
         dialog.setAttribute(QtCore.Qt.WidgetAttribute.WA_DeleteOnClose)
-        self.quiz = dialog._quizzes[practice.Direction.NL_EN]
+        self.quiz = dialog._quizzes[practice.Direction.TO_REFERENCE]
         dialog.setStyleSheet(library_theme.STYLE + library_practice._STYLE)
         dialog.setAttribute(QtCore.Qt.WidgetAttribute.WA_DontShowOnScreen)
         dialog.show_page(True)
@@ -205,7 +205,7 @@ class PracticeViewTests(unittest.TestCase):
         self.assertTrue(buttons.button(library_practice.Page.ACTIVITY).isChecked())
         self.app.processEvents()
         self.app.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
-        buttons.button(library_practice.Page.WORD_NL_EN).click()
+        buttons.button(library_practice.Page.WORD_TO_REFERENCE).click()
         self._wait_ready()
         self.assertEqual(practice_stats.snapshot(self.db)["totals"]["shown"], 1)
         self.dialog.show_page(True)
@@ -234,9 +234,9 @@ class PracticeViewTests(unittest.TestCase):
         self.quiz._controls.count.setValue(2)
         self.dialog.show_page()
         self._wait_ready()
-        page = library_practice.Page.WORD_NL_EN
+        page = library_practice.Page.WORD_TO_REFERENCE
         mode = self.dialog._nav._buttons.button(page)
-        reverse = self.dialog._nav._buttons.button(library_practice.Page.WORD_EN_NL)
+        reverse = self.dialog._nav._buttons.button(library_practice.Page.WORD_TO_LEARNING)
         self.assertEqual(mode.accessibleDescription(), 'Not tried today')
         self.quiz._answer(self.quiz._current['correct_idx'])
         self.app.processEvents()
@@ -271,7 +271,7 @@ class PracticeViewTests(unittest.TestCase):
     def test_word_prompt_excludes_subtitle_and_renders_plain_text(self) -> None:
         """Exercise a native question and errors without interpreting text as markup, e.g. <b>."""
 
-        self.dialog._tabs.setCurrentIndex(library_practice.Page.WORD_NL_EN)
+        self.dialog._tabs.setCurrentIndex(library_practice.Page.WORD_TO_REFERENCE)
         self._wait_ready()
         self.assertEqual(self.quiz._prompt.text(), self.quiz._current["content"]["surface"])
         self.assertEqual(self.quiz._context.text(), "")
@@ -291,17 +291,17 @@ class PracticeViewTests(unittest.TestCase):
         """Switch actual destinations directly; e.g. returning to Dutch-to-English preserves its answer and shuffled choices."""
 
         buttons = self.dialog._nav._buttons
-        buttons.button(library_practice.Page.WORD_NL_EN).click()
+        buttons.button(library_practice.Page.WORD_TO_REFERENCE).click()
         self._wait_ready()
         first = self.quiz._current
         self.quiz._answers._buttons[first["correct_idx"]].click()
         original = self.quiz
-        self.quiz = self.dialog._quizzes[practice.Direction.EN_NL]
-        buttons.button(library_practice.Page.WORD_EN_NL).click()
+        self.quiz = self.dialog._quizzes[practice.Direction.TO_LEARNING]
+        buttons.button(library_practice.Page.WORD_TO_LEARNING).click()
         self._wait_ready()
-        self.assertEqual(self.quiz._current["direction"], "en_nl")
+        self.assertEqual(self.quiz._current["direction"], "to_learning")
         self.assertNotEqual(self.quiz._session, original._session)
-        buttons.button(library_practice.Page.WORD_NL_EN).click()
+        buttons.button(library_practice.Page.WORD_TO_REFERENCE).click()
         self.assertEqual(original._current["id"], first["id"])
         self.assertEqual(original._current["choices"], first["choices"])
         self.assertEqual(original._current["outcome"], "correct")
@@ -319,7 +319,7 @@ class PracticeViewTests(unittest.TestCase):
         self.engine = practice_service.PracticeService(self.db)
         self.dialog = self._dialog()
         first = self.quiz
-        reverse = practice_tracks.Track.WORD_EN_NL
+        reverse = practice_tracks.Track.WORD_TO_LEARNING
         second = self.dialog._panels[library_practice.Page.for_track(reverse)]
         first._controls.count.setValue(1)
         second._controls.count.setValue(1)
@@ -329,11 +329,11 @@ class PracticeViewTests(unittest.TestCase):
 
             doc = json.loads(payload["input"])
             term = doc["terms"][0]
-            if doc["direction"] == "learning_to_reference":
+            if doc["direction"] == "to_reference":
                 self.assertEqual(term["answer"], "finestra")
                 choices = ("porta", "parete")
             else:
-                self.assertEqual(doc["direction"], "reference_to_learning")
+                self.assertEqual(doc["direction"], "to_learning")
                 self.assertEqual(term["answer"], "window")
                 choices = ("door", "wall")
             key = term["lookup_id"]
@@ -362,7 +362,7 @@ class PracticeViewTests(unittest.TestCase):
         choices = {button.text().split(maxsplit=1)[1] for button in second._answers._buttons}
         self.assertEqual(choices, {"window", "door", "wall"})
         self.assertEqual(second.round_id, self.db.practice_active(reverse.direction.value))
-        self.assertEqual(self.db.practice_active(practice.Direction.NL_EN.value), forward_id)
+        self.assertEqual(self.db.practice_active(practice.Direction.TO_REFERENCE.value), forward_id)
 
     def test_pronunciation_respects_both_word_quiz_directions(self) -> None:
         """Read visible Dutch automatically and protect the reverse answer until feedback."""
@@ -381,7 +381,7 @@ class PracticeViewTests(unittest.TestCase):
                     time.sleep(.01)
                 self.assertEqual(play.call_count, count)
 
-            buttons.button(library_practice.Page.WORD_NL_EN).click()
+            buttons.button(library_practice.Page.WORD_TO_REFERENCE).click()
             self._wait_ready()
             self.assertTrue(controls._listen.isEnabled())
             self.assertFalse(controls._auto.isChecked())
@@ -391,8 +391,8 @@ class PracticeViewTests(unittest.TestCase):
             self.assertEqual(speech.calls[0][0], self.quiz._current['content']['surface'])
             self.assertEqual(play.call_count, 1)
 
-            buttons.button(library_practice.Page.WORD_EN_NL).click()
-            self.quiz = self.dialog._quizzes[practice.Direction.EN_NL]
+            buttons.button(library_practice.Page.WORD_TO_LEARNING).click()
+            self.quiz = self.dialog._quizzes[practice.Direction.TO_LEARNING]
             self._wait_ready()
             self.app.processEvents()
             self.assertFalse(controls._listen.isEnabled())
@@ -422,7 +422,7 @@ class PracticeViewTests(unittest.TestCase):
         controls = self.dialog._pronunciation
         speech = listening_fixtures.Speech()
         controls._audio = pronunciation.Audio(self.db, speech=speech)
-        self.dialog._nav._buttons.button(library_practice.Page.WORD_NL_EN).click()
+        self.dialog._nav._buttons.button(library_practice.Page.WORD_TO_REFERENCE).click()
         self._wait_ready()
         text = self.quiz._current['content']['surface']
         pool = library_workers.Pool.UTILITY.pool()
@@ -489,7 +489,7 @@ class PracticeViewTests(unittest.TestCase):
         self.assertEqual(practice_activity.read(self.db).week[-1].listening, 1)
         skill = self.db.word_candidates(opts.direction.value)
         self.assertEqual(sum(r["failures"] for r in skill), 1)
-        for direction in (practice.Direction.NL_EN, practice.Direction.EN_NL):
+        for direction in (practice.Direction.TO_REFERENCE, practice.Direction.TO_LEARNING):
             self.assertTrue(all(r["card_json"] is None for r in self.db.word_candidates(direction.value)))
         self.assertEqual(len(speech.calls), 1)
 
@@ -499,14 +499,14 @@ class PracticeViewTests(unittest.TestCase):
         for quiz in self.dialog._quizzes.values():
             quiz._controls.count.setValue(1)
         self.dialog._sequence._start.click()
-        self.assertEqual(self.dialog._tabs.currentIndex(), library_practice.Page.WORD_NL_EN)
+        self.assertEqual(self.dialog._tabs.currentIndex(), library_practice.Page.WORD_TO_REFERENCE)
         self._wait_ready()
         self.quiz._answers._buttons[self.quiz._current['correct_idx']].click()
-        self.assertEqual(self.dialog._sequence.current, practice_tracks.Track.WORD_NL_EN)
+        self.assertEqual(self.dialog._sequence.current, practice_tracks.Track.WORD_TO_REFERENCE)
         QtTest.QTest.qWait(QtWidgets.QApplication.doubleClickInterval() + 20)
         self.quiz._next.click()
-        self.assertEqual(self.dialog._tabs.currentIndex(), library_practice.Page.WORD_EN_NL)
-        self.quiz = self.dialog._quizzes[practice.Direction.EN_NL]
+        self.assertEqual(self.dialog._tabs.currentIndex(), library_practice.Page.WORD_TO_LEARNING)
+        self.quiz = self.dialog._quizzes[practice.Direction.TO_LEARNING]
         self._wait_ready()
         self.quiz._answers._buttons[self.quiz._current['correct_idx']].click()
         self._close()
@@ -514,7 +514,7 @@ class PracticeViewTests(unittest.TestCase):
         self.dialog = self._dialog()
         self.assertEqual(self.dialog._sequence._start.text(), 'Resume full practice')
         nav = self.dialog._nav._buttons
-        self.assertEqual(nav.button(library_practice.Page.WORD_EN_NL).accessibleDescription(), 'Completed today')
+        self.assertEqual(nav.button(library_practice.Page.WORD_TO_LEARNING).accessibleDescription(), 'Completed today')
         self.assertIn('Full practice resumes here', nav.button(library_practice.Page.SOUND).accessibleDescription())
         self.assertIn('3/13', self.dialog._sequence._status.text())
         sound = self.dialog._quizzes[practice.Direction.SOUND]
@@ -591,14 +591,14 @@ class PracticeViewTests(unittest.TestCase):
         self.assertEqual(self.db.practice_summary(previous)['correct'], 1)
         self.assertEqual(practice_activity.read(self.db).answers, 1)
 
-        with mock.patch.object(self.dialog._quizzes[practice.Direction.EN_NL], 'enter_sequence'):
+        with mock.patch.object(self.dialog._quizzes[practice.Direction.TO_LEARNING], 'enter_sequence'):
             bar._skip.click()
-            self.assertEqual(bar.current, practice_tracks.Track.WORD_EN_NL)
+            self.assertEqual(bar.current, practice_tracks.Track.WORD_TO_LEARNING)
             bar._restart.click()
             self._wait_ready()
         restarted = self.quiz.round_id
         self.assertNotEqual(restarted, guided)
-        self.assertEqual(bar.current, practice_tracks.Track.WORD_NL_EN)
+        self.assertEqual(bar.current, practice_tracks.Track.WORD_TO_REFERENCE)
         self.assertIn('1/13', bar._status.text())
         self.assertEqual(self.db.practice_summary(restarted)['planned'], 3)
 
@@ -620,8 +620,8 @@ class PracticeViewTests(unittest.TestCase):
             "plein": "square", "straat": "street", "brug": "bridge", "kerk": "church",
         }
         practice_fixtures.seed(self.db, [(word, meaning, f"Daar zie ik een {word}.") for word, meaning in extra.items()])
-        direction = practice.Direction.EN_NL
-        page = library_practice.Page.WORD_EN_NL
+        direction = practice.Direction.TO_LEARNING
+        page = library_practice.Page.WORD_TO_LEARNING
         self.quiz = self.dialog._quizzes[direction]
         self.quiz._controls.count.setValue(15)
         self.quiz._controls.early.setChecked(True)
@@ -639,7 +639,7 @@ class PracticeViewTests(unittest.TestCase):
         unanswered = {row["id"] for row in old_rows if not row["submitted"]}
 
         bar = self.dialog._sequence
-        with mock.patch.object(self.dialog._quizzes[practice.Direction.NL_EN], "enter_sequence"):
+        with mock.patch.object(self.dialog._quizzes[practice.Direction.TO_REFERENCE], "enter_sequence"):
             bar._start.click()
             bar._restart.click()
         calls = len(self.engine._provider.calls)
@@ -702,7 +702,7 @@ class PracticeViewTests(unittest.TestCase):
 
         origin = time.time() - 6 * 86400
         for day in range(6):
-            for direction in (practice.Direction.NL_EN, practice.Direction.EN_NL):
+            for direction in (practice.Direction.TO_REFERENCE, practice.Direction.TO_LEARNING):
                 with mock.patch("lexifluent.practice_db.time.time", return_value=origin + day * 86400):
                     opts = practice.RoundOptions(direction=direction, count=4, include_early=True)
                     session = self.engine.start(opts, lambda _: None)
@@ -714,9 +714,9 @@ class PracticeViewTests(unittest.TestCase):
         self.assertEqual(len(data["daily"]), 12)
         self.assertEqual(data["coverage"][-1]["words"], 4)
         self.assertEqual(data["totals"]["attempts"], 48)
-        self.quiz = self.dialog._quizzes[practice.Direction.EN_NL]
+        self.quiz = self.dialog._quizzes[practice.Direction.TO_LEARNING]
         self.quiz._controls.early.setChecked(True)
-        self.dialog._tabs.setCurrentIndex(library_practice.Page.WORD_EN_NL)
+        self.dialog._tabs.setCurrentIndex(library_practice.Page.WORD_TO_LEARNING)
         self._wait_ready()
         self.assertNotIn(self.quiz._current["content"]["surface"], self.quiz._context.text())
         if folder := os.environ.get("LEXIFLUENT_PRACTICE_PREVIEW"):

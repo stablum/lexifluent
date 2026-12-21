@@ -106,7 +106,7 @@ class SoundPreparationTests(unittest.TestCase):
                             break
                     else:
                         self.fail(str(db.practice_prepare_status(track.value)))
-                    self.assertEqual(practice_sequence.Cursor.read(db).track, practice_tracks.Track.WORD_NL_EN)
+                    self.assertEqual(practice_sequence.Cursor.read(db).track, practice_tracks.Track.WORD_TO_REFERENCE)
                     self.assertIsNone(db.practice_active(track.direction.value))
                     provider.available = False
                 self.assertCountEqual([direction for _, direction in provider.calls], list(practice.Direction))

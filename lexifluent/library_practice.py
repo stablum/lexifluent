@@ -60,13 +60,13 @@ QToolButton#practiceOptions, QToolButton#practiceDetails { background: #2b313c; 
 class Page(enum.IntEnum):
     """Name visible page positions centrally; e.g. shortcuts and reminders select the same direct destination as its button."""
 
-    WORD_NL_EN = 0
-    WORD_EN_NL = 1
+    WORD_TO_REFERENCE = 0
+    WORD_TO_LEARNING = 1
     SOUND = 2
     VERBS = 3
     VERB_FORMS = 4
-    SENTENCE_NL_EN = 5
-    SENTENCE_EN_NL = 6
+    SENTENCE_TO_REFERENCE = 5
+    SENTENCE_TO_LEARNING = 6
     WORD_ORDER = 7
     PHRASE_ORDER = 8
     GRAMMAR = 9
@@ -100,25 +100,25 @@ class PracticeView(QtWidgets.QWidget):
         quiz_directions = [track.direction for track in tracks if track.kind == "practice"]
         self._quizzes = {direction: library_word_quiz.WordQuiz(self._db, direction, engine=engine) for direction in quiz_directions}
         self._sentences = {direction: library_sentences.SentencePanel(self._db, direction=direction)
-                           for direction in (practice.Direction.NL_EN, practice.Direction.EN_NL)}
+                           for direction in (practice.Direction.TO_REFERENCE, practice.Direction.TO_LEARNING)}
         self._orders = {variant: library_word_order.Panel(self._db, variant=variant) for variant in word_order.Variant}
         read = comprehension.Direction.READ
         self._comprehension = {read: library_comprehension.Panel(self._db, read)}
-        self._panels = {Page.WORD_NL_EN: self._quizzes[practice.Direction.NL_EN],
-                        Page.WORD_EN_NL: self._quizzes[practice.Direction.EN_NL],
-                        Page.SENTENCE_EN_NL: self._sentences[practice.Direction.EN_NL],
-                        Page.SENTENCE_NL_EN: self._sentences[practice.Direction.NL_EN],
+        self._panels = {Page.WORD_TO_REFERENCE: self._quizzes[practice.Direction.TO_REFERENCE],
+                        Page.WORD_TO_LEARNING: self._quizzes[practice.Direction.TO_LEARNING],
+                        Page.SENTENCE_TO_LEARNING: self._sentences[practice.Direction.TO_LEARNING],
+                        Page.SENTENCE_TO_REFERENCE: self._sentences[practice.Direction.TO_REFERENCE],
                         Page.WORD_ORDER: self._orders[word_order.Variant.WORDS],
                         Page.PHRASE_ORDER: self._orders[word_order.Variant.PHRASES],
                         Page.READ_COMPREHENSION: self._comprehension[read]}
         if practice_tracks.Track.GRAMMAR in tracks:
             self._grammar = library_grammar.GrammarPanel(self._db)
             self._panels[Page.GRAMMAR] = self._grammar
-            self._sentences[practice.Direction.EN_NL].grammar_requested.connect(self._open_grammar)
+            self._sentences[practice.Direction.TO_LEARNING].grammar_requested.connect(self._open_grammar)
         if practice_tracks.Track.VERBS in tracks:
             self._verbs = library_verbs.VerbPanel(self._db)
             self._panels.update({Page.VERBS: self._verbs, Page.VERB_FORMS: library_verb_forms.FormPanel(self._db)})
-        self._listening = library_sentences.SentencePanel(self._db, direction=sentence_practice.Direction.LISTEN)
+        self._listening = library_sentences.SentencePanel(self._db, direction=sentence_practice.Direction.DICTATION)
         listen = comprehension.Direction.LISTEN
         self._comprehension[listen] = library_comprehension.Panel(self._db, listen)
         self._panels.update({Page.SOUND: self._quizzes[practice.Direction.SOUND],
@@ -158,9 +158,9 @@ class PracticeView(QtWidgets.QWidget):
         self._arrange_tracking()
         short_labels = {Page.for_track(track): track.label_for(self._db.pair, compact=True) for track in tracks}
         groups = (
-            (i18n.mark('Words'), (Page.WORD_NL_EN, Page.WORD_EN_NL, Page.SOUND)),
+            (i18n.mark('Words'), (Page.WORD_TO_REFERENCE, Page.WORD_TO_LEARNING, Page.SOUND)),
             (i18n.mark('Verbs'), (Page.VERBS, Page.VERB_FORMS)),
-            (i18n.mark('Sentences'), (Page.SENTENCE_NL_EN, Page.SENTENCE_EN_NL,
+            (i18n.mark('Sentences'), (Page.SENTENCE_TO_REFERENCE, Page.SENTENCE_TO_LEARNING,
                                     Page.WORD_ORDER, Page.PHRASE_ORDER, Page.GRAMMAR, Page.LISTENING)),
             (i18n.mark('Passages'), (Page.READ_COMPREHENSION, Page.LISTEN_COMPREHENSION)),
             (i18n.mark('Tracking'), (Page.PROGRESS, Page.ACTIVITY)),
@@ -323,12 +323,12 @@ class PracticeView(QtWidgets.QWidget):
         """Restore the last explicit direction; e.g. a practice reminder resumes Dutch writing rather than a generic category."""
 
         try:
-            track = practice_tracks.Track(self._db.setting("practice_last_track", practice_tracks.Track.WORD_NL_EN.value))
+            track = practice_tracks.Track(self._db.setting("practice_last_track", practice_tracks.Track.WORD_TO_REFERENCE.value))
             if Page.for_track(track) in self._panels:
                 return track
         except ValueError:
             pass
-        return practice_tracks.Track.WORD_NL_EN
+        return practice_tracks.Track.WORD_TO_REFERENCE
 
     def _record_activity(self) -> None:
         """Refresh activity after an answer or grade, e.g. update the Today marker."""

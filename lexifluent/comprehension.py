@@ -381,7 +381,7 @@ class Grade(practice.Content):
     criteria: list[CriterionResult]
     language_correct: bool
     corrected: str
-    corrected_english: str
+    reference_translation: str
     explanation: str
     words: list[WordResult]
     errors: list[Error]
@@ -422,5 +422,5 @@ class Grade(practice.Content):
     def learning_document(self, answer: str) -> dict:
         """Adapt Dutch feedback to the shared bilingual vocabulary contract; e.g. zekerder can teach zeker and veilig without showing English in the exercise."""
 
-        return dict(origin="comprehension", direction="en_nl", answer=answer, correct=self.score == 1 and self.language_correct,
-                    dutch=self.corrected, english=self.corrected_english, errors=[e.model_dump() for e in self.errors], explanation=self.explanation)
+        return dict(origin="comprehension", direction="to_learning", answer=answer, correct=self.score == 1 and self.language_correct,
+                    learning_text=self.corrected, reference_text=self.reference_translation, errors=[e.model_dump() for e in self.errors], explanation=self.explanation)

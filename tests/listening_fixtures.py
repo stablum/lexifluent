@@ -11,7 +11,7 @@ from PySide6 import QtCore
 class Speech:
     """Count only missing speech jobs; e.g. a cached round cannot silently synthesize again."""
 
-    profile = "test-dutch-voice-1"
+    profile = "test-learning_text-voice-1"
 
     def __init__(self) -> None:
         """Allow a controlled speech failure; e.g. approved question text remains reusable after an outage."""

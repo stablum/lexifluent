@@ -216,7 +216,6 @@ class VocabularyTests(unittest.TestCase):
         sent = json.loads(payload["input"])
         self.assertEqual(sent["span"], [9, 13])
         self.assertEqual(sent['reference_text'], {"1": "Andai", "2": "a", "3": "casa."})
-        self.assertNotIn('english', sent)
         self.assertIn('lemma_meaning and note in Italian', payload['instructions'])
         self.assertNotIn("video.mkv", json.dumps(payload))
         request.return_value = {"output_text": json.dumps(aligned._replace(reference_tokens=(1, 4))._asdict())}

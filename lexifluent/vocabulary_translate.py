@@ -19,6 +19,13 @@ from lexifluent import vocabulary as words
 PROMPT_VERSION = 3
 
 
+def cache_digest(context: dict, model: str, prompt: int, reasoning: str) -> str:
+    """Hash one occurrence under its model policy, e.g. to rekey a stored lookup after renaming its fields."""
+
+    document = {"context": context, "model": model, "prompt": prompt, "reasoning": reasoning}
+    return hashlib.sha256(json.dumps(document, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
 class WordTranslator:
     """Keep model policy and contextual cache identity together; e.g. CLI model overrides."""
 
@@ -41,9 +48,7 @@ class WordTranslator:
     def cache_identity(self, ctx: words.Context) -> words.LookupIdentity:
         """Cache a linguistic occurrence, never just spelling; e.g. distinguish two senses of `bank`."""
 
-        document = {"context": ctx.document(), "model": self.model, "prompt": PROMPT_VERSION}
-        document["reasoning"] = self.reasoning
-        digest = hashlib.sha256(json.dumps(document, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+        digest = cache_digest(ctx.document(), self.model, PROMPT_VERSION, self.reasoning)
         return words.LookupIdentity(digest, self.model, PROMPT_VERSION, self.reasoning)
 
     def with_policy(self, model: str, reasoning: str) -> WordTranslator:
@@ -65,7 +70,7 @@ class WordTranslator:
         target = 'the language of the selected subtitle' if target_code == 'auto' else language_pairs.language_name(target_code)
         source = 'the original language' if source_code == 'auto' else language_pairs.language_name(source_code)
         context = dict(document)
-        reference = context.pop("english", "").split()
+        reference = context.pop("reference_text", "").split()
         context["reference_text"] = dict(enumerate(reference, start=1))
         prompt = (
             f"Help a learner understand a selected word from subtitles in {source}. Write the meaning, lemma_meaning and note in {target}. "

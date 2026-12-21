@@ -40,7 +40,7 @@ class PracticeTests(unittest.TestCase):
         self.generator = practice_fixtures.FakeGenerator()
         self.service = practice_service.PracticeService(self.db, self.generator)
 
-    def _round(self, direction=practice.Direction.NL_EN, count=4) -> str:
+    def _round(self, direction=practice.Direction.TO_REFERENCE, count=4) -> str:
         """Prepare distinct terms through the actual service; e.g. include early words for repeat-round tests."""
 
         opts = practice.RoundOptions(direction=direction, count=count, include_early=True)
@@ -50,13 +50,13 @@ class PracticeTests(unittest.TestCase):
         """Upgrade a populated two-direction catalog while a full practice run is paused on verbs."""
 
         old = library_db.LibraryDb(self.db.path.with_name("old.sqlite3"))
-        schema = library_schema._SCHEMA.replace("'nl_en','en_nl','sound_nl'", "'nl_en','en_nl'")
+        schema = library_schema._SCHEMA.replace("'to_reference','to_learning','sound_alike'", "'to_reference','to_learning'")
         with mock.patch.object(library_schema, "_SCHEMA", schema):
             old.initialize()
         with old._connect() as conn:
             conn.execute("PRAGMA user_version = 0")
         practice_fixtures.seed(old)
-        opts = practice.RoundOptions(direction=practice.Direction.NL_EN, count=1)
+        opts = practice.RoundOptions(direction=practice.Direction.TO_REFERENCE, count=1)
         session = practice_service.PracticeService(old, self.generator).start(opts, lambda _: None)
         row = old.practice_current(session)
         old.practice_answer(row["id"], row["correct_idx"], False, 1200)
@@ -100,7 +100,7 @@ class PracticeTests(unittest.TestCase):
             {"output_text": json.dumps({"questions": drafts})},
             {"output_text": json.dumps({"verdicts": [{"lookup_id": 2, "valid": True, "reason": "Checked"}]})},
         ]
-        results = practice_generate.QuestionGenerator(pair=language_pairs.DEFAULT).generate(rows, practice.Direction.NL_EN)
+        results = practice_generate.QuestionGenerator(pair=language_pairs.DEFAULT).generate(rows, practice.Direction.TO_REFERENCE)
         self.assertEqual([item["verdict"]["valid"] for item in results], [False, True])
         audited = json.loads(request.call_args.args[1]["input"])
         self.assertEqual([question["lookup_id"] for question in audited["questions"]], [2])
@@ -143,7 +143,7 @@ class PracticeTests(unittest.TestCase):
     def test_typed_recall_uses_ready_stock_and_records_only_submitted_text(self) -> None:
         """Resume a typed draft without credit, then grade it exactly once through the shared review."""
 
-        opts = practice.RoundOptions(direction=practice.Direction.EN_NL, count=2, typed=True)
+        opts = practice.RoundOptions(direction=practice.Direction.TO_LEARNING, count=2, typed=True)
         self.service.start(opts, lambda _: None, background=True)
         self.generator.available = False
         session = self.service.start(opts, lambda _: None)
@@ -162,7 +162,7 @@ class PracticeTests(unittest.TestCase):
         second = self.db.practice_current(session)
         wrong = self.db.practice_answer(second["id"], "onjuiste vorm", False, 1500)
         self.assertEqual(wrong["outcome"], "wrong")
-        self.assertEqual(self.db.practice_day_states(0, time.time()), {"practice:en_nl": 1})
+        self.assertEqual(self.db.practice_day_states(0, time.time()), {"practice:to_learning": 1})
         self.assertEqual(len(self.db.practice_activity_rows(0, time.time())), 2)
         self.assertEqual(len(self.db.practice_score_rows(time.time())), 2)
         self.assertEqual(practice_stats.snapshot(self.db)["totals"]["attempts"], 2)
@@ -218,9 +218,9 @@ class PracticeTests(unittest.TestCase):
         session = self._round(count=1)
         first = self.db.practice_current(session)
         self.db.practice_answer(first["id"], first["correct_idx"], True, 900)
-        self.assertEqual(sum(bool(row["card_json"]) for row in self.db.word_candidates("nl_en")), 1)
-        self.assertTrue(all(row["card_json"] is None for row in self.db.word_candidates("en_nl")))
-        reverse = self._round(practice.Direction.EN_NL)
+        self.assertEqual(sum(bool(row["card_json"]) for row in self.db.word_candidates("to_reference")), 1)
+        self.assertTrue(all(row["card_json"] is None for row in self.db.word_candidates("to_learning")))
+        reverse = self._round(practice.Direction.TO_LEARNING)
         row = self.db.practice_current(reverse)
         self.assertEqual(row["content"]["prompt"], row["content"]["meaning"])
         self.assertEqual(row["choices"][row["correct_idx"]]["text"], row["content"]["surface"])
@@ -245,7 +245,7 @@ class PracticeTests(unittest.TestCase):
             self.assertNotIn("Ik liep", payload["input"])
             self.assertNotIn("Video-specific", payload["input"])
             self.assertNotIn("context", target)
-            self.assertEqual((target["dutch"], target["english"]), ("lopen", "to walk"))
+            self.assertEqual((target["learning_text"], target["reference_text"]), ("lopen", "to walk"))
             key = target["lookup_id"]
             review = bool(target["prior_forms"])
             if "questions" in doc:
@@ -265,7 +265,7 @@ class PracticeTests(unittest.TestCase):
 
         request.side_effect = respond
         service = practice_service.PracticeService(self.db)
-        opts = practice.RoundOptions(direction=practice.Direction.EN_NL, typed=True, count=1)
+        opts = practice.RoundOptions(direction=practice.Direction.TO_LEARNING, typed=True, count=1)
         first = self.db.practice_current(service.start(opts, lambda _: None))
         self.assertEqual(first["content"]["answer"], "lopen")
         result = self.db.practice_answer(first["id"], "lopen", False, 500)
@@ -286,7 +286,7 @@ class PracticeTests(unittest.TestCase):
         """Reject a giveaway or an unlabelled inflection even with a permissive provider."""
 
         row = dict(lookup_id=1, surface="huis", meaning="house")
-        direction = practice.Direction.EN_NL
+        direction = practice.Direction.TO_LEARNING
         draft = self.generator.generate([row], direction)[0]["draft"]
         for prior, cue, form in (([], "noun", "huizen"), (["huis"], "", "huizen"),
                                  (["huis"], "plural: HUIZEN", "huizen"), (["huis"], "noun", "Huis")):
@@ -301,7 +301,7 @@ class PracticeTests(unittest.TestCase):
         with self.db._connect() as conn:
             conn.execute("UPDATE vocab_lookups SET ambiguous=1 WHERE lemma<>'liep'")
             conn.execute("UPDATE vocab_lookups SET lemma='lopen',lemma_meaning='' WHERE lemma='liep'")
-        opts = practice.RoundOptions(direction=practice.Direction.NL_EN, count=1)
+        opts = practice.RoundOptions(direction=practice.Direction.TO_REFERENCE, count=1)
         first = self.db.practice_current(self.service.start(opts, lambda _: None))
         self.assertEqual((first["content"]["prompt"], first["content"]["answer"]), ("liep", "walked"))
         result = self.db.practice_answer(first["id"], first["correct_idx"], False, 500)
@@ -315,7 +315,7 @@ class PracticeTests(unittest.TestCase):
     def test_old_subtitle_stock_cannot_supply_a_new_quiz(self) -> None:
         """Replace an unopened legacy standby while retaining its saved evidence."""
 
-        opts = practice.RoundOptions(direction=practice.Direction.EN_NL, count=4)
+        opts = practice.RoundOptions(direction=practice.Direction.TO_LEARNING, count=4)
         self.service.start(opts, lambda _: None, background=True)
         with self.db._connect() as conn:
             conn.execute("UPDATE practice_questions SET prompt_version=1")
@@ -343,7 +343,7 @@ class PracticeTests(unittest.TestCase):
         data = practice_stats.snapshot(self.db)
         self.assertEqual(data["totals"]["attempts"], 4)
         self.assertEqual(data["totals"]["invalid"], 1)
-        state = next(row for row in self.db.word_candidates("nl_en") if row["word_id"] == first["word_id"])
+        state = next(row for row in self.db.word_candidates("to_reference") if row["word_id"] == first["word_id"])
         expected = practice.ReviewPolicy(later["scheduler_json"]).answer(
             None, correct=True, unsure=False, now=later["answered_at"], elapsed_ms=500)
         actual_card, expected_card = json.loads(state["card_json"]), json.loads(expected["after_json"])
@@ -352,7 +352,7 @@ class PracticeTests(unittest.TestCase):
         policy = {"model": self.generator.model, "reasoning": self.generator.reasoning,
                   "prompt_version": practice_generate.PROMPT_VERSION}
         key = first["lookup_id"]
-        self.assertNotIn(first["question_id"], [q["id"] for q in self.db.practice_cached([key], "nl_en", policy)[key]])
+        self.assertNotIn(first["question_id"], [q["id"] for q in self.db.practice_cached([key], "to_reference", policy)[key]])
 
     def test_due_selection_excludes_boring_early_words_and_reserves_new_slots(self) -> None:
         """Spacing controls exposure rather than lifetime failure counts; e.g. well-learned terms wait until due."""
@@ -366,7 +366,7 @@ class PracticeTests(unittest.TestCase):
         rows += [{"word_id": 100, "card_json": None, "due_at": None}]
         early = policy.answer(None, correct=True, unsure=False, now=now, elapsed_ms=0)
         rows += [{"word_id": 200, "card_json": early["after_json"], "due_at": early["due_at"]}]
-        opts = practice.RoundOptions(direction=practice.Direction.NL_EN, count=5)
+        opts = practice.RoundOptions(direction=practice.Direction.TO_REFERENCE, count=5)
         selected = word_select.Selector(policy).select(rows, opts, now)
         self.assertEqual(len({row["word_id"] for row in selected}), 5)
         self.assertIn(100, [row["word_id"] for row in selected])
@@ -390,7 +390,7 @@ class PracticeTests(unittest.TestCase):
     def test_cached_variants_work_offline_and_rejected_questions_never_enter_round(self) -> None:
         """Preserve playable approved content during outages; e.g. no fallback to unchecked or random answers."""
 
-        candidates = self.db.word_candidates("nl_en")
+        candidates = self.db.word_candidates("to_reference")
         self.generator.rejected.add(candidates[0]["lookup_id"])
         with self.assertRaises(practice_round.NothingToPractice):
             self._round()
@@ -406,14 +406,14 @@ class PracticeTests(unittest.TestCase):
     def test_generator_uses_two_strict_passes_and_rejects_duplicate_choices(self, request) -> None:
         """Verify the real provider contract, including independent semantics review and literal saved answers."""
 
-        rows = self.db.word_candidates("nl_en")[:1]
+        rows = self.db.word_candidates("to_reference")[:1]
         label = rows[0]['meaning']
         rows[0]['lemma_meaning'] += '; alternate gloss'
-        draft = self.generator.generate(rows, practice.Direction.NL_EN)[0]
+        draft = self.generator.generate(rows, practice.Direction.TO_REFERENCE)[0]
         request.side_effect = [{"output_text": json.dumps({"questions": [draft["draft"]]})},
                                {"output_text": json.dumps({"verdicts": [draft["verdict"]]})}]
         args = argparse.Namespace(openai_translation_model="subtitle-model", openai_reasoning_effort="high")
-        actual = practice_generate.QuestionGenerator(args, pair=language_pairs.DEFAULT).generate(rows, practice.Direction.NL_EN)
+        actual = practice_generate.QuestionGenerator(args, pair=language_pairs.DEFAULT).generate(rows, practice.Direction.TO_REFERENCE)
         self.assertTrue(actual[0]["verdict"]["valid"])
         self.assertEqual(request.call_count, 2)
         for call in request.call_args_list:
@@ -424,11 +424,11 @@ class PracticeTests(unittest.TestCase):
             self.assertNotIn("video.mkv", call.args[1]["input"])
         audit = json.loads(request.call_args_list[1].args[1]['input'])
         self.assertEqual(audit['questions'][0]['answer'], label)
-        self.assertEqual(audit['terms'][0]['english'], rows[0]['lemma_meaning'])
+        self.assertEqual(audit['terms'][0]['reference_text'], rows[0]['lemma_meaning'])
         draft["draft"]["distractors"][0]["text"] = label.upper() + '; alternate wording'
         request.reset_mock()
         request.side_effect = [{"output_text": json.dumps({"questions": [draft["draft"]]})}]
-        rejected = practice_generate.QuestionGenerator(pair=language_pairs.DEFAULT).generate(rows, practice.Direction.NL_EN)
+        rejected = practice_generate.QuestionGenerator(pair=language_pairs.DEFAULT).generate(rows, practice.Direction.TO_REFERENCE)
         self.assertFalse(rejected[0]["verdict"]["valid"])
         self.assertIn("distinct", rejected[0]["verdict"]["reason"])
         request.assert_called_once()

@@ -37,7 +37,7 @@ class ActivityTests(unittest.TestCase):
         self.engine = practice_service.PracticeService(self.db, practice_fixtures.FakeGenerator())
         self.now = datetime(2026, 11, 13, 12)
 
-    def _round(self, at: datetime, count: int = 1, direction=practice.Direction.NL_EN) -> list[dict]:
+    def _round(self, at: datetime, count: int = 1, direction=practice.Direction.TO_REFERENCE) -> list[dict]:
         """Submit a complete real round at a controlled instant; e.g. create three answers on Wednesday."""
 
         opts = practice.RoundOptions(count=count, direction=direction, include_early=True)
@@ -52,7 +52,7 @@ class ActivityTests(unittest.TestCase):
     def test_planned_displayed_and_reported_unanswered_are_not_activity(self) -> None:
         """Opening or reporting a question adds no effort credit; e.g. flag an unclear first question before answering."""
 
-        session = self.engine.start(practice.RoundOptions(count=2, direction=practice.Direction.NL_EN), lambda _: None)
+        session = self.engine.start(practice.RoundOptions(count=2, direction=practice.Direction.TO_REFERENCE), lambda _: None)
         row = self.db.practice_current(session)
         self.db.practice_flag(row["id"])
         data = practice_activity.read(self.db, now=self.now + timedelta(days=365))
@@ -65,13 +65,13 @@ class ActivityTests(unittest.TestCase):
         """Count work separately from correctness; e.g. quarantining an answered question retains its activity."""
 
         rows = self._round(self.now - timedelta(days=2), 2)
-        self._round(self.now - timedelta(hours=1), direction=practice.Direction.EN_NL)
+        self._round(self.now - timedelta(hours=1), direction=practice.Direction.TO_LEARNING)
         self.db.practice_answer(rows[0]["id"], rows[0]["correct_idx"], False, 99)
         self.db.practice_flag(rows[0]["id"])
         data = practice_activity.read(self.db, now=self.now)
         self.assertEqual(data.answers, 3)
-        self.assertEqual(sum(day.nl_en for day in data.days), 2)
-        self.assertEqual(sum(day.en_nl for day in data.days), 1)
+        self.assertEqual(sum(day.to_reference for day in data.days), 2)
+        self.assertEqual(sum(day.to_learning for day in data.days), 1)
         self.assertEqual(sum(day.graded for day in data.days), 2)
         self.assertEqual(data.last_day, self.now.date())
         self.assertEqual(len(data.week), 7)
@@ -89,7 +89,7 @@ class ActivityTests(unittest.TestCase):
         before = self.now.replace(hour=23, minute=59) - timedelta(days=1)
         after = before + timedelta(minutes=2)
         with mock.patch("lexifluent.practice_db.time.time", return_value=before.timestamp()):
-            session = self.engine.start(practice.RoundOptions(count=1, direction=practice.Direction.NL_EN), lambda _: None)
+            session = self.engine.start(practice.RoundOptions(count=1, direction=practice.Direction.TO_REFERENCE), lambda _: None)
             row = self.db.practice_current(session)
         with mock.patch("lexifluent.practice_db.time.time", return_value=after.timestamp()):
             self.db.practice_answer(row["id"], row["correct_idx"], False, 120_000)
@@ -101,16 +101,16 @@ class ActivityTests(unittest.TestCase):
 
         at = self.now - timedelta(days=2)
         self._round(at, 4)
-        self._round(self.now - timedelta(hours=1), direction=practice.Direction.EN_NL)
+        self._round(self.now - timedelta(hours=1), direction=practice.Direction.TO_LEARNING)
         sentence_fixtures.seed(self.db)
         engine = sentence_service.SentenceService(
             self.db, sentence_fixtures.SimpleSentenceProvider(), speech=listening_fixtures.Speech(),
         )
-        opts = sentence_fixtures.options(direction=sentence_practice.Direction.LISTEN)
+        opts = sentence_fixtures.options(direction=sentence_practice.Direction.DICTATION)
         with mock.patch("lexifluent.sentence_db.time.time", return_value=at.timestamp()):
             session = engine.start(opts, lambda _: None)
             row = self.db.sentence_current(session)
-            words = row["content"]["dutch"].split()
+            words = row["content"]["learning_text"].split()
             self.db.sentence_submit(row["id"], " ".join(words[:-1]), 1000)
         pending = practice_score.daily(self.db, now=self.now)
         self.assertEqual([(d.day, d.score, d.answers) for d in pending], [(at.date(), .5, 4), (self.now.date(), 0, 1)])
@@ -121,7 +121,7 @@ class ActivityTests(unittest.TestCase):
         self.assertEqual((day.day, day.answers), (at.date(), 5))
         self.assertAlmostEqual(day.score, (.5 + partial) / 2)
         self.assertEqual({m.track: m.answers for m in day.modes},
-                         {practice_tracks.Track.WORD_NL_EN: 4, practice_tracks.Track.LISTENING: 1})
+                         {practice_tracks.Track.WORD_TO_REFERENCE: 4, practice_tracks.Track.LISTENING: 1})
         self.assertEqual(later, pending[-1])
 
         self.db.sentence_flag(row["id"])
@@ -148,7 +148,7 @@ class ActivityTests(unittest.TestCase):
         self.assertEqual(data.answers, 6)
         tz = timezone(timedelta(hours=1))
         previous = datetime(2026, 11, 12, 23, 59, tzinfo=tz)
-        rows = [{"selected_idx": 0, "answered_at": previous.timestamp(), "outcome": "wrong", "word_id": 1, "direction": "nl_en"}]
+        rows = [{"selected_idx": 0, "answered_at": previous.timestamp(), "outcome": "wrong", "word_id": 1, "direction": "to_reference"}]
         data = practice_activity.from_rows(rows, now=previous + timedelta(minutes=2))
         self.assertEqual(data.gap, 1)
         self.assertEqual(data.streaks, (1, 1))
@@ -157,7 +157,7 @@ class ActivityTests(unittest.TestCase):
         """Keep separate item namespaces in the shared calendar; e.g. verb ID 1 is not vocabulary word ID 1."""
 
         rows = [
-            {"selected_idx": 0, "answered_at": self.now.timestamp(), "outcome": "correct", "word_id": 1, "direction": "nl_en"},
+            {"selected_idx": 0, "answered_at": self.now.timestamp(), "outcome": "correct", "word_id": 1, "direction": "to_reference"},
             {"answer_text": "Jij werkt.", "answered_at": self.now.timestamp(), "outcome": None, "word_id": 1, "direction": "verbs"},
         ]
         data = practice_activity.from_rows(rows, now=self.now)

@@ -62,12 +62,12 @@ class PracticeFlowTests(unittest.TestCase):
     def _open(self, *, activity: bool = False, count: int = 3) -> None:
         """Open a genuine dialog with saved defaults; e.g. no setup/start action is necessary."""
 
-        opts = practice.RoundOptions(direction=practice.Direction.NL_EN, count=count)
+        opts = practice.RoundOptions(direction=practice.Direction.TO_REFERENCE, count=count)
         self.db.set_setting("practice_options", opts.model_dump_json())
         self.dialog = library_practice.PracticeView(SimpleNamespace(db=self.db), engine=self.engine)
         self.dialog.resize(1160, 900)
         self.dialog.setAttribute(QtCore.Qt.WidgetAttribute.WA_DeleteOnClose)
-        self.quiz = self.dialog._quizzes[practice.Direction.NL_EN]
+        self.quiz = self.dialog._quizzes[practice.Direction.TO_REFERENCE]
         self.dialog.setStyleSheet(library_theme.STYLE + library_practice._STYLE)
         self.dialog.setAttribute(QtCore.Qt.WidgetAttribute.WA_DontShowOnScreen)
         self.dialog.show_page(activity)
@@ -137,11 +137,11 @@ class PracticeFlowTests(unittest.TestCase):
     def test_reverse_round_option_replaces_choices_with_resumable_typed_recall(self) -> None:
         """Exercise the native setup toggle, hidden choices, draft persistence, and Enter grading."""
 
-        opts = practice.RoundOptions(direction=practice.Direction.EN_NL, count=2)
+        opts = practice.RoundOptions(direction=practice.Direction.TO_LEARNING, count=2)
         self.engine.start(opts, lambda _: None)
         self._open(activity=True)
-        self.quiz = self.dialog._quizzes[practice.Direction.EN_NL]
-        self.dialog._tabs.setCurrentIndex(library_practice.Page.WORD_EN_NL)
+        self.quiz = self.dialog._quizzes[practice.Direction.TO_LEARNING]
+        self.dialog._tabs.setCurrentIndex(library_practice.Page.WORD_TO_LEARNING)
         self._ready()
         self.assertTrue(self.quiz._answers.isVisible())
         self.quiz._controls.count.setValue(2)
@@ -303,7 +303,7 @@ class PracticeFlowTests(unittest.TestCase):
     def test_reopening_cached_questions_does_not_wait_for_variant_generation(self) -> None:
         """Use approved content first on opening; e.g. skip a provider that would take another ninety seconds."""
 
-        opts = practice.RoundOptions(direction=practice.Direction.NL_EN, count=4)
+        opts = practice.RoundOptions(direction=practice.Direction.TO_REFERENCE, count=4)
         session = self.engine.start(opts, lambda _: None)
         self.db.practice_current(session)
         self.db.practice_finish(session)
@@ -316,7 +316,7 @@ class PracticeFlowTests(unittest.TestCase):
     def test_all_caught_up_offers_explicit_early_review(self) -> None:
         """Keep scheduling intact until the user opts in; e.g. do not silently fill daily rounds with future words."""
 
-        opts = practice.RoundOptions(direction=practice.Direction.NL_EN, count=4)
+        opts = practice.RoundOptions(direction=practice.Direction.TO_REFERENCE, count=4)
         session = self.engine.start(opts, lambda _: None)
         while row := self.db.practice_current(session):
             self.db.practice_answer(row["id"], row["correct_idx"], False, 1200)

@@ -6,7 +6,7 @@ Example: each typed attempt has one whole-sentence review and independently sche
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sentence_questions (
     id INTEGER PRIMARY KEY,
-    direction TEXT NOT NULL CHECK(direction IN ('nl_en','en_nl','listen_nl')),
+    direction TEXT NOT NULL CHECK(direction IN ('to_reference','to_learning','dictation')),
     anchor_word_id INTEGER NOT NULL REFERENCES vocab_words(id),
     focus_key TEXT NOT NULL,
     scene TEXT NOT NULL,
@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS sentence_question_words (
 );
 CREATE TABLE IF NOT EXISTS sentence_sessions (
     id TEXT PRIMARY KEY,
-    direction TEXT NOT NULL CHECK(direction IN ('nl_en','en_nl','listen_nl')),
+    direction TEXT NOT NULL CHECK(direction IN ('to_reference','to_learning','dictation')),
     options_json TEXT NOT NULL,
     scheduler_json TEXT NOT NULL,
     created_at REAL NOT NULL,
@@ -108,7 +108,7 @@ CREATE TABLE IF NOT EXISTS sentence_error_words (
 );
 CREATE TABLE IF NOT EXISTS sentence_states (
     word_id INTEGER NOT NULL REFERENCES vocab_words(id),
-    direction TEXT NOT NULL CHECK(direction IN ('nl_en','en_nl','listen_nl')),
+    direction TEXT NOT NULL CHECK(direction IN ('to_reference','to_learning','dictation')),
     card_json TEXT NOT NULL,
     due_at REAL NOT NULL,
     PRIMARY KEY(word_id,direction)

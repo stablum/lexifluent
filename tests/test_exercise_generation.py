@@ -86,7 +86,7 @@ class ExerciseRecoveryTests(unittest.TestCase):
         practice_fixtures.seed(self.db, practice_fixtures.TERMS + SOUND_TERMS)
         provider = practice_fixtures.FakeGenerator()
         engine = practice_service.PracticeService(self.db, provider)
-        opts = practice.RoundOptions(direction=practice.Direction.NL_EN, count=8)
+        opts = practice.RoundOptions(direction=practice.Direction.TO_REFERENCE, count=8)
         messages = []
         engine.start(opts, messages.append)
         self.assertEqual([len(batch) for batch, _ in provider.calls], [6, 2])
@@ -110,7 +110,7 @@ class ExerciseRecoveryTests(unittest.TestCase):
             return results
 
         engine = practice_service.PracticeService(self.db, provider)
-        opts = practice.RoundOptions(direction=practice.Direction.NL_EN, count=2)
+        opts = practice.RoundOptions(direction=practice.Direction.TO_REFERENCE, count=2)
         messages = []
         with mock.patch.object(provider, "generate", side_effect=selective):
             with self.assertRaisesRegex(practice_round.IncompleteRound, "1 of 2"):
@@ -132,7 +132,7 @@ class ExerciseRecoveryTests(unittest.TestCase):
         """Reproduce a fresh catalog with one saved word and a previously staged short round."""
         practice_fixtures.seed(self.db, SOUND_TERMS[:1])
         engine = practice_service.PracticeService(self.db, practice_fixtures.FakeGenerator())
-        opts = practice.RoundOptions(direction=practice.Direction.NL_EN, count=10)
+        opts = practice.RoundOptions(direction=practice.Direction.TO_REFERENCE, count=10)
         engine.start(opts.model_copy(update={"count": 1}), lambda _: None, background=True)
         with self.assertRaises(practice_ready.RoundNotReady):
             engine.start(opts, lambda _: None, cached_only=True)
@@ -171,12 +171,12 @@ class WorkersAIExerciseTests(unittest.TestCase):
 
     def test_word_quizzes(self):
         """Cover both directions, typed reverse recall, and the Sound alike quiz."""
-        for track in (Track.WORD_NL_EN, Track.WORD_EN_NL, Track.SOUND):
+        for track in (Track.WORD_TO_REFERENCE, Track.WORD_TO_LEARNING, Track.SOUND):
             with self.subTest(track=track.value):
                 self._generate(track, practice.RoundOptions(direction=track.direction, count=2))
-        with self.subTest(track=Track.WORD_EN_NL.value, typed=True):
-            opts = practice.RoundOptions(direction=practice.Direction.EN_NL, count=2, typed=True)
-            self._generate(Track.WORD_EN_NL, opts, label="practice:en_nl (typed)")
+        with self.subTest(track=Track.WORD_TO_LEARNING.value, typed=True):
+            opts = practice.RoundOptions(direction=practice.Direction.TO_LEARNING, count=2, typed=True)
+            self._generate(Track.WORD_TO_LEARNING, opts, label="practice:to_learning (typed)")
 
     def test_sentence_translation_and_dictation(self):
         """Build both translation directions and the separately generated dictation round."""

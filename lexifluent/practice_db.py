@@ -14,7 +14,7 @@ from lexifluent import vocabulary_db
 
 _RECALL_COLUMNS = {
     "practice_sessions": {
-        "typed": "INTEGER NOT NULL DEFAULT 0 CHECK(typed=0 OR (typed=1 AND direction='en_nl'))",
+        "typed": "INTEGER NOT NULL DEFAULT 0 CHECK(typed=0 OR (typed=1 AND direction='to_learning'))",
     },
     "practice_presentations": {
         "answer_text": "TEXT CHECK(answer_text IS NULL OR LENGTH(TRIM(answer_text)) BETWEEN 1 AND 2000)",
@@ -30,7 +30,7 @@ SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS practice_questions (
     id INTEGER PRIMARY KEY,
     lookup_id INTEGER NOT NULL REFERENCES vocab_lookups(id),
-    direction TEXT NOT NULL CHECK(direction IN ('nl_en','en_nl','sound_nl')),
+    direction TEXT NOT NULL CHECK(direction IN ('to_reference','to_learning','sound_alike')),
     body_json TEXT NOT NULL,
     validation_json TEXT NOT NULL,
     model TEXT NOT NULL,
@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS practice_questions (
 CREATE INDEX IF NOT EXISTS idx_practice_questions ON practice_questions(lookup_id,direction,flagged_at);
 CREATE TABLE IF NOT EXISTS practice_sessions (
     id TEXT PRIMARY KEY,
-    direction TEXT NOT NULL CHECK(direction IN ('nl_en','en_nl','sound_nl')),
+    direction TEXT NOT NULL CHECK(direction IN ('to_reference','to_learning','sound_alike')),
     requested_count INTEGER NOT NULL CHECK(requested_count BETWEEN 1 AND 50),
     include_early INTEGER NOT NULL CHECK(include_early IN (0,1)),
     created_at REAL NOT NULL,
@@ -77,7 +77,7 @@ CREATE INDEX IF NOT EXISTS idx_practice_presentations_question ON practice_prese
 CREATE INDEX IF NOT EXISTS idx_practice_presentations_date ON practice_presentations(shown_at);
 CREATE TABLE IF NOT EXISTS practice_states (
     word_id INTEGER NOT NULL REFERENCES vocab_words(id),
-    direction TEXT NOT NULL CHECK(direction IN ('nl_en','en_nl','sound_nl')),
+    direction TEXT NOT NULL CHECK(direction IN ('to_reference','to_learning','sound_alike')),
     card_json TEXT NOT NULL,
     due_at REAL NOT NULL,
     PRIMARY KEY(word_id,direction)

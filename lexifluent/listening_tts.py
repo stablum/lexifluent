@@ -292,7 +292,7 @@ class AudioCache:
     def _prepare_voice(self, engine, questions: list[dict], report) -> None:
         """Cache each enabled sound independently; e.g. adding a conversational voice reuses Piper and already approved sentence text."""
 
-        texts = {row['id']: json.loads(row['body_json'])['dutch'] for row in questions}
+        texts = {row['id']: json.loads(row['body_json'])['learning_text'] for row in questions}
         assets = Recordings(self._db).prepare(engine, list(texts.values()), report)
         with self._db._connect() as conn:
             conn.executemany('INSERT OR IGNORE INTO listening_audio VALUES(?,?)', [(qid, assets[text]) for qid, text in texts.items()])

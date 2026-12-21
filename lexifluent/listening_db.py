@@ -36,9 +36,9 @@ CREATE TABLE IF NOT EXISTS listening_plays (
 CREATE INDEX IF NOT EXISTS idx_listening_plays ON listening_plays(presentation_id,played_at);
 CREATE TABLE IF NOT EXISTS listening_glosses (
     question_id INTEGER NOT NULL REFERENCES sentence_questions(id),
-    dutch TEXT NOT NULL,
-    english TEXT NOT NULL,
-    PRIMARY KEY(question_id,dutch)
+    learning_text TEXT NOT NULL,
+    reference_text TEXT NOT NULL,
+    PRIMARY KEY(question_id,learning_text)
 );
 """
 
@@ -68,12 +68,12 @@ class ListeningDbMixin:
         """Read previously explained spans, e.g. reuse the meaning of vergaderruimte on reopening."""
 
         with self._connect() as conn:
-            return dict(conn.execute("SELECT dutch,english FROM listening_glosses WHERE question_id=?", (question_id,)))
+            return dict(conn.execute("SELECT learning_text,reference_text FROM listening_glosses WHERE question_id=?", (question_id,)))
 
     def listening_save_glosses(self, question_id: int, glosses: dict[str, str]) -> None:
         """Fill missing translations idempotently, e.g. two reviews can finish in either order."""
 
-        rows = [(question_id, dutch, english) for dutch, english in glosses.items()]
+        rows = [(question_id, learning_text, reference_text) for learning_text, reference_text in glosses.items()]
         with self._connect() as conn:
             conn.executemany("INSERT INTO listening_glosses VALUES(?,?,?) ON CONFLICT DO NOTHING", rows)
 
@@ -106,7 +106,7 @@ class ListeningDbMixin:
 
         with self._connect() as conn:
             rows = conn.execute("SELECT q.id,q.body_json FROM sentence_presentations p JOIN sentence_questions q ON q.id=p.question_id "
-                                "WHERE p.session_id=? AND q.direction='listen_nl' ORDER BY p.ordinal", (session_id,))
+                                "WHERE p.session_id=? AND q.direction='dictation' ORDER BY p.ordinal", (session_id,))
             return [dict(row) for row in rows]
 
     def listening_paths(self, key: str) -> dict:
@@ -150,7 +150,7 @@ class ListeningDbMixin:
         with self._connect() as conn:
             row = conn.execute("SELECT p.answer_text,a.cache_key FROM sentence_presentations p JOIN sentence_questions q ON q.id=p.question_id "
                                "JOIN listening_audio a ON a.question_id=q.id WHERE p.id=? AND p.shown_at IS NOT NULL "
-                               "AND q.direction='listen_nl' AND (? IS NULL OR a.cache_key=?) ORDER BY a.cache_key LIMIT 1",
+                               "AND q.direction='dictation' AND (? IS NULL OR a.cache_key=?) ORDER BY a.cache_key LIMIT 1",
                                (presentation_id, cache_key, cache_key)).fetchone()
             if row is None:
                 raise ValueError("This listening exercise has not been opened")

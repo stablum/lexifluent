@@ -62,8 +62,8 @@ class LanguagePairTests(unittest.TestCase):
             other.claim_word_lookup("fixture")
             meaning = vocabulary.Meaning("mince", "slim", "mince", "adjective", "", "", False)
             other.finish_word_lookup(lookup["id"], "fixture", meaning)
-            self.assertEqual(other.word_candidates("nl_en")[0]["meaning"], "mince")
-            self.assertEqual(original.word_candidates("nl_en")[0]["meaning"], "clever")
+            self.assertEqual(other.word_candidates("to_reference")[0]["meaning"], "mince")
+            self.assertEqual(original.word_candidates("to_reference")[0]["meaning"], "clever")
 
             def response(_args, payload):
                 """Return reviewed French choices after checking the role-aware prompts."""
@@ -80,7 +80,7 @@ class LanguagePairTests(unittest.TestCase):
                     body = {"verdicts": [{"lookup_id": lookup["id"], "valid": True, "reason": "Correct."}]}
                 return {"output_text": json.dumps(body)}
 
-            options = practice.RoundOptions(direction=practice.Direction.NL_EN, count=1)
+            options = practice.RoundOptions(direction=practice.Direction.TO_REFERENCE, count=1)
             with mock.patch("lexifluent.openai_client.responses_api_request", side_effect=response):
                 round_id = practice_service.PracticeService(other).start(options, lambda _: None)
             row = other.practice_current(round_id)
@@ -139,7 +139,7 @@ class LanguagePairTests(unittest.TestCase):
             capture.receive(["vocab-click", json.dumps(request)])
             saved = worker.submit.call_args.args[0].context.document()
             self.assertEqual((saved["language"], saved["target_language"], saved["word"]), ("en", "fr", "slim"))
-            self.assertEqual(saved["english"], "Un mince volume.")
+            self.assertEqual(saved["reference_text"], "Un mince volume.")
             prompt = openai_translate.openai_translation_prompt("[]", 1, pair=_PAIR)
             self.assertIn("language en into natural, concise language fr", prompt)
 
@@ -581,7 +581,7 @@ class LanguagePairTests(unittest.TestCase):
                 other._show_practice()
                 app.processEvents()
             tabs = other._practice._tabs
-            self.assertIn("English → French", tabs.tabText(library_practice.Page.WORD_NL_EN))
+            self.assertIn("English → French", tabs.tabText(library_practice.Page.WORD_TO_REFERENCE))
             for page in (library_practice.Page.SOUND, library_practice.Page.LISTENING, library_practice.Page.LISTEN_COMPREHENSION):
                 self.assertTrue(tabs.isTabVisible(page))
             self.assertFalse(tabs.isTabVisible(library_practice.Page.VERB_FORMS))

@@ -38,7 +38,7 @@ class ListeningTests(unittest.TestCase):
         fixtures.seed(self.db)
         self.speech, self.provider = audio.Speech(), fixtures.FakeSentenceProvider()
         self.engine = sentence_service.SentenceService(self.db, self.provider, speech=self.speech)
-        self.opts = fixtures.options(direction=sentences.Direction.LISTEN)
+        self.opts = fixtures.options(direction=sentences.Direction.DICTATION)
 
     def _row(self, *, background=False) -> dict:
         """Prepare and open an audio-backed question; e.g. a session starts only after its recordings exist."""
@@ -50,7 +50,7 @@ class ListeningTests(unittest.TestCase):
         """Consume checked text and both speech speeds exactly once; e.g. background work never counts as practice."""
 
         self.engine.start(self.opts, lambda _: None, background=True)
-        self.assertIsNone(self.db.sentence_active("listen_nl"))
+        self.assertIsNone(self.db.sentence_active("dictation"))
         self.assertEqual(practice_activity.read(self.db).answers, 0)
         self.provider.available = self.speech.available = False
         reopened = sentence_service.SentenceService(self.db, self.provider, speech=self.speech)
@@ -114,8 +114,8 @@ class ListeningTests(unittest.TestCase):
         with self.db._connect() as conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM word_transfers").fetchone()[0], 0)
             self.assertFalse(conn.execute("PRAGMA foreign_key_check").fetchall())
-        self.assertEqual(sum(word["attempts"] for word in self.db.word_candidates("listen_nl")), 3)
-        self.assertTrue(all(word["card_json"] is None for word in self.db.word_candidates("nl_en")))
+        self.assertEqual(sum(word["attempts"] for word in self.db.word_candidates("dictation")), 3)
+        self.assertTrue(all(word["card_json"] is None for word in self.db.word_candidates("to_reference")))
 
     def test_misheard_word_updates_dictation_recognition_only(self) -> None:
         """Retain partial listening credit without failing meanings, e.g. intelligentste differs from spoken slimste."""
@@ -126,16 +126,16 @@ class ListeningTests(unittest.TestCase):
         result = self.engine.check(row["id"], lambda _: None)
         failed = [word for word in result["grade"]["words"] if not word["meaning_correct"]]
         self.assertEqual(len(failed), 1)
-        candidates = {row["word_id"]: row for row in self.db.word_candidates("listen_nl")}
+        candidates = {row["word_id"]: row for row in self.db.word_candidates("dictation")}
         self.assertEqual(candidates[failed[0]["word_id"]]["failures"], 1)
         self.assertTrue(all(row["failures"] == 0 for key, row in candidates.items() if key != failed[0]["word_id"]))
         score = sentence_stats.snapshot(self.db, listening=True)["partial_score"]
         self.assertGreater(score, 0.8)
         self.assertLess(score, 1)
-        for direction in ("nl_en", "en_nl", "sound_nl"):
+        for direction in ("to_reference", "to_learning", "sound_alike"):
             self.assertTrue(all(word["attempts"] == 0 for word in self.db.word_candidates(direction)))
         self.db.sentence_flag(row["id"])
-        self.assertTrue(all(word["card_json"] is None for word in self.db.word_candidates("listen_nl")))
+        self.assertTrue(all(word["card_json"] is None for word in self.db.word_candidates("dictation")))
 
     def test_alignment_handles_omissions_additions_and_supporting_word_changes(self) -> None:
         """Retain precise target evidence across different transcription errors; e.g. mishearing buurman does not fail slimste."""
@@ -155,8 +155,8 @@ class ListeningTests(unittest.TestCase):
         """Use Italian feedback and meaning when checking English dictation locally."""
 
         pair = language_pairs.LanguagePair.parse('en-it')
-        content = {'dutch': 'The train arrived early.', 'english': 'Il treno è arrivato in anticipo.',
-                   'words': [{'word_id': 1, 'dutch_forms': ['train'], 'features': ['singular']}]}
+        content = {'learning_text': 'The train arrived early.', 'reference_text': 'Il treno è arrivato in anticipo.',
+                   'words': [{'word_id': 1, 'learning_forms': ['train'], 'features': ['singular']}]}
         grade = listening_grade.grade('The train arrived early yesterday.', content, pair=pair)
         self.assertEqual(grade.corrected_meaning, 'Il treno è arrivato in anticipo.')
         self.assertIn('La trascrizione mostra', grade.explanation)
@@ -174,18 +174,18 @@ class ListeningTests(unittest.TestCase):
             conn.execute("""
                 INSERT INTO word_transfers(word_id,lookup_id,direction,sentence_id,correct,answered_at,elapsed_ms,
                                            scheduler_json,include_early,scheduled)
-                SELECT l.word_id,l.id,'nl_en',p.id,a.meaning_correct,p.answered_at,p.elapsed_ms,s.scheduler_json,0,1
+                SELECT l.word_id,l.id,'to_reference',p.id,a.meaning_correct,p.answered_at,p.elapsed_ms,s.scheduler_json,0,1
                 FROM sentence_assessments a JOIN vocab_lookups l ON l.id=a.lookup_id
                 JOIN sentence_presentations p ON p.id=a.presentation_id JOIN sentence_sessions s ON s.id=p.session_id
             """)
-            conn.execute("INSERT INTO practice_states SELECT word_id,'nl_en',card_json,due_at FROM sentence_states")
-        self.assertTrue(any(word["card_json"] for word in self.db.word_candidates("nl_en")))
+            conn.execute("INSERT INTO practice_states SELECT word_id,'to_reference',card_json,due_at FROM sentence_states")
+        self.assertTrue(any(word["card_json"] for word in self.db.word_candidates("to_reference")))
         self.db.initialize()
         self.db.initialize()
-        candidates = self.db.word_candidates("listen_nl")
+        candidates = self.db.word_candidates("dictation")
         self.assertEqual(sum(row["failures"] for row in candidates), 1)
         self.assertEqual(sum(row["attempts"] for row in candidates), 3)
-        self.assertTrue(all(word["card_json"] is None for word in self.db.word_candidates("nl_en")))
+        self.assertTrue(all(word["card_json"] is None for word in self.db.word_candidates("to_reference")))
         self.assertEqual(self.db.sentence_get(row["id"])["outcome"], "wrong")
 
     def test_speech_failure_and_deleted_cache_reuse_approved_question_text(self) -> None:
@@ -214,7 +214,7 @@ class ListeningTests(unittest.TestCase):
 
         path = self.db.path.with_name("old.sqlite3")
         old = library_db.LibraryDb(path)
-        schema = library_schema._SCHEMA.replace("'nl_en','en_nl','listen_nl'", "'nl_en','en_nl'")
+        schema = library_schema._SCHEMA.replace("'to_reference','to_learning','dictation'", "'to_reference','to_learning'")
         with mock.patch.object(library_schema, "_SCHEMA", schema):
             old.initialize()
         with old._connect() as conn:

@@ -10,6 +10,8 @@ from enum import StrEnum
 from pathlib import Path
 from typing import NamedTuple
 
+from lexifluent import legacy_roles
+
 
 class Kind(StrEnum):
     """Identify a measured operation, for example hosted transcription."""
@@ -151,15 +153,22 @@ class Ledger:
         series = _USAGE if isinstance(entry, Entry) else _PERFORMANCE
         day, key, provider, model, values = entry
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with closing(sqlite3.connect(self.path, timeout=2)) as conn, conn:
+        with self._connect() as conn:
             conn.execute(series.create)
             conn.execute(series.upsert, (day.isoformat(), key, provider, model, *values))
 
+    @contextmanager
+    def _connect(self):
+        """Upgrade legacy task names on first contact, e.g. a sentence grading task recorded by an older release."""
+        with closing(sqlite3.connect(self.path, timeout=2)) as conn, conn:
+            legacy_roles.upgrade_tasks(conn, _PERFORMANCE.table)
+            yield conn
+
     def _rows(self, series: _Series) -> list:
-        """Leave older ledgers untouched until the first write, e.g. after upgrading."""
+        """Never create a ledger just to read it, e.g. before the first model call."""
         if not self.path.is_file():
             return []
-        with closing(sqlite3.connect(f"{self.path.resolve().as_uri()}?mode=ro", uri=True, timeout=2)) as conn:
+        with self._connect() as conn:
             if not conn.execute("SELECT 1 FROM sqlite_master WHERE name = ?", (series.table,)).fetchone():
                 return []
             return conn.execute(series.select).fetchall()

@@ -67,7 +67,7 @@ def snapshot(db, *, listening: bool = False) -> dict:
             "JOIN sentence_questions q ON q.id=p.question_id WHERE p.outcome='wrong' ORDER BY p.answered_at DESC,e.ordinal")]
         states = [dict(row) for row in conn.execute("SELECT * FROM sentence_states")]
         due = conn.execute("SELECT COUNT(*) FROM sentence_question_states s JOIN sentence_questions q ON q.id=s.question_id "
-                           "WHERE s.due_at<=? AND (q.direction='listen_nl')=?", (time.time(), listening)).fetchone()[0]
+                           "WHERE s.due_at<=? AND (q.direction='dictation')=?", (time.time(), listening)).fetchone()[0]
         rounds = [dict(row) for row in conn.execute(
             "SELECT s.id,s.direction,s.created_at,s.status,COUNT(p.id) AS planned,COUNT(p.answer_text) AS submitted,"
             "COALESCE(SUM(p.outcome='correct'),0) AS correct,COALESCE(SUM(p.outcome='wrong'),0) AS wrong "
@@ -77,7 +77,7 @@ def snapshot(db, *, listening: bool = False) -> dict:
             "FROM listening_plays l JOIN sentence_presentations p ON p.id=l.presentation_id "
             "WHERE l.before_answer=1 AND p.outcome IN ('correct','wrong') GROUP BY l.presentation_id")]
     rows, exposures, assessments, forms, errors, states, rounds = (
-        [row for row in group if (row['direction'] == 'listen_nl') == listening]
+        [row for row in group if (row['direction'] == 'dictation') == listening]
         for group in (rows, exposures, assessments, forms, errors, states, rounds))
     plays = plays if listening else []
     graded = [{**row, "partial_score": sentence_score.partial(row["answer_text"], row["corrected"])}

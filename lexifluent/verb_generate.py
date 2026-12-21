@@ -153,7 +153,7 @@ class VerbGenerator(learning.GradingGenerator):
             "or insertion. Each explanation briefly teaches the precise mistake in English. correct=true ONLY "
             "if all axes are correct and errors is empty. corrected is the minimally corrected FULL sentence "
             "preserving legitimate learner wording. For a correct answer return it unchanged."
-            " corrected_english must faithfully translate that corrected full Dutch sentence into natural English, "
+            " reference_translation must faithfully translate that corrected full Dutch sentence into natural English, "
             "preserving tense, person, negation and modality, without additional grammar explanation."
         ), document)
         context = learning.document("verb", {"grade": grade.model_dump(), "answer_text": document["learner_answer"]})

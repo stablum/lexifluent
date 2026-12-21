@@ -125,7 +125,7 @@ class VerbCard(written.WritingCard):
         grade = row["grade"]
         self.show_feedback(written.Feedback(correct=grade["correct"], corrected=grade["corrected"],
                                             spoken_answer=self.learning_speech(row),
-                                            translation=grade["corrected_english"], explanation=grade["explanation"],
+                                            translation=grade["reference_translation"], explanation=grade["explanation"],
                                             errors=grade["errors"], vocabulary=grade.get("vocabulary", [])))
 
     def learning_speech(self, row: dict) -> str:

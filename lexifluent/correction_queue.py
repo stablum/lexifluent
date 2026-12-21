@@ -25,7 +25,7 @@ class Queue:
         pending = "p.answer_text IS NOT NULL AND p.outcome IS NULL"
         if kind == "verb":
             pending += " AND s.variant=''"
-        scope = {"sentence": "(q.direction='listen_nl')=?", "comprehension": "q.kind='open'", "verb": "s.variant=''"}[kind]
+        scope = {"sentence": "(q.direction='dictation')=?", "comprehension": "q.kind='open'", "verb": "s.variant=''"}[kind]
         with self._db._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             conn.execute(f"INSERT OR IGNORE INTO {kind}_checks(presentation_id,state) SELECT p.id,'queued' "

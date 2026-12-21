@@ -68,7 +68,7 @@ SELECT 'addition:'||d.id AS event_key,
        '' AS url,'' AS path,NULL AS position_seconds,NULL AS cue_start_ms,NULL AS cue_end_ms,
        NULL AS token_start,NULL AS token_end,
        COALESCE(json_extract(j.document_json,'$.answer'),'') AS typed,
-       COALESCE(json_extract(j.document_json,'$.dutch'),d.parent) AS correction,d.role
+       COALESCE(json_extract(j.document_json,'$.learning_text'),d.parent) AS correction,d.role
 {SOURCE} JOIN vocab_additions d ON d.source_id=a.id JOIN vocab_lookups l ON l.id=d.lookup_id
 WHERE {VALID}
 """

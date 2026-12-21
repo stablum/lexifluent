@@ -47,8 +47,8 @@ class Provider:
                 distractors = ["vlak voor de deur", "terwijl de buurt sliep"]
             tiles[0] = tiles[0].capitalize()
             distractors[0] = distractors[0].capitalize()
-            drafts.append(word_order.Draft(word_id=target["word_id"], english="I stay home because my neighbour likes to walk when it rains.",
-                                           dutch=" ".join(tiles).capitalize() + ".", tiles=tiles,
+            drafts.append(word_order.Draft(word_id=target["word_id"], reference_text="I stay home because my neighbour likes to walk when it rains.",
+                                           learning_text=" ".join(tiles).capitalize() + ".", tiles=tiles,
                                            extras=[word_order.Extra(text=x, why="This changes the meaning.") for x in distractors[:opts.extras]],
                                            pattern=target["pattern"], explanation="After omdat, the finite verb follows the subject.",
                                            target_form=target["lemma"]))
@@ -95,7 +95,7 @@ class OrderTests(unittest.TestCase):
         self.db.word_order_viewed(row["id"])
         self.assertIsNone(self.db.word_order_resume())
         self.assertEqual(practice_activity.read(self.db).week[-1].word_order, 1)
-        self.assertTrue(all(row["attempts"] == 0 for row in self.db.word_candidates("en_nl")))
+        self.assertTrue(all(row["attempts"] == 0 for row in self.db.word_candidates("to_learning")))
 
     def test_omitted_and_extra_blocks_get_partial_credit(self):
         """An otherwise plausible order can receive partial credit and specific exclusions."""
@@ -134,10 +134,10 @@ class OrderTests(unittest.TestCase):
         tiles = ["In diesem Fall", "wird der Arzt kommen,", "weil der Patient", "krank ist"]
         opts = word_order.Options(variant=word_order.Variant.PHRASES, extras=0)
         proposal = word_order.Proposal(word_id=1, tiles=tiles, pattern="embedded", target_form="Fall",
-                                       extras=[], english=" ".join(tiles).lower(), explanation="Controlla il verbo.")
+                                       extras=[], reference_text=" ".join(tiles).lower(), explanation="Controlla il verbo.")
         with self.assertRaisesRegex(ValueError, "copies"):
             proposal.as_draft("de").check(1, opts, language="de")
-        proposal.english = "In questo caso il medico verrà perché il paziente è malato."
+        proposal.reference_text = "In questo caso il medico verrà perché il paziente è malato."
         proposal.as_draft("de").check(1, opts, language="de")
         proposal.tiles[1] = proposal.tiles[1].rstrip(",")
         proposal.tiles[0] = "Im ersten Fall, im zweiten Fall"
@@ -149,7 +149,7 @@ class OrderTests(unittest.TestCase):
         opts = word_order.Options(variant=word_order.Variant.PHRASES, extras=0)
         tiles = ["Heute weht ein", "starker Wind,", "obwohl die Sonne", "hell am Himmel steht"]
         draft = word_order.Proposal(word_id=1, tiles=tiles, pattern="fronting", target_form="Wind", extras=[],
-                                    english="Oggi soffia un vento forte, sebbene il sole splenda luminoso nel cielo.",
+                                    reference_text="Oggi soffia un vento forte, sebbene il sole splenda luminoso nel cielo.",
                                     explanation="Il verbo va alla fine della subordinata.")
         with self.assertRaisesRegex(ValueError, "article"):
             draft.as_draft("de").check(1, opts, language="de")
@@ -186,7 +186,7 @@ class OrderTests(unittest.TestCase):
         tiles = draft.prompt_blocks[:len(draft.tiles)]
         alt = tiles[1:] + tiles[:1]
         result = {"q_1": dict(rejection="", orders=[tiles, alt])}
-        incomplete = dict(valid=True, reason="", links=[dict(dutch=["ik"], english=["I"])])
+        incomplete = dict(valid=True, reason="", links=[dict(learning_text=["ik"], reference_text=["I"])])
         with (
             mock.patch("lexifluent.word_order_generate.random.shuffle", lambda bank: bank.reverse()),
             mock.patch("lexifluent.openai_client.responses_api_request") as call,
@@ -200,14 +200,14 @@ class OrderTests(unittest.TestCase):
             solve, review = [entry.args[1] for entry in call.call_args_list]
             blind = json.loads(solve["input"])["questions"]["q_1"]
             self.assertEqual(blind["blocks"], draft.prompt_blocks[::-1])
-            self.assertNotIn("dutch", blind)
+            self.assertNotIn("learning_text", blind)
             order = solve["text"]["format"]["schema"]["$defs"]["q_1"]["properties"]["orders"]["items"]
             self.assertEqual(order["items"]["enum"], blind["blocks"])
             self.assertEqual(order["minItems"], len(tiles))
             confirmed = json.loads(review["input"])["questions"]["q_1"]
-            self.assertEqual(confirmed["dutch"], draft.dutch)
+            self.assertEqual(confirmed["learning_text"], draft.learning_text)
             self.assertEqual(confirmed["alternatives"], {"alt_1_0": " ".join(draft.tiles[1:] + draft.tiles[:1])})
-            incomplete["links"] = [dict(dutch=[draft.dutch], english=[draft.english])]
+            incomplete["links"] = [dict(learning_text=[draft.learning_text], reference_text=[draft.reference_text])]
             call.side_effect = [{"output_text": json.dumps(obj)} for obj in (result, audit)]
             verdict, = generator.audit([(target, draft)], opts.variant)
             verdict.check(draft)
@@ -297,11 +297,11 @@ class OrderTests(unittest.TestCase):
         policy = practice_ready.question_policy(self.engine)
         stock = self.db.practice_stock(practice_tracks.Track.PHRASE_ORDER, opts, policy)
         approved = {row["lookup_id"] for row in stock}
-        due = next(row for row in self.db.word_candidates("en_nl") if row["lookup_id"] not in approved)
+        due = next(row for row in self.db.word_candidates("to_learning") if row["lookup_id"] not in approved)
         stamp = time.time() - 60
         with self.db._connect() as conn:
             conn.execute("INSERT INTO practice_states(word_id,direction,card_json,due_at) VALUES(?,?,?,?)",
-                         (due["word_id"], "en_nl", practice.ReviewPolicy.new_card(due["word_id"], stamp), stamp))
+                         (due["word_id"], "to_learning", practice.ReviewPolicy.new_card(due["word_id"], stamp), stamp))
 
         with mock.patch.object(self.provider, "generate", wraps=self.provider.generate) as generate:
             smaller = self.engine.start(opts.model_copy(update={"count": 1}), lambda _: None)
@@ -422,7 +422,7 @@ class OrderTests(unittest.TestCase):
                 self.assertEqual(board._answer.item(0).text(), draft.tiles[0].lower())
 
                 panel._check.click()
-                self.assertEqual(panel._answer.text(), draft.dutch)
+                self.assertEqual(panel._answer.text(), draft.learning_text)
                 self.assertEqual(panel._moves._canvas._bank[0], draft.tiles[0])
 
     def test_phrase_replay_reflows_without_covering_controls(self):

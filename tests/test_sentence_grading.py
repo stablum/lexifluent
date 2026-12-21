@@ -35,7 +35,7 @@ class SentenceGradingTests(unittest.TestCase):
         self.row = self.db.sentence_current(self.session)
         self.answer = fixtures.DUTCH.replace("zou eventueel", "eventueel zou")
         self.db.sentence_submit(self.row["id"], self.answer, 2500)
-        document = {"exercise": self.row["content"], "direction": "en_nl", "learner_answer": self.answer}
+        document = {"exercise": self.row["content"], "direction": "to_learning", "learner_answer": self.answer}
         self.grade = provider.grade(document)
         self.bad = self.grade.model_copy(deep=True)
         self.bad.errors[0].word_ids = [self.bad.words[0].word_id]
@@ -101,9 +101,9 @@ class SentenceGradingTests(unittest.TestCase):
     def test_invalid_source_alignment_can_be_repaired_in_both_directions(self):
         """Apply consistency checks before returning a provider grade; e.g. English and Dutch source spans have the same protection."""
 
-        for direction in ("en_nl", "nl_en"):
+        for direction in ("to_learning", "to_reference"):
             with self.subTest(direction=direction):
-                answer = self.answer if direction == "en_nl" else fixtures.ENGLISH.replace("would possibly", "possibly would")
+                answer = self.answer if direction == "to_learning" else fixtures.ENGLISH.replace("would possibly", "possibly would")
                 document = {"exercise": self.row["content"], "direction": direction, "learner_answer": answer}
                 grade = fixtures.FakeSentenceProvider().grade(document)
                 invalid = grade.model_copy(deep=True)
@@ -135,8 +135,8 @@ class SentenceGradingTests(unittest.TestCase):
 
     def test_known_pair_reversal_restores_answer_language(self):
         """Recover an exact swap of both audited fields, including the full-sentence omission feedback."""
-        for direction in ("en_nl", "nl_en"):
-            learning = direction == "en_nl"
+        for direction in ("to_learning", "to_reference"):
+            learning = direction == "to_learning"
             source, target = (fixtures.ENGLISH, fixtures.DUTCH) if learning else (fixtures.DUTCH, fixtures.ENGLISH)
             answer = self.answer if learning else fixtures.ENGLISH.replace("would possibly", "possibly would")
             document = dict(direction=direction, exercise=self.row["content"], learner_answer=answer)
@@ -167,7 +167,7 @@ class SentenceGradingTests(unittest.TestCase):
         grade.errors[0].correction = "ongeveer"
         grade.orient(fixtures.ENGLISH, fixtures.DUTCH)
         with self.assertRaisesRegex(ValueError, "answer language"):
-            grade.check(self.answer, self.row["content"], "en_nl")
+            grade.check(self.answer, self.row["content"], "to_learning")
 
     def test_novel_correction_requires_alignment_with_original_prompt(self):
         """A correct failure verdict cannot endorse unrelated feedback, e.g. a translation of the mistake."""
@@ -177,12 +177,12 @@ class SentenceGradingTests(unittest.TestCase):
         result = self.engine.check(self.row["id"], lambda _: None)
         self.assertEqual(result["grade"]["corrected"], fixtures.DUTCH)
         compare = json.loads(self.request.call_args_list[1].args[1]["input"])
-        self.assertEqual(compare, {"dutch": unrelated.corrected, "english": fixtures.ENGLISH})
+        self.assertEqual(compare, {"learning_text": unrelated.corrected, "reference_text": fixtures.ENGLISH})
 
     def test_cached_alternative_cannot_excuse_missing_details(self):
         """Dispute a fluent but incomplete answer even if an old draft listed it as an alternative."""
         exercise = dict(self.row["content"], alternatives=[self.answer])
-        doc = dict(direction="en_nl", exercise=exercise, learner_answer=self.answer)
+        doc = dict(direction="to_learning", exercise=exercise, learner_answer=self.answer)
         wrong_pass = self.grade.model_copy(update=dict(correct=True, corrected=self.answer, errors=[]))
         disputed = {"valid": False, "reason": "Omitted part of the sentence.", "links": []}
         self.request.side_effect = [self._response(wrong_pass), {"output_text": json.dumps(disputed)}, self._response(self.grade)]
@@ -190,14 +190,14 @@ class SentenceGradingTests(unittest.TestCase):
         self.assertFalse(result.correct)
         first, blind, retry = [json.loads(call.args[1]["input"]) for call in self.request.call_args_list]
         self.assertNotIn("alternatives", first["exercise"])
-        self.assertEqual(blind, {"dutch": self.answer, "english": fixtures.ENGLISH})
+        self.assertEqual(blind, {"learning_text": self.answer, "reference_text": fixtures.ENGLISH})
         self.assertEqual(retry["previous_rejection"], disputed["reason"])
         self.assertEqual(exercise["alternatives"], [self.answer])
 
     def test_independent_paraphrase_requires_both_sides(self):
         """Approve a complete equivalent but leave repeated disagreement ungraded, e.g. a missing destination."""
         answer = fixtures.ENGLISH.replace("cleverest", "smartest")
-        doc = dict(direction="nl_en", exercise=self.row["content"], learner_answer=answer)
+        doc = dict(direction="to_reference", exercise=self.row["content"], learner_answer=answer)
         grade = fixtures.FakeSentenceProvider().grade(doc)
         generator = sentence_generate.SentenceGenerator(pair=language_pairs.DEFAULT)
         links = json.loads(json.dumps(fixtures.MEANING_LINKS).replace("cleverest", "smartest"))
@@ -212,7 +212,7 @@ class SentenceGradingTests(unittest.TestCase):
     def test_malformed_alignment_retries_only_the_review(self):
         """A missing link in a paraphrase review cannot turn an acceptable synonym into a failure."""
         answer = fixtures.ENGLISH.replace("cleverest", "smartest")
-        doc = dict(direction="nl_en", exercise=self.row["content"], learner_answer=answer)
+        doc = dict(direction="to_reference", exercise=self.row["content"], learner_answer=answer)
         grade = fixtures.FakeSentenceProvider().grade(doc)
         generator = sentence_generate.SentenceGenerator(pair=language_pairs.DEFAULT)
         bad = {"output_text": json.dumps(dict(valid=True, links=[], reason=""))}
@@ -224,20 +224,20 @@ class SentenceGradingTests(unittest.TestCase):
 
     def test_separated_evidence_still_needs_coverage(self):
         """Interpret ellipses as two fragments, e.g. 'bere ... acqua' cannot cover missing 'solo'."""
-        link = dict(dutch=["Wasser trinken"], english=["bere ... acqua"])
+        link = dict(learning_text=["Wasser trinken"], reference_text=["bere ... acqua"])
         review = sentence_practice.AuditDecision(valid=True, reason="", links=[link])
-        review.check_pair(dutch="Wasser trinken", english="bere acqua")
+        review.check_pair(learning_text="Wasser trinken", reference_text="bere acqua")
         with self.assertRaisesRegex(ValueError, "solo"):
-            review.check_pair(dutch="Wasser trinken", english="bere solo acqua")
+            review.check_pair(learning_text="Wasser trinken", reference_text="bere solo acqua")
 
     def test_tokenized_article_and_punctuation_need_real_words(self):
         """Accept L' before uomo, while a comma alone cannot cover any piece of the translation."""
-        link = dict(dutch=["Der", "Mann", ","], english=["L'", "uomo", ","])
+        link = dict(learning_text=["Der", "Mann", ","], reference_text=["L'", "uomo", ","])
         review = sentence_practice.AuditDecision(valid=True, reason="", links=[link])
-        review.check_pair(dutch="Der Mann,", english="L'uomo,")
-        review.links[0].english = [","]
+        review.check_pair(learning_text="Der Mann,", reference_text="L'uomo,")
+        review.links[0].reference_text = [","]
         with self.assertRaisesRegex(ValueError, "no words"):
-            review.check_pair(dutch="Der Mann,", english="L'uomo,")
+            review.check_pair(learning_text="Der Mann,", reference_text="L'uomo,")
 
     def test_valid_feedback_needs_only_one_request(self):
         """Keep normal corrections fast and economical; e.g. the repair budget is unused when diagnostics already agree."""

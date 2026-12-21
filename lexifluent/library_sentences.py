@@ -60,7 +60,7 @@ class SentenceOptions(QtWidgets.QWidget):
         form.addRow(note)
         restart = QtWidgets.QPushButton(i18n.tr('New sentence round'))
         restart.setAutoDefault(False)
-        if self._direction == sentences.Direction.LISTEN:
+        if self._direction == sentences.Direction.DICTATION:
             restart.setText(i18n.tr('New listening round'))
         restart.setObjectName("primaryButton")
         restart.clicked.connect(self._restart)
@@ -70,14 +70,14 @@ class SentenceOptions(QtWidgets.QWidget):
         fields.setDefaultWidget(panel)
         self.menu.addAction(fields)
         self.menu.addSeparator()
-        ending = i18n.tr('End this listening round') if self._direction == sentences.Direction.LISTEN else i18n.tr('End this sentence round')
+        ending = i18n.tr('End this listening round') if self._direction == sentences.Direction.DICTATION else i18n.tr('End this sentence round')
         self._finish = self.menu.addAction(ending, self.finish_requested)
         self.menu.aboutToShow.connect(lambda: self.editing.emit(True))
         self.menu.aboutToHide.connect(lambda: self.editing.emit(False))
         button = QtWidgets.QToolButton()
         button.setObjectName("practiceOptions")
         button.setText(i18n.tr('Sentence round options'))
-        if self._direction == sentences.Direction.LISTEN:
+        if self._direction == sentences.Direction.DICTATION:
             button.setText(i18n.tr('Listening round options'))
         button.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
         button.setMenu(self.menu)
@@ -136,10 +136,10 @@ class SentenceCard(written.WritingCard):
         if self._grammar:
             self._grammar.hide()
         direction = practice.Direction(row["direction"])
-        reverse = direction == practice.Direction.EN_NL
+        reverse = direction == practice.Direction.TO_LEARNING
         code = self._pair.learning if reverse else self._pair.reference
         target = language_pairs.language_name(code, i18n.language())
-        source_key = "english" if reverse else "dutch"
+        source_key = "reference_text" if reverse else "learning_text"
         self.editor.setPlaceholderText(i18n.tr('Type the complete {target} translation…', target=target))
         self.editor.setAccessibleName(i18n.tr('Your complete {target} translation', target=target))
         self.show_question(written.Question(source=row["content"][source_key],
@@ -151,10 +151,10 @@ class SentenceCard(written.WritingCard):
 
         if row['outcome'] == 'invalid':
             return ''
-        if row['direction'] == practice.Direction.NL_EN:
-            return row['content']['dutch']
-        if row['direction'] == practice.Direction.EN_NL and row['grade']:
-            return row['content']['dutch']
+        if row['direction'] == practice.Direction.TO_REFERENCE:
+            return row['content']['learning_text']
+        if row['direction'] == practice.Direction.TO_LEARNING and row['grade']:
+            return row['content']['learning_text']
         return ''
 
     def feedback(self, row: dict) -> None:
@@ -162,9 +162,9 @@ class SentenceCard(written.WritingCard):
 
         grade = row["grade"]
         score = sentence_score.partial(row["answer_text"], grade["corrected"])
-        targets = [f"{' … '.join(word['dutch_forms'])} — {' … '.join(word['english_forms'])}" for word in row["content"]["words"]]
+        targets = [f"{' … '.join(word['learning_forms'])} — {' … '.join(word['reference_forms'])}" for word in row["content"]["words"]]
         self.show_feedback(written.Feedback(correct=grade["correct"], corrected=grade["corrected"],
-                                            spoken_answer=self.learning_speech(row) if row["direction"] == practice.Direction.EN_NL else "",
+                                            spoken_answer=self.learning_speech(row) if row["direction"] == practice.Direction.TO_LEARNING else "",
                                             translation=grade["corrected_meaning"], explanation=grade["explanation"],
                                             errors=grade["errors"], targets=i18n.tr('Practised: ') + ";  ".join(targets),
                                             vocabulary=grade.get("vocabulary", []), summary=i18n.tr('Partial score: {score:.0%}', score=score)))
@@ -185,15 +185,15 @@ class SentencePanel(library_queued_writing.QueuedWriting):
     grammar_requested = QtCore.Signal(object)
 
 
-    def __init__(self, db, *, direction: sentences.Direction = sentences.Direction.EN_NL,
+    def __init__(self, db, *, direction: sentences.Direction = sentences.Direction.TO_LEARNING,
                  engine: sentence_service.SentenceService | None = None) -> None:
         """Create the view without generation; e.g. Progress and Activity can be opened without hidden sentence exposure."""
 
         direction = sentences.Direction(direction)
         track = practice_tracks.Track.for_options("sentence", sentences.Options(direction=direction))
         saved = db.setting(track.settings_key, db.setting("sentence_options", ""))
-        grammar = direction == sentences.Direction.EN_NL and db.pair.learning == "nl"
-        if direction == sentences.Direction.LISTEN:
+        grammar = direction == sentences.Direction.TO_LEARNING and db.pair.learning == "nl"
+        if direction == sentences.Direction.DICTATION:
             from lexifluent import library_listening
 
             card = library_listening.ListeningCard(db, audio_cache=lambda: self._engine.audio)
@@ -202,7 +202,7 @@ class SentencePanel(library_queued_writing.QueuedWriting):
         options = SentenceOptions(saved, direction)
         view = written.WritingView(options, card)
         mode = library_written.Mode(key="sentence", settings_key=track.settings_key,
-                                    label=i18n.tr('Listening') if direction == sentences.Direction.LISTEN else i18n.tr('Sentence translations'),
+                                    label=i18n.tr('Listening') if direction == sentences.Direction.DICTATION else i18n.tr('Sentence translations'),
                                     tab_name=track.label_for(db.pair).replace("\n", " · "),
                                     intro=i18n.tr('Use your saved vocabulary to understand and write natural sentences in everyday situations.'),
                                     view=view, ops=library_written.SessionOps.for_db(db, "sentence", direction.value))

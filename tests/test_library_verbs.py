@@ -469,7 +469,7 @@ class VerbFlowTests(unittest.TestCase):
         self._wait(lambda: "✕" in self.panel._rail.item(0).text())
         self.panel._rail.chosen.emit(first)
         card = self.panel._view.card
-        self.assertEqual(card._translation.text(), self.panel._run.row["grade"]["corrected_english"])
+        self.assertEqual(card._translation.text(), self.panel._run.row["grade"]["reference_translation"])
         QtTest.QTest.qWait(QtWidgets.QApplication.doubleClickInterval() + 30)
         card.meaning._button.click()
         card.meaning._button.click()

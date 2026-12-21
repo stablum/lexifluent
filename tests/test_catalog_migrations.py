@@ -2,15 +2,54 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from datetime import date
+import json
 from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
 from unittest import mock
 
+from lexifluent import ai_health
 from lexifluent import catalog_backup
+from lexifluent import legacy_roles
 from lexifluent import library_db
 from lexifluent import library_schema
+from lexifluent import resource_usage
+from lexifluent import vocabulary_translate
+
+
+# A practice question and preferences as saved before language roles, e.g. by 0.8.30.
+_LEGACY_BODY = {"dutch": "boek", "english": "book", "direction": "nl_en",
+                "words": [{"dutch_forms": ["boek"], "english_forms": ["book"]}], "corrected_english": "A book.",
+                "context_json": json.dumps({"english": "A book."})}
+_ROLE_BODY = {"learning_text": "boek", "reference_text": "book", "direction": "to_reference",
+              "words": [{"learning_forms": ["boek"], "reference_forms": ["book"]}], "reference_translation": "A book.",
+              "context_json": json.dumps({"reference_text": "A book."})}
+_LEGACY_CONTEXT = {"word": "boek", "before": "een", "after": "", "english": "a book"}
+_LEGACY_SETTINGS = {
+    "sentence:en_nl_options": '{"direction": "en_nl", "count": 3}',
+    "sentence:listen_nl_cursor": '{"session": "s", "id": 2}',
+    "practice_sequence": '{"order": ["practice:nl_en", "sentence:listen_nl", "verb"], "position": 1}',
+    "practice_last_track": "practice:sound_nl",
+    "practice_auto_read_dutch": "1",
+}
+_ROLE_SETTINGS = {
+    "sentence:to_learning_options": {"direction": "to_learning", "count": 3},
+    "sentence:dictation_cursor": {"session": "s", "id": 2},
+    "practice_sequence": {"order": ["practice:to_reference", "sentence:dictation", "verb"], "position": 1},
+    "practice_last_track": "practice:sound_alike",
+    "practice_auto_read": 1,
+}
+
+
+def _decoded(value: str):
+    """Compare JSON settings structurally, e.g. regardless of separators."""
+
+    try:
+        return json.loads(value)
+    except json.JSONDecodeError:
+        return value
 
 
 def _structure(conn: sqlite3.Connection) -> dict:
@@ -55,7 +94,7 @@ class CatalogMigrations(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT value FROM settings WHERE key='language'").fetchone()[0], "nl")
         self.assertEqual(self.db.setting("language", ""), "nl")
         with self.db._connect() as conn:
-            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 4)
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 5)
             self.assertFalse(conn.execute("PRAGMA foreign_key_check").fetchall())
 
     def test_shipped_catalogs_converge_with_fresh_schema(self) -> None:
@@ -66,7 +105,7 @@ class CatalogMigrations(unittest.TestCase):
         fresh.initialize()
         with closing(sqlite3.connect(fresh.path)) as conn:
             expected = _structure(conn)
-        for version, reason in ((1, ""), (2, ""), (2, "not_due"), (3, "not_due")):
+        for version, reason in ((1, ""), (2, ""), (2, "not_due"), (3, "not_due"), (4, "not_due")):
             with self.subTest(version=version, reason=reason):
                 db = library_db.LibraryDb(self.path.parent / f"{version}-{reason}" / "library/catalog.sqlite3")
                 db.path.parent.mkdir(parents=True)
@@ -75,6 +114,8 @@ class CatalogMigrations(unittest.TestCase):
                     if version >= 2:
                         conn.execute("ALTER TABLE vocab_lookups ADD COLUMN reference_tokens TEXT NOT NULL DEFAULT '[]'")
                         conn.execute(f"PRAGMA user_version = {version}")
+                    if version >= 4:
+                        conn.execute("ALTER TABLE videos ADD COLUMN manually_added INTEGER NOT NULL DEFAULT 0")
                     conn.execute(
                         "INSERT INTO videos(video_id,url,title,channel_title,discovered_at) "
                         "VALUES ('abcdefghijk','https://youtu.be/abcdefghijk','Earlier video','Channel',1)"
@@ -90,8 +131,16 @@ class CatalogMigrations(unittest.TestCase):
                     )
                     conn.execute(
                         "INSERT INTO practice_questions(id,lookup_id,direction,body_json,validation_json,model,reasoning,prompt_version,created_at)"
-                        " VALUES(1,1,'nl_en','{}','{}','fixture','',1,1)"
+                        " VALUES(1,1,'nl_en',?,'{}','fixture','',1,1)", (json.dumps(_LEGACY_BODY),)
                     )
+                    legacy_key = vocabulary_translate.cache_digest(_LEGACY_CONTEXT, "fixture", 3, "low")
+                    conn.execute(
+                        "INSERT INTO vocab_lookups(id,cache_key,word_id,context_json,model,reasoning,prompt_version,updated_at)"
+                        " VALUES(2,?,1,?,'fixture','low',3,1)", (legacy_key, json.dumps(_LEGACY_CONTEXT))
+                    )
+                    conn.execute("INSERT INTO practice_stock VALUES('nl_en','{}',1)")
+                    conn.execute("INSERT INTO practice_stock_questions VALUES('nl_en',1,1,'{}')")
+                    conn.executemany("INSERT INTO settings VALUES(?,?)", _LEGACY_SETTINGS.items())
                     conn.execute(
                         "INSERT INTO practice_presentations(session_id,question_id,ordinal,choices_json,correct_idx,answered_at,outcome)"
                         " VALUES('finished',1,1,'[]',0,2,'correct')"
@@ -110,18 +159,31 @@ class CatalogMigrations(unittest.TestCase):
                     self.assertFalse(db.video("abcdefghijk").manually_added)
                     answer = conn.execute("SELECT session_id, outcome, answered_at FROM practice_presentations").fetchone()
                     self.assertEqual(answer, ("finished", "correct", 2))
+                    self.assertEqual(conn.execute("SELECT direction FROM practice_sessions").fetchone(), ("to_reference",))
+                    direction, body = conn.execute("SELECT direction, body_json FROM practice_questions").fetchone()
+                    self.assertEqual((direction, json.loads(body)), ("to_reference", _ROLE_BODY))
+                    self.assertEqual(conn.execute("SELECT * FROM practice_stock_questions").fetchone(), ("to_reference", 1, 1, "{}"))
+                    role_context = {**_LEGACY_CONTEXT, "reference_text": _LEGACY_CONTEXT["english"]}
+                    del role_context["english"]
+                    lookup = conn.execute("SELECT cache_key, context_json FROM vocab_lookups WHERE id=2").fetchone()
+                    # A re-click on the same occurrence must still hit the cached lookup.
+                    self.assertEqual(lookup, (vocabulary_translate.cache_digest(role_context, "fixture", 3, "low"),
+                                              json.dumps(role_context)))
+                    self.assertFalse(conn.execute("PRAGMA foreign_key_check").fetchall())
+                settings = {key: db.setting(key, "") for key in _ROLE_SETTINGS}
+                self.assertEqual({key: _decoded(value) for key, value in settings.items()}, _ROLE_SETTINGS)
                 snapshot, = db.path.parent.glob(f"backups/catalog-before-v{version + 1}-*.sqlite3")
                 with closing(sqlite3.connect(snapshot)) as conn:
                     self.assertEqual(conn.execute("PRAGMA user_version").fetchone(), (version,))
                     self.assertEqual(bool(reason), ("reason",) in conn.execute(
                         "SELECT name FROM pragma_table_info('practice_preparation')"
                     ).fetchall())
-                status = db.practice_prepare_status("practice:nl_en")
+                status = db.practice_prepare_status("practice:to_reference")
                 self.assertEqual((status["error"], status["reason"], status["failures"], status["next_at"]),
                                  ("Earlier failure", reason, 2, 123))
-                self.assertTrue(db.practice_prepare_claim("practice:nl_en", "replacement"))
-                db.practice_prepare_done("practice:nl_en", "replacement", "Retry", reason="transient")
-                self.assertEqual(db.practice_prepare_status("practice:nl_en")["reason"], "transient")
+                self.assertTrue(db.practice_prepare_claim("practice:to_reference", "replacement"))
+                db.practice_prepare_done("practice:to_reference", "replacement", "Retry", reason="transient")
+                self.assertEqual(db.practice_prepare_status("practice:to_reference")["reason"], "transient")
 
     def test_error_after_schema_script_rolls_back_tables_and_version(self) -> None:
         """Simulate a late migration fault after executescript and durable row changes."""
@@ -155,3 +217,21 @@ class CatalogMigrations(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "requires a newer lexifluent"):
             self.db.initialize()
         self.assertEqual(self.db.setting("language", ""), "nl")
+
+    def test_app_ledgers_rename_legacy_tracks(self) -> None:
+        """Keep model statistics and routing evidence comparable after updating, e.g. sentence grading."""
+
+        root = self.path.parent / "app"
+        (root / "library").mkdir(parents=True)
+        old, new = "sentence:en_nl/nl-en/grade", "sentence:to_learning/nl-en/grade"
+        with closing(sqlite3.connect(root / "library/resource-usage.sqlite3")) as conn, conn:
+            conn.execute(resource_usage._PERFORMANCE.create)
+            conn.execute(resource_usage._PERFORMANCE.upsert, ("2026-12-20", old, "groq", "model", *resource_usage.Performance(attempts=4, usable=3)))
+        with closing(sqlite3.connect(root / "library/ai-routing.sqlite3")) as conn, conn:
+            conn.execute("CREATE TABLE attempts (profile TEXT, task TEXT, stamp REAL, elapsed REAL, "
+                         "status INTEGER, until REAL, explored INTEGER)")
+            conn.execute("INSERT INTO attempts VALUES ('key', ?, 9e9, 1, 200, 0, 0)", (old,))
+        result, = resource_usage.Ledger(root).results()
+        self.assertEqual((result.day, result.task), (date(2026, 12, 20), new))
+        self.assertEqual([row.task for row in ai_health.History(root).recent(new, 9e9)], [new])
+        self.assertEqual(legacy_roles.renamed("comprehension:read/nl-en/grade"), "comprehension:read/nl-en/grade")

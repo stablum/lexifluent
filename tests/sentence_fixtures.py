@@ -13,10 +13,10 @@ from lexifluent import sentence_practice as sentences
 DUTCH = "De slimste buurman zou eventueel naar de fietsen lopen."
 ENGLISH = "The cleverest neighbour would possibly walk to the bicycles."
 MEANING_LINKS = [
-    {"dutch": ["De slimste buurman"], "english": ["The cleverest neighbour"]},
-    {"dutch": ["zou", "lopen"], "english": ["would", "walk"]},
-    {"dutch": ["eventueel"], "english": ["possibly"]},
-    {"dutch": ["naar de fietsen"], "english": ["to the bicycles"]},
+    {"learning_text": ["De slimste buurman"], "reference_text": ["The cleverest neighbour"]},
+    {"learning_text": ["zou", "lopen"], "reference_text": ["would", "walk"]},
+    {"learning_text": ["eventueel"], "reference_text": ["possibly"]},
+    {"learning_text": ["naar de fietsen"], "reference_text": ["to the bicycles"]},
 ]
 ENTRIES = [
     {"surface": "slim", "lemma": "slim", "pos": "adjective", "sentence": "Hij is slim.", "meaning": "clever"},
@@ -65,10 +65,10 @@ class FakeSentenceProvider:
         for plan in plans:
             uses = []
             for word in plan["words"][:plan["max_words"]]:
-                dutch, english, features = forms[word["lemma"]]
-                uses.append(sentences.WordUse(word_id=word["word_id"], dutch_forms=dutch, english_forms=english,
+                learning_text, reference_text, features = forms[word["lemma"]]
+                uses.append(sentences.WordUse(word_id=word["word_id"], learning_forms=learning_text, reference_forms=reference_text,
                                                features=features, explanation="A valid new form of the saved dictionary word."))
-            draft = sentences.Draft(anchor_word_id=plan["anchor_word_id"], scene=plan["scene"], dutch=DUTCH, english=ENGLISH,
+            draft = sentences.Draft(anchor_word_id=plan["anchor_word_id"], scene=plan["scene"], learning_text=DUTCH, reference_text=ENGLISH,
                                      words=uses, alternatives=[], explanation="Use the superlative, plural and conditional in this situation.")
             links = [sentences.MeaningLink.model_validate(link) for link in MEANING_LINKS] if self.approved else []
             verdict = sentences.Verdict(anchor_word_id=plan["anchor_word_id"], valid=self.approved,
@@ -85,7 +85,7 @@ class FakeSentenceProvider:
         if self.grade_result is not None:
             return self.grade_result
         content, answer = document["exercise"], document["learner_answer"]
-        nl = document["direction"] == "en_nl"
+        nl = document["direction"] == "to_learning"
         degree = "slimmere" in answer or "cleverer" in answer
         syntax = "eventueel zou" in answer or "possibly would" in answer
         synonym = "intelligentste" in answer or "smartest" in answer
@@ -115,9 +115,9 @@ class FakeSentenceProvider:
             errors.append(sentences.Error(kind="word_order", word_ids=[], evidence=evidence, correction=correction,
                                           source_forms=["would possibly"] if nl else ["zou eventueel"],
                                           explanation="Correct the finite-verb position while keeping the target meanings."))
-        corrected = content["dutch"] if nl else content["english"]
+        corrected = content["learning_text"] if nl else content["reference_text"]
         return sentences.Grade(confident=True, correct=not errors, corrected=corrected if errors else answer,
-                                 corrected_meaning=content["english"] if nl else content["dutch"],
+                                 corrected_meaning=content["reference_text"] if nl else content["learning_text"],
                                  explanation="Check the requested degree and sentence structure.", words=words, errors=errors, vocabulary=[])
 
 
@@ -132,12 +132,12 @@ class SimpleSentenceProvider:
         results = []
         for plan in plans:
             selected = plan["words"][:plan["max_words"]]
-            words = [sentences.WordUse(word_id=row["word_id"], dutch_forms=[row["lemma"]],
-                                        english_forms=[row["meaning"]], features=["base"], explanation="Controlled evidence.")
+            words = [sentences.WordUse(word_id=row["word_id"], learning_forms=[row["lemma"]],
+                                        reference_forms=[row["meaning"]], features=["base"], explanation="Controlled evidence.")
                      for row in selected]
             draft = sentences.Draft(anchor_word_id=plan["anchor_word_id"], scene=plan["scene"], words=words,
-                                     dutch="Ik leer " + " en ".join(row["lemma"] for row in selected) + ".",
-                                     english="I learn " + " and ".join(row["meaning"] for row in selected) + ".",
+                                     learning_text="Ik leer " + " en ".join(row["lemma"] for row in selected) + ".",
+                                     reference_text="I learn " + " and ".join(row["meaning"] for row in selected) + ".",
                                      alternatives=[], explanation="Controlled bilingual fixture.")
             verdict = sentences.Verdict(anchor_word_id=plan["anchor_word_id"], valid=True, reason="Controlled independent approval.")
             results.append({"draft": draft.model_dump(), "verdict": verdict.model_dump()})

@@ -84,7 +84,7 @@ _GRADE_RULES = (
     'model answer as corrected. Otherwise corrected is a concise minimally corrected, factually '
     'accurate <learning> answer retaining as much learner wording as possible, NOT an unrelated rewritten essay. '
     'Return localized errors with exact learner evidence, corrected surface wording and a <learning> explanation for hover feedback. '
-    'corrected_english is a faithful <reference> translation used ONLY as private lexical metadata. Explain the content '
+    'reference_translation is a faithful <reference> translation used ONLY as private lexical metadata. Explain the content '
     'and language correction, grounded in source evidence. For every question word_id give correct=true/false only '
     'when the response independently demonstrates its meaning; use null when no lexical conclusion is supported. '
     'Return words=[] when word_ids is empty. Never fail all passage words for one reasoning error. '
@@ -95,7 +95,7 @@ _GRADE_RULES = (
     ' For vocabulary entries, explanatory notes are <learning>, but dictionary meanings remain <reference>. Only genuine '
     'lexical errors qualify; missing an entire idea does not by itself prove unknown vocabulary. A real <learning> word '
     'used inappropriately must include its genuine confused lemma/meaning, never the intended meaning assigned to '
-    'the wrong word. Ground <learning>/<reference> surface spans in corrected/corrected_english, and typed evidence in the '
+    'the wrong word. Ground <learning>/<reference> surface spans in corrected/reference_translation, and typed evidence in the '
     'actual submitted answer. Do not invent words or treat valid synonyms as mistakes.'
 )
 

@@ -119,7 +119,7 @@ class Provider:
         q = document['question']
         return comp.Grade(confident=True, criteria=[comp.CriterionResult(key=c['key'], met=i == 0, explanation='Wel genoemd.' if i == 0 else 'Dit voorbehoud ontbreekt.') for i, c in enumerate(q['rubric'])],
             language_correct=True, corrected='De gemeente wil minder verkeer, maar het besluit is nog niet definitief.',
-            corrected_english='The council wants less traffic, but the decision is not final yet.', explanation='Het doel klopt; het voorlopige karakter ontbreekt.',
+            reference_translation='The council wants less traffic, but the decision is not final yet.', explanation='Het doel klopt; het voorlopige karakter ontbreekt.',
             words=[comp.WordResult(word_id=wid, correct=None, explanation='Deze reactie bewijst geen afzonderlijke woordkennis.') for wid in q['word_ids']], errors=[], vocabulary=[])
 
     def verify(self, document, vocabulary):

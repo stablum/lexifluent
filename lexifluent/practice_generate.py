@@ -1,6 +1,6 @@
 """Generate and independently check challenging distractors through the shared OpenAI client.
 
-Example: `QuestionGenerator(pair=pair).generate(candidates, Direction.NL_EN)` teaches dictionary meanings and forms.
+Example: `QuestionGenerator(pair=pair).generate(candidates, Direction.TO_REFERENCE)` teaches dictionary meanings and forms.
 """
 
 from __future__ import annotations
@@ -53,12 +53,12 @@ def term(row: dict, direction: practice.Direction) -> dict:
 
     word, meaning = row["surface"], row["meaning"]
     if direction == practice.Direction.SOUND:
-        return dict(lookup_id=row["lookup_id"], dutch=word, english=meaning, answer=word,
+        return dict(lookup_id=row["lookup_id"], learning_text=word, reference_text=meaning, answer=word,
                     previous_rejection=row.get("previous_rejection", ""))
     entry = practice.lexeme(row)
     word, meaning = entry["lemma"], entry["meaning"]
-    prompt, answer = (meaning, word) if direction == practice.Direction.EN_NL else (word, meaning)
-    return dict(lookup_id=row["lookup_id"], dutch=word, english=meaning, part_of_speech=entry["part_of_speech"],
+    prompt, answer = (meaning, word) if direction == practice.Direction.TO_LEARNING else (word, meaning)
+    return dict(lookup_id=row["lookup_id"], learning_text=word, reference_text=meaning, part_of_speech=entry["part_of_speech"],
                 prompt=prompt, answer=practice.choice_label(answer), prior_forms=row.get("prior_forms", []),
                 previous_rejection=row.get("previous_rejection", ""))
 

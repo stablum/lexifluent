@@ -5,11 +5,11 @@ Example: `LibraryDb` composes `SchemaDbMixin` during startup.
 
 from __future__ import annotations
 
-import json
 import sqlite3
 import time
 
 from lexifluent import catalog_backup
+from lexifluent import legacy_roles
 
 from lexifluent import library_job_db
 from lexifluent import vocabulary_db
@@ -22,7 +22,9 @@ from lexifluent import practice_stock
 from lexifluent import vocabulary_learning_db
 from lexifluent import word_reviews
 from lexifluent import listening_db
+from lexifluent import vocabulary_accretion
 from lexifluent import vocabulary_accretion_schema
+from lexifluent import vocabulary_translate
 from lexifluent import vocabulary_cleanup
 from lexifluent import comprehension_schema
 from lexifluent import word_order_db
@@ -126,37 +128,14 @@ def _upgrade_manual_videos(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE videos ADD COLUMN manually_added INTEGER NOT NULL DEFAULT 0")
 
 
-def _upgrade_skills(conn) -> None:
-    """Widen skill constraints atomically, preserving IDs and references; e.g. existing queued translations survive the listening upgrade."""
+def _upgrade_roles(conn: sqlite3.Connection) -> None:
+    """Rename Dutch–English-named data to language roles, rekeying content-addressed caches first."""
 
-    tables = []
-    for family, skill in (("sentence", "listen_nl"), ("practice", "sound_nl")):
-        for suffix in ("questions", "sessions", "states"):
-            name = f"{family}_{suffix}"
-            row = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (name,)).fetchone()
-            if row and f"'{skill}'" not in row[0]:
-                tables.append((name, row[0], skill))
-    if not tables:
-        return
-    for name, sql, skill in tables:
-        indices = [row[0] for row in conn.execute("SELECT sql FROM sqlite_master WHERE type='index' AND tbl_name=? AND sql IS NOT NULL", (name,))]
-        widened = sql.replace("'nl_en','en_nl'", f"'nl_en','en_nl','{skill}'")
-        if widened == sql:
-            raise RuntimeError(f"Unknown practice skill constraint in {name}")
-        # Create-copy-drop-rename keeps every child FK pointed at the original table name.
-        conn.execute(widened.replace(name, name + "_upgrade", 1))
-        conn.execute(f"INSERT INTO {name}_upgrade SELECT * FROM {name}")
-        conn.execute(f"DROP TABLE {name}")
-        conn.execute(f"ALTER TABLE {name}_upgrade RENAME TO {name}")
-        for index in indices:
-            conn.execute(index)
-    if any(name == "practice_sessions" for name, _, _ in tables):
-        # A saved full-practice position refers to the order in which that run began.
-        order = ["practice:nl_en", "practice:en_nl", "verb", "sentence:en_nl", "sentence:nl_en",
-                 "sentence:listen_nl", "comprehension:read", "comprehension:listen"]
-        conn.execute("UPDATE settings SET value=json_set(value,'$.order',json(?)) WHERE key='practice_sequence' "
-                     "AND json_valid(value) AND json_type(value)='object' AND json_type(value,'$.order') IS NULL",
-                     (json.dumps(order),))
+    legacy_roles.rekey(conn, "vocab_lookups", "context_json", lambda doc, row: vocabulary_translate.cache_digest(
+        doc, row["model"], row["prompt_version"], row["reasoning"]))
+    legacy_roles.rekey(conn, "vocab_audits", "document_json", lambda doc, row: vocabulary_accretion.cache_key(
+        doc, row["model"], row["reasoning"]))
+    legacy_roles.upgrade_catalog(conn)
 
 
 class SchemaDbMixin:
@@ -177,6 +156,7 @@ class SchemaDbMixin:
             vocabulary_db.upgrade_reference_tokens,
             practice_ready.upgrade_preparation_reasons,
             _upgrade_manual_videos,
+            _upgrade_roles,
         )
         with self._connect() as conn:
             version = _version(conn, len(migrations))
@@ -223,7 +203,9 @@ class SchemaDbMixin:
     def _migrate_initial(self, conn) -> None:
         """Adopt the current catalog as schema 1, including unversioned catalogs."""
 
-        _upgrade_skills(conn)
+        legacy_roles.widen_skills(conn)
+        # Later steps of this migration already query role names, e.g. when rebuilding word reviews.
+        _upgrade_roles(conn)
         conn.executescript(_SCHEMA)
         practice_db.upgrade(conn)
         verb_schema.upgrade(conn)
@@ -280,7 +262,7 @@ class SchemaDbMixin:
             # Give newly bundled contrasts one turn even if the previous cloud attempt hit quota.
             added = conn.execute("INSERT OR IGNORE INTO settings(key,value) VALUES('german_sound_groups','1')")
             if added.rowcount:
-                conn.execute("UPDATE practice_preparation SET next_at=0 WHERE track='practice:sound_nl' "
+                conn.execute("UPDATE practice_preparation SET next_at=0 WHERE track='practice:sound_alike' "
                              "AND owner IS NULL AND failures>0")
         self._sentence_retire_old_rounds(conn)
         if self.pair.learning == "nl":

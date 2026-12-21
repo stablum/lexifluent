@@ -77,7 +77,7 @@ class PracticeReady(QtCore.QObject):
             from lexifluent import word_order
             from lexifluent import word_order_service
 
-            self._modes = {"practice": (practice.RoundOptions(direction=practice.Direction.NL_EN), practice_service.PracticeService(self._db)),
+            self._modes = {"practice": (practice.RoundOptions(direction=practice.Direction.TO_REFERENCE), practice_service.PracticeService(self._db)),
                            "sentence": (sentence_practice.Options(), sentence_service.SentenceService(self._db)),
                            "word_order": (word_order.Options(), word_order_service.Service(self._db)),
                            'comprehension': (comprehension.Options(), comprehension_service.ComprehensionService(self._db))}

@@ -113,7 +113,7 @@ class SentenceDbMixin(sentence_review_db.SentenceReviewDbMixin):
         with self._connect() as conn:
             for row in conn.execute(sql, (direction, min_version, json.dumps(word_ids))):
                 body = json.loads(row["body_json"])
-                result.setdefault(row["anchor_word_id"], []).append({key: body[key] for key in ("dutch", "english")})
+                result.setdefault(row["anchor_word_id"], []).append({key: body[key] for key in ("learning_text", "reference_text")})
         return result
 
     def sentence_create(self, opts, questions: list[dict], scheduler_json: str) -> str:
@@ -145,7 +145,7 @@ class SentenceDbMixin(sentence_review_db.SentenceReviewDbMixin):
         result = dict(row)
         result["content"] = json.loads(result.pop("body_json"))
         validation = result.pop("validation_json")
-        if result["direction"] == "listen_nl":
+        if result["direction"] == "dictation":
             result["meaning_links"] = json.loads(validation).get("links", [])
         result["grade"] = json.loads(result["grade_json"]) if result["grade_json"] else None
         return result

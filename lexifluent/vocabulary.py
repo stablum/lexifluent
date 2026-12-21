@@ -82,7 +82,7 @@ class Context(NamedTuple):
         return {
             "language": self.language, "target_language": self.target_language, "word": self.surface,
             "sentence": self.cue.text, "span": [self.token.start, self.token.end],
-            "before": self.before, "after": self.after, "english": self.reference_hint,
+            "before": self.before, "after": self.after, "reference_text": self.reference_hint,
         }
 
 

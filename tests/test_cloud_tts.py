@@ -93,8 +93,8 @@ class CloudSpeechTests(unittest.TestCase):
     def test_unspaced_dictation_locates_the_missed_character(self) -> None:
         """A missed Chinese character does not mark its entire phrase as mistyped."""
 
-        content = {"dutch": "我喝茶。", "english": "Je bois du thé.",
-                   "words": [{"word_id": 1, "dutch_forms": ["茶"], "features": ["base"]}]}
+        content = {"learning_text": "我喝茶。", "reference_text": "Je bois du thé.",
+                   "words": [{"word_id": 1, "learning_forms": ["茶"], "features": ["base"]}]}
         grade = listening_grade.grade("我喝", content, pair=language_pairs.LanguagePair.parse("zh-en"))
         self.assertEqual(grade.errors[0].source_forms, ["茶"])
         self.assertEqual(grade.corrected_meaning, "Je bois du thé.")

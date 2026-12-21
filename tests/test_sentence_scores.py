@@ -54,7 +54,7 @@ class SentenceScoreStatsTests(unittest.TestCase):
         fixtures.seed(self.db)
         self.engine = sentence_service.SentenceService(self.db, fixtures.FakeSentenceProvider())
 
-    def _attempt(self, answer, direction=practice.Direction.EN_NL, *, grade=True):
+    def _attempt(self, answer, direction=practice.Direction.TO_LEARNING, *, grade=True):
         """Create one saved first attempt; e.g. different rounds retain separate averaging denominators."""
 
         opts = fixtures.options(direction=direction).model_copy(update={"include_early": True})
@@ -81,12 +81,12 @@ class SentenceScoreStatsTests(unittest.TestCase):
         """Avoid making longer answers dominate progress; e.g. both directions retain distinct dated series and one shared mean."""
 
         first = self._attempt(fixtures.DUTCH.replace("slimste", "slimmere"))
-        self._attempt(fixtures.ENGLISH, practice.Direction.NL_EN)
+        self._attempt(fixtures.ENGLISH, practice.Direction.TO_REFERENCE)
         data = sentence_stats.snapshot(self.db)
         self.assertAlmostEqual(data["partial_score"], (8 / 9 + 1) / 2)
         directions = {row["direction"]: row for row in data["daily"]}
-        self.assertAlmostEqual(directions["en_nl"]["partial_score"], 8 / 9)
-        self.assertEqual(directions["nl_en"]["partial_score"], 1)
+        self.assertAlmostEqual(directions["to_learning"]["partial_score"], 8 / 9)
+        self.assertEqual(directions["to_reference"]["partial_score"], 1)
         self.assertEqual(len(data["answers"]), 2)
         self.assertEqual(len(data["rounds"]), 2)
         self.assertTrue(any(row["id"] == first["session_id"] for row in data["rounds"]))

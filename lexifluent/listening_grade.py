@@ -44,16 +44,16 @@ def grade(answer: str, content: dict, *, pair: language_pairs.LanguagePair) -> s
 
     reference = pair.reference
     unspaced = pair.learning in {"bo", "ja", "km", "lo", "my", "th", "yue", "zh"}
-    expected, typed = _tokens(content["dutch"], unspaced=unspaced), _tokens(answer, unspaced=unspaced)
+    expected, typed = _tokens(content["learning_text"], unspaced=unspaced), _tokens(answer, unspaced=unspaced)
     x, y = [row[0] for row in expected], [row[0] for row in typed]
     matcher = difflib.SequenceMatcher(a=x, b=y, autojunk=False)
     matched = {idx for a, _, size in matcher.get_matching_blocks() for idx in range(a, a + size)}
     targets, words = {}, []
     for word in content["words"]:
         indices, found = set(), True
-        for form in word["dutch_forms"]:
+        for form in word["learning_forms"]:
             # WordUse evidence may be a substring of an inflected token; align the containing spoken tokens.
-            occurrences = re.finditer(re.escape(form), content["dutch"], re.I)
+            occurrences = re.finditer(re.escape(form), content["learning_text"], re.I)
             spans = [{idx for idx, (_, start, end) in enumerate(expected) if start < match.end() and end > match.start()}
                      for match in occurrences]
             found &= any(span <= matched for span in spans)
@@ -70,7 +70,7 @@ def grade(answer: str, content: dict, *, pair: language_pairs.LanguagePair) -> s
     for tag, a, b, c, d in matcher.get_opcodes():
         if tag == "equal":
             continue
-        source = content["dutch"][expected[a][1]:expected[b - 1][2]] if a < b else ""
+        source = content["learning_text"][expected[a][1]:expected[b - 1][2]] if a < b else ""
         evidence = answer[typed[c][1]:typed[d - 1][2]] if c < d else ""
         affected = [key for key in failed if targets[key] & set(range(a, b))]
         errors.append(sentences.Error(kind={"delete": "omission", "insert": "extra_content", "replace": "transcription"}[tag],
@@ -80,10 +80,10 @@ def grade(answer: str, content: dict, *, pair: language_pairs.LanguagePair) -> s
     covered = {key for error in errors for key in error.word_ids}
     if failed - covered or len(errors) > 15:
         errors = [sentences.Error(kind="other", word_ids=sorted(failed), evidence=answer,
-                                  correction=content["dutch"], source_forms=[content["dutch"]],
+                                  correction=content["learning_text"], source_forms=[content["learning_text"]],
                                   explanation=i18n.tr('Compare your transcription with every word of the spoken sentence.', locale=reference))]
-    result = sentences.Grade(confident=True, correct=not errors, corrected=answer if not errors else content["dutch"],
-                             corrected_meaning=content["english"], words=words, errors=errors, vocabulary=[],
+    result = sentences.Grade(confident=True, correct=not errors, corrected=answer if not errors else content["learning_text"],
+                             corrected_meaning=content["reference_text"], words=words, errors=errors, vocabulary=[],
                              explanation=feedback_note(reference))
-    result.check(answer, content, "listen_nl")
+    result.check(answer, content, "dictation")
     return result

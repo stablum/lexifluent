@@ -1496,8 +1496,8 @@ class ArtifactCacheTests(unittest.TestCase):
             video.write_bytes(b"video")
             cue = "1\n00:00:00,000 --> 00:00:01,000\nHello\n"
             video.with_suffix(".srt").write_text(cue, encoding="utf-8")
-            english = video.with_name("aaaaaaaaaaa.en.srt")
-            english.write_text(cue, encoding="utf-8")
+            reference_text = video.with_name("aaaaaaaaaaa.en.srt")
+            reference_text.write_text(cue, encoding="utf-8")
             local = types.LocalMedia(video, 100, video.stat().st_size)
             record = types.VideoRecord(make_meta("aaaaaaaaaaa", "First"), 1, 100, local, None, None)
             cache = library_artifacts.ArtifactCache(root)
@@ -1509,7 +1509,7 @@ class ArtifactCacheTests(unittest.TestCase):
             ) as validate:
                 self.assertIsNone(cache.issue(record))
                 self.assertIsNone(cache.issue(record))
-                english.write_text("", encoding="utf-8")
+                reference_text.write_text("", encoding="utf-8")
                 self.assertIn("English", cache.issue(record))
 
             self.assertEqual(validate.call_count, 2)

@@ -101,13 +101,13 @@ class SentenceService:
     def prepare_media(self, opts, questions: list[dict], report) -> None:
         """Finish optional listening media before publishing a ready round; e.g. approved text survives a failed voice download."""
 
-        if opts.direction == sentences.Direction.LISTEN:
+        if opts.direction == sentences.Direction.DICTATION:
             self.audio.prepare(questions, report)
 
     def pending_dictation_audio(self) -> list[dict]:
         """Find missing recordings in the round the learner will resume; e.g. a newly enabled voice needs audio for questions already shown."""
 
-        direction = sentences.Direction.LISTEN.value
+        direction = sentences.Direction.DICTATION.value
         session = self._db.sentence_active(direction) or self._db.written_unseen_session(practice_tracks.Track.LISTENING)
         questions = self._db.listening_questions(session) if session else []
         return questions if questions and not self.audio.ready(questions) else []
@@ -117,7 +117,7 @@ class SentenceService:
 
         if not self.pending_dictation_audio():
             return False
-        with practice_ready.preparing(self._db, 'sentence:' + sentences.Direction.LISTEN.value, report) as progress:
+        with practice_ready.preparing(self._db, 'sentence:' + sentences.Direction.DICTATION.value, report) as progress:
             if questions := self.pending_dictation_audio():
                 checked = practice_round.Progress(progress, len(questions))
                 checked.checked(len(questions))
@@ -190,13 +190,13 @@ class SentenceService:
         if row["outcome"] is not None:
             return row
         content = row["content"]
-        if row["direction"] == "listen_nl":
+        if row["direction"] == "dictation":
             report(i18n.tr('Checking your transcription…'))
             grade = listening_grade.grade(row["answer_text"], content, pair=self._db.pair)
             return self._db.sentence_grade(presentation_id, grade, {"model": "local_dictation_alignment", "reasoning": "none",
                                                                   "grade_version": listening_grade.VERSION})
-        writing_learning = row["direction"] == sentences.Direction.EN_NL
-        answer_key, source_key = ("dutch", "english") if writing_learning else ("english", "dutch")
+        writing_learning = row["direction"] == sentences.Direction.TO_LEARNING
+        answer_key, source_key = ("learning_text", "reference_text") if writing_learning else ("reference_text", "learning_text")
         # Only the audited target can skip grading. Synonyms still need a per-word assessment.
         exact = verb_practice.normalized(row["answer_text"]) == verb_practice.normalized(content[answer_key])
         report(i18n.tr('Checking your translation…'))

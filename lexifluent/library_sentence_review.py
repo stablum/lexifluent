@@ -30,7 +30,7 @@ def marks(text: str, grade: dict, direction: str) -> list[Mark]:
     """Locate saved evidence without guessing errors from a paraphrase; e.g. a valid synonym is never marked merely because it differs from the reference."""
 
     evidence = [(row["evidence"], row["correction"], row["explanation"], row.get("kind", "other")) for row in grade["errors"]]
-    target = "dutch" if direction == "en_nl" else "english"
+    target = "learning_text" if direction == "to_learning" else "reference_text"
     evidence.extend((row["typed"], " … ".join(row[target]), row["note"], "vocabulary") for row in grade.get("vocabulary", []))
     return _locate(text, evidence)
 
@@ -38,18 +38,19 @@ def marks(text: str, grade: dict, direction: str) -> list[Mark]:
 def source_marks(row: dict) -> list[Mark]:
     """Map mistakes back to their source concepts; e.g. a wrong slimmere highlights cleverest in the English question."""
 
-    source, target = ("english", "dutch") if row["direction"] == "en_nl" else ("dutch", "english")
+    # The source role is the language shown in the question, e.g. reference when writing the learning language.
+    source, target = ("reference", "learning") if row["direction"] == "to_learning" else ("learning", "reference")
     grade, content = row["grade"], row["content"]
     words = {word["word_id"]: word for word in content["words"]}
     evidence = []
     for error in grade["errors"]:
         forms = error.get("source_forms", [])
         if not forms:
-            forms = [form for word_id in error["word_ids"] if word_id in words for form in words[word_id][source + "_forms"]]
+            forms = [form for word_id in error["word_ids"] if word_id in words for form in words[word_id][f"{source}_forms"]]
         evidence.extend((form, error["correction"], error["explanation"], error.get("kind", "other")) for form in forms)
     for fix in grade.get("vocabulary", []):
-        evidence.extend((form, " … ".join(fix[target]), fix["note"], "vocabulary") for form in fix[source])
-    return _locate(content[source], evidence)
+        evidence.extend((form, " … ".join(fix[f"{target}_text"]), fix["note"], "vocabulary") for form in fix[f"{source}_text"])
+    return _locate(content[f"{source}_text"], evidence)
 
 
 def _locate(text: str, evidence: list[tuple[str, str, str, str]]) -> list[Mark]:

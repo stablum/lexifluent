@@ -1611,6 +1611,15 @@ and Whisper task. With no reference track configured, standalone chapter titles
 and word glosses use the subtitle text's language. Each opened catalog gets the
 same startup backup policy.
 
+Every pair stores exercises, grades and preferences under the same
+language-role names. Bilingual fields are `learning_text`, `reference_text`,
+`learning_forms`, `reference_forms` and `reference_translation`. Practice directions are
+`to_reference` (read the learning language, answer in the reference language),
+`to_learning` (the reverse), `dictation` and `sound_alike`, so tracks read, for
+example, `sentence:to_learning`. AI providers receive exactly these names for every
+pair, preceded by the pair's actual language names. Only the Dutch–English
+verb transformations keep English-specific field names such as `source_english`.
+
 When a title-based YouTube download is renamed to its video ID, Lexifluent
 moves the course's reference subtitles, backups, and translation checkpoints
 alongside the primary subtitles.
@@ -1752,7 +1761,14 @@ fresh-install schema also need a migration for catalogs already in use.
 The migration tests open a frozen catalog from a shipped release and compare
 its upgraded structure with a fresh catalog. Schema 3 adds the practice
 preparation failure reason to existing catalogs and preserves their rounds,
-answers, and preparation state.
+answers, and preparation state. Schema 5 renames the original Dutch–English
+names (`dutch`, `english`, `nl_en`, `en_nl`, `listen_nl`, `sound_nl`) to the
+language roles described under [Language Pairs](#language-pairs). It renames
+columns, rebuilds `CHECK` constraints, and rewrites stored JSON documents,
+directions, track names and settings keys in every catalog, whichever release
+created it. `legacy_roles.py` is the only module that still knows the old names.
+The app-wide `library/resource-usage.sqlite3` and `library/ai-routing.sqlite3`
+ledgers rename their recorded tasks the first time the new version opens them.
 The app tracks the schema independently in each SQLite catalog. On first
 opening an older schema, it takes a verified snapshot of committed data,
 applies the pending migrations in one SQLite transaction, and checks foreign
@@ -4953,7 +4969,7 @@ and its voice/settings/hash provenance once; `listening_audio` links immutable
 its question references together, retaining multiple profiles per question and
 old profiles for historical events. `listening_plays` relates
 timestamped playback starts to `sentence_presentations`, retaining whether
-each occurred before answering and the exact recording actually played. Listening is a distinct `listen_nl` sentence skill;
+each occurred before answering and the exact recording actually played. Listening is a distinct `dictation` sentence skill;
 the transactional schema upgrade preserves existing translations, drafts, queued
 corrections and foreign keys. Metrics are derived from events. Only submitting an
 answer contributes to daily reminders, seven-day bars and calendar activity;
@@ -5348,6 +5364,7 @@ High-level groups:
 | `tools/update_translations.py`, `lexifluent/locales/` | Extracted English message template, editable translations, validation and compiled runtime catalogs. |
 | `lexifluent.library_db` | Thread-safe SQLite subscriptions, complete-snapshot retention, metadata, settings, local downloads, and playback state. |
 | `lexifluent.library_schema` | Startup catalog tables, indexes, and schema changes. |
+| `lexifluent.legacy_roles` | One-time upgrade of Dutch–English-named fields, directions, settings and ledger tasks to language roles. |
 | `lexifluent.library_backup` | Verified online catalog snapshots, ten-file rotation, partial cleanup, and an independent cancellable startup worker. |
 | `lexifluent.library_media_db` | Individual video additions, batched local-file reconciliation and durable sidecar metadata updates. |
 | `lexifluent.library_job_db` | SQLite queue, ownership, progress checkpoints, and retry deadlines for library pipelines. |
@@ -5369,7 +5386,7 @@ High-level groups:
 | `lexifluent.practice_tracks`, `practice_stock` | Shared destination identity and ordered relational standby plans without exposure or answer-history side effects. |
 | `lexifluent.practice_sequence`, `library_practice_sequence` | Shared Full practice position, pending modes and guided navigation. |
 | `lexifluent.library_practice_ready`, `practice_ready` | Four background workers, per-direction leases, live progress, atomic standby consumption and bounded failure backoff. |
-| `lexifluent.practice_ai` | Shared strict Responses transport and dedicated practice model policy. |
+| `lexifluent.practice_ai` | Shared strict Responses transport, language-role instructions for every pair, and dedicated practice model policy. |
 | `lexifluent.verb_practice`, `verb_syllabus` | Typed transformation contracts, constrained Dutch syllabus and error-aware NumPy selection. |
 | `lexifluent.verb_generate`, `verb_service` | Independent linguistic generation/audit, bounded repairs, durable correction orchestration and approved-answer fast path. |
 | `lexifluent.verb_schema`, `verb_db`, `verb_stats` | Relational typed history, first-attempt transactions, schedule replay and Polars diagnostics. |

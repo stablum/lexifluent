@@ -15,6 +15,7 @@ from typing import NamedTuple
 import numpy as np
 
 from lexifluent import ai_http, ai_models, ai_profiles
+from lexifluent import legacy_roles
 
 
 _DAY = 86400
@@ -67,6 +68,7 @@ class History:
             conn.execute("""CREATE TABLE IF NOT EXISTS attempts (
                 profile TEXT, task TEXT, stamp REAL, elapsed REAL, status INTEGER, until REAL, explored INTEGER
             )""")
+            legacy_roles.upgrade_tasks(conn, "attempts")
             yield conn
 
     def add(self, sample: Sample) -> None:

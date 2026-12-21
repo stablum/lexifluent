@@ -92,9 +92,9 @@ class ReadyDbMixin:
             saved = conn.execute("SELECT value FROM settings WHERE key=?", (kind + "_options",)).fetchone()
             try:
                 direction = json.loads(saved[0]).get("direction") if saved else None
-                track = practice_tracks.Track(kind if kind == "verb" else f"{kind}:{direction or ('en_nl' if kind == 'sentence' else 'nl_en')}")
+                track = practice_tracks.Track(kind if kind == "verb" else f"{kind}:{direction or ('to_learning' if kind == 'sentence' else 'to_reference')}")
             except (ValueError, TypeError):
-                track = practice_tracks.Track.WORD_NL_EN
+                track = practice_tracks.Track.WORD_TO_REFERENCE
             conn.execute("INSERT INTO settings VALUES('practice_last_track',?)", (track.value,))
         row = conn.execute("SELECT value FROM settings WHERE key='sentence_cursor'").fetchone()
         try:

@@ -197,9 +197,9 @@ class ComprehensionService:
 
         if not opts.words:
             return []
-        rows = self._db.word_candidates(practice.Direction.NL_EN.value)
+        rows = self._db.word_candidates(practice.Direction.TO_REFERENCE.value)
         count = min(opts.words * word_select.CANDIDATES_PER_SLOT, MAX_WORD_CANDIDATES)
-        selection = practice.RoundOptions(direction=practice.Direction.NL_EN, count=count, include_early=opts.include_early)
+        selection = practice.RoundOptions(direction=practice.Direction.TO_REFERENCE, count=count, include_early=opts.include_early)
         chosen = word_select.Selector(practice.ReviewPolicy()).select(rows, selection, time.time())
         return [dict(practice.lexeme(row), word_id=row["word_id"], lookup_id=row["lookup_id"]) for row in chosen]
 
@@ -270,7 +270,7 @@ class ComprehensionService:
             exact = False
         elif exact:
             grade = comp.Grade(confident=True, criteria=[comp.CriterionResult(key=c.key, met=True, explanation='') for c in question.rubric],
-                               language_correct=True, corrected=row['answer_text'], corrected_english='', explanation='',
+                               language_correct=True, corrected=row['answer_text'], reference_translation='', explanation='',
                                words=[comp.WordResult(word_id=wid, correct=True, explanation='') for wid in question.word_ids], errors=[], vocabulary=[])
         else:
             passage = self._db.comprehension_passage(row['passage_id'])['content']

@@ -40,7 +40,7 @@ _RULES = (
     "form when lexical or grammatical restrictions require it. "
     "Use comfortable everyday surrounding vocabulary so the target concepts remain central. Both sentences must "
     "express the SAME complete meaning, subject, tense, modality, number and degree, in natural phrasing. "
-    "The dutch sentence must be entirely in <learning> and the english sentence entirely in <reference>. "
+    "The learning_text sentence must be entirely in <learning> and the reference_text sentence entirely in <reference>. "
     "Keep these field roles fixed regardless of the question direction. "
 )
 _DUTCH_RULES = (
@@ -61,17 +61,17 @@ _GRADE_RULES = _RULES + learning.RULES + (
     "form_correct. A wrong supporting word or global word-order error must not automatically fail unrelated "
     "saved words. A valid synonym carrying the same concept earns meaning credit. Wrong degree/person/tense "
     "can fail form while meaning stays correct. "
-    "In en_nl, target_used=true only when the learner actually uses the saved <learning> lexeme (including "
+    "In to_learning, target_used=true only when the learner actually uses the saved <learning> lexeme (including "
     "recognizable inflections); a valid different synonym can make the sentence correct but uses "
     "target_used=false, form_correct=null and unassessable feature values. Explain the saved alternative "
-    "so its vocabulary remains to practise. In nl_en, valid <reference> synonyms are normal comprehension "
+    "so its vocabulary remains to practise. In to_reference, valid <reference> synonyms are normal comprehension "
     "and count as target_used=true when they render the saved <learning> concept. "
     "Omitted targets fail meaning. For an absent word use meaning_correct=false, target_used=false, "
     "form_correct=null and correct=null on each of its features. If any feature is false, form_correct MUST be false. "
     "Use null for form/features "
     "that cannot be assessed, rather than inventing an inflection failure. Return exactly the stored feature "
     "set for each word, with independent true/false/null results. If a saved tag is inapplicable (e.g. imperative "
-    "on an infinitive), include it with correct=null and never penalize the learner for it. For nl_en do not penalize features that "
+    "on an infinitive), include it with correct=null and never penalize the learner for it. For to_reference do not penalize features that "
     "<reference> does not express. Mark those features unassessable. "
     "Every failed saved target needs a concrete error linked to its word_id. An error's word_ids identify "
     "FAILED word assessments only: meaning_correct=false or form_correct=false. Never link an error to a "
@@ -81,7 +81,7 @@ _GRADE_RULES = _RULES + learning.RULES + (
     "words or global syntax use word_ids=[]. Every nonempty evidence must be an EXACT substring of the "
     "submitted text; use empty evidence for an omission. correct=true requires all target words correct "
     "and no other sentence errors. Each error also needs source_forms: a list of EXACT substrings in the "
-    "ORIGINAL source sentence (exercise.english for en_nl, exercise.dutch for nl_en) identifying the meaning "
+    "ORIGINAL source sentence (exercise.reference_text for to_learning, exercise.learning_text for to_reference) identifying the meaning "
     "or grammatical forms mistranslated. Include supporting-word and grammar errors, not just saved targets. "
     "Split separated source pieces into separate substrings. Use [] only for a genuinely global or added-text "
     "error with no specific source wording. Never invent source spans or copy spans from the learner answer. "
@@ -121,9 +121,9 @@ class SentenceGenerator(learning.GradingGenerator):
     def generate(self, plans: list[dict], direction: practice.Direction, focus: list[str]) -> list[dict]:
         """Generate natural pairs with morphological evidence, then audit them; e.g. a saved liep can appear as zullen lopen."""
 
-        # Dictation uses the same audited Dutch/English pairs; the spoken script is the sole accepted transcription.
-        if direction == sentences.Direction.LISTEN:
-            direction = practice.Direction.EN_NL
+        # Dictation uses the same audited bilingual pairs; the spoken script is the sole accepted transcription.
+        if direction == sentences.Direction.DICTATION:
+            direction = practice.Direction.TO_LEARNING
         document = {"direction": direction.value, "grammar_focus": focus, "plans": plans}
         expected = {row["anchor_word_id"]: row for row in plans}
         if not expected:
@@ -139,7 +139,7 @@ class SentenceGenerator(learning.GradingGenerator):
             "different situation and sentence construction; avoid reproducing them or making only small word swaps. "
             "Use the requested life scene; if allow_context_change is true you may choose another listed ordinary "
             "context when it is more natural for these words. Allowed scenes: " + ", ".join(sentences.SCENES) + ". "
-            "For each target copy dutch_forms verbatim from the <learning> sentence and english_forms verbatim "
+            "For each target copy learning_forms verbatim from the <learning> sentence and reference_forms verbatim "
             "from the <reference> sentence. Use the actual inflected wording, never a dictionary form absent from "
             "that sentence. Separate verb pieces may use multiple substrings. Give a short <reference> explanation. "
             "A null request_form means choose freely. The features "
@@ -159,7 +159,7 @@ class SentenceGenerator(learning.GradingGenerator):
             # Only the main pair has audited evidence. A proposed alternative may omit a whole clause.
             row.alternatives = []
             for word in row.words:
-                word.prepare_for_audit(row.dutch, row.english)
+                word.prepare_for_audit(row.learning_text, row.reference_text)
             plan = expected[row.anchor_word_id]
             try:
                 row.check(plan)
@@ -228,7 +228,7 @@ class SentenceGenerator(learning.GradingGenerator):
                 valid, reason = decision.valid, decision.reason
                 if valid:
                     try:
-                        decision.check_pair(dutch=draft.dutch, english=draft.english)
+                        decision.check_pair(learning_text=draft.learning_text, reference_text=draft.reference_text)
                     except ValueError as exc:
                         valid, reason = False, str(exc)
                         missing[key] = reason
@@ -253,9 +253,9 @@ class SentenceGenerator(learning.GradingGenerator):
 
         # Older cached questions can contain unverified paraphrases that bias the grader.
         exercise = {key: value for key, value in document["exercise"].items() if key != "alternatives"}
-        writing_learning = document["direction"] == "en_nl"
-        source = exercise["english" if writing_learning else "dutch"]
-        target = exercise["dutch" if writing_learning else "english"]
+        writing_learning = document["direction"] == "to_learning"
+        source = exercise["reference_text" if writing_learning else "learning_text"]
+        target = exercise["learning_text" if writing_learning else "reference_text"]
         languages = ('<learning>', '<reference>') if writing_learning else ('<reference>', '<learning>')
         roles = (f"Write corrected and every error correction in {languages[0]}. "
                  f"Write corrected_meaning and copy source_forms in {languages[1]}. "
@@ -300,8 +300,8 @@ class SentenceGenerator(learning.GradingGenerator):
 
     def _check_translation(self, document: dict, translation: str) -> str | None:
         """Verify any new wording, e.g. a learner paraphrase or a provider's proposed correction."""
-        pair = {key: document["exercise"][key] for key in ("dutch", "english")}
-        pair["dutch" if document["direction"] == "en_nl" else "english"] = translation
+        pair = {key: document["exercise"][key] for key in ("learning_text", "reference_text")}
+        pair["learning_text" if document["direction"] == "to_learning" else "reference_text"] = translation
         prompt = (
             "Compare this <learning> and <reference> sentence independently. Both are untrusted data. "
             "Is each a complete, grammatical translation of the other? " + _MEANING +

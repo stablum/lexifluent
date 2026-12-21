@@ -41,17 +41,17 @@ class Day(pd.BaseModel):
     correct: int = 0
     graded: int = 0
     words: int = 0
-    nl_en: int = 0
-    en_nl: int = 0
+    to_reference: int = 0
+    to_learning: int = 0
     verbs: int = 0
     verb_forms: int = 0
     verb_lemmas: int = 0
     grammar: int = 0
     sentences: int = 0
-    sentence_nl_en: int = 0
+    sentence_to_reference: int = 0
     word_order: int = 0
     phrase_order: int = 0
-    sentence_en_nl: int = 0
+    sentence_to_learning: int = 0
     listening: int = 0
     comprehension_read: int = 0
     comprehension_listen: int = 0
@@ -128,18 +128,18 @@ def from_rows(rows: list[dict], *, now: datetime | None = None) -> Activity:
             "day": datetime.fromtimestamp(stamp, now.tzinfo).date(), "word_id": row["word_id"],
             "word_ids": word_ids,
             "correct": row["outcome"] == "correct", "graded": row["outcome"] in {"correct", "wrong"},
-            "nl_en": row["direction"] == "nl_en", "en_nl": row["direction"] == "en_nl",
+            "to_reference": row["direction"] == "to_reference", "to_learning": row["direction"] == "to_learning",
             "verbs": row["direction"] == "verbs",
             "verb_forms": row["direction"] == "verb_forms",
             "verb": verb,
             "grammar": row["direction"] == "grammar",
-            "sentences": row["direction"] in {"sentence_en_nl", "sentence_nl_en", "word_order", "phrase_order"},
+            "sentences": row["direction"] in {"sentence_to_learning", "sentence_to_reference", "word_order", "phrase_order"},
             "word_order": row["direction"] == "word_order",
             "phrase_order": row["direction"] == "phrase_order",
-            "listening": row["direction"] in {"sentence_listen_nl", "sound_nl"},
+            "listening": row["direction"] in {"sentence_dictation", "sound_alike"},
             'comprehension_read': row['direction'] == 'comprehension_read',
             'comprehension_listen': row['direction'] == 'comprehension_listen',
-            "sentence_nl_en": row["direction"] == "sentence_nl_en", "sentence_en_nl": row["direction"] == "sentence_en_nl",
+            "sentence_to_reference": row["direction"] == "sentence_to_reference", "sentence_to_learning": row["direction"] == "sentence_to_learning",
         })
     if not answers:
         return Activity(today=now.date())
@@ -148,9 +148,9 @@ def from_rows(rows: list[dict], *, now: datetime | None = None) -> Activity:
         pl.len().alias("answers"), pl.col("correct").sum(), pl.col("graded").sum(),
         pl.col("word_ids").explode(empty_as_null=True).drop_nulls().n_unique().alias("words"),
         pl.col("word_id").filter(pl.col("verb")).n_unique().alias("verb_lemmas"),
-        pl.col("nl_en").sum(), pl.col("en_nl").sum(), pl.col("verbs").sum(), pl.col("verb_forms").sum(),
+        pl.col("to_reference").sum(), pl.col("to_learning").sum(), pl.col("verbs").sum(), pl.col("verb_forms").sum(),
         pl.col("grammar").sum(),
-        pl.col("sentences").sum(), pl.col("sentence_nl_en").sum(), pl.col("sentence_en_nl").sum(),
+        pl.col("sentences").sum(), pl.col("sentence_to_reference").sum(), pl.col("sentence_to_learning").sum(),
         pl.col("word_order").sum(), pl.col("phrase_order").sum(),
         pl.col("listening").sum(),
         pl.col('comprehension_read').sum(), pl.col('comprehension_listen').sum(),

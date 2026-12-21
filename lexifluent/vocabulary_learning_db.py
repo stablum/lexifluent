@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS vocab_enrichments (
 CREATE TABLE IF NOT EXISTS vocab_errors (
     id INTEGER PRIMARY KEY,
     enrichment_id INTEGER NOT NULL REFERENCES vocab_enrichments(id),
-    ordinal INTEGER NOT NULL,typed TEXT NOT NULL,dutch TEXT NOT NULL,english TEXT NOT NULL,note TEXT NOT NULL,
+    ordinal INTEGER NOT NULL,typed TEXT NOT NULL,learning_text TEXT NOT NULL,reference_text TEXT NOT NULL,note TEXT NOT NULL,
     UNIQUE(enrichment_id,ordinal)
 );
 CREATE TABLE IF NOT EXISTS vocab_error_words (
@@ -46,7 +46,7 @@ UNION ALL
 SELECT 'error:'||e.id||':'||w.role,CASE WHEN x.sentence_id IS NULL THEN 'verb' ELSE 'sentence' END,
        w.lookup_id,l.lemma,COALESCE(p.answered_at,v.answered_at),NULL,NULL,NULL,
        CASE WHEN x.sentence_id IS NULL THEN 'Verb practice' ELSE 'Sentence practice' END,'','',NULL,NULL,NULL,NULL,NULL,
-       e.typed,e.dutch,w.role
+       e.typed,e.learning_text,w.role
 FROM vocab_errors e JOIN vocab_enrichments x ON x.id=e.enrichment_id
 JOIN vocab_error_words w ON w.error_id=e.id JOIN vocab_lookups l ON l.id=w.lookup_id
 LEFT JOIN sentence_presentations p ON p.id=x.sentence_id LEFT JOIN verb_presentations v ON v.id=x.verb_id
@@ -82,8 +82,8 @@ class LearningDbMixin:
             return
         enrichment_id = cursor.lastrowid
         for ordinal, fix in enumerate(corrections.vocabulary):
-            error = conn.execute("INSERT INTO vocab_errors(enrichment_id,ordinal,typed,dutch,english,note) VALUES(?,?,?,?,?,?)",
-                                 (enrichment_id, ordinal, fix.typed, " … ".join(fix.dutch), " … ".join(fix.english), fix.note)).lastrowid
+            error = conn.execute("INSERT INTO vocab_errors(enrichment_id,ordinal,typed,learning_text,reference_text,note) VALUES(?,?,?,?,?,?)",
+                                 (enrichment_id, ordinal, fix.typed, " … ".join(fix.learning_text), " … ".join(fix.reference_text), fix.note)).lastrowid
             for role in ("intended", "confused"):
                 lexeme = getattr(fix, role)
                 if lexeme is None or not self._word_allowed(conn, self.pair.learning, lexeme.lemma):
@@ -110,9 +110,9 @@ class LearningDbMixin:
         else:
             word_id = conn.execute("INSERT INTO vocab_words(language,normalized) VALUES(?,?)",
                                    (self.pair.learning, norm)).lastrowid
-        sentence = document["dutch"]
-        form = fix.dutch[0]
-        if role == "confused" and document["direction"] in {"en_nl", "listen_nl"}:
+        sentence = document["learning_text"]
+        form = fix.learning_text[0]
+        if role == "confused" and document["direction"] in {"to_learning", "dictation"}:
             sentence, form = document["answer"], fix.typed
         elif role == "confused":
             sentence = form = lexeme.lemma
@@ -120,11 +120,11 @@ class LearningDbMixin:
         context = {"language": self.pair.learning, "target_language": self.pair.reference,
                    "word": lexeme.lemma, "sentence": sentence,
                    "span": [start, start + len(form)] if start >= 0 else None, "before": "", "after": "",
-                   "english": document["english"] if role == "intended" else lexeme.meaning}
+                   "reference_text": document["reference_text"] if role == "intended" else lexeme.meaning}
         key = f"learning:{document['origin']}:{word_id}:{row['id']}:{provenance['model']}:{role}:{lexeme.meaning}"
         note = fix.note
         if document["origin"] != "component":
-            note += f" Learner confusion: {fix.typed} → {' … '.join(fix.dutch)}."
+            note += f" Learner confusion: {fix.typed} → {' … '.join(fix.learning_text)}."
         conn.execute("INSERT OR IGNORE INTO vocab_lookups(cache_key,word_id,context_json,model,reasoning,prompt_version,state,"
                               "meaning,lemma,lemma_norm,lemma_meaning,part_of_speech,note,expression,ambiguous,updated_at) "
                               "VALUES(?,?,?,?,?,1,'ready',?,?,?,?,?,?,?,0,?)",

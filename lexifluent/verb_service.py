@@ -192,7 +192,7 @@ class VerbService:
         report(i18n.tr('Checking your sentence…'))
         if exact:
             grade = verbs.Grade(confident=True, correct=True, corrected=row["answer_text"],
-                                corrected_english=content.get("answer_english") or self._provider.translate_sentence(row["answer_text"]),
+                                reference_translation=content.get("answer_english") or self._provider.translate_sentence(row["answer_text"]),
                                 explanation=content["explanation"], errors=[],
                                 axes=[verbs.Axis(axis=axis, correct=True) for axis in verbs.AXES], vocabulary=[])
         else:

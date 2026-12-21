@@ -63,7 +63,7 @@ class ExactRoundTests(unittest.TestCase):
         verb_fixtures.seed_vocab(self.db,entries)
         self.provider = ControlledProvider()
         self.engine = practice_service.PracticeService(self.db,self.provider)
-        self.opts = practice.RoundOptions(direction=practice.Direction.NL_EN,count=35)
+        self.opts = practice.RoundOptions(direction=practice.Direction.TO_REFERENCE,count=35)
 
     def test_one_rejection_adds_only_one_replacement(self) -> None:
         """Top up the deficit instead of enlarging the initial request; e.g. 34 approvals plus one new question give exactly 35."""

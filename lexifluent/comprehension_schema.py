@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS comprehension_checks (
 CREATE TABLE IF NOT EXISTS comprehension_assessments (
     id INTEGER PRIMARY KEY, presentation_id INTEGER NOT NULL REFERENCES comprehension_presentations(id),
     word_id INTEGER NOT NULL REFERENCES vocab_words(id), lookup_id INTEGER NOT NULL REFERENCES vocab_lookups(id),
-    direction TEXT NOT NULL CHECK(direction IN ('nl_en','en_nl')),
+    direction TEXT NOT NULL CHECK(direction IN ('to_reference','to_learning')),
     role TEXT NOT NULL CHECK(role IN ('target','intended','confused')),
     correct INTEGER NOT NULL CHECK(correct IN (0,1)),
     UNIQUE(presentation_id,word_id,direction)

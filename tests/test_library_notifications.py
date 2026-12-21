@@ -516,7 +516,7 @@ class TrayNotificationTests(unittest.TestCase):
         self.assertIs(view.window(), window)
         self.assertIs(window._workspaces.currentWidget(), view)
         engine = practice_service.PracticeService(self._service.db, practice_fixtures.FakeGenerator())
-        page = library_practice.Page.WORD_NL_EN
+        page = library_practice.Page.WORD_TO_REFERENCE
         quiz = view._panels[page]
         quiz._engine = engine
         quiz._controls.count.setValue(3)
@@ -571,7 +571,7 @@ class TrayNotificationTests(unittest.TestCase):
         view = self._window._practice
         self.assertIs(view.window(), self._window)
         self.assertFalse(balloon.isVisible())
-        self.assertEqual(view._tabs.currentIndex(), library_practice.Page.WORD_EN_NL)
+        self.assertEqual(view._tabs.currentIndex(), library_practice.Page.WORD_TO_LEARNING)
         self.assertIn(f'2/{len(practice_tracks.for_pair(db.pair))}', view._sequence._status.text())
         self.assertIsNone(db.practice_last_answer(time.time()))
 

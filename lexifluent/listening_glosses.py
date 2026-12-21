@@ -16,16 +16,16 @@ def known(row: dict) -> dict[str, str]:
     """Use exact bilingual links, e.g. a link for an entire noun phrase cannot gloss only its article."""
 
     content = row["content"]
-    glosses = {verb_practice.normalized(content["dutch"]): content["english"]}
+    glosses = {verb_practice.normalized(content["learning_text"]): content["reference_text"]}
     sources = (
-        [(link["dutch"], link["english"]) for link in row["meaning_links"]],
-        [(word["dutch_forms"], word["english_forms"]) for word in content["words"]],
+        [(link["learning_text"], link["reference_text"]) for link in row["meaning_links"]],
+        [(word["learning_forms"], word["reference_forms"]) for word in content["words"]],
     )
     for pairs in sources:
         candidates = collections.defaultdict(set)
-        for dutch, english in pairs:
-            if len(dutch) == 1:
-                candidates[verb_practice.normalized(dutch[0])].add(" … ".join(english))
+        for learning_text, reference_text in pairs:
+            if len(learning_text) == 1:
+                candidates[verb_practice.normalized(learning_text[0])].add(" … ".join(reference_text))
         for key, meanings in candidates.items():
             if len(meanings) == 1:
                 glosses.setdefault(key, next(iter(meanings)))
@@ -35,8 +35,8 @@ def known(row: dict) -> dict[str, str]:
 class Gloss(practice.Content):
     """Bind a short English meaning to one requested Dutch span, e.g. dus houden we."""
 
-    dutch: str
-    english: str = pd.Field(max_length=280)
+    learning_text: str
+    reference_text: str = pd.Field(max_length=280)
 
 
 class Glosses(practice.Content):
@@ -59,10 +59,10 @@ class Translator(practice_ai.StructuredGenerator):
             "If no concise contextual equivalent is possible, return an empty gloss. "
             "Return each requested span exactly once."
         )
-        document = {key: content[key] for key in ("dutch", "english")}
+        document = {key: content[key] for key in ("learning_text", "reference_text")}
         document["spans"] = spans
         response = self._request(Glosses, prompt, document, timeout=30)
-        glosses = {row.dutch: row.english for row in response.glosses}
+        glosses = {row.learning_text: row.reference_text for row in response.glosses}
         if len(response.glosses) != len(spans) or glosses.keys() != set(spans):
             raise ValueError("The dictation gloss response changed the requested spans")
         return glosses

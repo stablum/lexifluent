@@ -96,7 +96,7 @@ class GrammarDbMixin:
         rows = conn.execute(
             "SELECT p.question_id,p.grade_json FROM sentence_presentations p "
             "JOIN sentence_questions q ON q.id=p.question_id WHERE p.outcome='wrong' "
-            "AND p.grade_json IS NOT NULL AND q.direction='en_nl' AND q.flagged_at IS NULL "
+            "AND p.grade_json IS NOT NULL AND q.direction='to_learning' AND q.flagged_at IS NULL "
             "ORDER BY p.answered_at DESC,p.id DESC LIMIT 60")
         return [{"question_id": row["question_id"], "grade": json.loads(row["grade_json"])} for row in rows]
 

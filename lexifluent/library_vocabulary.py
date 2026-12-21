@@ -242,7 +242,7 @@ class VocabularyView(QtWidgets.QWidget):
                           i18n.tr(
                               '{language} subtitle: {value}',
                               language=reference,
-                              value=ctx['english'] or '—',
+                              value=ctx['reference_text'] or '—',
                           ), "", i18n.tr(
                               'Source: {url}',
                               url=row['url'],
@@ -255,7 +255,7 @@ class VocabularyView(QtWidgets.QWidget):
         else:
             lines.extend(["", i18n.tr('{title} · {role} concept', title=row['title'], role=row['role']),
                           i18n.tr('You selected or typed: {value}', value=row['typed'] or '(omitted)'), i18n.tr('Correction: {correction}', correction=row['correction']),
-                          i18n.tr('{language}: {value}', language=reference, value=ctx['english'] or '—')])
+                          i18n.tr('{language}: {value}', language=reference, value=ctx['reference_text'] or '—')])
         if row["ambiguous"]:
             lines.append(i18n.tr('Meaning is ambiguous in this context.'))
         if row["error"]:

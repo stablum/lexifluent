@@ -27,11 +27,11 @@ class SentenceVarietyTests(unittest.TestCase):
     def test_standby_does_not_take_an_active_due_sentence_in_a_small_pool(self):
         """Keep an active review out of the next round even when target diversity is limited; e.g. the exact-review quota cannot bypass reservation."""
 
-        candidates = self.db.word_candidates("en_nl")[:13]
+        candidates = self.db.word_candidates("to_learning")[:13]
         with mock.patch.object(self.db, "word_candidates", return_value=candidates):
             session = self.engine.start(self.opts, lambda _: None)
             row = self.db.sentence_current(session)
-            self.db.sentence_submit(row["id"], row["content"]["dutch"], 1000)
+            self.db.sentence_submit(row["id"], row["content"]["learning_text"], 1000)
             self.engine.check(row["id"], lambda _: None)
             with self.db._connect() as conn:
                 conn.execute("UPDATE sentence_question_states SET due_at=?", (time.time() - 1,))
@@ -41,7 +41,7 @@ class SentenceVarietyTests(unittest.TestCase):
             spare = {item[0] for item in conn.execute("SELECT question_id FROM sentence_stock_questions")}
         self.assertEqual(len(spare), 10)
         self.assertFalse(active & spare)
-        self.assertEqual(self.db.sentence_active("en_nl"), session)
+        self.assertEqual(self.db.sentence_active("to_learning"), session)
 
     def setUp(self):
         """Seed a pool larger than a round and inject checked content; e.g. tests use no learner catalog or API key."""
@@ -64,7 +64,7 @@ class SentenceVarietyTests(unittest.TestCase):
         rows = []
         for item in self.db.written_history("sentence", session):
             row = self.db.written_open("sentence", item["id"])
-            self.db.sentence_submit(row["id"], row["content"]["dutch"], 1500)
+            self.db.sentence_submit(row["id"], row["content"]["learning_text"], 1500)
             rows.append(self.engine.check(row["id"], lambda _: None))
         with self.db._connect() as conn:
             conn.execute("UPDATE sentence_question_states SET due_at=?", (time.time() - 1,))
@@ -90,7 +90,7 @@ class SentenceVarietyTests(unittest.TestCase):
 
         _, rows = self._past_round()
         ids = {row["anchor_word_id"] for row in rows}
-        candidates = [row for row in self.db.word_candidates("en_nl") if row["word_id"] in ids]
+        candidates = [row for row in self.db.word_candidates("to_learning") if row["word_id"] in ids]
         with mock.patch.object(self.db, "word_candidates", return_value=candidates):
             session = self.engine.start(self.opts, lambda _: None)
         self.assertEqual(self.db.sentence_summary(session)["planned"], 10)
@@ -104,7 +104,7 @@ class SentenceVarietyTests(unittest.TestCase):
         ids = {row["anchor_word_id"] for row in rows}
         with self.db._connect() as conn:
             conn.execute("UPDATE practice_states SET due_at=?", (time.time() - 1,))
-        candidates = [row for row in self.db.word_candidates("en_nl") if row["word_id"] in ids]
+        candidates = [row for row in self.db.word_candidates("to_learning") if row["word_id"] in ids]
         with mock.patch.object(self.db, "word_candidates", return_value=candidates):
             session = self.engine.start(self.opts, lambda _: None, cached_first=True)
         following = [self.db.sentence_get(item["id"]) for item in self.db.written_history("sentence", session)]
@@ -116,13 +116,13 @@ class SentenceVarietyTests(unittest.TestCase):
         """Keep review stock within selected filters; e.g. a three-target review cannot bypass a one-word-per-sentence setting."""
 
         self._past_round()
-        generation = {"direction": "en_nl", "model": self.provider.model, "reasoning": self.provider.reasoning,
+        generation = {"direction": "to_learning", "model": self.provider.model, "reasoning": self.provider.reasoning,
                       "prompt_version": sentence_generate.PROMPT_VERSION}
         reviews = self.db.sentence_due(generation, time.time())
         for row in reviews:
             row["word_count"] = 3
         selector = sentence_select.Selector(practice.ReviewPolicy())
-        checked, selected = selector.targets(self.db.word_candidates("en_nl"), reviews, self.opts, time.time())
+        checked, selected = selector.targets(self.db.word_candidates("to_learning"), reviews, self.opts, time.time())
         self.assertEqual(checked, [])
         self.assertEqual(len(selected), 10)
 
@@ -130,17 +130,17 @@ class SentenceVarietyTests(unittest.TestCase):
         """Send only previously shown reference pairs to generation; e.g. private typed answers never become novelty examples."""
 
         _, rows = self._past_round()
-        anchor = next(row for row in self.db.word_candidates("en_nl") if row["word_id"] == rows[0]["anchor_word_id"])
+        anchor = next(row for row in self.db.word_candidates("to_learning") if row["word_id"] == rows[0]["anchor_word_id"])
         opts = self.opts.model_copy(update={"count": 1, "include_early": True})
         selector = sentence_select.Selector(practice.ReviewPolicy())
         plan = selector.plans([anchor], [anchor], opts, {}, time.time())[0]
-        policy = {"direction": "en_nl", "model": self.provider.model, "reasoning": self.provider.reasoning,
+        policy = {"direction": "to_learning", "model": self.provider.model, "reasoning": self.provider.reasoning,
                   "prompt_version": sentence_generate.PROMPT_VERSION}
         generated = self.provider.generate([self.engine._document(plan)], opts.direction, [])[0]
         expected = []
         for idx in range(5):
-            body = {**generated["draft"], "dutch": f"Ik lees over {anchor['surface']} in boek {idx}.",
-                    "english": f"I read about {anchor['meaning']} in book {idx}."}
+            body = {**generated["draft"], "learning_text": f"Ik lees over {anchor['surface']} in boek {idx}.",
+                    "reference_text": f"I read about {anchor['meaning']} in book {idx}."}
             draft = sentences.Draft.model_validate(body)
             verdict = sentences.Verdict.model_validate(generated["verdict"])
             question = self.db.sentence_cache(draft, verdict, plan, policy)
@@ -148,8 +148,8 @@ class SentenceVarietyTests(unittest.TestCase):
             if idx < 4:
                 opened = self.db.sentence_current(session)
                 self.db.sentence_submit(opened["id"], "PRIVATE_LEARNER_ANSWER", 1000)
-                expected.insert(0, {"dutch": body["dutch"], "english": body["english"]})
-        examples = self.db.sentence_examples([anchor["word_id"]], "en_nl")[anchor["word_id"]]
+                expected.insert(0, {"learning_text": body["learning_text"], "reference_text": body["reference_text"]})
+        examples = self.db.sentence_examples([anchor["word_id"]], "to_learning")[anchor["word_id"]]
         self.assertEqual(examples, expected[:3])
         plan["recent_sentences"] = examples
         document = self.engine._document(plan)
@@ -163,8 +163,8 @@ class SentenceVarietyTests(unittest.TestCase):
         session = self.engine.start(opts, lambda _: None)
         row = self.db.sentence_current(session)
         companion = next(word["word_id"] for word in row["content"]["words"] if word["word_id"] != row["anchor_word_id"])
-        examples = self.db.sentence_examples([companion], "en_nl")
-        self.assertEqual(examples[companion], [{key: row["content"][key] for key in ("dutch", "english")}])
+        examples = self.db.sentence_examples([companion], "to_learning")
+        self.assertEqual(examples[companion], [{key: row["content"][key] for key in ("learning_text", "reference_text")}])
 
     def test_translation_and_dictation_offer_choices_and_save_only_used_targets(self):
         """Allow the last companion or the anchor alone, e.g. dictation can skip all five companions."""
@@ -181,7 +181,7 @@ class SentenceVarietyTests(unittest.TestCase):
             self.assertEqual((len(companions), plan["max_words"]), (5, 2))
             fields = {"word_id", "lemma", "meaning", "part_of_speech", "request_form"}
             self.assertTrue(all(set(word) == fields for word in plan["words"]))
-            selected = [anchor] if direction == sentences.Direction.LISTEN else [anchor, companions[-1]]
+            selected = [anchor] if direction == sentences.Direction.DICTATION else [anchor, companions[-1]]
             return generate([dict(plan, words=selected)], direction, focus)
 
         for direction in sentences.Direction:

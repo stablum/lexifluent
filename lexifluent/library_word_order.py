@@ -248,7 +248,7 @@ class Panel(QtWidgets.QWidget):
             return
         draft = word_order.Draft.model_validate_json(self._row["body_json"])
         selected = json.loads(self._row["answer_json"] or self._row["draft_json"])
-        self._idle(draft.english, i18n.tr('Click blocks to build the translation. Drag to rearrange or click to return a block.'))
+        self._idle(draft.reference_text, i18n.tr('Click blocks to build the translation. Drag to rearrange or click to return a block.'))
         self._again.hide()
         self._report.show()
         labels = draft.bank if self._row["outcome"] else draft.prompt_blocks
@@ -292,7 +292,7 @@ class Panel(QtWidgets.QWidget):
         self._board.reveal(None if grade.correct else grade.solution)
         if not grade.correct:
             self._replay.show()
-        self._answer.setText(draft.dutch)
+        self._answer.setText(draft.learning_text)
         self._answer.show()
         notes = [draft.explanation]
         if grade.solution != list(range(len(draft.tiles))):
@@ -306,7 +306,7 @@ class Panel(QtWidgets.QWidget):
         self._note.show()
         self._next.setText(i18n.tr('Next question'))
         self._next.show()
-        self.speech_changed.emit(self._row["id"], draft.dutch)
+        self.speech_changed.emit(self._row["id"], draft.learning_text)
 
     def _advance(self) -> None:
         """Acknowledge feedback and advance, or resume if preparing a replacement failed."""

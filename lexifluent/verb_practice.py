@@ -224,7 +224,7 @@ class Grade(practice.Content):
     confident: bool
     correct: bool
     corrected: str = pd.Field(min_length=3, max_length=500)
-    corrected_english: str = pd.Field(min_length=3, max_length=1000)
+    reference_translation: str = pd.Field(min_length=3, max_length=1000)
     explanation: str = pd.Field(min_length=3, max_length=1200)
     axes: list[Axis] = pd.Field(min_length=4, max_length=4)
     errors: list[Error] = pd.Field(max_length=12)

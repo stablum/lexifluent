@@ -179,7 +179,7 @@ class Card(written.WritingCard):
             self.choices.reveal(q['correct_idx'], row['selected_idx'])
             self.editor.hide()
         else:
-            self.editor.annotate(grade, 'en_nl')
+            self.editor.annotate(grade, 'to_learning')
 
     def pending(self, row, *, withheld=False) -> None:
         """Keep a submitted first attempt immutable while grading runs; e.g. listening feedback cannot reveal the source before the last answer."""

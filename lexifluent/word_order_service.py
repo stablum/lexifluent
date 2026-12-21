@@ -32,7 +32,7 @@ class Service:
 
         review = practice.ReviewPolicy()
         selector = word_select.Selector(review)
-        rows = self._db.word_candidates(practice.Direction.EN_NL.value)
+        rows = self._db.word_candidates(practice.Direction.TO_LEARNING.value)
         if not rows:
             raise practice_round.NothingToPractice("no_words", i18n.tr('Save some words with translations first.'))
         spare = background and not fresh
@@ -111,7 +111,7 @@ class Service:
                 data["pattern"] = previous["pattern"]
             else:
                 data["pattern"] = patterns.pick()
-            data["recent_examples"] = [json.loads(q["body_json"])["english"] for q in stock.get(row["lookup_id"], [])[:2]]
+            data["recent_examples"] = [json.loads(q["body_json"])["reference_text"] for q in stock.get(row["lookup_id"], [])[:2]]
             data["quality_feedback"] = row.get("quality_feedback", "")
             targets.append(data)
         drafts = _by_word(self._provider.generate(targets, opts), targets)
@@ -125,7 +125,7 @@ class Service:
             except ValueError as exc:
                 row["quality_feedback"] = str(exc)
                 if draft.pattern == target["pattern"] and "previous_draft" not in target:
-                    row["previous_draft"] = draft.model_dump(exclude={"dutch"})
+                    row["previous_draft"] = draft.model_dump(exclude={"learning_text"})
                 continue
             proposals.append((target, draft))
         verdicts = _by_word(self._provider.audit(proposals, opts.variant), [target for target, _ in proposals]) if proposals else {}

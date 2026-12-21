@@ -38,7 +38,7 @@ class RoundDefaultsTests(unittest.TestCase):
         requests = {track: opts for track, opts, _ in self.ready._requests()}
         tracks = practice_tracks.Track
         self.assertEqual(set(requests), set(tracks) - {tracks.GRAMMAR})
-        five = {tracks.WORD_NL_EN, tracks.WORD_EN_NL, tracks.SOUND, tracks.VERB_FORMS, tracks.GRAMMAR}
+        five = {tracks.WORD_TO_REFERENCE, tracks.WORD_TO_LEARNING, tracks.SOUND, tracks.VERB_FORMS, tracks.GRAMMAR}
         for track in tracks:
             with self.subTest(track=track):
                 panel = view._panels[library_practice.Page.for_track(track)]

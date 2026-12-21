@@ -55,7 +55,7 @@ class ListeningFlowTests(unittest.TestCase):
         self.db.initialize()
         fixtures.seed(self.db)
         self.engine = sentence_service.SentenceService(self.db, fixtures.FakeSentenceProvider(), speech=audio.Speech())
-        opts = fixtures.options(direction=sentences.Direction.LISTEN)
+        opts = fixtures.options(direction=sentences.Direction.DICTATION)
         self.db.set_setting(practice_tracks.Track.LISTENING.settings_key, opts.model_dump_json())
         self.engine.start(opts, lambda _: None, background=True)
         with mock.patch.object(library_listening, "WavePlayer", audio.Player):
@@ -178,11 +178,11 @@ class ListeningFlowTests(unittest.TestCase):
         expected = {"buurman": "neighbour", "naar de fietsen": "to the bicycles"}
         with mock.patch.object(listening_glosses.Translator, "_request") as request:
             request.return_value = listening_glosses.Glosses(glosses=[
-                listening_glosses.Gloss(dutch=dutch, english=english) for dutch, english in expected.items()
+                listening_glosses.Gloss(learning_text=learning_text, reference_text=reference_text) for learning_text, reference_text in expected.items()
             ])
             self.panel._jump(row["id"])
             self._wait(lambda: card._gloss_task is None)
-            self.assertEqual(request.call_args.args[2], {"dutch": fixtures.DUTCH, "english": fixtures.ENGLISH,
+            self.assertEqual(request.call_args.args[2], {"learning_text": fixtures.DUTCH, "reference_text": fixtures.ENGLISH,
                                                           "spans": list(expected)})
             self.panel._jump(row["id"])
             request.assert_called_once()

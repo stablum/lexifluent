@@ -361,7 +361,7 @@ class WordQuiz(QtWidgets.QWidget):
         self._flag.setEnabled(True)
         self._flag.show()
         self._started = time.monotonic()
-        text = row["content"]["surface"] if self._direction != practice.Direction.EN_NL else ''
+        text = row["content"]["surface"] if self._direction != practice.Direction.TO_LEARNING else ''
         self.speech_changed.emit(row["id"], text)
 
     def _show_score(self, row: dict) -> None:
@@ -471,7 +471,7 @@ class WordQuiz(QtWidgets.QWidget):
         self._details.show()
         self._show_score(row)
         self._offer_continue()
-        if self._direction == practice.Direction.EN_NL:
+        if self._direction == practice.Direction.TO_LEARNING:
             self.speech_changed.emit(row["id"], answer)
         self.activity_changed.emit()
 

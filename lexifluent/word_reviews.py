@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS word_transfers (
     id INTEGER PRIMARY KEY,
     word_id INTEGER NOT NULL REFERENCES vocab_words(id),
     lookup_id INTEGER NOT NULL REFERENCES vocab_lookups(id),
-    direction TEXT NOT NULL CHECK(direction IN ('nl_en','en_nl')),
+    direction TEXT NOT NULL CHECK(direction IN ('to_reference','to_learning')),
     sentence_id INTEGER REFERENCES sentence_presentations(id),
     verb_id INTEGER REFERENCES verb_presentations(id),
     correct INTEGER NOT NULL CHECK(correct IN (0,1)),
@@ -51,7 +51,7 @@ SELECT CASE WHEN r.sentence_id IS NULL THEN 'verb' ELSE 'sentence' END,
 FROM word_transfers r JOIN vocab_lookups l ON l.id=r.lookup_id
 LEFT JOIN sentence_presentations s ON s.id=r.sentence_id LEFT JOIN verb_presentations v ON v.id=r.verb_id
 LEFT JOIN sentence_questions q ON q.id=s.question_id
-WHERE q.direction IS NOT 'listen_nl'
+WHERE q.direction IS NOT 'dictation'
 UNION ALL
 {accretion.REVIEWS}
 UNION ALL
@@ -64,7 +64,7 @@ SELECT l.word_id,s.direction,CASE a.meaning_correct WHEN 1 THEN 'correct' ELSE '
 FROM sentence_assessments a JOIN vocab_lookups l ON l.id=a.lookup_id
 JOIN sentence_presentations p ON p.id=a.presentation_id
 JOIN sentence_sessions s ON s.id=p.session_id
-WHERE s.direction='listen_nl' AND p.outcome IN ('correct','wrong')
+WHERE s.direction='dictation' AND p.outcome IN ('correct','wrong')
 """
 
 
@@ -76,7 +76,7 @@ class WordReviewDbMixin:
 
         from lexifluent import vocabulary_db
 
-        dictation = direction == sentence_practice.Direction.LISTEN
+        dictation = direction == sentence_practice.Direction.DICTATION
         reviews = DICTATION_REVIEWS if dictation else REVIEWS
         states = "sentence_states" if dictation else "practice_states"
         sql = f"""
@@ -97,7 +97,7 @@ class WordReviewDbMixin:
         from lexifluent import practice
 
         word_id = conn.execute("SELECT word_id FROM vocab_lookups WHERE id=?", (lookup_id,)).fetchone()[0]
-        direction = row.get("direction", "en_nl")
+        direction = row.get("direction", "to_learning")
         source = "sentence_id" if kind == "sentence" else "verb_id"
         if conn.execute(f"SELECT 1 FROM word_transfers WHERE {source}=? AND word_id=? AND direction=?",
                         (row["id"], word_id, direction)).fetchone():
@@ -129,7 +129,7 @@ class WordReviewDbMixin:
             DELETE FROM word_transfers AS r
             WHERE EXISTS (
                 SELECT 1 FROM sentence_presentations p JOIN sentence_sessions s ON s.id=p.session_id
-                WHERE p.id=r.sentence_id AND s.direction='listen_nl'
+                WHERE p.id=r.sentence_id AND s.direction='dictation'
             ) OR (
                 r.correct=0 AND EXISTS (
                     SELECT 1 FROM sentence_assessments a JOIN vocab_lookups l ON l.id=a.lookup_id
@@ -151,7 +151,7 @@ class WordReviewDbMixin:
             RETURNING word_id,direction
         """).fetchall()
         dictation = conn.execute("""
-            SELECT DISTINCT l.word_id,'nl_en' FROM vocab_additions d
+            SELECT DISTINCT l.word_id,'to_reference' FROM vocab_additions d
             JOIN vocab_audit_sources a ON a.id=d.source_id JOIN vocab_lookups l ON l.id=d.lookup_id
             WHERE a.sentence_id IS NOT NULL AND d.review=1
         """).fetchall()
@@ -165,7 +165,7 @@ class WordReviewDbMixin:
             "a.meaning_correct FROM sentence_assessments a "
             "JOIN sentence_presentations p ON p.id=a.presentation_id JOIN sentence_sessions s ON s.id=p.session_id "
             "JOIN vocab_lookups l ON l.id=a.lookup_id WHERE p.outcome IN ('correct','wrong') "
-            "AND s.direction<>'listen_nl' AND (a.target_used=1 OR a.meaning_correct=0) "
+            "AND s.direction<>'dictation' AND (a.target_used=1 OR a.meaning_correct=0) "
             "AND NOT EXISTS(SELECT 1 FROM word_transfers r WHERE r.sentence_id=p.id AND r.word_id=l.word_id) "
             "ORDER BY p.answered_at,p.id").fetchall()
         for row in rows:

@@ -347,7 +347,7 @@ class ComprehensionTests(unittest.TestCase):
         """A five-word limit offers 25 choices while local validation still rejects six targets."""
 
         opts = fixtures.options(words=5)
-        template = self.db.word_candidates('nl_en')[0]
+        template = self.db.word_candidates('to_reference')[0]
         rows = [dict(template, word_id=i, lookup_id=i, lemma=f'woord{i}') for i in range(100, 130)]
         with mock.patch.object(self.db, 'word_candidates', return_value=rows):
             session = self._start(opts)
@@ -435,18 +435,18 @@ class ComprehensionTests(unittest.TestCase):
         again = self.db.comprehension_submit(row['id'], row['content']['correct_idx'], 9000)
         self.assertEqual(first['answer_text'], again['answer_text'])
         self.assertEqual(again['outcome'], 'wrong')
-        word = next(w for w in self.db.word_candidates('nl_en') if w['word_id'] == row['content']['word_ids'][0])
+        word = next(w for w in self.db.word_candidates('to_reference') if w['word_id'] == row['content']['word_ids'][0])
         self.assertEqual((word['attempts'], word['failures'], word['card_json']), (0, 0, None))
         self.assertEqual(practice_activity.read(self.db).answers, 1)
         self.assertEqual(self.provider.graded, [])
         with self.db._connect() as conn:
             conn.execute("PRAGMA user_version = 0")
             conn.execute("DELETE FROM settings WHERE key='practice_skill_reviews_rebuilt'")
-            self.db._comprehension_observe(conn, row, word["lookup_id"], False, "target", "nl_en")
+            self.db._comprehension_observe(conn, row, word["lookup_id"], False, "target", "to_reference")
             self.db._comprehension_replay(conn, row["id"])
-        self.assertTrue(any(w["card_json"] for w in self.db.word_candidates("nl_en")))
+        self.assertTrue(any(w["card_json"] for w in self.db.word_candidates("to_reference")))
         self.db.initialize()
-        self.assertTrue(all(w["card_json"] is None for w in self.db.word_candidates("nl_en")))
+        self.assertTrue(all(w["card_json"] is None for w in self.db.word_candidates("to_reference")))
         self.assertEqual(self.db.comprehension_get(row["id"])["outcome"], "wrong")
 
     def test_open_partial_credit_and_queue_failure_do_not_invent_zeroes(self):
@@ -482,11 +482,11 @@ class ComprehensionTests(unittest.TestCase):
         answer = 'De straten worden zekerder.'
         self.db.comprehension_submit(row['id'], answer, 2300)
         grade = self.provider.grade(dict(question=row['content'], learner_answer=answer))
-        fix = learning.Correction(typed='zekerder', dutch=['veiliger'], english=['safer'],
+        fix = learning.Correction(typed='zekerder', learning_text=['veiliger'], reference_text=['safer'],
                                  intended=learning.Lexeme(lemma='veilig', meaning='safe', part_of_speech='adjective'),
                                  confused=learning.Lexeme(lemma='zeker', meaning='certain', part_of_speech='adjective'),
                                  note='Veilig gaat over veiligheid; zeker gaat over zekerheid.')
-        self.provider.grade_result = grade.model_copy(update=dict(corrected='De straten worden veiliger.', corrected_english='The streets become safer.',
+        self.provider.grade_result = grade.model_copy(update=dict(corrected='De straten worden veiliger.', reference_translation='The streets become safer.',
                                                                   language_correct=False, vocabulary=[fix]))
         self.provider.verify_available = False
         with self.assertRaises(OSError):
@@ -500,12 +500,12 @@ class ComprehensionTests(unittest.TestCase):
         self.engine.check(row['id'], lambda _: None)
         self.assertEqual(len(self.provider.graded), calls)
         self.assertEqual(self.db.comprehension_get(row['id'])['model'], original_model)
-        words = {w['lemma']: w for w in self.db.word_candidates('en_nl')}
+        words = {w['lemma']: w for w in self.db.word_candidates('to_learning')}
         self.assertEqual([words[w]['failures'] for w in ('veilig', 'zeker')], [1, 1])
         self.assertEqual([words[w]['clicks'] for w in ('veilig', 'zeker')], [0, 0])
         self.assertEqual(practice_activity.read(self.db).answers, 1)
         self.db.comprehension_flag(row['passage_id'], 'Onduidelijke bron')
-        self.assertFalse({'veilig', 'zeker'} & {w['lemma'] for w in self.db.word_candidates('en_nl')})
+        self.assertFalse({'veilig', 'zeker'} & {w['lemma'] for w in self.db.word_candidates('to_learning')})
         self.assertEqual(practice_activity.read(self.db).answers, 1)
         self.assertIsNone(comprehension_stats.snapshot(self.db, 'read')['score'])
 

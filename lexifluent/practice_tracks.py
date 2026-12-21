@@ -17,17 +17,17 @@ from lexifluent import word_order
 class Track(str, enum.Enum):
     """Keep navigation, preparation and settings on one identity; e.g. a direction is a practice destination rather than a hidden option."""
 
-    WORD_NL_EN = "practice:nl_en"
-    WORD_EN_NL = "practice:en_nl"
-    SOUND = "practice:sound_nl"
+    WORD_TO_REFERENCE = "practice:to_reference"
+    WORD_TO_LEARNING = "practice:to_learning"
+    SOUND = "practice:sound_alike"
     VERBS = "verb"
     VERB_FORMS = "verb:forms"
-    SENTENCE_NL_EN = "sentence:nl_en"
-    SENTENCE_EN_NL = "sentence:en_nl"
+    SENTENCE_TO_REFERENCE = "sentence:to_reference"
+    SENTENCE_TO_LEARNING = "sentence:to_learning"
     WORD_ORDER = "word_order"
     PHRASE_ORDER = "word_order:phrases"
     GRAMMAR = "grammar"
-    LISTENING = "sentence:listen_nl"
+    LISTENING = "sentence:dictation"
     READ_COMPREHENSION = "comprehension:read"
     LISTEN_COMPREHENSION = "comprehension:listen"
 

@@ -40,10 +40,10 @@ def _pair_details(row: practice_activity.Day, pair: language_pairs.LanguagePair)
     forward = pair.direction(locale=locale)
     reverse = pair.direction(reverse=True, locale=locale)
     items = [
-        i18n.tr('Words {direction}: {count}', direction=forward, count=row.nl_en),
-        i18n.tr('Words {direction}: {count}', direction=reverse, count=row.en_nl),
-        i18n.tr('Sentences {direction}: {count}', direction=forward, count=row.sentence_nl_en),
-        i18n.tr('Sentences {direction}: {count}', direction=reverse, count=row.sentence_en_nl),
+        i18n.tr('Words {direction}: {count}', direction=forward, count=row.to_reference),
+        i18n.tr('Words {direction}: {count}', direction=reverse, count=row.to_learning),
+        i18n.tr('Sentences {direction}: {count}', direction=forward, count=row.sentence_to_reference),
+        i18n.tr('Sentences {direction}: {count}', direction=reverse, count=row.sentence_to_learning),
         i18n.tr('{mode}: {count}', mode=i18n.tr('Listening'), count=row.listening),
         i18n.tr('Reading comprehension: {count}', count=row.comprehension_read),
         i18n.tr('{mode}: {count}', mode=i18n.tr('Listening comprehension'), count=row.comprehension_listen),
@@ -134,7 +134,7 @@ class ActivityChart(QtWidgets.QWidget):
         for idx, row in enumerate(self._days):
             center = plot.left() + step * (idx + 0.5)
             baseline = plot.bottom()
-            for count, color in ((row.nl_en, "#66d9ef"), (row.en_nl, "#ffd166"),
+            for count, color in ((row.to_reference, "#66d9ef"), (row.to_learning, "#ffd166"),
                                  (row.verbs + row.verb_forms, "#c4a1ff"), (row.sentences, "#ffac78"),
                                  (row.grammar, grammar_color), (row.listening, "#83e5af"),
                                  (row.comprehension_read + row.comprehension_listen, '#f38cbb')):

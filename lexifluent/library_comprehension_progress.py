@@ -96,6 +96,6 @@ class Progress(QtWidgets.QWidget):
         errors = []
         for row in data['errors']:
             fix = json.loads(row['body_json'])
-            errors.append([i18n.date_text(datetime.fromtimestamp(row['answered_at']), '%d-%m %H:%M'), fix['typed'], ' … '.join(fix['dutch']), fix['note']])
+            errors.append([i18n.date_text(datetime.fromtimestamp(row['answered_at']), '%d-%m %H:%M'), fix['typed'], ' … '.join(fix['learning_text']), fix['note']])
         self._tables.fill('Word confusions', errors)
         self._tables.fill('Rounds', [[i18n.date_text(datetime.fromtimestamp(r['created_at']), '%d-%m %H:%M'), labels.term(r['status']), r['planned'], r['submitted'], percent(r['score'])] for r in data['rounds']])

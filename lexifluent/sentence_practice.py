@@ -35,14 +35,14 @@ ErrorKind = Literal["meaning", "omission", "extra_content", "word_order", "verb_
 class Direction(str, enum.Enum):
     """Separate dictation from translation skills; e.g. hearing Dutch does not count as English-to-Dutch writing."""
 
-    EN_NL = "en_nl"
-    NL_EN = "nl_en"
-    LISTEN = "listen_nl"
+    TO_LEARNING = "to_learning"
+    TO_REFERENCE = "to_reference"
+    DICTATION = "dictation"
 
     def label_for(self, pair: language_pairs.LanguagePair) -> str:
         """Name the actual exercise, e.g. French dictation or French → Italian."""
 
-        if self == self.LISTEN:
+        if self == self.DICTATION:
             language = language_pairs.language_name(pair.learning, i18n.language())
             return i18n.tr('{language} dictation', language=language)
         return practice.Direction(self.value).label_for(pair)
@@ -52,7 +52,7 @@ class Options(pd.BaseModel):
     """Configure whole-sentence recall; e.g. ten questions with up to two saved words each."""
 
     model_config = pd.ConfigDict(extra="forbid")
-    direction: Direction = Direction.EN_NL
+    direction: Direction = Direction.TO_LEARNING
     count: int = pd.Field(default=3, ge=1, le=50)
     words: int = pd.Field(default=2, ge=1, le=3)
     scene: str = "mixed"
@@ -72,8 +72,8 @@ class WordUse(practice.Content):
     """Ground an inflected target in both sentences; e.g. liep becomes zullen lopen without changing its saved meaning."""
 
     word_id: int
-    dutch_forms: list[str] = pd.Field(min_length=1, max_length=5)
-    english_forms: list[str] = pd.Field(min_length=1, max_length=5)
+    learning_forms: list[str] = pd.Field(min_length=1, max_length=5)
+    reference_forms: list[str] = pd.Field(min_length=1, max_length=5)
     features: list[Form] = pd.Field(min_length=1, max_length=5)
     explanation: str = pd.Field(min_length=3, max_length=700)
 
@@ -84,7 +84,7 @@ class WordUse(practice.Content):
 
         return list(dict.fromkeys(values))
 
-    def prepare_for_audit(self, dutch: str, english: str) -> None:
+    def prepare_for_audit(self, learning_text: str, reference_text: str) -> None:
         """Resolve redundant or reversed labels before review, e.g. base plus singular for Haus."""
         if len(self.features) > 1 and "base" in self.features:
             self.features.remove("base")
@@ -93,10 +93,10 @@ class WordUse(practice.Content):
             """Require exact evidence on the proposed side, e.g. never infer an absent inflection."""
             return all(form.strip() and form.casefold() in text.casefold() for form in forms)
 
-        if present(self.dutch_forms, dutch) and present(self.english_forms, english):
+        if present(self.learning_forms, learning_text) and present(self.reference_forms, reference_text):
             return
-        if present(self.dutch_forms, english) and present(self.english_forms, dutch):
-            self.dutch_forms, self.english_forms = self.english_forms, self.dutch_forms
+        if present(self.learning_forms, reference_text) and present(self.reference_forms, learning_text):
+            self.learning_forms, self.reference_forms = self.reference_forms, self.learning_forms
 
 
 class Draft(practice.Content):
@@ -104,8 +104,8 @@ class Draft(practice.Content):
 
     anchor_word_id: int
     scene: str
-    dutch: str = pd.Field(min_length=3, max_length=600)
-    english: str = pd.Field(min_length=3, max_length=700)
+    learning_text: str = pd.Field(min_length=3, max_length=600)
+    reference_text: str = pd.Field(min_length=3, max_length=700)
     words: list[WordUse] = pd.Field(min_length=1, max_length=3)
     alternatives: list[str] = pd.Field(max_length=6)
     explanation: str = pd.Field(min_length=3, max_length=1200)
@@ -127,7 +127,7 @@ class Draft(practice.Content):
                 raise ValueError(f"Choose either base alone or specific grammatical tags for word {row.word_id}.")
             if {"singular", "plural"} <= set(row.features):
                 raise ValueError(f"Choose one grammatical number for word {row.word_id}.")
-            for language, text, forms in (("learning", self.dutch, row.dutch_forms), ("reference", self.english, row.english_forms)):
+            for language, text, forms in (("learning", self.learning_text, row.learning_forms), ("reference", self.reference_text, row.reference_forms)):
                 for form in forms:
                     if not form.strip() or form.casefold() not in text.casefold():
                         raise ValueError(f"The {language} evidence {form!r} for word {row.word_id} is absent from its sentence; use exact substrings.")
@@ -152,10 +152,10 @@ class Decision(practice.Content):
 class MeaningLink(practice.Content):
     """Align exact fragments of one idea; e.g. 'would walk' can match 'zou' and 'lopen'."""
 
-    dutch: list[str] = pd.Field(min_length=1)
-    english: list[str] = pd.Field(min_length=1)
+    learning_text: list[str] = pd.Field(min_length=1)
+    reference_text: list[str] = pd.Field(min_length=1)
 
-    @pd.field_validator("dutch", "english")
+    @pd.field_validator("learning_text", "reference_text")
     @classmethod
     def split_fragments(cls, pieces: list[str]) -> list[str]:
         """Parse separated evidence such as 'bere ... acqua' before checking every span and intervening word."""
@@ -167,10 +167,10 @@ class AuditDecision(Decision):
 
     links: list[MeaningLink]
 
-    def check_pair(self, *, dutch: str, english: str) -> None:
+    def check_pair(self, *, learning_text: str, reference_text: str) -> None:
         """Check that accepted links exist and cover both texts; e.g. a fabricated counterpart cannot pass."""
 
-        for field, role, text in (("dutch", "learning", dutch), ("english", "reference", english)):
+        for field, role, text in (("learning_text", "learning", learning_text), ("reference_text", "reference", reference_text)):
             covered = set()
             for link in self.links:
                 # Tokenized alignments may include commas alongside words, e.g. ["Mann", ",", "der"].
@@ -288,9 +288,9 @@ class Grade(practice.Content):
         if self.correct != (verb_practice.normalized(self.corrected) == verb_practice.normalized(answer)):
             raise ValueError("Correction contradicts the punctuation and spelling policy")
         affected = set()
-        source = content["english" if direction == "en_nl" else "dutch"]
-        if direction != "listen_nl":
-            target = content["dutch" if direction == "en_nl" else "english"]
+        source = content["reference_text" if direction == "to_learning" else "learning_text"]
+        if direction != "dictation":
+            target = content["learning_text" if direction == "to_learning" else "reference_text"]
             original = verb_practice.normalized(source)
             if original != verb_practice.normalized(target) and verb_practice.normalized(self.corrected) == original:
                 raise ValueError("The correction copies the source instead of translating it into the answer language.")

@@ -72,7 +72,7 @@ class FakeGenerator:
               "winkel": ("markt", "kantoor"), "slim": ("slank", "voorzichtig")}
         results = []
         for row in rows:
-            if direction == practice.Direction.NL_EN:
+            if direction == practice.Direction.TO_REFERENCE:
                 choices = en.get(row["surface"], ("radio", "telephone"))
             else:
                 choices = nl.get(row["surface"], ("radio", "telefoon"))

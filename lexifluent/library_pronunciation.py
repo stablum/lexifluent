@@ -13,7 +13,7 @@ from lexifluent import pronunciation
 from lexifluent import pronunciation_stock
 
 
-SETTING = 'practice_auto_read_dutch'
+SETTING = 'practice_auto_read'
 
 
 class RoundAudio(QtCore.QObject):

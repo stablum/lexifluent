@@ -123,7 +123,7 @@ class ComprehensionReviewDbMixin:
             for word in grade.words:
                 if word.correct is not None:
                     lookup = conn.execute('SELECT lookup_id FROM comprehension_targets WHERE passage_id=? AND word_id=?', (row['passage_id'], word.word_id)).fetchone()
-                    self._comprehension_observe(conn, row, lookup[0], word.correct, 'target', 'nl_en')
+                    self._comprehension_observe(conn, row, lookup[0], word.correct, 'target', 'to_reference')
             document = grade.learning_document(row['answer_text'])
             capture = learning.Capture(row=row, context=document, provenance=policy)
             for idx, fix in enumerate(grade.vocabulary):
@@ -135,7 +135,7 @@ class ComprehensionReviewDbMixin:
                         continue
                     lookup_id = self._learning_lookup(conn, fix, role, capture)
                     conn.execute('INSERT INTO comprehension_error_words VALUES(?,?,?)', (error_id, role, lookup_id))
-                    self._comprehension_observe(conn, row, lookup_id, False, role, 'en_nl')
+                    self._comprehension_observe(conn, row, lookup_id, False, role, 'to_learning')
                     self._accretion_compound(conn, lookup_id)
             self._comprehension_replay(conn, presentation_id)
             self._comprehension_complete(conn)

@@ -140,7 +140,7 @@ class ListeningCard(library_sentences.SentenceCard):
         self.editor.setPlaceholderText(i18n.tr('Type the sentence you hear…'))
         self.editor.setAccessibleName(i18n.tr('Your transcription'))
         scene = i18n.tr(sentences.SCENES[row['scene']])
-        direction = sentences.Direction.LISTEN.label_for(pair)
+        direction = sentences.Direction.DICTATION.label_for(pair)
         self.show_question(written.Question(source=i18n.tr('Listen and type what you hear'),
                                             hint=f"{direction}  ·  {scene}",
                                             instruction=i18n.tr('Write the complete sentence. You can listen again or slow it down.'),

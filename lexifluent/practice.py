@@ -20,20 +20,20 @@ from lexifluent import vocabulary
 class Direction(enum.StrEnum):
     """Keep recognition and reverse recall separate; e.g. Dutch → English has its own schedule."""
 
-    NL_EN = "nl_en"
-    EN_NL = "en_nl"
-    SOUND = "sound_nl"
+    TO_REFERENCE = "to_reference"
+    TO_LEARNING = "to_learning"
+    SOUND = "sound_alike"
 
     def languages(self, pair: language_pairs.LanguagePair) -> tuple[str, str]:
         """Resolve prompt and choice languages, e.g. Italian then German on reverse cards."""
-        return (pair.reference, pair.learning) if self == self.EN_NL else pair
+        return (pair.reference, pair.learning) if self == self.TO_LEARNING else pair
 
     def label_for(self, pair: language_pairs.LanguagePair) -> str:
         """Show translation direction using the pair's languages."""
 
         if self == self.SOUND:
             return i18n.tr('Sound alike')
-        return pair.direction(self == self.EN_NL, i18n.language())
+        return pair.direction(self == self.TO_LEARNING, i18n.language())
 
 
 class Content(pd.BaseModel):
@@ -130,7 +130,7 @@ class Draft(Content):
     def card(self, term: dict, direction: Direction) -> dict:
         """Freeze the question shared by review and playback, e.g. a spoken target has no written prompt."""
 
-        return dict(prompt="", answer=term["dutch"], surface=term["dutch"], meaning=term["english"],
+        return dict(prompt="", answer=term["learning_text"], surface=term["learning_text"], meaning=term["reference_text"],
                     explanation=self.explanation, distractors=[item.model_dump() for item in self.distractors])
 
 
@@ -157,9 +157,9 @@ class WordDraft(Draft):
                 raise ValueError("Use the dictionary entry first and vary only with a new inflection")
             if not self.cue:
                 raise ValueError("Specify the requested grammatical form in the cue")
-            card.update(surface=variant.form, meaning=variant.gloss, lemma=term["dutch"], lemma_meaning=term["english"])
+            card.update(surface=variant.form, meaning=variant.gloss, lemma=term["learning_text"], lemma_meaning=term["reference_text"])
         word, meaning = card["surface"], card["meaning"]
-        prompt, answer = (meaning, word) if direction == Direction.EN_NL else (word, meaning)
+        prompt, answer = (meaning, word) if direction == Direction.TO_LEARNING else (word, meaning)
         label = re.escape(recall_key(choice_label(answer)))
         if re.search(rf"(?<!\w){label}(?!\w)", recall_key(self.cue)):
             raise ValueError("The cue gives away the answer")
@@ -199,7 +199,7 @@ class RoundOptions(Content):
     def _check_format(self) -> RoundOptions:
         """Restrict typed recall to production, e.g. keep Sound alike on its listening choices."""
 
-        if self.typed and self.direction != Direction.EN_NL:
+        if self.typed and self.direction != Direction.TO_LEARNING:
             raise ValueError("Typed recall requires the reverse word quiz")
         return self
 
@@ -227,7 +227,7 @@ class ReviewPolicy:
     def word_card_id(word_id: int, direction: str) -> int:
         """Give sound recognition its own word card while preserving existing translation IDs."""
 
-        return -word_id if direction == Direction.SOUND else word_id * 2 + (direction == Direction.EN_NL)
+        return -word_id if direction == Direction.SOUND else word_id * 2 + (direction == Direction.TO_LEARNING)
 
     @staticmethod
     def new_card(card_id: int, now: float) -> str:

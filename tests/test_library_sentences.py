@@ -109,7 +109,7 @@ class SentenceFlowTests(unittest.TestCase):
         self.dialog.setAttribute(QtCore.Qt.WidgetAttribute.WA_DontShowOnScreen)
         self.dialog.show_page(True)
         if not activity:
-            self.dialog._tabs.setCurrentIndex(library_practice.Page.SENTENCE_EN_NL if opts.direction == practice.Direction.EN_NL else library_practice.Page.SENTENCE_NL_EN)
+            self.dialog._tabs.setCurrentIndex(library_practice.Page.SENTENCE_TO_LEARNING if opts.direction == practice.Direction.TO_LEARNING else library_practice.Page.SENTENCE_TO_REFERENCE)
         self.dialog.show()
         self.app.setActiveWindow(self.dialog)
         self.app.processEvents()
@@ -143,7 +143,7 @@ class SentenceFlowTests(unittest.TestCase):
             self._wait(lambda: self.panel._run.row is not None)
             first = self.panel._run.row
             controls = self.dialog._pronunciation
-            approved = first["content"]["dutch"]
+            approved = first["content"]["learning_text"]
             card = self.panel._view.card
             self.assertFalse(card._audio_heading.isVisible())
             self.assertFalse(card._personal_correction.isVisible())
@@ -222,7 +222,7 @@ class SentenceFlowTests(unittest.TestCase):
         self.assertIn("Validated questions 5/5 · 100%", grammar._view.status.text())
         card = grammar._view.card
         card.editor.setPlainText("mixed draft")
-        self.dialog._tabs.setCurrentIndex(library_practice.Page.SENTENCE_EN_NL)
+        self.dialog._tabs.setCurrentIndex(library_practice.Page.SENTENCE_TO_LEARNING)
         self.panel._jump(first)
         self.panel._view.card._grammar.click()
         self.assertEqual(self.dialog._tabs.currentIndex(), library_practice.Page.GRAMMAR)
@@ -248,14 +248,14 @@ class SentenceFlowTests(unittest.TestCase):
     def test_both_directions_reach_main_progress_and_activity(self) -> None:
         """Integrate writing and comprehension into normal analytics; e.g. a typed sentence counts once despite three saved targets."""
 
-        for direction in (practice.Direction.EN_NL, practice.Direction.NL_EN):
+        for direction in (practice.Direction.TO_LEARNING, practice.Direction.TO_REFERENCE):
             opts = fixtures.options(direction=direction)
             self.db.set_setting("sentence_options", opts.model_dump_json())
             self.engine.start(opts, lambda _: None)
             self._open()
             self._wait(lambda: self.panel._run.row is not None)
-            source = fixtures.ENGLISH if direction == practice.Direction.EN_NL else fixtures.DUTCH
-            answer = fixtures.DUTCH if direction == practice.Direction.EN_NL else fixtures.ENGLISH
+            source = fixtures.ENGLISH if direction == practice.Direction.TO_LEARNING else fixtures.DUTCH
+            answer = fixtures.DUTCH if direction == practice.Direction.TO_LEARNING else fixtures.ENGLISH
             self.assertEqual(self.panel._view.card._source.text(), source)
             self.assertFalse(self.panel._view.card.meaning.isVisible())
             presentation_id = self.panel._run.row["id"]
@@ -272,7 +272,7 @@ class SentenceFlowTests(unittest.TestCase):
             self._close()
         data = practice_activity.read(self.db)
         self.assertEqual((data.answers, data.week[-1].sentences, data.distinct_words), (2, 2, 3))
-        self.assertEqual((data.week[-1].sentence_en_nl, data.week[-1].sentence_nl_en), (1, 1))
+        self.assertEqual((data.week[-1].sentence_to_learning, data.week[-1].sentence_to_reference), (1, 1))
 
     def test_statistics_only_never_generate_or_expose(self) -> None:
         """Keep analytics read-only; e.g. inspecting sentence forms does not automatically start a round."""
@@ -292,16 +292,16 @@ class SentenceFlowTests(unittest.TestCase):
         self._wait(lambda: self.panel._run.row is not None)
         first = self.panel
         first._view.card.editor.setPlainText("Mijn eerste concept")
-        second = self.dialog._sentences[practice.Direction.NL_EN]
+        second = self.dialog._sentences[practice.Direction.TO_REFERENCE]
         second._engine = self.engine
-        self.dialog._nav._buttons.button(library_practice.Page.SENTENCE_NL_EN).click()
+        self.dialog._nav._buttons.button(library_practice.Page.SENTENCE_TO_REFERENCE).click()
         self._wait(lambda: second._run.row is not None)
         second._view.card.editor.setPlainText("My other draft")
-        self.dialog._nav._buttons.button(library_practice.Page.SENTENCE_EN_NL).click()
+        self.dialog._nav._buttons.button(library_practice.Page.SENTENCE_TO_LEARNING).click()
         self.assertEqual(first._view.card.editor.toPlainText(), "Mijn eerste concept")
         self.assertEqual(self.db.written_draft("sentence", second._run.row["id"])["text"], "My other draft")
-        self.assertEqual(self.db.sentence_active("en_nl"), first._run.session)
-        self.assertEqual(self.db.sentence_active("nl_en"), second._run.session)
+        self.assertEqual(self.db.sentence_active("to_learning"), first._run.session)
+        self.assertEqual(self.db.sentence_active("to_reference"), second._run.session)
 
     def test_pending_correction_resumes_original_answer(self) -> None:
         """Do not turn network errors into learning failures; e.g. reopening retries the saved first attempt exactly once."""
@@ -497,7 +497,7 @@ class SentenceFlowTests(unittest.TestCase):
         self._wait(lambda: self.db.sentence_get(first)["outcome"] == "wrong")
         self._wait(self.dialog._overall._latest.isVisible)
         self.assertIsNone(self.db.sentence_get(first)["viewed_at"])
-        self.dialog._tabs.setCurrentIndex(library_practice.Page.SENTENCE_EN_NL)
+        self.dialog._tabs.setCurrentIndex(library_practice.Page.SENTENCE_TO_LEARNING)
         self._wait(lambda: self.panel._run.row is not None)
         self.assertEqual(self.panel._run.row["id"], first)
         self.assertIsNotNone(self.db.sentence_get(first)["viewed_at"])

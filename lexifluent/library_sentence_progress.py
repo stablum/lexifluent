@@ -126,8 +126,8 @@ class SentenceProgress(QtWidgets.QWidget):
         """Keep gradual credit beside strict accuracy in dated series; e.g. a day with no perfect sentences can still show improvement."""
 
         accuracy_series, partial_series, activity_series = [], [], []
-        directions = [(sentences.Direction.LISTEN, "#83e5af")] if self._listening else [
-            (sentences.Direction.NL_EN, "#66d9ef"), (sentences.Direction.EN_NL, "#ffd166")]
+        directions = [(sentences.Direction.DICTATION, "#83e5af")] if self._listening else [
+            (sentences.Direction.TO_REFERENCE, "#66d9ef"), (sentences.Direction.TO_LEARNING, "#ffd166")]
         for direction, color in directions:
             rows = [row for row in daily if row["direction"] == direction.value]
             points = [(row["day"], row["correct"] / row["attempts"] * 100, i18n.tr(

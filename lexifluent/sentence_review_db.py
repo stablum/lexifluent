@@ -29,7 +29,7 @@ class SentenceReviewDbMixin:
         early = json.loads(row["options_json"])["include_early"]
         if state and state["due_at"] > row["answered_at"] and correct and not early:
             return None
-        card_id = row["word_id"] * 2 + (row["direction"] == "en_nl")
+        card_id = row["word_id"] * 2 + (row["direction"] == "to_learning")
         card = state["card_json"] if state else practice.ReviewPolicy.new_card(card_id, row["answered_at"])
         return policy.answer(card, correct=correct, unsure=False, now=row["answered_at"], elapsed_ms=row["elapsed_ms"])
 
@@ -75,13 +75,13 @@ class SentenceReviewDbMixin:
                           result["before_json"], result["after_json"], result["log_json"], presentation_id))
             completed = {**row, "content": content, "grade": grade.model_dump()}
             self._learning_save(conn, "sentence", completed, vocabulary_learning.Corrections(vocabulary=grade.vocabulary), provenance)
-            if row["direction"] == "listen_nl":
+            if row["direction"] == "dictation":
                 self._accretion_mistake(conn, "listening", {**completed, "outcome": "correct" if grade.correct else "wrong"})
             lookups = {item["word_id"]: item["lookup_id"] for item in conn.execute(
                 "SELECT l.word_id,w.lookup_id FROM sentence_question_words w JOIN vocab_lookups l ON l.id=w.lookup_id "
                 "WHERE w.question_id=?", (row["question_id"],))}
             for word in grade.words:
-                if row["direction"] != "listen_nl" and (word.target_used or not word.meaning_correct):
+                if row["direction"] != "dictation" and (word.target_used or not word.meaning_correct):
                     self._word_observe(conn, "sentence", row, lookups[word.word_id], word.meaning_correct)
                 self._sentence_replay(conn, word.word_id, row["direction"])
             latest = self._sentence_question_reviews(conn, row["question_id"])

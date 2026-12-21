@@ -178,8 +178,8 @@ class WidgetTests(unittest.TestCase):
         library_locale.install(self.app, 'it')
         pair = language_pairs.LanguagePair.parse('es-fr')
         self.assertEqual(practice_tracks.Track.LISTENING.label_for(pair, compact=True), 'Dettato in spagnolo')
-        self.assertIn('francese → spagnolo', practice_tracks.Track.SENTENCE_EN_NL.label_for(pair))
-        row = practice_activity.Day(day=date(2026, 12, 15), answers=3, words=2, nl_en=2, sentence_en_nl=1)
+        self.assertIn('francese → spagnolo', practice_tracks.Track.SENTENCE_TO_LEARNING.label_for(pair))
+        row = practice_activity.Day(day=date(2026, 12, 15), answers=3, words=2, to_reference=2, sentence_to_learning=1)
         tooltip = library_practice_activity._day_tooltip(row, pair)
         self.assertIn('spagnolo → francese: 2', tooltip)
         self.assertIn('francese → spagnolo: 1', tooltip)
@@ -268,9 +268,9 @@ class WidgetTests(unittest.TestCase):
         library_theme.style_widget(practice, library_theme.STYLE)
         library_theme.style_widget(settings, library_theme.STYLE)
         field = settings.findChild(QtWidgets.QSpinBox, "exerciseScale")
-        quiz = practice._panels[library_practice.Page.WORD_NL_EN]
+        quiz = practice._panels[library_practice.Page.WORD_TO_REFERENCE]
         choice = quiz.findChild(QtWidgets.QPushButton, "practiceChoice")
-        editor = practice._panels[library_practice.Page.SENTENCE_EN_NL]._view.card.editor
+        editor = practice._panels[library_practice.Page.SENTENCE_TO_LEARNING]._view.card.editor
         passage = practice._panels[library_practice.Page.READ_COMPREHENSION]._view.source.browser
         nav = practice._nav.findChild(QtWidgets.QPushButton, "practicePageButton")
         for widget in (choice, editor, passage, nav, field):
@@ -316,7 +316,7 @@ class WidgetTests(unittest.TestCase):
         engine = practice_service.PracticeService(self.db, practice_fixtures.FakeGenerator())
         practice = library_practice.PracticeView(SimpleNamespace(db=self.db), engine=engine)
         self.addCleanup(practice.deleteLater)
-        editor = practice._panels[library_practice.Page.SENTENCE_EN_NL]._view.card.editor
+        editor = practice._panels[library_practice.Page.SENTENCE_TO_LEARNING]._view.card.editor
         editor.setPlainText("Settings")
         page = window._settings
         field = page.findChild(QtWidgets.QComboBox, "uiLanguage")

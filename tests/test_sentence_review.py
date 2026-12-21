@@ -36,7 +36,7 @@ class SentenceReviewTests(unittest.TestCase):
         editor.setPlainText(text)
         editor.setReadOnly(True)
         grade = {"errors": [{"evidence": "zekerder", "correction": "veiliger", "explanation": "Use safe, rather than certain."}]}
-        editor.annotate(grade, "en_nl")
+        editor.annotate(grade, "to_learning")
         self.app.processEvents()
         selections = editor.extraSelections()
         self.assertEqual([row.cursor.selectedText() for row in selections], ["zekerder", "zekerder"])
@@ -55,23 +55,23 @@ class SentenceReviewTests(unittest.TestCase):
         """Reuse existing lexical evidence safely; e.g. reverse practice shows English while an omission never invents a typed span."""
 
         grade = {"errors": [{"evidence": "", "correction": "the", "explanation": "An omitted article."}],
-                 "vocabulary": [{"typed": "certain", "dutch": ["veiliger"], "english": ["safer"], "note": "Safety differs from certainty."}]}
-        spans = review.marks("The road is certain.", grade, "nl_en")
+                 "vocabulary": [{"typed": "certain", "learning_text": ["veiliger"], "reference_text": ["safer"], "note": "Safety differs from certainty."}]}
+        spans = review.marks("The road is certain.", grade, "to_reference")
         self.assertEqual(len(spans), 1)
         self.assertEqual(spans[0].correction, "safer")
 
     def test_source_highlights_use_bilingual_evidence_in_both_directions(self):
         """Highlight corresponding source concepts without guessing translations; e.g. safer links to veiliger even for supporting vocabulary."""
 
-        content = {"english": "A safer road.", "dutch": "Een veiliger pad.",
-                   "words": [{"word_id": 1, "dutch_forms": ["veiliger"], "english_forms": ["safer"]}]}
-        for direction, source, corrected in (("en_nl", "english", "veiliger"), ("nl_en", "dutch", "safer")):
+        content = {"reference_text": "A safer road.", "learning_text": "Een veiliger pad.",
+                   "words": [{"word_id": 1, "learning_forms": ["veiliger"], "reference_forms": ["safer"]}]}
+        for direction, source, corrected in (("to_learning", "reference_text", "veiliger"), ("to_reference", "learning_text", "safer")):
             with self.subTest(direction=direction):
                 grade = {"errors": [{"word_ids": [1], "correction": corrected, "explanation": "Safety differs from certainty."}],
                          "vocabulary": []}
                 row = {"direction": direction, "content": content, "grade": grade}
                 spans = review.source_marks(row)
-                expected = "safer" if direction == "en_nl" else "veiliger"
+                expected = "safer" if direction == "to_learning" else "veiliger"
                 self.assertEqual([content[source][mark.start:mark.end] for mark in spans], [expected])
                 self.assertEqual(spans[0].correction, corrected)
 
@@ -82,7 +82,7 @@ class SentenceReviewTests(unittest.TestCase):
         self.addCleanup(label.close)
         source = "A <safer> & calmer road."
         label.setText(source)
-        row = {"direction": "en_nl", "content": {"english": source, "words": []},
+        row = {"direction": "to_learning", "content": {"reference_text": source, "words": []},
                "grade": {"errors": [{"source_forms": ["safer"], "word_ids": [], "correction": "veiliger", "explanation": "Use the safety concept."}]}}
         label.annotate(row)
         document = QtGui.QTextDocument()

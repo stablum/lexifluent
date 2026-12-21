@@ -48,7 +48,7 @@ class AccretionDbMixin:
     def _accretion_mistake(self, conn, kind: str, row: dict) -> None:
         """Queue only real failed answers using their fixed feedback; e.g. correct or reported questions never spend tokens."""
 
-        if row["outcome"] != "wrong" or row["direction"] == "sound_nl":
+        if row["outcome"] != "wrong" or row["direction"] == "sound_alike":
             return
         if kind == "quiz":
             # Free text can be a typo or valid synonym; it has no checked distractor evidence.
@@ -60,7 +60,7 @@ class AccretionDbMixin:
             lexeme = dict(lemma=target["lemma"], meaning=target["lemma_meaning"] or target["meaning"],
                           part_of_speech=target["part_of_speech"] or "word")
             document = dict(kind=kind, origin=kind, direction=row["direction"], correct=False,
-                            answer=selected["text"], dutch=content.get("source_sentence", content["surface"]), english=content["meaning"],
+                            answer=selected["text"], learning_text=content.get("source_sentence", content["surface"]), reference_text=content["meaning"],
                             errors=[selected], lexemes=[lexeme])
         else:
             document = learning.document("sentence", row)
@@ -79,12 +79,12 @@ class AccretionDbMixin:
             conn.execute("BEGIN IMMEDIATE")
             for row in conn.execute(f"SELECT DISTINCT lookup_id FROM ({schema.LIVE_LOOKUPS})").fetchall():
                 self._accretion_compound(conn, row[0])
-            rows = conn.execute(practice_db.PRESENTATION + " WHERE p.outcome='wrong' AND s.direction<>'sound_nl' "
+            rows = conn.execute(practice_db.PRESENTATION + " WHERE p.outcome='wrong' AND s.direction<>'sound_alike' "
                                 "AND p.selected_idx IS NOT NULL AND NOT EXISTS("
                                 "SELECT 1 FROM vocab_audit_sources a WHERE a.practice_id=p.id)").fetchall()
             for row in rows:
                 self._accretion_mistake(conn, "quiz", dict(row))
-            rows = conn.execute(sentence_db.PRESENTATION + " WHERE p.outcome='wrong' AND s.direction='listen_nl' AND NOT EXISTS("
+            rows = conn.execute(sentence_db.PRESENTATION + " WHERE p.outcome='wrong' AND s.direction='dictation' AND NOT EXISTS("
                                 "SELECT 1 FROM vocab_audit_sources a WHERE a.sentence_id=p.id)").fetchall()
             for row in rows:
                 self._accretion_mistake(conn, "listening", self._sentence_row(row))
@@ -210,7 +210,7 @@ class AccretionDbMixin:
         result = accretion.Analysis.model_validate_json(source["result_json"])
         result.check(document)
         provenance = dict(model=source["model"], reasoning=source["reasoning"])
-        context = {**document, "direction": document.get("direction", "nl_en")}
+        context = {**document, "direction": document.get("direction", "to_reference")}
         capture = learning.Capture(row=source, context=context, provenance=provenance)
         added = self._accretion_import(conn, capture, result)
         # Mistake proposals seed the morphology cache below; their root lookup owns component evidence.
@@ -226,15 +226,15 @@ class AccretionDbMixin:
             if not self._word_allowed(conn, "nl", word.lemma):
                 continue
             note = f"Constituent of {parent}."
-            fix = learning.Correction(typed="", dutch=[word.lemma], english=[word.meaning], intended=word, confused=None, note=note)
+            fix = learning.Correction(typed="", learning_text=[word.lemma], reference_text=[word.meaning], intended=word, confused=None, note=note)
             component = learning.Capture(row=source, provenance=provenance,
-                                        context=dict(origin="component", direction="nl_en", dutch=word.lemma,
-                                                     english=word.meaning, answer=""))
+                                        context=dict(origin="component", direction="to_reference", learning_text=word.lemma,
+                                                     reference_text=word.meaning, answer=""))
             lookup_id = self._learning_lookup(conn, fix, "intended", component)
             conn.execute("INSERT OR IGNORE INTO vocab_additions(source_id,lookup_id,role,parent,review) VALUES(?,?,'component',?,0)",
                          (source["id"], lookup_id, parent))
         conn.execute("UPDATE vocab_audit_sources SET applied=1 WHERE id=?", (source["id"],))
-        direction = document.get("direction", "nl_en")
+        direction = document.get("direction", "to_reference")
         ids = conn.execute("SELECT DISTINCT l.word_id FROM vocab_additions d JOIN vocab_lookups l ON l.id=d.lookup_id "
                            "WHERE d.source_id=? AND d.review=1", (source["id"],)).fetchall()
         for row in ids:

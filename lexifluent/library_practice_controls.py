@@ -112,7 +112,7 @@ class RoundControls(QtWidgets.QWidget):
         form = QtWidgets.QFormLayout(panel)
         form.addRow(i18n.tr('Round length'), self.count)
         form.addRow(self.early)
-        if direction == practice.Direction.EN_NL:
+        if direction == practice.Direction.TO_LEARNING:
             self.typed = QtWidgets.QCheckBox(i18n.tr('Type answers instead of choosing'))
             form.addRow(self.typed)
         form.addRow(note)

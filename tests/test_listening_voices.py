@@ -78,7 +78,7 @@ class VoiceTests(unittest.TestCase):
         self._objects = []
         self.addCleanup(self._dispose)
         self.engine = sentence_service.SentenceService(self.db, self.provider)
-        self.options = fixtures.options(direction=sentences.Direction.LISTEN)
+        self.options = fixtures.options(direction=sentences.Direction.DICTATION)
 
     def _own(self, obj):
         """Track native ownership explicitly; e.g. even a hidden editor is deleted before QApplication teardown."""
@@ -352,7 +352,7 @@ class VoiceTests(unittest.TestCase):
         self.assertTrue(ready._needed(track, self.options, self.engine))
         self.provider.available = False
         ready.prepare(lambda _: None)
-        self.assertEqual(self.db.sentence_active("listen_nl"), session)
+        self.assertEqual(self.db.sentence_active("dictation"), session)
         self.assertTrue(self.engine.audio.ready(self.db.listening_questions(session)))
         self.assertIsNone(self.db.sentence_get(row['id'])['answer_text'])
 

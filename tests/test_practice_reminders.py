@@ -82,7 +82,7 @@ class ReminderTests(unittest.TestCase):
         self.owner.deleteLater()
         self.app.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
 
-    def _answer(self, at: float, *, count: int = 1, direction=practice.Direction.NL_EN) -> None:
+    def _answer(self, at: float, *, count: int = 1, direction=practice.Direction.TO_REFERENCE) -> None:
         """Submit real answers at a chosen instant; e.g. distinguish a late session from one a full day ago."""
 
         opts = practice.RoundOptions(count=count, direction=direction, include_early=True)
@@ -239,7 +239,7 @@ class ReminderTests(unittest.TestCase):
         engine = sentence_service.SentenceService(self.db, sentence_fixtures.FakeSentenceProvider())
         last = datetime(2026, 11, 12, 23, 55).timestamp()
         # Vocabulary fixtures share the catalog: sentence generation still sees only its own approved target set.
-        candidates = self.db.word_candidates("en_nl")
+        candidates = self.db.word_candidates("to_learning")
         words = [row for row in candidates if row["lemma"] in {"slim", "fiets", "lopen"}]
         with mock.patch.object(self.db, "word_candidates", return_value=words):
             session = engine.start(sentence_fixtures.options(), lambda _: None)
@@ -382,7 +382,7 @@ class ReminderTests(unittest.TestCase):
         thursday = datetime(2026, 10, 29, 12)
         sunday = datetime(2026, 11, 1, 12)
         self._answer(thursday.timestamp(), count=3)
-        self._answer(sunday.timestamp(), count=2, direction=practice.Direction.EN_NL)
+        self._answer(sunday.timestamp(), count=2, direction=practice.Direction.TO_LEARNING)
         panel = library_practice_activity.ActivityPanel(self.db)
         self.addCleanup(panel.close)
         panel.setAttribute(QtCore.Qt.WidgetAttribute.WA_DontShowOnScreen)
