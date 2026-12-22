@@ -94,8 +94,23 @@ class CatalogMigrations(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT value FROM settings WHERE key='language'").fetchone()[0], "nl")
         self.assertEqual(self.db.setting("language", ""), "nl")
         with self.db._connect() as conn:
-            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 5)
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 6)
             self.assertFalse(conn.execute("PRAGMA foreign_key_check").fetchall())
+
+    def test_v5_adds_unpublished_order_storage_once(self) -> None:
+        """Upgrade a pre-checkpoint catalog, e.g. preserve existing preferences and the v5 snapshot."""
+        self.db.initialize()
+        with self.db._connect() as conn:
+            conn.execute("DROP TABLE word_order_pending")
+            conn.execute("PRAGMA user_version=5")
+        self.db.initialize()
+        self.db.initialize()
+        backup, = self.path.parent.glob("backups/catalog-before-v6-*.sqlite3")
+        with closing(sqlite3.connect(backup)) as conn:
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 5)
+        self.assertEqual(self.db.setting("language", ""), "nl")
+        with self.db._connect() as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM word_order_pending").fetchone()[0], 0)
 
     def test_shipped_catalogs_converge_with_fresh_schema(self) -> None:
         """Upgrade shipped schemas, e.g. a v3 catalog with no individual video list."""

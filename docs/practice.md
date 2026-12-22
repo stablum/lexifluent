@@ -1231,8 +1231,25 @@ blocks and early vocabulary review.
 
 When you request one to three distractors, the writer can supply one spare
 to replace a duplicate. The exercise still has exactly the requested number.
+For phrase ordering, the writer supplies each block as a list of at least
+two words, including distractors. The solver and learner receive the
+joined phrases as indivisible blocks.
 A malformed draft can get a focused repair for the same word and pattern
 within the round’s existing limit of two draft attempts per requested item.
+If a reviewer rejects one sentence, the writer can revise that word and
+pattern using the rejection reason. Every revision goes through both
+independent checks again.
+
+Word order and Phrase and clause order save locally checked drafts and
+blind solutions separately from playable questions. After a provider outage
+or restart, preparation first uses eligible unseen approvals, then resumes
+unfinished reviews before requesting new drafts. A saved solution goes
+straight to final review. Recovery handles one question per request so a
+second timeout cannot undo a neighbour's approval. This can add requests
+after an interruption. A malformed review gets one retry at the same
+stage. Unfinished work never counts as a validated question. It can be
+reused across round lengths when the vocabulary sense, mode, distractor
+count, provider configuration and prompt version still match.
 
 An independent solver reconstructs the sentence from shuffled block text
 without seeing the writer’s order. Each question has a separate response

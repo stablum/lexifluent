@@ -233,11 +233,8 @@ class WorkersAIExerciseTests(unittest.TestCase):
                 with ai_profiles.snapshot(self.settings), resource_usage.track(root):
                     round_id = factories[track.kind]().start(opts, report)
                 summary = getattr(db, f"{track.kind}_summary")(round_id)
-                if track.kind in {"practice", "sentence", "word_order"}:
-                    self.assertIn(summary["planned"], range(1, opts.count + 1))
-                    report(f"Published {summary['planned']}/{opts.count} checked exercises")
-                else:
-                    self.assertEqual(summary["planned"], opts.count)
+                self.assertEqual(summary["planned"], opts.count)
+                report(f"Published {summary['planned']}/{opts.count} checked exercises")
                 self.assertEqual(summary["invalid"], 0)
                 if track in {Track.SOUND, Track.LISTENING, Track.LISTEN_COMPREHENSION}:
                     self.assertTrue(speech.calls, "listening content should reach the audio preparation stage")

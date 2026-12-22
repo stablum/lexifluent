@@ -1,6 +1,7 @@
 """Prepare a full sentence builder round using the same vocabulary selector as Word quiz."""
 
 from collections import Counter, defaultdict
+from itertools import batched
 import json
 import operator
 import random
@@ -44,13 +45,24 @@ class Service:
         for q in self._db.word_order_stock(opts, policy):
             if q["id"] not in reserved:
                 stock[q["lookup_id"]].append(q)
+        pending = self._db.word_order_pending(opts, policy)
         for row in rows:
             row["unused"] = any(not q["uses"] for q in stock.get(row["lookup_id"], []))
+            item = pending.get(row["lookup_id"])
+            if item and item.lexeme == practice.lexeme(row) and item.draft.word_id == row["word_id"]:
+                row["pending"] = item
 
         def choose(pool, count):
             """Use eligible unseen builds first, keeping the shared vocabulary weights inside each pool."""
 
-            return selector.select(pool, opts.model_copy(update={"count": count}), time.time(), cached_first=True)
+            now = time.time()
+            warm, cold = [], []
+            for row in pool:
+                (warm if row["unused"] or "pending" in row else cold).append(row)
+            chosen = selector.select(warm, opts.model_copy(update={"count": count}), now, cached_first=True)
+            if missing := count - len(chosen):
+                chosen.extend(selector.select(cold, opts.model_copy(update={"count": missing}), now))
+            return chosen
 
         patterns = _Patterns(opts.variant, self._db.word_order_results(opts.variant), dutch=self._db.pair.learning == "nl")
         build = practice_round.Build(opts=opts, report=report, cached_first=cached_first, background=background)
@@ -65,44 +77,50 @@ class Service:
     def _prepare(self, rows, build, stock, patterns, policy) -> dict:
         """Keep checked variants on outage, and never pay to regenerate untouched stock."""
 
-        ready, pending = {}, []
+        ready, resumed, fresh = {}, [], []
         for row in rows:
             if variants := stock.get(row["lookup_id"]):
                 ready[row["word_id"]] = variants[0]
                 if variants[0]["uses"] == 0:
                     continue
-            pending.append(row)
+            (resumed if "pending" in row else fresh).append(row)
+        track = practice_tracks.Track.for_options("word_order", build.opts)
         size = 2 if ai_profiles.using_workers_ai() else 4
-        for offset in range(0, len(pending), size):
-            batch = build.take(pending[offset:offset + size])
+
+        def run(batch, stage):
+            """Charge draft slots only for new writing, e.g. resuming a saved solution costs one review."""
+            if stage != "review":
+                batch = build.take(batch)
             if not batch:
-                break
-            build.batch(ready, i18n.tr('Preparing sentence builds…'))
+                return
+            message = (i18n.tr("Preparing checked replacement questions…") if stage == "repair"
+                       else i18n.tr("Preparing sentence builds…"))
+            build.batch(ready, message)
             try:
-                track = practice_tracks.Track.for_options("word_order", build.opts)
-                with ai_performance.exercise(track.value, self._db.pair) as job:
-                    approved = self._audit_batch(batch, build.opts, stock, patterns, policy)
+                with ai_performance.exercise(track.value, self._db.pair, stage) as job:
+                    if stage != "review":
+                        self._write(batch, build.opts, stock, patterns, policy)
+                    approved = self._review(batch, build.opts, policy)
                     job.checked(len(approved), len(batch))
                 ready.update(approved)
-                # Spend replacement slots on actionable feedback before switching to unrelated words.
-                repair = [row for row in batch if row.get("previous_draft") and row["word_id"] not in ready]
-                if repair := build.take(repair):
-                    build.batch(ready, i18n.tr("Preparing checked replacement questions…"))
-                    with ai_performance.exercise(track.value, self._db.pair, "repair") as job:
-                        approved = self._audit_batch(repair, build.opts, stock, patterns, policy)
-                        job.checked(len(approved), len(repair))
-                    ready.update(approved)
             except (ValueError, openai_client.StructuredOutputError) as exc:
                 for row in batch:
                     row["quality_feedback"] = str(exc)
             except Exception:
                 if any(row["word_id"] not in ready for row in batch):
                     raise
+
+        # A large alignment response can time out repeatedly. Recover each bank independently.
+        for stage, source, limit in (("review", resumed, 1), ("generate", fresh, size)):
+            for batch in batched(source, limit):
+                run(batch, stage)
+                repairs = [row for row in batch if row.get("previous_draft") and row["word_id"] not in ready]
+                if repairs:
+                    run(repairs, "repair")
         return ready
 
-    def _audit_batch(self, rows, opts, stock, patterns, policy) -> dict:
-        """Check exact vocabulary and block membership before publishing blind-solved variants."""
-
+    def _write(self, rows, opts, stock, patterns, policy) -> None:
+        """Save locally sound banks before calling a solver, e.g. two drafts survive a quota outage."""
         targets = []
         for row in rows:
             data = dict(practice.lexeme(row), word_id=row["word_id"])
@@ -115,7 +133,7 @@ class Service:
             data["quality_feedback"] = row.get("quality_feedback", "")
             targets.append(data)
         drafts = _by_word(self._provider.generate(targets, opts), targets)
-        proposals = []
+        changes = {}
         for row, target in zip(rows, targets, strict=True):
             draft = drafts[row["word_id"]]
             try:
@@ -127,16 +145,46 @@ class Service:
                 if draft.pattern == target["pattern"] and "previous_draft" not in target:
                     row["previous_draft"] = draft.model_dump(exclude={"learning_text"})
                 continue
-            proposals.append((target, draft))
-        verdicts = _by_word(self._provider.audit(proposals, opts.variant), [target for target, _ in proposals]) if proposals else {}
+            row["pending"] = changes[row["lookup_id"]] = word_order.Pending(lexeme=practice.lexeme(row), draft=draft)
+        if changes:
+            self._db.word_order_checkpoint(opts, policy, changes)
+
+    def _review(self, rows, opts, policy) -> dict:
+        """Advance each bank from blind reconstruction to confirmation, e.g. resume a saved solution directly."""
         ready = {}
-        for row in rows:
-            word_id = row["word_id"]
-            if verdict := verdicts.get(word_id):
+        for blind in (True, False):
+            batch = [r for r in rows if "pending" in r and (r["pending"].solution is None) == blind]
+            if not batch:
+                continue
+            request = self._provider.solve if blind else self._provider.confirm
+            items = [row["pending"] for row in batch]
+            for attempt in range(2):
                 try:
-                    ready[word_id] = self._db.word_order_cache(drafts[word_id], verdict, row, opts, policy)
+                    verdicts = _by_word(request(items, opts.variant), batch)
+                    break
+                except (ValueError, openai_client.StructuredOutputError) as exc:
+                    if attempt:
+                        raise RuntimeError(f"Incomplete sentence review: {exc}") from exc
+            changes = {}
+            for row in batch:
+                item = row["pending"]
+                verdict = verdicts[row["word_id"]]
+                try:
+                    if blind:
+                        verdict.check_solution(item.draft)
+                        item.solution = verdict
+                        changes[row["lookup_id"]] = item
+                    else:
+                        approved = self._db.word_order_cache(item.draft, verdict, row, opts, policy)
+                        ready[row["word_id"]] = approved
+                        del row["pending"]
                 except ValueError as exc:
+                    changes[row["lookup_id"]] = None
+                    del row["pending"]
                     row["quality_feedback"] = str(exc)
+                    row["previous_draft"] = item.draft.model_dump(exclude={"learning_text"})
+            if changes:
+                self._db.word_order_checkpoint(opts, policy, changes)
         return ready
 
 

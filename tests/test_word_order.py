@@ -54,12 +54,16 @@ class Provider:
                                            target_form=target["lemma"]))
         return drafts
 
-    def audit(self, proposals, variant):
+    def solve(self, proposals, variant):
         """Approve a same-membership alternative, even if the canonical order differs."""
 
         orders = [[0, 1, 2, 3]] if variant == word_order.Variant.PHRASES else [[0, 1, 2, 3, 4], [0, 1, 4, 2, 3]]
-        return [word_order.Verdict(word_id=draft.word_id, valid=True, reason="Grounded", orders=orders)
-                for _, draft in proposals]
+        return [word_order.Verdict(word_id=item.draft.word_id, valid=True, reason="Grounded", orders=orders)
+                for item in proposals]
+
+    def confirm(self, proposals, variant):
+        """Accept each solved fixture, e.g. a two-clause bank."""
+        return [item.solution for item in proposals]
 
 
 class OrderTests(unittest.TestCase):
@@ -118,14 +122,14 @@ class OrderTests(unittest.TestCase):
     def test_blind_solver_cannot_replace_the_writer(self):
         """A different permutation alone cannot override the sentence used for the grammar explanation."""
 
-        original = self.provider.audit
+        original = self.provider.solve
 
         def disagree(proposals, variant):
             """Confirm just the alternate ordering from the fixture solver."""
             return [item.model_copy(update={"orders": [item.orders[1]]}) for item in original(proposals, variant)]
 
         opts = word_order.Options(count=1)
-        with mock.patch.object(self.provider, "audit", side_effect=disagree), self.assertRaises(practice_round.IncompleteRound):
+        with mock.patch.object(self.provider, "solve", side_effect=disagree), self.assertRaises(practice_round.IncompleteRound):
             self.engine.start(opts, lambda _: None)
         self.assertFalse(self.db.word_order_stock(opts, practice_ready.question_policy(self.engine)))
 
@@ -183,6 +187,13 @@ class OrderTests(unittest.TestCase):
         opts = word_order.Options(count=1)
         target = dict(word_id=1, lemma="lopen", meaning="walk", pattern="subordinate")
         draft, = self.provider.generate([target], opts)
+
+        def audit_bank():
+            """Use both real stages with one saved bank, e.g. a disputed alternative."""
+            item = word_order.Pending(lexeme=target, draft=draft)
+            item.solution, = generator.solve([item], opts.variant)
+            return generator.confirm([item], opts.variant)
+
         tiles = draft.prompt_blocks[:len(draft.tiles)]
         alt = tiles[1:] + tiles[:1]
         result = {"q_1": dict(rejection="", orders=[tiles, alt])}
@@ -195,7 +206,7 @@ class OrderTests(unittest.TestCase):
             rejected = dict(valid=False, reason="Invalid order")
             audit = {"q_1": incomplete, "alt_1_0": rejected}
             call.side_effect = [{"output_text": json.dumps(obj)} for obj in (result, audit)]
-            verdict, = generator.audit([(target, draft)], opts.variant)
+            verdict, = audit_bank()
             self.assertFalse(verdict.valid)
             self.assertIn("without a matched counterpart", verdict.reason)
             solve, review = [entry.args[1] for entry in call.call_args_list]
@@ -212,14 +223,14 @@ class OrderTests(unittest.TestCase):
             self.assertEqual(confirmed["alternatives"], {"alt_1_0": " ".join(draft.tiles[1:] + draft.tiles[:1])})
             incomplete["links"] = [dict(learning_text=[draft.learning_text], reference_text=[draft.reference_text])]
             call.side_effect = [{"output_text": json.dumps(obj)} for obj in (result, audit)]
-            verdict, = generator.audit([(target, draft)], opts.variant)
+            verdict, = audit_bank()
             verdict.check(draft)
             self.assertEqual(verdict.orders, [list(range(len(tiles)))])
             for field in ("situation_issue", "target_issue"):
                 with self.subTest(field=field):
                     audit["q_1"] = dict(incomplete, **{field: "Unsupported detail"})
                     call.side_effect = [{"output_text": json.dumps(obj)} for obj in (result, audit)]
-                    verdict, = generator.audit([(target, draft)], opts.variant)
+                    verdict, = audit_bank()
                     self.assertFalse(verdict.valid)
                     self.assertEqual(verdict.reason, "Unsupported detail")
 

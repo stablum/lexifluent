@@ -157,6 +157,7 @@ class SchemaDbMixin:
             practice_ready.upgrade_preparation_reasons,
             _upgrade_manual_videos,
             _upgrade_roles,
+            word_order_db.add_pending,
         )
         with self._connect() as conn:
             version = _version(conn, len(migrations))

@@ -10,6 +10,22 @@ from lexifluent import practice_tracks
 from lexifluent import word_order
 
 
+def add_pending(conn) -> None:
+    """Keep unfinished builds outside approved stock, e.g. a blind solution awaiting translation review."""
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS word_order_pending (
+            lookup_id INTEGER NOT NULL REFERENCES vocab_lookups(id) ON DELETE CASCADE,
+            variant TEXT NOT NULL, extras INTEGER NOT NULL,
+            model TEXT NOT NULL, reasoning TEXT NOT NULL, prompt_version INTEGER NOT NULL,
+            body_json TEXT NOT NULL,
+            PRIMARY KEY (lookup_id, variant, extras)
+        )
+    """)
+
+
+_DROP_PENDING = "DELETE FROM word_order_pending WHERE lookup_id=? AND variant=? AND extras=?"
+
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS word_order_questions (
     id INTEGER PRIMARY KEY,
@@ -81,6 +97,27 @@ def upgrade(conn) -> None:
 class WordOrderDbMixin:
     """Store block identities and verified solutions, e.g. restarting never reshuffles a draft."""
 
+    def word_order_pending(self, opts, policy: dict) -> dict[int, word_order.Pending]:
+        """Resume only work from this exact policy, e.g. changing the distractor count starts another bank."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT lookup_id,body_json FROM word_order_pending WHERE variant=:variant AND extras=:extras "
+                "AND model=:model AND reasoning=:reasoning AND prompt_version=:prompt_version",
+                dict(policy, variant=opts.variant.value, extras=opts.extras))
+            return {key: word_order.Pending.model_validate_json(body) for key, body in rows}
+
+    def word_order_checkpoint(self, opts, policy: dict, changes: dict[int, word_order.Pending | None]) -> None:
+        """Commit a review stage together, e.g. retain solved banks and retire rejected ones before another call."""
+        with self._connect() as conn:
+            for lookup, pending in changes.items():
+                key = (lookup, opts.variant.value, opts.extras)
+                if pending is None:
+                    conn.execute(_DROP_PENDING, key)
+                else:
+                    conn.execute("INSERT OR REPLACE INTO word_order_pending "
+                                 "(lookup_id,variant,extras,model,reasoning,prompt_version,body_json) VALUES(?,?,?,?,?,?,?)",
+                                 (*key, policy["model"], policy["reasoning"], policy["prompt_version"], pending.model_dump_json()))
+
     def word_order_stock(self, opts, policy: dict) -> list[dict]:
         """Prefer unseen approvals and also keep checked examples for a possible later review."""
 
@@ -102,6 +139,7 @@ class WordOrderDbMixin:
             row = conn.execute("SELECT word_id FROM vocab_lookups WHERE id=?", (target["lookup_id"],)).fetchone()
             if row is None or row[0] != draft.word_id:
                 raise ValueError("The source vocabulary identity changed")
+            conn.execute(_DROP_PENDING, (target["lookup_id"], opts.variant.value, opts.extras))
             cursor = conn.execute(
                 "INSERT INTO word_order_questions(lookup_id,extras,pattern,body_json,validation_json,model,reasoning,"
                 "prompt_version,created_at,variant) VALUES(?,?,?,?,?,?,?,?,?,?)",

@@ -66,6 +66,9 @@ directions, track names and settings keys in every catalog, whichever release
 created it. `legacy_roles.py` is the only module that still knows the old names.
 The app-wide `library/resource-usage.sqlite3` and `library/ai-routing.sqlite3`
 ledgers rename their recorded tasks the first time the new version opens them.
+Schema 6 adds a separate table for unfinished [sentence builds](practice.md#word-order-and-phrase-and-clause-order)
+without changing approved questions, active rounds or grades.
+
 The app tracks the schema independently in each SQLite catalog. On first
 opening an older schema, it takes a verified snapshot of committed data,
 applies the pending migrations in one SQLite transaction, and checks foreign

@@ -156,17 +156,30 @@ class Verdict(practice.Content):
     reason: str
     orders: list[list[int]] = pd.Field(max_length=24)
 
-    def check(self, draft: Draft) -> None:
-        """Require independent agreement on the writer's sentence, even with valid alternatives."""
-
-        expected = list(range(len(draft.tiles)))
-        orders = [tuple(order) for order in self.orders]
+    def check_solution(self, draft: Draft) -> None:
+        """Require the writer's order before revealing it, e.g. an alternative alone cannot unlock review."""
         if not self.valid or self.word_id != draft.word_id:
             raise ValueError(self.reason or "The independent review rejected the exercise")
-        if tuple(expected) not in orders or any(sorted(order) != expected for order in orders):
+        if list(range(len(draft.tiles))) not in self.orders:
+            raise ValueError("The reviewer did not independently reconstruct the required blocks")
+
+    def check(self, draft: Draft) -> None:
+        """Restrict confirmed alternatives to the same membership, e.g. no interchangeable distractors."""
+        self.check_solution(draft)
+        expected = list(range(len(draft.tiles)))
+        orders = [tuple(order) for order in self.orders]
+        if any(sorted(order) != expected for order in orders):
             raise ValueError("The reviewer did not independently reconstruct the required blocks")
         if len(expected) == 4 and len(set(orders)) == 24:
             raise ValueError("Every ordering works, so this exercise cannot test order")
+
+
+class Pending(practice.Content):
+    """Keep the saved sense with the exact draft and optional blind solve, e.g. after a reviewer timeout."""
+
+    lexeme: dict
+    draft: Draft
+    solution: Verdict | None = None
 
 
 class Grade(pd.BaseModel):

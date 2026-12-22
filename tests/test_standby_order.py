@@ -58,6 +58,114 @@ class StandbyTests(unittest.TestCase):
         session = ready.load_round(self.track, opts, engine, messages.append, fresh=False)
         self.assertEqual(self.db.word_order_summary(session)["planned"], 2)
 
+    def test_interruption_resumes_only_the_unfinished_review(self):
+        """Reopen both kinds after a timeout, e.g. a solved phrase bank needs only confirmation."""
+        for variant, stage in (("words", "solve"), ("phrases", "confirm")):
+            opts = word_order.Options(count=1, variant=variant)
+            provider = test_word_order.Provider()
+            engine = word_order_service.Service(self.db, provider)
+            policy = practice_ready.question_policy(engine)
+            with self.subTest(stage=stage), mock.patch.object(provider, stage, side_effect=TimeoutError):
+                with self.assertRaises(TimeoutError):
+                    engine.start(opts, lambda _: None, background=True)
+            reopened = library_db.LibraryDb(self.db.path)
+            reopened.initialize()
+            engine = word_order_service.Service(reopened, provider)
+            saved, = reopened.word_order_pending(opts, policy).values()
+            self.assertEqual(saved.solution is None, stage == "solve")
+            self.assertFalse(reopened.word_order_stock(opts, policy))
+            self.assertFalse(reopened.word_order_pending(opts.model_copy(update={"extras": 0}), policy))
+            self.assertFalse(reopened.word_order_pending(opts, policy | {"model": "unrelated"}))
+            with self.assertRaises(practice_ready.RoundNotReady):
+                engine.start(opts, lambda _: None, cached_only=True)
+            provider.available = False
+            with mock.patch.object(provider, "solve", wraps=provider.solve) as solve:
+                session = engine.start(opts, lambda _: None)
+            self.assertEqual(solve.call_count, int(stage == "solve"))
+            self.assertFalse(reopened.word_order_pending(opts, policy))
+            row = reopened.word_order_current(session)
+            self.assertEqual(json.loads(row["body_json"]), saved.draft.model_dump())
+
+    def test_malformed_confirmation_retries_only_the_reviewer(self):
+        """Missing response slots get one retry, e.g. an empty result never publishes blind solutions."""
+        provider = test_word_order.Provider()
+        engine = word_order_service.Service(self.db, provider)
+        opts = word_order.Options(count=2)
+        policy = practice_ready.question_policy(engine)
+        with (mock.patch.object(provider, "confirm", return_value=[]) as confirm,
+              mock.patch.object(provider, "solve", wraps=provider.solve) as solve):
+            with self.assertRaisesRegex(RuntimeError, "Incomplete sentence review"):
+                engine.start(opts, lambda _: None)
+            self.assertEqual(confirm.call_count, 2)
+            solve.assert_called_once()
+        self.assertEqual(len(self.db.word_order_pending(opts, policy)), 2)
+        self.assertFalse(self.db.word_order_stock(opts, policy))
+        provider.available = False
+        original = provider.confirm
+        sizes = []
+
+        def interrupt_second(items, variant):
+            """Let the first recovered bank finish, e.g. a second long alignment times out."""
+            sizes.append(len(items))
+            if len(sizes) == 2:
+                raise TimeoutError
+            return original(items, variant)
+
+        with mock.patch.object(provider, "confirm", side_effect=interrupt_second), self.assertRaises(TimeoutError):
+            engine.start(opts, lambda _: None)
+        self.assertEqual(sizes, [1, 1])
+        self.assertEqual(len(self.db.word_order_stock(opts, policy)), 1)
+        self.assertEqual(len(self.db.word_order_pending(opts, policy)), 1)
+        engine.start(opts, lambda _: None)
+        self.assertEqual(len(self.db.word_order_stock(opts, policy)), 2)
+
+    def test_resize_preserves_eligible_work_and_ignores_changed_meanings(self):
+        """Shrink to one saved draft, then change the remaining sense before resuming the larger round."""
+        provider = test_word_order.Provider()
+        engine = word_order_service.Service(self.db, provider)
+        opts = word_order.Options(count=2)
+        policy = practice_ready.question_policy(engine)
+        with mock.patch.object(provider, "confirm", side_effect=TimeoutError), self.assertRaises(TimeoutError):
+            engine.start(opts, lambda _: None)
+        provider.available = False
+        engine.start(word_order.Options(count=1), lambda _: None, background=True)
+        (lookup, item), = self.db.word_order_pending(opts, policy).items()
+        item.lexeme["meaning"] = "previous sense"
+        self.db.word_order_checkpoint(opts, policy, {lookup: item})
+        provider.available = True
+        with mock.patch.object(provider, "generate", wraps=provider.generate) as writer:
+            engine.start(opts, lambda _: None)
+        writer.assert_called_once()
+        target, = writer.call_args.args[0]
+        self.assertNotEqual(target["meaning"], "previous sense")
+
+    def test_repair_only_rejected_bank_after_confirmation(self):
+        """A translation veto should preserve its neighbour and return the same pattern to the writer."""
+        provider = test_word_order.Provider()
+        engine = word_order_service.Service(self.db, provider)
+        opts = word_order.Options(count=2)
+        original = provider.confirm
+        calls = []
+
+        def reject_once(items, variant):
+            """Reject a single completed translation, e.g. a missing adjective."""
+            verdicts = original(items, variant)
+            if not calls:
+                verdicts[0].valid = False
+                verdicts[0].reason = "Missing adjective"
+            calls.append([item.draft for item in items])
+            return verdicts
+
+        with (mock.patch.object(provider, "confirm", side_effect=reject_once),
+              mock.patch.object(provider, "generate", wraps=provider.generate) as writer):
+            engine.start(opts, lambda _: None)
+        first, repaired = calls
+        self.assertEqual(repaired, first[:1])
+        target, = writer.call_args.args[0]
+        self.assertEqual(target["quality_feedback"], "Missing adjective")
+        self.assertEqual(target["previous_draft"]["tiles"], first[0].tiles)
+        self.assertFalse(self.db.word_order_pending(opts, practice_ready.question_policy(engine)))
+
     def test_startup_prepares_unopened_word_order(self):
         """Pump desktop events without a click and open the resulting round offline."""
         provider = test_word_order.Provider()

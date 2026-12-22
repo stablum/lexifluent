@@ -146,8 +146,32 @@ class PerformanceTests(unittest.TestCase):
             schema = request["response_format"]["json_schema"]["schema"]
             fields = schema["$defs"]["Proposal"]["properties"]
             self.assertIn("reference_text", fields)
+            if variant == "phrases":
+                extra = schema["$defs"]["PhraseExtra"]["properties"]["text"]
+                for phrase in (fields["tiles"]["items"], extra):
+                    self.assertEqual(phrase["minItems"], 2)
+                    self.assertEqual(phrase["items"]["type"], "string")
+            else:
+                self.assertEqual(fields["tiles"]["items"]["type"], "string")
             for name, limits in (("tiles", bounds), ("extras", (count, count + 1 if count else 0))):
                 self.assertEqual((fields[name]["minItems"], fields[name]["maxItems"]), limits)
+
+    def test_phrase_arrays_become_whole_blocks_before_review(self):
+        """A German phrase and distractor stay intact through the provider boundary, e.g. am Morgen."""
+        generator = word_order_generate.Generator(pair=self.pair)
+        opts = word_order.Options(variant="phrases", extras=1)
+        tiles = ["nach dem langen Gespräch", "ging die Lehrerin", "in den Garten,", "weil die Sonne schien"]
+        draft = dict(word_id=13, pattern="fronting", target_form="Garten",
+                     tiles=[tile.split() for tile in tiles],
+                     extras=[dict(text=["am", "Morgen"], why="Cambia il momento.")],
+                     reference_text="Dopo il lungo colloquio la maestra andò in giardino perché splendeva il sole.",
+                     explanation="Il verbo segue il primo gruppo di parole.")
+        with mock.patch("lexifluent.openai_client.responses_api_request") as call:
+            call.return_value = {"output_text": json.dumps({"questions": [draft]})}
+            result, = generator.generate([{"word_id": 13}], opts)
+        result.check(13, opts, language="de")
+        self.assertEqual(result.bank, [*tiles, "am Morgen"])
+        self.assertEqual(result.learning_text, "Nach dem langen Gespräch ging die Lehrerin in den Garten, weil die Sonne schien.")
 
     def test_fallback_writer_and_reviewer(self):
         """Only the replacement writer receives draft credit, even when the original model reviews."""
