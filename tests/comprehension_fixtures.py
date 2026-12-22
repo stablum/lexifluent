@@ -38,7 +38,10 @@ def writer_response(passage, properties):
                 item['supported'] = item['distractors'].pop(q.correct_idx)
                 item['supported']['text'] += ' ' + key
             else:
-                item['answer'] += ' ' + key
+                item.pop('rubric')
+                item.pop('answer')
+                item['points'] = [dict(ask=item.pop('prompt'), answer='De gemeente wil minder verkeer. ' + key),
+                                  dict(ask='Is het besluit al definitief?', answer='Het is nog niet definitief.')]
             data[key] = item
     return data
 

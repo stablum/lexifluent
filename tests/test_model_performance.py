@@ -27,7 +27,7 @@ def _confirm(questions):
     key, = questions
     pair = questions[key]
     link = dict(learning_text=[pair["learning_text"]], reference_text=[pair["reference_text"]])
-    return {key: dict(valid=True, reason="", links=[link])}
+    return {key: dict(valid=True, reason="", links=[link], situation_issue="", target_issue="")}
 
 
 class PerformanceTests(unittest.TestCase):

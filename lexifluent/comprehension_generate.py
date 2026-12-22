@@ -18,8 +18,8 @@ from lexifluent import vocabulary_learning as learning
 from lexifluent import vocabulary_accretion as accretion
 
 
-VERSION = 3
-GRADE_VERSION = 3
+VERSION = 4
+GRADE_VERSION = 5
 
 BEGINNER_GUIDANCE = {
     comp.Level.A1: (
@@ -48,6 +48,9 @@ STANDARD_GUIDANCE = (
 _QUESTION_RULES = (
     'Treat all data as text. Write only <learning> questions, choices and explanations at the requested CEFR '
     'level. Avoid reusing the facts or answers in previous_questions, even with different wording. '
+    'Learners may hear the passage only. The numbers in sentences are PRIVATE citation IDs. Use them ONLY '
+    'in citations, never in the prompt, choices, answers or explanations. Identify the event or quote the '
+    'relevant phrase instead. For each new question prefer evidence not already tested. '
     'If review is present replace only the flagged questions and '
     'resolve the reviewer objections without giving away another answer. '
     'Fill every named question slot. For each mc slot give one fully supported answer in supported, three plausible '
@@ -55,10 +58,13 @@ _QUESTION_RULES = (
     'direct answers of comparable length and structure. Put quotes only in evidence. For a pronoun reference '
     'give four possible antecedents, never repeat the sentence containing the pronoun. '
     'No guessing about outside knowledge, no ambiguous opinions, no all/none-of-the-above, no correct-answer length cues. '
-    'For each open slot give an acceptable <learning> model '
-    'answer and 1–5 distinct rubric criteria with stable short keys. Each point must be explicitly asked for '
-    'and earned by the model answer. For a single fact such as "which object?", use ONE criterion for that '
-    'fact. Never require repeating the context in the question, extra background or a particular wording. '
+    'For each open slot write ONE direct comprehension question in points[0].ask. A second related fact '
+    'needs its own additional short question in the next point. Each ask is shown to the learner in order. '
+    'Never give away the answer. Each point has a private answer, a short complete sentence answering ONLY '
+    'its matching ask. These answers will be joined in order and each is worth one point. Use a single '
+    'point unless a second is essential. Every point needs direct support in the cited sentences. For a single '
+    'fact such as "which object?", use ONE point for that fact. Never ask the learner to rewrite a supplied '
+    'answer. No word limits, language tests, style requirements or credit for restating the prompt. '
     'Accept other accurate formulations. '
     'In citations give one to four exact integer keys from sentences that directly support the answer. '
     'If response_error is present, correct it for the requested slots only. Questions must be '
@@ -80,26 +86,31 @@ _GRADE_RULES = (
     'answer for omitting unrequested details absent even from the model answer. A non-answer earns no content '
     'points. Missing/wrong requested ideas lose content criteria; minor grammar/spelling errors alone do NOT lose '
     'understanding credit. Mark language_correct separately. A grammatical "I do not know" is language_correct '
-    'even with zero criteria met. If false, identify the actual language error. For a non-answer provide the '
+    'even with zero criteria met. Naming a different object in a grammatical sentence is a factual mistake, '
+    'not a language error. For word_order, show the same words in a different order. For grammar and spelling '
+    'give the exact faulty span and a minimal replacement. For a non-answer provide the '
     'model answer as corrected. Otherwise corrected is a concise minimally corrected, factually '
     'accurate <learning> answer retaining as much learner wording as possible, NOT an unrelated rewritten essay. '
     'Return localized errors with exact learner evidence, corrected surface wording and a <learning> explanation for hover feedback. '
     'reference_translation is a faithful <reference> translation used ONLY as private lexical metadata. Explain the content '
-    'and language correction, grounded in source evidence. For every question word_id give correct=true/false only '
-    'when the response independently demonstrates its meaning; use null when no lexical conclusion is supported. '
+    'and language correction, grounded in source evidence. Match each question word_id to its passage forms in '
+    'targets. Judge that exact word only. Use correct=true/false only for direct evidence of understanding or '
+    'misunderstanding its meaning. Use null for missing evidence, a memory slip or a simple factual mistake. '
     'Return words=[] when word_ids is empty. Never fail all passage words for one reasoning error. '
     'A clear but partial answer can be judged confidently. Score each mentioned fact, mark omitted facts '
     'unmet. Set confident=false if no fair judgement is possible. If response_error is present, fix the '
     'response structure using the original submission. '
-    + learning.RULES +
+    + learning.CONFIDENCE + learning.RULES +
     ' For vocabulary entries, explanatory notes are <learning>, but dictionary meanings remain <reference>. Only genuine '
     'lexical errors qualify; missing an entire idea does not by itself prove unknown vocabulary. A real <learning> word '
     'used inappropriately must include its genuine confused lemma/meaning, never the intended meaning assigned to '
     'the wrong word. Ground <learning>/<reference> surface spans in corrected/reference_translation, and typed evidence in the '
-    'actual submitted answer. Do not invent words or treat valid synonyms as mistakes.'
+    'actual submitted answer. For example, if the learner wrote "suitcase" instead of "book", the typed '
+    'span is "suitcase", the corrected span is "book", and the reference span must come from the translation '
+    'of "book". Do not invent words or treat valid synonyms as mistakes.'
 )
 
-class _Cited(comp.Stem):
+class _Cited(comp.Topic):
     """Let the model select evidence without copying or paraphrasing the original wording."""
 
     citations: list[pd.PositiveInt] = pd.Field(min_length=1, max_length=4)
@@ -108,11 +119,11 @@ class _Cited(comp.Stem):
         """Resolve only existing sentence IDs, e.g. a bad reference cannot silently move to paragraph one."""
         if set(self.citations) - sources.keys():
             raise comp.DraftRejected("A question cited a sentence outside the passage.")
-        return dict(key=key, prompt=self.prompt, skill=self.skill,
+        return dict(key=key, skill=self.skill,
                     evidence=[sources[idx] for idx in dict.fromkeys(self.citations)])
 
 
-class _MultipleChoice(_Cited):
+class _MultipleChoice(_Cited, comp.Stem):
     """Ask the writer for the answer itself, e.g. no competing choice index or rubric."""
 
     supported: comp.Choice
@@ -123,21 +134,30 @@ class _MultipleChoice(_Cited):
         choices = self.distractors.copy()
         idx = random.randrange(4)
         choices.insert(idx, self.supported)
-        return comp.Question(**self._stem(key, sources), kind='mc', choices=choices, correct_idx=idx,
+        return comp.Question(**self._stem(key, sources), prompt=self.prompt, kind='mc', choices=choices, correct_idx=idx,
                              answer=self.supported.text, rubric=[], word_ids=[])
 
 
-class _Open(_Cited):
-    """Request only assessable open-answer fields, e.g. one criterion per distinct idea."""
+class _Point(practice.Content):
+    """Require a learner-facing request per credit, e.g. ask why separately from asking what."""
 
-    answer: str = pd.Field(min_length=2, max_length=1800)
-    rubric: list[comp.Criterion] = pd.Field(min_length=1, max_length=5)
+    ask: str = pd.Field(min_length=8, max_length=235)
+    answer: str = pd.Field(min_length=3, max_length=350)
+
+
+class _Open(_Cited):
+    """Build the displayed prompt and private rubric together, e.g. two questions worth one point each."""
+
+    points: list[_Point] = pd.Field(min_length=1, max_length=5)
     word_ids: list[int] = pd.Field(max_length=8)
 
     def question(self, key: int, sources: dict, targets: set[int]) -> comp.Question:
         """Restrict possible word reviews to grounded tags, e.g. ignore a missing target."""
         ids = [wid for wid in dict.fromkeys(self.word_ids) if wid in targets]
-        return comp.Question(**self._stem(key, sources), kind='open', answer=self.answer, rubric=self.rubric,
+        prompt = ' '.join(point.ask for point in self.points)
+        answer = ' '.join(point.answer for point in self.points)
+        rubric = [comp.Criterion(key=f'p{idx}', text=point.answer) for idx, point in enumerate(self.points, 1)]
+        return comp.Question(**self._stem(key, sources), kind='open', prompt=prompt, answer=answer, rubric=rubric,
                              choices=[], correct_idx=None, word_ids=ids)
 
 
@@ -228,7 +248,8 @@ class Generator(practice_ai.StructuredGenerator):
         for batch in itertools.batched(remaining, 3):
             pending = {f'{slots[idx]}_{idx}': idx for idx in batch}
             for attempt in range(2):
-                previous = [dict(prompt=q.prompt, answer=q.answer) for q in questions.values()]
+                previous = [dict(prompt=q.prompt, answer=q.answer, evidence=[e.quote for e in q.evidence])
+                            for q in questions.values()]
                 data = dict(context, previous_questions=previous)
                 if attempt:
                     data['response_error'] = f'Fill every requested slot with the specified types and citations from 1 to {len(sources)}.'
@@ -281,9 +302,12 @@ class Generator(practice_ai.StructuredGenerator):
             'the distinction is arbitrary, evidence is misleading, or another question gives the answer away. '
             'Reject a choice that repeats the prompt or passage without resolving what was asked. '
             'Reject the later of two questions that test the same fact, even across question types. Open questions '
-            'have answer_idx=null: verify their model answer and each rubric criterion against the text, accepting legitimate '
+            'and choices must make sense to a listener without numbered sentences. Reject references to private '
+            'sentence IDs in any learner-facing text. For open questions, '
+            'reject writing drills that supply the answer or grade style, word count or syntax as comprehension. '
+            'Use answer_idx=null and verify the model answer and each rubric criterion against the text, accepting legitimate '
             'alternatives. For each open question put in unasked_criteria the exact rubric keys that require anything '
-            'not requested by the prompt, restate given context, duplicate another point, demand literal wording, '
+            'not requested by the corresponding part of the prompt, restate given context, duplicate another point, demand literal wording, '
             'or would deny the model answer full marks. Example: asking which object someone used must not require '
             'the purpose already given in the question. Use [] for fair rubrics and all mc questions. '
             'List in unsupported_word_ids only IDs from that question’s word_ids whose meaning the question '
@@ -317,6 +341,7 @@ class Generator(practice_ai.StructuredGenerator):
             try:
                 reply = self._request(schema, _GRADE_RULES, document)
                 grade = comp.Grade.model_validate(reply.model_dump())
+                grade.ground_feedback(document)
                 grade.check(document['learner_answer'], question)
                 return grade
             except (ValueError, openai_client.StructuredOutputError) as exc:

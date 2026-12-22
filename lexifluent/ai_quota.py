@@ -51,7 +51,7 @@ def route(chain, send, *, task=ai_profiles.Purpose.TRANSLATION, usable=None):
         started = time.monotonic()
         status, until, invalid = None, 0.0, False
         try:
-            with ai_http.budget(25) if timed else contextlib.nullcontext():
+            with ai_http.budget(choice.slice_seconds) if timed else contextlib.nullcontext():
                 result = send(profile)
             invalid = usable is not None and not usable(profile, result)
             if invalid and retry_format and backup:

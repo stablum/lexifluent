@@ -13,7 +13,7 @@ from lexifluent import practice_ai
 from lexifluent import sound_pairs
 
 
-PROMPT_VERSION = 3
+PROMPT_VERSION = 4
 SOUND_VERSION = 3  # Translation-only prompt edits must leave sound approvals usable.
 
 _FORMAT = (
@@ -33,7 +33,10 @@ _PROMPT = _FORMAT + (
     "Use null and vary distractors when no other form works in isolation. Never invent inflections. "
     "Generate two plausible but clearly incorrect distractors in the answer language. Match style and length. "
     "Use one concise choice each, no lists or semicolons. Avoid synonyms and ANY defensible alternative meaning. "
-    "Explain the word, how the form relates to the dictionary entry, and each contrast briefly in <reference>. "
+    "In explanation illustrate the word in a short natural <learning> example followed by its <reference> "
+    "translation. For an inflection also explain the change briefly in <reference>. Do not add conjugation "
+    "classes, verb tables or unrelated grammar rules. For each distractor briefly explain its actual meaning "
+    "and contrast in <reference>. Avoid category labels such as 'false friend' in explanations. "
     "Correct any previous_rejection."
 )
 
@@ -41,7 +44,8 @@ _AUDIT = _FORMAT + (
     "Independently audit EVERY lookup_id. Judge questions using the exact displayed prompt, cue, answer and "
     "distractors. The terms are private dictionary evidence. Reject dependence on that hidden evidence to "
     "distinguish choices. Verify the form belongs to this lemma and sense, the gloss matches its grammar, "
-    "and the cue and explanations are accurate and self-contained. Reject invented forms, fragments, answer "
+    "and the cue and examples are accurate and self-contained. Reject false grammar claims, conjugation "
+    "tables and misleading descriptions of distractors. Reject invented forms, fragments, answer "
     "leaks and ambiguous form requests. Reject any distractor in the wrong language, synonym or plausible "
     "translation under ANY ordinary reading allowed by the visible prompt and cue. Approve only one defensible "
     "choice. If invalid, give a concrete reason."

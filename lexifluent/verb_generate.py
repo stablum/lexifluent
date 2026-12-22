@@ -5,17 +5,19 @@ Example: accepted word-order variants are judged linguistically rather than by s
 
 from __future__ import annotations
 
-from typing import Protocol
+from typing import Literal, Protocol
 
 import pydantic as pd
 
 from lexifluent import verb_forms
+from lexifluent import openai_client
+from lexifluent import practice
 from lexifluent import vocabulary_learning as learning
 from lexifluent import verb_practice as verbs
 
 
 PROMPT_VERSION = 2
-GRADE_VERSION = 4
+GRADE_VERSION = 5
 LEXICON_VERSION = 1
 TRANSLATION_VERSION = 1
 _RULES = (
@@ -106,7 +108,8 @@ class VerbGenerator(learning.GradingGenerator):
 
         batch = self._request(verb_forms.Drafts, verb_forms.RULES + (
             "Produce exactly one form exercise per target_id. Put one conventional answer in answer and all "
-            "other valid forms in alternatives without duplicates. Use previous_rejection if present."
+            "other valid forms in alternatives without duplicates. Use alternatives=[] if there is only one form. "
+            "Never include answer itself among the alternatives. Use previous_rejection if present."
         ), {"targets": targets})
         return self._audit(targets, batch.questions, verb_forms.RULES + (
             "Independently verify each target's canonical answer, every alternative, and explanation. Reject "
@@ -132,7 +135,7 @@ class VerbGenerator(learning.GradingGenerator):
     def grade(self, document: dict) -> verbs.Grade:
         """Accept valid alternatives and identify actual error axes; e.g. d/t spelling is not an automatic tense failure."""
 
-        grade = self._request(verbs.Grade, _RULES + learning.RULES + (
+        prompt = _RULES + learning.CONFIDENCE + learning.RULES + (
             "Evaluate ONLY the learner_answer against the displayed source, instruction and LOCAL target. "
             "The stored answer is a helpful checked example, NOT the only acceptable wording. Accept standard "
             "Dutch alternatives including valid verb-cluster order, contracted pronouns with the same referent, "
@@ -154,10 +157,56 @@ class VerbGenerator(learning.GradingGenerator):
             "if all axes are correct and errors is empty. corrected is the minimally corrected FULL sentence "
             "preserving legitimate learner wording. For a correct answer return it unchanged."
             " reference_translation must faithfully translate that corrected full Dutch sentence into natural English, "
-            "preserving tense, person, negation and modality, without additional grammar explanation."
-        ), document)
+            "preserving tense, person, negation and modality, without additional grammar explanation. "
+            "If response_error is present, recheck the original answer and resolve the conflicting diagnostics."
+        )
+        answer = document["learner_answer"]
+        for attempt in range(2):
+            grade = None
+            try:
+                grade = self._request(verbs.Grade, prompt, document)
+                grade.check(answer)
+                break
+            except (ValueError, openai_client.StructuredOutputError) as exc:
+                if attempt or (grade is not None and not grade.confident):
+                    raise
+                if grade and not grade.correct and not grade.errors and any(not item.correct for item in grade.axes):
+                    grade = self._explain_failures(document, grade)
+                    grade.check(answer)
+                    break
+                document = dict(document, response_error=str(exc)[:800])
         context = learning.document("verb", {"grade": grade.model_dump(), "answer_text": document["learner_answer"]})
         return self.check_vocabulary(grade, context)
+
+    def _explain_failures(self, document: dict, grade: verbs.Grade) -> verbs.Grade:
+        """Request missing evidence once, e.g. a total miss with four failed axes but no errors."""
+        failed = [item.axis for item in grade.axes if not item.correct]
+        fields = {axis: (verbs.Error | Literal["correct"] | None, ...) for axis in failed}
+        schema = pd.create_model("VerbDiagnostics", __base__=practice.Content, **fields)
+        prompt = _RULES + (
+            "Check the proposed correction against the original exercise and learner_answer. Independently "
+            "assess each requested skill: tense, subject agreement, sentence structure and verb choice/form. "
+            "Return the string 'correct' for a demonstrated skill. For a failure supply a concrete error "
+            "on that exact axis. Evidence must be copied "
+            "verbatim from learner_answer, or empty for an omission. Explain the required change in English. "
+            "Use kind=meaning on the verb axis for an unrelated verb. A grammatical but unrelated sentence "
+            "can still fail the transformation. For example, a present tense statement with the wrong subject "
+            "can still demonstrate statement word order. Return null for any uncertain assessment. "
+            "If the proposed correction itself is wrong, return null for every axis."
+        )
+        reply = self._request(schema, prompt, dict(document, proposed_correction=grade.corrected))
+        fixed = grade.model_copy(deep=True)
+        for item in fixed.axes:
+            if item.correct:
+                continue
+            result = getattr(reply, item.axis)
+            if result == "correct":
+                item.correct = True
+            elif result is None or result.axis != item.axis:
+                raise ValueError("The failed verb assessments could not be verified. Your answer is saved.")
+            else:
+                fixed.errors.append(result)
+        return fixed
 
     def lexemes(self, rows: list[dict]) -> list[dict]:
         """Extract and independently audit saved verb occurrences; e.g. reject an adjective homonym rather than guessing."""

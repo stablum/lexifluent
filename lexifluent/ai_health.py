@@ -23,6 +23,8 @@ _RETENTION = 7 * _DAY
 _HALF_LIFE = 600
 _WINDOW = 12
 _RECHECK_AFTER = 9
+_RECOVERY_WINDOW = 120  # Seconds to remember consecutive failures across tasks.
+FREE_SLICE = 25  # Seconds per free profile when another responsive peer is available.
 _LOG = logging.getLogger(__name__)
 
 
@@ -89,17 +91,34 @@ class History:
         self._local.append(sample)
 
     def recent(self, task, now):
-        """Include limits across tasks, e.g. a key exhausted by chapter generation."""
+        """Include recent availability across tasks, e.g. a timeout followed by a successful review."""
         since = now - _RETENTION
-        rows = [s for s in self._local if s.until > now or (s.task == task and s.stamp >= since)]
+        recent = now - _RECOVERY_WINDOW
+        rows = [s for s in self._local if s.until > now or s.stamp >= recent or (s.task == task and s.stamp >= since)]
         if self._path and self._path.is_file():
             try:
                 with self._connect() as conn:
-                    query = "SELECT * FROM attempts WHERE until > ? OR (task = ? AND stamp >= ?)"
-                    rows.extend(Sample(*row) for row in conn.execute(query, (now, task, since)))
+                    query = "SELECT * FROM attempts WHERE until > ? OR stamp >= ? OR (task = ? AND stamp >= ?) ORDER BY rowid"
+                    rows.extend(Sample(*row) for row in conn.execute(query, (now, recent, task, since)))
             except (OSError, sqlite3.Error) as exc:
                 _LOG.warning("Could not read AI routing history: %s", exc)
-        return sorted(rows, key=lambda row: row.stamp, reverse=True)
+        # A success received last breaks the streak even on a coarse clock.
+        return sorted(reversed(rows), key=lambda row: row.stamp, reverse=True)
+
+
+def _standby(rows, now):
+    """Keep struggling routes as backups, e.g. two consecutive five-second rate limits across exercises."""
+    recent = collections.defaultdict(list)
+    for sample in rows:
+        if sample.stamp < now - _RECOVERY_WINDOW:
+            break
+        attempts = recent[sample.key]
+        if len(attempts) == 2:
+            continue
+        # Fast schema errors and normal latency stay local to the individual task.
+        stalled = sample.status == 0 and sample.elapsed >= FREE_SLICE
+        attempts.append(stalled or sample.status == 429)
+    return {key for key, attempts in recent.items() if len(attempts) == 2 and all(attempts)}
 
 
 def _cost(samples, now):
@@ -128,6 +147,7 @@ class Choice(NamedTuple):
     profile: ai_profiles.Profile
     peers: tuple[ai_profiles.Profile, ...]
     explored: bool = False
+    slice_seconds: int = FREE_SLICE
 
 
 class Router:
@@ -157,11 +177,18 @@ class Router:
                     raise ai_http.RequestError("Text providers temporarily unavailable after HTTP 403.", status=403)
             else:
                 return None
-            profile, explored = self._rank(available, rows, now, explore and task not in self._exploring)
+            # Only reorder within a group. A slow free route must still precede any paid fallback.
+            standby = _standby(rows, now) if allowance(available[0]) else set()
+            preferred = [p for p in available if _key(p) not in standby]
+            history = [s for s in rows if s.task == task]
+            profile, explored = self._rank(preferred or available, history, now, explore and task not in self._exploring)
             if explored:
                 self._exploring.add(task)
             self._busy[profile] += 1
-            return Choice(profile, tuple(p for p in available if p != profile), explored)
+            peers = tuple(p for p in available if p != profile)
+            # Don't cut off a working model at 25 s just to try a repeatedly stalled backup.
+            seconds = 2 * FREE_SLICE if len(preferred) == 1 and peers else FREE_SLICE
+            return Choice(profile, peers, explored, seconds)
 
     def _rank(self, profiles, rows, now, explore):
         """Prefer low estimated cost, breaking close calls with the user's original order."""

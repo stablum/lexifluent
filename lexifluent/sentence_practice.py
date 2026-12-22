@@ -276,9 +276,36 @@ class Grade(practice.Content):
             if error.correction == source:
                 error.correction = target
 
+    def reconcile_omissions(self, document: dict) -> None:
+        """Ground omission feedback, e.g. an absent noun cannot demonstrate a singular ending."""
+        for word in self.words:
+            if not word.target_used and not word.meaning_correct and word.form_correct is None:
+                for form in word.forms:
+                    form.correct = None
+
+        # A full replacement may cite every omitted noun by name but omit their database IDs.
+        if self.correct or not self.confident or len(self.errors) != 1:
+            return
+        error, = self.errors
+        if error.word_ids or error.evidence != document["learner_answer"] or error.correction != self.corrected:
+            return
+        if any(word.target_used or word.meaning_correct for word in self.words):
+            return
+        exercise = document["exercise"]
+        learning = document["direction"] == "to_learning"
+        target = exercise["learning_text" if learning else "reference_text"]
+        source = exercise["reference_text" if learning else "learning_text"]
+        forms = "reference_forms" if learning else "learning_forms"
+        cited = set(error.source_forms)
+        complete = cited == {source} or all(w[forms] and set(w[forms]) <= cited for w in exercise["words"])
+        if self.corrected == target and complete:
+            error.word_ids = [w.word_id for w in self.words]
+
     def check(self, answer: str, content: dict, direction: str) -> None:
         """Reject fabricated or inconsistent diagnostics; e.g. a whole-sentence failure cannot blindly punish unrelated words."""
 
+        if not self.confident:
+            raise ValueError("The correction was uncertain. Retry or report the exercise; no failure was recorded.")
         expected = {row["word_id"]: set(row["features"]) for row in content["words"]}
         words = {row.word_id: row for row in self.words}
         if len(words) != len(self.words) or set(words) != set(expected):
@@ -321,5 +348,3 @@ class Grade(practice.Content):
                 raise ValueError("An inflection result contradicts its word grade")
             if not word.correct and word.word_id not in affected:
                 raise ValueError("Each failed target needs a specific correction")
-        if not self.confident:
-            raise ValueError("The correction was uncertain. Retry or report the exercise; no failure was recorded.")

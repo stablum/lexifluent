@@ -18,6 +18,18 @@ from lexifluent import vocabulary_learning as learning
 
 EXACT_MATCH = 'approved_exact_match'
 
+# The author receives a numbered sentence map. Learners see paragraphs or hear continuous speech.
+_SOURCE_LABEL = re.compile(r"\b(?:sentence|zin|satz|frase|phrase|oración)\s*#?\s*\d+\b", re.I)
+
+
+def _fact_key(answer: str) -> tuple[str, ...]:
+    """Match restated long answers on shared evidence, e.g. a German reason with the verb moved last."""
+    words = verb_practice.normalized(answer).split()
+    if len(words) >= 6 and words[0] in {"weil", "omdat", "because", "perché", "porque"}:
+        words = words[1:]
+    # Keep short answers order-sensitive, e.g. who helped whom.
+    return tuple(sorted(words) if len(words) >= 5 else words)
+
 
 class Direction(str, enum.Enum):
     """Name the two input modalities; e.g. listening never requires translating into English."""
@@ -108,6 +120,11 @@ class Target(practice.Content):
     word_id: int
     forms: list[str] = pd.Field(min_length=1, max_length=6)
 
+    def appears_in(self, text: str) -> bool:
+        """Require complete surface evidence, e.g. Buch in a passage or answer cannot match Buchhandlung."""
+        return all(form.strip() and re.search(r"(?<!\w)" + re.escape(form) + r"(?!\w)", text, re.I)
+                   for form in self.forms)
+
 
 class Choice(practice.Content):
     """Retain a specific distractor rationale for later feedback; e.g. almost true still needs a concrete contradiction."""
@@ -123,10 +140,15 @@ class Criterion(practice.Content):
     text: str = pd.Field(min_length=3, max_length=600)
 
 
-class Stem(practice.Content):
-    """Share the visible prompt and skill, e.g. an inference question."""
+class Topic(practice.Content):
+    """Keep the skill independent of prompt construction, e.g. an inference with two requested facts."""
 
     skill: Literal["detail", "inference", "cause", "argument", "tone", "reference"]
+
+
+class Stem(Topic):
+    """Share the visible prompt, e.g. a choice question or a complete stored open question."""
+
     prompt: str = pd.Field(min_length=8, max_length=1200)
 
 
@@ -177,8 +199,7 @@ class Text(practice.Content):
         for target in self.targets:
             if target.word_id not in candidates or len(found) >= limit:
                 continue
-            if all(form.strip() and re.search(r"(?<!\w)" + re.escape(form) + r"(?!\w)", text, re.I)
-                   for form in target.forms):
+            if target.appears_in(text):
                 found.setdefault(target.word_id, target)
         return list(found.values())
 
@@ -218,7 +239,7 @@ class Passage(Text):
                 # Different wording can still ask for the same fact, e.g. what was on the kitchen table.
                 prompt = verb_practice.normalized(q.prompt)
                 answer = q.answer if q.kind == "open" else q.choices[q.correct_idx].text
-                key = verb_practice.normalized(answer)
+                key = _fact_key(answer)
                 support = {(key, item.paragraph, item.quote) for item in q.evidence}
                 if prompt in prompts or facts.intersection(support):
                     issue = "This repeats an earlier question. Ask about a different fact with different evidence."
@@ -233,6 +254,11 @@ class Passage(Text):
     def _question_issue(self, q: Question, target_ids: set[int]) -> str | None:
         """Identify a local violation, e.g. repeated options cannot pass independent review."""
 
+        texts = [q.prompt, q.answer, *(choice.text for choice in q.choices)]
+        for text in texts:
+            for label in _SOURCE_LABEL.finditer(text):
+                if not any(label[0].casefold() in p.casefold() for p in self.paragraphs):
+                    return "Remove private sentence numbers. Ask about the event or quote the relevant words instead."
         if len(q.word_ids) != len(set(q.word_ids)) or set(q.word_ids) - target_ids:
             return "The question refers to unknown or duplicate vocabulary targets."
         for item in q.evidence:
@@ -373,6 +399,16 @@ class Error(practice.Content):
     correction: str
     explanation: str
 
+    def shows_language_error(self) -> bool:
+        """Separate writing evidence from a factual change, e.g. replacing Koffer with Buch is not a reorder."""
+        before = verb_practice.normalized(self.evidence).split()
+        after = verb_practice.normalized(self.correction).split()
+        if not before or not after or before == after:
+            return False
+        if self.kind == 'word_order':
+            return sorted(before) == sorted(after)
+        return self.kind in {'grammar', 'spelling'}
+
 
 class Grade(practice.Content):
     """Grade writing and understanding separately, e.g. a correct idea retains credit despite an article error."""
@@ -412,6 +448,27 @@ class Grade(practice.Content):
         if any(e.evidence and e.evidence.casefold() not in answer.casefold() for e in self.errors):
             raise ValueError('A marked error is missing from the submitted answer.')
         learning.Corrections(vocabulary=self.vocabulary).check(self.learning_document(answer))
+
+    def ground_feedback(self, document: dict) -> None:
+        """Resolve inconsistent annotations locally, e.g. Buuch can earn full content credit with a spelling error."""
+        answer = document['learner_answer']
+        self.errors = [e for e in self.errors if e.evidence or e.correction or e.explanation]
+        if self.language_correct and self.score == 1:
+            for error in self.errors:
+                if error.kind != 'spelling' or not error.shows_language_error():
+                    continue
+                # Only override a contradictory flag when the cited edit alone reproduces the correction.
+                if answer.replace(error.evidence, error.correction, 1) == self.corrected and answer != self.corrected:
+                    self.language_correct = False
+                    break
+        targets = map(Target.model_validate, document.get('targets', ()))
+        used = {target.word_id for target in targets if target.appears_in(answer)}
+        for word in self.words:
+            if word.correct is False and word.word_id not in used:
+                word.correct = None
+        if self.vocabulary:
+            proposals = learning.Corrections(vocabulary=self.vocabulary)
+            self.vocabulary = proposals.check(self.learning_document(answer), skip_invalid=True)
 
     @property
     def score(self) -> float:

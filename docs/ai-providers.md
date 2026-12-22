@@ -58,14 +58,20 @@ over on quota or payment limits (HTTP 429 or 402).
 
 - Lexifluent ranks each available profile by its last 12 attempts for that
   task. For exercise batches it learns separately by exercise, language pair
-  and stage, so a failed Word order generation does not lower a model's
-  ranking for reviewing those exercises. Draft approval rates are for
+  and stage. A rejected Word order draft does not affect the model's
+  score for reviewing those exercises. Draft approval rates are for
   comparison only. A success costs up to 45 seconds of measured time, a failure counts
   as 60 seconds, and a new profile starts with one 5-second estimate.
   Each newer result reduces the weight of older results by 30%. Most of the
   weight (90%) halves every ten minutes. The remaining 10% halves daily,
   retaining a weak preference overnight. Lower scores win. Saved order breaks close calls
   and concurrent work adds five seconds per active request in this process.
+- Availability also matters across tasks. If a free-tier profile's two most
+  recent attempts both returned HTTP 429 or failed without a status after
+  at least 25 seconds, Lexifluent tries other available profiles in the
+  same group first. Both failures must be within the last two minutes.
+  The profile stays available as a fallback once any server cooldown ends.
+  A successful request immediately ends this temporary preference.
 - After nine attempts or ten minutes of lighter use, the next real job can
   revisit the least recently tried idle profile. A successful recheck cuts
   the weight of pre-recovery history by 90%. There are no scheduled test
@@ -89,7 +95,9 @@ preparation allows up to 90 seconds for each generation or review request,
 including time spent switching providers. A full round can take several
 requests. GLM-5.3 Free uses low reasoning effort during preparation unless the profile overrides it.
 For both corrections and preparation, a slow free-tier request can move
-to another available profile in its group after 25 seconds. A timeout
+to another available profile in its group after 25 seconds. If all its
+available backups have the recent failures described above, the one
+remaining responsive profile gets up to 50 seconds within the same budget. A timeout
 alone never unlocks the paid group. An abandoned request may still consume provider quota.
 Saved answers and approved questions remain available for retry.
 Transcription and speech synthesis retain their own

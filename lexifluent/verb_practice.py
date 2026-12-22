@@ -241,6 +241,8 @@ class Grade(practice.Content):
     def check(self, answer: str) -> None:
         """Reject contradictory or fabricated feedback; e.g. an error quote must appear in the submitted sentence."""
 
+        if not self.confident:
+            raise ValueError("The correction was uncertain. Retry checking or report this question; no failure was recorded.")
         axes = {item.axis: item.correct for item in self.axes}
         if len(axes) != 4 or set(axes) != set(AXES):
             raise ValueError("The grader omitted a tested dimension")
@@ -258,8 +260,6 @@ class Grade(practice.Content):
                 raise ValueError("The grader quoted text absent from your answer")
             if axes[error.axis] and error.kind != "meaning":
                 raise ValueError("An error contradicts its dimension assessment")
-        if not self.confident:
-            raise ValueError("The correction was uncertain. Retry checking or report this question; no failure was recorded.")
 
 
 def normalized(text: str) -> str:

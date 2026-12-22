@@ -509,7 +509,9 @@ available for changing round length and early review. Use the other top-level
 direction button to switch practice. Typing in round options cannot answer or continue a question.
 
 The practice model proposes two plausible incorrect choices and explains
-the differences. A separate review checks the exact prompt, cue and displayed
+the differences. From 0.8.33, new translation cards ask for a short example
+and its translation in place of extra conjugation rules. A separate review
+checks the exact prompt, cue, examples and displayed
 choices. It checks the form and translation, rejects clues that reveal the
 answer, and rejects alternatives that also fit an ordinary reading of the
 visible question. The reverse prompt must also work without answer buttons.
@@ -680,7 +682,9 @@ whether to include forms that are not due yet. The eight indicative tenses inclu
 the simple and perfect conditionals. Forms use the same saved vocabulary and
 starter verbs as Verb transformations, with their own questions, active round,
 and spaced reviews. The practice model generates the accepted forms and
-explanations, then independently audits them before play. Submission is graded
+explanations. Lexifluent checks the form of every suggestion and removes
+repeats before independent review. For example, listing *vind* as its own
+alternative no longer discards the other exercises in the batch. Submission is graded
 locally against the checked forms and alternatives. Case, surrounding or repeated
 spaces, and final periods, exclamation marks and question marks are ignored.
 
@@ -804,6 +808,10 @@ audit calls. Neither path sends video paths, source URLs or past learning histor
 
 Every **first submitted attempt and its correction job are committed together**
 before grading starts. Verb transformations have their own correction worker.
+If a confident grade contains inconsistent diagnostics, the app can make one
+repair request within the existing time budget. When the grader omits all
+error details, it must substantiate each failed skill against the original
+submission. Unsupported or uncertain results remain pending.
 Pending submissions survive restart and count toward daily effort. A failed or
 uncertain check offers **Retry correction** for the same saved sentence.
 **Report exercise /
@@ -1017,14 +1025,20 @@ or the first verdict. It must account for both whole sentences, including
 details such as time and place. This uses additional provider quota and can
 use the same model. The same check applies when the grader proposes a
 correction that differs from the approved translation. An incomplete
-alignment gets one review-only retry.
+alignment gets one review-only retry, including when a rejection cites
+words absent from the source. The review assesses the submitted translation
+with the exercise prompt held fixed.
 
 The grader validates the complete response **before** enriching vocabulary or
 committing feedback. A malformed or contradictory response receives at most one
 repair request with the rejected proposal and the specific validation reason.
 For example, an error cannot simultaneously fail a target whose meaning and
 tested forms were assessed as correct. The grader must account for every
-saved word and its features. If the provider swaps the two audited sentences
+saved word and its features. If every target meaning was missed and the
+grader replaces the entire reply with the approved answer, Lexifluent can
+reconnect missing word IDs when the error cites the entire source sentence
+or every target's exact source forms. When a word was entirely omitted and the grader cannot assess its
+form, its individual inflections also remain unassessed. If the provider swaps the two audited sentences
 exactly, Lexifluent restores the requested answer language. It can also use
 the approved pair when every target meaning failed, both feedback fields
 repeat the same text, a correction quotes the entire prompt and there are
@@ -1032,7 +1046,7 @@ no vocabulary additions. A copied source
 sentence cannot serve as the translation when the audited texts differ.
 Persistent disagreement, uncertainty and unresolved provider failures leave
 the saved attempt pending for **Retry correction**. They do not lower your
-score. New translation corrections record grading policy version 9.
+score. New translation corrections record grading policy version 10.
 
 The first typed attempt and its queue entry commit **together before correction
 starts**. One application-owned worker corrects queued sentences in submission
@@ -1203,7 +1217,7 @@ for an article left on the previous tile, as in *Heute weht ein | starker Wind*.
 The independent solver knows
 how many blocks to leave out and must identify the distractors itself.
 Both modes check the shuffled
-blocks independently before saving. From 0.8.30, new rounds in both modes
+blocks independently before saving. From 0.8.33, new rounds in both modes
 skip questions prepared under the older review rules. Rounds already in
 progress and recorded scores keep their original answers and grading.
 
@@ -1225,7 +1239,10 @@ without seeing the writer’s order. Each question has a separate response
 slot restricted to its own bank and the required number of blocks.
 Lexifluent maps the returned text to block IDs locally. The solver must
 reproduce the writer’s full sentence before another request checks grammar
-and aligns the two languages. That check costs additional provider quota.
+and aligns the two languages. The reviewer separately checks whether the
+situation makes sense and whether the target form expresses the saved
+word and meaning. Either issue can veto a fluent translation. That check
+costs additional provider quota.
 Each proposed alternative needs its own approval. If another set of blocks
 also works, the exercise is ambiguous and gets rejected. Every accepted
 order must use each required block exactly once. **Check answer** grades

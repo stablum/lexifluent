@@ -5,6 +5,7 @@ Example: zekerder for veiliger teaches both zeker/certain and veilig/safe.
 
 from __future__ import annotations
 
+from collections.abc import Container
 from typing import Literal
 
 import pydantic as pd
@@ -15,6 +16,12 @@ from lexifluent import vocabulary
 
 
 VERSION = 1
+CONFIDENCE = (
+    "confident reports certainty of your assessment, not whether the learner succeeded. A clearly unrelated "
+    "reply to an unambiguous exercise is confidently incorrect. Preserve the requested meaning in the "
+    "correction and explain the actual omissions. Do not infer word confusions from random unrelated text. "
+    "Use confident=false when the exercise or judgment is genuinely ambiguous. "
+)
 RULES = (
     "Also return vocabulary corrections for genuine lexical meaning confusions, omissions and lexical spelling "
     "errors anywhere in the learner answer, including supporting words outside the saved targets. Empty list "
@@ -61,28 +68,38 @@ class Correction(practice.Content):
     confused: Lexeme | None
     note: str = pd.Field(min_length=3, max_length=1000)
 
+    def check(self, document: dict, seen: Container[str]) -> None:
+        """Ground one proposal in the submitted and corrected text, e.g. keep Koffer out of a correction to Buch."""
+        if document["correct"]:
+            raise ValueError("A correct sentence cannot introduce vocabulary failures")
+        if self.typed and self.typed.casefold() not in document["answer"].casefold():
+            raise ValueError("Vocabulary confusion evidence is absent from the learner answer")
+        for language, forms in (("learning_text", self.learning_text), ("reference_text", self.reference_text)):
+            for form in forms:
+                if not form.strip() or form.casefold() not in document[language].casefold():
+                    raise ValueError(f"Vocabulary {language} evidence {form!r} is absent from the corrected sentence; split separated pieces.")
+        if self.intended.lemma in seen or (self.confused and self.confused.lemma == self.intended.lemma):
+            raise ValueError("A vocabulary confusion duplicated its dictionary identity")
+
 
 class Corrections(practice.Content):
     """Bound historical enrichment to real mistakes; e.g. an already graded answer needs no regrading."""
 
     vocabulary: list[Correction] = pd.Field(max_length=10)
 
-    def check(self, document: dict) -> None:
-        """Ground words in both corrected languages and the submitted evidence; e.g. invented safer evidence cannot seed a review."""
+    def check(self, document: dict, *, skip_invalid: bool = False) -> list[Correction]:
+        """Validate strictly unless proposals are optional, e.g. a bad word span can be dropped from a comprehension grade."""
 
-        if self.vocabulary and document["correct"]:
-            raise ValueError("A correct sentence cannot introduce vocabulary failures")
-        seen = set()
+        accepted = {}
         for fix in self.vocabulary:
-            if fix.typed and fix.typed.casefold() not in document["answer"].casefold():
-                raise ValueError("Vocabulary confusion evidence is absent from the learner answer")
-            for language, forms in (("learning_text", fix.learning_text), ("reference_text", fix.reference_text)):
-                for form in forms:
-                    if not form.strip() or form.casefold() not in document[language].casefold():
-                        raise ValueError(f"Vocabulary {language} evidence {form!r} is absent from the corrected sentence; split separated pieces.")
-            if fix.intended.lemma in seen or (fix.confused and fix.confused.lemma == fix.intended.lemma):
-                raise ValueError("A vocabulary confusion duplicated its dictionary identity")
-            seen.add(fix.intended.lemma)
+            try:
+                fix.check(document, accepted)
+            except ValueError:
+                if not skip_invalid:
+                    raise
+            else:
+                accepted[fix.intended.lemma] = fix
+        return list(accepted.values())
 
 
 class Capture(pd.BaseModel):

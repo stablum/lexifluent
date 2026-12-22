@@ -102,9 +102,8 @@ class ReadyTests(unittest.TestCase):
         """Read the exact requested standby without creating a session; e.g. test preparation has no exposure side effects."""
 
         kind = "sentence" if isinstance(engine, sentence_service.SentenceService) else "verb" if isinstance(engine, verb_service.VerbService) else "practice"
-        policy = {"model": engine._provider.model, "reasoning": engine._provider.reasoning,
-                  "prompt_version": engine.start.prompt_version}
-        return db.practice_stock(practice_tracks.Track.for_options(kind, opts), opts, policy)
+        track = practice_tracks.Track.for_options(kind, opts)
+        return db.practice_stock(track, opts, practice_ready.question_policy(engine, track.direction))
 
     def test_each_mode_prepares_one_round_without_exposure_and_reuses_it_after_restart(self) -> None:
         """Keep one consumable durable round; e.g. re-entering a mode never replaces an untouched paid batch."""

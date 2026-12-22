@@ -274,8 +274,11 @@ class ComprehensionService:
                                words=[comp.WordResult(word_id=wid, correct=True, explanation='') for wid in question.word_ids], errors=[], vocabulary=[])
         else:
             passage = self._db.comprehension_passage(row['passage_id'])['content']
+            targets = [target for target in passage['targets'] if target['word_id'] in question.word_ids]
+            document = dict(paragraphs=passage['paragraphs'], question=question.model_dump(),
+                            targets=targets, learner_answer=row['answer_text'])
             with ai_performance.exercise("comprehension:" + row["direction"], self._db.pair, "grade"):
-                grade = self._provider.grade(dict(paragraphs=passage['paragraphs'], question=question.model_dump(), learner_answer=row['answer_text']))
+                grade = self._provider.grade(document)
         grade.check(row['answer_text'], question)
         policy = policy or dict(model=comp.EXACT_MATCH if exact else self._provider.model,
                                 reasoning='none' if exact else self._provider.reasoning, version=comprehension_generate.GRADE_VERSION)

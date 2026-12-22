@@ -122,6 +122,60 @@ class RoutingTests(unittest.TestCase):
         with ai_health.track(root / "independent"):
             self.assertEqual(ai_quota.route(chain, send), first)
 
+    def test_short_rate_limits_across_stages_and_restart(self):
+        """A rate-limited writer stays behind a responsive reviewer until recovery, e.g. after restart."""
+        first, second = chain = self.chain[:2]
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        limit = ai_http.RequestError("busy", status=429, retry_after="5")
+        with ai_health.track(root):
+            for task in (ai_profiles.Purpose.PRACTICE, ai_profiles.Purpose.VOCABULARY):
+                send = mock.Mock(side_effect=[limit, "ok"])
+                ai_quota.route(chain, send, task=task)
+                self.assertEqual(send.call_args_list, [mock.call(first), mock.call(second)])
+                self.now += 6
+        with ai_health.track(root):
+            self.assertEqual(ai_quota.route(chain, lambda p: p), second)
+            self.now += 121
+            self.assertEqual(ai_quota.route(chain, lambda p: p, task=ai_profiles.Purpose.CHAPTERS), first)
+
+    def test_struggling_backups_cannot_enable_paid_fallback(self):
+        """Only actual quota failures can unlock billing, e.g. two stalled models still get a turn."""
+        first, second = self.chain[:2]
+        chain = (first, second, ai_profiles.ENV)
+        router = ai_health.current
+        for profile in (first, second):
+            for task in ("generate", "review"):
+                choice = router.choose([profile], task, explore=True)
+                router.finish(choice, task, 25, 0, 0)
+        send = mock.Mock(side_effect=[ai_http.NetworkError("offline"), ai_http.RequestError("busy", status=429)])
+        with self.assertRaisesRegex(ai_http.RequestError, "busy"):
+            ai_quota.route(chain, send)
+        self.assertEqual(send.call_args_list, [mock.call(first), mock.call(second)])
+
+    def test_repeated_stalls_keep_a_free_fallback_and_recover(self):
+        """A recovering free route can back up another route, e.g. after two timed out drafts."""
+        first, second = self.chain[:2]
+        chain = (first, second, ai_profiles.ENV)
+        router = ai_health.current
+        for task in ("generate", "review"):
+            choice = router.choose(chain, task, explore=True)
+            self.assertEqual(choice.profile, first)
+            self.now += 25
+            router.finish(choice, task, 25, 0, 0)
+        calls = []
+
+        def replay(profile):
+            """Record the time slice before forcing a free fallback, e.g. a temporary server outage."""
+            calls.append((profile, round(ai_http.remaining())))
+            if profile == second:
+                raise ai_http.RequestError("busy", status=503)
+            return profile
+
+        with ai_http.budget(90):
+            self.assertEqual(ai_quota.route(chain, replay), first)
+        self.assertEqual(calls, [(second, 50), (first, 90)])
+        self.assertEqual(ai_quota.route(chain, lambda p: p, task=ai_profiles.Purpose.CHAPTERS), first)
+
     def test_native_schema_failure_is_not_rewarded(self):
         """A fast Groq result with invalid JSON remains repairable but loses priority."""
         chain = self.chain[1:3]

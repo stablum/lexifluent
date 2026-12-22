@@ -117,7 +117,7 @@ class SentenceGradingTests(unittest.TestCase):
     def test_uncertainty_is_not_retried_into_false_confidence(self):
         """Leave ambiguous grading for review; e.g. the repair loop fixes contracts, not the model's lack of confidence."""
 
-        grade = self.grade.model_copy(update={"confident": False})
+        grade = self.grade.model_copy(update={"confident": False, "errors": []})
         self.request.return_value = self._response(grade)
         with self.assertRaisesRegex(ValueError, "uncertain"):
             self.engine.check(self.row["id"], lambda _: None)
@@ -168,6 +168,32 @@ class SentenceGradingTests(unittest.TestCase):
         grade.orient(fixtures.ENGLISH, fixtures.DUTCH)
         with self.assertRaisesRegex(ValueError, "answer language"):
             grade.check(self.answer, self.row["content"], "to_learning")
+
+    def test_whole_answer_error_needs_evidence_for_every_omitted_word(self):
+        """Link an unrelated answer only when the grader cited all failed targets in the original."""
+        doc = dict(direction="to_learning", exercise=self.row["content"], learner_answer="Ik slaap altijd.")
+        grade = self.grade.model_copy(deep=True)
+        for word in grade.words:
+            word.meaning_correct = word.target_used = False
+            word.form_correct = None
+            for form in word.forms:
+                form.correct = False
+        error, = grade.errors
+        error.evidence, error.correction = doc["learner_answer"], grade.corrected
+        forms = [part for w in doc["exercise"]["words"] for part in w["reference_forms"]]
+        error.source_forms = forms[:-1]
+        grade.reconcile_omissions(doc)
+        self.assertTrue(all(form.correct is None for word in grade.words for form in word.forms))
+        self.assertEqual(error.word_ids, [])
+        for citations in (forms, [doc["exercise"]["reference_text"]]):
+            with self.subTest(citations=citations):
+                error.source_forms = citations
+                self.request.reset_mock()
+                self.request.return_value = self._response(grade)
+                result = sentence_generate.SentenceGenerator(pair=language_pairs.DEFAULT).grade(doc)
+                self.assertFalse(result.correct)
+                self.assertEqual(result.errors[0].word_ids, [word.word_id for word in grade.words])
+                self.request.assert_called_once()
 
     def test_novel_correction_requires_alignment_with_original_prompt(self):
         """A correct failure verdict cannot endorse unrelated feedback, e.g. a translation of the mistake."""
@@ -221,6 +247,19 @@ class SentenceGradingTests(unittest.TestCase):
             generator.grade(doc)
         names = [call.args[1]["text"]["format"]["name"] for call in self.request.call_args_list]
         self.assertEqual(names, ["grade", "auditdecision", "auditdecision"])
+
+    def test_rejection_with_invented_alignment_retries_only_review(self):
+        """A fabricated Italian fragment must not overrule a valid German reordering."""
+        learning = "Heute Abend trinken wir einen sehr guten Wein."
+        reference = "Stasera berremo un vino molto buono."
+        doc = dict(direction="to_learning", exercise=dict(learning_text=learning, reference_text=reference))
+        bad = dict(valid=False, reason="Invalid verb",
+                   links=[dict(learning_text=[learning], reference_text=["trinken wir"])])
+        good = dict(valid=True, reason="", links=[dict(learning_text=[learning], reference_text=[reference])])
+        self.request.side_effect = [{"output_text": json.dumps(reply)} for reply in (bad, good)]
+        generator = sentence_generate.SentenceGenerator(pair=language_pairs.LanguagePair.parse("de-it"))
+        self.assertIsNone(generator._check_translation(doc, learning))
+        self.assertIn("absent", json.loads(self.request.call_args.args[1]["input"])["response_error"])
 
     def test_separated_evidence_still_needs_coverage(self):
         """Interpret ellipses as two fragments, e.g. 'bere ... acqua' cannot cover missing 'solo'."""

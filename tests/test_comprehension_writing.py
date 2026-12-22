@@ -8,6 +8,7 @@ from unittest import mock
 
 from lexifluent import comprehension as comp
 from lexifluent import comprehension_generate, comprehension_service, library_db, openai_client
+from lexifluent import vocabulary_learning as learning
 from tests import comprehension_fixtures as fixtures
 
 
@@ -50,6 +51,11 @@ class WritingTests(unittest.TestCase):
                     if q.kind == 'mc':
                         self.assertTrue(q.choices[q.correct_idx].text.startswith('Om eerst'))
                         self.assertEqual(q.answer, q.choices[q.correct_idx].text)
+                    else:
+                        self.assertTrue(q.prompt.endswith('Is het besluit al definitief?'))
+                        self.assertEqual([point.key for point in q.rubric], ['p1', 'p2'])
+                        self.assertEqual(q.answer, ' '.join(point.text for point in q.rubric))
+                        self.assertNotIn(q.rubric[1].text, q.prompt)
 
     def test_interrupted_question_batches_resume_after_restart(self):
         """A rate limit on batch two must not spend quota on the same passage or first three questions again."""
@@ -130,6 +136,57 @@ class WritingTests(unittest.TestCase):
                 generator.grade(document)
             call.assert_called_once()
 
+    def test_bad_optional_word_spans_never_repeat_a_content_grade(self):
+        """Replay the HP correction of Koffer to Buch, including the German span in the Italian field."""
+        generator = comprehension_generate.Generator(pair=self.db.pair)
+        passage = self.provider.generate(dict(options=self.opts.model_dump(), words=[]))
+        question = passage.questions[-1]
+        answer = "Er ließ einen Koffer zurück."
+        question.word_ids = [11]
+        document = dict(question=question.model_dump(), learner_answer=answer, targets=[dict(word_id=11, forms=["Buch"])])
+        grade = self.provider.grade(document)
+        grade.words[0].correct = False
+        grade.corrected = "Er hinterließ ein altes Buch."
+        grade.reference_translation = "Lasciò un vecchio libro."
+        for criterion in grade.criteria:
+            criterion.met = False
+        fix = learning.Correction(typed="Koffer", learning_text=["Buch"], reference_text=["libro"],
+                                  intended=learning.Lexeme(lemma="Buch", meaning="libro", part_of_speech="noun"),
+                                  confused=None, note="Im Text steht Buch.")
+        bad = fix.model_copy(update={"reference_text": ["Buch"]})
+        wrong = fix.model_copy(update={"learning_text": ["Koffer"]})
+        for proposals, kept in (([bad, wrong], []), ([bad, fix, fix], [fix])):
+            grade.vocabulary = proposals
+            with self.assertRaisesRegex(ValueError, "reference_text"):
+                grade.check(answer, question)
+            with mock.patch("lexifluent.openai_client.responses_api_request") as call:
+                call.return_value = {"output_text": grade.model_dump_json()}
+                result = generator.grade(document)
+                call.assert_called_once()
+            self.assertEqual((result.score, result.corrected, result.vocabulary), (0, grade.corrected, kept))
+            self.assertIsNone(result.words[0].correct)
+        document["targets"][0]["forms"] = ["Koffer"]
+        grade.ground_feedback(document)
+        self.assertIs(grade.words[0].correct, False)
+
+    def test_explicit_spelling_change_keeps_full_content_credit(self):
+        """Replay a provider's contradictory language flag and empty trailing annotation, e.g. Buuch."""
+        passage = self.provider.generate(dict(options=self.opts.model_dump(), words=[]))
+        document = dict(question=passage.questions[-1].model_dump(), learner_answer="Er hinterließ ein altes Buuch.")
+        grade = self.provider.grade(document)
+        for criterion in grade.criteria:
+            criterion.met = True
+        grade.corrected = "Er hinterließ ein altes Buch."
+        typo = comp.Error(kind="spelling", evidence="Buuch", correction="Buch", explanation="Nur ein u.")
+        grade.errors = [typo, comp.Error(kind="grammar", evidence="", correction="", explanation="")]
+        paraphrase = grade.model_copy(update={"corrected": "Ein altes Buch blieb zurück."})
+        for result in (grade, paraphrase):
+            result.ground_feedback(document)
+            self.assertEqual(result.errors, [typo])
+            self.assertEqual(result.score, 1)
+        self.assertFalse(grade.language_correct)
+        self.assertTrue(paraphrase.language_correct)
+
     def test_audit_cannot_approve_an_unasked_rubric_requirement(self):
         """Repair only a question with a hidden demand, e.g. repeating context already in the prompt."""
         passage = self.provider.generate(dict(options=self.opts.model_dump(), words=[]))
@@ -141,6 +198,33 @@ class WritingTests(unittest.TestCase):
         audit.questions[-1].unasked_criteria = ["unknown"]
         with self.assertRaises(comp.AuditIncomplete):
             audit.check(passage)
+
+    def test_private_sentence_numbers_need_focused_repair(self):
+        """A listening question cannot expect the learner to find sentence five in the writer's map."""
+        passage = self.provider.generate(dict(options=self.opts.model_dump(), words=[]))
+        question = passage.questions[1]
+        for label in ("Satz 5", "zin 12", "sentence #3", "frase 8"):
+            question.prompt = f"Was wird in {label} beschrieben?"
+            with self.subTest(label=label), self.assertRaisesRegex(comp.DraftRejected, "private sentence") as issue:
+                passage.check(self.opts, set())
+            self.assertEqual([item.key for item in issue.exception.questions], [question.key])
+        question.prompt = "Welche Rolle spielt die Zahl 5 im Text?"
+        passage.check(self.opts, set())
+
+    def test_same_evidence_and_reordered_reason_repeat_one_fact(self):
+        """Catch the HP's duplicate advantage and why questions even when German moves the verb."""
+        opts = fixtures.options(mc=0, open=2)
+        passage = self.provider.generate(dict(options=opts.model_dump(), words=[]))
+        first, second = passage.questions
+        first.prompt = "Welchen Vorteil bietet die Digitalisierung für arbeitende Menschen?"
+        second.prompt = "Warum ist die Digitalisierung besonders für Berufstätige vorteilhaft?"
+        first.answer = "Behördengänge können durch Online-Dienste schneller erledigt werden."
+        second.answer = "Weil Behördengänge durch Online-Dienste schneller erledigt werden können."
+        with self.assertRaisesRegex(comp.DraftRejected, "repeats") as issue:
+            passage.check(opts, set())
+        self.assertEqual([item.key for item in issue.exception.questions], [second.key])
+        second.answer = "Weil die Online-Dienste auch unterwegs verfügbar sind."
+        passage.check(opts, set())
 
     def test_bad_citation_then_broken_retry_preserves_neighbouring_questions(self):
         """Resume a sparse HP-sized draft, e.g. retry five without losing six or publishing seven."""

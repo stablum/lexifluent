@@ -94,7 +94,7 @@ class SoundPreparationTests(unittest.TestCase):
             ready._speech = None
             ready._check_verb_index = lambda: None
             try:
-                policy = practice_ready.question_policy(engine)
+                policy = practice_ready.question_policy(engine, track.direction)
                 for voice in ("first", "replacement"):
                     speech.profile = voice
                     ready.check()

@@ -467,6 +467,11 @@ class ComprehensionTests(unittest.TestCase):
         self.assertEqual(queue.claim(owner)['id'], row['id'])
         graded = self.engine.check(row['id'], lambda _: None)
         queue.done(row['id'], owner)
+        # A numeric ID alone previously left the reviewer guessing which word to score.
+        targets = self.db.comprehension_passage(row['passage_id'])['content']['targets']
+        expected = [t for t in targets if t['word_id'] in row['content']['word_ids']]
+        self.assertTrue(expected)
+        self.assertEqual(self.provider.graded[-1]['targets'], expected)
         self.assertEqual(graded['score'], .5)
         daily, = practice_score.daily(self.db)
         self.assertEqual((daily.score, daily.answers, daily.modes[0].track),
@@ -474,6 +479,28 @@ class ComprehensionTests(unittest.TestCase):
         self.assertTrue(graded['language_correct'])
         self.assertEqual(practice_activity.read(self.db).answers, 1)
         self.assertEqual(practice_activity.read(self.db).week[-1].comprehension_read, 1)
+
+    def test_factual_replacement_is_not_a_word_order_failure(self):
+        """A false provider label must not lower writing accuracy, e.g. Koffer instead of Buch."""
+        row = self._open(self._start(), kind='open')
+        answer = 'Er ließ einen Koffer zurück.'
+        self.db.comprehension_submit(row['id'], answer, 2300)
+        grade = self.provider.grade(dict(question=row['content'], learner_answer=answer))
+        grade.language_correct = False
+        error = comp.Error(kind='word_order', evidence=answer, correction='Er hinterließ ein altes Buch.',
+                           explanation='Grammatikalisch korrekt, aber inhaltlich falsch.')
+        grade.errors = [error]
+        self.provider.grade_result = grade
+        result = self.engine.check(row['id'], lambda _: None)
+        self.assertEqual(result['score'], .5)
+        self.assertIsNone(result['language_correct'])
+        self.assertIsNone(result['grade']['language_correct'])
+        error.evidence = 'Er einen Koffer ließ zurück.'
+        error.correction = answer
+        self.assertTrue(error.shows_language_error())
+        error.kind = 'spelling'
+        error.evidence, error.correction = 'Kofer', 'Koffer'
+        self.assertTrue(error.shows_language_error())
 
     def test_typed_real_word_confusion_adds_both_lemmas_and_shared_failures(self):
         """Connect open comprehension to ordinary word practice; e.g. zekerder for veiliger teaches both safely sourced dictionary identities."""

@@ -20,6 +20,7 @@ from lexifluent import practice
 from lexifluent import practice_activity
 from lexifluent import verb_practice as verbs
 from lexifluent import verb_generate
+from lexifluent import verb_forms
 from lexifluent import verb_service
 from lexifluent import verb_stats
 from lexifluent import verb_syllabus
@@ -28,6 +29,17 @@ from lexifluent import task_cancel
 
 class VerbTests(unittest.TestCase):
     """Check actual durable behavior; e.g. uncertain corrections cannot become adaptive failure evidence."""
+
+    def test_form_repetitions_do_not_discard_the_batch(self):
+        """Keep distinct alternatives for audit, e.g. a writer repeating the primary form on the HP."""
+        rows = [dict(target_id=1, answer="vind", alternatives=["vind"], explanation="First person."),
+                dict(target_id=2, answer="hebt", alternatives=["Hebt", "heeft", "heeft"], explanation="Formal u.")]
+        first, second = verb_forms.Drafts(questions=rows).questions
+        self.assertEqual(first.alternatives, [])
+        self.assertEqual(second.alternatives, ["heeft"])
+        for invalid in ("vind.", "ik vind", ""):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                verb_forms.Draft(**dict(rows[0], alternatives=[invalid]))
 
     def setUp(self) -> None:
         """Create a fresh catalog with no captured vocabulary; e.g. verb practice stands on its own."""
@@ -294,7 +306,8 @@ class VerbTests(unittest.TestCase):
                                {"output_text": grade.model_dump_json()}]
         provider = verb_generate.VerbGenerator(pair=language_pairs.DEFAULT)
         result = provider.generate([target])
-        checked = provider.grade({"target": target, "exercise": row["content"], "learner_answer": "Jij werk vandaag."})
+        answer = f"Jij {grade.errors[0].evidence} vandaag."
+        checked = provider.grade({"target": target, "exercise": row["content"], "learner_answer": answer})
         self.assertTrue(result[0]["verdict"]["valid"])
         self.assertFalse(checked.correct)
         self.assertEqual(request.call_count, 3)
@@ -304,6 +317,35 @@ class VerbTests(unittest.TestCase):
             self.assertEqual(payload["reasoning"], {"effort": "medium"})
             self.assertTrue(payload["text"]["format"]["strict"])
             self.assertFalse(payload["store"])
+
+    @mock.patch("lexifluent.openai_client.responses_api_request")
+    def test_incomplete_verb_diagnostics_retry_once_unless_uncertain(self, request):
+        """Repair a missing explanation while preserving an uncertain verdict, e.g. an unrelated sentence."""
+        row = self.db.verb_current(self._round())
+        grade = self.provider.grade({"target": row, "exercise": row["content"]})
+        doc = dict(target={"lemma": row["lemma"]}, exercise=row["content"],
+                   learner_answer=f"Jij {grade.errors[0].evidence} vandaag.")
+        provider = verb_generate.VerbGenerator(pair=language_pairs.DEFAULT)
+        incomplete = grade.model_copy(update={"errors": []}, deep=True)
+        for axis in incomplete.axes:
+            if axis.axis == "structure":
+                axis.correct = False
+        diagnostics = {"subject": grade.errors[0].model_dump(), "structure": "correct"}
+        request.side_effect = [{"output_text": incomplete.model_dump_json()}, {"output_text": json.dumps(diagnostics)}]
+        self.assertEqual(provider.grade(doc), grade)
+        retry = json.loads(request.call_args.args[1]["input"])
+        self.assertEqual(retry["learner_answer"], doc["learner_answer"])
+        self.assertEqual(retry["proposed_correction"], grade.corrected)
+        request.side_effect = [{"output_text": incomplete.model_dump_json()},
+                               {"output_text": '{"subject": null, "structure": "correct"}'}]
+        with self.assertRaisesRegex(ValueError, "could not be verified"):
+            provider.grade(doc)
+        request.reset_mock(side_effect=True)
+        incomplete.confident = False
+        request.return_value = {"output_text": incomplete.model_dump_json()}
+        with self.assertRaisesRegex(ValueError, "uncertain"):
+            provider.grade(doc)
+        request.assert_called_once()
 
     def test_reporting_one_variant_replays_remaining_valid_review(self) -> None:
         """Rebuild rather than erase unrelated progress; e.g. another checked variant of the same target remains valid."""

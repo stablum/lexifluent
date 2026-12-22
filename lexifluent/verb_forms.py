@@ -58,15 +58,16 @@ class Draft(practice.Content):
 
     @pd.model_validator(mode="after")
     def check_forms(self) -> Draft:
-        """Reject punctuated, duplicated or subject-led answers before they can become practice questions."""
+        """Validate every surface before deduplication, e.g. ‘vind’ repeated as its own alternative."""
 
         forms = [self.answer, *self.alternatives]
-        normalized_forms = {normalized(form) for form in forms}
         subjects = {*Options.subjects, "je", "ze", "zij", "we"}
-        if len(normalized_forms) != len(forms) or any(
-            not _FORM.fullmatch(form) or len(form) > 120 or form.split()[0].lower() in subjects for form in forms
-        ):
-            raise ValueError("Expected distinct verb forms without subjects or sentence punctuation")
+        distinct = {}
+        for form in forms:
+            if not _FORM.fullmatch(form) or len(form) > 120 or form.split()[0].lower() in subjects:
+                raise ValueError("Expected verb forms without subjects or sentence punctuation")
+            distinct.setdefault(normalized(form), form)
+        self.alternatives = list(distinct.values())[1:]
         return self
 
 

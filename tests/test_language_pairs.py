@@ -19,6 +19,7 @@ from lexifluent import library_workers
 from lexifluent import ai_http
 from lexifluent import ai_profiles
 from lexifluent import library_ai_settings
+from lexifluent import library_app
 from lexifluent import library_locale
 from lexifluent import app, language_pairs, library_artifacts, library_db, library_language_pairs
 from lexifluent import library_pipeline, library_practice, library_practice_ready, library_types
@@ -35,6 +36,19 @@ _SRT = "1\n00:00:00,000 --> 00:00:02,000\n{line}\n\n"
 
 class LanguagePairTests(unittest.TestCase):
     """Run isolated catalogs without real downloads or model calls."""
+
+    @staticmethod
+    def _close_sessions(sessions):
+        """Drain Qt work before removing temp catalogs, e.g. a Windows startup backup can still hold SQLite open."""
+        qt = sessions.parent()
+        for window, preparation in sessions._sessions.values():
+            preparation.stop()
+            window._prepare_to_quit()
+            window.hide()
+            window.deleteLater()
+        library_app._drain_workers(qt)
+        sessions.deleteLater()
+        qt.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
 
     def test_existing_catalog_and_new_pair_keep_independent_history(self) -> None:
         """Use the same channel and term in two pairs without sharing either schedule."""
@@ -313,14 +327,11 @@ class LanguagePairTests(unittest.TestCase):
             base = Path(tmp).resolve()
             registry = language_pairs.Registry(base)
             sessions = library_language_pairs.Sessions(registry, {"python": Path(sys.executable)}, qt)
+            cleanup.callback(self._close_sessions, sessions)
             original = sessions.window(registry.active)
             default_pair = registry.active
-            cleanup.callback(original._prepare_to_quit)
-            cleanup.callback(original.hide)
             sessions._switch(italian)
             other = sessions.window(italian)
-            cleanup.callback(other._prepare_to_quit)
-            cleanup.callback(other.hide)
             other_tabs = other._workspace_tabs
             provider_tab = next(idx for idx in range(other_tabs.count()) if other_tabs.tabText(idx) == "AI providers")
             other_tabs.setCurrentIndex(provider_tab)
@@ -433,13 +444,7 @@ class LanguagePairTests(unittest.TestCase):
                 self.assertIsNotNone(quiz._empty, quiz._prompt.text())
                 self.assertEqual(quiz._empty.reason, "no_words")
             finally:
-                window._prepare_to_quit()
-                window.hide()
-                QtCore.QThreadPool.globalInstance().waitForDone(10000)
-                # Disconnect late update notices before the next test pumps Qt events.
-                sessions.deleteLater()
-                window.deleteLater()
-                qt.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
+                self._close_sessions(sessions)
 
     def test_english_passage_prefetch_uses_workers_ai_before_italian_sidebar_entry(self) -> None:
         """Use Workers AI on a fresh English–Italian catalog, then join its existing audit from the sidebar."""
@@ -524,14 +529,7 @@ class LanguagePairTests(unittest.TestCase):
                 self.assertEqual(db.comprehension_summary(panel.round_id)["submitted"], 0)
             finally:
                 release.set()
-                preparation.stop()
-                preparation._pool.waitForDone(10000)
-                window._prepare_to_quit()
-                window.hide()
-                QtCore.QThreadPool.globalInstance().waitForDone(10000)
-                sessions.deleteLater()
-                window.deleteLater()
-                qt.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
+                self._close_sessions(sessions)
 
     def test_new_pair_requires_an_explicit_learning_language(self) -> None:
         """Keep the learner's current reference language and wait for a new learning-language choice."""
@@ -556,14 +554,15 @@ class LanguagePairTests(unittest.TestCase):
         app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
         with (
             tempfile.TemporaryDirectory() as tmp,
+            ExitStack() as cleanup,
             mock.patch.object(vocabulary_worker.VocabularyService, "resume"),
             mock.patch.object(library_practice_ready.PracticeReady, "check"),
         ):
             base = Path(tmp)
             registry = language_pairs.Registry(base)
             sessions = library_language_pairs.Sessions(registry, {"python": Path(sys.executable)}, app)
+            cleanup.callback(self._close_sessions, sessions)
             original = sessions.window(registry.active)
-            self.addCleanup(original._prepare_to_quit)
             original._ui.header.search.setText("Dutch search")
             original.pair_menu.aboutToShow.emit()
             dialog = library_language_pairs.PairDialog
@@ -573,7 +572,6 @@ class LanguagePairTests(unittest.TestCase):
             ):
                 original.pair_menu.actions()[-1].trigger()
             other = sessions.window(_PAIR)
-            self.addCleanup(other._prepare_to_quit)
             self.assertTrue(other.isVisible())
             self.assertFalse(original.isVisible())
             self.assertEqual(language_pairs.Registry(base).active, _PAIR)
@@ -590,7 +588,3 @@ class LanguagePairTests(unittest.TestCase):
             self.assertEqual(original._ui.header.search.text(), "Dutch search")
             self.assertTrue(original.isVisible())
             self.assertEqual(language_pairs.Registry(base).active, language_pairs.DEFAULT)
-            original._prepare_to_quit()
-            other._prepare_to_quit()
-            original.hide()
-            other.hide()

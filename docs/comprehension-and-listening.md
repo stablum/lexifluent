@@ -40,11 +40,20 @@ five again. Retrying with the same options and provider configuration fills
 only empty slots, even after restart.
 The draft stays unavailable for practice until the entire set passes review.
 The writer cites sentence numbers and Lexifluent copies the original
-text into the evidence. Optional vocabulary tags without matching
+text into the evidence. The numbers are private. The reviewer checks that
+a listener can answer without them, and local checks catch common leaks
+such as *Satz 5* or *sentence 3*. Optional vocabulary tags without matching
 forms in the text are dropped. Lexifluent shuffles the supported choice among
 three distractors and flags answers that stand out by length. A repeated
 prompt or the same answer tied to the same supporting sentence triggers
-repair of the later question. The other questions stay in place.
+repair of the later question. This includes longer answers that reuse the
+same words in a different order. The other questions stay in place.
+
+Each point of a newly written open question pairs a visible request with
+a short sample answer. Lexifluent joins the requests into the displayed
+question and uses the same answer parts for the model answer and scoring
+criteria. For example, earning separate credit for an object and its purpose
+requires asking about both. Equivalent wording still earns credit.
 
 Independent review has a required response slot for each question. It solves every choice
 question without the proposed answer key, checking that exactly one option is
@@ -52,7 +61,7 @@ supported and the other plausible answers are wrong for a concrete reason.
 It flags open questions whose scoring criteria demand an unrequested detail,
 repeat a given fact or would deny the example answer full credit. For
 example, asking which object someone used should not require restating
-why they used it. From 0.8.30, fresh rounds use the new review rules. A
+why they used it. From 0.8.33, fresh rounds use the new review rules. A
 partly written passage from the previous policy can finish under the new
 review. Existing sessions and recorded grades retain their original rubric.
 Questions cover detail, inference, cause, argument, tone and reference; weak
@@ -92,12 +101,23 @@ Partial comprehension is the proportion of fixed content criteria met; accurate
 paraphrases are accepted and grammar is tracked separately. A 50% content answer
 therefore shows real progress even when the whole answer is not yet correct.
 The grader must return the exact rubric keys and the selected word IDs.
+It receives each selected word's forms from the passage. A negative word
+rating requires those forms in the learner's reply. A genuine lexical mix-up
+can still be learned separately through dictionary verification. Lexifluent drops
+optional dictionary proposals with unsupported text spans or duplicate
+lemmas without repeating the content assessment. Remaining proposals
+still need independent verification.
 An incomplete or malformed assessment gets one repair attempt. An explicitly
 uncertain assessment stays pending for the learner to retry.
 Pending or failed corrections have no fabricated zero score. If the grader
 repeats an incomplete answer unchanged, feedback shows the reviewed example
-instead. A language failure with no recorded error or verified vocabulary
-correction is excluded from writing accuracy. Corrections retain localized
+instead. To count against writing accuracy, a language failure needs a
+specific grammar or spelling change, a reordering of the same words or a
+verified vocabulary correction. A factual substitution alone leaves writing
+accuracy unassessed. If the grader identifies a spelling mistake whose
+single edit exactly reproduces the corrected answer, a contradictory
+language pass is corrected while full comprehension credit is preserved.
+Corrections retain localized
 hover annotations, rubric points, explanations and supporting evidence.
 Independent dictionary-check failures retain the semantic
 grade proposal, so retrying does not repeat the completed grading request.

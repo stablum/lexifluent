@@ -116,8 +116,8 @@ class ComprehensionReviewDbMixin:
             grade.check(row['answer_text'], question)
             feedback = grade.model_dump(mode='json')
             feedback.update(correct=grade.score == 1, evidence=[e.model_dump() for e in question.evidence])
-          # An unsupported language failure (e.g. a grammatical non-answer) cannot count against writing accuracy.
-            if not (grade.language_correct or grade.errors or grade.vocabulary):
+            # A correction to the facts alone supplies no evidence about writing accuracy.
+            if not (grade.language_correct or grade.vocabulary or any(e.shows_language_error() for e in grade.errors)):
                 feedback['language_correct'] = None
             self._comprehension_result(conn, row, feedback, grade.score, feedback['language_correct'], policy)
             for word in grade.words:

@@ -186,7 +186,8 @@ class OrderTests(unittest.TestCase):
         tiles = draft.prompt_blocks[:len(draft.tiles)]
         alt = tiles[1:] + tiles[:1]
         result = {"q_1": dict(rejection="", orders=[tiles, alt])}
-        incomplete = dict(valid=True, reason="", links=[dict(learning_text=["ik"], reference_text=["I"])])
+        incomplete = dict(valid=True, reason="", situation_issue="", target_issue="",
+                          links=[dict(learning_text=["ik"], reference_text=["I"])])
         with (
             mock.patch("lexifluent.word_order_generate.random.shuffle", lambda bank: bank.reverse()),
             mock.patch("lexifluent.openai_client.responses_api_request") as call,
@@ -206,12 +207,21 @@ class OrderTests(unittest.TestCase):
             self.assertEqual(order["minItems"], len(tiles))
             confirmed = json.loads(review["input"])["questions"]["q_1"]
             self.assertEqual(confirmed["learning_text"], draft.learning_text)
+            self.assertEqual((confirmed["lemma"], confirmed["meaning"], confirmed["target_form"]),
+                             (target["lemma"], target["meaning"], draft.target_form))
             self.assertEqual(confirmed["alternatives"], {"alt_1_0": " ".join(draft.tiles[1:] + draft.tiles[:1])})
             incomplete["links"] = [dict(learning_text=[draft.learning_text], reference_text=[draft.reference_text])]
             call.side_effect = [{"output_text": json.dumps(obj)} for obj in (result, audit)]
             verdict, = generator.audit([(target, draft)], opts.variant)
             verdict.check(draft)
             self.assertEqual(verdict.orders, [list(range(len(tiles)))])
+            for field in ("situation_issue", "target_issue"):
+                with self.subTest(field=field):
+                    audit["q_1"] = dict(incomplete, **{field: "Unsupported detail"})
+                    call.side_effect = [{"output_text": json.dumps(obj)} for obj in (result, audit)]
+                    verdict, = generator.audit([(target, draft)], opts.variant)
+                    self.assertFalse(verdict.valid)
+                    self.assertEqual(verdict.reason, "Unsupported detail")
 
     def test_structural_repair_keeps_word_and_pattern_within_budget(self):
         """A duplicated tile gets one targeted retry, e.g. no third draft for a one-question round."""

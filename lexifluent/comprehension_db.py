@@ -26,7 +26,7 @@ class ComprehensionDbMixin(comprehension_review_db.ComprehensionReviewDbMixin):
             row = conn.execute(
                 "SELECT t.*,json_type(body_json,'$.kinds') IS NOT NULL AS writing "
                 "FROM comprehension_passages t WHERE reasoning=:reasoning "
-                "AND (version=:version OR (:version=3 AND version=2 AND validation_json IS NULL)) "
+                "AND (version=:version OR (:version=4 AND version IN (2,3) AND validation_json IS NULL)) "
                 "AND (model=:model OR (validation_json IS NOT NULL AND includes_models(model,:model))) "
                 "AND flagged_at IS NULL AND error='' AND (content_key=:exact OR "
                 "(validation_json IS NOT NULL AND json_remove(content_key,'$.mc','$.open')=json(:passage) "
