@@ -44,13 +44,13 @@ class CleanupDbMixin:
     """Keep deliberate removal separate from linguistic uncertainty; e.g. rare but valid compounds remain untouched."""
 
     @staticmethod
-    def _word_allowed(conn, language: str, lemma: str) -> bool:
+    def allowed(conn, language: str, lemma: str) -> bool:
         """Prevent automatic reimport of a reviewed error; e.g. a cached compound cannot resurrect a removed nonword."""
 
         norm = vocabulary.normalized(lemma.strip())
         return conn.execute("SELECT 1 FROM vocab_exclusions WHERE language=? AND lemma_norm=?", (language, norm)).fetchone() is None
 
-    def _exclude_words(self, conn, decisions: list[dict]) -> list[tuple[str, list[int]]]:
+    def exclude(self, conn, decisions: list[dict]) -> list[tuple[str, list[int]]]:
         """Archive exact source links and return each lemma with its lookups; e.g. one spelling removed in two languages stays two entries."""
 
         removed, now = [], time.time()
@@ -58,7 +58,7 @@ class CleanupDbMixin:
             language, lemma = decision["language"], vocabulary.normalized(decision["lemma"])
             if not decision["reason"].strip() or not decision["evidence"]:
                 raise ValueError("Removal needs reviewed contextual evidence")
-            if not self._word_allowed(conn, language, lemma):
+            if not self.allowed(conn, language, lemma):
                 continue
             ids = [row[0] for row in conn.execute(
                 "SELECT l.id FROM vocab_lookups l JOIN vocab_words w ON w.id=l.word_id "
@@ -86,7 +86,7 @@ class CleanupDbMixin:
             removed.append((lemma, ids))
         return removed
 
-    def repair_vocabulary(self, repairs: list[dict]) -> list[dict]:
+    def repair(self, repairs: list[dict]) -> list[dict]:
         """Correct established spellings in place, restoring any quarantine first; e.g. eindoordeel keeps its original word review."""
 
         repaired = []
@@ -142,4 +142,4 @@ class CleanupDbMixin:
                 conn.execute("UPDATE vocab_words SET normalized=? WHERE id=? AND normalized=?", (norm, row["word_id"], vocabulary.normalized(old)))
         conn.execute("DELETE FROM vocab_additions WHERE source_id IN (SELECT id FROM vocab_audit_sources WHERE lookup_id=?)", (row["id"],))
         conn.execute("DELETE FROM vocab_audit_sources WHERE lookup_id=?", (row["id"],))
-        self._accretion_compound(conn, row["id"])
+        self.audit_compound(conn, row["id"])

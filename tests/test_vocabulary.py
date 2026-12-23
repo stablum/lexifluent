@@ -66,7 +66,7 @@ class VocabularyTests(unittest.TestCase):
         """Use the production context cache key; e.g. different videos can share one lookup."""
 
         selection = self._selection(event_id, source)
-        return self._db.save_word(selection, self._translator.cache_identity(selection.context))
+        return self._db.vocab.save(selection, self._translator.cache_identity(selection.context))
 
     def test_history_retains_repeats_and_distinct_video_counts(self) -> None:
         """Count intentional repeats independently of shared translations and transport replays."""
@@ -76,14 +76,14 @@ class VocabularyTests(unittest.TestCase):
         self._save("b")
         other = self._save("c", "second")
         self.assertEqual(first["id"], other["id"])
-        summary = self._db.word_summary()[0]
+        summary = self._db.vocab.summary()[0]
         self.assertEqual((summary["clicks"], summary["videos"]), (3, 2))
-        history = self._db.word_history("nl", "liep")
+        history = self._db.vocab.history("nl", "liep")
         self.assertEqual(len(history), 3)
         self.assertEqual(history[0]["surface"], "liep")
         self.assertEqual(history[0]["position_seconds"], 2.75)
         self.assertEqual((history[0]["cue_start_ms"], history[0]["cue_end_ms"]), (1000, 5000))
-        self.assertEqual(self._db.word_marks("youtube:first"), {("nl", 1000, "Ik liep, liep naar huis.", 3)})
+        self.assertEqual(self._db.vocab.marks("youtube:first"), {("nl", 1000, "Ik liep, liep naar huis.", 3)})
         with self._db._connect() as conn:
             self.assertEqual(conn.execute("PRAGMA foreign_key_check").fetchall(), [])
             self.assertEqual(conn.execute("PRAGMA quick_check").fetchone()[0], "ok")
@@ -103,29 +103,29 @@ class VocabularyTests(unittest.TestCase):
         """Keep storage independent of network state; e.g. fix a missing API key later."""
 
         saved = self._save("a")
-        self._db.claim_word_lookup("owner")
-        self._db.finish_word_lookup(saved["id"], "owner", "network unavailable")
-        self.assertEqual(self._db.word_summary()[0]["failed"], 1)
-        self.assertEqual(self._db.retry_word_lookups(), 1)
-        claimed = self._db.claim_word_lookup("next")
-        self._db.finish_word_lookup(claimed["id"], "next", MEANING)
-        result = self._db.word_summary()[0]
+        self._db.vocab.claim_lookup("owner")
+        self._db.vocab.finish_lookup(saved["id"], "owner", "network unavailable")
+        self.assertEqual(self._db.vocab.summary()[0]["failed"], 1)
+        self.assertEqual(self._db.vocab.retry_lookups(), 1)
+        claimed = self._db.vocab.claim_lookup("next")
+        self._db.vocab.finish_lookup(claimed["id"], "next", MEANING)
+        result = self._db.vocab.summary()[0]
         self.assertEqual((result["clicks"], result["meaning"], result["lemma"]), (1, "walked", "lopen"))
-        self.assertEqual(self._db.word_summary(by_lemma=True)[0]["word_key"], "lopen")
+        self.assertEqual(self._db.vocab.summary(by_lemma=True)[0]["word_key"], "lopen")
 
     def test_lease_excludes_concurrent_workers_and_late_completions(self) -> None:
         """Recover expired jobs without allowing old requests to overwrite current results."""
 
         saved = self._save("a")
-        self.assertIsNotNone(self._db.claim_word_lookup("old"))
-        self.assertIsNone(self._db.claim_word_lookup("new"))
+        self.assertIsNotNone(self._db.vocab.claim_lookup("old"))
+        self.assertIsNone(self._db.vocab.claim_lookup("new"))
         with self._db._connect() as conn:
             conn.execute("UPDATE vocab_lookups SET lease_until=0")
-        self.assertIsNotNone(self._db.claim_word_lookup("new"))
-        self._db.finish_word_lookup(saved["id"], "old", "late failure")
-        self.assertEqual(self._db.word_lookup(saved["id"])["state"], "working")
-        self._db.finish_word_lookup(saved["id"], "new", MEANING)
-        self.assertEqual(self._db.word_lookup(saved["id"])["state"], "ready")
+        self.assertIsNotNone(self._db.vocab.claim_lookup("new"))
+        self._db.vocab.finish_lookup(saved["id"], "old", "late failure")
+        self.assertEqual(self._db.vocab.lookup(saved["id"])["state"], "working")
+        self._db.vocab.finish_lookup(saved["id"], "new", MEANING)
+        self.assertEqual(self._db.vocab.lookup(saved["id"])["state"], "ready")
 
     def test_changed_sentence_never_reuses_a_spelling_only_translation(self) -> None:
         """Include context in cache identity; e.g. `bank` can have different meanings."""
@@ -159,9 +159,9 @@ class VocabularyTests(unittest.TestCase):
             service.submit(self._selection("b", "second"), replies.append)
             wait_for(lambda: len(replies) >= 2)
             self.assertTrue(all(reply["saved"] for reply in replies[:2]))
-            self.assertEqual(self._db.word_summary()[0]["clicks"], 2)
+            self.assertEqual(self._db.vocab.summary()[0]["clicks"], 2)
             release.set()
-            wait_for(lambda: self._db.word_summary()[0]["state"] == "ready")
+            wait_for(lambda: self._db.vocab.summary()[0]["state"] == "ready")
             self.assertEqual(translator.translate.call_count, 1)
         finally:
             release.set()
@@ -180,7 +180,7 @@ class VocabularyTests(unittest.TestCase):
             service.submit(self._selection(str(idx)), lambda _: None)
         service.close()
         service._threads[1].join(3)
-        self.assertEqual(self._db.word_summary()[0]["clicks"], 8)
+        self.assertEqual(self._db.vocab.summary()[0]["clicks"], 8)
 
     def test_player_capture_rejects_bad_indices_and_binds_source(self) -> None:
         """Validate messages against the launch transcript; e.g. another GUI selection is irrelevant."""

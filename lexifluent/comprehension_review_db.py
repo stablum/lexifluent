@@ -78,7 +78,7 @@ class ComprehensionReviewDbMixin:
         """Record at most one observation per word and skill; e.g. a confirmed lexical mistake wins over an overlapping target success."""
 
         lookup = conn.execute('SELECT word_id,lemma FROM vocab_lookups WHERE id=?', (lookup_id,)).fetchone()
-        if not self._word_allowed(conn, self.pair.learning, lookup['lemma']):
+        if not self.vocab.allowed(conn, self.pair.learning, lookup['lemma']):
             return
         word_id = lookup['word_id']
         conn.execute('INSERT INTO comprehension_assessments(presentation_id,word_id,lookup_id,direction,role,correct) VALUES(?,?,?,?,?,?) '
@@ -131,12 +131,12 @@ class ComprehensionReviewDbMixin:
                                         (presentation_id, idx, fix.model_dump_json())).lastrowid
                 for role in ('intended', 'confused'):
                     lexeme = getattr(fix, role)
-                    if lexeme is None or not self._word_allowed(conn, self.pair.learning, lexeme.lemma):
+                    if lexeme is None or not self.vocab.allowed(conn, self.pair.learning, lexeme.lemma):
                         continue
-                    lookup_id = self._learning_lookup(conn, fix, role, capture)
+                    lookup_id = self.vocab.correction_lookup(conn, fix, role, capture)
                     conn.execute('INSERT INTO comprehension_error_words VALUES(?,?,?)', (error_id, role, lookup_id))
                     self._comprehension_observe(conn, row, lookup_id, False, role, 'to_learning')
-                    self._accretion_compound(conn, lookup_id)
+                    self.vocab.audit_compound(conn, lookup_id)
             self._comprehension_replay(conn, presentation_id)
             self._comprehension_complete(conn)
         return self.comprehension_get(presentation_id)

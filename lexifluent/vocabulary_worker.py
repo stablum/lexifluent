@@ -75,8 +75,8 @@ class VocabularyService:
     def retry(self) -> int:
         """Wake failed translations after a user retry; e.g. repaired API credentials."""
 
-        count = self._db.retry_word_lookups()
-        count += self._db.accretion_retry()
+        count = self._db.vocab.retry_lookups()
+        count += self._db.vocab.retry_audits()
         self.start()
         self._wake.set()
         return count
@@ -84,7 +84,7 @@ class VocabularyService:
     def marks(self, source_key: str) -> set[tuple[str, int, str, int]]:
         """Expose committed selections without exposing storage; e.g. reopen a video."""
 
-        return self._db.word_marks(source_key)
+        return self._db.vocab.marks(source_key)
 
     def close(self) -> None:
         """Drain accepted clicks without waiting for HTTP; e.g. quit a playing CLI."""
@@ -107,7 +107,7 @@ class VocabularyService:
         while not self._stop.is_set():
             try:
                 if not seeded:
-                    self._db.accretion_seed()
+                    self._db.vocab.seed_audits()
                     seeded = True
                 with ai_profiles.snapshot():
                     pause = 0 if self._auditor.step() else 2
@@ -132,7 +132,7 @@ class VocabularyService:
         while (capture := self._queue.get()) is not None:
             try:
                 identity = self._translator.cache_identity(capture.selection.context)
-                result = self._db.save_word(capture.selection, identity)
+                result = self._db.vocab.save(capture.selection, identity)
             except Exception as exc:
                 self._notify(capture.notify, {"saved": False, "error": str(exc)})
                 continue
@@ -148,7 +148,7 @@ class VocabularyService:
 
         while not self._stop.is_set():
             try:
-                row = self._db.claim_word_lookup(self._owner)
+                row = self._db.vocab.claim_lookup(self._owner)
                 if row:
                     with ai_profiles.snapshot():
                         self._resolve(row)
@@ -173,7 +173,7 @@ class VocabularyService:
             result = translator.translate(json.loads(row["context_json"]))
         except Exception as exc:
             result = str(exc)[:2000]
-        self._db.finish_word_lookup(row["id"], self._owner, result)
+        self._db.vocab.finish_lookup(row["id"], self._owner, result)
 
     def _publish_finished(self) -> None:
         """Notify even when another process translated the word; e.g. simultaneous players."""
@@ -181,7 +181,7 @@ class VocabularyService:
         with self._lock:
             ids = list(self._listeners)
         for lookup_id in ids:
-            row = self._db.word_lookup(lookup_id)
+            row = self._db.vocab.lookup(lookup_id)
             if row["state"] not in {"ready", "failed"}:
                 continue
             with self._lock:

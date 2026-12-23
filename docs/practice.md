@@ -268,10 +268,10 @@ structures retain the exact proposal and local rejection for a focused repair;
 retrying does not regenerate already completed items. Maintenance workers can
 scope claims and retries to compounds without processing unrelated answer jobs.
 
-Reviewed cleanup uses `repair_vocabulary` for established spelling or dictionary-form
+Reviewed cleanup uses `db.vocab.repair` for established spelling or dictionary-form
 corrections, preserving word IDs, review state and original evidence in a repair
 journal. Only entries with no trustworthy single-word correction use
-`remove_vocabulary`: their source links are archived in `vocab_exclusions`, they
+`db.remove_vocabulary`: their source links are archived in `vocab_exclusions`, they
 disappear from active vocabulary, and cached exercises using them are retired.
 Answered exercises and their timestamps are preserved. Automatic imports respect
 these exclusions. Valid constituents can be independently retained in

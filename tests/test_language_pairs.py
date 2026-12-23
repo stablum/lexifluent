@@ -72,10 +72,10 @@ class LanguagePairTests(unittest.TestCase):
             context = vocabulary.Context("en", cue, cue.tokens[0], "", "", "Un mince volume.", "fr")
             source = vocabulary.Source("video", "video", "Example", "", "video.mkv")
             click = vocabulary.Selection(source, context, 1, time.time(), "english-click")
-            lookup = other.save_word(click, translator.cache_identity(context))
-            other.claim_word_lookup("fixture")
+            lookup = other.vocab.save(click, translator.cache_identity(context))
+            other.vocab.claim_lookup("fixture")
             meaning = vocabulary.Meaning("mince", "slim", "mince", "adjective", "", "", False)
-            other.finish_word_lookup(lookup["id"], "fixture", meaning)
+            other.vocab.finish_lookup(lookup["id"], "fixture", meaning)
             self.assertEqual(other.reviews.candidates("to_reference")[0]["meaning"], "mince")
             self.assertEqual(original.reviews.candidates("to_reference")[0]["meaning"], "clever")
 

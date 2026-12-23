@@ -141,7 +141,7 @@ class SharedLearningTests(unittest.TestCase):
 
         self._wrong()
         self._wrong()
-        words = {word["surface"]: word for word in self.db.word_summary()}
+        words = {word["surface"]: word for word in self.db.vocab.summary()}
         self.assertEqual((words["veilig"]["mistakes"],words["zeker"]["mistakes"]),(2,2))
         with self.db._connect() as conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM vocab_words").fetchone()[0],5)

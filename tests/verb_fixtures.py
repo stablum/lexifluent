@@ -126,11 +126,11 @@ def seed_vocab(db, entries: list[dict]) -> list[int]:
         key = entry.get("video", f"video:{idx}")
         source = vocabulary.Source(key, key, "Vocabulary verb source", f"https://youtu.be/{key}", f"{key}.mkv")
         selection = vocabulary.Selection(source, context, 2, time.time(), entry.get("event", f"capture:{idx}"))
-        saved = db.save_word(selection, translator.cache_identity(context))
-        claimed = db.claim_word_lookup("verb-fixture")
+        saved = db.vocab.save(selection, translator.cache_identity(context))
+        claimed = db.vocab.claim_lookup("verb-fixture")
         if claimed:
             meaning = vocabulary.Meaning(entry.get("meaning", "meaning"), lemma, entry.get("meaning", "meaning"),
                                          entry.get("pos", "verb"), "", entry.get("expression", ""), entry.get("ambiguous", False))
-            db.finish_word_lookup(saved["id"], "verb-fixture", meaning)
+            db.vocab.finish_lookup(saved["id"], "verb-fixture", meaning)
         ids.append(saved["id"])
     return ids

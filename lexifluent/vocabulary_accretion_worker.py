@@ -20,8 +20,8 @@ class Worker:
     def step(self) -> int:
         """Finish one stage and attach ready results; e.g. successful generation is durable before verification begins."""
 
-        attached = self._db.accretion_apply()
-        jobs = self._db.accretion_claim(self._owner)
+        attached = self._db.vocab.apply_audits()
+        jobs = self._db.vocab.claim_audits(self._owner)
         if not jobs:
             return attached
         try:
@@ -31,12 +31,12 @@ class Worker:
                 proposals = generator.analyse(jobs)
                 if len(proposals) != len(jobs) or {item.id for item in proposals} != {row["id"] for row in jobs}:
                     raise ValueError("Incomplete vocabulary discovery batch")
-                self._db.accretion_proposed(self._owner, proposals)
+                self._db.vocab.save_proposals(self._owner, proposals)
             else:
                 verdicts = generator.verify(jobs)
                 if set(verdicts) != {row["id"] for row in jobs}:
                     raise ValueError("Incomplete vocabulary verification batch")
-                self._db.accretion_verified(self._owner, verdicts)
+                self._db.vocab.save_verdicts(self._owner, verdicts)
         except Exception as exc:
-            self._db.accretion_failed(self._owner, str(exc))
+            self._db.vocab.fail_audits(self._owner, str(exc))
         return len(jobs) + attached

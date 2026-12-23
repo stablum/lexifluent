@@ -59,7 +59,7 @@ UNION ALL
 class LearningDbMixin:
     """Commit corrected concepts with their source and shared failures; e.g. retries cannot add duplicate vocabulary mistakes."""
 
-    def learning_captured(self, kind: str, presentation_id: int) -> bool:
+    def captured(self, kind: str, presentation_id: int) -> bool:
         """Check enrichment without requesting the model; e.g. historical recovery is cached even when no new words were found."""
 
         if kind not in {"sentence", "verb"}:
@@ -67,7 +67,7 @@ class LearningDbMixin:
         with self._connect() as conn:
             return conn.execute(f"SELECT 1 FROM vocab_enrichments WHERE {kind}_id=?", (presentation_id,)).fetchone() is not None
 
-    def _learning_save(self, conn, kind: str, row: dict, corrections, provenance: dict) -> None:
+    def save_corrections(self, conn, kind: str, row: dict, corrections, provenance: dict) -> None:
         """Keep lexical facts and their failed review updates atomic; e.g. both veilig and zeker receive one source-linked Again."""
 
         from lexifluent import vocabulary_learning
@@ -86,14 +86,14 @@ class LearningDbMixin:
                                  (enrichment_id, ordinal, fix.typed, " … ".join(fix.learning_text), " … ".join(fix.reference_text), fix.note)).lastrowid
             for role in ("intended", "confused"):
                 lexeme = getattr(fix, role)
-                if lexeme is None or not self._word_allowed(conn, self.pair.learning, lexeme.lemma):
+                if lexeme is None or not self.allowed(conn, self.pair.learning, lexeme.lemma):
                     continue
-                lookup_id = self._learning_lookup(conn, fix, role, capture)
+                lookup_id = self.correction_lookup(conn, fix, role, capture)
                 conn.execute("INSERT INTO vocab_error_words VALUES(?,?,?)", (error, role, lookup_id))
                 self.reviews.observe(conn, kind, row, lookup_id, False)
-                self._accretion_compound(conn, lookup_id)
+                self.audit_compound(conn, lookup_id)
 
-    def _learning_lookup(self, conn, fix, role: str, capture) -> int:
+    def correction_lookup(self, conn, fix, role: str, capture) -> int:
         """Reuse an existing dictionary identity while retaining the new context; e.g. a captured veilige and corrected veilig share one word."""
 
         row, document, provenance = capture.row, capture.context, capture.provenance

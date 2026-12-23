@@ -264,7 +264,7 @@ class VerbDbMixin:
                          "VALUES(?,?,?,?,?,?,?)", [(row["id"], idx, item.kind, item.axis, item.evidence,
                                                     item.correction, item.explanation) for idx, item in enumerate(grade.errors)])
         completed = {**dict(row), "grade": grade.model_dump()}
-        self._learning_save(conn, "verb", completed, vocabulary_learning.Corrections(vocabulary=grade.vocabulary), provenance)
+        self.vocab.save_corrections(conn, "verb", completed, vocabulary_learning.Corrections(vocabulary=grade.vocabulary), provenance)
 
     def _verb_repair_skills(self, conn) -> None:
         """Remove legacy lexical-only failures from grammar cards, e.g. preserve the original rewrite and its feedback."""

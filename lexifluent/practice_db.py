@@ -388,7 +388,7 @@ class PracticeDbMixin:
                           result["log_json"], presentation_id))
             self._practice_complete(conn)
             completed = conn.execute(PRESENTATION + " WHERE p.id=?", (presentation_id,)).fetchone()
-            self._accretion_mistake(conn, "quiz", dict(completed))
+            self.vocab.audit_mistake(conn, "quiz", dict(completed))
             return self._practice_row(completed)
 
     def practice_flag(self, presentation_id: int) -> None:
@@ -406,7 +406,7 @@ class PracticeDbMixin:
                          "answered_at=CASE WHEN shown_at IS NOT NULL THEN COALESCE(answered_at,?) ELSE answered_at END "
                          "WHERE question_id=?", (time.time(), row["question_id"]))
             self.reviews.replay(conn, row["word_id"], row["direction"])
-            self._accretion_unlink(conn, "quiz", row["question_id"])
+            self.vocab.unlink(conn, "quiz", row["question_id"])
             self._practice_complete(conn)
 
     def practice_finish(self, session_id: str) -> dict:

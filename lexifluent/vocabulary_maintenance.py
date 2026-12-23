@@ -17,7 +17,7 @@ class MaintenanceDbMixin:
 
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
-            removed = self._exclude_words(conn, decisions)
+            removed = self.vocab.exclude(conn, decisions)
             for lemma, lookup_ids in removed:
                 self._retire_questions(conn, lemma, json.dumps(lookup_ids))
             for kind in ("practice", "sentence", "verb", "word_order"):
@@ -47,7 +47,7 @@ class MaintenanceDbMixin:
 
         from lexifluent import vocabulary_learning
 
-        if self.learning_captured(kind, presentation_id):
+        if self.vocab.captured(kind, presentation_id):
             return
         get = self.practice_op(kind, "get")
         row = get(presentation_id)
@@ -60,4 +60,4 @@ class MaintenanceDbMixin:
             current = get(presentation_id)
             if current["outcome"] not in {"correct", "wrong"}:
                 raise ValueError("The exercise was reported during vocabulary recovery")
-            self._learning_save(conn, kind, current, corrections, {"model": provider.model, "reasoning": provider.reasoning})
+            self.vocab.save_corrections(conn, kind, current, corrections, {"model": provider.model, "reasoning": provider.reasoning})

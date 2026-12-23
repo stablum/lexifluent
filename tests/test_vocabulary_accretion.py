@@ -94,7 +94,7 @@ class AccretionTests(unittest.TestCase):
     def _quiz(self, direction=practice.Direction.TO_LEARNING) -> dict:
         """Choose one genuinely wrong real-word option; e.g. markt versus winkel in either direction."""
 
-        if not self.db.word_summary():
+        if not self.db.vocab.summary():
             practice_fixtures.seed(self.db, [("winkel", "shop", "De winkel is open.")])
         engine = practice_service.PracticeService(self.db, practice_fixtures.FakeGenerator())
         opts = practice.RoundOptions(direction=direction, count=1, include_early=True)
@@ -128,19 +128,19 @@ class AccretionTests(unittest.TestCase):
         self.provider.splits = [accretion.Split(lemma="hamertje", parts=[
             accretion.Part(text="hamer", word=lexeme("hamer", "hammer")),
             accretion.Part(text="tje", word=None)])]
-        self.db.accretion_seed()
+        self.db.vocab.seed_audits()
         self.worker.step()
         self.assertEqual(len(self.db.reviews.candidates("to_reference")), 1)
         self._drain()
-        self.db.accretion_seed()
+        self.db.vocab.seed_audits()
         self._drain()
         words = {word["lemma"]: word for word in self.db.reviews.candidates("to_reference")}
         self.assertEqual(set(words), {"hamertje", "hamer"})
         self.assertEqual(practice.lexeme(words["hamertje"])["meaning"], "little hammer")
         self.assertEqual(words["hamer"]["clicks"], 0)
         self.assertIsNone(words["hamer"]["card_json"])
-        self.assertEqual(len(self.db.word_history("nl", "hamer")), 1)
-        self.assertTrue(self.db.word_compounds(words["hamertje"]["lookup_id"])[0].diminutive)
+        self.assertEqual(len(self.db.vocab.history("nl", "hamer")), 1)
+        self.assertTrue(self.db.vocab.compounds(words["hamertje"]["lookup_id"])[0].diminutive)
         self.assertEqual((len(self.provider.generated), len(self.provider.verified)), (1, 1))
 
     def test_rejected_diminutive_never_adds_a_guessed_stem(self) -> None:
@@ -173,10 +173,10 @@ class AccretionTests(unittest.TestCase):
             word = words[name]
             self.assertEqual((word["clicks"], word["mistakes"], word["videos"], word["failures"]), (0, 0, 0, 0))
             self.assertIsNone(word["card_json"])
-            self.assertEqual(self.db.word_history("nl", name)[0]["origin"], "component")
+            self.assertEqual(self.db.vocab.history("nl", name)[0]["origin"], "component")
         self.assertEqual((len(self.provider.generated), len(self.provider.verified)), (1, 1))
-        self.assertEqual([split.lemma for split in self.db.word_compounds(words["fietsband"]["lookup_id"])], ["fietsband"])
-        self.db.accretion_seed()
+        self.assertEqual([split.lemma for split in self.db.vocab.compounds(words["fietsband"]["lookup_id"])], ["fietsband"])
+        self.db.vocab.seed_audits()
         self._drain()
         self.assertEqual(len(self.provider.generated), 1)
         with self.db._connect() as conn:
@@ -243,7 +243,7 @@ class AccretionTests(unittest.TestCase):
         self.assertIn("buurman", terms)
         self.assertIn("vriend", terms)
         self.assertTrue(all(word["attempts"] == word["mistakes"] == 0 for word in terms.values()))
-        self.assertEqual(self.db.word_history("nl", "vriend")[0]["origin"], "listening")
+        self.assertEqual(self.db.vocab.history("nl", "vriend")[0]["origin"], "listening")
         self.assertEqual(practice_activity.read(self.db).answers, 1)
         self.db.sentence_flag(row["id"])
         self.assertNotIn("vriend", {word["lemma"] for word in self.db.reviews.candidates("to_reference")})
@@ -285,7 +285,7 @@ class AccretionTests(unittest.TestCase):
             accretion.Part(text="man", word=lexeme("man", "man"))])]
         self._drain()
         self.assertEqual((len(self.provider.generated), len(self.provider.verified)), (1, 1))
-        history = self.db.word_history("nl", "buur")
+        history = self.db.vocab.history("nl", "buur")
         self.assertEqual(len(history), 1)
         self.assertEqual(history[0]["title"], "Component of buurman")
         self.db.sentence_flag(row["id"])
@@ -317,9 +317,9 @@ class AccretionTests(unittest.TestCase):
         self._quiz()
         locked = sqlite3.OperationalError("database is locked")
         seed = mock.Mock(side_effect=[locked, None])
-        claim = mock.Mock(side_effect=[locked, *([mock.DEFAULT] * 1000)], wraps=self.db.accretion_claim)
+        claim = mock.Mock(side_effect=[locked, *([mock.DEFAULT] * 1000)], wraps=self.db.vocab.claim_audits)
         service = vocabulary_worker.VocabularyService(self.db, auditor=self.provider)
-        with (mock.patch.object(self.db, "accretion_seed", seed), mock.patch.object(self.db, "accretion_claim", claim),
+        with (mock.patch.object(self.db.vocab, "seed_audits", seed), mock.patch.object(self.db.vocab, "claim_audits", claim),
               mock.patch.object(vocabulary_worker, "_ACCRETION_RETRY_SECONDS", 0.01)):
             try:
                 service.start()
@@ -335,9 +335,9 @@ class AccretionTests(unittest.TestCase):
 
         row = self._quiz()
         self.worker.step()
-        jobs = self.db.accretion_claim("verifier")
+        jobs = self.db.vocab.claim_audits("verifier")
         self.db.practice_flag(row["id"])
-        self.db.accretion_verified("verifier", self.provider.verify(jobs))
+        self.db.vocab.save_verdicts("verifier", self.provider.verify(jobs))
         self._drain()
         self.assertNotIn("markt", {word["lemma"] for word in self.db.reviews.candidates("to_learning")})
         practice_fixtures.seed(self.db, [("winkel", "shop", "De winkel is open."), ("anders", "different", "Het is anders.")])
@@ -351,7 +351,7 @@ class AccretionTests(unittest.TestCase):
         self._drain()
         self.assertNotIn("markt", {word["lemma"] for word in self.db.reviews.candidates("to_learning")})
         calls = len(self.provider.generated), len(self.provider.verified)
-        self.db.accretion_seed()
+        self.db.vocab.seed_audits()
         self._drain()
         self.assertEqual((len(self.provider.generated), len(self.provider.verified)), calls)
 
@@ -362,16 +362,16 @@ class AccretionTests(unittest.TestCase):
         self.worker.step()
         self.provider.available = False
         self.worker.step()
-        self.assertIn("failed", self.db.accretion_status())
+        self.assertIn("failed", self.db.vocab.audit_status())
         self.assertNotIn("markt", {word["lemma"] for word in self.db.reviews.candidates("to_learning")})
         generated = len(self.provider.generated)
-        self.db.accretion_retry()
+        self.db.vocab.retry_audits()
         self.provider.available = True
         self._drain()
         self.assertEqual(len(self.provider.generated), generated)
         self.assertIn("markt", {word["lemma"] for word in self.db.reviews.candidates("to_learning")})
         self.db.practice_flag(row["id"])
-        self.db.accretion_seed()
+        self.db.vocab.seed_audits()
         self._drain()
         self.assertNotIn("markt", {word["lemma"] for word in self.db.reviews.candidates("to_learning")})
 
@@ -379,15 +379,15 @@ class AccretionTests(unittest.TestCase):
         """Exclude simultaneous workers and protect lease replacement; e.g. an old negative finding cannot erase a valid proposal."""
 
         self._quiz()
-        jobs = self.db.accretion_claim("old")
+        jobs = self.db.vocab.claim_audits("old")
         self.assertTrue(jobs)
-        self.assertFalse(self.db.accretion_claim("new"))
+        self.assertFalse(self.db.vocab.claim_audits("new"))
         with self.db._connect() as conn:
             conn.execute("UPDATE vocab_audits SET lease_until=0")
-        reclaimed = self.db.accretion_claim("new")
-        self.db.accretion_proposed("old", self.provider.analyse(jobs))
-        self.assertEqual(self.db.accretion_status(), {"working": len(jobs)})
-        self.db.accretion_proposed("new", self.provider.analyse(reclaimed))
+        reclaimed = self.db.vocab.claim_audits("new")
+        self.db.vocab.save_proposals("old", self.provider.analyse(jobs))
+        self.assertEqual(self.db.vocab.audit_status(), {"working": len(jobs)})
+        self.db.vocab.save_proposals("new", self.provider.analyse(reclaimed))
         self._drain()
         self.assertIn("markt", {word["lemma"] for word in self.db.reviews.candidates("to_learning")})
 
@@ -405,7 +405,7 @@ class AccretionTests(unittest.TestCase):
             lemmas = {json.loads(row[0])["lexemes"][0]["lemma"] for row in conn.execute("SELECT document_json FROM vocab_audits")}
         self.assertTrue({"veilig", "zeker"} <= lemmas)
         calls = len(self.provider.generated)
-        case.db.accretion_seed()
+        case.db.vocab.seed_audits()
         self.assertEqual(worker.step(), 0)
         self.assertEqual(len(self.provider.generated), calls)
 
@@ -428,21 +428,21 @@ class AccretionTests(unittest.TestCase):
         """Checkpoint per item before repair; e.g. one broken winkel split does not purchase anders twice."""
 
         practice_fixtures.seed(self.db, [("winkel", "shop", "De winkel is open."), ("anders", "different", "Het is anders.")])
-        jobs = self.db.accretion_claim("batch")
+        jobs = self.db.vocab.claim_audits("batch")
         proposals = self.provider.analyse(jobs)
         bad = next(item for item in proposals if item.id == jobs[0]["id"])
         bad.splits = [accretion.Split(lemma="winkel", parts=[
             accretion.Part(text="win", word=lexeme("win", "profit")),
             accretion.Part(text="kl", word=lexeme("kl", "invalid"))])]
-        self.db.accretion_proposed("batch", proposals)
-        self.assertEqual(self.db.accretion_status(), {"done": 1, "failed": 1})
-        self.db.accretion_retry()
-        repairs = self.db.accretion_claim("repair")
+        self.db.vocab.save_proposals("batch", proposals)
+        self.assertEqual(self.db.vocab.audit_status(), {"done": 1, "failed": 1})
+        self.db.vocab.retry_audits()
+        repairs = self.db.vocab.claim_audits("repair")
         self.assertEqual([row["id"] for row in repairs], [bad.id])
         self.assertIn("previous_proposal", repairs[0]["repair"])
-        self.db.accretion_proposed("repair", [accretion.Analysis(id=bad.id, vocabulary=[], splits=[])])
+        self.db.vocab.save_proposals("repair", [accretion.Analysis(id=bad.id, vocabulary=[], splits=[])])
         self._drain()
-        self.assertEqual(self.db.accretion_status(), {"done": 2})
+        self.assertEqual(self.db.vocab.audit_status(), {"done": 2})
 
     def test_cleanup_archives_sources_and_preserves_answers_without_reimport(self) -> None:
         """Remove reviewed errors from active vocabulary only; e.g. a saved quiz answer remains in activity history."""
@@ -496,7 +496,7 @@ class AccretionTests(unittest.TestCase):
             self.db.reviews.save_state(conn, dict(word_id=word["word_id"], direction="to_reference"), result)
         self.db.remove_vocabulary([dict(language="nl", lemma="eindordeel", reason="Clearly misspelled final-judgment compound.",
                                        evidence=dict(sentence="Dat is het eindordeel."))])
-        fixed = self.db.repair_vocabulary([dict(language="nl", old="eindordeel", new="eindoordeel", reason="Established compound spelling.",
+        fixed = self.db.vocab.repair([dict(language="nl", old="eindordeel", new="eindoordeel", reason="Established compound spelling.",
                                                 surfaces={"eindordeel": "eindoordeel"})])
         after = self.db.reviews.candidates("to_reference")[0]
         self.assertEqual((after["word_id"], after["surface"], after["lemma"], after["clicks"]),

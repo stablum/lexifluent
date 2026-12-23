@@ -134,9 +134,9 @@ class VocabularyView(QtWidgets.QWidget):
     def refresh(self, *_args: object) -> None:
         """Refresh completed translations without losing selection; e.g. an API reply arrives."""
 
-        rows = self._service.db.word_summary(by_lemma=self._group.isChecked())
+        rows = self._service.db.vocab.summary(by_lemma=self._group.isChecked())
         query = self._search.text().casefold().strip()
-        enrichment = self._service.db.accretion_status()
+        enrichment = self._service.db.vocab.audit_status()
         snapshot = (rows, query, self._group.isChecked(), enrichment)
         if snapshot == self._snapshot:
             return
@@ -185,7 +185,7 @@ class VocabularyView(QtWidgets.QWidget):
         item = self._words.currentItem()
         identity = item.data(QtCore.Qt.ItemDataRole.UserRole) if item else None
         old = self._selected_event()
-        self._events = self._service.db.word_history(*identity, by_lemma=self._group.isChecked()) if identity else []
+        self._events = self._service.db.vocab.history(*identity, by_lemma=self._group.isChecked()) if identity else []
         self._history.blockSignals(True)
         self._history.setRowCount(len(self._events))
         selected = 0
@@ -225,7 +225,7 @@ class VocabularyView(QtWidgets.QWidget):
                  i18n.tr('Dictionary form: {value} · {value2}', value=row['lemma'] or '—', value2=row['lemma_meaning'] or '—'),
                  f"{row['part_of_speech'] or ''} · {row['note'] or ''}",
                  i18n.tr('Expression: {value}', value=row['expression'] or '—'), "", ctx["sentence"]]
-        for split in self._service.db.word_compounds(row["lookup_id"]):
+        for split in self._service.db.vocab.compounds(row["lookup_id"]):
             if split.diminutive:
                 base = split.parts[0].word
                 lines.extend(["", f"{split.lemma} → {base.lemma} ({base.meaning})"])

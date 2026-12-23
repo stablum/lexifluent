@@ -51,10 +51,10 @@ class VocabularyViewTests(unittest.TestCase):
             ctx = words.Context("nl", cue, token, "", "", "I walked home.", "en")
             source = words.Source(title, title, title, "https://youtu.be/example", str(root / "sample.mkv"))
             selection = words.Selection(source, ctx, 2, time.time() + idx, str(idx))
-            self._service.db.save_word(selection, self._translator.cache_identity(ctx))
-        while row := self._service.db.claim_word_lookup("test"):
+            self._service.db.vocab.save(selection, self._translator.cache_identity(ctx))
+        while row := self._service.db.vocab.claim_lookup("test"):
             meaning = words.Meaning("walked", "lopen", "to walk", "verb", "Past tense", "", False)
-            self._service.db.finish_word_lookup(row["id"], "test", meaning)
+            self._service.db.vocab.finish_lookup(row["id"], "test", meaning)
         self._view = library_vocabulary.VocabularyView(self._service)
         self._view.resize(1180, 760)
         self._view.setStyleSheet(library_theme.STYLE)
@@ -95,13 +95,13 @@ class VocabularyViewTests(unittest.TestCase):
         self.assertEqual(dialog._words.rowCount(), 2)
         dialog._retry()
         self._service.vocabulary.retry.assert_called_once_with()
-        self.assertEqual(sum(row["clicks"] for row in self._service.db.word_summary()), 3)
+        self.assertEqual(sum(row["clicks"] for row in self._service.db.vocab.summary()), 3)
 
     @mock.patch("lexifluent.playback.play_video")
     def test_replay_finds_an_active_source_outside_catalog(self, play) -> None:
         """Reuse an already opened CLI-only source; e.g. avoid duplicate replay windows."""
 
-        event = self._service.db.word_history("nl", "liep")[0]
+        event = self._service.db.vocab.history("nl", "liep")[0]
         event.update(video_id="second", source_key="youtube:second")
         self._service._playback = mock.Mock()
         self._service._playback.seek.side_effect = (False, True)

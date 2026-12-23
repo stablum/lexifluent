@@ -124,12 +124,12 @@ class MpvVocabularyTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, f"{client.results}\nclicks={client.clicks}\n{debug[-7000:]}")
                 self.assertTrue(client.results[-1]["passed"])
                 self.assertEqual(len(client.clicks), 7)
-                self.assertEqual(len(db.word_history("en", "walked")), 1)
+                self.assertEqual(len(db.vocab.history("en", "walked")), 1)
                 service.close()
-                rows = {row["surface"]: row for row in db.word_summary()}
+                rows = {row["surface"]: row for row in db.vocab.summary()}
                 self.assertEqual(rows["geïnteresseerd"]["clicks"], 2)
                 self.assertEqual(rows["geïnteresseerd"]["videos"], 1)
-                history = db.word_history("nl", "liep")
+                history = db.vocab.history("nl", "liep")
                 self.assertEqual(len(history), 2)
                 # The fullscreen transition may advance frames. Persist the click, not the seek target.
                 self.assertAlmostEqual(client.clicks[4]["position"], 8, delta=0.25)

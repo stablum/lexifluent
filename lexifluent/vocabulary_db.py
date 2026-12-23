@@ -8,10 +8,13 @@ from __future__ import annotations
 import json
 import time
 
+from lexifluent import catalog
 from lexifluent import vocabulary as words
+from lexifluent import vocabulary_accretion_db as audits
 from lexifluent import vocabulary_learning_db as learning
 from lexifluent import vocabulary_accretion_schema as accretion
 from lexifluent import vocabulary_cleanup as cleanup
+from lexifluent import word_reviews
 
 
 SCHEMA = """
@@ -119,16 +122,22 @@ def _lookup_result(row) -> dict:
     return result
 
 
-class VocabularyDbMixin(learning.LearningDbMixin, cleanup.CleanupDbMixin):
-    """Keep vocabulary transactions independent from channel queries; e.g. CLI capture."""
+class VocabularyDb(audits.AccretionDbMixin, learning.LearningDbMixin, cleanup.CleanupDbMixin, catalog.Repo):
+    """Own every saved word, however it was found; e.g. `db.vocab.summary()` lists clicks and corrected mistakes together."""
 
-    def has_unfinished_word_lookups(self) -> bool:
+    def __init__(self, owner: catalog.Catalog, reviews: word_reviews.WordReviewDb) -> None:
+        """Share the word schedules, since a corrected mistake is also a failed review; e.g. veilig becomes due again."""
+
+        super().__init__(owner)
+        self.reviews = reviews
+
+    def has_unfinished(self) -> bool:
         """Avoid idle background workers for an empty vocabulary; e.g. initial library startup."""
 
         with self._connect() as conn:
             return conn.execute("SELECT 1 FROM vocab_lookups WHERE state IN ('pending','working') LIMIT 1").fetchone() is not None
 
-    def save_word(self, selection: words.Selection, lookup: words.LookupIdentity) -> dict:
+    def save(self, selection: words.Selection, lookup: words.LookupIdentity) -> dict:
         """Commit a click before acknowledging it; e.g. replayed transport IDs are idempotent."""
 
         source, ctx = selection.source, selection.context
@@ -158,7 +167,7 @@ class VocabularyDbMixin(learning.LearningDbMixin, cleanup.CleanupDbMixin):
             result.update(clicks=counts[0], videos=counts[1])
         return result
 
-    def word_marks(self, source_key: str) -> set[tuple[str, int, str, int]]:
+    def marks(self, source_key: str) -> set[tuple[str, int, str, int]]:
         """Restore saved underlines by text and span; e.g. regenerated cues never inherit a wrong mark."""
 
         with self._connect() as conn:
@@ -171,7 +180,7 @@ class VocabularyDbMixin(learning.LearningDbMixin, cleanup.CleanupDbMixin):
                 marks.add((ctx["language"], row[0], ctx["sentence"], row[2]))
             return marks
 
-    def claim_word_lookup(self, owner: str) -> dict | None:
+    def claim_lookup(self, owner: str) -> dict | None:
         """Lease one durable request across processes; e.g. GUI and CLI cannot duplicate a lookup."""
 
         now = time.time()
@@ -186,7 +195,7 @@ class VocabularyDbMixin(learning.LearningDbMixin, cleanup.CleanupDbMixin):
                          (now + 120, owner, now, row["id"]))
             return dict(row)
 
-    def finish_word_lookup(self, lookup_id: int, owner: str, result: words.Meaning | str) -> None:
+    def finish_lookup(self, lookup_id: int, owner: str, result: words.Meaning | str) -> None:
         """Complete only our own lease; e.g. a timed-out old worker cannot overwrite a retry."""
 
         with self._connect() as conn:
@@ -201,21 +210,21 @@ class VocabularyDbMixin(learning.LearningDbMixin, cleanup.CleanupDbMixin):
                               result.part_of_speech, result.note, result.expression, int(result.ambiguous),
                               json.dumps(result.reference_tokens), time.time(), lookup_id, owner))
                 if cursor.rowcount:
-                    self._accretion_compound(conn, lookup_id)
+                    self.audit_compound(conn, lookup_id)
 
-    def word_lookup(self, lookup_id: int) -> dict:
+    def lookup(self, lookup_id: int) -> dict:
         """Read translation state for acknowledgements; e.g. another process completed it."""
 
         with self._connect() as conn:
             return _lookup_result(conn.execute("SELECT * FROM vocab_lookups WHERE id=?", (lookup_id,)).fetchone())
 
-    def retry_word_lookups(self) -> int:
+    def retry_lookups(self) -> int:
         """Retry failed translations without adding clicks; e.g. after fixing an API key."""
 
         with self._connect() as conn:
             return conn.execute("UPDATE vocab_lookups SET state='pending',error=NULL WHERE state='failed'").rowcount
 
-    def word_history(self, language: str, key: str, *, by_lemma: bool = False) -> list[dict]:
+    def history(self, language: str, key: str, *, by_lemma: bool = False) -> list[dict]:
         """List every captured occurrence; e.g. repeated clicks in the same scene remain separate."""
 
         group = "COALESCE(NULLIF(lemma_norm,''),normalized)" if by_lemma else "normalized"
@@ -224,7 +233,7 @@ class VocabularyDbMixin(learning.LearningDbMixin, cleanup.CleanupDbMixin):
                                 f"WHERE language=? AND {group}=? ORDER BY occurred_at DESC,id DESC", (language, key))
             return [dict(row) for row in rows]
 
-    def word_summary(self, *, by_lemma: bool = False) -> list[dict]:
+    def summary(self, *, by_lemma: bool = False) -> list[dict]:
         """Derive counts from history rather than mutable counters; e.g. count distinct videos."""
 
         group = "COALESCE(NULLIF(lemma_norm,''),normalized)" if by_lemma else "normalized"

@@ -42,10 +42,10 @@ def seed(db, terms=TERMS) -> None:
         ctx = vocabulary.Context(db.pair.learning, cue, token, "", "", "", db.pair.reference)
         source = vocabulary.Source("video", "video", "Practice fixture", "https://youtu.be/video", "video.mkv")
         selection = vocabulary.Selection(source, ctx, 2, time.time() + idx, f"word:{idx}:{surface}")
-        row = db.save_word(selection, translator.cache_identity(ctx))
-        db.claim_word_lookup("fixture")
+        row = db.vocab.save(selection, translator.cache_identity(ctx))
+        db.vocab.claim_lookup("fixture")
         result = vocabulary.Meaning(meaning, surface, meaning, "term", "", "", False)
-        db.finish_word_lookup(row["id"], "fixture", result)
+        db.vocab.finish_lookup(row["id"], "fixture", result)
 
 
 class FakeGenerator:

@@ -32,7 +32,6 @@ from lexifluent import practice_stock
 from lexifluent import word_reviews
 from lexifluent import word_order_db
 from lexifluent import grammar_db
-from lexifluent import vocabulary_accretion_db
 from lexifluent import vocabulary_maintenance
 
 
@@ -71,11 +70,9 @@ class SnapshotResult(NamedTuple):
 
 class LibraryDb(
     comprehension_db.ComprehensionDbMixin,
-    vocabulary_accretion_db.AccretionDbMixin,
     library_schema.SchemaDbMixin,
     library_media_db.MediaDbMixin,
     vocabulary_maintenance.MaintenanceDbMixin,
-    vocabulary_db.VocabularyDbMixin,
     practice_db.PracticeDbMixin,
     verb_db.VerbDbMixin,
     sentence_db.SentenceDbMixin,
@@ -84,7 +81,7 @@ class LibraryDb(
     """Compose the catalog's areas while opening one SQLite connection per operation.
 
     Areas that share no transactions are separate repositories, e.g. `db.grammar.progress()`.
-    Videos, vocabulary and the practice modes built on it still share private helpers as mixins.
+    Videos and the quiz, sentence, verb and comprehension modes still share private helpers as mixins.
     """
 
     def __init__(self, path: Path) -> None:
@@ -96,6 +93,7 @@ class LibraryDb(
         self.written = written_review_db.WrittenReviewDb(self.catalog)
         self.listening = listening_db.ListeningDb(self.catalog)
         self.reviews = word_reviews.WordReviewDb(self.catalog)
+        self.vocab = vocabulary_db.VocabularyDb(self.catalog, self.reviews)
         self.word_order = word_order_db.WordOrderDb(self.catalog)
         self.stock = practice_stock.StockDb(self.catalog)
         self.prep = practice_ready.PrepDb(self.catalog)  # Preparation leases and saved-round checks.
