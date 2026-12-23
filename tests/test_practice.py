@@ -149,7 +149,7 @@ class PracticeTests(unittest.TestCase):
         session = self.service.start(opts, lambda _: None)
         first = self.db.practice_current(session)
         self.assertTrue(first["typed"])
-        self.assertTrue(self.db.practice_session_matches("practice", session, opts))
+        self.assertTrue(self.db.prep.session_matches("practice", session, opts))
         with self.assertRaises(ValueError):
             self.db.practice_answer(first["id"], first["correct_idx"], False, 1200)
         self.db.practice_save_draft(first["id"], "draft")

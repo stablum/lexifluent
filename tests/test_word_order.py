@@ -308,7 +308,7 @@ class OrderTests(unittest.TestCase):
         self.assertEqual(self.db.word_order_resume(), session)
         self.assertEqual(json.loads(self.db.word_order_current(session)["draft_json"]), [3, 1])
         policy = practice_ready.question_policy(self.engine)
-        self.assertEqual(len(self.db.practice_stock(practice_tracks.Track.WORD_ORDER, opts, policy)), 1)
+        self.assertEqual(len(self.db.stock.questions(practice_tracks.Track.WORD_ORDER, opts, policy)), 1)
 
     def test_resize_uses_checked_questions_before_uncached_due_words(self):
         """Reuse unseen approvals from a differently sized round and pay only for a shortfall."""
@@ -316,7 +316,7 @@ class OrderTests(unittest.TestCase):
         opts = word_order.Options(count=2, variant=word_order.Variant.PHRASES)
         self.engine.start(opts, lambda _: None, background=True)
         policy = practice_ready.question_policy(self.engine)
-        stock = self.db.practice_stock(practice_tracks.Track.PHRASE_ORDER, opts, policy)
+        stock = self.db.stock.questions(practice_tracks.Track.PHRASE_ORDER, opts, policy)
         approved = {row["lookup_id"] for row in stock}
         due = next(row for row in self.db.word_candidates("to_learning") if row["lookup_id"] not in approved)
         stamp = time.time() - 60

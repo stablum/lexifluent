@@ -115,7 +115,7 @@ class VerbDbMixin:
             conn.execute("BEGIN IMMEDIATE")
             conn.execute("UPDATE verb_sessions SET status='stopped',finished_at=? WHERE status='active' AND variant=?",
                          (now, opts.variant))
-            self._practice_consume_stock(conn, "verb", opts.variant)
+            self.stock.consume(conn, "verb", opts.variant)
             conn.execute("INSERT INTO verb_sessions(id,options_json,scheduler_json,created_at,status,variant) VALUES(?,?,?,?,?,?)",
                          (session_id, opts.model_dump_json(), scheduler_json, now, "active", opts.variant))
             conn.executemany("INSERT INTO verb_presentations(session_id,question_id,ordinal) VALUES(?,?,?)",

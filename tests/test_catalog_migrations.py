@@ -193,12 +193,12 @@ class CatalogMigrations(unittest.TestCase):
                     self.assertEqual(bool(reason), ("reason",) in conn.execute(
                         "SELECT name FROM pragma_table_info('practice_preparation')"
                     ).fetchall())
-                status = db.practice_prepare_status("practice:to_reference")
+                status = db.prep.status("practice:to_reference")
                 self.assertEqual((status["error"], status["reason"], status["failures"], status["next_at"]),
                                  ("Earlier failure", reason, 2, 123))
-                self.assertTrue(db.practice_prepare_claim("practice:to_reference", "replacement"))
-                db.practice_prepare_done("practice:to_reference", "replacement", "Retry", reason="transient")
-                self.assertEqual(db.practice_prepare_status("practice:to_reference")["reason"], "transient")
+                self.assertTrue(db.prep.claim("practice:to_reference", "replacement"))
+                db.prep.done("practice:to_reference", "replacement", "Retry", reason="transient")
+                self.assertEqual(db.prep.status("practice:to_reference")["reason"], "transient")
 
     def test_error_after_schema_script_rolls_back_tables_and_version(self) -> None:
         """Simulate a late migration fault after executescript and durable row changes."""

@@ -238,7 +238,7 @@ class ListeningTests(unittest.TestCase):
         self.engine.start(self.opts, lambda _: None, background=True)
         self.assertEqual(len(self.speech.calls), 1)
         policy = {"model": self.provider.model, "reasoning": self.provider.reasoning, "prompt_version": self.engine.start.prompt_version}
-        rows = self.db.practice_stock(practice_tracks.Track.LISTENING, self.opts, policy)
+        rows = self.db.stock.questions(practice_tracks.Track.LISTENING, self.opts, policy)
         cached = self.db.listening.audio(rows[0]["id"])
         path = self.db.listening.paths(cached["cache_key"])["normal"]
         raw = path.read_bytes()
@@ -287,7 +287,7 @@ class ListeningTests(unittest.TestCase):
         self.opts = self.opts.model_copy(update={"count": 2})
         self.engine.start(self.opts, lambda _: None, background=True)
         policy = {"model": self.provider.model, "reasoning": self.provider.reasoning, "prompt_version": self.engine.start.prompt_version}
-        rows = self.db.practice_stock(practice_tracks.Track.LISTENING, self.opts, policy)
+        rows = self.db.stock.questions(practice_tracks.Track.LISTENING, self.opts, policy)
         first = self.db.listening.audio(rows[0]["id"])
         paths = self.db.listening.paths(first["cache_key"])
         # Real neural synthesis may produce different valid PCM bytes on a later render.

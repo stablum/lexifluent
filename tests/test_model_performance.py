@@ -79,7 +79,7 @@ class PerformanceTests(unittest.TestCase):
         with mock.patch.object(ai_http, "_read", side_effect=respond):
             session = self.engine.start(self.opts, lambda msg: None)
         self.assertEqual(len(calls), 4)
-        self.assertEqual(len(self.db.practice_session_questions("word_order", session)), 1)
+        self.assertEqual(len(self.db.prep.session_questions("word_order", session)), 1)
         rows = {r.task: r.stats for r in self.ledger.results()}
         gen = rows["word_order/de-it/generate"]
         self.assertEqual((gen.attempts, gen.usable, gen.invalid, gen.checked, gen.approved), (2, 1, 1, 1, 1))

@@ -215,7 +215,7 @@ class SchemaDbMixin:
         if "repair_json" not in audit_columns:
             conn.execute("ALTER TABLE vocab_audits ADD COLUMN repair_json TEXT")
         listening_db.upgrade(conn)
-        self._practice_upgrade(conn)
+        self.prep.upgrade(conn)
         library_job_db.upgrade(conn)
         # Seed existing downloads before a scan can discard their media paths.
         conn.execute(
@@ -258,7 +258,7 @@ class SchemaDbMixin:
         """Refresh data derived from existing answers and the built-in grammar material."""
 
         self._word_sync(conn, set())
-        self._practice_check_rounds(conn)
+        self.prep.check_rounds(conn)
         if self.pair.key == "de-it":
             # Give newly bundled contrasts one turn even if the previous cloud attempt hit quota.
             added = conn.execute("INSERT OR IGNORE INTO settings(key,value) VALUES('german_sound_groups','1')")

@@ -76,14 +76,14 @@ class Stock:
             review_id = self._db.word_order_resume(track.variant)
         texts = self._session_texts(track, (active_id, review_id))
         policy = practice_ready.question_policy(engine, track.direction)
-        for row in self._db.practice_stock(track, opts, policy, allow_refills=True):
+        for row in self._db.stock.questions(track, opts, policy, allow_refills=True):
             texts.extend(_speech_texts(track, row['body_json']))
         return texts
 
     def _session_texts(self, track, sessions: tuple) -> list[str]:
         """Read the prompt and approved answer without consuming a saved presentation."""
 
-        bodies = self._db.practice_saved_bodies(track.kind, sessions)
+        bodies = self._db.stock.saved_bodies(track.kind, sessions)
         return [text for body in bodies for text in _speech_texts(track, body)]
 
     def _reading(self, opts, engine) -> tuple[list[str], list[str]]:

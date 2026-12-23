@@ -507,7 +507,7 @@ class LanguagePairTests(unittest.TestCase):
                 deadline = time.monotonic() + 10
                 while not audit_started.is_set() and time.monotonic() < deadline:
                     QtTest.QTest.qWait(20)
-                self.assertTrue(audit_started.is_set(), db.practice_prepare_status(track.value))
+                self.assertTrue(audit_started.is_set(), db.prep.status(track.value))
                 self.assertIsNone(window._practice)
                 self.assertIsNone(db.comprehension_active("read"))
 
@@ -523,7 +523,7 @@ class LanguagePairTests(unittest.TestCase):
                 deadline = time.monotonic() + 10
                 while panel._run.row is None and time.monotonic() < deadline:
                     QtTest.QTest.qWait(20)
-                self.assertIsNotNone(panel._run.row, db.practice_prepare_status(track.value))
+                self.assertIsNotNone(panel._run.row, db.prep.status(track.value))
                 self.assertEqual(len(provider.generated), 1)
                 self.assertEqual(send.call_count, 3)
                 self.assertEqual(db.comprehension_summary(panel.round_id)["submitted"], 0)

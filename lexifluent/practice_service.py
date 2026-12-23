@@ -84,7 +84,7 @@ class PracticeService:
         """Read a replacement only while its source round and answers still match."""
 
         policy = practice_ready.question_policy(self, opts.direction)
-        return self._db.practice_stock(track, opts, policy, refill_key=self._refill_key(previous))
+        return self._db.stock.questions(track, opts, policy, refill_key=self._refill_key(previous))
 
     @staticmethod
     def _refill_key(previous: Sequence[dict]) -> str:
@@ -102,7 +102,7 @@ class PracticeService:
         if opts.direction == practice.Direction.SOUND:
             candidates = [row for row in candidates if sound_pairs.single_word(row["surface"])]
         if spare:
-            candidates = self._db.practice_spare_candidates("practice", opts, candidates)
+            candidates = self._db.stock.spare_candidates("practice", opts, candidates)
         if not candidates:
             raise practice_round.NothingToPractice("no_words", i18n.tr('Capture words from the subtitles in mpv and let their translations finish first.'))
         generation = {**practice_ready.question_policy(self, opts.direction), "direction": opts.direction.value}
@@ -110,8 +110,8 @@ class PracticeService:
         candidates = [row for row in candidates if row["word_id"] not in answered]
         seed = self._carryover(previous, candidates, opts, generation) if previous else {}
         candidates = [row for row in candidates if row["lookup_id"] not in seed]
-        reserved = self._db.practice_reserved("practice", opts) if spare else set()
-        unused = self._db.practice_unused("practice", generation, reserved=reserved)
+        reserved = self._db.stock.reserved("practice", opts) if spare else set()
+        unused = self._db.prep.unused("practice", generation, reserved=reserved)
         local = sound_pairs.available(self._db.pair) if opts.direction == practice.Direction.SOUND else {}
         for row in candidates:
             first_local = not row["attempts"] and row["surface"].strip().lower() in local
@@ -151,7 +151,7 @@ class PracticeService:
         self.prepare_media(opts, checked, build.report)
         build.report(i18n.tr('Ready · {len} distinct terms', len=len(questions)))
         if build.background:
-            return self._db.practice_stage("practice", opts, questions, refill_key=refill_key)
+            return self._db.stock.stage("practice", opts, questions, refill_key=refill_key)
         return self._db.practice_create(opts.model_dump(mode="json"), questions, policy.document())
 
     def _carryover(self, previous, candidates, opts: practice.RoundOptions, generation: dict) -> dict:

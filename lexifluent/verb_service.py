@@ -37,13 +37,13 @@ class VerbService:
     def warm_vocabulary(self, report) -> bool:
         """Fill a bounded slice on its own lease, even when a standby round already exists."""
 
-        status = self._db.practice_prepare_status(verb_vocabulary.TRACK)
+        status = self._db.prep.status(verb_vocabulary.TRACK)
         if max(status["lease_until"], status["next_at"]) > time.time():
             return False
         if not self._vocabulary.sync(report, batches=2):
             return False
         for track in (practice_tracks.Track.VERBS, practice_tracks.Track.VERB_FORMS):
-            self._db.practice_prepare_reconsider(track.value)
+            self._db.prep.reconsider(track.value)
         return True
 
     @practice_ready.serialized("verb", verb_generate.PROMPT_VERSION)
@@ -55,8 +55,8 @@ class VerbService:
             self._vocabulary.link_known()
         generation = practice_ready.question_policy(self)
         spare = background and not fresh
-        reserved = self._db.practice_reserved("verb", opts) if spare else set()
-        unused = self._db.practice_unused("verb", generation, reserved=reserved)
+        reserved = self._db.stock.reserved("verb", opts) if spare else set()
+        unused = self._db.prep.unused("verb", generation, reserved=reserved)
         selector = verb_syllabus.Selector(policy)
         metrics = [] if opts.variant else verb_stats.metrics(self._db)
 
@@ -97,7 +97,7 @@ class VerbService:
         questions = build.fill(plan)
         report(i18n.tr('{len} checked verb exercises ready', len=len(questions)))
         if background:
-            return self._db.practice_stage("verb", opts, questions)
+            return self._db.stock.stage("verb", opts, questions)
         return self._db.verb_create(opts, questions, policy.document())
 
     def _candidates(self, opts: verbs.Options, unused: set[int], *, background: bool) -> list[dict]:
@@ -105,7 +105,7 @@ class VerbService:
 
         candidates = verb_syllabus.candidates(self._db.lexicon.verbs(), self._db.verb_targets(), opts)
         if background:
-            candidates = self._db.practice_spare_candidates("verb", opts, candidates)
+            candidates = self._db.stock.spare_candidates("verb", opts, candidates)
         for row in candidates:
             row["unused"] = row.get("target_id") in unused
         return candidates

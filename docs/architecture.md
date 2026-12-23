@@ -332,7 +332,8 @@ Other structural data models are deliberately close to their behavior:
   knows where an output root keeps it.
 - `LibraryDb` composes the areas of SQL. Those that need nothing private from the others
   are separate `Repo` objects: `db.jobs`, `db.metadata`, `db.grammar`, `db.lexicon`,
-  `db.written` and `db.listening`. Videos, vocabulary, and the practice modes that update
+  `db.written`, `db.listening`, `db.stock` (spare rounds) and `db.prep` (preparation
+  leases and saved-round checks). Videos, vocabulary, and the practice modes that update
   vocabulary in the same transaction are still mixins. A repository method that takes
   `conn` joins the caller's transaction, such as `db.jobs.insert` during a channel check.
 - Services call these named methods instead of writing SQL. Only the correction queue and

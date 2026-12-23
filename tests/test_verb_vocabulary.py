@@ -153,11 +153,11 @@ class VocabularyVerbTests(unittest.TestCase):
         with mock.patch.object(self.provider, "lexemes", side_effect=AssertionError("unexpected on the round path")):
             self.engine.start(opts, lambda _: None, background=True)
         self.assertFalse(any(row["lemma"] == "fietsen" for row in self.db.lexicon.verbs()))
-        self.assertTrue(self.db.practice_prepare_claim("verb", "fixture"))
-        self.db.practice_prepare_done("verb", "fixture", "Earlier lexical validation failed")
-        self.assertGreater(self.db.practice_prepare_status("verb")["next_at"], time.time())
+        self.assertTrue(self.db.prep.claim("verb", "fixture"))
+        self.db.prep.done("verb", "fixture", "Earlier lexical validation failed")
+        self.assertGreater(self.db.prep.status("verb")["next_at"], time.time())
         self.assertTrue(self.engine.warm_vocabulary(lambda _: None))
-        self.assertEqual(self.db.practice_prepare_status("verb")["next_at"], 0)
+        self.assertEqual(self.db.prep.status("verb")["next_at"], 0)
         self.assertIn("fietsen", self.db.lexicon.lexemes())
         self.assertFalse(self.engine.warm_vocabulary(lambda _: None))
         self.provider.available = False

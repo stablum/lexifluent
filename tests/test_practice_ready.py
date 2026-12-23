@@ -103,7 +103,7 @@ class ReadyTests(unittest.TestCase):
 
         kind = "sentence" if isinstance(engine, sentence_service.SentenceService) else "verb" if isinstance(engine, verb_service.VerbService) else "practice"
         track = practice_tracks.Track.for_options(kind, opts)
-        return db.practice_stock(track, opts, practice_ready.question_policy(engine, track.direction))
+        return db.stock.questions(track, opts, practice_ready.question_policy(engine, track.direction))
 
     def test_each_mode_prepares_one_round_without_exposure_and_reuses_it_after_restart(self) -> None:
         """Keep one consumable durable round; e.g. re-entering a mode never replaces an untouched paid batch."""
@@ -392,14 +392,14 @@ class ReadyTests(unittest.TestCase):
         db, provider, engine, opts, ready = self._case("sentence")
         provider.available = False
         ready.prepare(lambda _: None)
-        status = db.practice_prepare_status("sentence:to_learning")
+        status = db.prep.status("sentence:to_learning")
         self.assertIn("unavailable", status["error"])
         self.assertGreater(status["next_at"], time.time() + 110)
         ready.prepare(lambda _: None)
         self.assertEqual(len(provider.calls), 1)
         provider.available = True
         self.assertIsNotNone(engine.start(opts, lambda _: None))
-        self.assertEqual(db.practice_prepare_status("sentence:to_learning")["error"], "")
+        self.assertEqual(db.prep.status("sentence:to_learning")["error"], "")
 
     def test_sidebar_waits_for_one_fast_retry_of_a_temporary_failure(self) -> None:
         """Join a scheduled retry after HTTP 503; e.g. a second 503 surfaces without a retry loop."""
@@ -418,22 +418,22 @@ class ReadyTests(unittest.TestCase):
                     concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool,
                 ):
                     ready.prepare(lambda _: None)
-                    status = db.practice_prepare_status(track.value)
+                    status = db.prep.status(track.value)
                     self.assertTrue(practice_ready.first_retry(status["reason"], status["failures"]))
                     self.assertLessEqual(status["next_at"], time.time() + 3)
                     result = pool.submit(ready.load_round, track, opts, engine, lambda _: waiting.set(), fresh=False)
                     try:
                         self.assertTrue(waiting.wait(5), "entry should wait instead of surfacing the first failure")
                         # Make the next scheduler pass due without relying on the GUI clock.
-                        db.practice_prepare_reconsider(track.value)
+                        db.prep.reconsider(track.value)
                         ready.prepare(lambda _: None)
                         if recovers:
                             self.assertEqual(db.sentence_summary(result.result(5))["planned"], opts.count)
-                            self.assertEqual(db.practice_prepare_status(track.value)["error"], "")
+                            self.assertEqual(db.prep.status(track.value)["error"], "")
                         else:
                             with self.assertRaisesRegex(RuntimeError, "Test HTTP 503"):
                                 result.result(5)
-                            self.assertGreater(db.practice_prepare_status(track.value)["next_at"], time.time() + 110)
+                            self.assertGreater(db.prep.status(track.value)["next_at"], time.time() + 110)
                         self.assertEqual(generate.call_count, 2)
                     finally:
                         ready.stop()
@@ -444,22 +444,22 @@ class ReadyTests(unittest.TestCase):
         db, *_ = self._case("sentence")
         now = time.time()
         with mock.patch("lexifluent.practice_ready.time.time", return_value=now):
-            self.assertTrue(db.practice_prepare_claim("sentence", "first"))
-            self.assertFalse(db.practice_prepare_claim("sentence", "second"))
+            self.assertTrue(db.prep.claim("sentence", "first"))
+            self.assertFalse(db.prep.claim("sentence", "second"))
         with mock.patch("lexifluent.practice_ready.time.time", return_value=now + 901):
-            self.assertTrue(db.practice_prepare_claim("sentence", "second"))
-            db.practice_prepare_done("sentence", "first", "late cancellation")
-            self.assertFalse(db.practice_prepare_touch("sentence", "first"))
-            self.assertTrue(db.practice_prepare_touch("sentence", "second"))
-        self.assertEqual(db.practice_prepare_status("sentence")["owner"], "second")
+            self.assertTrue(db.prep.claim("sentence", "second"))
+            db.prep.done("sentence", "first", "late cancellation")
+            self.assertFalse(db.prep.touch("sentence", "first"))
+            self.assertTrue(db.prep.touch("sentence", "second"))
+        self.assertEqual(db.prep.status("sentence")["owner"], "second")
 
     def test_crashed_process_lease_is_reclaimed_immediately(self) -> None:
         """Avoid a 15-minute startup stall after a hard exit; e.g. an abandoned owner's missing PID releases its lease immediately."""
 
         db, *_ = self._case("sentence")
-        self.assertTrue(db.practice_prepare_claim("sentence", "987654321:0:abandoned"))
-        self.assertTrue(db.practice_prepare_claim("sentence", "replacement"))
-        self.assertEqual(db.practice_prepare_status("sentence")["owner"], "replacement")
+        self.assertTrue(db.prep.claim("sentence", "987654321:0:abandoned"))
+        self.assertTrue(db.prep.claim("sentence", "replacement"))
+        self.assertEqual(db.prep.status("sentence")["owner"], "replacement")
 
     def test_unused_questions_from_stopped_rounds_are_consumed_before_new_content_in_every_mode(self) -> None:
         """Prefer already paid unused questions within adaptive eligibility; e.g. shortening a round cannot force avoidable generation."""
@@ -532,7 +532,7 @@ class ReadyTests(unittest.TestCase):
         track = practice_tracks.Track.WORD_TO_REFERENCE
         provider.available = False
         ready.prepare(lambda _: None)
-        self.assertGreater(db.practice_prepare_status(track.value)["next_at"], time.time())
+        self.assertGreater(db.prep.status(track.value)["next_at"], time.time())
         provider.available = True
         ready.provider_changed()
         deadline = time.monotonic() + 10
@@ -594,7 +594,7 @@ class ReadyTests(unittest.TestCase):
             engine.check(row["id"], lambda _: None)
         with self.assertRaises(practice_round.NothingToPractice):
             engine.start(opts, lambda _: None)
-        self.assertLess(db.practice_prepare_status("sentence:to_learning")["next_at"], time.time() + 65)
+        self.assertLess(db.prep.status("sentence:to_learning")["next_at"], time.time() + 65)
 
     def test_background_rechecks_existing_round_under_lease_even_when_settings_changed(self) -> None:
         """Protect against a foreground/background ordering race; e.g. a waiting refill cannot replace the learner's newly opened round."""
@@ -681,17 +681,17 @@ class ReadyTests(unittest.TestCase):
         with mock.patch.object(provider, "generate", side_effect=task_cancel.CancelledError()):
             with self.assertRaises(task_cancel.CancelledError):
                 engine.start(opts, lambda _: None, background=True)
-        status = db.practice_prepare_status("sentence:to_learning")
+        status = db.prep.status("sentence:to_learning")
         self.assertEqual((status["failures"], status["error"]), (0, ""))
         self.assertLessEqual(status["next_at"], time.time())
         provider.available = False
         for _ in range(2):
             with self.assertRaises(OSError):
                 engine.start(opts, lambda _: None)
-        self.assertGreater(db.practice_prepare_status("sentence:to_learning")["next_at"], time.time() + 220)
+        self.assertGreater(db.prep.status("sentence:to_learning")["next_at"], time.time() + 220)
         provider.available = True
         self.assertIsNotNone(engine.start(opts.model_copy(update={"direction": practice.Direction.TO_REFERENCE}), lambda _: None))
-        self.assertEqual(db.practice_prepare_status("sentence:to_learning")["failures"], 2)
+        self.assertEqual(db.prep.status("sentence:to_learning")["failures"], 2)
 
     def test_slow_destination_does_not_block_other_ready_rounds(self) -> None:
         """Use available preparation capacity fairly; e.g. a slow writing request can coexist with a ready word quiz."""

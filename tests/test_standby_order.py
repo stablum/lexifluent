@@ -52,9 +52,9 @@ class StandbyTests(unittest.TestCase):
         self.assertTrue(any("1/2" in message for message in messages))
         provider.available = False
         policy = practice_ready.question_policy(engine)
-        self.assertFalse(self.db.practice_stock(self.track, opts, policy | {"model": "other"}))
-        self.assertFalse(self.db.practice_stock(self.track, opts, policy | {"reasoning": "high"}))
-        self.assertEqual(len(self.db.practice_stock(self.track, opts, policy)), 2)
+        self.assertFalse(self.db.stock.questions(self.track, opts, policy | {"model": "other"}))
+        self.assertFalse(self.db.stock.questions(self.track, opts, policy | {"reasoning": "high"}))
+        self.assertEqual(len(self.db.stock.questions(self.track, opts, policy)), 2)
         session = ready.load_round(self.track, opts, engine, messages.append, fresh=False)
         self.assertEqual(self.db.word_order_summary(session)["planned"], 2)
 
@@ -175,7 +175,7 @@ class StandbyTests(unittest.TestCase):
         ready = library_practice_ready.PracticeReady(self.db, modes={"word_order": (opts, engine)})
         try:
             end = time.monotonic() + 8
-            while not self.db.practice_stock(self.track, opts, policy):
+            while not self.db.stock.questions(self.track, opts, policy):
                 self.assertLess(time.monotonic(), end, "No automatic Word order round")
                 self.app.processEvents()
                 time.sleep(.01)
@@ -247,5 +247,5 @@ class StandbyTests(unittest.TestCase):
         self.assertEqual([body["model"] for body, _ in calls], [p.spec.text_model for p in profiles[:2]])
         self.assertEqual(calls[0][0]["reasoning"], {"effort": "low"})
         self.assertEqual([seconds for _, seconds in calls], [25, 90])
-        self.assertEqual(self.db.practice_prepare_status(self.track.value)["reason"], "transient")
+        self.assertEqual(self.db.prep.status(self.track.value)["reason"], "transient")
         self.assertFalse(ai_http.preparing.get())

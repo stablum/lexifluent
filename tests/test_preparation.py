@@ -128,8 +128,8 @@ class PreparationTests(unittest.TestCase):
         """A panel opened mid-job sees the current stage without a second render."""
         db = mock.Mock(pair=language_pairs.DEFAULT)
         status = dict(next_at=0)
-        db.practice_prepare_status.return_value = status
-        db.practice_prepare_claim.side_effect = lambda track, owner: status.update(owner=owner) or True
+        db.prep.status.return_value = status
+        db.prep.claim.side_effect = lambda track, owner: status.update(owner=owner) or True
         ready = library_practice_ready.PracticeReady(db, modes={})
         self.addCleanup(ready.stop)
         track = practice_tracks.Track.SOUND

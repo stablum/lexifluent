@@ -146,7 +146,7 @@ class VerbFlowTests(unittest.TestCase):
               mock.patch.object(self.db.lexicon, 'verbs', return_value=catalog)):
             panel._engine.start(options, lambda _: None, background=True)
         policy = practice_ready.question_policy(panel._engine)
-        self.assertEqual(len(self.db.practice_stock(track, options, policy)), 1)
+        self.assertEqual(len(self.db.stock.questions(track, options, policy)), 1)
         self.assertEqual(api.call_count, 2)
         with mock.patch.object(provider, '_request', side_effect=AssertionError('Unexpected API request')):
             self.dialog._nav._buttons.button(library_practice.Page.VERB_FORMS).click()
@@ -160,7 +160,7 @@ class VerbFlowTests(unittest.TestCase):
             self._wait(lambda: panel._run.row['outcome'] == 'correct')
         self.assertEqual(panel._view.card._correction.text(), 'heeft')
         self.assertFalse(verb_forms.Grade.assess('u heeft', panel._run.row['content']).correct)
-        self.assertFalse(self.db.practice_stock(track, options, policy))
+        self.assertFalse(self.db.stock.questions(track, options, policy))
         self.assertEqual(practice_activity.day_states(self.db, datetime.now()), {track: practice_activity.DayStatus.COMPLETED})
         day = practice_activity.read(self.db).week[-1]
         self.assertEqual((day.verb_forms, day.verbs, day.verb_lemmas), (1, 0, 1))

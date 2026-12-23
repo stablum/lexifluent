@@ -73,8 +73,6 @@ class LibraryDb(
     comprehension_db.ComprehensionDbMixin,
     vocabulary_accretion_db.AccretionDbMixin,
     word_reviews.WordReviewDbMixin,
-    practice_ready.ReadyDbMixin,
-    practice_stock.StockDbMixin,
     library_schema.SchemaDbMixin,
     library_media_db.MediaDbMixin,
     vocabulary_db.VocabularyDbMixin,
@@ -97,6 +95,8 @@ class LibraryDb(
         self.lexicon = verb_catalog_db.VerbCatalogDb(self.catalog)
         self.written = written_review_db.WrittenReviewDb(self.catalog)
         self.listening = listening_db.ListeningDb(self.catalog)
+        self.stock = practice_stock.StockDb(self.catalog)
+        self.prep = practice_ready.PrepDb(self.catalog)  # Preparation leases and saved-round checks.
 
     @classmethod
     def at_root(cls, root: Path) -> LibraryDb:

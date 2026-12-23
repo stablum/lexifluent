@@ -129,7 +129,7 @@ class SentenceDbMixin(sentence_review_db.SentenceReviewDbMixin):
                 if row is None or row["flagged_at"] is not None or row["direction"] != opts.direction.value:
                     raise ValueError("An exercise is unavailable for this translation direction")
             conn.execute("UPDATE sentence_sessions SET status='stopped',finished_at=? WHERE status='active' AND direction=?", (now, opts.direction.value))
-            self._practice_consume_stock(conn, "sentence", opts.direction.value)
+            self.stock.consume(conn, "sentence", opts.direction.value)
             conn.execute("INSERT INTO sentence_sessions VALUES(?,?,?,?,?,?,?)",
                          (session_id, opts.direction.value, opts.model_dump_json(), scheduler_json, now, None, "active"))
             conn.executemany("INSERT INTO sentence_presentations(session_id,question_id,ordinal) VALUES(?,?,?)",

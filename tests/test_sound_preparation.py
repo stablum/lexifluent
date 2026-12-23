@@ -67,10 +67,10 @@ class SoundPreparationTests(unittest.TestCase):
             with db._connect() as conn:
                 conn.execute("DELETE FROM settings WHERE key='german_sound_groups'")
             for first in (True, False):
-                self.assertTrue(db.practice_prepare_claim(track, "test"))
-                db.practice_prepare_done(track, "test", "HTTP 429")
+                self.assertTrue(db.prep.claim(track, "test"))
+                db.prep.done(track, "test", "HTTP 429")
                 db.initialize()
-                self.assertEqual(db.practice_prepare_status(track)["next_at"] == 0, first)
+                self.assertEqual(db.prep.status(track)["next_at"] == 0, first)
 
     @mock.patch.object(listening_voices, "available", return_value=True)
     def test_guided_start_prepares_sound_and_repairs_audio(self, _available):
@@ -101,11 +101,11 @@ class SoundPreparationTests(unittest.TestCase):
                     deadline = time.monotonic() + 10
                     while time.monotonic() < deadline:
                         QtTest.QTest.qWait(20)
-                        rows = db.practice_stock(track, opts, policy)
+                        rows = db.stock.questions(track, opts, policy)
                         if rows and engine.sound_ready(rows) and not ready._tasks and not ready._scan:
                             break
                     else:
-                        self.fail(str(db.practice_prepare_status(track.value)))
+                        self.fail(str(db.prep.status(track.value)))
                     self.assertEqual(practice_sequence.Cursor.read(db).track, practice_tracks.Track.WORD_TO_REFERENCE)
                     self.assertIsNone(db.practice_active(track.direction.value))
                     provider.available = False
@@ -120,7 +120,7 @@ class SoundPreparationTests(unittest.TestCase):
                 self.assertTrue(ready._missing(track, opts, engine, fresh=True))
                 ready.prepare(lambda _: None)
                 self.assertFalse(ready._missing(track, opts, engine, fresh=True))
-                self.assertEqual(db.practice_ready(track.kind, opts, policy), session)
+                self.assertEqual(db.prep.ready_round(track.kind, opts, policy), session)
                 self.assertEqual(len(speech.calls), 6)
             finally:
                 ready.stop()

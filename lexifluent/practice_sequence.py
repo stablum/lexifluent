@@ -55,7 +55,7 @@ class Cursor(pd.BaseModel):
         """Resume a round saved for this exact mode, e.g. skip a stale link to the opposite quiz."""
 
         round_id = self.rounds.get(track)
-        if round_id and db.practice_round_available(track, round_id):
+        if round_id and db.prep.round_available(track, round_id):
             return round_id
         return None
 

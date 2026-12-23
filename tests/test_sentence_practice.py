@@ -601,12 +601,12 @@ class SentenceLanguageTests(unittest.TestCase):
             with db._connect() as conn:
                 rows = [dict(item) for item in conn.execute("SELECT id FROM sentence_questions ORDER BY id")]
                 conn.execute("UPDATE sentence_questions SET prompt_version=?", (policy["prompt_version"] - 1,))
-            db.practice_stage("sentence", opts, rows)
+            db.stock.stage("sentence", opts, rows)
 
             db.initialize()
 
             self.assertIsNone(db.sentence_active(opts.direction.value))
-            self.assertEqual(db.practice_stock(track, opts, policy), [])
+            self.assertEqual(db.stock.questions(track, opts, policy), [])
             self.assertEqual(db.sentence_get(row["id"])["answer_text"], row["content"]["learning_text"])
             self.assertEqual(db.sentence_summary(session)["correct"], 1)
 

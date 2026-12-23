@@ -41,14 +41,14 @@ class SentenceService:
         policy, now = practice.ReviewPolicy(), time.time()
         vocab = self._db.word_candidates(opts.direction.value)
         spare = background and not fresh
-        rows = self._db.practice_spare_candidates("sentence", opts, vocab) if spare else vocab
+        rows = self._db.stock.spare_candidates("sentence", opts, vocab) if spare else vocab
         if not rows:
             raise practice_round.NothingToPractice("no_words", i18n.tr('Save and translate some vocabulary words before sentence practice.'))
         generation = {"direction": opts.direction.value, "model": self._provider.model,
                       "reasoning": self._provider.reasoning, "prompt_version": sentence_generate.PROMPT_VERSION}
         selector = sentence_select.Selector(policy)
         metrics = sentence_stats.metrics(self._db, opts.direction.value)
-        reserved = self._db.practice_reserved("sentence", opts) if spare else set()
+        reserved = self._db.stock.reserved("sentence", opts) if spare else set()
         stock = {}
         for question in self._db.sentence_pool(opts, generation):
             if question["id"] not in reserved:
@@ -94,7 +94,7 @@ class SentenceService:
         self.prepare_media(opts, questions, report)
         report(i18n.tr('{len} checked sentences ready', len=len(questions)))
         if background:
-            return self._db.practice_stage("sentence", opts, questions)
+            return self._db.stock.stage("sentence", opts, questions)
         return self._db.sentence_create(opts, questions, policy.document())
 
     def prepare_media(self, opts, questions: list[dict], report) -> None:

@@ -279,7 +279,7 @@ class PracticeDbMixin:
             conn.execute("BEGIN IMMEDIATE")
             conn.execute("UPDATE practice_sessions SET status='stopped',finished_at=? WHERE status='active' AND direction=?",
                          (time.time(), opts["direction"]))
-            self._practice_consume_stock(conn, "practice", opts["direction"])
+            self.stock.consume(conn, "practice", opts["direction"])
             conn.execute("INSERT INTO practice_sessions "
                          "(id,direction,requested_count,include_early,created_at,status,scheduler_json,typed) VALUES(?,?,?,?,?,?,?,?)",
                          (session_id, opts["direction"], opts["count"], int(opts["include_early"]),

@@ -38,9 +38,9 @@ class Service:
             raise practice_round.NothingToPractice("no_words", i18n.tr('Save some words with translations first.'))
         spare = background and not fresh
         if spare:
-            rows = self._db.practice_spare_candidates("word_order", opts, rows)
+            rows = self._db.stock.spare_candidates("word_order", opts, rows)
         policy = practice_ready.question_policy(self)
-        reserved = self._db.practice_reserved("word_order", opts) if spare else set()
+        reserved = self._db.stock.reserved("word_order", opts) if spare else set()
         stock = defaultdict(list)
         for q in self._db.word_order_stock(opts, policy):
             if q["id"] not in reserved:
@@ -71,7 +71,7 @@ class Service:
                                    load=lambda selected, build: self._prepare(selected, build, stock, patterns, policy))
         questions = build.fill(plan)
         if background:
-            return self._db.practice_stage("word_order", opts, questions)
+            return self._db.stock.stage("word_order", opts, questions)
         return self._db.word_order_create(opts, questions, review.document())
 
     def _prepare(self, rows, build, stock, patterns, policy) -> dict:

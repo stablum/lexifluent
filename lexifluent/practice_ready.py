@@ -17,6 +17,7 @@ from typing import NamedTuple
 import psutil
 
 from lexifluent import ai_http, ai_profiles
+from lexifluent import catalog
 from lexifluent import i18n
 from lexifluent import openai_client
 from lexifluent import practice
@@ -69,11 +70,11 @@ def approved(row, policy: dict) -> bool:
                for key, value in policy.items())
 
 
-class ReadyDbMixin:
+class PrepDb(catalog.Repo):
     """Own preparation leases separately from answer history; e.g. waiting and caching add no learning activity."""
 
     @staticmethod
-    def _practice_upgrade(conn) -> None:
+    def upgrade(conn) -> None:
         """Upgrade ephemeral preparation locks and direction indexes without changing answers; e.g. opposite directions can both stay active."""
 
         columns = {row["name"] for row in conn.execute("PRAGMA table_info(practice_preparation)")}
@@ -106,7 +107,7 @@ class ReadyDbMixin:
         except (ValueError, TypeError, AttributeError):
             pass
 
-    def practice_prepare_claim(self, track: str, owner: str) -> bool:
+    def claim(self, track: str, owner: str) -> bool:
         """Elect one generator atomically; e.g. the foreground and startup worker cannot prepare duplicate rounds."""
 
         now = time.time()
@@ -119,14 +120,14 @@ class ReadyDbMixin:
                                   "WHERE practice_preparation.lease_until<=?", (track, owner, now + 900, now))
             return cursor.rowcount == 1
 
-    def practice_prepare_touch(self, track: str, owner: str) -> bool:
+    def touch(self, track: str, owner: str) -> bool:
         """Renew on actual work milestones; e.g. a long checked round retains ownership between bounded API calls."""
 
         with self._connect() as conn:
             cursor = conn.execute("UPDATE practice_preparation SET lease_until=? WHERE track=? AND owner=?", (time.time() + 900, track, owner))
             return cursor.rowcount == 1
 
-    def practice_prepare_done(self, track: str, owner: str, error: str, *, delay: int = 0, reason: str = "") -> None:
+    def done(self, track: str, owner: str, error: str, *, delay: int = 0, reason: str = "") -> None:
         """Release ownership with persistent failure backoff; e.g. a provider outage cannot trigger paid retries every minute."""
 
         with self._connect() as conn:
@@ -141,25 +142,25 @@ class ReadyDbMixin:
             conn.execute("UPDATE practice_preparation SET owner=NULL,lease_until=0,next_at=?,error=?,reason=?,failures=? "
                          "WHERE track=? AND owner=?", (time.time() + backoff, error[:2000], reason, failures, track, owner))
 
-    def practice_prepare_status(self, track: str) -> dict:
+    def status(self, track: str) -> dict:
         """Read readiness without doing work; e.g. startup respects a failed request's cooldown after a restart."""
 
         with self._connect() as conn:
             row = conn.execute("SELECT * FROM practice_preparation WHERE track=?", (track,)).fetchone()
             return dict(row) if row else {"next_at": 0, "lease_until": 0, "error": ""}
 
-    def practice_prepare_reconsider(self, track: str) -> None:
+    def reconsider(self, track: str) -> None:
         """Wake a delayed round after its vocabulary changes, without interrupting an active owner."""
 
         with self._connect() as conn:
             conn.execute("UPDATE practice_preparation SET next_at=0 WHERE track=? AND owner IS NULL", (track,))
 
-    def practice_prepare_reconsider_failures(self) -> None:
+    def reconsider_failures(self) -> None:
         """Clear backoff from an earlier provider, e.g. after the learner saves their first profile."""
         with self._connect() as conn:
             conn.execute("UPDATE practice_preparation SET next_at=0,failures=0 WHERE owner IS NULL AND failures>0")
 
-    def practice_ready(self, kind: str, opts, policy: dict) -> str | None:
+    def ready_round(self, kind: str, opts, policy: dict) -> str | None:
         """Reuse a matching unexposed round; e.g. prefetch never marks a question shown or shuffles its saved choices."""
 
         if kind not in practice_tracks.QUESTION_KINDS:
@@ -171,7 +172,7 @@ class ReadyDbMixin:
             row = conn.execute(f"SELECT * FROM {kind}_sessions WHERE status='active'{where} ORDER BY created_at DESC LIMIT 1", params).fetchone()
             if row is None:
                 return None
-            if self._practice_session_options(kind, row) != opts.model_dump(mode="json"):
+            if self._session_options(kind, row) != opts.model_dump(mode="json"):
                 return None
             rows = conn.execute(f"SELECT p.shown_at,q.model,q.reasoning,q.prompt_version,q.flagged_at FROM {kind}_presentations p "
                                 f"JOIN {kind}_questions q ON q.id=p.question_id WHERE p.session_id=?", (row["id"],)).fetchall()
@@ -179,7 +180,7 @@ class ReadyDbMixin:
                                    and approved(item, policy) for item in rows)
             return row["id"] if healthy else None
 
-    def practice_session_questions(self, kind: str, session: str) -> list[dict]:
+    def session_questions(self, kind: str, session: str) -> list[dict]:
         """Read prompts without marking them shown, e.g. to verify an unopened sound quiz."""
         if kind not in practice_tracks.QUESTION_KINDS:
             raise ValueError("Unknown practice mode")
@@ -188,7 +189,7 @@ class ReadyDbMixin:
                 f"SELECT q.* FROM {kind}_questions q JOIN {kind}_presentations p ON p.question_id=q.id "
                 "WHERE p.session_id=? ORDER BY p.ordinal", (session,))]
 
-    def practice_round_available(self, track: practice_tracks.Track, round_id: str) -> bool:
+    def round_available(self, track: practice_tracks.Track, round_id: str) -> bool:
         """Check that a guided round belongs to its track, e.g. resume the Italian → English quiz."""
 
         scope = track.session_filter
@@ -198,17 +199,17 @@ class ReadyDbMixin:
             row = conn.execute(f"SELECT 1 FROM {track.kind}_sessions WHERE id=? AND status<>'stopped'{where}", params).fetchone()
         return row is not None
 
-    def practice_session_matches(self, kind: str, session_id: str, opts) -> bool:
+    def session_matches(self, kind: str, session_id: str, opts) -> bool:
         """Check whether an active round covers the request, e.g. a saved ten-question round does not cover six."""
 
         if kind not in practice_tracks.QUESTION_KINDS:
             raise ValueError("Unknown practice mode")
         with self._connect() as conn:
             row = conn.execute(f"SELECT * FROM {kind}_sessions WHERE id=? AND status='active'", (session_id,)).fetchone()
-        return row is not None and self._practice_session_options(kind, row) == opts.model_dump(mode="json")
+        return row is not None and self._session_options(kind, row) == opts.model_dump(mode="json")
 
     @staticmethod
-    def _practice_session_options(kind: str, row) -> dict:
+    def _session_options(kind: str, row) -> dict:
         """Read the frozen options regardless of the relational shape of the session table."""
 
         if kind == "practice":
@@ -219,7 +220,7 @@ class ReadyDbMixin:
         return json.loads(row["options_json"])
 
     @staticmethod
-    def _practice_check_rounds(conn) -> None:
+    def check_rounds(conn) -> None:
         """Return incomplete unused rounds to their cached stock; e.g. startup never offers a 34-question ready round requested as 35."""
 
         for kind in practice_tracks.QUESTION_KINDS:
@@ -229,7 +230,7 @@ class ReadyDbMixin:
                          f"AND NOT EXISTS(SELECT 1 FROM {kind}_presentations p WHERE p.session_id=s.id AND p.shown_at IS NOT NULL)",
                          (time.time(),))
 
-    def practice_unused(self, kind: str, policy: dict, *, reserved: set[int]) -> set[int]:
+    def unused(self, kind: str, policy: dict, *, reserved: set[int]) -> set[int]:
         """Locate approved questions never presented; e.g. stopping a round returns its unseen questions to useful stock."""
 
         key = {"practice": "lookup_id", "verb": "target_id"}[kind]
@@ -296,8 +297,8 @@ def preparing(db, track: str, report):
     """Share generation ownership, cancellation and cooldown across round shapes; e.g. a passage audit cannot race a second foreground request."""
 
     owner = f"{os.getpid()}:{psutil.Process().create_time()}:{uuid.uuid4().hex}"
-    while not db.practice_prepare_claim(track, owner):
-        report(waiting(db.practice_prepare_status(track)))
+    while not db.prep.claim(track, owner):
+        report(waiting(db.prep.status(track)))
         time.sleep(.25)
     error, reason, delay = '', '', 0
     job = _Live(db.path, track, time.monotonic())
@@ -310,7 +311,7 @@ def preparing(db, track: str, report):
         with _live_lock:
             _live[owner] = job._replace(message=message)
         report(message)
-        if not db.practice_prepare_touch(track, owner):
+        if not db.prep.touch(track, owner):
             raise RuntimeError('A newer preparation owns this mode.')
 
     try:
@@ -331,7 +332,7 @@ def preparing(db, track: str, report):
     finally:
         with _live_lock:
             _live.pop(owner, None)
-        db.practice_prepare_done(track, owner, error, delay=delay, reason=reason)
+        db.prep.done(track, owner, error, delay=delay, reason=reason)
 
 
 def serialized(kind: str, version: int, *, materialize: str | None = None):
@@ -350,14 +351,14 @@ def serialized(kind: str, version: int, *, materialize: str | None = None):
             with preparing(db, track.value, report) as notify:
                 progress = practice_round.Progress(notify, opts.count)
                 # Recheck under ownership: the learner may have opened a round while this job waited.
-                if session := db.practice_ready(kind, opts, policy):
+                if session := db.prep.ready_round(kind, opts, policy):
                     progress.checked(opts.count)
                     if materialize:
-                        rows = db.practice_session_questions(kind, session)
+                        rows = db.prep.session_questions(kind, session)
                         getattr(engine, materialize)(opts, rows, progress)
                     progress(i18n.tr("Loading your prepared round…"))
                     return session
-                if questions := db.practice_stock(track, opts, policy):
+                if questions := db.stock.questions(track, opts, policy):
                     progress.checked(len(questions))
                     if materialize:
                         getattr(engine, materialize)(opts, questions, progress)

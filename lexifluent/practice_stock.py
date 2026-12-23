@@ -6,6 +6,7 @@ Example: preparing the next round cannot stop the current one or count questions
 import json
 import time
 
+from lexifluent import catalog
 from lexifluent import practice_ready, practice_tracks
 
 
@@ -26,10 +27,10 @@ CREATE TABLE IF NOT EXISTS {kind}_stock_questions (
 """ for kind in practice_tracks.QUESTION_KINDS)
 
 
-class StockDbMixin:
+class StockDb(catalog.Repo):
     """Keep one bounded spare per destination; e.g. unused approvals survive option changes and remain reusable question stock."""
 
-    def practice_reserved(self, kind: str, opts) -> set[int]:
+    def reserved(self, kind: str, opts) -> set[int]:
         """Exclude questions already assigned to an active round from background stock; e.g. its unseen last question is not also next round's first."""
 
         track = practice_tracks.Track.for_options(kind, opts)
@@ -40,7 +41,7 @@ class StockDbMixin:
             return {row[0] for row in conn.execute(f"SELECT p.question_id FROM {kind}_presentations p "
                     f"JOIN {kind}_sessions s ON s.id=p.session_id WHERE s.status='active'{where}", params)}
 
-    def practice_spare_candidates(self, kind: str, opts, rows: list[dict]) -> list[dict]:
+    def spare_candidates(self, kind: str, opts, rows: list[dict]) -> list[dict]:
         """Prefer different targets for the next round when enough are eligible; e.g. preparing while typing cannot immediately repeat the current ten anchors."""
 
         track = practice_tracks.Track.for_options(kind, opts)
@@ -59,7 +60,7 @@ class StockDbMixin:
         eligible = sum(not row["card_json"] or row["due_at"] <= now or opts.include_early for row in fresh)
         return fresh if eligible >= opts.count else rows
 
-    def practice_stage(self, kind: str, opts, questions: list[dict], *, refill_key: str | None = None) -> str:
+    def stage(self, kind: str, opts, questions: list[dict], *, refill_key: str | None = None) -> str:
         """Stage complete checked content without sessions or exposures; e.g. pending sentence corrections can finish while the next round is ready."""
 
         track = practice_tracks.Track.for_options(kind, opts)
@@ -78,7 +79,7 @@ class StockDbMixin:
                              [(direction, idx, row["id"], display) for idx, (row, display) in enumerate(zip(questions, displays), 1)])
         return track.value
 
-    def practice_stock(self, track: practice_tracks.Track, opts, policy: dict, *,
+    def questions(self, track: practice_tracks.Track, opts, policy: dict, *,
                        refill_key: str | None = None, allow_refills: bool = False) -> list[dict]:
         """Read matching, still-approved questions in stored order; e.g. a disputed question cannot remain playable in a ready round."""
 
@@ -104,7 +105,7 @@ class StockDbMixin:
                                                    and practice_ready.approved(row, policy) for row in rows)
             return [{**dict(row), **json.loads(row["display_json"])} for row in rows] if valid else []
 
-    def practice_saved_bodies(self, kind: str, sessions: tuple) -> list[str]:
+    def saved_bodies(self, kind: str, sessions: tuple) -> list[str]:
         """Read an active and a review round without exposing them, e.g. unanswered active questions come first."""
 
         with self._connect() as conn:
@@ -115,7 +116,7 @@ class StockDbMixin:
                 "ORDER BY p.session_id IS NOT ?,p.outcome IS NOT NULL,p.ordinal", (*sessions, sessions[0]))]
 
     @staticmethod
-    def _practice_consume_stock(conn, kind: str, direction: str = "") -> None:
+    def consume(conn, kind: str, direction: str = "") -> None:
         """Consume a standby round in the session creation transaction; e.g. a crash cannot play the same spare twice."""
 
         conn.execute(f"DELETE FROM {kind}_stock WHERE direction=?", (direction,))

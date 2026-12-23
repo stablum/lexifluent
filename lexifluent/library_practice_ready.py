@@ -118,7 +118,7 @@ class PracticeReady(QtCore.QObject):
     def _needed(self, track, opts, engine, *, fresh: bool = False) -> bool:
         """Keep one spare once practice is underway; e.g. unopened paid rounds are consumed before another is prepared."""
 
-        status = self._db.practice_prepare_status(track.value)
+        status = self._db.prep.status(track.value)
         now = time.time()
         if status["next_at"] > now:
             return False
@@ -135,16 +135,16 @@ class PracticeReady(QtCore.QObject):
         if not fresh and track == practice_tracks.Track.LISTENING and engine.pending_dictation_audio():
             return True
         policy = practice_ready.question_policy(engine, track.direction)
-        stock = self._db.practice_stock(track, opts, policy)
+        stock = self._db.stock.questions(track, opts, policy)
         if stock:
             if track == practice_tracks.Track.SOUND:
                 return not engine.sound_ready(stock)
             if track == practice_tracks.Track.LISTENING:
                 return not engine.audio.ready(stock)
             return False
-        if session := self._db.practice_ready(track.kind, opts, policy):
+        if session := self._db.prep.ready_round(track.kind, opts, policy):
             if track == practice_tracks.Track.SOUND:
-                return not engine.sound_ready(self._db.practice_session_questions(track.kind, session))
+                return not engine.sound_ready(self._db.prep.session_questions(track.kind, session))
             if track == practice_tracks.Track.LISTENING:
                 return not engine.audio.ready(self._db.listening.questions(session))
             return False
@@ -153,7 +153,7 @@ class PracticeReady(QtCore.QObject):
         if session := self._active_round(track):
             summary = self._db.practice_op(track.kind, "summary")(session)
             answered = summary.get("submitted", summary["correct"] + summary["wrong"])
-            if not answered and self._db.practice_session_matches(track.kind, session, opts):
+            if not answered and self._db.prep.session_matches(track.kind, session, opts):
                 return False
         return True
 
@@ -176,7 +176,7 @@ class PracticeReady(QtCore.QObject):
                     raise task_cancel.CancelledError()
             if control := task_cancel.current():
                 control.checkpoint()
-            status = self._db.practice_prepare_status(track.value)
+            status = self._db.prep.status(track.value)
             reason = status.get("reason", "")
             retrying = practice_ready.first_retry(reason, status.get("failures", 0))
             now = time.time()
@@ -341,7 +341,7 @@ class PracticeReady(QtCore.QObject):
     def provider_changed(self) -> None:
         """Reopen failed preparation after AI setup, e.g. saving the first text profile."""
         self._provider_revision += 1
-        self._db.practice_prepare_reconsider_failures()
+        self._db.prep.reconsider_failures()
         self.check()
 
     @QtCore.Slot()

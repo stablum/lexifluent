@@ -175,7 +175,7 @@ class WordOrderDbMixin:
                 displays.append((session_id, question_id, idx, json.dumps(tray)))
             self._word_order_close(conn, "stopped", opts.variant)
             track = practice_tracks.Track.for_options("word_order", opts)
-            self._practice_consume_stock(conn, "word_order", track.stock_key)
+            self.stock.consume(conn, "word_order", track.stock_key)
             conn.execute("INSERT INTO word_order_sessions(id,options_json,created_at,status,variant) VALUES(?,?,?,'active',?)",
                          (session_id, opts.model_dump_json(), now, opts.variant.value))
             conn.executemany("INSERT INTO word_order_presentations(session_id,question_id,ordinal,tray_json) VALUES(?,?,?,?)", displays)
