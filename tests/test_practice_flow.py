@@ -153,7 +153,7 @@ class PracticeFlowTests(unittest.TestCase):
         self.assertEqual(self.quiz._context.text(), "")
         self.assertEqual(self.quiz._recall.placeholderText(), "Write your answer…")
         QtTest.QTest.keyClicks(self.quiz._recall, first["content"]["answer"])
-        self.assertEqual(self.db.practice_current(first["session_id"])["draft_text"], first["content"]["answer"])
+        self.assertEqual(self.db.practice.current(first["session_id"])["draft_text"], first["content"]["answer"])
         QtTest.QTest.keyClick(self.quiz._recall, QtCore.Qt.Key.Key_Return)
         self.assertEqual(self.quiz._current["outcome"], "correct")
         self.assertTrue(self.quiz._recall.isReadOnly())
@@ -191,7 +191,7 @@ class PracticeFlowTests(unittest.TestCase):
             self.assertEqual(painted[-1], 'pending')
             raise OSError('Test save failure')
 
-        with mock.patch.object(self.db, 'practice_answer', side_effect=failed_save):
+        with mock.patch.object(self.db.practice, 'answer', side_effect=failed_save):
             QtTest.QTest.mouseClick(button, QtCore.Qt.MouseButton.LeftButton)
         self.assertEqual(button.property('answerState'), '')
         self.assertIn('Test save failure', self.quiz._result.text())
@@ -267,7 +267,7 @@ class PracticeFlowTests(unittest.TestCase):
         self._open(activity=True)
         self.app.processEvents()
         self.assertIsNone(self.quiz._task)
-        self.assertIsNone(self.db.practice_active())
+        self.assertIsNone(self.db.practice.active())
         self.assertEqual(self.generator.calls, [])
         self.dialog.show_page(False)
         self._ready()
@@ -305,8 +305,8 @@ class PracticeFlowTests(unittest.TestCase):
 
         opts = practice.RoundOptions(direction=practice.Direction.TO_REFERENCE, count=4)
         session = self.engine.start(opts, lambda _: None)
-        self.db.practice_current(session)
-        self.db.practice_finish(session)
+        self.db.practice.current(session)
+        self.db.practice.finish(session)
         generate = mock.Mock(side_effect=AssertionError("opening must not replenish variants"))
         self.generator.generate = generate
         self._open(count=4)
@@ -318,8 +318,8 @@ class PracticeFlowTests(unittest.TestCase):
 
         opts = practice.RoundOptions(direction=practice.Direction.TO_REFERENCE, count=4)
         session = self.engine.start(opts, lambda _: None)
-        while row := self.db.practice_current(session):
-            self.db.practice_answer(row["id"], row["correct_idx"], False, 1200)
+        while row := self.db.practice.current(session):
+            self.db.practice.answer(row["id"], row["correct_idx"], False, 1200)
         self._open()
         self._wait(lambda: self.quiz._task is None)
         self.assertIn("caught up", self.quiz._prompt.text())
@@ -370,7 +370,7 @@ class PracticeFlowTests(unittest.TestCase):
         self.assertTrue(task.cancel_requested)
         release.set()
         self._wait(lambda: bool(cancelled))
-        self.assertIsNone(self.db.practice_active())
+        self.assertIsNone(self.db.practice.active())
         self.assertEqual(practice_stats.snapshot(self.db)["totals"]["shown"], 0)
 
     def test_empty_vocabulary_is_a_clear_state_without_generation(self) -> None:

@@ -85,7 +85,7 @@ class VerbService:
         def load(rows, job):
             """Bind stable relational targets only when selected; e.g. replacements never materialize the entire grammar cross-product."""
 
-            targets = [self._db.verb_target(row) for row in rows]
+            targets = [self._db.verb.target(row) for row in rows]
             for row, target in zip(rows, targets, strict=True):
                 target["previous_rejection"] = row.get("previous_rejection", "")
             checked = {row["target_id"]: row for row in self._content(targets, job, reserved)}
@@ -98,12 +98,12 @@ class VerbService:
         report(i18n.tr('{len} checked verb exercises ready', len=len(questions)))
         if background:
             return self._db.stock.stage("verb", opts, questions)
-        return self._db.verb_create(opts, questions, policy.document())
+        return self._db.verb.create(opts, questions, policy.document())
 
     def _candidates(self, opts: verbs.Options, unused: set[int], *, background: bool) -> list[dict]:
         """Read only checked verbs, protecting current targets when building a spare."""
 
-        candidates = verb_syllabus.candidates(self._db.lexicon.verbs(), self._db.verb_targets(), opts)
+        candidates = verb_syllabus.candidates(self._db.lexicon.verbs(), self._db.verb.targets(), opts)
         if background:
             candidates = self._db.stock.spare_candidates("verb", opts, candidates)
         for row in candidates:
@@ -117,7 +117,7 @@ class VerbService:
                   "prompt_version": verb_generate.PROMPT_VERSION}
         ready, pending = {}, []
         for row in targets:
-            cached = [item for item in self._db.verb_cached(row["target_id"], policy) if item["id"] not in reserved]
+            cached = [item for item in self._db.verb.cached(row["target_id"], policy) if item["id"] not in reserved]
             if cached:
                 ready[row["target_id"]] = cached[0]
             rotate = row["structure"] != verb_forms.VARIANT and not build.cached_first
@@ -168,7 +168,7 @@ class VerbService:
             raise ValueError("The provider omitted verb exercises")
         for draft, verdict in validated:
             if verdict.valid:
-                approved[draft.target_id] = self._db.verb_cache(draft, verdict, policy)
+                approved[draft.target_id] = self._db.verb.cache(draft, verdict, policy)
             else:
                 rejected[draft.target_id] = verdict.reason
         return approved, rejected
@@ -176,7 +176,7 @@ class VerbService:
     def check(self, presentation_id: int, report) -> dict:
         """Grade only a durable first attempt; e.g. an exact approved alternative needs no network request."""
 
-        row = self._db.verb_get(presentation_id)
+        row = self._db.verb.get(presentation_id)
         if row["answer_text"] is None:
             raise ValueError("Submit your answer before checking it")
         if row["outcome"] is not None:
@@ -185,7 +185,7 @@ class VerbService:
             grade = verb_forms.Grade.assess(row["answer_text"], row["content"])
             report(i18n.tr('Saving correction…'))
             provenance = {"model": "approved_form_match", "reasoning": "none", "grade_version": verb_forms.GRADE_VERSION}
-            return self._db.verb_grade(presentation_id, grade, provenance)
+            return self._db.verb.grade(presentation_id, grade, provenance)
         content = row["content"]
         accepted = [content["answer"], *content["alternatives"]]
         exact = verbs.normalized(row["answer_text"]) in {verbs.normalized(text) for text in accepted}
@@ -203,20 +203,20 @@ class VerbService:
         report(i18n.tr('Saving correction…'))
         provenance = {"model": "approved_exact_match" if exact else self._provider.model,
                       "reasoning": "none" if exact else self._provider.reasoning, "grade_version": verb_generate.GRADE_VERSION}
-        return self._db.verb_grade(presentation_id, grade, provenance)
+        return self._db.verb.grade(presentation_id, grade, provenance)
 
     def english(self, question_id: int, report) -> str:
         """Reveal only an original sentence meaning, with persistent caching; e.g. an unfinished older round gets the same help."""
 
-        content = self._db.verb_question(question_id)
+        content = self._db.verb.question(question_id)
         if text := content.get("source_english"):
             return text
         policy = {"model": self._provider.model, "reasoning": self._provider.reasoning,
                   "prompt_version": verb_generate.TRANSLATION_VERSION}
-        if text := self._db.verb_translation(question_id, policy):
+        if text := self._db.verb.translation(question_id, policy):
             return text
         report(i18n.tr('Translating the original sentence…'))
         text = self._provider.translate_sentence(content["source"])
         report(i18n.tr('Saving sentence translation…'))
-        self._db.verb_translation_save(question_id, text, policy)
+        self._db.verb.save_translation(question_id, text, policy)
         return text

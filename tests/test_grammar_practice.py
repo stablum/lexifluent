@@ -41,7 +41,7 @@ class GrammarPracticeTests(unittest.TestCase):
             self.assertGreater(saved["due_at"], saved["answered_at"])
         self.assertEqual(topics, set(grammar.LABELS))
         self.assertIsNone(self.db.grammar.active())
-        self.assertEqual(self.db.practice_day_states(0, time.time()), {"grammar": 1})
+        self.assertEqual(self.db.practice.day_states(0, time.time()), {"grammar": 1})
         day = practice_activity.read(self.db).days[0]
         self.assertEqual((day.answers, day.grammar, day.words), (3, 3, 0))
         self.assertEqual(practice_score.daily(self.db)[0].modes[0].track, practice_tracks.Track.GRAMMAR)

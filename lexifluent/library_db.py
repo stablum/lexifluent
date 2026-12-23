@@ -69,19 +69,15 @@ class SnapshotResult(NamedTuple):
 
 
 class LibraryDb(
-    comprehension_db.ComprehensionDbMixin,
     library_schema.SchemaDbMixin,
     library_media_db.MediaDbMixin,
     vocabulary_maintenance.MaintenanceDbMixin,
-    practice_db.PracticeDbMixin,
-    verb_db.VerbDbMixin,
-    sentence_db.SentenceDbMixin,
     catalog.Repo,
 ):
     """Compose the catalog's areas while opening one SQLite connection per operation.
 
-    Areas that share no transactions are separate repositories, e.g. `db.grammar.progress()`.
-    Videos and the quiz, sentence, verb and comprehension modes still share private helpers as mixins.
+    Each area is a separate repository, e.g. `db.grammar.progress()`. Channels and videos,
+    startup changes and word removal stay here; the last two span several areas.
     """
 
     def __init__(self, path: Path) -> None:
@@ -94,6 +90,10 @@ class LibraryDb(
         self.listening = listening_db.ListeningDb(self.catalog)
         self.reviews = word_reviews.WordReviewDb(self.catalog)
         self.vocab = vocabulary_db.VocabularyDb(self.catalog, self.reviews)
+        self.practice = practice_db.PracticeDb(self.catalog, self.vocab)  # The word quiz.
+        self.sentence = sentence_db.SentenceDb(self.catalog, self.vocab)
+        self.verb = verb_db.VerbDb(self.catalog, self.vocab)
+        self.comprehension = comprehension_db.ComprehensionDb(self.catalog, self.vocab)
         self.word_order = word_order_db.WordOrderDb(self.catalog)
         self.stock = practice_stock.StockDb(self.catalog)
         self.prep = practice_ready.PrepDb(self.catalog)  # Preparation leases and saved-round checks.
@@ -105,13 +105,12 @@ class LibraryDb(
         return cls(root / "library" / "catalog.sqlite3")
 
     def practice_op(self, kind: str, name: str) -> Callable:
-        """Find a practice mode's operation in its own area or among the mixins.
+        """Find an operation of a mode known only by name.
 
         Example: `db.practice_op("grammar", "summary")` is `db.grammar.summary`.
         """
 
-        area = getattr(self, kind, None)
-        return getattr(area, name) if area else getattr(self, f"{kind}_{name}")
+        return getattr(getattr(self, kind), name)
 
     def add_channel(self, url: str, title: str, auto_download: bool) -> types.Channel:
         """Add a subscription placeholder before its first network check.

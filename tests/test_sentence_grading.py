@@ -32,9 +32,9 @@ class SentenceGradingTests(unittest.TestCase):
         provider = fixtures.FakeSentenceProvider()
         engine = sentence_service.SentenceService(self.db, provider)
         self.session = engine.start(fixtures.options(), lambda _: None)
-        self.row = self.db.sentence_current(self.session)
+        self.row = self.db.sentence.current(self.session)
         self.answer = fixtures.DUTCH.replace("zou eventueel", "eventueel zou")
-        self.db.sentence_submit(self.row["id"], self.answer, 2500)
+        self.db.sentence.submit(self.row["id"], self.answer, 2500)
         document = {"exercise": self.row["content"], "direction": "to_learning", "learner_answer": self.answer}
         self.grade = provider.grade(document)
         self.bad = self.grade.model_copy(deep=True)
@@ -79,7 +79,7 @@ class SentenceGradingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "inconsistent after repair"):
             self.engine.check(self.row["id"], lambda _: None)
         self.assertEqual(self.request.call_count, 2)
-        row = self.db.sentence_get(self.row["id"])
+        row = self.db.sentence.get(self.row["id"])
         self.assertEqual(row["answer_text"], self.answer)
         self.assertIsNone(row["outcome"])
         self.assertIsNone(row["grade"])
@@ -122,7 +122,7 @@ class SentenceGradingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "uncertain"):
             self.engine.check(self.row["id"], lambda _: None)
         self.assertEqual(self.request.call_count, 1)
-        self.assertIsNone(self.db.sentence_get(self.row["id"])["outcome"])
+        self.assertIsNone(self.db.sentence.get(self.row["id"])["outcome"])
 
     def test_network_failure_is_not_an_automatic_paid_retry(self):
         """Keep transport failures under explicit user control; e.g. an outage never triggers semantic repair."""
@@ -131,7 +131,7 @@ class SentenceGradingTests(unittest.TestCase):
         with self.assertRaisesRegex(OSError, "Provider unavailable"):
             self.engine.check(self.row["id"], lambda _: None)
         self.assertEqual(self.request.call_count, 1)
-        self.assertIsNone(self.db.sentence_get(self.row["id"])["outcome"])
+        self.assertIsNone(self.db.sentence.get(self.row["id"])["outcome"])
 
     def test_known_pair_reversal_restores_answer_language(self):
         """Recover an exact swap of both audited fields, including the full-sentence omission feedback."""

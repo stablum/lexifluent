@@ -42,7 +42,7 @@ def daily(db, *, now: datetime | None = None) -> list[DayScore]:
     """Average each practiced mode equally by local submission date, e.g. a 30-answer quiz and one dictation."""
 
     now = now or datetime.now()
-    rows = db.practice_score_rows(now.timestamp())
+    rows = db.practice.score_rows(now.timestamp())
     if not rows:
         return []
     answers = [

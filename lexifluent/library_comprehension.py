@@ -104,7 +104,7 @@ class Panel(QtWidgets.QWidget):
             return
         if self._run.row:
             self._run.started = time.monotonic()
-            self._render(self._db.comprehension_get(self._run.row['id']))
+            self._render(self._db.comprehension.get(self._run.row['id']))
             return
         if self._run.phase == 'summary':
             self._outline()
@@ -112,7 +112,7 @@ class Panel(QtWidgets.QWidget):
         if self._run.fresh and self._run.phase == 'error':
             return
         if not self._run.session:
-            self._run.session = self._db.comprehension_resume(self._direction.value)
+            self._run.session = self._db.comprehension.resume(self._direction.value)
         if self._run.session:
             self._resume()
         else:
@@ -122,7 +122,7 @@ class Panel(QtWidgets.QWidget):
         """Prefer saved navigation, then unfinished work or unseen feedback; e.g. reopening cannot silently mark a correction viewed."""
 
         self._view.resume.hide()
-        rows = self._db.comprehension_history(self._run.session)
+        rows = self._db.comprehension.history(self._run.session)
         try:
             cursor = json.loads(self._db.setting(self._view.options.key + '_cursor', '{}'))
         except ValueError:
@@ -248,8 +248,8 @@ class Panel(QtWidgets.QWidget):
         if self.before_question and not self.before_question(self._run.session, lambda: self._jump(presentation_id)):
             return
         self._save_draft()
-        row = self._db.comprehension_open(presentation_id)
-        draft = self._db.comprehension_draft(presentation_id)
+        row = self._db.comprehension.open(presentation_id)
+        draft = self._db.comprehension.draft(presentation_id)
         self._run.elapsed, self._run.started = draft['elapsed_ms'], time.monotonic()
         self._db.set_setting(self._view.options.key + '_cursor', json.dumps(dict(id=presentation_id)))
         self._render(row, draft=draft['text'])
@@ -259,8 +259,8 @@ class Panel(QtWidgets.QWidget):
 
         self._run.restoring = True
         self._run.row, self._run.phase = row, 'question'
-        summary = self._db.comprehension_summary(self._run.session)
-        session = self._db.comprehension_session(self._run.session)
+        summary = self._db.comprehension.summary(self._run.session)
+        session = self._db.comprehension.session(self._run.session)
         changed = self._view.source.load(session, summary)
         if draft is None:
             draft = self._view.card.editor.toPlainText() if row['answer_text'] is None else ''
@@ -269,7 +269,7 @@ class Panel(QtWidgets.QWidget):
         if row['grade'] and row['outcome'] != 'invalid' and allowed:
             self._view.card.feedback(row)
             if self.isVisible():
-                self._db.comprehension_seen(row['id'])
+                self._db.comprehension.seen(row['id'])
                 row['viewed_at'] = row['viewed_at'] or time.time()
         elif row['answer_text'] is not None:
             self._view.card.pending(row, withheld=not allowed)
@@ -295,8 +295,8 @@ class Panel(QtWidgets.QWidget):
 
         if not self._run.session:
             return
-        rows = self._db.comprehension_history(self._run.session)
-        summary = self._db.comprehension_summary(self._run.session)
+        rows = self._db.comprehension.history(self._run.session)
+        summary = self._db.comprehension.summary(self._run.session)
         mc = sum(row['kind'] == 'mc' for row in rows)  # Multiple-choice questions.
         self._view.options.set_round_counts((mc, len(rows) - mc) if rows else None)
         hidden = self._direction == comp.Direction.LISTEN and summary['submitted'] < summary['planned']
@@ -352,7 +352,7 @@ class Panel(QtWidgets.QWidget):
             self._run.elapsed += round((now - self._run.started) * 1000) if self._run.started else 0
             self._run.started = now
             if row['kind'] == 'open':
-                self._db.comprehension_save_draft(row['id'], self._view.card.editor.toPlainText(), self._run.elapsed)
+                self._db.comprehension.save_draft(row['id'], self._view.card.editor.toPlainText(), self._run.elapsed)
 
     def _choose(self, idx) -> None:
         """Make choosing and continuing separate gestures; e.g. a double-click cannot answer the next question."""
@@ -374,13 +374,13 @@ class Panel(QtWidgets.QWidget):
         self._save_draft()
         answer = selected if row['kind'] == 'mc' else self._view.card.editor.toPlainText()
         try:
-            updated = self._db.comprehension_submit(row['id'], answer, self._run.elapsed)
+            updated = self._db.comprehension.submit(row['id'], answer, self._run.elapsed)
         except ValueError:
             return
         self._run.row = updated
         self.activity_changed.emit()
         self._checks.resume(self._engine)
-        summary = self._db.comprehension_summary(self._run.session)
+        summary = self._db.comprehension.summary(self._run.session)
         if row['kind'] == 'open' or summary['submitted'] == summary['planned']:
             self._next()
         else:
@@ -405,7 +405,7 @@ class Panel(QtWidgets.QWidget):
         if self._run.row is None:
             self._new(cached=True)
             return
-        rows = self._db.comprehension_history(self._run.session)
+        rows = self._db.comprehension.history(self._run.session)
         current = self._run.row
         unanswered = next((r for r in rows if r['answer_text'] is None and r['outcome'] is None), None)
         if unanswered:
@@ -427,7 +427,7 @@ class Panel(QtWidgets.QWidget):
 
         self._run.row, self._run.phase = None, 'summary'
         self.speech_changed.emit(0, '')
-        result = self._db.comprehension_summary(self._run.session)
+        result = self._db.comprehension.summary(self._run.session)
         score = i18n.number(result['score'], '.0%') if result['score'] is not None else '—'
         self._view.card.idle(i18n.tr('Round complete') if not result['unseen'] and result['graded'] == result['submitted'] else i18n.tr('Your answers are saved'),
                              i18n.tr(
@@ -440,7 +440,7 @@ class Panel(QtWidgets.QWidget):
         self._view.action.setEnabled(True)
         self._view.action.show()
         self._view.retry.hide()
-        self._view.source.load(self._db.comprehension_session(self._run.session), result)
+        self._view.source.load(self._db.comprehension.session(self._run.session), result)
         self._outline()
         if result['planned'] and result['graded'] + result['invalid'] == result['planned'] and not result['unseen']:
             self.round_reviewed.emit()
@@ -450,14 +450,14 @@ class Panel(QtWidgets.QWidget):
 
         if self._run.closed or not self._run.session or self._task:
             return
-        rows = self._db.comprehension_history(self._run.session)
+        rows = self._db.comprehension.history(self._run.session)
         if not any(r['id'] == presentation_id for r in rows):
             return
         self.activity_changed.emit()
         if not self.isVisible():
             return
         if self._run.row and self._run.row['id'] == presentation_id:
-            self._render(self._db.comprehension_get(presentation_id))
+            self._render(self._db.comprehension.get(presentation_id))
         elif all(r['answer_text'] is not None for r in rows) and (self._run.row is None or self._run.row['grade'] is None):
             ready = next((r for r in rows if r['grade'] and r['viewed_at'] is None and r['outcome'] != 'invalid'), None)
             if ready:
@@ -477,8 +477,8 @@ class Panel(QtWidgets.QWidget):
             return
         reason, accepted = QtWidgets.QInputDialog.getText(self, i18n.tr('Report text or question'), i18n.tr('What is wrong?'))
         if accepted and reason.strip():
-            session = self._db.comprehension_session(self._run.session)
-            self._db.comprehension_flag(session['passage_id'], reason.strip())
+            session = self._db.comprehension.session(self._run.session)
+            self._db.comprehension.flag(session['passage_id'], reason.strip())
             self._run.session = None
             self._view.source.clear()
             self._rest(i18n.tr('Text reported'), i18n.tr('Your submitted answers remain in your activity but no longer count toward scores.'))
@@ -495,7 +495,7 @@ class Panel(QtWidgets.QWidget):
 
         self._save_draft()
         if self._run.session:
-            self._db.comprehension_finish(self._run.session)
+            self._db.comprehension.finish(self._run.session)
             self._summary()
 
     def _editing(self, editing) -> None:

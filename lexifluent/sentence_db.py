@@ -13,6 +13,7 @@ from lexifluent import sentence_review_db
 from lexifluent import sentence_generate
 from lexifluent import language_pairs
 from lexifluent import written_review_db
+from lexifluent import practice_stock
 from lexifluent import vocabulary_db
 
 
@@ -38,10 +39,10 @@ def decode(row) -> dict | None:
     return result
 
 
-class SentenceDbMixin(sentence_review_db.SentenceReviewDbMixin):
+class SentenceDb(sentence_review_db.SentenceReviewDbMixin, vocabulary_db.ModeDb):
     """Own durable sentence lifecycle; e.g. resuming a pending answer needs no language-provider call."""
 
-    def _sentence_retire_old_rounds(self, conn) -> None:
+    def retire_old_rounds(self, conn) -> None:
         """Retire mixed-language rounds with unanswered old prompts, preserving submitted work for review."""
 
         if self.pair != language_pairs.DEFAULT:
@@ -52,7 +53,7 @@ class SentenceDbMixin(sentence_review_db.SentenceReviewDbMixin):
                 (time.time(), sentence_generate.ROLE_PROMPT_VERSION),
             )
 
-    def sentence_pool(self, opts, policy: dict) -> list[dict]:
+    def pool(self, opts, policy: dict) -> list[dict]:
         """Consume unseen approved pairs across random companion/context plans; e.g. reopening cannot strand a paid unused sentence."""
 
         params = {**policy, "scene": opts.scene, "words": opts.words}
@@ -70,7 +71,7 @@ class SentenceDbMixin(sentence_review_db.SentenceReviewDbMixin):
         with self._connect() as conn:
             return [dict(row) for row in conn.execute(sql, params)]
 
-    def sentence_cache(self, draft, verdict, plan: dict, policy: dict) -> dict:
+    def cache(self, draft, verdict, plan: dict, policy: dict) -> dict:
         """Persist only selected vocabulary, e.g. an unused companion cannot become a review target."""
 
         target_ids = draft.check(plan)
@@ -95,7 +96,7 @@ class SentenceDbMixin(sentence_review_db.SentenceReviewDbMixin):
                              [(question_id, expected[row.word_id], idx) for idx, row in enumerate(draft.words)])
             return dict(conn.execute("SELECT * FROM sentence_questions WHERE id=?", (question_id,)).fetchone())
 
-    def sentence_due(self, policy: dict, now: float) -> list[dict]:
+    def due(self, policy: dict, now: float) -> list[dict]:
         """Keep writing mistakes reviewable even when target meanings are known; e.g. a word-order error schedules its whole sentence."""
 
         with self._connect() as conn:
@@ -108,7 +109,7 @@ class SentenceDbMixin(sentence_review_db.SentenceReviewDbMixin):
                                 {**policy, "now": now})
             return [dict(row) for row in rows]
 
-    def sentence_examples(self, word_ids: list[int], direction: str) -> dict[int, list[dict]]:
+    def examples(self, word_ids: list[int], direction: str) -> dict[int, list[dict]]:
         """Expose three shown reference pairs per selected word, including past companions; e.g. generation avoids near-copies without sending learner answers."""
 
         sql = """
@@ -130,7 +131,7 @@ class SentenceDbMixin(sentence_review_db.SentenceReviewDbMixin):
                 result.setdefault(row["anchor_word_id"], []).append({key: body[key] for key in ("learning_text", "reference_text")})
         return result
 
-    def sentence_create(self, opts, questions: list[dict], scheduler_json: str) -> str:
+    def create(self, opts, questions: list[dict], scheduler_json: str) -> str:
         """Replace a round only after preparation succeeds; e.g. a partial API failure leaves the old session resumable."""
 
         if len(questions) != opts.count or len({row["id"] for row in questions}) != len(questions):
@@ -143,14 +144,14 @@ class SentenceDbMixin(sentence_review_db.SentenceReviewDbMixin):
                 if row is None or row["flagged_at"] is not None or row["direction"] != opts.direction.value:
                     raise ValueError("An exercise is unavailable for this translation direction")
             conn.execute("UPDATE sentence_sessions SET status='stopped',finished_at=? WHERE status='active' AND direction=?", (now, opts.direction.value))
-            self.stock.consume(conn, "sentence", opts.direction.value)
+            practice_stock.StockDb.consume(conn, "sentence", opts.direction.value)
             conn.execute("INSERT INTO sentence_sessions VALUES(?,?,?,?,?,?,?)",
                          (session_id, opts.direction.value, opts.model_dump_json(), scheduler_json, now, None, "active"))
             conn.executemany("INSERT INTO sentence_presentations(session_id,question_id,ordinal) VALUES(?,?,?)",
                              [(session_id, row["id"], idx) for idx, row in enumerate(questions, 1)])
         return session_id
 
-    def sentence_active(self, direction: str | None = None) -> str | None:
+    def active(self, direction: str | None = None) -> str | None:
         """Find a resumable session without counting exposure; e.g. viewing statistics stays read-only."""
 
         with self._connect() as conn:
@@ -158,7 +159,7 @@ class SentenceDbMixin(sentence_review_db.SentenceReviewDbMixin):
                                "ORDER BY created_at DESC LIMIT 1", (direction, direction)).fetchone()
         return row[0] if row else None
 
-    def sentence_get(self, presentation_id: int) -> dict:
+    def get(self, presentation_id: int) -> dict:
         """Read a durable submission without modifying it; e.g. retry only a failed correction."""
 
         with self._connect() as conn:
@@ -167,7 +168,7 @@ class SentenceDbMixin(sentence_review_db.SentenceReviewDbMixin):
             raise ValueError("Unknown sentence exercise")
         return decode(row)
 
-    def sentence_current(self, session_id: str) -> dict | None:
+    def current(self, session_id: str) -> dict | None:
         """Timestamp only the next visible unresolved question; e.g. an API response on another tab adds no exposure."""
 
         with self._connect() as conn:
@@ -179,7 +180,7 @@ class SentenceDbMixin(sentence_review_db.SentenceReviewDbMixin):
             conn.execute("UPDATE sentence_presentations SET shown_at=COALESCE(shown_at,?) WHERE id=?", (time.time(), row["id"]))
             return decode(conn.execute(PRESENTATION + " WHERE p.id=?", (row["id"],)).fetchone())
 
-    def sentence_submit(self, presentation_id: int, answer: str, elapsed_ms: int) -> dict:
+    def submit(self, presentation_id: int, answer: str, elapsed_ms: int) -> dict:
         """Commit the exact first attempt before remote correction; e.g. double Enter cannot duplicate answers or lose a draft on timeout."""
 
         if not isinstance(answer, str) or not answer.strip() or len(answer) > 2000:
@@ -200,7 +201,7 @@ class SentenceDbMixin(sentence_review_db.SentenceReviewDbMixin):
             written_review_db.enqueue(conn, "sentence", presentation_id)
             return decode(conn.execute(PRESENTATION + " WHERE p.id=?", (presentation_id,)).fetchone())
 
-    def sentence_summary(self, session_id: str) -> dict:
+    def summary(self, session_id: str) -> dict:
         """Keep planned, shown, submitted and graded counts separate; e.g. pending corrections never become failures."""
 
         with self._connect() as conn:
@@ -209,11 +210,11 @@ class SentenceDbMixin(sentence_review_db.SentenceReviewDbMixin):
                                      "COALESCE(SUM(outcome='invalid'),0) AS invalid FROM sentence_presentations WHERE session_id=?",
                                      (session_id,)).fetchone())
 
-    def sentence_finish(self, session_id: str) -> dict:
+    def finish(self, session_id: str) -> dict:
         """Store partial results without inventing failures for unseen questions; e.g. End round differs from simply pausing."""
 
         with self._connect() as conn:
-            self._sentence_complete(conn)
+            self.complete_rounds(conn)
             conn.execute("UPDATE sentence_sessions SET status='stopped',finished_at=? WHERE id=? AND status='active'",
                          (time.time(), session_id))
-        return self.sentence_summary(session_id)
+        return self.summary(session_id)

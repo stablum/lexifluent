@@ -253,3 +253,13 @@ class VocabularyDb(audits.AccretionDbMixin, learning.LearningDbMixin, cleanup.Cl
         """
         with self._connect() as conn:
             return [dict(row) for row in conn.execute(sql)]
+
+
+class ModeDb(catalog.Repo):
+    """Base for a practice mode that teaches saved words; e.g. a wrong quiz answer updates the word's schedule with it."""
+
+    def __init__(self, owner: catalog.Catalog, vocab: VocabularyDb) -> None:
+        """Reach shared words and their schedules inside the mode's own transaction; e.g. grading saves a corrected word."""
+
+        super().__init__(owner)
+        self.vocab, self.reviews = vocab, vocab.reviews

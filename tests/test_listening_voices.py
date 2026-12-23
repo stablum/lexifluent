@@ -155,7 +155,7 @@ class VoiceTests(unittest.TestCase):
 
         settings = self._save()
         session = self.engine.start(self.options, lambda _: None)
-        row = self.db.sentence_current(session)
+        row = self.db.sentence.current(session)
         card = self._own(library_listening.ListeningCard(self.db, player=audio.Player(), audio_cache=lambda: self.engine.audio))
         card.setAttribute(QtCore.Qt.WidgetAttribute.WA_DontShowOnScreen)
         card.present(row)
@@ -176,7 +176,7 @@ class VoiceTests(unittest.TestCase):
         """Upgrade a real single-voice table with history; e.g. adding profiles cannot orphan assistance events."""
 
         session = self.engine.start(self.options, lambda _: None)
-        row = self.db.sentence_current(session)
+        row = self.db.sentence.current(session)
         cached = self.db.listening.audio(row["question_id"])
         self.db.listening.play(row["id"], "normal", cache_key=cached["cache_key"])
         with self.db._connect() as conn:
@@ -289,7 +289,7 @@ class VoiceTests(unittest.TestCase):
 
         settings = self._save()
         session = self.engine.start(self.options, lambda _: None)
-        row = self.db.sentence_current(session)
+        row = self.db.sentence.current(session)
         first, second = [self.engine.audio.engine(preset.config) for preset in settings.enabled]
         for engine in (first, second):
             asset = self.db.listening.audio(row["question_id"], engine.profile)
@@ -343,7 +343,7 @@ class VoiceTests(unittest.TestCase):
         """Warm existing sessions as well as standby stock; e.g. a saved voice edit repairs a shown question before replay."""
 
         session = self.engine.start(self.options, lambda _: None)
-        row = self.db.sentence_current(session)
+        row = self.db.sentence.current(session)
         self.db.written.open("sentence", row['id'])
         track = practice_tracks.Track.LISTENING
         ready = self._own(library_practice_ready.PracticeReady(self.db, modes={"sentence": (self.options, self.engine)}))
@@ -352,9 +352,9 @@ class VoiceTests(unittest.TestCase):
         self.assertTrue(ready._needed(track, self.options, self.engine))
         self.provider.available = False
         ready.prepare(lambda _: None)
-        self.assertEqual(self.db.sentence_active("dictation"), session)
+        self.assertEqual(self.db.sentence.active("dictation"), session)
         self.assertTrue(self.engine.audio.ready(self.db.listening.questions(session)))
-        self.assertIsNone(self.db.sentence_get(row['id'])['answer_text'])
+        self.assertIsNone(self.db.sentence.get(row['id'])['answer_text'])
 
     def test_reordering_and_removing_presets_keeps_each_configuration(self) -> None:
         """Avoid intermediate list-selection writes; e.g. moving a row cannot copy its sliders into another speaker."""

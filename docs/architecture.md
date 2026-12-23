@@ -332,18 +332,22 @@ Other structural data models are deliberately close to their behavior:
   durable `PlaybackState` to that metadata.
 - `Catalog` owns the database file and opens every connection. `LibraryDb.at_root` alone
   knows where an output root keeps it.
-- `LibraryDb` composes the areas of SQL. Those that need nothing private from the others
-  are separate `Repo` objects: `db.jobs`, `db.metadata`, `db.grammar`, `db.lexicon`,
-  `db.written`, `db.listening`, `db.word_order`, `db.stock` (spare rounds), `db.prep`
-  (preparation leases and saved-round checks), `db.reviews` (word schedules shared by
-  the vocabulary modes) and `db.vocab` (saved words, words from corrected mistakes,
-  compound audits and reviewed cleanup). Videos and the quiz, sentence, verb and
-  comprehension modes are still mixins. A repository method that takes `conn` joins the
-  caller's transaction, such as `db.jobs.insert` during a channel check.
+- `LibraryDb` composes the areas of SQL as separate `Repo` objects: `db.jobs`,
+  `db.metadata`, `db.lexicon`, `db.written`, `db.listening`, `db.stock` (spare rounds),
+  `db.prep` (preparation leases and saved-round checks), `db.reviews` (word schedules
+  shared by the vocabulary modes) and `db.vocab` (saved words, words from corrected
+  mistakes, compound audits and reviewed cleanup).
+- Each practice mode has a repository named after it: `db.practice` (the word quiz),
+  `db.sentence`, `db.verb`, `db.comprehension`, `db.word_order` and `db.grammar`. The first
+  four extend `vocabulary_db.ModeDb`, which gives them `db.vocab` and `db.reviews`.
+- Channels and videos, startup upgrades and word removal stay in `LibraryDb` itself. The
+  last two span several areas.
+- A repository method that takes `conn` joins the caller's transaction, such as
+  `db.jobs.insert` during a channel check.
 - Services call these named methods instead of writing SQL. Only the correction queue and
   the statistics modules run their own queries, through `db.catalog.connect()`.
 - `db.practice_op(kind, name)` is the only place that finds a practice mode's method by
-  name, so moving a mode into its own repository leaves its callers unchanged.
+  name, for callers that handle every mode alike.
 
 ## Responsiveness And Derived-State Safety
 

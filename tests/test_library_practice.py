@@ -178,7 +178,7 @@ class PracticeViewTests(unittest.TestCase):
                 self.fail("Round availability did not resolve")
         self.assertEqual(self.quiz._prompt.text(), "Choose a smaller round")
         self.assertIsNone(self.quiz._current)
-        self.assertIsNone(self.db.practice_active())
+        self.assertIsNone(self.db.practice.active())
 
     def test_grouped_navigation_separates_practice_from_tracking_without_extra_steps(self) -> None:
         """Use actual grouped page buttons and native page state; e.g. visiting Progress records no exposure, then one Word quiz click opens a question."""
@@ -361,8 +361,8 @@ class PracticeViewTests(unittest.TestCase):
         self.assertEqual(second._context.text(), "nome")
         choices = {button.text().split(maxsplit=1)[1] for button in second._answers._buttons}
         self.assertEqual(choices, {"window", "door", "wall"})
-        self.assertEqual(second.round_id, self.db.practice_active(reverse.direction.value))
-        self.assertEqual(self.db.practice_active(practice.Direction.TO_REFERENCE.value), forward_id)
+        self.assertEqual(second.round_id, self.db.practice.active(reverse.direction.value))
+        self.assertEqual(self.db.practice.active(practice.Direction.TO_REFERENCE.value), forward_id)
 
     def test_pronunciation_respects_both_word_quiz_directions(self) -> None:
         """Read visible Dutch automatically and protect the reverse answer until feedback."""
@@ -579,7 +579,7 @@ class PracticeViewTests(unittest.TestCase):
         self.assertNotEqual(guided, previous)
         self.assertEqual(bar.round_id, guided)
         self.assertEqual(self.quiz._current['ordinal'], 1)
-        self.assertEqual(self.db.practice_summary(guided)['planned'], 3)
+        self.assertEqual(self.db.practice.summary(guided)['planned'], 3)
         with self.db._connect() as conn:
             query = 'SELECT question_id FROM practice_presentations WHERE session_id=? AND outcome IS NULL'
             old_questions = {row[0] for row in conn.execute(query, (previous,))}
@@ -588,7 +588,7 @@ class PracticeViewTests(unittest.TestCase):
         self.assertEqual(len(old_questions), 2)
         self.assertLessEqual(old_questions, new_questions)
         self.assertEqual([len(rows) for rows, _ in self.engine._provider.calls[calls:]], [1])
-        self.assertEqual(self.db.practice_summary(previous)['correct'], 1)
+        self.assertEqual(self.db.practice.summary(previous)['correct'], 1)
         self.assertEqual(practice_activity.read(self.db).answers, 1)
 
         with mock.patch.object(self.dialog._quizzes[practice.Direction.TO_LEARNING], 'enter_sequence'):
@@ -600,7 +600,7 @@ class PracticeViewTests(unittest.TestCase):
         self.assertNotEqual(restarted, guided)
         self.assertEqual(bar.current, practice_tracks.Track.WORD_TO_REFERENCE)
         self.assertIn('1/13', bar._status.text())
-        self.assertEqual(self.db.practice_summary(restarted)['planned'], 3)
+        self.assertEqual(self.db.practice.summary(restarted)['planned'], 3)
 
         # Closing before the first answer must still resume this exact replacement.
         self._close()
@@ -630,12 +630,12 @@ class PracticeViewTests(unittest.TestCase):
         previous = self.quiz.round_id
         answered = set()
         for _ in range(5):
-            row = self.db.practice_current(previous)
-            self.db.practice_answer(row["id"], row["correct_idx"], False, 120)
+            row = self.db.practice.current(previous)
+            self.db.practice.answer(row["id"], row["correct_idx"], False, 120)
             answered.add(row["word_id"])
         self.quiz._advance()
         self.assertEqual(self.quiz._current["ordinal"], 6)
-        old_rows = self.db.practice_refill_rows(direction.value)
+        old_rows = self.db.practice.refill_rows(direction.value)
         unanswered = {row["id"] for row in old_rows if not row["submitted"]}
 
         bar = self.dialog._sequence
@@ -648,13 +648,13 @@ class PracticeViewTests(unittest.TestCase):
         replacement = self.quiz.round_id
         self.assertNotEqual(replacement, previous)
         self.assertEqual(self.quiz._current["ordinal"], 1)
-        new_rows = self.db.practice_refill_rows(direction.value)
+        new_rows = self.db.practice.refill_rows(direction.value)
         self.assertEqual(len(new_rows), 15)
         self.assertTrue(all(not row["submitted"] for row in new_rows))
         self.assertEqual({row["id"] for row in new_rows} & {row["id"] for row in old_rows}, unanswered)
         self.assertTrue(answered.isdisjoint(row["word_id"] for row in new_rows))
         self.assertEqual([len(rows) for rows, _ in self.engine._provider.calls[calls:]], [5])
-        self.assertEqual(self.db.practice_summary(previous)["correct"], 5)
+        self.assertEqual(self.db.practice.summary(previous)["correct"], 5)
         self.assertEqual(practice_activity.read(self.db).answers, 5)
 
         self._close()
@@ -693,7 +693,7 @@ class PracticeViewTests(unittest.TestCase):
         while not cancelled and time.monotonic() < deadline:
             QtTest.QTest.qWait(10)
         self.assertTrue(cancelled)
-        self.assertIsNone(self.db.practice_active())
+        self.assertIsNone(self.db.practice.active())
         self.assertEqual(practice_stats.snapshot(self.db)["totals"]["shown"], 0)
         self.dialog = self._dialog()
 
@@ -706,10 +706,10 @@ class PracticeViewTests(unittest.TestCase):
                 with mock.patch("lexifluent.practice_db.time.time", return_value=origin + day * 86400):
                     opts = practice.RoundOptions(direction=direction, count=4, include_early=True)
                     session = self.engine.start(opts, lambda _: None)
-                    while row := self.db.practice_current(session):
+                    while row := self.db.practice.current(session):
                         choice = row["correct_idx"] if (row["ordinal"] + day) % 4 else (row["correct_idx"] + 1) % 3
-                        self.db.practice_answer(row["id"], choice, False, 1800 + row["ordinal"] * 550)
-                    self.db.practice_finish(session)
+                        self.db.practice.answer(row["id"], choice, False, 1800 + row["ordinal"] * 550)
+                    self.db.practice.finish(session)
         data = practice_stats.snapshot(self.db)
         self.assertEqual(len(data["daily"]), 12)
         self.assertEqual(data["coverage"][-1]["words"], 4)

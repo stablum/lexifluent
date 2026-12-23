@@ -1,6 +1,6 @@
 """Relational practice history and transactional review state in the vocabulary catalog.
 
-Example: planned questions do not count as presentations until `practice_current()` displays them.
+Example: planned questions do not count as presentations until `current()` displays them.
 """
 
 from __future__ import annotations
@@ -9,6 +9,7 @@ import json
 import time
 import uuid
 
+from lexifluent import practice_stock
 from lexifluent import vocabulary_db
 
 
@@ -114,16 +115,16 @@ def upgrade(conn) -> None:
                  "WHERE answered_at IS NOT NULL AND COALESCE(answer_text,selected_idx) IS NOT NULL")
 
 
-class PracticeDbMixin:
+class PracticeDb(vocabulary_db.ModeDb):
     """Keep immutable question/answer evidence alongside a rebuildable scheduling cache."""
 
-    def practice_has_candidates(self) -> bool:
+    def has_candidates(self) -> bool:
         """Check eligibility without loading the scheduler; e.g. avoid reminders before any Dutch words are saved."""
 
         with self._connect() as conn:
             return bool(conn.execute(f"SELECT EXISTS(SELECT 1 {vocabulary_db.READY_LOOKUPS})").fetchone()[0])
 
-    def practice_last_answer(self, until: float) -> float | None:
+    def last_answer(self, until: float) -> float | None:
         """Use the answer index for cheap reminder checks; e.g. reporting an unanswered question is not practice."""
 
         with self._connect() as conn:
@@ -143,7 +144,7 @@ class PracticeDbMixin:
                                (until,) * 6).fetchone()
         return row[0]
 
-    def practice_activity_rows(self, since: float, until: float) -> list[dict]:
+    def activity_rows(self, since: float, until: float) -> list[dict]:
         """Read real answer events in a bounded interval; e.g. seven days for a reminder's chart."""
 
         with self._connect() as conn:
@@ -177,7 +178,7 @@ class PracticeDbMixin:
                                 (since, until) * 6)
             return [dict(row) for row in rows]
 
-    def practice_day_states(self, since: float, until: float) -> dict[str, int]:
+    def day_states(self, since: float, until: float) -> dict[str, int]:
         """Count finished rounds by attempted track; e.g. answers in an early stop contribute zero completions."""
 
         events = '\nUNION ALL\n'.join(f"""
@@ -195,7 +196,7 @@ class PracticeDbMixin:
                                 {'since': since, 'until': until})
             return dict(rows)
 
-    def practice_score_rows(self, until: float) -> list[dict]:
+    def score_rows(self, until: float) -> list[dict]:
         """Return one row per graded submission; e.g. an assessed vocabulary word adds no second answer."""
 
         queries = []
@@ -212,7 +213,7 @@ class PracticeDbMixin:
             rows = conn.execute("\nUNION ALL\n".join(queries), {'until': until})
             return [dict(row) for row in rows]
 
-    def practice_cached(self, lookup_ids: list[int], direction: str, policy: dict) -> dict[int, list[dict]]:
+    def cached(self, lookup_ids: list[int], direction: str, policy: dict) -> dict[int, list[dict]]:
         """Read a whole selection together, e.g. get prior forms and least-used variants in one snapshot."""
 
         params = dict(policy, lookup_ids=json.dumps(lookup_ids), direction=direction)
@@ -229,7 +230,7 @@ class PracticeDbMixin:
                 pools[row["lookup_id"]].append(dict(row))
             return pools
 
-    def practice_refill_rows(self, direction: str) -> list[dict]:
+    def refill_rows(self, direction: str) -> list[dict]:
         """Find the quiz being replaced, including its unanswered current question and answered word IDs."""
 
         with self._connect() as conn:
@@ -244,7 +245,7 @@ class PracticeDbMixin:
             """, (direction,))
             return [dict(row) for row in rows]
 
-    def practice_cache(self, items: list[dict]) -> dict[int, dict]:
+    def cache(self, items: list[dict]) -> dict[int, dict]:
         """Commit each reviewed batch together, e.g. six new forms need only one write transaction."""
 
         if not items:
@@ -262,7 +263,7 @@ class PracticeDbMixin:
                 saved[row["lookup_id"]] = dict(row)
             return saved
 
-    def practice_create(self, opts: dict, questions: list[dict], scheduler_json: str) -> str:
+    def create(self, opts: dict, questions: list[dict], scheduler_json: str) -> str:
         """Create a complete round atomically; e.g. an API error never leaves half a playable round."""
 
         if len(questions) != opts["count"]:
@@ -272,7 +273,7 @@ class PracticeDbMixin:
             conn.execute("BEGIN IMMEDIATE")
             conn.execute("UPDATE practice_sessions SET status='stopped',finished_at=? WHERE status='active' AND direction=?",
                          (time.time(), opts["direction"]))
-            self.stock.consume(conn, "practice", opts["direction"])
+            practice_stock.StockDb.consume(conn, "practice", opts["direction"])
             conn.execute("INSERT INTO practice_sessions "
                          "(id,direction,requested_count,include_early,created_at,status,scheduler_json,typed) VALUES(?,?,?,?,?,?,?,?)",
                          (session_id, opts["direction"], opts["count"], int(opts["include_early"]),
@@ -284,7 +285,7 @@ class PracticeDbMixin:
         return session_id
 
     @staticmethod
-    def _practice_row(row) -> dict | None:
+    def _row(row) -> dict | None:
         """Decode a stored presentation in one place; e.g. retain exactly the choices originally displayed."""
 
         if row is None:
@@ -294,7 +295,7 @@ class PracticeDbMixin:
         result["choices"] = json.loads(result.pop("choices_json"))
         return result
 
-    def practice_active(self, direction: str | None = None) -> str | None:
+    def active(self, direction: str | None = None) -> str | None:
         """Find a resumable round without altering it; e.g. the app closed between questions."""
 
         with self._connect() as conn:
@@ -302,7 +303,7 @@ class PracticeDbMixin:
                                "ORDER BY created_at DESC LIMIT 1", (direction, direction)).fetchone()
             return row[0] if row else None
 
-    def practice_current(self, session_id: str) -> dict | None:
+    def current(self, session_id: str) -> dict | None:
         """Count a question only when shown and preserve its first display time; e.g. resume after a crash."""
 
         from lexifluent import practice
@@ -313,7 +314,7 @@ class PracticeDbMixin:
             conn.execute("BEGIN IMMEDIATE")
             skipped = False
             while row := conn.execute(query, (session_id,)).fetchone():
-                current = self._practice_row(row)
+                current = self._row(row)
                 try:
                     choices = practice.display_choices(current["choices"], self.pair, practice.Direction(current["direction"]))
                 except ValueError:
@@ -328,18 +329,18 @@ class PracticeDbMixin:
                              (current["shown_at"], display, row["id"]))
                 return current
             if skipped:
-                self._practice_complete(conn)
+                self.complete_rounds(conn)
             return None
 
     @staticmethod
-    def _practice_complete(conn) -> None:
+    def complete_rounds(conn) -> None:
         """Finish rounds when their last item is resolved; e.g. closing on final feedback still leaves a completed result."""
 
         conn.execute("UPDATE practice_sessions SET status='completed',finished_at=? WHERE status='active' "
                      "AND NOT EXISTS(SELECT 1 FROM practice_presentations p "
                      "WHERE p.session_id=practice_sessions.id AND p.outcome IS NULL)", (time.time(),))
 
-    def practice_save_draft(self, presentation_id: int, text: str) -> None:
+    def save_draft(self, presentation_id: int, text: str) -> None:
         """Restore unfinished typed recall, e.g. switching modes cannot overwrite a submitted answer."""
 
         with self._connect() as conn:
@@ -347,7 +348,7 @@ class PracticeDbMixin:
                          "AND session_id IN (SELECT id FROM practice_sessions WHERE typed=1 AND status='active')",
                          (text, presentation_id))
 
-    def practice_answer(self, presentation_id: int, choice: int | str, unsure: bool, elapsed_ms: int) -> dict:
+    def answer(self, presentation_id: int, choice: int | str, unsure: bool, elapsed_ms: int) -> dict:
         """Commit one answer and its FSRS state together; e.g. duplicate button signals are idempotent."""
 
         from lexifluent import practice
@@ -367,7 +368,7 @@ class PracticeDbMixin:
             if bool(row["typed"]) != typed:
                 raise ValueError("This answer does not match the round format")
             if row["outcome"] is not None:
-                return self._practice_row(row)
+                return self._row(row)
             if row["status"] != "active":
                 raise ValueError("This practice round has ended")
             state = conn.execute("SELECT card_json FROM practice_states WHERE word_id=? AND direction=?",
@@ -386,12 +387,12 @@ class PracticeDbMixin:
                          (now, selected_idx, answer_text, elapsed_ms, int(unsure), "correct" if correct else "wrong", result["rating"],
                           result["recall"], result["due_at"], result["before_json"], result["after_json"],
                           result["log_json"], presentation_id))
-            self._practice_complete(conn)
+            self.complete_rounds(conn)
             completed = conn.execute(PRESENTATION + " WHERE p.id=?", (presentation_id,)).fetchone()
             self.vocab.audit_mistake(conn, "quiz", dict(completed))
-            return self._practice_row(completed)
+            return self._row(completed)
 
-    def practice_flag(self, presentation_id: int) -> None:
+    def flag(self, presentation_id: int) -> None:
         """Quarantine an unclear question and remove its grading influence; e.g. report an AI synonym error."""
 
 
@@ -407,9 +408,9 @@ class PracticeDbMixin:
                          "WHERE question_id=?", (time.time(), row["question_id"]))
             self.reviews.replay(conn, row["word_id"], row["direction"])
             self.vocab.unlink(conn, "quiz", row["question_id"])
-            self._practice_complete(conn)
+            self.complete_rounds(conn)
 
-    def practice_finish(self, session_id: str) -> dict:
+    def finish(self, session_id: str) -> dict:
         """Finish or stop without inventing answers for unseen terms; e.g. end a round early."""
 
         with self._connect() as conn:
@@ -417,9 +418,9 @@ class PracticeDbMixin:
                                      (session_id,)).fetchone()[0]
             conn.execute("UPDATE practice_sessions SET status=?,finished_at=? WHERE id=? AND status='active'",
                          ("stopped" if remaining else "completed", time.time(), session_id))
-        return self.practice_summary(session_id)
+        return self.summary(session_id)
 
-    def practice_summary(self, session_id: str) -> dict:
+    def summary(self, session_id: str) -> dict:
         """Derive results from actual presentations; e.g. skipped/invalid items never count as failures."""
 
         with self._connect() as conn:

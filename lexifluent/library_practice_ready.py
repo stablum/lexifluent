@@ -159,7 +159,7 @@ class PracticeReady(QtCore.QObject):
 
     def load_round(self, track, opts, engine, report, *, fresh: bool) -> str:
         """Join automatic preparation before the panel loads its round, e.g. on first sidebar entry."""
-        if self._needs_vocab(track, opts) and not self._db.practice_has_candidates():
+        if self._needs_vocab(track, opts) and not self._db.practice.has_candidates():
             raise practice_round.NothingToPractice("no_words", i18n.tr('Save some words with translations first.'))
         if track in _AUDIO_TRACKS and not listening_voices.available(self._db):
             raise RuntimeError(i18n.tr('Choose an available voice in Configure voices.'))
@@ -234,7 +234,7 @@ class PracticeReady(QtCore.QObject):
         cursor = practice_sequence.Cursor.read(self._db)
         waiting = (track for track in cursor.remaining if not cursor.round_for(self._db, track)) if cursor else ()
         pending = {track: idx for idx, track in enumerate(waiting)}
-        has_vocab = self._db.practice_has_candidates()
+        has_vocab = self._db.practice.has_candidates()
         requests = [request for request in self._requests() if request[0] not in busy
                     and (has_vocab or not self._needs_vocab(*request[:2]))]
 

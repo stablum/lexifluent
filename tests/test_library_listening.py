@@ -135,7 +135,7 @@ class ListeningFlowTests(unittest.TestCase):
         card.editor.setPlainText(fixtures.DUTCH.replace("eventueel", "toch"))
         first = self.panel._run.row["id"]
         QtTest.QTest.keyClick(card.editor, QtCore.Qt.Key.Key_Return)
-        self._wait(lambda: self.db.sentence_get(first)["outcome"] == "wrong")
+        self._wait(lambda: self.db.sentence.get(first)["outcome"] == "wrong")
         self.panel._jump(first)
         self.assertEqual(card._correction.text(), fixtures.DUTCH)
         self.assertEqual(card._translation.text(), fixtures.ENGLISH)
@@ -174,7 +174,7 @@ class ListeningFlowTests(unittest.TestCase):
         answer = fixtures.DUTCH.replace("buurman", "vriend").replace("naar de fietsen", "daarheen")
         card.editor.setPlainText(answer)
         self.panel._view.action.click()
-        self._wait(lambda: self.db.sentence_get(row["id"])["outcome"] == "wrong")
+        self._wait(lambda: self.db.sentence.get(row["id"])["outcome"] == "wrong")
         expected = {"buurman": "neighbour", "naar de fietsen": "to the bicycles"}
         with mock.patch.object(listening_glosses.Translator, "_request") as request:
             request.return_value = listening_glosses.Glosses(glosses=[
@@ -228,17 +228,17 @@ class ListeningFlowTests(unittest.TestCase):
 
         provider.grade = blocked
         engine = sentence_service.SentenceService(self.db, provider)
-        translated = self.db.sentence_current(engine.start(fixtures.options(), lambda _: None))
-        self.db.sentence_submit(translated["id"], fixtures.DUTCH.replace("slimste", "slimmere"), 1200)
+        translated = self.db.sentence.current(engine.start(fixtures.options(), lambda _: None))
+        self.db.sentence.submit(translated["id"], fixtures.DUTCH.replace("slimste", "slimmere"), 1200)
         library_checks.Checks.shared(self.db).resume(engine)
         self._wait(entered.is_set)
         first = self.panel._run.row["id"]
         self.panel._view.card.editor.setPlainText(fixtures.DUTCH)
         self.panel._view.action.click()
-        self._wait(lambda: self.db.sentence_get(first)["outcome"] == "correct")
-        self.assertIsNone(self.db.sentence_get(translated["id"])["outcome"])
+        self._wait(lambda: self.db.sentence.get(first)["outcome"] == "correct")
+        self.assertIsNone(self.db.sentence.get(translated["id"])["outcome"])
         release.set()
-        self._wait(lambda: self.db.sentence_get(translated["id"])["outcome"] == "wrong")
+        self._wait(lambda: self.db.sentence.get(translated["id"])["outcome"] == "wrong")
 
     def test_closing_during_audio_repair_cancels_without_late_widget_access(self) -> None:
         """Contain late worker callbacks after native deletion; e.g. closing while a voice is downloading cannot touch dead Qt labels."""

@@ -38,7 +38,7 @@ class WordQuiz(QtWidgets.QWidget):
         self._db, self._direction = db, direction
         self._track = practice_tracks.Track.for_options("practice", practice.RoundOptions(direction=direction))
         self._engine = engine or practice_service.PracticeService(db)
-        self._session = db.practice_active(direction.value)
+        self._session = db.practice.active(direction.value)
         self._current = self._task = self._empty = None
         self.before_question = None
         self.load_round = None
@@ -289,7 +289,7 @@ class WordQuiz(QtWidgets.QWidget):
         self._task = None
         if isinstance(result, practice_round.NothingToPractice):
             self._empty = result
-            self._session = None if self._fresh else self._db.practice_active(self._direction.value)
+            self._session = None if self._fresh else self._db.practice.active(self._direction.value)
             titles = {"not_due": i18n.tr("You're all caught up"), "no_words": i18n.tr('No words ready yet'),
                       "not_enough": i18n.tr('Choose a smaller round'), "no_questions": i18n.tr('Could not prepare this round')}
             action = i18n.tr('Practice early') if result.reason == "not_due" else i18n.tr('Try again')
@@ -307,7 +307,7 @@ class WordQuiz(QtWidgets.QWidget):
         """Offer an inline recovery while retaining the previous round; e.g. retry a failed generation request."""
 
         if not self._closed:
-            self._session = None if self._fresh else self._db.practice_active(self._direction.value)
+            self._session = None if self._fresh else self._db.practice.active(self._direction.value)
             self._idle(i18n.tr("Couldn't prepare this round"), message, i18n.tr('Resume round') if self._session else i18n.tr('Try again'))
 
     @QtCore.Slot()
@@ -315,7 +315,7 @@ class WordQuiz(QtWidgets.QWidget):
         """Leave a cancelled preparation paused rather than immediately restarting; e.g. keep a prior round resumable."""
 
         if not self._closed:
-            self._session = None if self._fresh else self._db.practice_active(self._direction.value)
+            self._session = None if self._fresh else self._db.practice.active(self._direction.value)
             self._idle(i18n.tr('Practice paused'), i18n.tr('Your progress is saved.'), i18n.tr('Resume round') if self._session else i18n.tr('Try again'))
 
     def _advance(self, *, guard: bool = False) -> None:
@@ -327,7 +327,7 @@ class WordQuiz(QtWidgets.QWidget):
             self._autostart_pending = self._current is None
             return
         self._autostart_pending = False
-        self._current = self._db.practice_current(self._session)
+        self._current = self._db.practice.current(self._session)
         if self._current is None:
             self._finish(complete=True)
             return
@@ -367,7 +367,7 @@ class WordQuiz(QtWidgets.QWidget):
     def _show_score(self, row: dict) -> None:
         """Reflect submitted answers immediately, e.g. a correct final card completes the score."""
 
-        summary = self._db.practice_summary(self._session)
+        summary = self._db.practice.summary(self._session)
         direction = practice.Direction(row["direction"])
         self._status.setText(i18n.tr(
             '{label}    ·    {ordinal} / {planned}    ·    {correct} correct',
@@ -407,7 +407,7 @@ class WordQuiz(QtWidgets.QWidget):
             return
         self._next.setEnabled(bool(text.strip()))
         try:
-            self._db.practice_save_draft(row["id"], text)
+            self._db.practice.save_draft(row["id"], text)
         except sqlite3.Error as exc:
             self._result.setText(i18n.tr('Could not save your answer: {exc}', exc=exc))
 
@@ -429,10 +429,10 @@ class WordQuiz(QtWidgets.QWidget):
             elapsed = max(0, round((time.monotonic() - self._started) * 1000))
             args = self._current["id"], choice, self._unsure.isChecked(), elapsed
             if isinstance(choice, str):
-                row = self._db.practice_answer(*args)
+                row = self._db.practice.answer(*args)
             else:
                 with self._answers.checking(choice):
-                    row = self._db.practice_answer(*args)
+                    row = self._db.practice.answer(*args)
         except (ValueError, OSError, sqlite3.Error) as exc:
             self._result.setText(i18n.tr('Could not save your answer: {exc}', exc=exc))
             return
@@ -515,7 +515,7 @@ class WordQuiz(QtWidgets.QWidget):
         """Keep reporting useful before or after answering; e.g. a quarantined question can be passed with one next click."""
 
         if self._current and self._flag.isEnabled():
-            self._db.practice_flag(self._current["id"])
+            self._db.practice.flag(self._current["id"])
             self._current["outcome"] = "invalid"
             self._show_score(self._current)
             self.activity_changed.emit()
@@ -545,7 +545,7 @@ class WordQuiz(QtWidgets.QWidget):
     def _finish(self, *, complete: bool) -> None:
         """Show one concise completion card with the next action; e.g. move straight into another configured round."""
 
-        result = self._db.practice_finish(self._session)
+        result = self._db.practice.finish(self._session)
         complete = complete or result["correct"] + result["wrong"] + result["invalid"] == result["planned"]
         self._session = None
         self._empty = None

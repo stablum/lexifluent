@@ -50,7 +50,7 @@ class PracticeService:
         track = practice_tracks.Track.for_options("practice", opts)
         with practice_ready.preparing(self._db, track.value, report) as notify:
             progress = practice_round.Progress(notify, opts.count)
-            previous = self._db.practice_refill_rows(opts.direction.value)
+            previous = self._db.practice.refill_rows(opts.direction.value)
             if previous:
                 stock = self._refill_stock(track, opts, previous)
                 if stock:
@@ -59,7 +59,7 @@ class PracticeService:
                     if background:
                         return track.value
                     progress(i18n.tr('Ready · {len} distinct terms', len=len(stock)))
-                    return self._db.practice_create(opts.model_dump(mode="json"), stock, practice.ReviewPolicy().document())
+                    return self._db.practice.create(opts.model_dump(mode="json"), stock, practice.ReviewPolicy().document())
                 if cached_only:
                     raise practice_ready.RoundNotReady()
                 build = practice_round.Build(opts=opts, report=progress, cached_first=True, background=background)
@@ -69,7 +69,7 @@ class PracticeService:
     def refill_needed(self, track: practice_tracks.Track, opts: practice.RoundOptions) -> bool | None:
         """Check the exact replacement; None means the regular standby can serve this round."""
 
-        previous = self._db.practice_refill_rows(opts.direction.value)
+        previous = self._db.practice.refill_rows(opts.direction.value)
         if not previous:
             return None
         stock = self._refill_stock(track, opts, previous)
@@ -152,7 +152,7 @@ class PracticeService:
         build.report(i18n.tr('Ready · {len} distinct terms', len=len(questions)))
         if build.background:
             return self._db.stock.stage("practice", opts, questions, refill_key=refill_key)
-        return self._db.practice_create(opts.model_dump(mode="json"), questions, policy.document())
+        return self._db.practice.create(opts.model_dump(mode="json"), questions, policy.document())
 
     def _carryover(self, previous, candidates, opts: practice.RoundOptions, generation: dict) -> dict:
         """Keep unanswered questions that still qualify under today's vocabulary, settings and checking policy."""
@@ -197,7 +197,7 @@ class PracticeService:
         cached, pending = {}, []
         direction = build.opts.direction
         policy = practice_ready.question_policy(self, direction)
-        pools = self._db.practice_cached([row["lookup_id"] for row in selected], direction.value, policy)
+        pools = self._db.practice.cached([row["lookup_id"] for row in selected], direction.value, policy)
         for row in selected:
             variants = []
             pool = pools[row["lookup_id"]]
@@ -277,4 +277,4 @@ class PracticeService:
             item = {"lookup_id": key, "direction": direction.value, "body_json": json.dumps(body, ensure_ascii=False),
                     "validation_json": verdict.model_dump_json(), **policy}
             approved.append(item)
-        return self._db.practice_cache(approved)
+        return self._db.practice.cache(approved)

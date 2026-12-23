@@ -23,9 +23,9 @@ class MaintenanceDbMixin:
             for kind in ("practice", "sentence", "verb", "word_order"):
                 conn.execute(f"UPDATE {kind}_presentations SET outcome='invalid' WHERE outcome IS NULL AND question_id IN ("
                              f"SELECT id FROM {kind}_questions WHERE flagged_at IS NOT NULL)")
-            self._practice_complete(conn)
-            self._sentence_complete(conn)
-            self._verb_complete(conn)
+            self.practice.complete_rounds(conn)
+            self.sentence.complete_rounds(conn)
+            self.verb.complete_rounds(conn)
             self.word_order.close_rounds(conn, "completed")
         return [lemma for lemma, _ in removed]
 

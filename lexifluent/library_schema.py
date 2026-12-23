@@ -250,7 +250,7 @@ class SchemaDbMixin:
         affected = set()
         if not conn.execute("SELECT 1 FROM settings WHERE key=?", (key,)).fetchone():
             affected = self.reviews.repair_skills(conn)
-            self._verb_repair_skills(conn)
+            self.verb.repair_skills(conn)
             conn.execute("INSERT INTO settings VALUES(?, '1')", (key,))
         self.reviews.sync(conn, affected)
 
@@ -265,7 +265,7 @@ class SchemaDbMixin:
             if added.rowcount:
                 conn.execute("UPDATE practice_preparation SET next_at=0 WHERE track='practice:sound_alike' "
                              "AND owner IS NULL AND failures>0")
-        self._sentence_retire_old_rounds(conn)
+        self.sentence.retire_old_rounds(conn)
         if self.pair.learning == "nl":
             grammar_db.seed(conn)
 

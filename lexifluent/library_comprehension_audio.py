@@ -109,7 +109,7 @@ class Narration(QtWidgets.QWidget):
                 return
             path = row['paths'][speed]
             self._player.play(path, row[speed + '_seconds'])
-            self._db.comprehension_played(self._session['id'], row, speed)
+            self._db.comprehension.played(self._session['id'], row, speed)
             self._playing = True
             self._note.setText(i18n.tr(
                 '{value} · paragraph {paragraph} · clip {value3}/{len} · {value5}',

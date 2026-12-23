@@ -155,7 +155,7 @@ class SentenceFlowTests(unittest.TestCase):
             voice.available = False
             variant = approved.upper()
             self._answer(variant)
-            self._wait(lambda: self.db.sentence_get(first["id"])["outcome"] == "correct")
+            self._wait(lambda: self.db.sentence.get(first["id"])["outcome"] == "correct")
             self.panel._jump(first["id"])
             self._wait(lambda: bool(controls._player.calls))
             self.assertEqual(controls._player.calls, cached)
@@ -179,7 +179,7 @@ class SentenceFlowTests(unittest.TestCase):
         self.assertNotEqual(self.panel._run.row["id"], first)
         second = self.panel._run.row["id"]
         card.editor.setPlainText("Mijn onvoltooide vertaling")
-        self._wait(lambda: self.db.sentence_get(first)["outcome"] == "wrong")
+        self._wait(lambda: self.db.sentence.get(first)["outcome"] == "wrong")
         self.assertEqual(card.editor.toPlainText(), "Mijn onvoltooide vertaling")
         rail = self.panel._rail
         QtTest.QTest.mouseClick(rail.viewport(), QtCore.Qt.MouseButton.LeftButton, pos=rail.visualItemRect(rail.item(0)).center())
@@ -215,7 +215,7 @@ class SentenceFlowTests(unittest.TestCase):
 
         with mock.patch.object(self.provider, "grade", side_effect=grade):
             self._answer("Het" + fixtures.DUTCH[2:])
-            self._wait(lambda: self.db.sentence_get(first)["outcome"] == "wrong")
+            self._wait(lambda: self.db.sentence.get(first)["outcome"] == "wrong")
         self.dialog._tabs.setCurrentIndex(library_practice.Page.GRAMMAR)
         grammar = self.dialog._grammar
         mixed = grammar.round_id
@@ -260,7 +260,7 @@ class SentenceFlowTests(unittest.TestCase):
             self.assertFalse(self.panel._view.card.meaning.isVisible())
             presentation_id = self.panel._run.row["id"]
             self._answer(answer)
-            self._wait(lambda: self.db.sentence_get(presentation_id)["outcome"] == "correct")
+            self._wait(lambda: self.db.sentence.get(presentation_id)["outcome"] == "correct")
             self.dialog._tabs.setCurrentIndex(library_practice.Page.PROGRESS)
             self.assertIn("100.0%", self.dialog._overall._latest.text())
             self.dialog._progress_tabs.setCurrentWidget(self.dialog._sentence_progress)
@@ -282,7 +282,7 @@ class SentenceFlowTests(unittest.TestCase):
         self.dialog._progress_tabs.setCurrentWidget(self.dialog._sentence_progress)
         QtTest.QTest.qWait(100)
         self.assertEqual((self.provider.calls, self.provider.graded), ([], []))
-        self.assertIsNone(self.db.sentence_active())
+        self.assertIsNone(self.db.sentence.active())
         self.assertEqual(sentence_stats.snapshot(self.db)["shown"], 0)
 
     def test_top_level_direction_switch_preserves_both_drafts(self) -> None:
@@ -300,8 +300,8 @@ class SentenceFlowTests(unittest.TestCase):
         self.dialog._nav._buttons.button(library_practice.Page.SENTENCE_TO_LEARNING).click()
         self.assertEqual(first._view.card.editor.toPlainText(), "Mijn eerste concept")
         self.assertEqual(self.db.written.draft("sentence", second._run.row["id"])["text"], "My other draft")
-        self.assertEqual(self.db.sentence_active("to_learning"), first._run.session)
-        self.assertEqual(self.db.sentence_active("to_reference"), second._run.session)
+        self.assertEqual(self.db.sentence.active("to_learning"), first._run.session)
+        self.assertEqual(self.db.sentence.active("to_reference"), second._run.session)
 
     def test_pending_correction_resumes_original_answer(self) -> None:
         """Do not turn network errors into learning failures; e.g. reopening retries the saved first attempt exactly once."""
@@ -358,11 +358,11 @@ class SentenceFlowTests(unittest.TestCase):
         self.dialog.close()
         self.app.processEvents()
         release.set()
-        self._wait(lambda: self.db.sentence_summary(session)["correct"] == 1)
+        self._wait(lambda: self.db.sentence.summary(session)["correct"] == 1)
         self._open()
         self._wait(lambda: self.panel._run.row is not None)
         self.assertEqual(self.panel._view.card.editor.toPlainText(), "Een bewaard concept")
-        self.assertEqual(self.db.sentence_summary(session)["wrong"], 1)
+        self.assertEqual(self.db.sentence.summary(session)["wrong"], 1)
         self.assertEqual(practice_activity.read(self.db).answers, 2)
         self.assertIn("✕", self.panel._rail.item(0).text())
         self.assertIn("✓", self.panel._rail.item(1).text())
@@ -391,7 +391,7 @@ class SentenceFlowTests(unittest.TestCase):
         self.panel._view.flag.click()
         release.set()
         self._wait(lambda: self.panel._checks._task is None)
-        self.assertEqual(self.db.sentence_get(first)["outcome"], "invalid")
+        self.assertEqual(self.db.sentence.get(first)["outcome"], "invalid")
         self.assertEqual(sentence_stats.snapshot(self.db)["wrong"], 0)
         self.assertEqual(practice_activity.read(self.db).answers, 1)
 
@@ -418,12 +418,12 @@ class SentenceFlowTests(unittest.TestCase):
         self.panel.enter_sequence(None)
         self._wait(lambda: self.panel._run.session != previous and self.panel._run.row is not None)
         self.assertEqual(self.panel._run.row["ordinal"], 1)
-        new_round = self.db.sentence_summary(self.panel.round_id)
+        new_round = self.db.sentence.summary(self.panel.round_id)
         self.assertEqual((new_round["planned"], new_round["submitted"]), (2, 0))
         current = self.panel._run.row["id"]
         self.panel._view.card.editor.setPlainText("Mijn nieuwe concept")
         release.set()
-        self._wait(lambda: self.db.sentence_summary(previous)["wrong"] == 1)
+        self._wait(lambda: self.db.sentence.summary(previous)["wrong"] == 1)
         self.assertEqual(self.panel._run.row["id"], current)
         self.assertEqual(self.panel._view.card.editor.toPlainText(), "Mijn nieuwe concept")
         self.assertEqual(practice_activity.read(self.db).answers, 1)
@@ -437,18 +437,18 @@ class SentenceFlowTests(unittest.TestCase):
         self.panel.round_reviewed.connect(lambda: reviewed.append(True))
         first = self.panel._run.row["id"]
         self._answer(fixtures.DUTCH.replace("slimste", "slimmere"))
-        self._wait(lambda: self.db.sentence_get(first)["outcome"] == "wrong")
-        self.assertIsNone(self.db.sentence_get(first)["viewed_at"])
+        self._wait(lambda: self.db.sentence.get(first)["outcome"] == "wrong")
+        self.assertIsNone(self.db.sentence.get(first)["viewed_at"])
         self._wait(lambda: "•" in self.panel._rail.item(0).text())
         second = self.panel._run.row["id"]
         QtTest.QTest.qWait(QtWidgets.QApplication.doubleClickInterval() + 20)
         self._answer(fixtures.DUTCH)
         self.assertEqual(self.panel._run.row["id"], first)
-        self.assertIsNotNone(self.db.sentence_get(first)["viewed_at"])
+        self.assertIsNotNone(self.db.sentence.get(first)["viewed_at"])
         self.assertIn("cleverest", self.panel._view.card._source.text())
         self.assertIn('href="error:', self.panel._view.card._source.text())
-        self._wait(lambda: self.db.sentence_get(second)["outcome"] == "correct")
-        self.assertIsNone(self.db.sentence_get(second)["viewed_at"])
+        self._wait(lambda: self.db.sentence.get(second)["outcome"] == "correct")
+        self.assertIsNone(self.db.sentence.get(second)["viewed_at"])
         self.assertFalse(reviewed)
         for expected in (second, None):
             QtTest.QTest.qWait(QtWidgets.QApplication.doubleClickInterval() + 20)
@@ -460,12 +460,12 @@ class SentenceFlowTests(unittest.TestCase):
         self.assertIn("1 correct", self.panel._view.card._instruction.text())
         self.assertIn("1 to revisit", self.panel._view.card._instruction.text())
         self.assertNotIn("•", self.panel._rail.item(1).text())
-        viewed = self.db.sentence_get(first)["viewed_at"]
+        viewed = self.db.sentence.get(first)["viewed_at"]
         self.panel._jump(first)
         QtTest.QTest.qWait(QtWidgets.QApplication.doubleClickInterval() + 20)
         self.panel._view.card._source.linkActivated.emit("error:0")
         self.assertEqual(self.panel._run.row["id"], second)
-        self.assertEqual(self.db.sentence_get(first)["viewed_at"], viewed)
+        self.assertEqual(self.db.sentence.get(first)["viewed_at"], viewed)
         self.assertEqual(practice_activity.read(self.db).answers, 2)
 
     def test_hidden_feedback_stays_unseen_and_opens_when_returning(self) -> None:
@@ -494,13 +494,13 @@ class SentenceFlowTests(unittest.TestCase):
         self.dialog._tabs.setCurrentIndex(library_practice.Page.PROGRESS)
         self.assertFalse(self.dialog._overall._latest.isVisible())
         release.set()
-        self._wait(lambda: self.db.sentence_get(first)["outcome"] == "wrong")
+        self._wait(lambda: self.db.sentence.get(first)["outcome"] == "wrong")
         self._wait(self.dialog._overall._latest.isVisible)
-        self.assertIsNone(self.db.sentence_get(first)["viewed_at"])
+        self.assertIsNone(self.db.sentence.get(first)["viewed_at"])
         self.dialog._tabs.setCurrentIndex(library_practice.Page.SENTENCE_TO_LEARNING)
         self._wait(lambda: self.panel._run.row is not None)
         self.assertEqual(self.panel._run.row["id"], first)
-        self.assertIsNotNone(self.db.sentence_get(first)["viewed_at"])
+        self.assertIsNotNone(self.db.sentence.get(first)["viewed_at"])
 
     def test_reopen_reviews_unseen_feedback_before_unused_prepared_stock(self) -> None:
         """Resume the review backlog after restart without wasting new stock; e.g. a completed round's unseen feedback outranks a never-opened prepared round."""
@@ -508,8 +508,8 @@ class SentenceFlowTests(unittest.TestCase):
         opts = fixtures.options().model_copy(update={"include_early": True})
         self.db.set_setting("sentence_options", opts.model_dump_json())
         previous = self.engine.start(opts, lambda _: None)
-        row = self.db.sentence_current(previous)
-        self.db.sentence_submit(row["id"], fixtures.DUTCH, 1000)
+        row = self.db.sentence.current(previous)
+        self.db.sentence.submit(row["id"], fixtures.DUTCH, 1000)
         self.engine.check(row["id"], lambda _: None)
         following = self.engine.start(opts, lambda _: None)
         generations = len(self.provider.calls)
@@ -517,8 +517,8 @@ class SentenceFlowTests(unittest.TestCase):
         self._wait(lambda: self.panel._run.row is not None)
         self.assertEqual(self.panel._run.session, previous)
         self.assertEqual(self.panel._run.row["id"], row["id"])
-        self.assertIsNotNone(self.db.sentence_get(row["id"])["viewed_at"])
-        self.assertEqual(self.db.sentence_summary(following)["shown"], 0)
+        self.assertIsNotNone(self.db.sentence.get(row["id"])["viewed_at"])
+        self.assertEqual(self.db.sentence.summary(following)["shown"], 0)
         self.assertEqual(len(self.provider.calls), generations)
 
     def test_explicit_new_round_takes_priority_over_old_unseen_feedback(self) -> None:
@@ -531,11 +531,11 @@ class SentenceFlowTests(unittest.TestCase):
         previous = self.panel._run.session
         first = self.panel._run.row["id"]
         self._answer(fixtures.DUTCH.replace("slimste", "slimmere"))
-        self._wait(lambda: self.db.sentence_get(first)["outcome"] == "wrong")
+        self._wait(lambda: self.db.sentence.get(first)["outcome"] == "wrong")
         self.panel._prepare(cached_first=True)
         self._wait(lambda: self.panel._run.session != previous and self.panel._run.row is not None)
-        self.assertEqual(self.panel._run.session, self.db.sentence_active())
-        self.assertIsNone(self.db.sentence_get(first)["viewed_at"])
+        self.assertEqual(self.panel._run.session, self.db.sentence.active())
+        self.assertIsNone(self.db.sentence.get(first)["viewed_at"])
 
     def test_feedback_in_unfocused_window_stays_unseen_until_focus_returns(self) -> None:
         """Do not confuse background rendering with consultation; e.g. a correction arriving while another app is active stays unread."""
@@ -560,7 +560,7 @@ class SentenceFlowTests(unittest.TestCase):
         self._wait(entered.is_set)
         self.app.setActiveWindow(None)
         release.set()
-        self._wait(lambda: self.db.sentence_get(first)["outcome"] == "wrong")
-        self.assertIsNone(self.db.sentence_get(first)["viewed_at"])
+        self._wait(lambda: self.db.sentence.get(first)["outcome"] == "wrong")
+        self.assertIsNone(self.db.sentence.get(first)["viewed_at"])
         self.app.setActiveWindow(self.dialog)
-        self._wait(lambda: self.db.sentence_get(first)["viewed_at"] is not None)
+        self._wait(lambda: self.db.sentence.get(first)["viewed_at"] is not None)

@@ -76,21 +76,21 @@ class WritingTests(unittest.TestCase):
             engine = comprehension_service.ComprehensionService(self.db)
             with self.assertRaises(TimeoutError):
                 engine.start(opts, lambda _: None)
-            saved = self.db.comprehension_pool(opts, engine.policy)
+            saved = self.db.comprehension.pool(opts, engine.policy)
             self.assertTrue(saved['writing'])
             # A pre-upgrade checkpoint still needs a complete audit under the new rubric rules.
             with self.db._connect() as conn:
                 conn.execute("UPDATE comprehension_passages SET version=2 WHERE id=?", (saved["id"],))
-            self.assertIsNone(self.db.comprehension_active('read'))
+            self.assertIsNone(self.db.comprehension.active('read'))
             self.assertEqual(len(json.loads(saved['body_json'])['questions']), 3)
             writer = comprehension_generate.Generator(pair=self.db.pair)
             engine = comprehension_service.ComprehensionService(self.db, writer)
             with mock.patch.object(writer, 'audit', side_effect=self.provider.audit):
                 session = engine.start(opts, lambda _: None)
         self.assertEqual(sizes, [None, 0, 3, 3, 6])
-        self.assertEqual(self.db.comprehension_session(session)['passage_id'], saved['id'])
-        self.assertEqual(self.db.comprehension_passage(saved['id'])['version'], comprehension_generate.VERSION)
-        self.assertEqual(len(self.db.comprehension_history(session)), 8)
+        self.assertEqual(self.db.comprehension.session(session)['passage_id'], saved['id'])
+        self.assertEqual(self.db.comprehension.passage(saved['id'])['version'], comprehension_generate.VERSION)
+        self.assertEqual(len(self.db.comprehension.history(session)), 8)
 
     def test_repair_uses_numbered_evidence_and_keeps_original_kind(self):
         """Bind even a single repair to its old type and the exact passage, e.g. a flagged choice."""
@@ -250,16 +250,16 @@ class WritingTests(unittest.TestCase):
             service = comprehension_service.ComprehensionService(self.db)
             with self.assertRaises(openai_client.StructuredOutputError):
                 service.start(opts, lambda _: None)
-            saved = self.db.comprehension_pool(opts, service.policy)
+            saved = self.db.comprehension.pool(opts, service.policy)
             questions = json.loads(saved["body_json"])["questions"]
             self.assertEqual([q["key"] for q in questions], [1, 2, 3, 4, 6])
-            self.assertIsNone(self.db.comprehension_active("read"))
+            self.assertIsNone(self.db.comprehension.active("read"))
             writer = comprehension_generate.Generator(pair=self.db.pair)
             with mock.patch.object(writer, "audit", side_effect=self.provider.audit):
                 service = comprehension_service.ComprehensionService(self.db, writer)
                 session = service.start(opts, lambda _: None)
         self.assertEqual(calls, [[], [1, 2, 3], [4, 5, 6], [5], [5, 7, 8]])
-        self.assertEqual(self.db.comprehension_session(session)["passage_id"], saved["id"])
+        self.assertEqual(self.db.comprehension.session(session)["passage_id"], saved["id"])
         reviewed, = self.provider.audited
         self.assertEqual([q.key for q in reviewed.questions], list(range(1, 9)))
         self.assertEqual(reviewed.questions[5].model_dump(), questions[-1])

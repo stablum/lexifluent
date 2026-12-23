@@ -59,9 +59,9 @@ class SentenceScoreStatsTests(unittest.TestCase):
 
         opts = fixtures.options(direction=direction).model_copy(update={"include_early": True})
         session = self.engine.start(opts, lambda _: None)
-        row = self.db.sentence_current(session)
-        self.db.sentence_submit(row["id"], answer, 1000)
-        return self.engine.check(row["id"], lambda _: None) if grade else self.db.sentence_get(row["id"])
+        row = self.db.sentence.current(session)
+        self.db.sentence.submit(row["id"], answer, 1000)
+        return self.engine.check(row["id"], lambda _: None) if grade else self.db.sentence.get(row["id"])
 
     def test_historical_nonperfect_answer_gets_partial_credit_without_regrading(self):
         """Keep strict success and gradual progress together; e.g. a missed superlative is 0% whole-sentence but 89% partial credit."""
@@ -75,7 +75,7 @@ class SentenceScoreStatsTests(unittest.TestCase):
         self.assertAlmostEqual(data["rounds"][0]["partial_score"], 8 / 9)
         self.assertAlmostEqual(data["scenes"][0]["partial_score"], 8 / 9)
         self.assertAlmostEqual(data["answers"][0]["partial_score"], 8 / 9)
-        self.assertEqual(self.db.sentence_get(row["id"]), row)
+        self.assertEqual(self.db.sentence.get(row["id"]), row)
 
     def test_daily_direction_and_global_averages_count_each_sentence_equally(self):
         """Avoid making longer answers dominate progress; e.g. both directions retain distinct dated series and one shared mean."""
@@ -104,10 +104,10 @@ class SentenceScoreStatsTests(unittest.TestCase):
         self.assertIsNone(sentence_stats.snapshot(self.db)["partial_score"])
         graded = self._attempt(fixtures.DUTCH.replace("slimste", "slimmere"))
         pending = self._attempt(fixtures.DUTCH, grade=False)
-        self.db.sentence_flag(graded["id"])
+        self.db.sentence.flag(graded["id"])
         data = sentence_stats.snapshot(self.db)
         self.assertIsNone(data["partial_score"])
         self.assertEqual((data["daily"], data["answers"]), ([], []))
         self.assertEqual(data["pending"], 1)
         self.assertTrue(all(row["partial_score"] is None for row in data["rounds"]))
-        self.assertEqual(self.db.sentence_get(pending["id"])["answer_text"], fixtures.DUTCH)
+        self.assertEqual(self.db.sentence.get(pending["id"])["answer_text"], fixtures.DUTCH)

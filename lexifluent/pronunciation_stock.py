@@ -89,8 +89,8 @@ class Stock:
     def _reading(self, opts, engine) -> tuple[list[str], list[str]]:
         """Prepare visible prompts and passage text, e.g. the article is ready before Read passage aloud."""
 
-        ready = self._db.comprehension_ready(opts, engine.policy)
-        active = self._db.comprehension_resume(opts.direction.value)
+        ready = self._db.comprehension.ready(opts, engine.policy)
+        active = self._db.comprehension.resume(opts.direction.value)
         questions, paragraphs = [], []
         for ident in (active, ready['id'] if ready else None):
             if ident is None:
@@ -103,8 +103,8 @@ class Stock:
     def _passage(self, ident: str) -> tuple[list[str], list[str]]:
         """Collect the visible reading material, including the full manual narration."""
 
-        rows = self._db.comprehension_history(ident)
+        rows = self._db.comprehension.history(ident)
         prompts = [row['content']['prompt'] for row in rows if row['outcome'] != 'invalid']
-        session = self._db.comprehension_session(ident)
-        passage = self._db.comprehension_passage(session['passage_id'])['content']
+        session = self._db.comprehension.session(ident)
+        passage = self._db.comprehension.passage(session['passage_id'])['content']
         return prompts, passage['paragraphs']

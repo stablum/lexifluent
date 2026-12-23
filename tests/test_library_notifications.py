@@ -522,7 +522,7 @@ class TrayNotificationTests(unittest.TestCase):
         quiz._engine = engine
         quiz._controls.count.setValue(3)
         self.assertEqual(view._tabs.currentIndex(), library_practice.Page.ACTIVITY)
-        self.assertIsNone(self._service.db.practice_active())
+        self.assertIsNone(self._service.db.practice.active())
         self.assertTrue(window.isVisible())
         view._nav._buttons.button(page).click()
         self._wait_for(lambda: quiz._current is not None)
@@ -574,7 +574,7 @@ class TrayNotificationTests(unittest.TestCase):
         self.assertFalse(balloon.isVisible())
         self.assertEqual(view._tabs.currentIndex(), library_practice.Page.WORD_TO_LEARNING)
         self.assertIn(f'2/{len(practice_tracks.for_pair(db.pair))}', view._sequence._status.text())
-        self.assertIsNone(db.practice_last_answer(time.time()))
+        self.assertIsNone(db.practice.last_answer(time.time()))
 
     def test_vocabulary_tab_can_open_before_practice_and_keep_its_selection(self) -> None:
         """Exercise both lazy tabs and keep the chosen occurrence when returning via the shortcut."""

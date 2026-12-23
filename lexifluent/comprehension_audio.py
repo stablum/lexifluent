@@ -39,15 +39,15 @@ class Audio:
     def prepare(self, passage_id: int, report, *, preset=None) -> None:
         """Finish all normal and slow segments before publishing readiness; e.g. a failed last paragraph leaves approved text reusable."""
 
-        passage = self._db.comprehension_passage(passage_id)['content']
+        passage = self._db.comprehension.passage(passage_id)['content']
         parts = segments(passage['paragraphs'])
         assets = listening_tts.Recordings(self._db).prepare(self._engine(preset), [p['text'] for p in parts], report)
-        self._db.comprehension_link_audio(passage_id, {part['index']: assets[part['text']] for part in parts})
+        self._db.comprehension.link_audio(passage_id, {part['index']: assets[part['text']] for part in parts})
 
     def rows(self, passage_id: int, *, preset=None) -> list[dict]:
         """Return playback metadata without requiring a visible transcript; e.g. progress labels show paragraph numbers only."""
 
-        passage = self._db.comprehension_passage(passage_id)['content']
+        passage = self._db.comprehension.passage(passage_id)['content']
         profile, result = self._engine(preset).profile, []
         for part in segments(passage['paragraphs']):
             key = listening_tts.Recordings.key(profile, part['text'])

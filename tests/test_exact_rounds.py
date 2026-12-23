@@ -70,30 +70,30 @@ class ExactRoundTests(unittest.TestCase):
 
         self.provider.reject_first = True
         session = self.engine.start(self.opts,lambda _:None)
-        self.assertEqual(self.db.practice_summary(session)["planned"],35)
+        self.assertEqual(self.db.practice.summary(session)["planned"],35)
         self.assertEqual(sum(map(len,self.provider.calls)),36)
         self.assertEqual(len(self.provider.calls[-1]),1)
         self.assertEqual(len(set(sum(self.provider.calls,[]))),36)
-        self.assertEqual(self.db.practice_summary(session)["shown"],0)
+        self.assertEqual(self.db.practice.summary(session)["shown"],0)
 
     def test_clean_initial_request_does_not_generate_a_reserve(self) -> None:
         """Spend only the requested amount when checks succeed; e.g. no hidden 70-question preflight exists."""
 
         session = self.engine.start(self.opts,lambda _:None)
-        self.assertEqual(self.db.practice_summary(session)["planned"],35)
+        self.assertEqual(self.db.practice.summary(session)["planned"],35)
         self.assertEqual(sum(map(len,self.provider.calls)),35)
 
     def test_partial_cache_generates_only_the_missing_question(self) -> None:
         """Consume already paid approved stock; e.g. 34 unseen cached questions need one generation after a stopped round."""
 
         session = self.engine.start(self.opts,lambda _:None)
-        shown = self.db.practice_current(session)
-        self.db.practice_finish(session)
+        shown = self.db.practice.current(session)
+        self.db.practice.finish(session)
         with self.db._connect() as conn:
             conn.execute("UPDATE vocab_lookups SET ambiguous=1 WHERE id=?",(shown["lookup_id"],))
         self.provider.calls.clear()
         following = self.engine.start(self.opts,lambda _:None,cached_first=True)
-        self.assertEqual(self.db.practice_summary(following)["planned"],35)
+        self.assertEqual(self.db.practice.summary(following)["planned"],35)
         self.assertEqual(sum(map(len,self.provider.calls)),1)
 
     def test_total_guard_preserves_approvals_and_previous_round(self) -> None:
@@ -110,11 +110,11 @@ class ExactRoundTests(unittest.TestCase):
         self.assertEqual(failure.exception.reason,"no_questions")
         self.assertIn("1 of 35", str(failure.exception))
         self.assertNotIn("70",str(failure.exception))
-        self.assertEqual(self.db.practice_active(),old)
+        self.assertEqual(self.db.practice.active(),old)
         self.provider.accept_limit = None
         self.provider.calls.clear()
         new = self.engine.start(self.opts,lambda _:None,cached_first=True)
-        self.assertEqual(self.db.practice_summary(new)["planned"],35)
+        self.assertEqual(self.db.practice.summary(new)["planned"],35)
         self.assertEqual(sum(map(len,self.provider.calls)),34)
 
     def test_insufficient_distinct_targets_spends_no_tokens(self) -> None:
@@ -126,14 +126,14 @@ class ExactRoundTests(unittest.TestCase):
             self.engine.start(self.opts,lambda _:None)
         self.assertEqual(failure.exception.reason,"not_enough")
         self.assertEqual(self.provider.calls,[])
-        self.assertIsNone(self.db.practice_active())
+        self.assertIsNone(self.db.practice.active())
 
     def test_malformed_batch_is_replaced_within_the_same_quota(self) -> None:
         """Treat missing response coverage as bounded failed work; e.g. approvals are never inferred for omitted questions."""
 
         self.provider.omit_once = True
         session = self.engine.start(self.opts,lambda _:None)
-        self.assertEqual(self.db.practice_summary(session)["planned"],35)
+        self.assertEqual(self.db.practice.summary(session)["planned"],35)
         self.assertEqual(sum(map(len,self.provider.calls)),41)
 
     def test_startup_discards_only_unshown_short_rounds(self) -> None:
@@ -143,13 +143,13 @@ class ExactRoundTests(unittest.TestCase):
         with self.db._connect() as conn:
             conn.execute("DELETE FROM practice_presentations WHERE session_id=? AND ordinal=35",(session,))
         self.db.initialize()
-        self.assertIsNone(self.db.practice_active())
+        self.assertIsNone(self.db.practice.active())
         self.provider.calls.clear()
         following = self.engine.start(self.opts,lambda _:None,cached_first=True)
-        self.assertEqual(self.db.practice_summary(following)["planned"],35)
+        self.assertEqual(self.db.practice.summary(following)["planned"],35)
         self.assertEqual(self.provider.calls,[])
-        self.db.practice_current(following)
+        self.db.practice.current(following)
         with self.db._connect() as conn:
             conn.execute("DELETE FROM practice_presentations WHERE session_id=? AND ordinal=35",(following,))
         self.db.initialize()
-        self.assertEqual(self.db.practice_active(),following)
+        self.assertEqual(self.db.practice.active(),following)

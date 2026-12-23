@@ -99,13 +99,13 @@ class AccretionTests(unittest.TestCase):
         engine = practice_service.PracticeService(self.db, practice_fixtures.FakeGenerator())
         opts = practice.RoundOptions(direction=direction, count=1, include_early=True)
         session = engine.start(opts, lambda _: None, cached_first=True)
-        row = self.db.practice_current(session)
+        row = self.db.practice.current(session)
         text = "markt" if direction == practice.Direction.TO_LEARNING else "market"
         selected = next(idx for idx, item in enumerate(row["choices"]) if item["text"] == text)
         self.provider.fix = learning.Correction(typed=text, learning_text=["winkel"], reference_text=["shop"],
                                                intended=lexeme("winkel", "shop"), confused=lexeme("markt", "market"),
                                                note="A market and a shop are different places.")
-        return self.db.practice_answer(row["id"], selected, False, 1700)
+        return self.db.practice.answer(row["id"], selected, False, 1700)
 
     def _listening(self, old: str, new: str) -> dict:
         """Grade dictation locally before any dictionary inference; e.g. supporting words are not original targets."""
@@ -115,8 +115,8 @@ class AccretionTests(unittest.TestCase):
                                                   speech=listening_fixtures.Speech())
         opts = sentence_fixtures.options(direction=sentence_practice.Direction.DICTATION)
         session = engine.start(opts, lambda _: None)
-        row = self.db.sentence_current(session)
-        self.db.sentence_submit(row["id"], row["content"]["learning_text"].replace(old, new), 1400)
+        row = self.db.sentence.current(session)
+        self.db.sentence.submit(row["id"], row["content"]["learning_text"].replace(old, new), 1400)
         return engine.check(row["id"], lambda _: None)
 
     def test_diminutive_keeps_click_and_adds_only_independently_verified_base(self) -> None:
@@ -205,10 +205,10 @@ class AccretionTests(unittest.TestCase):
                 self.assertEqual((terms["winkel"]["failures"], terms["markt"]["failures"]), (2, 2))
                 self.assertEqual(practice_activity.read(self.db).answers, 2)
                 self.assertEqual(practice_stats.snapshot(self.db)["totals"]["attempts"], 4)
-                self.db.practice_flag(first["id"])
+                self.db.practice.flag(first["id"])
                 if first["question_id"] != second["question_id"]:
                     self.assertEqual(next(row for row in self.db.reviews.candidates(direction.value) if row["lemma"] == "markt")["failures"], 1)
-                    self.db.practice_flag(second["id"])
+                    self.db.practice.flag(second["id"])
                 self.assertNotIn("markt", {row["lemma"] for row in self.db.reviews.candidates(direction.value)})
                 self.assertTrue(all(row["failures"] == 0 for row in self.db.reviews.candidates(direction.value)))
 
@@ -245,7 +245,7 @@ class AccretionTests(unittest.TestCase):
         self.assertTrue(all(word["attempts"] == word["mistakes"] == 0 for word in terms.values()))
         self.assertEqual(self.db.vocab.history("nl", "vriend")[0]["origin"], "listening")
         self.assertEqual(practice_activity.read(self.db).answers, 1)
-        self.db.sentence_flag(row["id"])
+        self.db.sentence.flag(row["id"])
         self.assertNotIn("vriend", {word["lemma"] for word in self.db.reviews.candidates("to_reference")})
         with self.db._connect() as conn:
             self.assertIsNone(conn.execute("SELECT * FROM practice_states WHERE word_id=?", (terms["vriend"]["word_id"],)).fetchone())
@@ -288,7 +288,7 @@ class AccretionTests(unittest.TestCase):
         history = self.db.vocab.history("nl", "buur")
         self.assertEqual(len(history), 1)
         self.assertEqual(history[0]["title"], "Component of buurman")
-        self.db.sentence_flag(row["id"])
+        self.db.sentence.flag(row["id"])
         self.assertNotIn("buur", {word["lemma"] for word in self.db.reviews.candidates("to_reference")})
 
     def test_background_service_backfills_old_failures_without_another_click(self) -> None:
@@ -336,7 +336,7 @@ class AccretionTests(unittest.TestCase):
         row = self._quiz()
         self.worker.step()
         jobs = self.db.vocab.claim_audits("verifier")
-        self.db.practice_flag(row["id"])
+        self.db.practice.flag(row["id"])
         self.db.vocab.save_verdicts("verifier", self.provider.verify(jobs))
         self._drain()
         self.assertNotIn("markt", {word["lemma"] for word in self.db.reviews.candidates("to_learning")})
@@ -370,7 +370,7 @@ class AccretionTests(unittest.TestCase):
         self._drain()
         self.assertEqual(len(self.provider.generated), generated)
         self.assertIn("markt", {word["lemma"] for word in self.db.reviews.candidates("to_learning")})
-        self.db.practice_flag(row["id"])
+        self.db.practice.flag(row["id"])
         self.db.vocab.seed_audits()
         self._drain()
         self.assertNotIn("markt", {word["lemma"] for word in self.db.reviews.candidates("to_learning")})
@@ -497,7 +497,7 @@ class AccretionTests(unittest.TestCase):
         self.db.remove_vocabulary([dict(language="nl", lemma="eindordeel", reason="Clearly misspelled final-judgment compound.",
                                        evidence=dict(sentence="Dat is het eindordeel."))])
         fixed = self.db.vocab.repair([dict(language="nl", old="eindordeel", new="eindoordeel", reason="Established compound spelling.",
-                                                surfaces={"eindordeel": "eindoordeel"})])
+                                           surfaces={"eindordeel": "eindoordeel"})])
         after = self.db.reviews.candidates("to_reference")[0]
         self.assertEqual((after["word_id"], after["surface"], after["lemma"], after["clicks"]),
                          (word["word_id"], "eindoordeel", "eindoordeel", 1))

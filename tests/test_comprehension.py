@@ -52,14 +52,14 @@ class ComprehensionTests(unittest.TestCase):
     def _open(self, session, *, kind='mc'):
         """Expose one requested fixture question; e.g. cache preparation itself contributes no shown questions."""
 
-        row = next(row for row in self.db.comprehension_history(session) if row['kind'] == kind)
-        return self.db.comprehension_open(row['id'])
+        row = next(row for row in self.db.comprehension.history(session) if row['kind'] == kind)
+        return self.db.comprehension.open(row['id'])
 
     def test_exact_open_answer_uses_the_passage_rubric_without_fixed_feedback(self):
         """Give full local credit using the approved criteria and no fixed-language explanation."""
 
         row = self._open(self._start(), kind='open')
-        self.db.comprehension_submit(row['id'], row['content']['answer'], 1000)
+        self.db.comprehension.submit(row['id'], row['content']['answer'], 1000)
         with mock.patch.object(self.provider, 'grade', side_effect=AssertionError('Unexpected provider request')):
             result = self.engine.check(row['id'], lambda _: None)
         self.assertEqual(result['model'], comp.EXACT_MATCH)
@@ -72,7 +72,7 @@ class ComprehensionTests(unittest.TestCase):
 
         ready = self.engine.start(self.opts, lambda _: None, background=True)
         self.assertEqual(practice_activity.read(self.db).answers, 0)
-        self.assertTrue(all(row['shown_at'] is None for row in self.db.comprehension_history(ready)))
+        self.assertTrue(all(row['shown_at'] is None for row in self.db.comprehension.history(ready)))
         self.provider.available = self.provider.audit_available = False
         reopened = comprehension_service.ComprehensionService(self.db, self.provider, speech=self.speech)
         self.assertEqual(reopened.start(self.opts, lambda _: None), ready)
@@ -87,7 +87,7 @@ class ComprehensionTests(unittest.TestCase):
             with self.subTest(direction=direction):
                 opts = self.opts.model_copy(update={'direction': direction, 'mc': 3, 'open': 2})
                 original = self.engine.start(opts, lambda _: None, background=True)
-                source = self.db.comprehension_session(original)['passage_id']
+                source = self.db.comprehension.session(original)['passage_id']
                 checked = len(self.provider.audited)
                 rendered = len(self.speech.calls)
                 resized = opts.model_copy(update={'mc': 1, 'open': 2})
@@ -95,12 +95,12 @@ class ComprehensionTests(unittest.TestCase):
                     ready = self.engine.start(resized, lambda _: None, background=True)
                     session = self.engine.start(resized, lambda _: None, cached_first=False)
                 self.assertEqual(session, ready)
-                self.assertEqual(self.db.comprehension_session(session)['passage_id'], source)
-                self.assertEqual(self.db.comprehension_session(original)['status'], 'stopped')
-                rows = self.db.comprehension_history(session)
+                self.assertEqual(self.db.comprehension.session(session)['passage_id'], source)
+                self.assertEqual(self.db.comprehension.session(original)['status'], 'stopped')
+                rows = self.db.comprehension.history(session)
                 self.assertEqual([row['kind'] for row in rows], ['mc', 'open', 'open'])
                 self.assertEqual([row['ordinal'] for row in rows], [1, 2, 3])
-                self.assertEqual(len(self.db.comprehension_history(original)), 5)
+                self.assertEqual(len(self.db.comprehension.history(original)), 5)
                 self.assertEqual(len(self.provider.audited), checked)
                 self.assertEqual(len(self.speech.calls), rendered)
 
@@ -114,7 +114,7 @@ class ComprehensionTests(unittest.TestCase):
         self.assertIn("Validated questions 6/6 · 100%", messages[-1])
         self.assertTrue(any("0/6 · 0%" in msg and "Revising" in msg for msg in messages))
         self.assertFalse(any("100%" in msg for msg in messages[:-1]))
-        rows = self.db.comprehension_history(session)
+        rows = self.db.comprehension.history(session)
         self.assertEqual([sum(r['kind'] == kind for r in rows) for kind in ('mc', 'open')], [4, 2])
         self.assertEqual(len(self.provider.generated), 1)
         self.assertEqual([[item.key for item in batch] for batch in self.provider.repaired], [[1]])
@@ -122,24 +122,24 @@ class ComprehensionTests(unittest.TestCase):
         self.assertEqual((before.paragraphs, before.targets, before.questions[1:]),
                          (after.paragraphs, after.targets, after.questions[1:]))
         self.assertNotEqual(before.questions[0].prompt, after.questions[0].prompt)
-        self.assertIn('verraadt', self.db.comprehension_passage(1)['error'])
+        self.assertIn('verraadt', self.db.comprehension.passage(1)['error'])
 
     def test_fresh_comprehension_reuses_only_an_unopened_round_at_requested_size(self):
         """Start a clean passage with the chosen mix while keeping a partial answer and using prepared stock."""
 
         previous = self._start()
         row = self._open(previous)
-        self.db.comprehension_submit(row['id'], row['content']['correct_idx'], 12)
+        self.db.comprehension.submit(row['id'], row['content']['correct_idx'], 12)
         opts = self.opts.model_copy(update={'mc': 1, 'open': 1})
         prepared = self.engine.start(opts, lambda _: None, background=True)
         with mock.patch.object(self.provider, 'generate', side_effect=AssertionError('Unexpected regeneration')):
             fresh = self.engine.start(opts, lambda _: None, fresh=True)
             self.assertEqual(self.engine.start(opts, lambda _: None, fresh=True), fresh)
         self.assertEqual(fresh, prepared)
-        rows = self.db.comprehension_history(fresh)
+        rows = self.db.comprehension.history(fresh)
         self.assertEqual([r['kind'] for r in rows], ['mc', 'open'])
         self.assertTrue(all(r['answer_text'] is None for r in rows))
-        self.assertEqual(self.db.comprehension_session(previous)['status'], 'stopped')
+        self.assertEqual(self.db.comprehension.session(previous)['status'], 'stopped')
         self.assertEqual(practice_activity.read(self.db).answers, 1)
 
     def test_fresh_preparation_stages_a_passage_while_an_old_draft_is_open(self):
@@ -147,17 +147,17 @@ class ComprehensionTests(unittest.TestCase):
 
         previous = self._start()
         row = self._open(previous, kind='open')
-        self.db.comprehension_save_draft(row['id'], 'Eerste concept', 100)
+        self.db.comprehension.save_draft(row['id'], 'Eerste concept', 100)
         self.assertFalse(self.engine.needs(self.opts))
         self.assertTrue(self.engine.needs(self.opts, fresh=True))
         ready = self.engine.start(self.opts, lambda _: None, background=True, fresh=True)
         self.assertNotEqual(ready, previous)
-        self.assertEqual(self.db.comprehension_session(ready)['status'], 'ready')
-        self.assertEqual(self.db.comprehension_active(self.opts.direction.value), previous)
+        self.assertEqual(self.db.comprehension.session(ready)['status'], 'ready')
+        self.assertEqual(self.db.comprehension.active(self.opts.direction.value), previous)
         self.assertFalse(self.engine.needs(self.opts, fresh=True))
         with mock.patch.object(self.provider, 'generate', side_effect=AssertionError('Unexpected regeneration')):
             self.assertEqual(self.engine.start(self.opts, lambda _: None, fresh=True), ready)
-        self.assertEqual(self.db.comprehension_draft(row['id'])['text'], 'Eerste concept')
+        self.assertEqual(self.db.comprehension.draft(row['id'])['text'], 'Eerste concept')
         self.assertEqual(practice_activity.read(self.db).answers, 0)
 
     def test_incomplete_audit_retains_generated_text_for_retry(self):
@@ -168,8 +168,8 @@ class ComprehensionTests(unittest.TestCase):
             with self.assertRaisesRegex(comp.AuditIncomplete, 'was incomplete'):
                 self._start()
         self.assertEqual(len(self.provider.audited), 2)
-        self.assertEqual(self.db.comprehension_passage(1)['error'], '')
-        self.assertIsNone(self.db.comprehension_active('read'))
+        self.assertEqual(self.db.comprehension.passage(1)['error'], '')
+        self.assertIsNone(self.db.comprehension.active('read'))
         self._start()
         self.assertEqual(len(self.provider.generated), 1)
 
@@ -191,7 +191,7 @@ class ComprehensionTests(unittest.TestCase):
         self.assertEqual(len(self.provider.repaired), 3)
         self.assertEqual(len(self.provider.audited), 6)
         self.assertEqual(self.provider.generated[-1]['words'], [])
-        self.assertIsNone(self.db.comprehension_active('read'))
+        self.assertIsNone(self.db.comprehension.active('read'))
 
     def test_a1_audit_replaces_off_level_passage_and_accepts_short_paragraphs(self):
         """Keep shorter paragraphs after the audit rejects a passage for exceeding A1 difficulty."""
@@ -228,8 +228,8 @@ class ComprehensionTests(unittest.TestCase):
         self.assertEqual(len(self.provider.generated[0]['words']), opts.words)
         self.assertEqual(self.provider.generated[1]['words'], [])
         self.assertEqual(self.provider.generated[0]['options'], self.provider.generated[1]['options'])
-        pid = self.db.comprehension_session(session)['passage_id']
-        self.assertEqual(self.db.comprehension_passage(pid)['content']['paragraphs'], paragraphs)
+        pid = self.db.comprehension.session(session)['passage_id']
+        self.assertEqual(self.db.comprehension.passage(pid)['content']['paragraphs'], paragraphs)
         self.assertTrue(self.engine.audio.ready(pid))
 
     def test_omitted_questions_never_publish_and_are_bounded(self):
@@ -239,7 +239,7 @@ class ComprehensionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self._start()
         self.assertEqual(len(self.provider.generated), 3)
-        self.assertIsNone(self.db.comprehension_active('read'))
+        self.assertIsNone(self.db.comprehension.active('read'))
         with self.db._connect() as conn:
             self.assertEqual(conn.execute('SELECT COUNT(*) FROM comprehension_passages').fetchone()[0], 3)
 
@@ -266,8 +266,8 @@ class ComprehensionTests(unittest.TestCase):
         ):
             session = self._start()
 
-        pid = self.db.comprehension_session(session)['passage_id']
-        first, second, *_ = self.db.comprehension_history(session)
+        pid = self.db.comprehension.session(session)['passage_id']
+        first, second, *_ = self.db.comprehension.history(session)
         self.assertEqual(first['content']['word_ids'], [])
         with self.db._connect() as conn:
             used = [row[0] for row in conn.execute('SELECT word_id FROM comprehension_targets WHERE passage_id=?', (pid,))]
@@ -341,7 +341,7 @@ class ComprehensionTests(unittest.TestCase):
         with mock.patch.object(self.db.reviews, 'candidates', return_value=[]):
             session = self._start()
         self.assertEqual(self.provider.generated[0]['words'], [])
-        self.assertEqual(len(self.db.comprehension_history(session)), self.opts.count)
+        self.assertEqual(len(self.db.comprehension.history(session)), self.opts.count)
 
     def test_passage_writer_gets_more_candidates_than_it_can_use(self):
         """A five-word limit offers 25 choices while local validation still rejects six targets."""
@@ -355,8 +355,8 @@ class ComprehensionTests(unittest.TestCase):
         ids = [word['word_id'] for word in request['words']]
         self.assertEqual(len(set(ids)), 25)
         self.assertEqual(request['options']['words'], 5)
-        pid = self.db.comprehension_session(session)['passage_id']
-        passage = comp.Passage.model_validate(self.db.comprehension_passage(pid)['content'])
+        pid = self.db.comprehension.session(session)['passage_id']
+        passage = comp.Passage.model_validate(self.db.comprehension.passage(pid)['content'])
         passage.targets = [comp.Target(word_id=wid, forms=['gemeente']) for wid in ids[:6]]
         with self.assertRaisesRegex(comp.DraftRejected, 'more than 5'):
             passage.check(opts, set(ids))
@@ -380,7 +380,7 @@ class ComprehensionTests(unittest.TestCase):
             self._start(opts)
         self.speech.available, self.provider.available = True, False
         session = self._start(opts)
-        state = self.db.comprehension_session(session)
+        state = self.db.comprehension.session(session)
         rows = self.engine.audio.rows(state['passage_id'])
         self.assertGreater(len(rows), 3)
         rows[0]['paths']['slow'].unlink()
@@ -397,7 +397,7 @@ class ComprehensionTests(unittest.TestCase):
         read = self._start()
         self._open(read)
         listen = self._start(fixtures.options(direction=comp.Direction.LISTEN))
-        self.assertNotEqual(self.db.comprehension_session(read)['passage_id'], self.db.comprehension_session(listen)['passage_id'])
+        self.assertNotEqual(self.db.comprehension.session(read)['passage_id'], self.db.comprehension.session(listen)['passage_id'])
 
     def test_missing_current_narration_gets_prepared_even_with_a_warm_spare(self):
         """Repair the passage that will actually open; e.g. ready spare audio cannot mask a missing clip in an ongoing round."""
@@ -405,15 +405,15 @@ class ComprehensionTests(unittest.TestCase):
         opts = fixtures.options(direction=comp.Direction.LISTEN)
         active = self._start(opts)
         row = self._open(active)
-        self.db.comprehension_submit(row['id'], row['content']['correct_idx'], 1000)
+        self.db.comprehension.submit(row['id'], row['content']['correct_idx'], 1000)
         distinct = [p.replace('zou eventueel', 'zou misschien') for p in fixtures.PARAGRAPHS]
         with mock.patch.object(fixtures, 'PARAGRAPHS', distinct):
             standby = self.engine.start(opts, lambda _: None, background=True)
         self.assertNotEqual(active, standby)
         self.assertFalse(self.engine.needs(opts))
-        passage = self.db.comprehension_session(active)['passage_id']
+        passage = self.db.comprehension.session(active)['passage_id']
         self.engine.audio.rows(passage)[0]['paths']['slow'].unlink()
-        next_passage = self.db.comprehension_session(standby)['passage_id']
+        next_passage = self.db.comprehension.session(standby)['passage_id']
         self.assertTrue(self.engine.audio.ready(next_passage))
         self.assertTrue(self.engine.needs(opts))
         before = len(self.speech.calls)
@@ -423,7 +423,7 @@ class ComprehensionTests(unittest.TestCase):
         self.assertTrue(self.engine.audio.ready(passage))
         self.assertEqual(len(self.speech.calls), before + 1)
         self.assertFalse(self.engine.needs(opts))
-        self.assertEqual(self.db.comprehension_active('listen'), active)
+        self.assertEqual(self.db.comprehension.active('listen'), active)
         self.assertEqual(len(self.provider.generated), 2)
 
     def test_choices_are_local_immutable_and_do_not_rate_tagged_words(self):
@@ -431,8 +431,8 @@ class ComprehensionTests(unittest.TestCase):
 
         row = self._open(self._start())
         wrong = (row['content']['correct_idx'] + 1) % 4
-        first = self.db.comprehension_submit(row['id'], wrong, 1500)
-        again = self.db.comprehension_submit(row['id'], row['content']['correct_idx'], 9000)
+        first = self.db.comprehension.submit(row['id'], wrong, 1500)
+        again = self.db.comprehension.submit(row['id'], row['content']['correct_idx'], 9000)
         self.assertEqual(first['answer_text'], again['answer_text'])
         self.assertEqual(again['outcome'], 'wrong')
         word = next(w for w in self.db.reviews.candidates('to_reference') if w['word_id'] == row['content']['word_ids'][0])
@@ -442,18 +442,18 @@ class ComprehensionTests(unittest.TestCase):
         with self.db._connect() as conn:
             conn.execute("PRAGMA user_version = 0")
             conn.execute("DELETE FROM settings WHERE key='practice_skill_reviews_rebuilt'")
-            self.db._comprehension_observe(conn, row, word["lookup_id"], False, "target", "to_reference")
-            self.db._comprehension_replay(conn, row["id"])
+            self.db.comprehension._observe(conn, row, word["lookup_id"], False, "target", "to_reference")
+            self.db.comprehension._replay(conn, row["id"])
         self.assertTrue(any(w["card_json"] for w in self.db.reviews.candidates("to_reference")))
         self.db.initialize()
         self.assertTrue(all(w["card_json"] is None for w in self.db.reviews.candidates("to_reference")))
-        self.assertEqual(self.db.comprehension_get(row["id"])["outcome"], "wrong")
+        self.assertEqual(self.db.comprehension.get(row["id"])["outcome"], "wrong")
 
     def test_open_partial_credit_and_queue_failure_do_not_invent_zeroes(self):
         """Persist before correction and compute content points locally; e.g. a pending answer has no accuracy score."""
 
         row = self._open(self._start(), kind='open')
-        self.db.comprehension_submit(row['id'], 'De gemeente wil minder verkeer.', 2000)
+        self.db.comprehension.submit(row['id'], 'De gemeente wil minder verkeer.', 2000)
         pending = comprehension_stats.snapshot(self.db, 'read')
         self.assertIsNone(pending['score'])
         self.assertEqual(pending['pending'], 1)
@@ -468,7 +468,7 @@ class ComprehensionTests(unittest.TestCase):
         graded = self.engine.check(row['id'], lambda _: None)
         queue.done(row['id'], owner)
         # A numeric ID alone previously left the reviewer guessing which word to score.
-        targets = self.db.comprehension_passage(row['passage_id'])['content']['targets']
+        targets = self.db.comprehension.passage(row['passage_id'])['content']['targets']
         expected = [t for t in targets if t['word_id'] in row['content']['word_ids']]
         self.assertTrue(expected)
         self.assertEqual(self.provider.graded[-1]['targets'], expected)
@@ -484,7 +484,7 @@ class ComprehensionTests(unittest.TestCase):
         """A false provider label must not lower writing accuracy, e.g. Koffer instead of Buch."""
         row = self._open(self._start(), kind='open')
         answer = 'Er ließ einen Koffer zurück.'
-        self.db.comprehension_submit(row['id'], answer, 2300)
+        self.db.comprehension.submit(row['id'], answer, 2300)
         grade = self.provider.grade(dict(question=row['content'], learner_answer=answer))
         grade.language_correct = False
         error = comp.Error(kind='word_order', evidence=answer, correction='Er hinterließ ein altes Buch.',
@@ -507,7 +507,7 @@ class ComprehensionTests(unittest.TestCase):
 
         row = self._open(self._start(), kind='open')
         answer = 'De straten worden zekerder.'
-        self.db.comprehension_submit(row['id'], answer, 2300)
+        self.db.comprehension.submit(row['id'], answer, 2300)
         grade = self.provider.grade(dict(question=row['content'], learner_answer=answer))
         fix = learning.Correction(typed='zekerder', learning_text=['veiliger'], reference_text=['safer'],
                                  intended=learning.Lexeme(lemma='veilig', meaning='safe', part_of_speech='adjective'),
@@ -519,19 +519,19 @@ class ComprehensionTests(unittest.TestCase):
         with self.assertRaises(OSError):
             self.engine.check(row['id'], lambda _: None)
         calls = len(self.provider.graded)
-        self.assertIsNotNone(self.db.comprehension_proposal(row['id']))
-        self.assertIsNone(self.db.comprehension_get(row['id'])['score'])
+        self.assertIsNotNone(self.db.comprehension.proposal(row['id']))
+        self.assertIsNone(self.db.comprehension.get(row['id'])['score'])
         original_model = self.provider.model
         self.provider.model = 'changed-after-proposal'
         self.provider.available, self.provider.verify_available = False, True
         self.engine.check(row['id'], lambda _: None)
         self.assertEqual(len(self.provider.graded), calls)
-        self.assertEqual(self.db.comprehension_get(row['id'])['model'], original_model)
+        self.assertEqual(self.db.comprehension.get(row['id'])['model'], original_model)
         words = {w['lemma']: w for w in self.db.reviews.candidates('to_learning')}
         self.assertEqual([words[w]['failures'] for w in ('veilig', 'zeker')], [1, 1])
         self.assertEqual([words[w]['clicks'] for w in ('veilig', 'zeker')], [0, 0])
         self.assertEqual(practice_activity.read(self.db).answers, 1)
-        self.db.comprehension_flag(row['passage_id'], 'Onduidelijke bron')
+        self.db.comprehension.flag(row['passage_id'], 'Onduidelijke bron')
         self.assertFalse({'veilig', 'zeker'} & {w['lemma'] for w in self.db.reviews.candidates('to_learning')})
         self.assertEqual(practice_activity.read(self.db).answers, 1)
         self.assertIsNone(comprehension_stats.snapshot(self.db, 'read')['score'])
@@ -542,13 +542,13 @@ class ComprehensionTests(unittest.TestCase):
         session = self._start()
         row = self._open(session)
         self.assertFalse(self.engine.needs(self.opts))
-        self.db.comprehension_submit(row['id'], row['content']['correct_idx'], 1000)
+        self.db.comprehension.submit(row['id'], row['content']['correct_idx'], 1000)
         self.assertTrue(self.engine.needs(self.opts))
         spare = self.engine.start(self.opts, lambda _: None, background=True)
-        self.assertEqual(self.db.comprehension_active('read'), session)
+        self.assertEqual(self.db.comprehension.active('read'), session)
         self.assertFalse(self.engine.needs(self.opts))
         self.assertEqual(self.engine.start(self.opts, lambda _: None, background=True), spare)
-        self.assertTrue(all(r['shown_at'] is None for r in self.db.comprehension_history(spare)))
+        self.assertTrue(all(r['shown_at'] is None for r in self.db.comprehension.history(spare)))
         self.assertEqual(len(self.provider.generated), 2)
         self.assertEqual(self.engine.start(self.opts, lambda _: None, cached_first=False), spare)
 
@@ -560,16 +560,16 @@ class ComprehensionTests(unittest.TestCase):
         self.assertTrue(self.engine.needs(opts))
         ready = self.engine.start(opts, lambda _: None, background=True)
         self.assertNotEqual(ready, active)
-        self.assertEqual(self.db.comprehension_active('read'), active)
+        self.assertEqual(self.db.comprehension.active('read'), active)
         self.assertFalse(self.engine.needs(opts))
-        self.assertEqual(len(self.db.comprehension_history(ready)), opts.count)
+        self.assertEqual(len(self.db.comprehension.history(ready)), opts.count)
 
     def test_reporting_while_a_grade_is_pending_cannot_publish_late_feedback(self):
         """Make reporting win over late results; e.g. a bad passage adds activity but no review successes or failures."""
 
         row = self._open(self._start(), kind='open')
-        self.db.comprehension_submit(row['id'], 'De gemeente wil minder verkeer.', 2000)
-        self.db.comprehension_flag(row['passage_id'], 'Verkeerde bron')
+        self.db.comprehension.submit(row['id'], 'De gemeente wil minder verkeer.', 2000)
+        self.db.comprehension.flag(row['passage_id'], 'Verkeerde bron')
         graded = self.engine.check(row['id'], lambda _: None)
         self.assertEqual(graded['outcome'], 'invalid')
         self.assertIsNone(graded['score'])
@@ -580,7 +580,7 @@ class ComprehensionTests(unittest.TestCase):
         """Require evidence to exist in the cited paragraph; e.g. plausible invented quotes cannot justify a nuanced answer."""
 
         session = self._start()
-        source = self.db.comprehension_passage(self.db.comprehension_session(session)['passage_id'])
+        source = self.db.comprehension.passage(self.db.comprehension.session(session)['passage_id'])
         passage = comp.Passage.model_validate(source['content'])
         passage.questions[0].evidence[0].quote = 'Deze zin staat nergens in de tekst.'
         with self.assertRaisesRegex(ValueError, 'evidence quote'):
@@ -606,7 +606,7 @@ class ComprehensionTests(unittest.TestCase):
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
             jobs = [pool.submit(self.engine.start, opt, lambda _: None, background=True) for opt in opts]
             sessions = [job.result(timeout=10) for job in jobs]
-        passages = {self.db.comprehension_session(session)['passage_id'] for session in sessions}
+        passages = {self.db.comprehension.session(session)['passage_id'] for session in sessions}
         self.assertEqual(len(passages), 2)
         self.assertEqual(len(self.provider.generated), 2)
 

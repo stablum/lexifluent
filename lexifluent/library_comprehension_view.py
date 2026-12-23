@@ -83,7 +83,7 @@ class PassagePane(QtWidgets.QWidget):
         changed = self._passage_id != session['passage_id']
         if changed:
             self._passage_id = session['passage_id']
-            self._content = self._db.comprehension_passage(self._passage_id)['content']
+            self._content = self._db.comprehension.passage(self._passage_id)['content']
             self._revealed = self._direction == comp.Direction.READ
             library_theme.rich_text(self.browser, "")
         self._allowed = summary['submitted'] == summary['planned']

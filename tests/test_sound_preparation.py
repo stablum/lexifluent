@@ -53,7 +53,7 @@ class SoundPreparationTests(unittest.TestCase):
             engine.start(opts, lambda _: None, background=True, cached_first=True)
             speech.available = False
             session = engine.start(opts, lambda _: None, cached_only=True)
-            self.assertEqual(db.practice_summary(session)["planned"], 10)
+            self.assertEqual(db.practice.summary(session)["planned"], 10)
             self.assertEqual(len(speech.calls), 10)
             self.assertFalse(provider.calls)
 
@@ -107,13 +107,13 @@ class SoundPreparationTests(unittest.TestCase):
                     else:
                         self.fail(str(db.prep.status(track.value)))
                     self.assertEqual(practice_sequence.Cursor.read(db).track, practice_tracks.Track.WORD_TO_REFERENCE)
-                    self.assertIsNone(db.practice_active(track.direction.value))
+                    self.assertIsNone(db.practice.active(track.direction.value))
                     provider.available = False
                 self.assertCountEqual([direction for _, direction in provider.calls], list(practice.Direction))
                 self.assertEqual(len(speech.calls), 4)
                 speech.available = False
                 session = ready.load_round(track, opts, engine, lambda _: None, fresh=True)
-                self.assertEqual(db.practice_summary(session)["planned"], 2)
+                self.assertEqual(db.practice.summary(session)["planned"], 2)
                 self.assertEqual(len(speech.calls), 4)
                 speech.profile = "third"
                 speech.available = True

@@ -44,21 +44,21 @@ class ActivityTests(unittest.TestCase):
         rows = []
         with mock.patch("lexifluent.practice_db.time.time", return_value=at.timestamp()):
             session = self.engine.start(opts, lambda _: None)
-            while row := self.db.practice_current(session):
+            while row := self.db.practice.current(session):
                 choice = row["correct_idx"] if len(rows) % 2 else (row["correct_idx"] + 1) % 3
-                rows.append(self.db.practice_answer(row["id"], choice, False, 1500))
+                rows.append(self.db.practice.answer(row["id"], choice, False, 1500))
         return rows
 
     def test_planned_displayed_and_reported_unanswered_are_not_activity(self) -> None:
         """Opening or reporting a question adds no effort credit; e.g. flag an unclear first question before answering."""
 
         session = self.engine.start(practice.RoundOptions(count=2, direction=practice.Direction.TO_REFERENCE), lambda _: None)
-        row = self.db.practice_current(session)
-        self.db.practice_flag(row["id"])
+        row = self.db.practice.current(session)
+        self.db.practice.flag(row["id"])
         data = practice_activity.read(self.db, now=self.now + timedelta(days=365))
         self.assertEqual(data.answers, 0)
         self.assertIsNone(data.last_day)
-        self.assertIsNone(self.db.practice_last_answer((self.now + timedelta(days=365)).timestamp()))
+        self.assertIsNone(self.db.practice.last_answer((self.now + timedelta(days=365)).timestamp()))
         self.assertEqual([day.answers for day in data.week], [0] * 7)
 
     def test_both_directions_wrong_answers_and_later_reports_keep_effort(self) -> None:
@@ -66,8 +66,8 @@ class ActivityTests(unittest.TestCase):
 
         rows = self._round(self.now - timedelta(days=2), 2)
         self._round(self.now - timedelta(hours=1), direction=practice.Direction.TO_LEARNING)
-        self.db.practice_answer(rows[0]["id"], rows[0]["correct_idx"], False, 99)
-        self.db.practice_flag(rows[0]["id"])
+        self.db.practice.answer(rows[0]["id"], rows[0]["correct_idx"], False, 99)
+        self.db.practice.flag(rows[0]["id"])
         data = practice_activity.read(self.db, now=self.now)
         self.assertEqual(data.answers, 3)
         self.assertEqual(sum(day.to_reference for day in data.days), 2)
@@ -90,9 +90,9 @@ class ActivityTests(unittest.TestCase):
         after = before + timedelta(minutes=2)
         with mock.patch("lexifluent.practice_db.time.time", return_value=before.timestamp()):
             session = self.engine.start(practice.RoundOptions(count=1, direction=practice.Direction.TO_REFERENCE), lambda _: None)
-            row = self.db.practice_current(session)
+            row = self.db.practice.current(session)
         with mock.patch("lexifluent.practice_db.time.time", return_value=after.timestamp()):
-            self.db.practice_answer(row["id"], row["correct_idx"], False, 120_000)
+            self.db.practice.answer(row["id"], row["correct_idx"], False, 120_000)
         data = practice_activity.read(self.db, now=self.now)
         self.assertEqual([(day.day, day.answers) for day in data.days], [(after.date(), 1)])
 
@@ -109,9 +109,9 @@ class ActivityTests(unittest.TestCase):
         opts = sentence_fixtures.options(direction=sentence_practice.Direction.DICTATION)
         with mock.patch("lexifluent.sentence_db.time.time", return_value=at.timestamp()):
             session = engine.start(opts, lambda _: None)
-            row = self.db.sentence_current(session)
+            row = self.db.sentence.current(session)
             words = row["content"]["learning_text"].split()
-            self.db.sentence_submit(row["id"], " ".join(words[:-1]), 1000)
+            self.db.sentence.submit(row["id"], " ".join(words[:-1]), 1000)
         pending = practice_score.daily(self.db, now=self.now)
         self.assertEqual([(d.day, d.score, d.answers) for d in pending], [(at.date(), .5, 4), (self.now.date(), 0, 1)])
 
@@ -124,7 +124,7 @@ class ActivityTests(unittest.TestCase):
                          {practice_tracks.Track.WORD_TO_REFERENCE: 4, practice_tracks.Track.LISTENING: 1})
         self.assertEqual(later, pending[-1])
 
-        self.db.sentence_flag(row["id"])
+        self.db.sentence.flag(row["id"])
         self.assertEqual(practice_score.daily(self.db, now=self.now), pending)
         self.assertEqual(practice_activity.read(self.db, now=self.now).answers, 6)
 

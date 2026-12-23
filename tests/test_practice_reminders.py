@@ -88,8 +88,8 @@ class ReminderTests(unittest.TestCase):
         opts = practice.RoundOptions(count=count, direction=direction, include_early=True)
         with mock.patch("lexifluent.practice_db.time.time", return_value=at):
             session = self.engine.start(opts, lambda _: None)
-            while row := self.db.practice_current(session):
-                self.db.practice_answer(row["id"], row["correct_idx"], False, 1600)
+            while row := self.db.practice.current(session):
+                self.db.practice.answer(row["id"], row["correct_idx"], False, 1600)
 
     def test_snooze_recurrence_restart_and_today_completion(self) -> None:
         """Preserve snooze across controller recreation; e.g. no duplicate reminder on a quiet tray restart."""
@@ -119,7 +119,7 @@ class ReminderTests(unittest.TestCase):
 
         catalog = verb_fixtures.catalog(self.db)
         engine = verb_service.VerbService(self.db, verb_fixtures.FakeVerbProvider())
-        with mock.patch.object(self.db, "practice_has_candidates", return_value=False):
+        with mock.patch.object(self.db.practice, "has_candidates", return_value=False):
             self.notifier.check_practice()
             self.assertFalse(self._practice_visible)
             with mock.patch.object(self.db.lexicon, "verbs", return_value=catalog):
@@ -127,8 +127,8 @@ class ReminderTests(unittest.TestCase):
             self.notifier.check_practice()
             self.assertTrue(self._practice_visible)
             with mock.patch("lexifluent.verb_db.time.time", return_value=self.now):
-                row = self.db.verb_current(session)
-                self.db.verb_submit(row["id"], row["content"]["answer"], 1500)
+                row = self.db.verb.current(session)
+                self.db.verb.submit(row["id"], row["content"]["answer"], 1500)
             self.notifier.check_practice()
             self.assertFalse(self._practice_visible)
             self.now += 2 * 86400
@@ -209,8 +209,8 @@ class ReminderTests(unittest.TestCase):
         opts = verb_fixtures.options(1).model_copy(update={"source": "starter"})
         with mock.patch("lexifluent.verb_db.time.time", return_value=last):
             session = engine.start(opts, lambda _: None)
-            row = self.db.verb_current(session)
-            self.db.verb_submit(row["id"], row["content"]["answer"], 1500)
+            row = self.db.verb.current(session)
+            self.db.verb.submit(row["id"], row["content"]["answer"], 1500)
         self.now = last + 5 * 60
         self.notifier.check_practice()
         self.assertFalse(self._practice_visible)
@@ -244,8 +244,8 @@ class ReminderTests(unittest.TestCase):
         with mock.patch.object(self.db.reviews, "candidates", return_value=words):
             session = engine.start(sentence_fixtures.options(), lambda _: None)
         with mock.patch("lexifluent.sentence_db.time.time", return_value=last):
-            row = self.db.sentence_current(session)
-            self.db.sentence_submit(row["id"], sentence_fixtures.DUTCH, 1500)
+            row = self.db.sentence.current(session)
+            self.db.sentence.submit(row["id"], sentence_fixtures.DUTCH, 1500)
         self.now = last + 5 * 60
         self.notifier.check_practice()
         self.assertFalse(self._practice_visible)
@@ -265,7 +265,7 @@ class ReminderTests(unittest.TestCase):
         self.balloon.findChild(QtWidgets.QPushButton, "openPracticeActivity").click()
         self.assertEqual(opened, [True])
         self.assertFalse(self._practice_visible)
-        self.assertIsNone(self.db.practice_last_answer(self.now))
+        self.assertIsNone(self.db.practice.last_answer(self.now))
         self.now += 12 * 3600
         self.available = False
         self.notifier.check_practice()
@@ -287,7 +287,7 @@ class ReminderTests(unittest.TestCase):
         self.assertEqual(self.db.setting("practice_snooze_until", "0"), "0")
         self.notifier.configure_practice(reminders.ReminderPrefs())
         self.assertTrue(self._practice_visible)
-        with mock.patch.object(self.db, "practice_has_candidates", return_value=False):
+        with mock.patch.object(self.db.practice, "has_candidates", return_value=False):
             self.notifier.check_practice()
         self.assertFalse(self._practice_visible)
 

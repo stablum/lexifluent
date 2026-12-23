@@ -14,14 +14,14 @@ from lexifluent import vocabulary_learning as learning
 class ComprehensionReviewDbMixin:
     """Preserve first attempts and derive scheduling from real evidence; e.g. retries cannot double-count a difficult word."""
 
-    def comprehension_proposal(self, presentation_id: int) -> comp.Grade | None:
+    def proposal(self, presentation_id: int) -> comp.Grade | None:
         """Reuse paid semantic grading after a lexical verifier outage; e.g. retrying dictionary checks does not regrade the answer."""
 
         with self._connect() as conn:
             row = conn.execute('SELECT proposal_json FROM comprehension_checks WHERE presentation_id=?', (presentation_id,)).fetchone()
             return comp.Grade.model_validate_json(row[0]) if row and row[0] else None
 
-    def comprehension_proposed(self, presentation_id: int, grade: comp.Grade, policy: dict) -> None:
+    def save_proposal(self, presentation_id: int, grade: comp.Grade, policy: dict) -> None:
         """Checkpoint a structurally grounded grade before independent vocabulary review; e.g. losing the network preserves completed reasoning."""
 
         with self._connect() as conn:
@@ -31,7 +31,7 @@ class ComprehensionReviewDbMixin:
             conn.execute('UPDATE comprehension_presentations SET model=?,reasoning=?,version=? WHERE id=? AND outcome IS NULL',
                          (policy['model'], policy['reasoning'], policy['version'], presentation_id))
 
-    def comprehension_submit(self, presentation_id: int, answer: str | int, elapsed_ms: int) -> dict:
+    def submit(self, presentation_id: int, answer: str | int, elapsed_ms: int) -> dict:
         """Grade fixed choices locally and queue open answers atomically; e.g. the learner can continue while semantic correction runs."""
 
         with self._connect() as conn:
@@ -40,7 +40,7 @@ class ComprehensionReviewDbMixin:
             if raw is None or raw['shown_at'] is None:
                 raise ValueError('Open the question before answering.')
             if raw['answer_text'] is not None:
-                return self._comprehension_row(raw)
+                return self._row(raw)
             if raw['status'] != 'active' or raw['flagged_at'] is not None:
                 raise ValueError('This round has ended.')
             question = comp.Question.model_validate_json(raw['body_json'])
@@ -60,21 +60,21 @@ class ComprehensionReviewDbMixin:
                 correct = idx == question.correct_idx
                 feedback = dict(correct=correct, corrected=question.choices[question.correct_idx].text,
                                 explanation=question.choices[idx].explanation, evidence=[e.model_dump() for e in question.evidence])
-                self._comprehension_result(conn, row, feedback, float(correct), None, {'model': 'audited_choice', 'reasoning': 'none', 'version': 1})
+                self._result(conn, row, feedback, float(correct), None, {'model': 'audited_choice', 'reasoning': 'none', 'version': 1})
             else:
                 conn.execute("INSERT INTO comprehension_checks(presentation_id,state) VALUES(?,'queued')", (presentation_id,))
-            self._comprehension_complete(conn)
-        return self.comprehension_get(presentation_id)
+            self._complete_rounds(conn)
+        return self.get(presentation_id)
 
     @staticmethod
-    def _comprehension_result(conn, row, feedback: dict, score: float, language_correct, policy: dict) -> None:
+    def _result(conn, row, feedback: dict, score: float, language_correct, policy: dict) -> None:
         """Save criterion-derived credit without guessing a percentage in SQL; e.g. two of three content points remains distinct from grammar accuracy."""
 
         conn.execute('UPDATE comprehension_presentations SET outcome=?,grade_json=?,score=?,language_correct=?,graded_at=?,model=?,reasoning=?,version=? WHERE id=?',
                      ('correct' if score == 1 else 'wrong', json.dumps(feedback, ensure_ascii=False), score, language_correct, time.time(),
                       policy['model'], policy['reasoning'], policy['version'], row['id']))
 
-    def _comprehension_observe(self, conn, row, lookup_id: int, correct: bool, role: str, direction: str) -> None:
+    def _observe(self, conn, row, lookup_id: int, correct: bool, role: str, direction: str) -> None:
         """Record at most one observation per word and skill; e.g. a confirmed lexical mistake wins over an overlapping target success."""
 
         lookup = conn.execute('SELECT word_id,lemma FROM vocab_lookups WHERE id=?', (lookup_id,)).fetchone()
@@ -85,7 +85,7 @@ class ComprehensionReviewDbMixin:
                      'ON CONFLICT(presentation_id,word_id,direction) DO UPDATE SET correct=MIN(correct,excluded.correct)',
                      (row['id'], word_id, lookup_id, direction, role, correct))
 
-    def _comprehension_replay(self, conn, presentation_id: int) -> None:
+    def _replay(self, conn, presentation_id: int) -> None:
         """Use the same chronological FSRS ledger as the word quiz; e.g. a reported passage can remove its influence exactly."""
 
         rows = conn.execute('SELECT word_id,direction FROM comprehension_assessments WHERE presentation_id=?', (presentation_id,)).fetchall()
@@ -93,13 +93,13 @@ class ComprehensionReviewDbMixin:
             self.reviews.replay(conn, row['word_id'], row['direction'])
 
     @staticmethod
-    def _comprehension_complete(conn) -> None:
+    def _complete_rounds(conn) -> None:
         """Close only fully resolved sessions; e.g. an open correction still in flight remains resumable after the last submission."""
 
         conn.execute("UPDATE comprehension_sessions SET status='completed',finished_at=? WHERE status='active' AND NOT EXISTS "
                      "(SELECT 1 FROM comprehension_presentations p WHERE p.session_id=comprehension_sessions.id AND p.outcome IS NULL)", (time.time(),))
 
-    def comprehension_grade(self, presentation_id: int, grade: comp.Grade, policy: dict) -> dict:
+    def grade(self, presentation_id: int, grade: comp.Grade, policy: dict) -> dict:
         """Commit independently evidenced lexical corrections with content grading; e.g. both the intended and real confused word become eligible vocabulary."""
 
         with self._connect() as conn:
@@ -108,7 +108,7 @@ class ComprehensionReviewDbMixin:
             if raw is None or raw['answer_text'] is None:
                 raise ValueError('Submit your answer before checking it.')
             if raw['outcome'] is not None:
-                return self._comprehension_row(raw)
+                return self._row(raw)
             if raw['flagged_at'] is not None:
                 raise ValueError('This passage was reported.')
             row = dict(raw)
@@ -119,11 +119,11 @@ class ComprehensionReviewDbMixin:
             # A correction to the facts alone supplies no evidence about writing accuracy.
             if not (grade.language_correct or grade.vocabulary or any(e.shows_language_error() for e in grade.errors)):
                 feedback['language_correct'] = None
-            self._comprehension_result(conn, row, feedback, grade.score, feedback['language_correct'], policy)
+            self._result(conn, row, feedback, grade.score, feedback['language_correct'], policy)
             for word in grade.words:
                 if word.correct is not None:
                     lookup = conn.execute('SELECT lookup_id FROM comprehension_targets WHERE passage_id=? AND word_id=?', (row['passage_id'], word.word_id)).fetchone()
-                    self._comprehension_observe(conn, row, lookup[0], word.correct, 'target', 'to_reference')
+                    self._observe(conn, row, lookup[0], word.correct, 'target', 'to_reference')
             document = grade.learning_document(row['answer_text'])
             capture = learning.Capture(row=row, context=document, provenance=policy)
             for idx, fix in enumerate(grade.vocabulary):
@@ -135,13 +135,13 @@ class ComprehensionReviewDbMixin:
                         continue
                     lookup_id = self.vocab.correction_lookup(conn, fix, role, capture)
                     conn.execute('INSERT INTO comprehension_error_words VALUES(?,?,?)', (error_id, role, lookup_id))
-                    self._comprehension_observe(conn, row, lookup_id, False, role, 'to_learning')
+                    self._observe(conn, row, lookup_id, False, role, 'to_learning')
                     self.vocab.audit_compound(conn, lookup_id)
-            self._comprehension_replay(conn, presentation_id)
-            self._comprehension_complete(conn)
-        return self.comprehension_get(presentation_id)
+            self._replay(conn, presentation_id)
+            self._complete_rounds(conn)
+        return self.get(presentation_id)
 
-    def comprehension_flag(self, passage_id: int, reason: str) -> None:
+    def flag(self, passage_id: int, reason: str) -> None:
         """Quarantine a faulty passage while retaining real effort; e.g. its word failures no longer affect shared scheduling."""
 
         with self._connect() as conn:
@@ -150,5 +150,5 @@ class ComprehensionReviewDbMixin:
             ids = [row[0] for row in conn.execute('SELECT p.id FROM comprehension_presentations p JOIN comprehension_sessions s ON s.id=p.session_id WHERE s.passage_id=?', (passage_id,))]
             for pid in ids:
                 conn.execute("UPDATE comprehension_presentations SET outcome='invalid',score=NULL WHERE id=?", (pid,))
-                self._comprehension_replay(conn, pid)
+                self._replay(conn, pid)
             conn.execute("UPDATE comprehension_sessions SET status='stopped',finished_at=? WHERE passage_id=?", (time.time(), passage_id))

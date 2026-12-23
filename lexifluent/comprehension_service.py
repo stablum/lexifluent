@@ -46,13 +46,13 @@ class ComprehensionService:
 
         if not fresh and self._missing_resume_audio(opts):
             return True
-        if ready := self._db.comprehension_ready(opts, self.policy):
+        if ready := self._db.comprehension.ready(opts, self.policy):
             return opts.direction == comp.Direction.LISTEN and not self.audio.ready(ready['passage_id'])
-        active = self._db.comprehension_active(opts.direction.value)
+        active = self._db.comprehension.active(opts.direction.value)
         if not fresh:
             return not self._untouched_match(active, opts)
         if active:
-            session = self._db.comprehension_session(active)
+            session = self._db.comprehension.session(active)
             if self._unopened_match(session, opts):
                 return opts.direction == comp.Direction.LISTEN and not self.audio.ready(session['passage_id'])
         return True
@@ -62,16 +62,16 @@ class ComprehensionService:
 
         if not session_id:
             return False
-        saved = comp.Options.model_validate_json(self._db.comprehension_session(session_id)['options_json'])
-        return saved.content_key() == opts.content_key() and not self._db.comprehension_summary(session_id)['submitted']
+        saved = comp.Options.model_validate_json(self._db.comprehension.session(session_id)['options_json'])
+        return saved.content_key() == opts.content_key() and not self._db.comprehension.summary(session_id)['submitted']
 
     def _missing_resume_audio(self, opts: comp.Options) -> dict | None:
         """Check the shared voice on resumed work, e.g. a warm spare cannot hide a missing active recording."""
 
         if opts.direction != comp.Direction.LISTEN:
             return None
-        if session_id := self._db.comprehension_resume(opts.direction.value):
-            session = self._db.comprehension_session(session_id)
+        if session_id := self._db.comprehension.resume(opts.direction.value):
+            session = self._db.comprehension.session(session_id)
             if not self.audio.ready(session['passage_id']):
                 return session
         return None
@@ -84,31 +84,31 @@ class ComprehensionService:
             if background and not fresh and (session := self._missing_resume_audio(opts)):
                 self.prepare_media(session['passage_id'], comp.Options.model_validate_json(session['options_json']), progress)
                 return session['id']
-            active = self._db.comprehension_active(opts.direction.value)
+            active = self._db.comprehension.active(opts.direction.value)
             if active and (fresh or (cached_first and not background)):
-                session = self._db.comprehension_session(active)
+                session = self._db.comprehension.session(active)
                 if not fresh or self._unopened_match(session, opts):
                     saved = comp.Options.model_validate_json(session['options_json'])
                     self.prepare_media(session['passage_id'], saved, progress)
                     return active
-            if ready := self._db.comprehension_ready(opts, self.policy):
+            if ready := self._db.comprehension.ready(opts, self.policy):
                 self.prepare_media(ready['passage_id'], opts, progress)
-                return ready['id'] if background else self._db.comprehension_use_ready(ready['id'], opts)
+                return ready['id'] if background else self._db.comprehension.use_ready(ready['id'], opts)
             if background and not fresh and self._untouched_match(active, opts):
                 return active
             if cached_only:
                 raise practice_ready.RoundNotReady()
             session = self._reserve(opts, practice_round.Progress(progress, opts.count))
-            passage_id = self._db.comprehension_session(session)['passage_id']
+            passage_id = self._db.comprehension.session(session)['passage_id']
             self.prepare_media(passage_id, opts, progress)
-            return session if background else self._db.comprehension_use_ready(session, opts)
+            return session if background else self._db.comprehension.use_ready(session, opts)
 
     def _unopened_match(self, session: dict, opts: comp.Options) -> bool:
         """Reuse matching untouched stock on guided entry, e.g. after pausing during preparation."""
 
         if session['shown_at'] is not None or not self._untouched_match(session['id'], opts):
             return False
-        passage = self._db.comprehension_passage(session['passage_id'])
+        passage = self._db.comprehension.passage(session['passage_id'])
         return passage['flagged_at'] is None and practice_ready.approved(passage, self.policy)
 
     def _reserve(self, opts, report) -> str:
@@ -116,10 +116,10 @@ class ComprehensionService:
 
         # Audio runs after this shared text lease so slow speech does not block reading.
         with practice_ready.preparing(self._db, 'comprehension:content', report) as progress:
-            row = self._db.comprehension_pool(opts, self.policy)
+            row = self._db.comprehension.pool(opts, self.policy)
             if row is None or row['validation_json'] is None:
                 row = self._prepare_text(opts, row, progress)
-            return self._db.comprehension_create(row['id'], opts, practice.ReviewPolicy().document(), background=True)
+            return self._db.comprehension.create(row['id'], opts, practice.ReviewPolicy().document(), background=True)
 
     def _prepare_text(self, opts: comp.Options, row: dict | None, report) -> dict:
         """Try a bounded number of fresh drafts; e.g. an unsuitable A1 draft is retried without vocabulary pressure."""
@@ -141,7 +141,7 @@ class ComprehensionService:
                 job.checked(0, 1)
                 reason = str(exc)
                 if row is not None:
-                    self._db.comprehension_reject(row['id'], reason)
+                    self._db.comprehension.reject(row['id'], reason)
                 if attempt == MAX_DRAFTS:
                     raise
                 if opts.level.beginner or attempt == MAX_DRAFTS - 1:
@@ -167,15 +167,15 @@ class ComprehensionService:
                         fixed = self._provider.repair_questions(passage, exc.questions, opts.level)
             except ValueError as err:
                 raise comp.DraftRejected(f'{exc}\n{err}') from err
-            pid = self._db.comprehension_cache(fixed, opts, words, self.policy, replaces=(row['id'], str(exc)))
+            pid = self._db.comprehension.cache(fixed, opts, words, self.policy, replaces=(row['id'], str(exc)))
         try:
             self._audit_draft(pid, fixed, opts, words, report)
         except comp.DraftRejected as exc:
             repair.checked(0, 1)
-            self._db.comprehension_reject(pid, str(exc))
+            self._db.comprehension.reject(pid, str(exc))
             raise
         repair.checked(1, 1)
-        return self._db.comprehension_passage(pid)
+        return self._db.comprehension.passage(pid)
 
     def _audit_draft(self, passage_id: int, passage: comp.Passage, opts, targets: list[dict], report) -> None:
         """Distinguish content defects from reviewer failures so a broken audit leaves its draft reusable."""
@@ -185,7 +185,7 @@ class ComprehensionService:
         for attempt in range(2):
             try:
                 verdict = self._provider.audit(passage, opts.level)
-                self._db.comprehension_approve(passage_id, verdict, version=comprehension_generate.VERSION)
+                self._db.comprehension.approve(passage_id, verdict, version=comprehension_generate.VERSION)
             except (comp.AuditIncomplete, pd.ValidationError, openai_client.StructuredOutputError) as exc:
                 if attempt:
                     raise comp.AuditIncomplete('The independent passage review was incomplete.') from exc
@@ -206,9 +206,9 @@ class ComprehensionService:
     def _generate(self, opts: comp.Options, words: list[dict], report, *, reason: str, pending: dict | None) -> dict:
         """Checkpoint a fresh exercise, e.g. review errors guide it without copying the rejected text."""
 
-        skills = self._db.comprehension_skills(opts.direction.value)
+        skills = self._db.comprehension.skills(opts.direction.value)
         document = dict(options=json.loads(opts.content_key()), words=words, weak_skills=skills,
-                        recent_titles=self._db.comprehension_recent(), previous_rejection=reason)
+                        recent_titles=self._db.comprehension.recent(), previous_rejection=reason)
         report(i18n.tr('Preparing a passage with exactly the requested questions…'))
         pid = pending['id'] if pending else None
 
@@ -216,16 +216,16 @@ class ComprehensionService:
             """Keep the original candidate snapshot and passage ID through interrupted writing."""
             nonlocal pid
             if pid is None:
-                pid = self._db.comprehension_cache(draft, opts, words, self.policy)
+                pid = self._db.comprehension.cache(draft, opts, words, self.policy)
             else:
-                self._db.comprehension_continue(pid, draft)
+                self._db.comprehension.update_passage(pid, draft)
 
         try:
             resume = comp.Writing.model_validate_json(pending['body_json']) if pending else None
             passage = self._provider.generate(document, resume=resume, save=save)
         except comp.DraftRejected as exc:
             if pid:
-                self._db.comprehension_reject(pid, str(exc))
+                self._db.comprehension.reject(pid, str(exc))
             raise
         except openai_client.StructuredOutputError as exc:
             # A malformed question response says nothing about an already saved passage.
@@ -234,10 +234,10 @@ class ComprehensionService:
             raise comp.DraftRejected('The generated passage has an invalid structure.') from exc
         except pd.ValidationError as exc:
             if pid is not None:
-                self._db.comprehension_reject(pid, str(exc))
+                self._db.comprehension.reject(pid, str(exc))
             raise comp.DraftRejected('The generated round has an invalid structure.') from exc
         save(passage)
-        return self._db.comprehension_passage(pid)
+        return self._db.comprehension.passage(pid)
 
     def prepare_media(self, passage_id: int, opts, report) -> None:
         """Materialize speech only for listening; e.g. reading stock never loads a voice or waits for audio."""
@@ -251,7 +251,7 @@ class ComprehensionService:
     def check(self, presentation_id: int, report) -> dict:
         """Grade one immutable open answer and retain partial credit; e.g. an outage cannot turn a pending answer into a zero."""
 
-        row = self._db.comprehension_get(presentation_id)
+        row = self._db.comprehension.get(presentation_id)
         if row['answer_text'] is None:
             raise ValueError('Submit your answer before checking it.')
         if row['outcome'] is not None:
@@ -261,7 +261,7 @@ class ComprehensionService:
             raise ValueError('Multiple-choice questions are graded when submitted.')
         report(i18n.tr('Checking your answer and the meanings of words used…'))
         exact = verb_practice.normalized(row['answer_text']) == verb_practice.normalized(question.answer)
-        grade = self._db.comprehension_proposal(presentation_id)
+        grade = self._db.comprehension.proposal(presentation_id)
         policy = {key: row[key] for key in ('model', 'reasoning', 'version')} if grade is not None else None
         if grade is not None:
             exact = False
@@ -270,7 +270,7 @@ class ComprehensionService:
                                language_correct=True, corrected=row['answer_text'], reference_translation='', explanation='',
                                words=[comp.WordResult(word_id=wid, correct=True, explanation='') for wid in question.word_ids], errors=[], vocabulary=[])
         else:
-            passage = self._db.comprehension_passage(row['passage_id'])['content']
+            passage = self._db.comprehension.passage(row['passage_id'])['content']
             targets = [target for target in passage['targets'] if target['word_id'] in question.word_ids]
             document = dict(paragraphs=passage['paragraphs'], question=question.model_dump(),
                             targets=targets, learner_answer=row['answer_text'])
@@ -279,9 +279,9 @@ class ComprehensionService:
         grade.check(row['answer_text'], question)
         policy = policy or dict(model=comp.EXACT_MATCH if exact else self._provider.model,
                                 reasoning='none' if exact else self._provider.reasoning, version=comprehension_generate.GRADE_VERSION)
-        self._db.comprehension_proposed(presentation_id, grade, policy)
+        self._db.comprehension.save_proposal(presentation_id, grade, policy)
         if grade.vocabulary:
             report(i18n.tr('Independently checking new word meanings…'))
             accepted = self._provider.verify(grade.learning_document(row['answer_text']), grade.vocabulary)
             grade = grade.model_copy(update={'vocabulary': [fix for idx, fix in enumerate(grade.vocabulary) if idx in accepted]})
-        return self._db.comprehension_grade(presentation_id, grade, policy)
+        return self._db.comprehension.grade(presentation_id, grade, policy)

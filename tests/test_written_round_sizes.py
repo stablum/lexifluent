@@ -59,7 +59,7 @@ class WrittenRoundSizeTests(unittest.TestCase):
                 engine._provider.generate = generate
                 session = engine.start(opts, lambda _: None)
                 self.assertEqual(calls, [4, 1, 4])
-                self.assertEqual(getattr(db, f"{kind}_summary")(session)["planned"], 5)
+                self.assertEqual(db.practice_op(kind, "summary")(session)["planned"], 5)
 
     def test_one_rejection_generates_only_one_replacement_in_both_modes(self):
         """Retain all other approvals; e.g. five requested exercises cost six drafts after one failed quality check."""
@@ -81,7 +81,7 @@ class WrittenRoundSizeTests(unittest.TestCase):
                 engine._provider.generate = generate
                 session = engine.start(opts, lambda _: None)
                 self.assertEqual(calls, [4, 1, 1])
-                self.assertEqual(getattr(db, f"{kind}_summary")(session)["planned"], 5)
+                self.assertEqual(db.practice_op(kind, "summary")(session)["planned"], 5)
 
     def test_total_guard_preserves_previous_round_and_approved_cache(self):
         """Share one quota across all batches and top-ups; e.g. five requested questions cannot spend more than ten drafts on repeated rejection."""
@@ -106,7 +106,7 @@ class WrittenRoundSizeTests(unittest.TestCase):
                 with self.assertRaises(practice_round.NothingToPractice):
                     engine.start(opts, lambda _: None)
                 self.assertEqual(sum(calls), 10)
-                self.assertEqual(getattr(db, f"{kind}_active")(), previous)
+                self.assertEqual(db.practice_op(kind, "active")(), previous)
                 with db._connect() as conn:
                     cached = conn.execute(f"SELECT COUNT(*) FROM {kind}_questions WHERE model='new-round-policy'").fetchone()[0]
                 self.assertEqual(cached, 1)
@@ -121,4 +121,4 @@ class WrittenRoundSizeTests(unittest.TestCase):
                 engine._provider.generate = recover
                 session = engine.start(opts, lambda _: None)
                 self.assertEqual(sum(calls), 4)
-                self.assertEqual(getattr(db, f"{kind}_summary")(session)["planned"], 5)
+                self.assertEqual(db.practice_op(kind, "summary")(session)["planned"], 5)

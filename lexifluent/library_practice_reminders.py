@@ -183,7 +183,7 @@ class PracticeReminders:
             return None
         now = self._clock()
         today = datetime.fromtimestamp(now).date()
-        last = self._db.practice_last_answer(now)
+        last = self._db.practice.last_answer(now)
         # Keep same-day credit on long DST days; elapsed time prevents a midnight reset after a recent answer.
         practiced = last is not None and (
             datetime.fromtimestamp(last).date() == today or now - last < MIN_PRACTICE_HOURS * 3600
@@ -196,7 +196,7 @@ class PracticeReminders:
             deadline = 0
         if math.isfinite(deadline) and now < deadline:
             return None
-        if not (self._db.practice_has_candidates() or self._db.verb_has_history() or self._db.grammar.has_history()):
+        if not (self._db.practice.has_candidates() or self._db.verb.has_history() or self._db.grammar.has_history()):
             return None
         key = (today, last, self._prefs)
         if self._cache_key != key:

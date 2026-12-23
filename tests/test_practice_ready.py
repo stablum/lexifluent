@@ -112,7 +112,7 @@ class ReadyTests(unittest.TestCase):
             with self.subTest(kind=kind):
                 db, provider, engine, opts, ready = self._case(kind)
                 ready.prepare(lambda _: None)
-                self.assertIsNone(getattr(db, f"{kind}_active")())
+                self.assertIsNone(db.practice_op(kind, "active")())
                 stock = self._stock(db, engine, opts)
                 self.assertEqual(len(stock), opts.count)
                 if kind == "practice":
@@ -125,9 +125,9 @@ class ReadyTests(unittest.TestCase):
                 ready.prepare(lambda _: None)
                 reopened = type(engine)(library_db.LibraryDb(db.path), provider)
                 session = reopened.start(opts, lambda _: None)
-                self.assertEqual(getattr(db, f"{kind}_summary")(session)["shown"], 0)
+                self.assertEqual(db.practice_op(kind, "summary")(session)["shown"], 0)
                 if kind == "practice":
-                    shown = db.practice_current(session)
+                    shown = db.practice.current(session)
                     self.assertEqual(shown["choices"], before_choices)
                     self.assertEqual(shown["correct_idx"], before_correct)
                 with db._connect() as conn:
@@ -142,10 +142,10 @@ class ReadyTests(unittest.TestCase):
         opts = opts.model_copy(update={"direction": reverse.direction, "count": 3})
         db.set_setting(reverse.settings_key, opts.model_dump_json())
         previous = engine.start(opts, lambda _: None)
-        first = db.practice_current(previous)
-        db.practice_answer(first["id"], first["correct_idx"], False, 120)
-        db.practice_current(previous)
-        old_rows = db.practice_refill_rows(reverse.direction.value)
+        first = db.practice.current(previous)
+        db.practice.answer(first["id"], first["correct_idx"], False, 120)
+        db.practice.current(previous)
+        old_rows = db.practice.refill_rows(reverse.direction.value)
         unanswered = {row["id"] for row in old_rows if not row["submitted"]}
         prior_calls = len(provider.calls)
         worker = library_practice_ready.PracticeReady(db, modes={"practice": (opts, engine)})
@@ -162,16 +162,16 @@ class ReadyTests(unittest.TestCase):
             self.assertLess(time.monotonic(), deadline, "The later mode never staged its refill")
         worker.stop()
         self.assertEqual(bar.current, practice_tracks.Track.WORD_TO_REFERENCE)
-        self.assertEqual(db.practice_active(reverse.direction.value), previous)
-        self.assertEqual(db.practice_summary(previous)["shown"], 2)
+        self.assertEqual(db.practice.active(reverse.direction.value), previous)
+        self.assertEqual(db.practice.summary(previous)["shown"], 2)
         self.assertEqual([len(rows) for rows, _ in provider.calls[prior_calls:]], [1])
 
         provider.available = False
         replacement = engine.refill(opts, lambda _: None)
         self.assertNotEqual(replacement, previous)
-        row = db.practice_current(replacement)
+        row = db.practice.current(replacement)
         self.assertEqual(row["ordinal"], 1)
-        replacement_ids = {row["id"] for row in db.practice_refill_rows(reverse.direction.value)}
+        replacement_ids = {row["id"] for row in db.practice.refill_rows(reverse.direction.value)}
         self.assertLessEqual(unanswered, replacement_ids)
         self.assertNotIn(first["question_id"], replacement_ids)
         self.assertEqual(practice_activity.read(db).answers, 1)
@@ -210,9 +210,9 @@ class ReadyTests(unittest.TestCase):
         with db._connect() as conn:
             if kind == "verb":
                 approved = {row["target_id"] for row in stock}
-                rows = verb_syllabus.candidates(db.lexicon.verbs(), db.verb_targets(), opts)
+                rows = verb_syllabus.candidates(db.lexicon.verbs(), db.verb.targets(), opts)
                 candidate = next(row for row in rows if row.get("target_id") not in approved)
-                target = db.verb_target(candidate)["target_id"]
+                target = db.verb.target(candidate)["target_id"]
                 card = practice.ReviewPolicy.new_card(target, stamp)
                 conn.execute("INSERT INTO verb_states VALUES(?,?,?)", (target, card, stamp))
             else:
@@ -239,7 +239,7 @@ class ReadyTests(unittest.TestCase):
             session = engine.start(larger, lambda _: None, cached_first=False)
         generate.assert_called_once()
         self.assertEqual(len(generate.call_args.args[0]), 1)
-        self.assertEqual(getattr(db, f"{kind}_summary")(session)["planned"], 3)
+        self.assertEqual(db.practice_op(kind, "summary")(session)["planned"], 3)
 
     def test_untouched_round_with_old_size_allows_background_resize(self) -> None:
         """Do not let an unanswered old round block the requested configuration from warming."""
@@ -252,7 +252,7 @@ class ReadyTests(unittest.TestCase):
                 resized = opts.model_copy(update={"count": 1})
                 self.assertFalse(ready._needed(track, opts, engine))
                 self.assertTrue(ready._needed(track, resized, engine))
-                self.assertEqual(getattr(db, f"{kind}_active")(), session)
+                self.assertEqual(db.practice_op(kind, "active")(), session)
 
     def test_background_pronunciation_is_ready_for_manual_read_and_autoplay(self) -> None:
         """Warm a resumed word and the spare with autoplay off, without scoring or replay synthesis."""
@@ -260,8 +260,8 @@ class ReadyTests(unittest.TestCase):
         speech = listening_fixtures.Speech()
         db, provider, engine, opts, ready = self._case("practice", speech=speech)
         session = engine.start(opts, lambda _: None)
-        current = db.practice_current(session)
-        db.practice_answer(current['id'], current['correct_idx'], False, 0)
+        current = db.practice.current(session)
+        db.practice.answer(current['id'], current['correct_idx'], False, 0)
         ready.prepare(lambda _: None)
         spare = self._stock(db, engine, opts)
         self.assertEqual(len(spare), opts.count)
@@ -274,12 +274,12 @@ class ReadyTests(unittest.TestCase):
             time.sleep(.01)
         self.assertIsNone(ready._speech_task)
         self.assertEqual(db.setting('practice_auto_read', '0'), '0')
-        self.assertEqual(db.practice_summary(session)['shown'], 1)
+        self.assertEqual(db.practice.summary(session)['shown'], 1)
         self.assertEqual(practice_activity.read(db).answers, 1)
 
         speech.available = False
         reader = pronunciation.Audio(db, speech=speech)
-        resumed = db.practice_current(session)['content']['surface']
+        resumed = db.practice.current(session)['content']['surface']
         standby = [json.loads(row['body_json'])['surface'] for row in spare]
         self.assertEqual(speech.calls[0][0], resumed)
         self.assertEqual(len(reader.prepare([resumed, *standby], lambda _: None)), 1 + len(standby))
@@ -310,8 +310,8 @@ class ReadyTests(unittest.TestCase):
                 ready.check()
                 self.assertTrue(entered.wait(5))
                 session = engine.start(opts, lambda _: None)
-                self.assertEqual(db.verb_summary(session)["planned"], opts.count)
-                self.assertEqual(db.verb_summary(session)["shown"], 0)
+                self.assertEqual(db.verb.summary(session)["planned"], opts.count)
+                self.assertEqual(db.verb.summary(session)["shown"], 0)
             finally:
                 release.set()
             self.assertTrue(QtCore.QThreadPool.globalInstance().waitForDone(8000))
@@ -323,18 +323,18 @@ class ReadyTests(unittest.TestCase):
         db, provider, engine, opts, ready = self._case("sentence")
         ready.prepare(lambda _: None)
         session = engine.start(opts, lambda _: None)
-        row = db.sentence_current(session)
-        db.sentence_submit(row["id"], row["content"]["learning_text"], 1200)
+        row = db.sentence.current(session)
+        db.sentence.submit(row["id"], row["content"]["learning_text"], 1200)
         with db._connect() as conn:
             conn.execute("UPDATE practice_preparation SET next_at=0")
         ready.prepare(lambda _: None)
-        self.assertEqual(db.sentence_active(), session)
+        self.assertEqual(db.sentence.active(), session)
         self.assertEqual(len(self._stock(db, engine, opts)), opts.count)
         calls = len(provider.calls)
         ready.prepare(lambda _: None)
         self.assertEqual(len(provider.calls), calls)
         self.assertEqual(practice_activity.read(db).answers, 1)
-        self.assertEqual(db.sentence_get(row["id"])["answer_text"], row["content"]["learning_text"])
+        self.assertEqual(db.sentence.get(row["id"])["answer_text"], row["content"]["learning_text"])
 
     def test_stopped_sentence_round_reuses_unseen_pairs_across_random_plans(self) -> None:
         """Do not strand paid sentences behind random context/companion cache keys; e.g. a changed mixed-scene draw needs no new model call."""
@@ -344,7 +344,7 @@ class ReadyTests(unittest.TestCase):
             session = engine.start(opts, lambda _: None)
         with db._connect() as conn:
             ids = {row[0] for row in conn.execute("SELECT question_id FROM sentence_presentations WHERE session_id=?", (session,))}
-        db.sentence_finish(session)
+        db.sentence.finish(session)
         provider.available = False
         with mock.patch.object(sentence_select.Selector, "_scene", return_value="travel"):
             following = engine.start(opts, lambda _: None, cached_first=False)
@@ -383,8 +383,8 @@ class ReadyTests(unittest.TestCase):
             release.set()
             background.result(timeout=5)
             session = foreground.result(timeout=5)
-        self.assertEqual((session, len(provider.calls)), (db.sentence_active(), 1))
-        self.assertEqual(db.sentence_summary(session)["shown"], 0)
+        self.assertEqual((session, len(provider.calls)), (db.sentence.active(), 1))
+        self.assertEqual(db.sentence.summary(session)["shown"], 0)
 
     def test_failure_backoff_survives_restart_but_explicit_retry_can_recover(self) -> None:
         """Bound background retries without blocking the learner; e.g. reconnecting and opening practice can retry immediately."""
@@ -428,7 +428,7 @@ class ReadyTests(unittest.TestCase):
                         db.prep.reconsider(track.value)
                         ready.prepare(lambda _: None)
                         if recovers:
-                            self.assertEqual(db.sentence_summary(result.result(5))["planned"], opts.count)
+                            self.assertEqual(db.sentence.summary(result.result(5))["planned"], opts.count)
                             self.assertEqual(db.prep.status(track.value)["error"], "")
                         else:
                             with self.assertRaisesRegex(RuntimeError, "Test HTTP 503"):
@@ -468,11 +468,11 @@ class ReadyTests(unittest.TestCase):
             with self.subTest(kind=kind):
                 db, provider, engine, opts, _ = self._case(kind)
                 session = engine.start(opts, lambda _: None)
-                getattr(db, f"{kind}_current")(session)
+                db.practice_op(kind, "current")(session)
                 with db._connect() as conn:
                     unused = conn.execute(f"SELECT question_id FROM {kind}_presentations WHERE session_id=? AND shown_at IS NULL",
                                           (session,)).fetchone()[0]
-                getattr(db, f"{kind}_finish")(session)
+                db.practice_op(kind, "finish")(session)
                 provider.available = False
                 following = engine.start(opts.model_copy(update={"count": 1}), lambda _: None, cached_first=False)
                 with db._connect() as conn:
@@ -492,7 +492,7 @@ class ReadyTests(unittest.TestCase):
             time.sleep(.01)
         self.assertTrue(completed)
         self.assertFalse(ready._tasks)
-        self.assertIsNone(db.sentence_active())
+        self.assertIsNone(db.sentence.active())
         self.assertEqual(len(self._stock(db, engine, opts)), opts.count)
         self.assertEqual(practice_activity.read(db).answers, 0)
         calls = len(provider.calls)
@@ -515,8 +515,8 @@ class ReadyTests(unittest.TestCase):
         quiz_engine = practice_service.PracticeService(db, practice_fixtures.FakeGenerator())
         quiz_opts = practice.RoundOptions(direction=practice.Direction.TO_REFERENCE, count=2)
         quiz = quiz_engine.start(quiz_opts, lambda _: None)
-        question = db.practice_current(quiz)
-        db.practice_answer(question["id"], question["correct_idx"], False, 120)
+        question = db.practice.current(quiz)
+        db.practice.answer(question["id"], question["correct_idx"], False, 120)
         db.set_setting("practice_last_track", practice_tracks.Track.WORD_TO_REFERENCE.value)
         db.set_setting(practice_tracks.Track.WORD_TO_REFERENCE.settings_key, quiz_opts.model_dump_json())
         ready = library_practice_ready.PracticeReady(db, modes={
@@ -589,8 +589,8 @@ class ReadyTests(unittest.TestCase):
 
         db, _, engine, opts, _ = self._case("sentence")
         session = engine.start(opts, lambda _: None)
-        while row := db.sentence_current(session):
-            db.sentence_submit(row["id"], row["content"]["learning_text"], 1200)
+        while row := db.sentence.current(session):
+            db.sentence.submit(row["id"], row["content"]["learning_text"], 1200)
             engine.check(row["id"], lambda _: None)
         with self.assertRaises(practice_round.NothingToPractice):
             engine.start(opts, lambda _: None)
@@ -601,11 +601,11 @@ class ReadyTests(unittest.TestCase):
 
         db, provider, engine, opts, _ = self._case("sentence")
         session = engine.start(opts, lambda _: None)
-        row = db.sentence_current(session)
+        row = db.sentence.current(session)
         retained = engine.start(opts.model_copy(update={"count": 1}), lambda _: None, background=True)
         self.assertEqual(retained, "sentence:to_learning")
-        self.assertEqual(db.sentence_active(), session)
-        self.assertEqual(db.sentence_current(session)["id"], row["id"])
+        self.assertEqual(db.sentence.active(), session)
+        self.assertEqual(db.sentence.current(session)["id"], row["id"])
         self.assertEqual(len(self._stock(db, engine, opts.model_copy(update={"count": 1}))), 1)
 
     def test_schema_upgrade_preserves_answers_and_selected_direction(self) -> None:
@@ -613,8 +613,8 @@ class ReadyTests(unittest.TestCase):
 
         db, _, engine, opts, _ = self._case("practice")
         session = engine.start(opts, lambda _: None)
-        row = db.practice_current(session)
-        db.practice_answer(row["id"], row["correct_idx"], False, 1200)
+        row = db.practice.current(session)
+        db.practice.answer(row["id"], row["correct_idx"], False, 1200)
         with db._connect() as conn:
             before = [dict(value) for value in conn.execute("SELECT * FROM practice_presentations ORDER BY id")]
             conn.execute("PRAGMA user_version = 0")
@@ -627,7 +627,7 @@ class ReadyTests(unittest.TestCase):
         db.set_setting("sentence_options", sentence_fixtures.options(direction=practice.Direction.TO_REFERENCE).model_dump_json())
         db.initialize()
         self.assertEqual(db.setting("practice_last_track", ""), "sentence:to_reference")
-        self.assertEqual(db.practice_active(opts.direction.value), session)
+        self.assertEqual(db.practice.active(opts.direction.value), session)
         with db._connect() as conn:
             self.assertEqual([dict(value) for value in conn.execute("SELECT * FROM practice_presentations ORDER BY id")], before)
             self.assertEqual(conn.execute("PRAGMA foreign_key_check").fetchall(), [])
@@ -639,20 +639,20 @@ class ReadyTests(unittest.TestCase):
             with self.subTest(kind=kind):
                 db, _, engine, opts, _ = self._case(kind)
                 first = engine.start(opts, lambda _: None)
-                row = getattr(db, kind + "_current")(first)
+                row = db.practice_op(kind, "current")(first)
                 other = practice.Direction.TO_LEARNING if opts.direction == practice.Direction.TO_REFERENCE else practice.Direction.TO_REFERENCE
                 second = engine.start(opts.model_copy(update={"direction": other}), lambda _: None)
                 self.assertNotEqual(first, second)
-                self.assertEqual(getattr(db, kind + "_active")(opts.direction.value), first)
-                self.assertEqual(getattr(db, kind + "_active")(other.value), second)
-                self.assertEqual(getattr(db, kind + "_current")(first)["id"], row["id"])
+                self.assertEqual(db.practice_op(kind, "active")(opts.direction.value), first)
+                self.assertEqual(db.practice_op(kind, "active")(other.value), second)
+                self.assertEqual(db.practice_op(kind, "current")(first)["id"], row["id"])
 
     def test_existing_sentence_cursor_moves_to_its_own_direction(self) -> None:
         """Preserve the current question during the schema upgrade; e.g. a saved Dutch-writing draft resumes at the same rail position."""
 
         db, _, engine, opts, _ = self._case("sentence")
         session = engine.start(opts, lambda _: None)
-        row = db.sentence_current(session)
+        row = db.sentence.current(session)
         cursor = json.dumps({"session": session, "id": row["id"]})
         db.set_setting("sentence_cursor", cursor)
         db.written.save_draft("sentence", row["id"], "Mijn bestaande concept", 1000)
@@ -667,7 +667,7 @@ class ReadyTests(unittest.TestCase):
 
         db, provider, engine, opts, ready = self._case("sentence")
         session = engine.start(opts, lambda _: None)
-        db.sentence_current(session)
+        db.sentence.current(session)
         ready.prepare(lambda _: None)
         self.assertEqual(len(provider.calls), 1)
         self.assertEqual(self._stock(db, engine, opts), [])

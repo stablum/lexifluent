@@ -54,7 +54,7 @@ class QuizLanguages(unittest.TestCase):
             mock.patch.object(ai_http.Request, "send", autospec=True, side_effect=respond),
         ):
             session = practice_service.PracticeService(self.db).start(self.opts, lambda _: None)
-        current = self.db.practice_current(session)
+        current = self.db.practice.current(session)
         self.assertEqual({c["text"] for c in current["choices"]}, {"ottenere / ricevere", "comprare", "dare"})
         self.assertIn("Italian", attempts[1])
 
@@ -63,12 +63,12 @@ class QuizLanguages(unittest.TestCase):
         key = self.db.reviews.candidates("to_reference")[0]["lookup_id"]
         item = dict(lookup_id=key, direction="to_reference", body_json="{}", validation_json="{}",
                     model="old", reasoning="low", prompt_version=2)
-        saved = self.db.practice_cache([item])[key]
+        saved = self.db.practice.cache([item])[key]
         choices = [{"text": word} for word in ("comprare", "ottenere", "geben")]
         rows = [dict(id=saved["id"], choices=choices, correct_idx=1)]
-        session = self.db.practice_create(self.opts.model_dump(mode="json"), rows, practice.ReviewPolicy().document())
-        self.assertIsNone(self.db.practice_current(session))
-        summary = self.db.practice_summary(session)
+        session = self.db.practice.create(self.opts.model_dump(mode="json"), rows, practice.ReviewPolicy().document())
+        self.assertIsNone(self.db.practice.current(session))
+        summary = self.db.practice.summary(session)
         self.assertEqual((summary["invalid"], summary["correct"], summary["wrong"]), (1, 0, 0))
 
     def test_laptop_distractors_and_shared_words(self):

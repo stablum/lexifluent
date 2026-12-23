@@ -28,7 +28,7 @@ def day_states(db, now: datetime) -> dict[practice_tracks.Track, DayStatus]:
     """Read the current local day's submitted answers and completed rounds for the sidebar."""
 
     start = datetime.combine(now.date(), time.min, now.tzinfo)
-    completed_by_track = db.practice_day_states(start.timestamp(), now.timestamp())
+    completed_by_track = db.practice.day_states(start.timestamp(), now.timestamp())
     statuses = (DayStatus.STARTED, DayStatus.COMPLETED, DayStatus.REPEATED)
     return {practice_tracks.Track(key): statuses[min(count, 2)] for key, count in completed_by_track.items()}
 
@@ -166,7 +166,7 @@ def read(db, *, now: datetime | None = None, since: date | None = None) -> Activ
 
     now = now or datetime.now()
     start = datetime.combine(since, time.min, now.tzinfo).timestamp() if since else 0
-    result = from_rows(db.practice_activity_rows(start, now.timestamp()), now=now)
-    last = db.practice_last_answer(now.timestamp())
+    result = from_rows(db.practice.activity_rows(start, now.timestamp()), now=now)
+    last = db.practice.last_answer(now.timestamp())
     result.last_day = datetime.fromtimestamp(last, now.tzinfo).date() if last is not None else None
     return result

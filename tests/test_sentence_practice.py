@@ -52,7 +52,7 @@ class SentenceTests(unittest.TestCase):
         """Submit and check the original attempt; e.g. exact approved answers follow the local fast path."""
 
         key = "learning_text" if row["direction"] == "to_learning" else "reference_text"
-        self.db.sentence_submit(row["id"], answer or row["content"][key], 2200)
+        self.db.sentence.submit(row["id"], answer or row["content"][key], 2200)
         return self.engine.check(row["id"], lambda _: None)
 
     def test_writer_repeated_features_count_once(self):
@@ -63,7 +63,7 @@ class SentenceTests(unittest.TestCase):
 
     def test_base_form_cannot_smuggle_an_imperative_into_grading(self):
         """Reject conflicting draft tags, e.g. a German infinitive falsely labelled imperative."""
-        row = self.db.sentence_current(self._round())
+        row = self.db.sentence.current(self._round())
         draft = sentences.Draft.model_validate(row["content"])
         draft.words[0].features = ["base", "imperative"]
         plan = dict(words=row["content"]["words"], anchor_word_id=draft.anchor_word_id, max_words=3, allow_context_change=True)
@@ -77,7 +77,7 @@ class SentenceTests(unittest.TestCase):
             messages = []
             session = self.engine.start(fixtures.options(direction=direction), messages.append)
             self.assertIn("Validated questions 1/1 · 100%", messages[-1])
-            row = self.db.sentence_current(session)
+            row = self.db.sentence.current(session)
             result = self._answer(row)
             self.assertEqual(result["outcome"], "correct")
         with self.db._connect() as conn:
@@ -89,7 +89,7 @@ class SentenceTests(unittest.TestCase):
     def test_original_forms_are_adapted_and_supporting_words_are_allowed(self) -> None:
         """Use saved words as targets rather than a restrictive word list; e.g. slim becomes slimste and neighbour can be newly supplied."""
 
-        row = self.db.sentence_current(self._round())
+        row = self.db.sentence.current(self._round())
         self.assertIn("slimste", row["content"]["learning_text"])
         self.assertIn("fietsen", row["content"]["learning_text"])
         self.assertIn("zou", row["content"]["learning_text"])
@@ -103,22 +103,22 @@ class SentenceTests(unittest.TestCase):
         """Count one typed answer with several target words as one practice event; e.g. pending correction already quiets reminders."""
 
         session = self._round()
-        self.assertEqual(self.db.sentence_summary(session)["shown"], 0)
-        row = self.db.sentence_current(session)
-        self.assertEqual(row, self.db.sentence_current(session))
-        original = self.db.sentence_submit(row["id"], fixtures.DUTCH, 1234)
-        again = self.db.sentence_submit(row["id"], "Another attempt", 9999)
+        self.assertEqual(self.db.sentence.summary(session)["shown"], 0)
+        row = self.db.sentence.current(session)
+        self.assertEqual(row, self.db.sentence.current(session))
+        original = self.db.sentence.submit(row["id"], fixtures.DUTCH, 1234)
+        again = self.db.sentence.submit(row["id"], "Another attempt", 9999)
         self.assertEqual(original, again)
         data = practice_activity.read(self.db)
         self.assertEqual((data.answers, data.distinct_words, data.week[-1].sentences, data.week[-1].sentence_to_learning), (1, 3, 1, 1))
-        self.assertEqual(self.db.practice_last_answer(time.time() + 1), original["answered_at"])
-        resumed = library_db.LibraryDb(self.db.path).sentence_current(session)
+        self.assertEqual(self.db.practice.last_answer(time.time() + 1), original["answered_at"])
+        resumed = library_db.LibraryDb(self.db.path).sentence.current(session)
         self.assertEqual(resumed["answer_text"], fixtures.DUTCH)
 
     def test_degree_error_keeps_meaning_credit_and_other_word_successes(self) -> None:
         """Diagnose the requested grammatical distinction; e.g. comparative instead of superlative fails form, not the adjective's lexical meaning."""
 
-        row = self.db.sentence_current(self._round())
+        row = self.db.sentence.current(self._round())
         result = self._answer(row, fixtures.DUTCH.replace("slimste", "slimmere"))
         self.assertEqual(result["outcome"], "wrong")
         stats = sentence_stats.snapshot(self.db)
@@ -146,7 +146,7 @@ class SentenceTests(unittest.TestCase):
     def test_valid_dutch_synonym_earns_sentence_credit_without_advancing_saved_target(self) -> None:
         """Preserve vocabulary-learning purpose alongside natural phrasing; e.g. intelligentste does not certify recall of slimste."""
 
-        row = self.db.sentence_current(self._round())
+        row = self.db.sentence.current(self._round())
         result = self._answer(row, fixtures.DUTCH.replace("slimste", "intelligentste"))
         self.assertEqual(result["outcome"], "correct")
         words = {item["surface"]: item for item in self.db.reviews.candidates("to_learning")}
@@ -159,7 +159,7 @@ class SentenceTests(unittest.TestCase):
     def test_valid_english_synonym_demonstrates_comprehension(self) -> None:
         """Accept meaningful English equivalents; e.g. smartest need not equal the model's cleverest example literally."""
 
-        row = self.db.sentence_current(self._round(direction=practice.Direction.TO_REFERENCE))
+        row = self.db.sentence.current(self._round(direction=practice.Direction.TO_REFERENCE))
         result = self._answer(row, fixtures.ENGLISH.replace("cleverest", "smartest"))
         self.assertEqual(result["outcome"], "correct")
         self.assertTrue(all(word["card_json"] for word in self.db.reviews.candidates("to_reference")))
@@ -172,12 +172,12 @@ class SentenceTests(unittest.TestCase):
         now = datetime(2026, 11, 14, 12).timestamp()
         wrong = fixtures.DUTCH.replace("zou eventueel", "eventueel zou")
         with mock.patch("lexifluent.sentence_db.time.time", return_value=now):
-            first = self.db.sentence_current(self._round())
+            first = self.db.sentence.current(self._round())
             self._answer(first, wrong)
         with self.db._connect() as conn:
             before = [tuple(row) for row in conn.execute("SELECT * FROM sentence_states ORDER BY word_id")]
         with mock.patch("lexifluent.sentence_db.time.time", return_value=now + 61):
-            second = self.db.sentence_current(self._round())
+            second = self.db.sentence.current(self._round())
             self.assertEqual(first["question_id"], second["question_id"])
             self._answer(second, wrong)
         with self.db._connect() as conn:
@@ -190,14 +190,14 @@ class SentenceTests(unittest.TestCase):
     def test_failed_or_uncertain_grading_keeps_one_pending_attempt(self) -> None:
         """Never convert provider failure into a learning failure; e.g. retry after an outage grades the same saved first sentence."""
 
-        row = self.db.sentence_current(self._round())
-        self.db.sentence_submit(row["id"], fixtures.DUTCH.replace("slimste", "slimmere"), 2000)
+        row = self.db.sentence.current(self._round())
+        self.db.sentence.submit(row["id"], fixtures.DUTCH.replace("slimste", "slimmere"), 2000)
         self.provider.available = False
         with self.assertRaises(OSError):
             self.engine.check(row["id"], lambda _: None)
         self.provider.available = True
         result = self.provider.grade({"exercise": row["content"], "direction": row["direction"],
-                                       "learner_answer": self.db.sentence_get(row["id"])["answer_text"]})
+                                       "learner_answer": self.db.sentence.get(row["id"])["answer_text"]})
         self.provider.grade_result = result.model_copy(update={"confident": False})
         with self.assertRaisesRegex(ValueError, "uncertain"):
             self.engine.check(row["id"], lambda _: None)
@@ -210,26 +210,26 @@ class SentenceTests(unittest.TestCase):
     def test_source_highlight_evidence_must_belong_to_the_original_sentence(self) -> None:
         """Reject invented source alignment before recording learning; e.g. a correction cannot highlight words absent from the prompt."""
 
-        row = self.db.sentence_current(self._round())
+        row = self.db.sentence.current(self._round())
         answer = fixtures.DUTCH.replace("slimste", "slimmere")
         grade = self.provider.grade({"exercise": row["content"], "direction": row["direction"], "learner_answer": answer})
         grade.errors[0].source_forms = ["invented source wording"]
         self.provider.grade_result = grade
-        self.db.sentence_submit(row["id"], answer, 1000)
+        self.db.sentence.submit(row["id"], answer, 1000)
         with self.assertRaisesRegex(ValueError, "original source sentence"):
             self.engine.check(row["id"], lambda _: None)
-        self.assertIsNone(self.db.sentence_get(row["id"])["outcome"])
-        self.assertIsNone(self.db.sentence_get(row["id"])["viewed_at"])
+        self.assertIsNone(self.db.sentence.get(row["id"])["outcome"])
+        self.assertIsNone(self.db.sentence.get(row["id"])["viewed_at"])
 
     def test_report_retains_effort_and_removes_all_grading_influence(self) -> None:
         """Quarantine defective bilingual content; e.g. original typed evidence survives while word/form estimates and schedules rebuild."""
 
-        row = self.db.sentence_current(self._round())
+        row = self.db.sentence.current(self._round())
         self._answer(row, fixtures.DUTCH.replace("slimste", "slimmere"))
-        self.db.sentence_flag(row["id"])
+        self.db.sentence.flag(row["id"])
         self.assertEqual(sentence_stats.snapshot(self.db)["graded"], 0)
         self.assertEqual(practice_activity.read(self.db).answers, 1)
-        self.assertEqual(self.db.sentence_get(row["id"])["outcome"], "invalid")
+        self.assertEqual(self.db.sentence.get(row["id"])["outcome"], "invalid")
         with self.db._connect() as conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM sentence_states").fetchone()[0], 0)
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM sentence_question_states").fetchone()[0], 0)
@@ -240,10 +240,10 @@ class SentenceTests(unittest.TestCase):
 
         session = self._round()
         self.assertEqual(practice_activity.read(self.db).answers, 0)
-        row = self.db.sentence_current(session)
-        self.db.sentence_flag(row["id"])
+        row = self.db.sentence.current(session)
+        self.db.sentence.flag(row["id"])
         self.assertEqual(practice_activity.read(self.db).answers, 0)
-        self.assertIsNone(self.db.practice_last_answer(time.time() + 1))
+        self.assertIsNone(self.db.practice.last_answer(time.time() + 1))
 
     def test_rejected_generation_and_provider_failure_preserve_previous_round(self) -> None:
         """Replace only after complete checked preparation; e.g. new-model generation errors cannot discard a live round."""
@@ -254,22 +254,22 @@ class SentenceTests(unittest.TestCase):
         with self.assertRaises(practice_round.NothingToPractice):
             self._round()
         self.assertEqual(len(self.provider.calls), 3)
-        self.assertEqual(self.db.sentence_active(), session)
+        self.assertEqual(self.db.sentence.active(), session)
         self.provider.available = False
         with self.assertRaises(OSError):
             self._round()
-        self.assertEqual(self.db.sentence_active(), session)
+        self.assertEqual(self.db.sentence.active(), session)
 
     def test_conflicting_or_fabricated_corrections_are_not_committed(self) -> None:
         """Ground feedback in actual learner text; e.g. a grader cannot quote an absent error and update mastery."""
 
-        row = self.db.sentence_current(self._round())
+        row = self.db.sentence.current(self._round())
         wrong = fixtures.DUTCH.replace("slimste", "slimmere")
-        self.db.sentence_submit(row["id"], wrong, 2000)
+        self.db.sentence.submit(row["id"], wrong, 2000)
         grade = self.provider.grade({"exercise": row["content"], "direction": row["direction"], "learner_answer": wrong})
         grade.errors[0].evidence = "Not in the sentence"
         with self.assertRaisesRegex(ValueError, "absent"):
-            self.db.sentence_grade(row["id"], grade, {"model": "test", "reasoning": "low", "grade_version": 1})
+            self.db.sentence.grade(row["id"], grade, {"model": "test", "reasoning": "low", "grade_version": 1})
         with self.db._connect() as conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM sentence_assessments").fetchone()[0], 0)
 
@@ -287,7 +287,7 @@ class SentenceTests(unittest.TestCase):
             return items
 
         self.provider.generate = alternatives
-        row = self.db.sentence_current(self._round())
+        row = self.db.sentence.current(self._round())
         self._answer(row, row["content"]["alternatives"][0])
         self.assertEqual(len(self.provider.graded), 1)
         words = {word["surface"]: word for word in self.db.reviews.candidates("to_learning")}
@@ -296,11 +296,11 @@ class SentenceTests(unittest.TestCase):
     def test_mastered_targets_wait_until_due_unless_early_is_requested(self) -> None:
         """Avoid boring repetitions after success; e.g. an optional early round is explicit rather than silently ignoring due dates."""
 
-        self._answer(self.db.sentence_current(self._round()))
+        self._answer(self.db.sentence.current(self._round()))
         with self.assertRaises(practice_round.NothingToPractice) as error:
             self._round()
         self.assertEqual(error.exception.reason, "not_due")
-        self.assertIsNotNone(self.db.sentence_current(self._round(include_early=True)))
+        self.assertIsNotNone(self.db.sentence.current(self._round(include_early=True)))
 
     def test_selection_uses_shared_vocabulary_difficulty_and_varied_contexts(self) -> None:
         """Use common word evidence and varied scenes; e.g. failures increase probability in the shared selector."""
@@ -449,7 +449,7 @@ class SentenceTests(unittest.TestCase):
         with self.assertRaises(practice_round.NothingToPractice):
             engine.start(fixtures.options(), lambda _: None)
         self.assertEqual(request.call_count, 6)
-        self.assertEqual(self.db.sentence_active(), session)
+        self.assertEqual(self.db.sentence.active(), session)
         with self.db._connect() as conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM sentence_questions").fetchone()[0], 1)
 
@@ -485,8 +485,8 @@ class SentenceTests(unittest.TestCase):
         self.assertEqual([len(doc["plans"]) for doc in generations], [3, 1])
         self.assertEqual(generations[1]["plans"][0]["anchor_word_id"], bad_anchor)
         self.assertIn("absent", generations[1]["plans"][0]["previous_rejection"])
-        self.assertEqual(self.db.sentence_summary(session)["planned"], 3)
-        self.assertEqual(self.db.sentence_summary(session)["shown"], 0)
+        self.assertEqual(self.db.sentence.summary(session)["planned"], 3)
+        self.assertEqual(self.db.sentence.summary(session)["shown"], 0)
         with self.db._connect() as conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM sentence_questions").fetchone()[0], 3)
 
@@ -571,10 +571,10 @@ class SentenceLanguageTests(unittest.TestCase):
         engine = sentence_service.SentenceService(db, provider)
         for direction, answer_key, ending in (('to_reference', 'reference_text', None), ('to_learning', 'learning_text', True)):
             with self.subTest(direction=direction):
-                db.sentence_get.return_value = {'direction': direction, 'content': content,
+                db.sentence.get.return_value = {'direction': direction, 'content': content,
                                                 'answer_text': content[answer_key], 'outcome': None}
                 engine.check(1, lambda _: None)
-                grade = db.sentence_grade.call_args.args[1]
+                grade = db.sentence.grade.call_args.args[1]
                 self.assertTrue(grade.correct and grade.words[0].meaning_correct)
                 self.assertEqual({form.feature: form.correct for form in grade.words[0].forms},
                                  {'adjective_ending': ending, 'plural': True})
@@ -593,8 +593,8 @@ class SentenceLanguageTests(unittest.TestCase):
             engine = sentence_service.SentenceService(db, fixtures.SimpleSentenceProvider())
             opts = fixtures.options().model_copy(update={"count": 2})
             session = engine.start(opts, lambda _: None)
-            row = db.sentence_current(session)
-            db.sentence_submit(row["id"], row["content"]["learning_text"], 1000)
+            row = db.sentence.current(session)
+            db.sentence.submit(row["id"], row["content"]["learning_text"], 1000)
             engine.check(row["id"], lambda _: None)
             track = practice_tracks.Track.SENTENCE_TO_LEARNING
             policy = practice_ready.question_policy(engine)
@@ -605,10 +605,10 @@ class SentenceLanguageTests(unittest.TestCase):
 
             db.initialize()
 
-            self.assertIsNone(db.sentence_active(opts.direction.value))
+            self.assertIsNone(db.sentence.active(opts.direction.value))
             self.assertEqual(db.stock.questions(track, opts, policy), [])
-            self.assertEqual(db.sentence_get(row["id"])["answer_text"], row["content"]["learning_text"])
-            self.assertEqual(db.sentence_summary(session)["correct"], 1)
+            self.assertEqual(db.sentence.get(row["id"])["answer_text"], row["content"]["learning_text"])
+            self.assertEqual(db.sentence.summary(session)["correct"], 1)
 
 
 if __name__ == "__main__":

@@ -63,7 +63,7 @@ class ExerciseRecoveryTests(unittest.TestCase):
         with mock.patch.object(openai_client, "responses_api_request", side_effect=AssertionError("Unexpected text request")):
             round_id = engine.start(opts, messages.append)
         self.assertTrue(any("Validated questions 2/2 · 100%" in msg and "0/2 · 0%" in msg for msg in messages))
-        self.assertEqual(self.db.practice_summary(round_id)["planned"], 2)
+        self.assertEqual(self.db.practice.summary(round_id)["planned"], 2)
         self.assertEqual(len(speech.calls), 2)
 
     def test_request_failure_does_not_publish_incomplete_sound_round(self):
@@ -78,7 +78,7 @@ class ExerciseRecoveryTests(unittest.TestCase):
                 engine.start(opts, messages.append)
         self.assertIn("1/2 · 50%", messages[-1])
         self.assertIn("Checking words 2/2", messages[-1])
-        self.assertIsNone(self.db.practice_active())
+        self.assertIsNone(self.db.practice.active())
         send.assert_called_once()
 
     def test_progress_across_word_batches(self):
@@ -115,7 +115,7 @@ class ExerciseRecoveryTests(unittest.TestCase):
         with mock.patch.object(provider, "generate", side_effect=selective):
             with self.assertRaisesRegex(practice_round.IncompleteRound, "1 of 2"):
                 engine.start(opts, messages.append, background=True)
-        self.assertIsNone(self.db.practice_active())
+        self.assertIsNone(self.db.practice.active())
         self.assertIn("Validated questions 1/2 · 50%", messages[-1])
         self.assertFalse(any("100%" in msg for msg in messages))
         messages.clear()
@@ -123,7 +123,7 @@ class ExerciseRecoveryTests(unittest.TestCase):
             engine.start(opts, messages.append, cached_only=True)
         with mock.patch.object(provider, "generate", wraps=generate) as retry:
             round_id = engine.start(opts, messages.append, cached_first=True)
-        self.assertEqual(self.db.practice_summary(round_id)["planned"], 2)
+        self.assertEqual(self.db.practice.summary(round_id)["planned"], 2)
         self.assertTrue(any("1/2 · 50%" in msg for msg in messages))
         self.assertIn("2/2 · 100%", messages[-1])
         self.assertEqual(sum(len(call.args[0]) for call in retry.call_args_list), 1)
@@ -138,12 +138,12 @@ class ExerciseRecoveryTests(unittest.TestCase):
             engine.start(opts, lambda _: None, cached_only=True)
         with self.assertRaisesRegex(practice_round.NothingToPractice, "Only 1 of 10"):
             engine.start(opts, lambda _: None)
-        self.assertIsNone(self.db.practice_active())
+        self.assertIsNone(self.db.practice.active())
         terms = [(f"woord{i}", f"term {i}", f"Ik leer woord{i} vandaag.") for i in range(9)]
         practice_fixtures.seed(self.db, terms)
         engine.start(opts, lambda _: None, background=True)
         session = engine.start(opts, lambda _: None, cached_only=True)
-        self.assertEqual(self.db.practice_summary(session)["planned"], 10)
+        self.assertEqual(self.db.practice.summary(session)["planned"], 10)
 
 
 @unittest.skipUnless(CATALOG, "Set LEXIFLUENT_LIVE_CLOUDFLARE_DB to opt in to live generation")
@@ -232,7 +232,7 @@ class WorkersAIExerciseTests(unittest.TestCase):
             try:
                 with ai_profiles.snapshot(self.settings), resource_usage.track(root):
                     round_id = factories[track.kind]().start(opts, report)
-                summary = getattr(db, f"{track.kind}_summary")(round_id)
+                summary = db.practice_op(track.kind, "summary")(round_id)
                 self.assertEqual(summary["planned"], opts.count)
                 report(f"Published {summary['planned']}/{opts.count} checked exercises")
                 self.assertEqual(summary["invalid"], 0)

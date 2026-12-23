@@ -144,9 +144,9 @@ class ComprehensionFlowTests(unittest.TestCase):
 
         direction = comp.Direction.LISTEN
         previous = self.engine.start(fixtures.options(direction=direction, mc=5, open=3), lambda _: None)
-        first = self.db.comprehension_history(previous)[0]
-        self.db.comprehension_open(first['id'])
-        self.db.comprehension_submit(first['id'], first['content']['correct_idx'], 1000)
+        first = self.db.comprehension.history(previous)[0]
+        self.db.comprehension.open(first['id'])
+        self.db.comprehension.submit(first['id'], first['content']['correct_idx'], 1000)
         panel = self._panel(direction=direction, mc=2, open=2, prefetch=False)
         panel.enter_sequence(previous)
         view = panel._view
@@ -167,7 +167,7 @@ class ComprehensionFlowTests(unittest.TestCase):
         self._wait(lambda: panel._run.row is not None and panel.round_id != previous)
         self.assertIn('0/4 submitted', view.status.text())
         self.assertIn('This round · 2 multiple-choice · 2 open', [label.text() for label in labels])
-        self.assertEqual(self.db.comprehension_summary(previous)['submitted'], 1)
+        self.assertEqual(self.db.comprehension.summary(previous)['submitted'], 1)
 
     def test_reading_opens_immediately_and_review_walks_in_order(self):
         """Retain explicit feedback transitions and a fixed footer; e.g. a long correction cannot hide the primary action."""
@@ -189,7 +189,7 @@ class ComprehensionFlowTests(unittest.TestCase):
         second = self._answer(panel)
         panel._next()
         third = self._answer(panel)
-        self._wait(lambda: self.db.comprehension_get(third)['grade'] is not None)
+        self._wait(lambda: self.db.comprehension.get(third)['grade'] is not None)
         panel._jump(first)
         panel._next()
         self.assertEqual(panel._run.row['id'], second)
@@ -210,12 +210,12 @@ class ComprehensionFlowTests(unittest.TestCase):
         self.provider.grade_result = grade.model_copy(update=dict(corrected=answer, language_correct=False))
         panel._view.card.editor.setPlainText(answer)
         panel._view.action.click()
-        self._wait(lambda: self.db.comprehension_get(row['id'])['grade'] is not None)
+        self._wait(lambda: self.db.comprehension.get(row['id'])['grade'] is not None)
         panel._jump(row['id'])
         self.assertEqual(panel._view.card._correction.text(), question['answer'])
-        self.assertIsNone(self.db.comprehension_get(row['id'])['language_correct'])
+        self.assertIsNone(self.db.comprehension.get(row['id'])['language_correct'])
         self.assertNotIn("language errors", panel._view.card._verdict.text())
-        self.assertEqual(self.db.comprehension_get(row['id'])['answer_text'], answer)
+        self.assertEqual(self.db.comprehension.get(row['id'])['answer_text'], answer)
 
     def test_retry_rechecks_saved_draft_when_previous_round_can_be_resumed(self):
         """Try again continues the requested preparation while an earlier round stays resumable."""
@@ -229,7 +229,7 @@ class ComprehensionFlowTests(unittest.TestCase):
 
         self.assertTrue(panel._view.resume.isVisible())
         self.assertEqual(panel._view.action.text(), 'Try again')
-        self.assertEqual(self.db.comprehension_session(previous)['status'], 'active')
+        self.assertEqual(self.db.comprehension.session(previous)['status'], 'active')
         generated = len(self.provider.generated)
         panel._view.action.click()
         self._wait(lambda: panel.round_id != previous and panel._run.row is not None)
@@ -257,13 +257,13 @@ class ComprehensionFlowTests(unittest.TestCase):
         self.assertNotEqual(second, first)
         panel._view.card.editor.setPlainText('Mijn onafgemaakte tweede antwoord')
         self.release.set()
-        self._wait(lambda: self.db.comprehension_get(first)['grade'] is not None)
+        self._wait(lambda: self.db.comprehension.get(first)['grade'] is not None)
         self.assertEqual(panel._run.row['id'], second)
         self.assertEqual(panel._view.card.editor.toPlainText(), 'Mijn onafgemaakte tweede antwoord')
         panel.hide()
         panel.show()
         self.app.processEvents()
-        self.assertEqual(self.db.comprehension_draft(second)['text'], 'Mijn onafgemaakte tweede antwoord')
+        self.assertEqual(self.db.comprehension.draft(second)['text'], 'Mijn onafgemaakte tweede antwoord')
 
     def test_listening_withholds_source_and_feedback_until_all_submissions(self):
         """Prevent question feedback from answering later questions; e.g. even a correct choice reveals no evidence early."""
@@ -279,7 +279,7 @@ class ComprehensionFlowTests(unittest.TestCase):
         source._reveal()
         self.assertEqual(source.browser.toPlainText(), '')
         first = self._answer(panel)
-        self.assertIsNone(self.db.comprehension_get(first)['viewed_at'])
+        self.assertIsNone(self.db.comprehension.get(first)['viewed_at'])
         self.assertFalse(view.card._correction.isVisible())
         self.assertNotIn('100%', view.status.text())
         panel._next()
@@ -288,7 +288,7 @@ class ComprehensionFlowTests(unittest.TestCase):
         self.assertEqual(source.browser.toPlainText(), '')
         source.reveal.click()
         self.assertIn(fixtures.PARAGRAPHS[0], source.browser.toPlainText())
-        self.assertIsNotNone(self.db.comprehension_get(first)['viewed_at'])
+        self.assertIsNotNone(self.db.comprehension.get(first)['viewed_at'])
         before = len(source.audio._player.calls)
         source.audio._player.finished.emit()
         self.assertEqual(len(source.audio._player.calls), before + 1)
@@ -321,11 +321,11 @@ class ComprehensionFlowTests(unittest.TestCase):
 
         opts = fixtures.options(mc=2, open=0)
         session = self.engine.start(opts, lambda _: None)
-        rows = self.db.comprehension_history(session)
+        rows = self.db.comprehension.history(session)
         for row in rows:
-            self.db.comprehension_open(row['id'])
-            self.db.comprehension_submit(row['id'], row['content']['correct_idx'], 1000)
-        self.db.comprehension_seen(rows[0]['id'])
+            self.db.comprehension.open(row['id'])
+            self.db.comprehension.submit(row['id'], row['content']['correct_idx'], 1000)
+        self.db.comprehension.seen(rows[0]['id'])
         self.db.set_setting('comprehension:read_options_cursor', json.dumps(dict(id=rows[0]['id'])))
         panel = self._panel(mc=2, open=0)
         self.assertEqual(panel._run.session, session)
@@ -336,9 +336,9 @@ class ComprehensionFlowTests(unittest.TestCase):
 
         opts = fixtures.options(direction=comp.Direction.LISTEN)
         session = self.engine.start(opts, lambda _: None)
-        row = self.db.comprehension_history(session)[0]
-        self.db.comprehension_open(row['id'])
-        self.db.comprehension_submit(row['id'], row['content']['correct_idx'], 1000)
+        row = self.db.comprehension.history(session)[0]
+        self.db.comprehension.open(row['id'])
+        self.db.comprehension.submit(row['id'], row['content']['correct_idx'], 1000)
         self.engine.audio.rows(row['passage_id'])[0]['paths']['normal'].unlink()
         entered = threading.Event()
         render = self.speech.render_many
@@ -386,7 +386,7 @@ class ComprehensionFlowTests(unittest.TestCase):
             self._wait(lambda: bool(audio._player.calls))
             panel._view.card.editor.setPlainText('Mijn voorlopige antwoord')
             row_id, session = panel._run.row['id'], panel._run.session
-            options = self.db.comprehension_session(session)['options_json']
+            options = self.db.comprehension.session(session)['options_json']
             selector = library_practice_voices.VoiceBar(self.db)
             selector.changed.connect(audio.voice_changed)
             first = audio._player.calls[-1][0]
@@ -400,7 +400,7 @@ class ComprehensionFlowTests(unittest.TestCase):
             self.assertEqual(panel._run.row['id'], row_id)
             self.assertEqual(panel._view.card.editor.toPlainText(), 'Mijn voorlopige antwoord')
             self.assertEqual(listening_voices.read(self.db).selected.id, 'second')
-            self.assertEqual(self.db.comprehension_session(session)['options_json'], options)
+            self.assertEqual(self.db.comprehension.session(session)['options_json'], options)
             self.assertEqual(len(self.provider.generated), 1)
             self.assertEqual(practice_activity.read(self.db).answers, 0)
             self.assertEqual(panel._view.source.browser.toPlainText(), '')

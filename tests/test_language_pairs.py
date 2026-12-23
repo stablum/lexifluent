@@ -97,9 +97,9 @@ class LanguagePairTests(unittest.TestCase):
             options = practice.RoundOptions(direction=practice.Direction.TO_REFERENCE, count=1)
             with mock.patch("lexifluent.openai_client.responses_api_request", side_effect=response):
                 round_id = practice_service.PracticeService(other).start(options, lambda _: None)
-            row = other.practice_current(round_id)
-            other.practice_answer(row["id"], row["correct_idx"], False, 1200)
-            self.assertEqual(other.practice_summary(round_id)["correct"], 1)
+            row = other.practice.current(round_id)
+            other.practice.answer(row["id"], row["correct_idx"], False, 1200)
+            self.assertEqual(other.practice.summary(round_id)["correct"], 1)
             stats = practice_stats.snapshot(other)
             self.assertEqual(stats["saved_total"], 1)
             self.assertEqual(stats["coverage"][-1]["saved_words"], 1)
@@ -510,7 +510,7 @@ class LanguagePairTests(unittest.TestCase):
                     QtTest.QTest.qWait(20)
                 self.assertTrue(audit_started.is_set(), db.prep.status(track.value))
                 self.assertIsNone(window._practice)
-                self.assertIsNone(db.comprehension_active("read"))
+                self.assertIsNone(db.comprehension.active("read"))
 
                 window._show_practice()
                 qt.processEvents()
@@ -527,7 +527,7 @@ class LanguagePairTests(unittest.TestCase):
                 self.assertIsNotNone(panel._run.row, db.prep.status(track.value))
                 self.assertEqual(len(provider.generated), 1)
                 self.assertEqual(send.call_count, 3)
-                self.assertEqual(db.comprehension_summary(panel.round_id)["submitted"], 0)
+                self.assertEqual(db.comprehension.summary(panel.round_id)["submitted"], 0)
             finally:
                 release.set()
                 self._close_sessions(sessions)

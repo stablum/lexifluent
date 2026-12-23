@@ -44,20 +44,20 @@ class ListeningTests(unittest.TestCase):
         """Prepare and open an audio-backed question; e.g. a session starts only after its recordings exist."""
 
         session = self.engine.start(self.opts, lambda _: None, background=background)
-        return self.db.sentence_current(session)
+        return self.db.sentence.current(session)
 
     def test_audio_stock_survives_restart_without_regeneration_or_exposure(self) -> None:
         """Consume checked text and both speech speeds exactly once; e.g. background work never counts as practice."""
 
         self.engine.start(self.opts, lambda _: None, background=True)
-        self.assertIsNone(self.db.sentence_active("dictation"))
+        self.assertIsNone(self.db.sentence.active("dictation"))
         self.assertEqual(practice_activity.read(self.db).answers, 0)
         self.provider.available = self.speech.available = False
         reopened = sentence_service.SentenceService(self.db, self.provider, speech=self.speech)
         messages = []
         session = reopened.start(self.opts, messages.append)
         self.assertIn("Validated questions 1/1 · 100%", messages[-1])
-        row = self.db.sentence_current(session)
+        row = self.db.sentence.current(session)
         recording = self.db.listening.audio(row["question_id"])
         self.assertTrue(self.db.listening.audio_valid(recording))
         self.assertGreater(recording["slow_seconds"], recording["normal_seconds"])
@@ -99,7 +99,7 @@ class ListeningTests(unittest.TestCase):
         self.db.listening.play(row["id"], "slow")
         self.assertEqual(practice_activity.read(self.db).answers, 0)
         answer = fixtures.DUTCH.upper().replace(".", "!")
-        self.db.sentence_submit(row["id"], answer, 2300)
+        self.db.sentence.submit(row["id"], answer, 2300)
         self.provider.available = False
         result = self.engine.check(row["id"], lambda _: None)
         self.assertEqual(result["outcome"], "correct")
@@ -122,7 +122,7 @@ class ListeningTests(unittest.TestCase):
 
         row = self._row()
         answer = fixtures.DUTCH.replace("slimste", "intelligentste")
-        self.db.sentence_submit(row["id"], answer, 2100)
+        self.db.sentence.submit(row["id"], answer, 2100)
         result = self.engine.check(row["id"], lambda _: None)
         failed = [word for word in result["grade"]["words"] if not word["meaning_correct"]]
         self.assertEqual(len(failed), 1)
@@ -134,7 +134,7 @@ class ListeningTests(unittest.TestCase):
         self.assertLess(score, 1)
         for direction in ("to_reference", "to_learning", "sound_alike"):
             self.assertTrue(all(word["attempts"] == 0 for word in self.db.reviews.candidates(direction)))
-        self.db.sentence_flag(row["id"])
+        self.db.sentence.flag(row["id"])
         self.assertTrue(all(word["card_json"] is None for word in self.db.reviews.candidates("dictation")))
 
     def test_alignment_handles_omissions_additions_and_supporting_word_changes(self) -> None:
@@ -166,7 +166,7 @@ class ListeningTests(unittest.TestCase):
         """Upgrade recorded answers, e.g. preserve the dictation lapse while removing it from English meaning review."""
 
         row = self._row()
-        self.db.sentence_submit(row["id"], fixtures.DUTCH.replace("slimste", "slimmere"), 1100)
+        self.db.sentence.submit(row["id"], fixtures.DUTCH.replace("slimste", "slimmere"), 1100)
         self.engine.check(row["id"], lambda _: None)
         with self.db._connect() as conn:
             conn.execute("PRAGMA user_version = 0")
@@ -186,7 +186,7 @@ class ListeningTests(unittest.TestCase):
         self.assertEqual(sum(row["failures"] for row in candidates), 1)
         self.assertEqual(sum(row["attempts"] for row in candidates), 3)
         self.assertTrue(all(word["card_json"] is None for word in self.db.reviews.candidates("to_reference")))
-        self.assertEqual(self.db.sentence_get(row["id"])["outcome"], "wrong")
+        self.assertEqual(self.db.sentence.get(row["id"])["outcome"], "wrong")
 
     def test_speech_failure_and_deleted_cache_reuse_approved_question_text(self) -> None:
         """Repair audio without purchasing a replacement question; e.g. a failed download cannot strand its unused approvals."""
@@ -194,7 +194,7 @@ class ListeningTests(unittest.TestCase):
         self.speech.available = False
         with self.assertRaises(OSError):
             self.engine.start(self.opts, lambda _: None, background=True)
-        self.assertIsNone(self.db.sentence_active())
+        self.assertIsNone(self.db.sentence.active())
         self.speech.available = True
         row = self._row()
         self.assertEqual(len(self.provider.calls), 1)
@@ -221,11 +221,11 @@ class ListeningTests(unittest.TestCase):
             conn.execute("PRAGMA user_version = 0")
         fixtures.seed(old)
         engine = sentence_service.SentenceService(old, self.provider, speech=self.speech)
-        row = old.sentence_current(engine.start(fixtures.options(), lambda _: None))
-        old.sentence_submit(row["id"], "Mijn bestaande antwoord", 1200)
-        before = old.sentence_get(row["id"])
+        row = old.sentence.current(engine.start(fixtures.options(), lambda _: None))
+        old.sentence.submit(row["id"], "Mijn bestaande antwoord", 1200)
+        before = old.sentence.get(row["id"])
         old.initialize()
-        self.assertEqual(old.sentence_get(row["id"]), before)
+        self.assertEqual(old.sentence.get(row["id"]), before)
         engine.start(self.opts, lambda _: None)
         with old._connect() as conn:
             self.assertFalse(conn.execute("PRAGMA foreign_key_check").fetchall())

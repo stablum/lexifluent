@@ -162,7 +162,7 @@ class VocabularyVerbTests(unittest.TestCase):
         self.assertFalse(self.engine.warm_vocabulary(lambda _: None))
         self.provider.available = False
         session = self.engine.start(opts, lambda _: None)
-        self.assertEqual(self.db.verb_summary(session)["planned"], opts.count)
+        self.assertEqual(self.db.verb.summary(session)["planned"], opts.count)
 
     def test_changed_lookup_cannot_receive_a_stale_lexical_decision(self) -> None:
         """Check the original source stamp at commit; e.g. a retranslation finishing during the audit invalidates its result."""
@@ -208,7 +208,7 @@ class VocabularyVerbTests(unittest.TestCase):
         verb_fixtures.seed_vocab(self.db, [{"surface": "fietste", "lemma": "fietsen"}])
         opts = verb_fixtures.options(1).model_copy(update={"source": "vocabulary"})
         session = self.engine.start(opts, lambda _: None)
-        row = self.db.verb_current(session)
+        row = self.db.verb.current(session)
         self.assertEqual(row["lemma"], "fietsen")
         self.assertEqual({target["lemma"] for target in self.provider.targets}, {"fietsen"})
 
@@ -218,7 +218,7 @@ class VocabularyVerbTests(unittest.TestCase):
         catalog = verb_fixtures.catalog(self.db)
         with mock.patch.object(self.db.lexicon, "verbs", return_value=catalog):
             session = self.engine.start(verb_fixtures.options(1), lambda _: None)
-        row = self.db.verb_current(session)
+        row = self.db.verb.current(session)
         content = row["content"].copy()
         content.pop("source_english")
         with self.db._connect() as conn:
@@ -227,8 +227,8 @@ class VocabularyVerbTests(unittest.TestCase):
         again = self.engine.english(row["question_id"], lambda _: None)
         self.assertEqual(first, again)
         self.assertEqual(self.provider.translated, [content["source"]])
-        self.assertEqual(self.db.verb_question(row["question_id"]), content)
-        self.assertIsNone(self.db.verb_get(row["id"])["answer_text"])
+        self.assertEqual(self.db.verb.question(row["question_id"]), content)
+        self.assertIsNone(self.db.verb.get(row["id"])["answer_text"])
 
     @mock.patch("lexifluent.openai_client.responses_api_request")
     def test_real_lexical_provider_requires_independent_strict_audit(self, request) -> None:

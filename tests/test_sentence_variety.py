@@ -30,8 +30,8 @@ class SentenceVarietyTests(unittest.TestCase):
         candidates = self.db.reviews.candidates("to_learning")[:13]
         with mock.patch.object(self.db.reviews, "candidates", return_value=candidates):
             session = self.engine.start(self.opts, lambda _: None)
-            row = self.db.sentence_current(session)
-            self.db.sentence_submit(row["id"], row["content"]["learning_text"], 1000)
+            row = self.db.sentence.current(session)
+            self.db.sentence.submit(row["id"], row["content"]["learning_text"], 1000)
             self.engine.check(row["id"], lambda _: None)
             with self.db._connect() as conn:
                 conn.execute("UPDATE sentence_question_states SET due_at=?", (time.time() - 1,))
@@ -41,7 +41,7 @@ class SentenceVarietyTests(unittest.TestCase):
             spare = {item[0] for item in conn.execute("SELECT question_id FROM sentence_stock_questions")}
         self.assertEqual(len(spare), 10)
         self.assertFalse(active & spare)
-        self.assertEqual(self.db.sentence_active("to_learning"), session)
+        self.assertEqual(self.db.sentence.active("to_learning"), session)
 
     def setUp(self):
         """Seed a pool larger than a round and inject checked content; e.g. tests use no learner catalog or API key."""
@@ -64,8 +64,8 @@ class SentenceVarietyTests(unittest.TestCase):
         rows = []
         for item in self.db.written.history("sentence", session):
             self.db.written.open("sentence", item["id"])
-            row = self.db.sentence_get(item["id"])
-            self.db.sentence_submit(row["id"], row["content"]["learning_text"], 1500)
+            row = self.db.sentence.get(item["id"])
+            self.db.sentence.submit(row["id"], row["content"]["learning_text"], 1500)
             rows.append(self.engine.check(row["id"], lambda _: None))
         with self.db._connect() as conn:
             conn.execute("UPDATE sentence_question_states SET due_at=?", (time.time() - 1,))
@@ -78,13 +78,13 @@ class SentenceVarietyTests(unittest.TestCase):
         previous, rows = self._past_round()
         old = {row["question_id"] for row in rows}
         session = self.engine.start(self.opts, lambda _: None)
-        following = [self.db.sentence_get(item["id"]) for item in self.db.written.history("sentence", session)]
+        following = [self.db.sentence.get(item["id"]) for item in self.db.written.history("sentence", session)]
         self.assertEqual(len(following), 10)
         self.assertEqual(sum(row["question_id"] in old for row in following), 2)
         self.assertEqual(len({row["anchor_word_id"] for row in following}), 10)
         drafts = sum(len(call.args[0]) for call in self.provider.generate.call_args_list)
         self.assertEqual(drafts, 8)
-        self.assertEqual(self.db.sentence_summary(previous)["correct"], 10)
+        self.assertEqual(self.db.sentence.summary(previous)["correct"], 10)
 
     def test_small_pool_can_fill_with_due_reviews_without_unnecessary_generation(self):
         """Relax variety only when no other eligible anchors exist; e.g. a small mastered vocabulary still gets a full due grammar round."""
@@ -94,7 +94,7 @@ class SentenceVarietyTests(unittest.TestCase):
         candidates = [row for row in self.db.reviews.candidates("to_learning") if row["word_id"] in ids]
         with mock.patch.object(self.db.reviews, "candidates", return_value=candidates):
             session = self.engine.start(self.opts, lambda _: None)
-        self.assertEqual(self.db.sentence_summary(session)["planned"], 10)
+        self.assertEqual(self.db.sentence.summary(session)["planned"], 10)
         self.provider.generate.assert_not_called()
 
     def test_used_cached_sentences_cannot_bypass_the_replay_quota(self):
@@ -108,7 +108,7 @@ class SentenceVarietyTests(unittest.TestCase):
         candidates = [row for row in self.db.reviews.candidates("to_learning") if row["word_id"] in ids]
         with mock.patch.object(self.db.reviews, "candidates", return_value=candidates):
             session = self.engine.start(self.opts, lambda _: None, cached_first=True)
-        following = [self.db.sentence_get(item["id"]) for item in self.db.written.history("sentence", session)]
+        following = [self.db.sentence.get(item["id"]) for item in self.db.written.history("sentence", session)]
         self.assertEqual(sum(row["question_id"] in old for row in following), 2)
         self.assertEqual(sum(len(call.args[0]) for call in self.provider.generate.call_args_list), 8)
         self.assertTrue(all(call.args[0][0]["recent_sentences"] for call in self.provider.generate.call_args_list))
@@ -119,7 +119,7 @@ class SentenceVarietyTests(unittest.TestCase):
         self._past_round()
         generation = {"direction": "to_learning", "model": self.provider.model, "reasoning": self.provider.reasoning,
                       "prompt_version": sentence_generate.PROMPT_VERSION}
-        reviews = self.db.sentence_due(generation, time.time())
+        reviews = self.db.sentence.due(generation, time.time())
         for row in reviews:
             row["word_count"] = 3
         selector = sentence_select.Selector(practice.ReviewPolicy())
@@ -144,13 +144,13 @@ class SentenceVarietyTests(unittest.TestCase):
                     "reference_text": f"I read about {anchor['meaning']} in book {idx}."}
             draft = sentences.Draft.model_validate(body)
             verdict = sentences.Verdict.model_validate(generated["verdict"])
-            question = self.db.sentence_cache(draft, verdict, plan, policy)
-            session = self.db.sentence_create(opts, [question], practice.ReviewPolicy().document())
+            question = self.db.sentence.cache(draft, verdict, plan, policy)
+            session = self.db.sentence.create(opts, [question], practice.ReviewPolicy().document())
             if idx < 4:
-                opened = self.db.sentence_current(session)
-                self.db.sentence_submit(opened["id"], "PRIVATE_LEARNER_ANSWER", 1000)
+                opened = self.db.sentence.current(session)
+                self.db.sentence.submit(opened["id"], "PRIVATE_LEARNER_ANSWER", 1000)
                 expected.insert(0, {"learning_text": body["learning_text"], "reference_text": body["reference_text"]})
-        examples = self.db.sentence_examples([anchor["word_id"]], "to_learning")[anchor["word_id"]]
+        examples = self.db.sentence.examples([anchor["word_id"]], "to_learning")[anchor["word_id"]]
         self.assertEqual(examples, expected[:3])
         plan["recent_sentences"] = examples
         document = self.engine._document(plan)
@@ -162,9 +162,9 @@ class SentenceVarietyTests(unittest.TestCase):
 
         opts = self.opts.model_copy(update={"count": 1, "words": 2})
         session = self.engine.start(opts, lambda _: None)
-        row = self.db.sentence_current(session)
+        row = self.db.sentence.current(session)
         companion = next(word["word_id"] for word in row["content"]["words"] if word["word_id"] != row["anchor_word_id"])
-        examples = self.db.sentence_examples([companion], "to_learning")
+        examples = self.db.sentence.examples([companion], "to_learning")
         self.assertEqual(examples[companion], [{key: row["content"][key] for key in ("learning_text", "reference_text")}])
 
     def test_translation_and_dictation_offer_choices_and_save_only_used_targets(self):
@@ -190,7 +190,7 @@ class SentenceVarietyTests(unittest.TestCase):
                 opts = self.opts.model_copy(update={"direction": direction, "count": 1, "words": 2})
                 with mock.patch.object(self.provider, "generate", side_effect=choose):
                     session = engine.start(opts, lambda _: None)
-                row = self.db.sentence_current(session)
+                row = self.db.sentence.current(session)
                 selected = generate.call_args.args[0][0]["words"]
                 expected = [word["word_id"] for word in selected]
                 self.assertEqual([word["word_id"] for word in row["content"]["words"]], expected)

@@ -10,6 +10,8 @@ import time
 import uuid
 from typing import TYPE_CHECKING
 
+from lexifluent import practice_stock
+from lexifluent import vocabulary_db
 from lexifluent import written_review_db
 
 if TYPE_CHECKING:
@@ -27,16 +29,16 @@ LEFT JOIN verb_feedback_views f ON f.presentation_id=p.id
 """
 
 
-class VerbDbMixin:
+class VerbDb(vocabulary_db.ModeDb):
     """Own typed practice transactions independently of vocabulary multiple choice."""
 
-    def verb_has_history(self) -> bool:
+    def has_history(self) -> bool:
         """Enable reminders once verb practice is used; e.g. an empty vocabulary need not disable an established verb habit."""
 
         with self._connect() as conn:
             return bool(conn.execute("SELECT EXISTS(SELECT 1 FROM verb_sessions)").fetchone()[0])
 
-    def verb_targets(self) -> list[dict]:
+    def targets(self) -> list[dict]:
         """Load only targets encountered so far; e.g. do not materialize the entire grammar cross-product in SQL."""
 
         with self._connect() as conn:
@@ -44,7 +46,7 @@ class VerbDbMixin:
                 "SELECT t.id AS target_id,t.verb_id,t.tense,t.subject,t.structure,s.card_json,s.due_at "
                 "FROM verb_targets t LEFT JOIN verb_states s ON s.target_id=t.id")]
 
-    def verb_target(self, row: dict) -> dict:
+    def target(self, row: dict) -> dict:
         """Assign a stable relational target key; e.g. past-perfect wij inversion has one schedule per verb."""
 
         values = tuple(row[key] for key in ("verb_id", "tense", "subject", "structure"))
@@ -54,7 +56,7 @@ class VerbDbMixin:
                                      values).fetchone()[0]
         return {**row, "target_id": target_id}
 
-    def verb_cached(self, target_id: int, policy: dict) -> list[dict]:
+    def cached(self, target_id: int, policy: dict) -> list[dict]:
         """Rotate approved same-policy variants; e.g. a model change cannot silently reuse old linguistic checks."""
 
         with self._connect() as conn:
@@ -65,7 +67,7 @@ class VerbDbMixin:
                 "AND q.flagged_at IS NULL GROUP BY q.id ORDER BY uses,q.id DESC", {"target_id": target_id, **policy})
             return [dict(row) for row in rows]
 
-    def verb_question(self, question_id: int) -> dict:
+    def question(self, question_id: int) -> dict:
         """Read immutable question text for language help; e.g. never send the transformed answer to source translation."""
 
         with self._connect() as conn:
@@ -74,7 +76,7 @@ class VerbDbMixin:
             raise ValueError("Unknown verb question")
         return json.loads(row[0])
 
-    def verb_translation(self, question_id: int, policy: dict) -> str | None:
+    def translation(self, question_id: int, policy: dict) -> str | None:
         """Reuse an exact question/policy translation; e.g. repeated help does not spend another API request."""
 
         with self._connect() as conn:
@@ -83,7 +85,7 @@ class VerbDbMixin:
                                {"question_id": question_id, **policy}).fetchone()
         return row[0] if row else None
 
-    def verb_translation_save(self, question_id: int, english: str, policy: dict) -> None:
+    def save_translation(self, question_id: int, english: str, policy: dict) -> None:
         """Keep supplemental help outside the immutable exercise snapshot; e.g. add a translation to an existing round."""
 
         from lexifluent import verb_practice as verbs
@@ -93,7 +95,7 @@ class VerbDbMixin:
             conn.execute("INSERT OR IGNORE INTO verb_source_translations VALUES(?,?,?,?,?,?)",
                          (question_id, policy["model"], policy["reasoning"], policy["prompt_version"], english, time.time()))
 
-    def verb_cache(self, draft: verbs.Draft | verb_forms.Draft, verdict: verbs.Verdict, policy: dict) -> dict:
+    def cache(self, draft: verbs.Draft | verb_forms.Draft, verdict: verbs.Verdict, policy: dict) -> dict:
         """Store independently approved content and provenance; e.g. rejected questions never become playable."""
 
         if not verdict.valid or draft.target_id != verdict.target_id:
@@ -105,7 +107,7 @@ class VerbDbMixin:
                                          policy["model"], policy["reasoning"], policy["prompt_version"], time.time()))
             return dict(conn.execute("SELECT * FROM verb_questions WHERE id=?", (cursor.lastrowid,)).fetchone())
 
-    def verb_create(self, opts: verbs.Options, questions: list[dict], scheduler_json: str) -> str:
+    def create(self, opts: verbs.Options, questions: list[dict], scheduler_json: str) -> str:
         """Replace a round only after preparation succeeds; e.g. cancelling generation leaves the old round intact."""
 
         if len(questions) != opts.count:
@@ -115,14 +117,14 @@ class VerbDbMixin:
             conn.execute("BEGIN IMMEDIATE")
             conn.execute("UPDATE verb_sessions SET status='stopped',finished_at=? WHERE status='active' AND variant=?",
                          (now, opts.variant))
-            self.stock.consume(conn, "verb", opts.variant)
+            practice_stock.StockDb.consume(conn, "verb", opts.variant)
             conn.execute("INSERT INTO verb_sessions(id,options_json,scheduler_json,created_at,status,variant) VALUES(?,?,?,?,?,?)",
                          (session_id, opts.model_dump_json(), scheduler_json, now, "active", opts.variant))
             conn.executemany("INSERT INTO verb_presentations(session_id,question_id,ordinal) VALUES(?,?,?)",
                              [(session_id, row["id"], idx) for idx, row in enumerate(questions, 1)])
         return session_id
 
-    def verb_active(self, variant: str = "") -> str | None:
+    def active(self, variant: str = "") -> str | None:
         """Find a resumable typed round without exposing a question; e.g. browsing statistics is read-only."""
 
         with self._connect() as conn:
@@ -130,7 +132,7 @@ class VerbDbMixin:
         return row[0] if row else None
 
     @staticmethod
-    def _verb_row(row) -> dict | None:
+    def _row(row) -> dict | None:
         """Decode exact linguistic snapshots in one place; e.g. resume uses the original instruction."""
 
         if row is None:
@@ -140,7 +142,7 @@ class VerbDbMixin:
         result["grade"] = json.loads(result["grade_json"]) if result["grade_json"] else None
         return result
 
-    def verb_current(self, session_id: str) -> dict | None:
+    def current(self, session_id: str) -> dict | None:
         """Record exposure only for a visible question; e.g. an unfinished pending submission resumes unchanged."""
 
         with self._connect() as conn:
@@ -150,18 +152,18 @@ class VerbDbMixin:
             if row is None:
                 return None
             conn.execute("UPDATE verb_presentations SET shown_at=COALESCE(shown_at,?) WHERE id=?", (time.time(), row["id"]))
-            return self._verb_row(conn.execute(PRESENTATION + " WHERE p.id=?", (row["id"],)).fetchone())
+            return self._row(conn.execute(PRESENTATION + " WHERE p.id=?", (row["id"],)).fetchone())
 
-    def verb_get(self, presentation_id: int) -> dict:
+    def get(self, presentation_id: int) -> dict:
         """Read an existing attempt without changing exposure; e.g. retry only the failed correction request."""
 
         with self._connect() as conn:
             row = conn.execute(PRESENTATION + " WHERE p.id=?", (presentation_id,)).fetchone()
         if row is None:
             raise ValueError("Unknown verb exercise")
-        return self._verb_row(row)
+        return self._row(row)
 
-    def verb_submit(self, presentation_id: int, answer: str, elapsed_ms: int) -> dict:
+    def submit(self, presentation_id: int, answer: str, elapsed_ms: int) -> dict:
         """Save the first attempt before HTTP and make repeat submission idempotent; e.g. a timeout loses no typed text."""
 
         if not isinstance(answer, str) or not answer.strip() or len(answer) > 2000:
@@ -174,17 +176,17 @@ class VerbDbMixin:
             if row is None or row["shown_at"] is None:
                 raise ValueError("This exercise has not been shown")
             if row["answer_text"] is not None or row["outcome"] is not None:
-                return self._verb_row(row)
+                return self._row(row)
             if row["status"] != "active":
                 raise ValueError("This verb round has ended")
             conn.execute("UPDATE verb_presentations SET answer_text=?,answered_at=?,elapsed_ms=? WHERE id=?",
                          (answer, time.time(), elapsed_ms, presentation_id))
             if not row["variant"]:
                 written_review_db.enqueue(conn, "verb", presentation_id)
-            return self._verb_row(conn.execute(PRESENTATION + " WHERE p.id=?", (presentation_id,)).fetchone())
+            return self._row(conn.execute(PRESENTATION + " WHERE p.id=?", (presentation_id,)).fetchone())
 
     @staticmethod
-    def _verb_state(conn, target_id: int, result: dict) -> None:
+    def _state(conn, target_id: int, result: dict) -> None:
         """Update only the derived schedule; e.g. immutable logs remain available for rebuilding."""
 
         conn.execute("INSERT INTO verb_states VALUES(?,?,?) ON CONFLICT(target_id) DO UPDATE "
@@ -192,14 +194,14 @@ class VerbDbMixin:
                      (target_id, result["after_json"], result["due_at"]))
 
     @staticmethod
-    def _verb_complete(conn) -> None:
+    def complete_rounds(conn) -> None:
         """Complete resolved rounds transactionally; e.g. closing the last feedback card cannot leave an active round."""
 
         conn.execute("UPDATE verb_sessions SET status='completed',finished_at=? WHERE status='active' "
                      "AND NOT EXISTS(SELECT 1 FROM verb_presentations p WHERE p.session_id=verb_sessions.id "
                      "AND p.outcome IS NULL)", (time.time(),))
 
-    def _verb_review(self, conn, row, correct: bool, card: str | None) -> dict:
+    def _review(self, conn, row, correct: bool, card: str | None) -> dict:
         """Advance one grammar card, e.g. rebuild the same review after a disputed answer is removed."""
 
         from lexifluent import practice
@@ -208,10 +210,10 @@ class VerbDbMixin:
         policy = practice.ReviewPolicy(row["scheduler_json"])
         card = card or policy.new_card(target_id, now)
         result = policy.answer(card, correct=correct, unsure=False, now=now, elapsed_ms=row["elapsed_ms"])
-        self._verb_state(conn, target_id, result)
+        self._state(conn, target_id, result)
         return result
 
-    def verb_grade(self, presentation_id: int, grade: verbs.Grade | verb_forms.Grade, provenance: dict) -> dict:
+    def grade(self, presentation_id: int, grade: verbs.Grade | verb_forms.Grade, provenance: dict) -> dict:
         """Commit one verified correction, its error evidence and FSRS update together; e.g. double callbacks cannot add reviews."""
 
         with self._connect() as conn:
@@ -220,7 +222,7 @@ class VerbDbMixin:
             if row is None or row["answer_text"] is None:
                 raise ValueError("This exercise has no submitted answer")
             if row["outcome"] is not None:
-                return self._verb_row(row)
+                return self._row(row)
             if row["flagged_at"] is not None:
                 raise ValueError("This question has been reported")
             if row["variant"] and row["status"] != "active":
@@ -235,7 +237,7 @@ class VerbDbMixin:
                     "WHERE q.target_id=? AND p.outcome IN ('correct','wrong') AND p.rating IS NOT NULL "
                     "AND (p.answered_at,p.id)<(?,?) ORDER BY p.answered_at DESC,p.id DESC LIMIT 1",
                     (row["target_id"], row["answered_at"], presentation_id)).fetchone()
-                result = self._verb_review(conn, row, grammar, prev[0] if prev else None)
+                result = self._review(conn, row, grammar, prev[0] if prev else None)
             schedule = ("rating", "recall", "due_at", "before_json", "after_json", "log_json")
             conn.execute("UPDATE verb_presentations SET outcome=?,grade_json=?,grader_model=?,grader_reasoning=?,"
                          "grade_version=?,graded_at=?,rating=?,recall=?,due_at=?,before_json=?,after_json=?,log_json=? WHERE id=?",
@@ -247,13 +249,13 @@ class VerbDbMixin:
                 "WHERE q.target_id=? AND p.outcome IN ('correct','wrong') AND p.rating IS NOT NULL "
                 "AND (p.answered_at,p.id)>(?,?) LIMIT 1", (row["target_id"], row["answered_at"], presentation_id)
             ).fetchone():
-                self._verb_replay(conn, row["target_id"])
+                self._replay(conn, row["target_id"])
             if not row["variant"]:
-                self._verb_diagnostics(conn, row, grade, provenance)
-            self._verb_complete(conn)
-            return self._verb_row(conn.execute(PRESENTATION + " WHERE p.id=?", (presentation_id,)).fetchone())
+                self._diagnostics(conn, row, grade, provenance)
+            self.complete_rounds(conn)
+            return self._row(conn.execute(PRESENTATION + " WHERE p.id=?", (presentation_id,)).fetchone())
 
-    def _verb_diagnostics(self, conn, row, grade: verbs.Grade, provenance: dict) -> None:
+    def _diagnostics(self, conn, row, grade: verbs.Grade, provenance: dict) -> None:
         """Persist sentence-level evidence when the diagnostic grader has assessed all four dimensions."""
 
         from lexifluent import vocabulary_learning
@@ -266,7 +268,7 @@ class VerbDbMixin:
         completed = {**dict(row), "grade": grade.model_dump()}
         self.vocab.save_corrections(conn, "verb", completed, vocabulary_learning.Corrections(vocabulary=grade.vocabulary), provenance)
 
-    def _verb_repair_skills(self, conn) -> None:
+    def repair_skills(self, conn) -> None:
         """Remove legacy lexical-only failures from grammar cards, e.g. preserve the original rewrite and its feedback."""
 
         questions = conn.execute("""
@@ -280,9 +282,9 @@ class VerbDbMixin:
         targets = {conn.execute("SELECT target_id FROM verb_questions WHERE id=?", (row[0],)).fetchone()[0]
                    for row in questions}
         for target_id in targets:
-            self._verb_replay(conn, target_id)
+            self._replay(conn, target_id)
 
-    def _verb_replay(self, conn, target_id: int) -> None:
+    def _replay(self, conn, target_id: int) -> None:
         """Rebuild a grammar card from assessed results, e.g. skip answers with only legacy meaning failures."""
 
         reviews = conn.execute(PRESENTATION + " WHERE q.target_id=? AND p.outcome IN ('correct','wrong') "
@@ -291,12 +293,12 @@ class VerbDbMixin:
         card = None
         for row in reviews:
             # Verb reviews use only Again (1) and Good (3).
-            result = self._verb_review(conn, row, row["rating"] == 3, card)
+            result = self._review(conn, row, row["rating"] == 3, card)
             card = result["after_json"]
             conn.execute("UPDATE verb_presentations SET recall=?,due_at=?,before_json=?,after_json=?,log_json=? WHERE id=?",
                          (result["recall"], result["due_at"], result["before_json"], card, result["log_json"], row["id"]))
 
-    def verb_flag(self, presentation_id: int) -> None:
+    def flag(self, presentation_id: int) -> None:
         """Quarantine all uses and replay valid reviews; e.g. a faulty AI correction cannot keep punishing a tense."""
 
         with self._connect() as conn:
@@ -307,10 +309,10 @@ class VerbDbMixin:
             conn.execute("UPDATE verb_questions SET flagged_at=? WHERE id=?", (time.time(), row["question_id"]))
             conn.execute("UPDATE verb_presentations SET outcome='invalid' WHERE question_id=?", (row["question_id"],))
             self.reviews.unlink(conn, "verb", row["question_id"])
-            self._verb_replay(conn, row["target_id"])
-            self._verb_complete(conn)
+            self._replay(conn, row["target_id"])
+            self.complete_rounds(conn)
 
-    def verb_summary(self, session_id: str) -> dict:
+    def summary(self, session_id: str) -> dict:
         """Count actual exposure, submission and grading separately; e.g. pending corrections are never failures."""
 
         with self._connect() as conn:
@@ -320,10 +322,10 @@ class VerbDbMixin:
                                (session_id,)).fetchone()
         return dict(row)
 
-    def verb_finish(self, session_id: str) -> dict:
+    def finish(self, session_id: str) -> dict:
         """End a round without grading unused exercises; e.g. partial effort remains visible in the calendar."""
 
         with self._connect() as conn:
             conn.execute("UPDATE verb_sessions SET status='stopped',finished_at=? WHERE id=? AND status='active'",
                          (time.time(), session_id))
-        return self.verb_summary(session_id)
+        return self.summary(session_id)

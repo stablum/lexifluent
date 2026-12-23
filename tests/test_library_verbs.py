@@ -151,7 +151,7 @@ class VerbFlowTests(unittest.TestCase):
         with mock.patch.object(provider, '_request', side_effect=AssertionError('Unexpected API request')):
             self.dialog._nav._buttons.button(library_practice.Page.VERB_FORMS).click()
             self._wait(lambda: panel._run.row is not None)
-            self.assertEqual(self.db.verb_active(), sentence_id)
+            self.assertEqual(self.db.verb.active(), sentence_id)
             self.assertEqual(panel._view.card._source.text(), 'hebben')
             self.assertEqual(panel._view.action.text(), 'Check verb form')
             self.assertFalse(panel._view.card._correction.isVisible())
@@ -194,7 +194,7 @@ class VerbFlowTests(unittest.TestCase):
             controls = self.dialog._pronunciation
             self._wait(entered.is_set)
             self.assertIsNone(self.panel._run.row)
-            self.assertEqual(self.db.verb_summary(self.panel._run.session)["shown"], 0)
+            self.assertEqual(self.db.verb.summary(self.panel._run.session)["shown"], 0)
             release.set()
             self._wait(lambda: self.panel._run.row is not None)
             row = self.panel._run.row
@@ -265,7 +265,7 @@ class VerbFlowTests(unittest.TestCase):
         self.assertIn("✕", rail.item(0).text())
         self.assertNotIn("•", rail.item(0).text())
         self.assertIn("→", card._details.text())
-        self.assertIn(self.db.verb_get(first)["grade"]["corrected"], card._correction.text())
+        self.assertIn(self.db.verb.get(first)["grade"]["corrected"], card._correction.text())
         self.assertFalse(cursor.round_reviewed(self.db, practice_tracks.Track.VERBS))
         self.assertFalse(reviewed)
 
@@ -291,7 +291,7 @@ class VerbFlowTests(unittest.TestCase):
         second = self.panel._run.row["id"]
         self.panel._view.card.editor.setPlainText("Mijn concept")
         self._wait(lambda: "!" in self.panel._rail.item(0).text())
-        saved = self.db.verb_get(first)
+        saved = self.db.verb.get(first)
         self.assertEqual(verb_stats.snapshot(self.db)["wrong"], 0)
         self._close()
         self._open()
@@ -315,7 +315,7 @@ class VerbFlowTests(unittest.TestCase):
         self._open(activity=True)
         QtTest.QTest.qWait(100)
         self.assertEqual(self.provider.generated, 0)
-        self.assertIsNone(self.db.verb_active())
+        self.assertIsNone(self.db.verb.active())
         entered, release = threading.Event(), threading.Event()
         original = self.provider.generate
 
@@ -332,11 +332,11 @@ class VerbFlowTests(unittest.TestCase):
         self.dialog._tabs.setCurrentIndex(library_practice.Page.ACTIVITY)
         release.set()
         self._wait(lambda: self.panel._task is None)
-        session = self.db.verb_active()
-        self.assertEqual(self.db.verb_summary(session)["shown"], 0)
+        session = self.db.verb.active()
+        self.assertEqual(self.db.verb.summary(session)["shown"], 0)
         self.dialog._tabs.setCurrentIndex(library_practice.Page.VERBS)
         self._wait(lambda: self.panel._run.row is not None)
-        self.assertEqual(self.db.verb_summary(session)["shown"], 1)
+        self.assertEqual(self.db.verb.summary(session)["shown"], 1)
 
     def test_report_before_answer_skips_grading_and_continues(self) -> None:
         """Reporting remains available before attempting a faulty task; e.g. it never adds activity or a failure."""
@@ -358,7 +358,7 @@ class VerbFlowTests(unittest.TestCase):
         self._wait(lambda: self.panel._run.row is not None)
         first = self.panel._run.row["id"]
         self._answer(wrong=True)
-        self._wait(lambda: self.db.verb_get(first)["outcome"] == "wrong")
+        self._wait(lambda: self.db.verb.get(first)["outcome"] == "wrong")
         self.dialog._tabs.setCurrentIndex(library_practice.Page.PROGRESS)
         self.assertTrue(self.dialog._overall._latest.text().endswith("· 0.0%"))
         self.dialog._progress_tabs.setCurrentWidget(self.dialog._verb_progress)
@@ -426,7 +426,7 @@ class VerbFlowTests(unittest.TestCase):
         self.dialog.close()
         release.set()
         self.assertTrue(QtCore.QThreadPool.globalInstance().waitForDone(5000))
-        saved = self.db.verb_get(row_id)
+        saved = self.db.verb.get(row_id)
         self.assertIsNotNone(saved["answer_text"])
         self.assertEqual(saved["outcome"], "wrong")
         self.assertIsNone(saved["viewed_at"])
@@ -434,7 +434,7 @@ class VerbFlowTests(unittest.TestCase):
         self._open()
         self._wait(lambda: self.panel._run.row is not None)
         self.assertEqual(self.panel._run.row["id"], row_id)
-        self.assertIsNotNone(self.db.verb_get(row_id)["viewed_at"])
+        self.assertIsNotNone(self.db.verb.get(row_id)["viewed_at"])
 
     def test_source_english_reveal_is_instant_scoped_and_preserves_typing(self) -> None:
         """Use cached English without revealing the transformed answer; e.g. Alt+E never consumes ordinary typed e."""
@@ -483,7 +483,7 @@ class VerbFlowTests(unittest.TestCase):
         """Keep old immutable questions usable; e.g. a failed on-demand source translation leaves draft text intact."""
 
         session = self.engine.start(verb_fixtures.options(1), lambda _: None)
-        row = self.db.verb_current(session)
+        row = self.db.verb.current(session)
         content = row["content"].copy()
         content.pop("source_english")
         with self.db._connect() as conn:
@@ -513,13 +513,13 @@ class VerbFlowTests(unittest.TestCase):
         self.assertEqual(self.dialog._progress_tabs.tabText(self.dialog._progress_tabs.currentIndex()), "Verbs")
         self.assertIn("0 submitted", self.dialog._verb_progress._totals.text())
         self.assertEqual(self.provider.generated, 0)
-        self.assertIsNone(self.db.verb_active())
+        self.assertIsNone(self.db.verb.active())
 
     def test_late_source_english_cannot_overwrite_the_next_question(self) -> None:
         """Apply background help only to its source question."""
 
         session = self.engine.start(verb_fixtures.options(), lambda _: None)
-        row = self.db.verb_current(session)
+        row = self.db.verb.current(session)
         content = row["content"].copy()
         content.pop("source_english")
         with self.db._connect() as conn:
@@ -542,7 +542,7 @@ class VerbFlowTests(unittest.TestCase):
         first = self.panel._run.row["id"]
         self._answer()
         self.assertNotEqual(self.panel._run.row["id"], first)
-        self._wait(lambda: self.db.verb_get(first)["outcome"] == "correct")
+        self._wait(lambda: self.db.verb.get(first)["outcome"] == "correct")
         release.set()
         self.assertTrue(QtCore.QThreadPool.globalInstance().waitForDone(5000))
         self.app.processEvents()

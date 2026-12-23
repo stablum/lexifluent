@@ -50,12 +50,12 @@ class SentenceService:
         metrics = sentence_stats.metrics(self._db, opts.direction.value)
         reserved = self._db.stock.reserved("sentence", opts) if spare else set()
         stock = {}
-        for question in self._db.sentence_pool(opts, generation):
+        for question in self._db.sentence.pool(opts, generation):
             if question["id"] not in reserved:
                 stock.setdefault(question["anchor_word_id"], question)
         for row in rows:
             row["unused"] = row["word_id"] in stock
-        reviews = self._db.sentence_due(generation, now)
+        reviews = self._db.sentence.due(generation, now)
         if spare:
             targets = {row["word_id"] for row in rows}
             reviews = [row for row in reviews if row["anchor_word_id"] in targets and row["id"] not in reserved]
@@ -73,7 +73,7 @@ class SentenceService:
                 return ready
             plans = selector.plans(pending, vocab, opts, metrics, now)
             by_id = {row["word_id"]: row for row in pending}
-            examples = self._db.sentence_examples(list(by_id), opts.direction.value)
+            examples = self._db.sentence.examples(list(by_id), opts.direction.value)
             for item in plans:
                 item["previous_rejection"] = by_id[item["anchor_word_id"]].get("previous_rejection", "")
                 item["recent_sentences"] = examples.get(item["anchor_word_id"], [])
@@ -95,7 +95,7 @@ class SentenceService:
         report(i18n.tr('{len} checked sentences ready', len=len(questions)))
         if background:
             return self._db.stock.stage("sentence", opts, questions)
-        return self._db.sentence_create(opts, questions, policy.document())
+        return self._db.sentence.create(opts, questions, policy.document())
 
     def prepare_media(self, opts, questions: list[dict], report) -> None:
         """Finish optional listening media before publishing a ready round; e.g. approved text survives a failed voice download."""
@@ -107,7 +107,7 @@ class SentenceService:
         """Find missing recordings in the round the learner will resume; e.g. a newly enabled voice needs audio for questions already shown."""
 
         direction = sentences.Direction.DICTATION.value
-        session = self._db.sentence_active(direction) or self._db.written.unseen_session(practice_tracks.Track.LISTENING)
+        session = self._db.sentence.active(direction) or self._db.written.unseen_session(practice_tracks.Track.LISTENING)
         questions = self._db.listening.questions(session) if session else []
         return questions if questions and not self.audio.ready(questions) else []
 
@@ -175,7 +175,7 @@ class SentenceService:
             raise ValueError("The provider omitted sentence exercises")
         for key, (draft, verdict) in checked.items():
             if verdict.valid:
-                approved[key] = self._db.sentence_cache(draft, verdict, plans[key], policy)
+                approved[key] = self._db.sentence.cache(draft, verdict, plans[key], policy)
             else:
                 rejected[key] = verdict.reason
         return approved, rejected
@@ -183,7 +183,7 @@ class SentenceService:
     def check(self, presentation_id: int, report) -> dict:
         """Check a durable attempt with alternative-aware correction; e.g. an exact approved answer uses no remote grader."""
 
-        row = self._db.sentence_get(presentation_id)
+        row = self._db.sentence.get(presentation_id)
         if row["answer_text"] is None:
             raise ValueError("Submit your translated sentence first")
         if row["outcome"] is not None:
@@ -192,7 +192,7 @@ class SentenceService:
         if row["direction"] == "dictation":
             report(i18n.tr('Checking your transcription…'))
             grade = listening_grade.grade(row["answer_text"], content, pair=self._db.pair)
-            return self._db.sentence_grade(presentation_id, grade, {"model": "local_dictation_alignment", "reasoning": "none",
+            return self._db.sentence.grade(presentation_id, grade, {"model": "local_dictation_alignment", "reasoning": "none",
                                                                   "grade_version": listening_grade.VERSION})
         writing_learning = row["direction"] == sentences.Direction.TO_LEARNING
         answer_key, source_key = ("learning_text", "reference_text") if writing_learning else ("reference_text", "learning_text")
@@ -215,6 +215,6 @@ class SentenceService:
                 grade = self._provider.grade({"direction": row["direction"], "exercise": content, "learner_answer": row["answer_text"]})
         grade.check(row["answer_text"], content, row["direction"])
         report(i18n.tr('Saving sentence and vocabulary feedback…'))
-        return self._db.sentence_grade(presentation_id, grade, {"model": "approved_exact_match" if exact else self._provider.model,
+        return self._db.sentence.grade(presentation_id, grade, {"model": "approved_exact_match" if exact else self._provider.model,
                                                               "reasoning": "none" if exact else self._provider.reasoning,
                                                               "grade_version": sentence_generate.GRADE_VERSION})
