@@ -93,7 +93,7 @@ class CleanupDbMixin:
             self._practice_complete(conn)
             self._sentence_complete(conn)
             self._verb_complete(conn)
-            self._word_order_close(conn, "completed")
+            self.word_order.close_rounds(conn, "completed")
         return removed
 
     @staticmethod

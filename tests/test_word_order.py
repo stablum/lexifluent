@@ -85,19 +85,19 @@ class OrderTests(unittest.TestCase):
 
         opts = word_order.Options(count=1, extras=1)
         self.engine.start(opts, lambda _: None, background=True)
-        self.assertIsNone(self.db.word_order_active())
+        self.assertIsNone(self.db.word_order.active())
         self.provider.available = False
         session = self.engine.start(opts, lambda _: None)
-        row = self.db.word_order_current(session)
+        row = self.db.word_order.current(session)
         trial = [0, 1, 4, 2, 3]
-        self.db.word_order_draft(row["id"], trial)
-        self.assertEqual(json.loads(self.db.word_order_current(session)["draft_json"]), trial)
-        answer = self.db.word_order_answer(row["id"], trial, 1200)
+        self.db.word_order.save_draft(row["id"], trial)
+        self.assertEqual(json.loads(self.db.word_order.current(session)["draft_json"]), trial)
+        answer = self.db.word_order.answer(row["id"], trial, 1200)
         self.assertEqual(answer["outcome"], "correct")
-        self.assertEqual(self.db.word_order_answer(row["id"], [3, 0], 900), answer)
-        self.assertEqual(self.db.word_order_resume(), session)
-        self.db.word_order_viewed(row["id"])
-        self.assertIsNone(self.db.word_order_resume())
+        self.assertEqual(self.db.word_order.answer(row["id"], [3, 0], 900), answer)
+        self.assertEqual(self.db.word_order.resume(), session)
+        self.db.word_order.viewed(row["id"])
+        self.assertIsNone(self.db.word_order.resume())
         self.assertEqual(practice_activity.read(self.db).week[-1].word_order, 1)
         self.assertTrue(all(row["attempts"] == 0 for row in self.db.word_candidates("to_learning")))
 
@@ -105,8 +105,8 @@ class OrderTests(unittest.TestCase):
         """An otherwise plausible order can receive partial credit and specific exclusions."""
 
         session = self.engine.start(word_order.Options(count=1, extras=2), lambda _: None)
-        row = self.db.word_order_current(session)
-        answer = self.db.word_order_answer(row["id"], [0, 1, 3, 2, 5], 1100)
+        row = self.db.word_order.current(session)
+        answer = self.db.word_order.answer(row["id"], [0, 1, 3, 2, 5], 1100)
         grade = word_order.Grade.model_validate_json(answer["grade_json"])
         self.assertFalse(grade.correct)
         self.assertEqual(grade.excluded, [5])
@@ -131,7 +131,7 @@ class OrderTests(unittest.TestCase):
         opts = word_order.Options(count=1)
         with mock.patch.object(self.provider, "solve", side_effect=disagree), self.assertRaises(practice_round.IncompleteRound):
             self.engine.start(opts, lambda _: None)
-        self.assertFalse(self.db.word_order_stock(opts, practice_ready.question_policy(self.engine)))
+        self.assertFalse(self.db.word_order.approved(opts, practice_ready.question_policy(self.engine)))
 
     def test_copied_translation_and_missing_clause_boundary(self):
         """Reject the HP's copied German prompt even if a blind solver accepts the order."""
@@ -262,7 +262,7 @@ class OrderTests(unittest.TestCase):
             conn.execute("UPDATE word_order_questions SET prompt_version=3")
         with self.assertRaises(practice_ready.RoundNotReady):
             self.engine.start(opts, lambda _: None, cached_only=True)
-        self.assertFalse(self.db.word_order_stock(opts, practice_ready.question_policy(self.engine)))
+        self.assertFalse(self.db.word_order.approved(opts, practice_ready.question_policy(self.engine)))
 
     def test_variants_consume_independent_stock_and_keep_both_rounds(self):
         """Practice clauses without stopping a word round or mixing the two progress histories."""
@@ -277,24 +277,24 @@ class OrderTests(unittest.TestCase):
         self.provider.available = False
         words = self.engine.start(opts, lambda _: None)
         grouped = self.engine.start(phrases, lambda _: None)
-        self.assertEqual(self.db.word_order_resume(), words)
-        self.assertEqual(self.db.word_order_resume(phrases.variant), grouped)
-        row = self.db.word_order_current(grouped)
+        self.assertEqual(self.db.word_order.resume(), words)
+        self.assertEqual(self.db.word_order.resume(phrases.variant), grouped)
+        row = self.db.word_order.current(grouped)
         draft = word_order.Draft.model_validate_json(row["body_json"])
         self.assertGreaterEqual(min(len(tile.split()) for tile in draft.bank), 2)
-        self.db.word_order_answer(row["id"], [0, 1, 2, 3], 1000)
+        self.db.word_order.answer(row["id"], [0, 1, 2, 3], 1000)
         day = practice_activity.read(self.db).week[-1]
         self.assertEqual((day.word_order, day.phrase_order), (0, 1))
-        self.assertEqual(len(self.db.word_order_results(phrases.variant)), 1)
-        self.assertFalse(self.db.word_order_results(opts.variant))
+        self.assertEqual(len(self.db.word_order.results(phrases.variant)), 1)
+        self.assertFalse(self.db.word_order.results(opts.variant))
 
     def test_upgrade_preserves_original_drafts_and_checked_stock(self):
         """Move a 0.6.31 word round and its untouched spare into the renamed mode."""
 
         opts = word_order.Options(count=1)
         session = self.engine.start(opts, lambda _: None)
-        row = self.db.word_order_current(session)
-        self.db.word_order_draft(row["id"], [3, 1])
+        row = self.db.word_order.current(session)
+        self.db.word_order.save_draft(row["id"], [3, 1])
         self.engine.start(opts, lambda _: None, background=True)
         with self.db._connect() as conn:
             conn.execute("PRAGMA user_version = 0")
@@ -305,8 +305,8 @@ class OrderTests(unittest.TestCase):
             for table in ("word_order_sessions", "word_order_stock"):
                 conn.execute(f"UPDATE {table} SET options_json=json_remove(options_json,'$.variant')")
         self.db.initialize()
-        self.assertEqual(self.db.word_order_resume(), session)
-        self.assertEqual(json.loads(self.db.word_order_current(session)["draft_json"]), [3, 1])
+        self.assertEqual(self.db.word_order.resume(), session)
+        self.assertEqual(json.loads(self.db.word_order.current(session)["draft_json"]), [3, 1])
         policy = practice_ready.question_policy(self.engine)
         self.assertEqual(len(self.db.stock.questions(practice_tracks.Track.WORD_ORDER, opts, policy)), 1)
 
@@ -327,9 +327,9 @@ class OrderTests(unittest.TestCase):
         with mock.patch.object(self.provider, "generate", wraps=self.provider.generate) as generate:
             smaller = self.engine.start(opts.model_copy(update={"count": 1}), lambda _: None)
             generate.assert_not_called()
-            self.assertEqual(self.db.word_order_summary(smaller)["planned"], 1)
+            self.assertEqual(self.db.word_order.summary(smaller)["planned"], 1)
             larger = self.engine.start(opts.model_copy(update={"count": 3}), lambda _: None)
-            self.assertEqual(self.db.word_order_summary(larger)["planned"], 3)
+            self.assertEqual(self.db.word_order.summary(larger)["planned"], 3)
             generate.assert_called_once()
             self.assertEqual([target["word_id"] for target in generate.call_args.args[0]], [due["word_id"]])
 
@@ -354,7 +354,7 @@ class OrderTests(unittest.TestCase):
             app.processEvents()
         self.assertEqual(panel._counter.text(), "")
         self.assertEqual(panel._prompt.text(), "Could not prepare this round")
-        self.assertEqual(self.db.word_order_active(opts.variant), previous)
+        self.assertEqual(self.db.word_order.active(opts.variant), previous)
         panel._next.click()
         self.assertEqual(panel._counter.text(), "0 / 2 answered")
 
@@ -396,7 +396,7 @@ class OrderTests(unittest.TestCase):
                                 acceptProposedAction=lambda: None, isAccepted=lambda: True)
         answer.dropEvent(event)
         self.assertEqual(panel._board.selected, [1, 0, 5])
-        self.assertEqual(json.loads(self.db.word_order_current(panel.round_id)["draft_json"]), [1, 0, 5])
+        self.assertEqual(json.loads(self.db.word_order.current(panel.round_id)["draft_json"]), [1, 0, 5])
         panel._check.click()
         app.processEvents()
         self.assertTrue(panel._moves.isVisible())
@@ -424,7 +424,7 @@ class OrderTests(unittest.TestCase):
             with self.subTest(variant=variant):
                 opts = word_order.Options(count=1, variant=variant)
                 session = self.engine.start(opts, lambda _: None)
-                row = self.db.word_order_current(session)
+                row = self.db.word_order.current(session)
                 draft = word_order.Draft.model_validate_json(row["body_json"])
                 self.assertTrue(draft.tiles[0][0].isupper())
                 panel = library_word_order.Panel(self.db, variant=variant, engine=self.engine)

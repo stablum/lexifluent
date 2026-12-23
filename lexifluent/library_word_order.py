@@ -141,7 +141,7 @@ class Panel(QtWidgets.QWidget):
 
         if self._closed or self._task or self._finished or self._fresh or not self.isVisible():
             return
-        self._round = self._round or self._db.word_order_resume(self._variant)
+        self._round = self._round or self._db.word_order.resume(self._variant)
         if self._round:
             self._open_question()
         else:
@@ -237,8 +237,8 @@ class Panel(QtWidgets.QWidget):
             self._idle(i18n.tr('Preparing audio…'), '')
             self._again.hide()
             return
-        self._row = self._db.word_order_current(self._round)
-        summary = self._db.word_order_summary(self._round)
+        self._row = self._db.word_order.current(self._round)
+        summary = self._db.word_order.summary(self._round)
         self._counter.setText(i18n.tr('{answered} / {total} answered', answered=summary["submitted"], total=summary["planned"]))
         if self._row is None:
             self._finished = True
@@ -266,7 +266,7 @@ class Panel(QtWidgets.QWidget):
         """Save each click and drag immediately so unfinished builds survive restart."""
 
         if self._row and not self._row["outcome"]:
-            self._db.word_order_draft(self._row["id"], selected)
+            self._db.word_order.save_draft(self._row["id"], selected)
             self._check.setEnabled(bool(selected))
 
     def _submit(self) -> None:
@@ -275,7 +275,7 @@ class Panel(QtWidgets.QWidget):
         if not self._row or self._row["outcome"] or not self._board.selected:
             return
         try:
-            self._row = self._db.word_order_answer(self._row["id"], self._board.selected, int((time.monotonic() - self._started) * 1000))
+            self._row = self._db.word_order.answer(self._row["id"], self._board.selected, int((time.monotonic() - self._started) * 1000))
         except ValueError as exc:
             self._hint.setText(str(exc))
             return
@@ -312,14 +312,14 @@ class Panel(QtWidgets.QWidget):
         """Acknowledge feedback and advance, or resume if preparing a replacement failed."""
 
         if self._row and self._row["outcome"] and self._result.isVisible():
-            self._db.word_order_viewed(self._row["id"])
+            self._db.word_order.viewed(self._row["id"])
         self._open_question()
 
     def _flag(self) -> None:
         """Exclude a disputed exercise and continue with the next checked build."""
 
         if self._row:
-            self._db.word_order_report(self._row["id"])
+            self._db.word_order.report(self._row["id"])
             self._open_question()
 
     def _replay_moves(self) -> None:

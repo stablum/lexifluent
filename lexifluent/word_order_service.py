@@ -42,10 +42,10 @@ class Service:
         policy = practice_ready.question_policy(self)
         reserved = self._db.stock.reserved("word_order", opts) if spare else set()
         stock = defaultdict(list)
-        for q in self._db.word_order_stock(opts, policy):
+        for q in self._db.word_order.approved(opts, policy):
             if q["id"] not in reserved:
                 stock[q["lookup_id"]].append(q)
-        pending = self._db.word_order_pending(opts, policy)
+        pending = self._db.word_order.pending(opts, policy)
         for row in rows:
             row["unused"] = any(not q["uses"] for q in stock.get(row["lookup_id"], []))
             item = pending.get(row["lookup_id"])
@@ -64,7 +64,7 @@ class Service:
                 chosen.extend(selector.select(cold, opts.model_copy(update={"count": missing}), now))
             return chosen
 
-        patterns = _Patterns(opts.variant, self._db.word_order_results(opts.variant), dutch=self._db.pair.learning == "nl")
+        patterns = _Patterns(opts.variant, self._db.word_order.results(opts.variant), dutch=self._db.pair.learning == "nl")
         build = practice_round.Build(opts=opts, report=report, cached_first=cached_first, background=background)
         plan = practice_round.Plan(candidates=rows, initial=choose(rows, opts.count), select=choose,
                                    key=operator.itemgetter("word_id"),
@@ -72,7 +72,7 @@ class Service:
         questions = build.fill(plan)
         if background:
             return self._db.stock.stage("word_order", opts, questions)
-        return self._db.word_order_create(opts, questions, review.document())
+        return self._db.word_order.create(opts, questions, review.document())
 
     def _prepare(self, rows, build, stock, patterns, policy) -> dict:
         """Keep checked variants on outage, and never pay to regenerate untouched stock."""
@@ -147,7 +147,7 @@ class Service:
                 continue
             row["pending"] = changes[row["lookup_id"]] = word_order.Pending(lexeme=practice.lexeme(row), draft=draft)
         if changes:
-            self._db.word_order_checkpoint(opts, policy, changes)
+            self._db.word_order.checkpoint(opts, policy, changes)
 
     def _review(self, rows, opts, policy) -> dict:
         """Advance each bank from blind reconstruction to confirmation, e.g. resume a saved solution directly."""
@@ -175,7 +175,7 @@ class Service:
                         item.solution = verdict
                         changes[row["lookup_id"]] = item
                     else:
-                        approved = self._db.word_order_cache(item.draft, verdict, row, opts, policy)
+                        approved = self._db.word_order.cache(item.draft, verdict, row, opts, policy)
                         ready[row["word_id"]] = approved
                         del row["pending"]
                 except ValueError as exc:
@@ -184,7 +184,7 @@ class Service:
                     row["quality_feedback"] = str(exc)
                     row["previous_draft"] = item.draft.model_dump(exclude={"learning_text"})
             if changes:
-                self._db.word_order_checkpoint(opts, policy, changes)
+                self._db.word_order.checkpoint(opts, policy, changes)
         return ready
 
 

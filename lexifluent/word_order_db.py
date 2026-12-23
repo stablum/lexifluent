@@ -6,6 +6,8 @@ import time
 import uuid
 from itertools import permutations
 
+from lexifluent import catalog
+from lexifluent import practice_stock
 from lexifluent import practice_tracks
 from lexifluent import word_order
 
@@ -94,10 +96,10 @@ def upgrade(conn) -> None:
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_word_order_active ON word_order_sessions(variant) WHERE status='active'")
 
 
-class WordOrderDbMixin:
+class WordOrderDb(catalog.Repo):
     """Store block identities and verified solutions, e.g. restarting never reshuffles a draft."""
 
-    def word_order_pending(self, opts, policy: dict) -> dict[int, word_order.Pending]:
+    def pending(self, opts, policy: dict) -> dict[int, word_order.Pending]:
         """Resume only work from this exact policy, e.g. changing the distractor count starts another bank."""
         with self._connect() as conn:
             rows = conn.execute(
@@ -106,7 +108,7 @@ class WordOrderDbMixin:
                 dict(policy, variant=opts.variant.value, extras=opts.extras))
             return {key: word_order.Pending.model_validate_json(body) for key, body in rows}
 
-    def word_order_checkpoint(self, opts, policy: dict, changes: dict[int, word_order.Pending | None]) -> None:
+    def checkpoint(self, opts, policy: dict, changes: dict[int, word_order.Pending | None]) -> None:
         """Commit a review stage together, e.g. retain solved banks and retire rejected ones before another call."""
         with self._connect() as conn:
             for lookup, pending in changes.items():
@@ -118,7 +120,7 @@ class WordOrderDbMixin:
                                  "(lookup_id,variant,extras,model,reasoning,prompt_version,body_json) VALUES(?,?,?,?,?,?,?)",
                                  (*key, policy["model"], policy["reasoning"], policy["prompt_version"], pending.model_dump_json()))
 
-    def word_order_stock(self, opts, policy: dict) -> list[dict]:
+    def approved(self, opts, policy: dict) -> list[dict]:
         """Prefer unseen approvals and also keep checked examples for a possible later review."""
 
         with self._connect() as conn:
@@ -130,7 +132,7 @@ class WordOrderDbMixin:
                 {**policy, "extras": opts.extras, "variant": opts.variant.value})
             return [dict(row) for row in rows]
 
-    def word_order_cache(self, draft, verdict, target: dict, opts, policy: dict) -> dict:
+    def cache(self, draft, verdict, target: dict, opts, policy: dict) -> dict:
         """Cache only independently verified bilingual builds linked to their exact vocabulary sighting."""
 
         draft.check(target["word_id"], opts, language=self.pair.learning)
@@ -147,7 +149,7 @@ class WordOrderDbMixin:
                  policy["model"], policy["reasoning"], policy["prompt_version"], time.time(), opts.variant.value))
             return dict(conn.execute("SELECT * FROM word_order_questions WHERE id=?", (cursor.lastrowid,)).fetchone())
 
-    def word_order_create(self, opts, questions: list[dict], _scheduler: str) -> str:
+    def create(self, opts, questions: list[dict], _scheduler: str) -> str:
         """Consume the standby atomically and shuffle the bank once before opening the round."""
 
         ids = [q["id"] for q in questions]
@@ -173,22 +175,22 @@ class WordOrderDbMixin:
                 for pos, block in zip(slots, mixed, strict=True):
                     tray[pos] = block
                 displays.append((session_id, question_id, idx, json.dumps(tray)))
-            self._word_order_close(conn, "stopped", opts.variant)
+            self.close_rounds(conn, "stopped", opts.variant)
             track = practice_tracks.Track.for_options("word_order", opts)
-            self.stock.consume(conn, "word_order", track.stock_key)
+            practice_stock.StockDb.consume(conn, "word_order", track.stock_key)
             conn.execute("INSERT INTO word_order_sessions(id,options_json,created_at,status,variant) VALUES(?,?,?,'active',?)",
                          (session_id, opts.model_dump_json(), now, opts.variant.value))
             conn.executemany("INSERT INTO word_order_presentations(session_id,question_id,ordinal,tray_json) VALUES(?,?,?,?)", displays)
         return session_id
 
-    def word_order_active(self, variant: word_order.Variant = word_order.Variant.WORDS) -> str | None:
+    def active(self, variant: word_order.Variant = word_order.Variant.WORDS) -> str | None:
         """Read the active round without marking any question shown."""
 
         with self._connect() as conn:
             row = conn.execute("SELECT id FROM word_order_sessions WHERE status='active' AND variant=?", (variant,)).fetchone()
             return row[0] if row else None
 
-    def word_order_resume(self, variant: word_order.Variant = word_order.Variant.WORDS) -> str | None:
+    def resume(self, variant: word_order.Variant = word_order.Variant.WORDS) -> str | None:
         """Resume unfinished feedback as well as untouched questions."""
 
         with self._connect() as conn:
@@ -198,7 +200,7 @@ class WordOrderDbMixin:
                                "ORDER BY s.status='active' DESC,s.created_at DESC LIMIT 1", (variant,)).fetchone()
             return row[0] if row else None
 
-    def word_order_current(self, session_id: str) -> dict | None:
+    def current(self, session_id: str) -> dict | None:
         """Open the next question or resume its unreviewed correction."""
 
         with self._connect() as conn:
@@ -211,14 +213,14 @@ class WordOrderDbMixin:
             conn.execute("UPDATE word_order_presentations SET shown_at=COALESCE(shown_at,?) WHERE id=?", (time.time(), row["id"]))
             return dict(row)
 
-    def word_order_draft(self, presentation_id: int, blocks: list[int]) -> None:
+    def save_draft(self, presentation_id: int, blocks: list[int]) -> None:
         """Keep the current arrangement on navigation and restart, e.g. a dragged tile remains in place."""
 
         with self._connect() as conn:
             conn.execute("UPDATE word_order_presentations SET draft_json=? WHERE id=? AND outcome IS NULL AND shown_at IS NOT NULL",
                          (json.dumps(blocks), presentation_id))
 
-    def word_order_answer(self, presentation_id: int, blocks: list[int], elapsed_ms: int) -> dict:
+    def answer(self, presentation_id: int, blocks: list[int], elapsed_ms: int) -> dict:
         """Score and save one immutable submission, even if Check is clicked twice."""
 
         with self._connect() as conn:
@@ -236,17 +238,17 @@ class WordOrderDbMixin:
             conn.execute("UPDATE word_order_presentations SET answer_json=?,answered_at=?,elapsed_ms=?,outcome=?,grade_json=? WHERE id=?",
                          (json.dumps(blocks), time.time(), elapsed_ms, "correct" if grade.correct else "wrong",
                           grade.model_dump_json(), presentation_id))
-            self._word_order_close(conn, "completed")
+            self.close_rounds(conn, "completed")
             return dict(conn.execute(_PRESENTATION + " WHERE p.id=?", (presentation_id,)).fetchone())
 
-    def word_order_viewed(self, presentation_id: int) -> None:
+    def viewed(self, presentation_id: int) -> None:
         """Acknowledge feedback only on continuing, so closing the window can resume the correction."""
 
         with self._connect() as conn:
             conn.execute("UPDATE word_order_presentations SET viewed_at=COALESCE(viewed_at,?) WHERE id=? AND answer_json IS NOT NULL",
                          (time.time(), presentation_id))
 
-    def word_order_report(self, presentation_id: int) -> None:
+    def report(self, presentation_id: int) -> None:
         """Retire a disputed exercise while preserving the learner's effort history."""
 
         with self._connect() as conn:
@@ -255,10 +257,10 @@ class WordOrderDbMixin:
             if row:
                 conn.execute("UPDATE word_order_questions SET flagged_at=COALESCE(flagged_at,?) WHERE id=?", (time.time(), row[0]))
                 conn.execute("UPDATE word_order_presentations SET outcome='invalid' WHERE question_id=?", (row[0],))
-                self._word_order_close(conn, "completed")
+                self.close_rounds(conn, "completed")
 
     @staticmethod
-    def _word_order_close(conn, status: str, variant: word_order.Variant | None = None) -> None:
+    def close_rounds(conn, status: str, variant: word_order.Variant | None = None) -> None:
         """Complete fully resolved rounds, or stop the old round when explicitly replaced."""
 
         ready = "" if status == "stopped" else (
@@ -266,7 +268,7 @@ class WordOrderDbMixin:
         conn.execute(f"UPDATE word_order_sessions AS s SET status=?,finished_at=? WHERE s.status='active' "
                      f"AND (? IS NULL OR s.variant=?) {ready}", (status, time.time(), variant, variant))
 
-    def word_order_summary(self, session_id: str) -> dict:
+    def summary(self, session_id: str) -> dict:
         """Supply the shared guided practice and scheduling contracts."""
 
         with self._connect() as conn:
@@ -276,7 +278,7 @@ class WordOrderDbMixin:
                 "COUNT(*) FILTER(WHERE outcome IN ('correct','wrong') AND viewed_at IS NULL) AS unseen "
                 "FROM word_order_presentations WHERE session_id=?", (session_id,)).fetchone())
 
-    def word_order_results(self, variant: word_order.Variant) -> list[dict]:
+    def results(self, variant: word_order.Variant) -> list[dict]:
         """Read non-disputed scores for grammar selection and date-based progress."""
 
         with self._connect() as conn:

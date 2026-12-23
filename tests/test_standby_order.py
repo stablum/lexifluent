@@ -56,7 +56,7 @@ class StandbyTests(unittest.TestCase):
         self.assertFalse(self.db.stock.questions(self.track, opts, policy | {"reasoning": "high"}))
         self.assertEqual(len(self.db.stock.questions(self.track, opts, policy)), 2)
         session = ready.load_round(self.track, opts, engine, messages.append, fresh=False)
-        self.assertEqual(self.db.word_order_summary(session)["planned"], 2)
+        self.assertEqual(self.db.word_order.summary(session)["planned"], 2)
 
     def test_interruption_resumes_only_the_unfinished_review(self):
         """Reopen both kinds after a timeout, e.g. a solved phrase bank needs only confirmation."""
@@ -71,19 +71,19 @@ class StandbyTests(unittest.TestCase):
             reopened = library_db.LibraryDb(self.db.path)
             reopened.initialize()
             engine = word_order_service.Service(reopened, provider)
-            saved, = reopened.word_order_pending(opts, policy).values()
+            saved, = reopened.word_order.pending(opts, policy).values()
             self.assertEqual(saved.solution is None, stage == "solve")
-            self.assertFalse(reopened.word_order_stock(opts, policy))
-            self.assertFalse(reopened.word_order_pending(opts.model_copy(update={"extras": 0}), policy))
-            self.assertFalse(reopened.word_order_pending(opts, policy | {"model": "unrelated"}))
+            self.assertFalse(reopened.word_order.approved(opts, policy))
+            self.assertFalse(reopened.word_order.pending(opts.model_copy(update={"extras": 0}), policy))
+            self.assertFalse(reopened.word_order.pending(opts, policy | {"model": "unrelated"}))
             with self.assertRaises(practice_ready.RoundNotReady):
                 engine.start(opts, lambda _: None, cached_only=True)
             provider.available = False
             with mock.patch.object(provider, "solve", wraps=provider.solve) as solve:
                 session = engine.start(opts, lambda _: None)
             self.assertEqual(solve.call_count, int(stage == "solve"))
-            self.assertFalse(reopened.word_order_pending(opts, policy))
-            row = reopened.word_order_current(session)
+            self.assertFalse(reopened.word_order.pending(opts, policy))
+            row = reopened.word_order.current(session)
             self.assertEqual(json.loads(row["body_json"]), saved.draft.model_dump())
 
     def test_malformed_confirmation_retries_only_the_reviewer(self):
@@ -98,8 +98,8 @@ class StandbyTests(unittest.TestCase):
                 engine.start(opts, lambda _: None)
             self.assertEqual(confirm.call_count, 2)
             solve.assert_called_once()
-        self.assertEqual(len(self.db.word_order_pending(opts, policy)), 2)
-        self.assertFalse(self.db.word_order_stock(opts, policy))
+        self.assertEqual(len(self.db.word_order.pending(opts, policy)), 2)
+        self.assertFalse(self.db.word_order.approved(opts, policy))
         provider.available = False
         original = provider.confirm
         sizes = []
@@ -114,10 +114,10 @@ class StandbyTests(unittest.TestCase):
         with mock.patch.object(provider, "confirm", side_effect=interrupt_second), self.assertRaises(TimeoutError):
             engine.start(opts, lambda _: None)
         self.assertEqual(sizes, [1, 1])
-        self.assertEqual(len(self.db.word_order_stock(opts, policy)), 1)
-        self.assertEqual(len(self.db.word_order_pending(opts, policy)), 1)
+        self.assertEqual(len(self.db.word_order.approved(opts, policy)), 1)
+        self.assertEqual(len(self.db.word_order.pending(opts, policy)), 1)
         engine.start(opts, lambda _: None)
-        self.assertEqual(len(self.db.word_order_stock(opts, policy)), 2)
+        self.assertEqual(len(self.db.word_order.approved(opts, policy)), 2)
 
     def test_resize_preserves_eligible_work_and_ignores_changed_meanings(self):
         """Shrink to one saved draft, then change the remaining sense before resuming the larger round."""
@@ -129,9 +129,9 @@ class StandbyTests(unittest.TestCase):
             engine.start(opts, lambda _: None)
         provider.available = False
         engine.start(word_order.Options(count=1), lambda _: None, background=True)
-        (lookup, item), = self.db.word_order_pending(opts, policy).items()
+        (lookup, item), = self.db.word_order.pending(opts, policy).items()
         item.lexeme["meaning"] = "previous sense"
-        self.db.word_order_checkpoint(opts, policy, {lookup: item})
+        self.db.word_order.checkpoint(opts, policy, {lookup: item})
         provider.available = True
         with mock.patch.object(provider, "generate", wraps=provider.generate) as writer:
             engine.start(opts, lambda _: None)
@@ -164,7 +164,7 @@ class StandbyTests(unittest.TestCase):
         target, = writer.call_args.args[0]
         self.assertEqual(target["quality_feedback"], "Missing adjective")
         self.assertEqual(target["previous_draft"]["tiles"], first[0].tiles)
-        self.assertFalse(self.db.word_order_pending(opts, practice_ready.question_policy(engine)))
+        self.assertFalse(self.db.word_order.pending(opts, practice_ready.question_policy(engine)))
 
     def test_startup_prepares_unopened_word_order(self):
         """Pump desktop events without a click and open the resulting round offline."""
@@ -182,10 +182,10 @@ class StandbyTests(unittest.TestCase):
         finally:
             ready.stop()
             self.assertTrue(ready._pool.waitForDone(3000))
-        self.assertIsNone(self.db.word_order_active(opts.variant.value))
+        self.assertIsNone(self.db.word_order.active(opts.variant.value))
         provider.available = False
         session = ready.load_round(self.track, opts, engine, lambda _: None, fresh=False)
-        self.assertEqual(self.db.word_order_summary(session)["planned"], opts.count)
+        self.assertEqual(self.db.word_order.summary(session)["planned"], opts.count)
 
     def test_join_shows_worker_age_and_progress_immediately(self):
         """A panel opened after 75 seconds should not make a running job look newly started."""

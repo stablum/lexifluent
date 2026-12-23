@@ -31,7 +31,7 @@ class Progress(QtWidgets.QWidget):
     def refresh(self) -> None:
         """Plot graded observations only, e.g. a reported exercise does not affect accuracy."""
 
-        rows = self._db.word_order_results(self._variant)
+        rows = self._db.word_order.results(self._variant)
         days, skills = [], []
         if rows:
             for row in rows:

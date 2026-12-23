@@ -116,9 +116,9 @@ class PerformanceTests(unittest.TestCase):
         with mock.patch.object(ai_http, "_read", side_effect=respond):
             session = self.engine.start(self.opts, lambda _: None)
         self.assertEqual(len(reviews), 2)
-        row = self.db.word_order_current(session)
+        row = self.db.word_order.current(session)
         self.assertEqual(json.loads(row["body_json"])["learning_text"], correct)
-        answer = self.db.word_order_answer(row["id"], list(range(10)), 800)
+        answer = self.db.word_order.answer(row["id"], list(range(10)), 800)
         self.assertEqual(answer["outcome"], "correct")
         self.assertEqual(json.loads(answer["grade_json"])["partial"], 1.0)
 
