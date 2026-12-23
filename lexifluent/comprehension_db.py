@@ -111,6 +111,28 @@ class ComprehensionDbMixin(comprehension_review_db.ComprehensionReviewDbMixin):
                         "WHERE t.validation_json IS NOT NULL AND t.flagged_at IS NULL "
                         "ORDER BY t.id DESC LIMIT ?", (limit,))]
 
+    def comprehension_skills(self, direction: str) -> list[dict]:
+        """Count graded attempts and failures per skill, e.g. weak inference steers the next passage."""
+
+        with self._connect() as conn:
+            return [dict(row) for row in conn.execute("SELECT json_extract(q.body_json,'$.skill') AS skill,COUNT(*) AS attempts,"
+                        "SUM(p.outcome='wrong') AS failures FROM comprehension_presentations p JOIN comprehension_questions q ON q.id=p.question_id "
+                        "JOIN comprehension_sessions s ON s.id=p.session_id WHERE s.direction=? AND p.outcome IN ('correct','wrong') GROUP BY skill", (direction,))]
+
+    def comprehension_link_audio(self, passage_id: int, clips: dict[int, str]) -> None:
+        """Attach finished recordings by segment, e.g. clip 0 of an article maps to its cache key."""
+
+        with self._connect() as conn:
+            conn.executemany('INSERT OR IGNORE INTO comprehension_audio VALUES(?,?,?)',
+                             [(passage_id, idx, key) for idx, key in clips.items()])
+
+    def comprehension_played(self, session_id: str, row: dict, speed: str) -> None:
+        """Track actual listening separately from answers; e.g. replaying an article adds no daily-practice credit."""
+
+        with self._connect() as conn:
+            conn.execute('INSERT INTO comprehension_plays(session_id,cache_key,segment,speed,played_at) VALUES(?,?,?,?,?)',
+                         (session_id, row['cache_key'], row['index'], speed, time.time()))
+
     def comprehension_active(self, direction: str) -> str | None:
         """Restore each modality independently; e.g. a half-finished listening round survives reading practice."""
 

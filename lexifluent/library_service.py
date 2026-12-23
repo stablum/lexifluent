@@ -80,7 +80,7 @@ class LibraryService(
         self.paths = paths
         self.video_dir = self.out_dir / "videos"
         self.metadata_dir = self.out_dir / "metadata"
-        self.db = library_db.LibraryDb(self.out_dir / "library" / "catalog.sqlite3")
+        self.db = library_db.LibraryDb.at_root(self.out_dir)
         if pair is not None and pair != self.db.pair:
             raise ValueError(f"Catalog location does not match language pair {pair.key}")
         self.db.initialize()
@@ -252,7 +252,7 @@ class LibraryService(
         self.db.mark_metadata_attempt(video_id)
         report(i18n.tr("Reading queued metadata · {video_id}", video_id=video_id))
         try:
-            info = self._feed.video_info(f"https://www.youtube.com/watch?v={video_id}")
+            info = self._feed.video_info(youtube.watch_url(video_id))
         except task_cancel.CancelledError:
             raise
         except Exception as exc:
@@ -299,7 +299,7 @@ class LibraryService(
         existing = self.db.video(video_id)
         meta = existing.meta if existing else library_artifacts.MetadataSidecars(self.out_dir).get(video_id)
         if meta is None:
-            info = self._feed.video_info(f"https://www.youtube.com/watch?v={video_id}")
+            info = self._feed.video_info(youtube.watch_url(video_id))
             meta = info.meta
             if meta.identity.video_id != video_id:
                 raise ValueError("YouTube returned a different video")
@@ -675,15 +675,14 @@ class LibraryService(
 
         return self._playback.seek(video_id, seconds)
 
-    def stop_playback(self) -> bool:
-        """Close only the mpv session launched and tracked by this library.
+    def close(self) -> None:
+        """Quit this library's own mpv session, then save any pending word clicks.
 
-        Example: app shutdown calls `service.stop_playback()` before Qt exits.
+        Example: app shutdown calls `service.close()` before Qt exits.
         """
 
-        result = self._playback.quit()
+        self._playback.quit()
         self.vocabulary.close()
-        return result
 
     def _write_metadata(self, info: types.VideoInfo) -> None:
         """Keep the complete extractor sidecar for GUI-backfilled videos.
@@ -704,7 +703,7 @@ class LibraryService(
         """
 
         title = path.stem.removesuffix(f"[{video_id}]").strip() or video_id
-        ident = types.VideoIdentity(video_id, f"https://www.youtube.com/watch?v={video_id}", title)
+        ident = types.VideoIdentity(video_id, youtube.watch_url(video_id), title)
         origin = types.VideoOrigin("Unknown channel", None, None)
         details = types.VideoDetails(None, None, "", None, None)
         return types.VideoMeta(ident, origin, details)

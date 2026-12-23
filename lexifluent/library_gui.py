@@ -205,7 +205,7 @@ class LibraryWindow(
         self._schedule_metadata_backfill()
         self._media_timer.start(0)
         self.destroyed.connect(self._service.vocabulary.close)
-        self._service.vocabulary.resume()
+        self._service.vocabulary.start()
 
     def _watch_local_paths(self) -> None:
         """Watch a few output directories for local edits without disk polling.

@@ -98,6 +98,12 @@ class LibraryDb(
         self.path = path
         self.pair = language_pairs.LanguagePair.at_root(path.parent.parent)
 
+    @classmethod
+    def at_root(cls, root: Path) -> LibraryDb:
+        """Own the catalog's location, e.g. the app and CLI open the same file for one output root."""
+
+        return cls(root / "library" / "catalog.sqlite3")
+
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
         """Yield a short-lived WAL connection safe for background tasks.
@@ -363,22 +369,13 @@ class LibraryDb(
             for row in rows
         ]
 
-    def videos(
-        self,
-        *,
-        channel_id: int | None = None,
-    ) -> list[types.VideoRecord]:
+    def videos(self, *, channel_id: int | None = None) -> list[types.VideoRecord]:
         """Query one channel scope while leaving interactive filtering to Qt.
 
         Example: `db.videos(channel_id=1)` feeds every smart view for a channel.
         """
 
-        clauses: list[str] = []
-        params: list[object] = []
-        if channel_id is not None:
-            clauses.append("v.subscription_id=?")
-            params.append(channel_id)
-        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        where, params = ("", ()) if channel_id is None else ("WHERE v.subscription_id=?", (channel_id,))
         sql = f"""
             {_VIDEO_SELECT}
             {where}

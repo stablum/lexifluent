@@ -83,15 +83,8 @@ class Stock:
     def _session_texts(self, track, sessions: tuple) -> list[str]:
         """Read the prompt and approved answer without consuming a saved presentation."""
 
-        kind = track.kind
-        with self._db._connect() as conn:
-            active = conn.execute(
-                f"SELECT q.body_json FROM {kind}_presentations p "
-                f"JOIN {kind}_questions q ON q.id=p.question_id "
-                "WHERE p.session_id IN (?,?) AND q.flagged_at IS NULL AND p.outcome IS NOT 'invalid' "
-                "ORDER BY p.session_id IS NOT ?,p.outcome IS NOT NULL,p.ordinal", (*sessions, sessions[0])
-            ).fetchall()
-        return [text for row in active for text in _speech_texts(track, row['body_json'])]
+        bodies = self._db.practice_saved_bodies(track.kind, sessions)
+        return [text for body in bodies for text in _speech_texts(track, body)]
 
     def _reading(self, opts, engine) -> tuple[list[str], list[str]]:
         """Prepare visible prompts and passage text, e.g. the article is ready before Read passage aloud."""

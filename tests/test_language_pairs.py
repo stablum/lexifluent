@@ -315,7 +315,7 @@ class LanguagePairTests(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as tmp,
             ExitStack() as cleanup,
-            mock.patch.object(vocabulary_worker.VocabularyService, "resume"),
+            mock.patch.object(vocabulary_worker.VocabularyService, "start"),
             mock.patch.object(library_practice_ready.PracticeReady, "check"),
             mock.patch.object(ai_profiles, "_library_settings", ai_profiles.Settings()),
             mock.patch.object(ai_profiles, "environment_key", return_value=""),
@@ -407,7 +407,7 @@ class LanguagePairTests(unittest.TestCase):
         self.addCleanup(library_locale.install, qt, "en")
         with (
             tempfile.TemporaryDirectory() as tmp,
-            mock.patch.object(vocabulary_worker.VocabularyService, "resume"),
+            mock.patch.object(vocabulary_worker.VocabularyService, "start"),
             mock.patch.object(library_practice_ready.PracticeReady, "check"),
         ):
             registry = language_pairs.Registry(Path(tmp))
@@ -489,7 +489,7 @@ class LanguagePairTests(unittest.TestCase):
             mock.patch.object(ai_profiles, "load", return_value=settings),
             mock.patch.object(ai_profiles.provider_credentials, "get", return_value="test-token"),
             mock.patch("lexifluent.listening_voices.available", return_value=False),
-            mock.patch.object(vocabulary_worker.VocabularyService, "resume"),
+            mock.patch.object(vocabulary_worker.VocabularyService, "start"),
             mock.patch.object(ai_http.Request, "send", autospec=True, side_effect=respond) as send,
         ):
             registry = language_pairs.Registry(Path(tmp))
@@ -555,7 +555,7 @@ class LanguagePairTests(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as tmp,
             ExitStack() as cleanup,
-            mock.patch.object(vocabulary_worker.VocabularyService, "resume"),
+            mock.patch.object(vocabulary_worker.VocabularyService, "start"),
             mock.patch.object(library_practice_ready.PracticeReady, "check"),
         ):
             base = Path(tmp)

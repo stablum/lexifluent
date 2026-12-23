@@ -302,7 +302,7 @@ class AccretionTests(unittest.TestCase):
             conn.execute("DELETE FROM vocab_audits")
         service = vocabulary_worker.VocabularyService(self.db, auditor=self.provider)
         try:
-            service.resume()
+            service.start()
             test_vocabulary.wait_for(lambda: "markt" in {word["lemma"] for word in self.db.word_candidates("to_learning")})
         finally:
             service.close()

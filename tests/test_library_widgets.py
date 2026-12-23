@@ -1200,7 +1200,7 @@ class TrayLifetimeTests(unittest.TestCase):
         self.addCleanup(self._app.setProperty, "restartRequested", False)
         with tempfile.TemporaryDirectory() as tmp:
             service = library_service.LibraryService(Path(tmp), {"python": Path(sys.executable)})
-            with mock.patch.object(service.vocabulary, "resume"):
+            with mock.patch.object(service.vocabulary, "start"):
                 window = library_gui.LibraryWindow(service)
             try:
                 tray = window._tray_menu.actions()
@@ -1255,7 +1255,7 @@ class TrayLifetimeTests(unittest.TestCase):
             service = library_service.LibraryService(Path(tmp), {"python": Path(sys.executable)})
             service.db.set_setting("minimize_to_tray", True)
             service.db.set_setting("tray_hint_shown", True)
-            with mock.patch.object(service.vocabulary, "resume"):
+            with mock.patch.object(service.vocabulary, "start"):
                 window = library_gui.LibraryWindow(service)
             try:
                 window.set_pair_menu(lambda: None)
@@ -1333,7 +1333,7 @@ class TrayLifetimeTests(unittest.TestCase):
             task.cancel.assert_called_once_with(preserve_work=True)
         window._pool.clear.assert_called_once_with()
         window._playback_pool.clear.assert_called_once_with()
-        window._service.stop_playback.assert_called_once_with()
+        window._service.close.assert_called_once_with()
 
 
 if __name__ == "__main__":

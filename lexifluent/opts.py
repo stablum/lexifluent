@@ -105,6 +105,13 @@ def uses_openai_reference_translation(args: argparse.Namespace) -> bool:
     return getattr(args, "reference_translation_provider", "openai") == "openai"
 
 
+def makes_reference(args: argparse.Namespace) -> bool:
+    """Check whether a run writes reference subtitles, e.g. not when both languages are the same."""
+
+    pair = language_pair(args)
+    return args.reference_subs and args.task == "transcribe" and pair.learning != pair.reference
+
+
 def should_compact_subtitles(args: argparse.Namespace, *, is_reference: bool) -> bool:
     """Centralize compaction routing so primary and reference cues stay aligned.
 
@@ -113,13 +120,10 @@ def should_compact_subtitles(args: argparse.Namespace, *, is_reference: bool) ->
 
     if args.compact_subs == "none":
         return False
-    if is_reference and uses_openai_reference_translation(args):
-        return False
-    if not is_reference and getattr(args, "compact_primary_for_openai_translation", False):
-        return True
-    if args.compact_subs == "all":
-        return True
-    return is_reference
+    translated = uses_openai_reference_translation(args)
+    if is_reference:
+        return not translated  # Translated cues copy the primary's finished timing.
+    return args.compact_subs == "all" or (translated and makes_reference(args))
 
 
 def should_soften_period_boundaries(args: argparse.Namespace, *, is_reference: bool) -> bool:

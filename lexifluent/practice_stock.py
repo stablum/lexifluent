@@ -104,6 +104,16 @@ class StockDbMixin:
                                                    and practice_ready.approved(row, policy) for row in rows)
             return [{**dict(row), **json.loads(row["display_json"])} for row in rows] if valid else []
 
+    def practice_saved_bodies(self, kind: str, sessions: tuple) -> list[str]:
+        """Read an active and a review round without exposing them, e.g. unanswered active questions come first."""
+
+        with self._connect() as conn:
+            return [row[0] for row in conn.execute(
+                f"SELECT q.body_json FROM {kind}_presentations p "
+                f"JOIN {kind}_questions q ON q.id=p.question_id "
+                "WHERE p.session_id IN (?,?) AND q.flagged_at IS NULL AND p.outcome IS NOT 'invalid' "
+                "ORDER BY p.session_id IS NOT ?,p.outcome IS NOT NULL,p.ordinal", (*sessions, sessions[0]))]
+
     @staticmethod
     def _practice_consume_stock(conn, kind: str, direction: str = "") -> None:
         """Consume a standby round in the session creation transaction; e.g. a crash cannot play the same spare twice."""

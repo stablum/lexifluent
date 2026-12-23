@@ -5,7 +5,6 @@ Example: correct target meanings can back off while a sentence with a syntax mis
 
 from __future__ import annotations
 
-import json
 import operator
 import time
 

@@ -41,7 +41,7 @@ def main() -> int:
         out_dir = opts.output_root(args, base)
         app_root = language_pairs.output_base(out_dir)
         if args.library_ai:
-            db = library_db.LibraryDb(app_root / "library" / "catalog.sqlite3")
+            db = library_db.LibraryDb.at_root(app_root)
             settings = ai_profiles.load(db) if db.path.is_file() else ai_profiles.Settings()
             args._ai_settings = settings
             args.model, args.device = settings.local_model, settings.local_device

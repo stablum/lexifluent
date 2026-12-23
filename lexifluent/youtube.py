@@ -215,6 +215,12 @@ def youtube_video_id(url: str) -> str | None:
     return None
 
 
+def watch_url(video_id: str) -> str:
+    """Build the canonical link for a known ID, e.g. for metadata lookups and the details panel."""
+
+    return f"https://www.youtube.com/watch?v={video_id}"
+
+
 def youtube_id_matches_video_file(path: Path, video_id: str) -> bool:
     """Check canonical and old title-with-ID cache filename forms.
 

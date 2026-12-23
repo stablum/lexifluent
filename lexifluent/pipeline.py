@@ -348,10 +348,6 @@ class PipelineRunner:
             archive=self._dirs.subs / f"{video_base}.srt",
         )
         pair = opts.language_pair(self._args)
-        make_reference = self._args.reference_subs and self._args.task == "transcribe" and pair.learning != pair.reference
-        self._args.compact_primary_for_openai_translation = (
-            make_reference and opts.uses_openai_reference_translation(self._args)
-        )
         reference_pair = subtitle_files.SubtitlePair(
             sidecar=language_pairs.subtitle_path(subtitle_base.with_stem(video_base), pair.reference),
             archive=language_pairs.subtitle_path(self._dirs.subs / f"{video_base}.mkv", pair.reference),
@@ -363,7 +359,7 @@ class PipelineRunner:
             audio=audio_path,
             primary=primary_pair,
             reference=reference_pair,
-            make_reference=make_reference,
+            make_reference=opts.makes_reference(self._args),
             chapters=chapter_files,
             make_chapters=bool(getattr(self._args, "chapters", False)),
         )
@@ -602,7 +598,7 @@ class PipelineRunner:
 
         print()
         print("Opening in mpv with subtitles...")
-        db = library_db.LibraryDb(self._dirs.video.parent / "library" / "catalog.sqlite3")
+        db = library_db.LibraryDb.at_root(self._dirs.video.parent)
         db.initialize()
         service = vocabulary_worker.VocabularyService(db, vocabulary_translate.WordTranslator(self._args))
         source = vocabulary.Source.local(run_yields.video)
@@ -618,7 +614,7 @@ class PipelineRunner:
         pair = opts.language_pair(self._args)
         capture = vocabulary_playback.WordCapture(service, source, pair.learning, reference=pair.reference)
         try:
-            service.resume()
+            service.start()
             playback.play_video(
                 run_yields.video, run_yields.srt_paths(), playback.PlaybackPrefs.from_args(self._args),
                 playback.PlaybackSession(chapter_path=chapter_path, words=capture),

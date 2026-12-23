@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from lexifluent import opts
 from lexifluent import srt
 from lexifluent import subtitle_files
 
@@ -126,6 +127,21 @@ class SubtitlePairTests(unittest.TestCase):
         self.assertTrue(srt.terminal_period_is_soft('We were in.', 'Rome for a week.', args, is_reference=False))
         self.assertFalse(srt.terminal_period_is_soft('So war es in.', 'Rom blieb ruhig.', args, is_reference=True))
 
+    def test_primary_is_compacted_only_when_its_cues_get_translated(self) -> None:
+        """Derive routing from the options alone, e.g. a same-language run has no translation to align with."""
+
+        args = self._args(compact_subs="reference")
+        args.reference_subs, args.task, args.language, args.reference_language = True, "transcribe", "nl", "en"
+        self.assertTrue(opts.should_compact_subtitles(args, is_reference=False))
+        self.assertFalse(opts.should_compact_subtitles(args, is_reference=True))
+        for name, value in (("reference_subs", False), ("task", "translate"), ("reference_language", "nl"),
+                            ("reference_translation_provider", "whisper"), ("compact_subs", "none")):
+            with self.subTest(name=name):
+                changed = argparse.Namespace(**(vars(args) | {name: value}))
+                self.assertFalse(opts.should_compact_subtitles(changed, is_reference=False))
+        args.reference_translation_provider = "whisper"
+        self.assertTrue(opts.should_compact_subtitles(args, is_reference=True))
+
     def _args(self, *, compact_subs: str) -> argparse.Namespace:
         """Build the option namespace used by subtitle pair transforms.
 
@@ -134,7 +150,6 @@ class SubtitlePairTests(unittest.TestCase):
 
         return argparse.Namespace(
             compact_subs=compact_subs,
-            compact_primary_for_openai_translation=False,
             compact_soft_periods="none",
             reference_translation_provider="openai",
             compact_gap=0.5,

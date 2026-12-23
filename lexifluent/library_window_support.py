@@ -647,7 +647,7 @@ class WindowRuntimeMixin(library_window_menus.MenusMixin):
                 task.cancel(preserve_work=True)
         self._pool.clear()
         self._playback_pool.clear()
-        self._service.stop_playback()
+        self._service.close()
 
     def closeEvent(self, event: QtGui.QCloseEvent) -> None:
         """Hide to the tray when configured so twelve-hour checks continue.

@@ -206,10 +206,7 @@ class ComprehensionService:
     def _generate(self, opts: comp.Options, words: list[dict], report, *, reason: str, pending: dict | None) -> dict:
         """Checkpoint a fresh exercise, e.g. review errors guide it without copying the rejected text."""
 
-        with self._db._connect() as conn:
-            skills = [dict(row) for row in conn.execute("SELECT json_extract(q.body_json,'$.skill') AS skill,COUNT(*) AS attempts,"
-                        "SUM(p.outcome='wrong') AS failures FROM comprehension_presentations p JOIN comprehension_questions q ON q.id=p.question_id "
-                        "JOIN comprehension_sessions s ON s.id=p.session_id WHERE s.direction=? AND p.outcome IN ('correct','wrong') GROUP BY skill", (opts.direction.value,))]
+        skills = self._db.comprehension_skills(opts.direction.value)
         document = dict(options=json.loads(opts.content_key()), words=words, weak_skills=skills,
                         recent_titles=self._db.comprehension_recent(), previous_rejection=reason)
         report(i18n.tr('Preparing a passage with exactly the requested questions…'))

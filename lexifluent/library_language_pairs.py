@@ -34,7 +34,7 @@ class Sessions(QtCore.QObject):
         self._paths = paths
         self._sessions = {}
         self._pipeline_lane = threading.Lock()
-        self._app_settings = library_db.LibraryDb(registry.base / "library" / "catalog.sqlite3")
+        self._app_settings = library_db.LibraryDb.at_root(registry.base)
         self._app_settings.initialize()
         ai_profiles.use_library_settings(ai_profiles.load(self._app_settings))
         self._new_release: releases.Release | None = None

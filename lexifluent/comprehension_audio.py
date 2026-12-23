@@ -5,7 +5,6 @@ Example: a five-paragraph article never becomes one oversized Zonos generation.
 
 import re
 import textwrap
-import time
 
 from lexifluent import i18n
 from lexifluent import listening_tts
@@ -43,9 +42,7 @@ class Audio:
         passage = self._db.comprehension_passage(passage_id)['content']
         parts = segments(passage['paragraphs'])
         assets = listening_tts.Recordings(self._db).prepare(self._engine(preset), [p['text'] for p in parts], report)
-        with self._db._connect() as conn:
-            conn.executemany('INSERT OR IGNORE INTO comprehension_audio VALUES(?,?,?)',
-                             [(passage_id, part['index'], assets[part['text']]) for part in parts])
+        self._db.comprehension_link_audio(passage_id, {part['index']: assets[part['text']] for part in parts})
 
     def rows(self, passage_id: int, *, preset=None) -> list[dict]:
         """Return playback metadata without requiring a visible transcript; e.g. progress labels show paragraph numbers only."""
@@ -76,10 +73,3 @@ class Audio:
             return listening_tts.digest(row['paths'][speed]) == row[speed + '_sha256']
         except OSError:
             return False
-
-    def played(self, session_id: str, row: dict, speed: str) -> None:
-        """Track actual listening separately from answers; e.g. replaying an article adds no daily-practice credit."""
-
-        with self._db._connect() as conn:
-            conn.execute('INSERT INTO comprehension_plays(session_id,cache_key,segment,speed,played_at) VALUES(?,?,?,?,?)',
-                         (session_id, row['cache_key'], row['index'], speed, time.time()))

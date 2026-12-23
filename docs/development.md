@@ -117,7 +117,7 @@ and skipping ordinary short pauses. Run them without CUDA with:
 Check compaction routing for default OpenAI mode:
 
 ```powershell
-python -c "import argparse; from lexifluent import opts; args=argparse.Namespace(compact_subs='reference', reference_translation_provider='openai', compact_primary_for_openai_translation=True); print(opts.should_compact_subtitles(args, is_reference=False)); print(opts.should_compact_subtitles(args, is_reference=True))"
+python -c "import argparse; from lexifluent import opts; args=argparse.Namespace(compact_subs='reference', reference_translation_provider='openai', reference_subs=True, task='transcribe'); print(opts.should_compact_subtitles(args, is_reference=False)); print(opts.should_compact_subtitles(args, is_reference=True))"
 ```
 
 Expected output:

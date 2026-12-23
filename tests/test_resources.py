@@ -139,7 +139,7 @@ class ResourceTests(unittest.TestCase):
         """Open the real tab, render nonempty charts, and return after visiting Library."""
 
         app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(vocabulary_worker.VocabularyService, "resume"):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(vocabulary_worker.VocabularyService, "start"):
             root = Path(tmp)
             usage.Ledger(root).add(usage.Entry(
                 date.today(), usage.Kind.TEXT, "Provider", "test-model",

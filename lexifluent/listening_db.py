@@ -144,6 +144,12 @@ class ListeningDbMixin:
             conn.execute("INSERT OR IGNORE INTO listening_audio VALUES(?,?)",
                          (question_id, key))
 
+    def listening_link(self, clips: dict[int, str]) -> None:
+        """Attach finished recordings to their questions, e.g. two questions can share one cache key."""
+
+        with self._connect() as conn:
+            conn.executemany('INSERT OR IGNORE INTO listening_audio VALUES(?,?)', clips.items())
+
     def listening_play(self, presentation_id: int, speed: str, *, cache_key: str | None = None) -> None:
         """Record only successfully started playback of a visible question; e.g. a post-correction replay is not pre-answer assistance."""
 

@@ -409,7 +409,6 @@ class PracticeDbMixin:
     def practice_flag(self, presentation_id: int) -> None:
         """Quarantine an unclear question and remove its grading influence; e.g. report an AI synonym error."""
 
-        from lexifluent import practice
 
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")

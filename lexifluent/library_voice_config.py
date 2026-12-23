@@ -6,7 +6,6 @@ Example: enable Piper and two Zonos characters, preview them, then switch instan
 import hashlib
 import uuid
 import wave
-from pathlib import Path
 
 from PySide6 import QtCore
 from PySide6 import QtGui

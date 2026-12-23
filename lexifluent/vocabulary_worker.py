@@ -72,11 +72,6 @@ class VocabularyService:
                 raise RuntimeError("vocabulary capture is closing")
             self._queue.put(Capture(selection, notify))
 
-    def resume(self) -> None:
-        """Recover durable work only when it exists; e.g. no polling thread for a fresh library."""
-
-        self.start()
-
     def retry(self) -> int:
         """Wake failed translations after a user retry; e.g. repaired API credentials."""
 

@@ -282,7 +282,7 @@ class DetailPanel(QtWidgets.QFrame):
         video_id = meta.identity.video_id
         link = html.escape(video_id)
         if youtube.YOUTUBE_VIDEO_ID_RE.fullmatch(video_id):
-            link = f'<a href="https://www.youtube.com/watch?v={video_id}">{video_id}</a>'
+            link = f'<a href="{youtube.watch_url(video_id)}">{video_id}</a>'
         facts = [
             html.escape(meta.origin.channel),
             html.escape(i18n.tr('Published {published}', published=published)),

@@ -294,8 +294,7 @@ class AudioCache:
 
         texts = {row['id']: json.loads(row['body_json'])['learning_text'] for row in questions}
         assets = Recordings(self._db).prepare(engine, list(texts.values()), report)
-        with self._db._connect() as conn:
-            conn.executemany('INSERT OR IGNORE INTO listening_audio VALUES(?,?)', [(qid, assets[text]) for qid, text in texts.items()])
+        self._db.listening_link({qid: assets[text] for qid, text in texts.items()})
 
 
 class AudioProgress:

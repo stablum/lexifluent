@@ -6,7 +6,6 @@ Example: zekerder for veiliger teaches both zeker/certain and veilig/safe.
 from __future__ import annotations
 
 from collections.abc import Container
-from typing import Literal
 
 import pydantic as pd
 

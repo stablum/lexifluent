@@ -327,6 +327,9 @@ Other structural data models are deliberately close to their behavior:
 - `VideoRecord` adds subscription ownership, optional `LocalMedia`, and optional
   durable `PlaybackState` to that metadata.
 - `LibraryDb` composes cohesive SQL mixins, retaining one catalog and transaction boundary.
+  `LibraryDb.at_root` alone knows where an output root keeps its catalog. Services call
+  its named methods instead of writing SQL; only the correction queue and the
+  statistics modules still open a connection for their own queries.
 
 ## Responsiveness And Derived-State Safety
 

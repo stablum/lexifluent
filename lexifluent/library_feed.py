@@ -169,7 +169,7 @@ def video_meta(info: dict[str, Any], parent: dict[str, Any] | None = None) -> ty
 
     url = str(info.get("webpage_url") or info.get("url") or "")
     if not youtube.youtube_video_id(url):
-        url = f"https://www.youtube.com/watch?v={video_id}"
+        url = youtube.watch_url(video_id)
     title = str(info.get("title") or video_id)
     channel = str(
         info.get("channel")
