@@ -50,64 +50,41 @@ class CleanupDbMixin:
         norm = vocabulary.normalized(lemma.strip())
         return conn.execute("SELECT 1 FROM vocab_exclusions WHERE language=? AND lemma_norm=?", (language, norm)).fetchone() is None
 
-    def remove_vocabulary(self, decisions: list[dict]) -> list[str]:
-        """Archive exact source links and retire cached exercises atomically; e.g. original answers and review logs survive cleanup."""
+    def _exclude_words(self, conn, decisions: list[dict]) -> list[tuple[str, list[int]]]:
+        """Archive exact source links and return each lemma with its lookups; e.g. one spelling removed in two languages stays two entries."""
 
         removed, now = [], time.time()
-        with self._connect() as conn:
-            conn.execute("BEGIN IMMEDIATE")
-            for decision in decisions:
-                language, lemma = decision["language"], vocabulary.normalized(decision["lemma"])
-                if not decision["reason"].strip() or not decision["evidence"]:
-                    raise ValueError("Removal needs reviewed contextual evidence")
-                if not self._word_allowed(conn, language, lemma):
-                    continue
-                ids = [row[0] for row in conn.execute(
-                    "SELECT l.id FROM vocab_lookups l JOIN vocab_words w ON w.id=l.word_id "
-                    "WHERE w.language=? AND (w.normalized=? OR l.lemma_norm=?)", (language, lemma, lemma))]
-                if not ids:
-                    raise ValueError(f"Unknown vocabulary identity: {lemma}")
-                key = json.dumps(ids)
-                keep = decision.get("keep_components", [])
-                components = conn.execute(
-                    "SELECT d.lookup_id,d.parent,l.lemma_norm FROM vocab_additions d JOIN vocab_audit_sources a ON a.id=d.source_id "
-                    "JOIN vocab_lookups l ON l.id=d.lookup_id WHERE d.role='component' "
-                    "AND a.lookup_id IN (SELECT value FROM json_each(?))", (key,)).fetchall()
-                for word in components:
-                    if word["lemma_norm"] in keep:
-                        conn.execute("INSERT OR IGNORE INTO vocab_retained_components VALUES(?,?,?,?)",
-                                     (word["lookup_id"], word["parent"], "Independently reviewed valid word; parent entry removed.", now))
-                archived = {}
-                for table in ("vocab_clicks", "vocab_error_words", "vocab_additions", "verb_vocab_links"):
-                    archived[table] = [dict(row) for row in conn.execute(
-                        f"SELECT * FROM {table} WHERE lookup_id IN (SELECT value FROM json_each(?))", (key,))]
-                    conn.execute(f"DELETE FROM {table} WHERE lookup_id IN (SELECT value FROM json_each(?))", (key,))
-                conn.execute("INSERT INTO vocab_exclusions VALUES(?,?,?,?,?,?)",
-                             (language, lemma, decision["reason"], json.dumps(decision["evidence"], ensure_ascii=False),
-                              json.dumps(archived, ensure_ascii=False), now))
-                self._retire_word_questions(conn, key, lemma)
-                removed.append(lemma)
-            for kind in ("practice", "sentence", "verb", "word_order"):
-                conn.execute(f"UPDATE {kind}_presentations SET outcome='invalid' WHERE outcome IS NULL AND question_id IN ("
-                             f"SELECT id FROM {kind}_questions WHERE flagged_at IS NOT NULL)")
-            self._practice_complete(conn)
-            self._sentence_complete(conn)
-            self._verb_complete(conn)
-            self.word_order.close_rounds(conn, "completed")
+        for decision in decisions:
+            language, lemma = decision["language"], vocabulary.normalized(decision["lemma"])
+            if not decision["reason"].strip() or not decision["evidence"]:
+                raise ValueError("Removal needs reviewed contextual evidence")
+            if not self._word_allowed(conn, language, lemma):
+                continue
+            ids = [row[0] for row in conn.execute(
+                "SELECT l.id FROM vocab_lookups l JOIN vocab_words w ON w.id=l.word_id "
+                "WHERE w.language=? AND (w.normalized=? OR l.lemma_norm=?)", (language, lemma, lemma))]
+            if not ids:
+                raise ValueError(f"Unknown vocabulary identity: {lemma}")
+            key = json.dumps(ids)
+            keep = decision.get("keep_components", [])
+            components = conn.execute(
+                "SELECT d.lookup_id,d.parent,l.lemma_norm FROM vocab_additions d JOIN vocab_audit_sources a ON a.id=d.source_id "
+                "JOIN vocab_lookups l ON l.id=d.lookup_id WHERE d.role='component' "
+                "AND a.lookup_id IN (SELECT value FROM json_each(?))", (key,)).fetchall()
+            for word in components:
+                if word["lemma_norm"] in keep:
+                    conn.execute("INSERT OR IGNORE INTO vocab_retained_components VALUES(?,?,?,?)",
+                                 (word["lookup_id"], word["parent"], "Independently reviewed valid word; parent entry removed.", now))
+            archived = {}
+            for table in ("vocab_clicks", "vocab_error_words", "vocab_additions", "verb_vocab_links"):
+                archived[table] = [dict(row) for row in conn.execute(
+                    f"SELECT * FROM {table} WHERE lookup_id IN (SELECT value FROM json_each(?))", (key,))]
+                conn.execute(f"DELETE FROM {table} WHERE lookup_id IN (SELECT value FROM json_each(?))", (key,))
+            conn.execute("INSERT INTO vocab_exclusions VALUES(?,?,?,?,?,?)",
+                         (language, lemma, decision["reason"], json.dumps(decision["evidence"], ensure_ascii=False),
+                          json.dumps(archived, ensure_ascii=False), now))
+            removed.append((lemma, ids))
         return removed
-
-    @staticmethod
-    def _retire_word_questions(conn, key: str, lemma: str) -> None:
-        """Retire cached teaching material while retaining answered snapshots; e.g. an excluded target cannot remain in standby stock."""
-
-        now = time.time()
-        for kind in ("practice", "word_order"):
-            conn.execute(f"UPDATE {kind}_questions SET flagged_at=COALESCE(flagged_at,?) "
-                         "WHERE lookup_id IN (SELECT value FROM json_each(?))", (now, key))
-        conn.execute("UPDATE sentence_questions SET flagged_at=COALESCE(flagged_at,?) WHERE id IN ("
-                     "SELECT question_id FROM sentence_question_words WHERE lookup_id IN (SELECT value FROM json_each(?)))", (now, key))
-        conn.execute("UPDATE verb_questions SET flagged_at=COALESCE(flagged_at,?) WHERE target_id IN ("
-                     "SELECT t.id FROM verb_targets t JOIN verb_lemmas v ON v.id=t.verb_id WHERE v.lemma=?)", (now, lemma))
 
     def repair_vocabulary(self, repairs: list[dict]) -> list[dict]:
         """Correct established spellings in place, restoring any quarantine first; e.g. eindoordeel keeps its original word review."""

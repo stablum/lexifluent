@@ -24,6 +24,20 @@ LEFT JOIN sentence_feedback_views v ON v.presentation_id=p.id
 """
 
 
+def decode(row) -> dict | None:
+    """Decode the original bilingual and grading snapshots; e.g. no re-generation occurs when resuming."""
+
+    if row is None:
+        return None
+    result = dict(row)
+    result["content"] = json.loads(result.pop("body_json"))
+    validation = result.pop("validation_json")
+    if result["direction"] == "dictation":
+        result["meaning_links"] = json.loads(validation).get("links", [])
+    result["grade"] = json.loads(result["grade_json"]) if result["grade_json"] else None
+    return result
+
+
 class SentenceDbMixin(sentence_review_db.SentenceReviewDbMixin):
     """Own durable sentence lifecycle; e.g. resuming a pending answer needs no language-provider call."""
 
@@ -136,20 +150,6 @@ class SentenceDbMixin(sentence_review_db.SentenceReviewDbMixin):
                              [(session_id, row["id"], idx) for idx, row in enumerate(questions, 1)])
         return session_id
 
-    @staticmethod
-    def _sentence_row(row) -> dict | None:
-        """Decode the original bilingual and grading snapshots; e.g. no re-generation occurs when resuming."""
-
-        if row is None:
-            return None
-        result = dict(row)
-        result["content"] = json.loads(result.pop("body_json"))
-        validation = result.pop("validation_json")
-        if result["direction"] == "dictation":
-            result["meaning_links"] = json.loads(validation).get("links", [])
-        result["grade"] = json.loads(result["grade_json"]) if result["grade_json"] else None
-        return result
-
     def sentence_active(self, direction: str | None = None) -> str | None:
         """Find a resumable session without counting exposure; e.g. viewing statistics stays read-only."""
 
@@ -165,7 +165,7 @@ class SentenceDbMixin(sentence_review_db.SentenceReviewDbMixin):
             row = conn.execute(PRESENTATION + " WHERE p.id=?", (presentation_id,)).fetchone()
         if row is None:
             raise ValueError("Unknown sentence exercise")
-        return self._sentence_row(row)
+        return decode(row)
 
     def sentence_current(self, session_id: str) -> dict | None:
         """Timestamp only the next visible unresolved question; e.g. an API response on another tab adds no exposure."""
@@ -177,7 +177,7 @@ class SentenceDbMixin(sentence_review_db.SentenceReviewDbMixin):
             if row is None:
                 return None
             conn.execute("UPDATE sentence_presentations SET shown_at=COALESCE(shown_at,?) WHERE id=?", (time.time(), row["id"]))
-            return self._sentence_row(conn.execute(PRESENTATION + " WHERE p.id=?", (row["id"],)).fetchone())
+            return decode(conn.execute(PRESENTATION + " WHERE p.id=?", (row["id"],)).fetchone())
 
     def sentence_submit(self, presentation_id: int, answer: str, elapsed_ms: int) -> dict:
         """Commit the exact first attempt before remote correction; e.g. double Enter cannot duplicate answers or lose a draft on timeout."""
@@ -192,13 +192,13 @@ class SentenceDbMixin(sentence_review_db.SentenceReviewDbMixin):
             if row is None or row["shown_at"] is None:
                 raise ValueError("This sentence has not been shown")
             if row["answer_text"] is not None or row["outcome"] is not None:
-                return self._sentence_row(row)
+                return decode(row)
             if row["status"] != "active":
                 raise ValueError("This sentence round has ended")
             conn.execute("UPDATE sentence_presentations SET answer_text=?,answered_at=?,elapsed_ms=? WHERE id=?",
                          (answer, time.time(), elapsed_ms, presentation_id))
             written_review_db.enqueue(conn, "sentence", presentation_id)
-            return self._sentence_row(conn.execute(PRESENTATION + " WHERE p.id=?", (presentation_id,)).fetchone())
+            return decode(conn.execute(PRESENTATION + " WHERE p.id=?", (presentation_id,)).fetchone())
 
     def sentence_summary(self, session_id: str) -> dict:
         """Keep planned, shown, submitted and graded counts separate; e.g. pending corrections never become failures."""

@@ -87,7 +87,7 @@ class AccretionDbMixin:
             rows = conn.execute(sentence_db.PRESENTATION + " WHERE p.outcome='wrong' AND s.direction='dictation' AND NOT EXISTS("
                                 "SELECT 1 FROM vocab_audit_sources a WHERE a.sentence_id=p.id)").fetchall()
             for row in rows:
-                self._accretion_mistake(conn, "listening", self._sentence_row(row))
+                self._accretion_mistake(conn, "listening", sentence_db.decode(row))
 
     def accretion_claim(self, owner: str, *, kind: str | None = None) -> list[dict]:
         """Lease one stage of a bounded batch across processes; e.g. verifier retry never regenerates saved proposals."""

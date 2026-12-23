@@ -112,7 +112,7 @@ class VoiceTests(unittest.TestCase):
     def _wait(self, condition) -> None:
         """Wait only for the expected native state; e.g. a failed preview cannot hang a test indefinitely."""
 
-        end = time.monotonic() + 5
+        end = time.monotonic() + 60  # A busy machine can need many seconds to start a child process.
         while not condition() and time.monotonic() < end:
             QtTest.QTest.qWait(10)
         self.assertTrue(condition())

@@ -460,6 +460,21 @@ class AccretionTests(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT outcome FROM practice_presentations WHERE id=?", (row["id"],)).fetchone()[0], "wrong")
             self.assertFalse(conn.execute("PRAGMA foreign_key_check").fetchall())
 
+    def test_cleanup_retires_exercises_for_the_same_spelling_in_two_languages(self) -> None:
+        """Keep equal spellings apart within one sweep; e.g. an English winkel cannot shield the Dutch exercise."""
+
+        lookup_id = self._quiz()["lookup_id"]
+        with self.db._connect() as conn:
+            word_id = conn.execute("INSERT INTO vocab_words(language,normalized) VALUES('en','winkel')").lastrowid
+            conn.execute("INSERT INTO vocab_lookups(cache_key,word_id,context_json,model,reasoning,prompt_version,updated_at) "
+                         "VALUES('en:winkel',?,'{}','fixture','low',1,0)", (word_id,))
+        removed = self.db.remove_vocabulary([dict(language=language, lemma="winkel", reason="Synthetic misread word.", evidence=["fixture"])
+                                             for language in ("nl", "en")])
+        self.assertEqual(removed, ["winkel", "winkel"])
+        with self.db._connect() as conn:
+            flags = [row[0] for row in conn.execute("SELECT flagged_at FROM practice_questions WHERE lookup_id=?", (lookup_id,))]
+        self.assertTrue(flags and all(flags))
+
     def test_cleanup_can_independently_retain_valid_constituents(self) -> None:
         """Avoid losing good vocabulary when its parent was bogus; e.g. verified fiets and band remain unassessed."""
 

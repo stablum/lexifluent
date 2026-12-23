@@ -54,7 +54,7 @@ class SentenceReviewDbMixin:
             if raw is None or raw["answer_text"] is None:
                 raise ValueError("This exercise has no submitted answer")
             if raw["outcome"] is not None:
-                return self._sentence_row(raw)
+                return sentence_db.decode(raw)
             row = dict(raw)
             if row["flagged_at"] is not None:
                 raise ValueError("This sentence exercise has been reported")
@@ -88,7 +88,7 @@ class SentenceReviewDbMixin:
             conn.execute("UPDATE sentence_question_states SET card_json=?,due_at=? WHERE question_id=?",
                          (latest["after_json"], latest["due_at"], row["question_id"]))
             self._sentence_complete(conn)
-            return self._sentence_row(conn.execute(sentence_db.PRESENTATION + " WHERE p.id=?", (presentation_id,)).fetchone())
+            return sentence_db.decode(conn.execute(sentence_db.PRESENTATION + " WHERE p.id=?", (presentation_id,)).fetchone())
 
     def _sentence_assess(self, conn, row: dict, grade, policy) -> None:
         """Persist lexical meaning, inflection and localized errors; e.g. a wrong supporting article does not fail unrelated vocabulary."""

@@ -132,23 +132,3 @@ class LearningDbMixin:
                                lexeme.meaning, lexeme.lemma, norm, lexeme.meaning, lexeme.part_of_speech,
                                note, "", row["answered_at"]))
         return conn.execute("SELECT id FROM vocab_lookups WHERE cache_key=?", (key,)).fetchone()[0]
-
-    def learning_recover(self, kind: str, presentation_id: int, provider=None) -> None:
-        """Enrich an existing graded attempt once; e.g. the user's earlier safer/certain example gets the new shared treatment."""
-
-        from lexifluent import vocabulary_learning
-
-        if self.learning_captured(kind, presentation_id):
-            return
-        get = self.practice_op(kind, "get")
-        row = get(presentation_id)
-        if row is None or row["outcome"] not in {"correct", "wrong"}:
-            raise ValueError("Only a valid graded attempt can add vocabulary")
-        provider = provider or vocabulary_learning.LearningGenerator(pair=self.pair)
-        corrections = provider.extract(vocabulary_learning.document(kind, row))
-        with self._connect() as conn:
-            conn.execute("BEGIN IMMEDIATE")
-            current = get(presentation_id)
-            if current["outcome"] not in {"correct", "wrong"}:
-                raise ValueError("The exercise was reported during vocabulary recovery")
-            self._learning_save(conn, kind, current, corrections, {"model": provider.model, "reasoning": provider.reasoning})

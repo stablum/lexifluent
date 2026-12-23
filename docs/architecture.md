@@ -223,7 +223,8 @@ High-level groups:
 | `lexifluent.vocabulary_translate` | Strict contextual English glosses through the existing OpenAI client. |
 | `lexifluent.vocabulary_accretion`, `vocabulary_accretion_worker` | Batched lexical discovery, exact compound structure checks, independent positive-proposal verification and resumable background execution. |
 | `lexifluent.vocabulary_accretion_db`, `vocabulary_accretion_schema` | Cached audit stages, source validity, derived-word provenance, transferred quiz failures and unassessed dictation discoveries. |
-| `lexifluent.vocabulary_cleanup` | Reviewed spelling repairs, reversible exclusions, independently retained constituents and retirement of affected cached teaching material. |
+| `lexifluent.vocabulary_cleanup` | Reviewed spelling repairs, reversible exclusions and independently retained constituents. |
+| `lexifluent.vocabulary_maintenance` | Repairs that span vocabulary and practice in one transaction, such as removing a word and retiring its exercises. |
 | `lexifluent.listening_tts` / `listening_synth` | Verified Dutch voice assets, content-addressed speech cache and isolated batch synthesis. |
 | `lexifluent.listening_voices` / `zonos_speech` / `zonos_install` | Named sound presets, full native Zonos steering strategy and shared verified source/model installation. |
 | `lexifluent.library_voice_config` / `library_voice_controls` | Native preset management, local previews, calibrated expression sliders and quick starting styles. |

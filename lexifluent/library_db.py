@@ -33,6 +33,7 @@ from lexifluent import word_reviews
 from lexifluent import word_order_db
 from lexifluent import grammar_db
 from lexifluent import vocabulary_accretion_db
+from lexifluent import vocabulary_maintenance
 
 
 _VIDEO_SELECT = """
@@ -73,6 +74,7 @@ class LibraryDb(
     vocabulary_accretion_db.AccretionDbMixin,
     library_schema.SchemaDbMixin,
     library_media_db.MediaDbMixin,
+    vocabulary_maintenance.MaintenanceDbMixin,
     vocabulary_db.VocabularyDbMixin,
     practice_db.PracticeDbMixin,
     verb_db.VerbDbMixin,
