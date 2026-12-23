@@ -197,17 +197,32 @@ def _kill_windows_tree(process: subprocess.Popen[str]) -> None:
             return  # The unmanaged bootstrap can only stop its direct child.
         ignored = (psutil.NoSuchProcess, psutil.AccessDenied)
         with contextlib.suppress(*ignored):
-            root = psutil.Process(process.pid)
-            # Freeze the launcher while identifying and stopping its child tools.
-            with contextlib.suppress(*ignored):
-                root.suspend()
-            for child in reversed(root.children(recursive=True)):
+            for target in reversed(_freeze_tree(psutil.Process(process.pid), ignored).values()):
                 with contextlib.suppress(*ignored):
-                    child.kill()
+                    target.kill()
     finally:
         # Popen keeps a handle to the original process, even if its PID is reused.
         with contextlib.suppress(OSError):
             process.kill()
+
+
+def _freeze_tree(root: Any, ignored: tuple[type[Exception], ...]) -> dict[int, Any]:
+    """Suspend a tree parent first, rescanning until no process is new.
+
+    Example: a venv launcher starts its interpreter suspended. Killing the launcher
+    before the rescan would leave that interpreter frozen and holding the output pipe.
+    """
+
+    targets: dict[int, Any] = {}
+    found = [root]
+    with contextlib.suppress(*ignored):
+        while found:
+            for process in found:
+                targets[process.pid] = process
+                with contextlib.suppress(*ignored):
+                    process.suspend()
+            found = [child for child in root.children(recursive=True) if child.pid not in targets]
+    return targets
 
 
 class ProcessTreeControl:
@@ -232,28 +247,8 @@ class ProcessTreeControl:
         with self._lock:
             if self._suspended:
                 return
-            try:
-                root = psutil.Process(self._pid)
-                root.suspend()
-            except ignored:
-                return
-            targets = {root.pid: root}
-            for child in root.children(recursive=True):
-                try:
-                    child.suspend()
-                    targets[child.pid] = child
-                except ignored:
-                    continue
-            # A second pass closes the small race where an existing child forks.
-            for child in root.children(recursive=True):
-                if child.pid in targets:
-                    continue
-                try:
-                    child.suspend()
-                    targets[child.pid] = child
-                except ignored:
-                    continue
-            self._suspended = targets
+            with contextlib.suppress(*ignored):
+                self._suspended = _freeze_tree(psutil.Process(self._pid), ignored)
 
     def resume(self) -> None:
         """Continue every process suspended by this controller, children first.

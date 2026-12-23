@@ -87,6 +87,7 @@ class TrayNotificationTests(unittest.TestCase):
         self._release = threading.Event()
         self._window = library_gui.LibraryWindow(self._service)
         self._window._timer.stop()
+        self._window._pipeline_timer.stop()  # Teardown events would otherwise start a real yt-dlp download.
         self._window._media_timer.stop()
         self._window._metadata_timer.stop()
         self._notifier = self._window._notifications

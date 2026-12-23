@@ -76,7 +76,7 @@ class ChildProcessOptionsTests(unittest.TestCase):
     def test_terminate_windows_tree_closes_inherited_output(self) -> None:
         """Stop a launcher and interpreter descendants that share a stdout pipe."""
 
-        child_args = [sys.executable, "-c", "import time; time.sleep(15)"]
+        child_args = [sys.executable, "-c", "import time; time.sleep(60)"]
         launcher = f"import subprocess; p=subprocess.Popen({child_args!r}); print('ready', flush=True); p.wait()"
         with subprocess.Popen(
             [sys.executable, "-c", launcher],
@@ -87,7 +87,8 @@ class ChildProcessOptionsTests(unittest.TestCase):
             assert process.stdout is not None
             self.assertEqual(process.stdout.readline().strip(), "ready")
             proc.request_process_tree_termination(process, wait=True)
-            process.communicate(timeout=5)
+            # Windows can take seconds to tear down a starting process. A survivor holds the pipe for 60.
+            process.communicate(timeout=30)
             self.assertIsNotNone(process.returncode)
 
     @mock.patch("lexifluent.proc._load_psutil")
@@ -116,6 +117,24 @@ class ChildProcessOptionsTests(unittest.TestCase):
         parent.suspend.assert_called_once_with()
         child.suspend.assert_called_once_with()
         self.assertEqual(resumed, ["child", "parent"])
+
+    @mock.patch("lexifluent.proc._load_psutil")
+    def test_tree_kill_includes_a_child_started_during_the_scan(self, load: mock.Mock) -> None:
+        """Freeze everything before the first kill, e.g. a launcher cannot orphan its new interpreter."""
+
+        calls = mock.Mock()
+        root, child, late = (mock.Mock(pid=pid) for pid in (10, 11, 12))
+        for name, process in (("root", root), ("child", child), ("late", late)):
+            calls.attach_mock(process, name)
+        root.children.side_effect = ([child], [child, late], [child, late])
+        psutil = load.return_value
+        psutil.Process.return_value = root
+        psutil.NoSuchProcess, psutil.AccessDenied = ProcessLookupError, PermissionError
+
+        proc._kill_windows_tree(mock.Mock(pid=10, **{"poll.return_value": None}))
+
+        order = [call[0] for call in calls.mock_calls if not call[0].endswith("children")]
+        self.assertEqual(order, ["root.suspend", "child.suspend", "late.suspend", "late.kill", "child.kill", "root.kill"])
 
     def test_output_records_split_terminal_progress(self) -> None:
         """Expose carriage-return progress as individual live trace messages.
