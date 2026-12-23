@@ -136,6 +136,15 @@ Run the isolated backup and background-startup checks:
 python -m unittest tests.test_library_backup -v
 ```
 
+## Trying The Running App
+
+The tests replace AI, speech and downloads with fakes and never show how a whole
+screen behaves. To check a change in the real app without spending money or
+touching your learning history, use the [try-app skill](../.claude/skills/try-app/SKILL.md).
+It opens the app on a throwaway copy of the library with outside access blocked,
+and its scripts can click, type and take screenshots. Claude Code finds it by
+itself, and the same commands work by hand.
+
 ## Interface Translations
 
 Translations use Python's standard [gettext catalogs](https://docs.python.org/3/library/gettext.html):
