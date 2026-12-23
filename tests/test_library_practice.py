@@ -487,10 +487,10 @@ class PracticeViewTests(unittest.TestCase):
             self.quiz._answers._buttons[(row["correct_idx"] + 1) % 3].click()
             self.assertIn(row["content"]["meaning"], self.quiz._result.text())
         self.assertEqual(practice_activity.read(self.db).week[-1].listening, 1)
-        skill = self.db.word_candidates(opts.direction.value)
+        skill = self.db.reviews.candidates(opts.direction.value)
         self.assertEqual(sum(r["failures"] for r in skill), 1)
         for direction in (practice.Direction.TO_REFERENCE, practice.Direction.TO_LEARNING):
-            self.assertTrue(all(r["card_json"] is None for r in self.db.word_candidates(direction.value)))
+            self.assertTrue(all(r["card_json"] is None for r in self.db.reviews.candidates(direction.value)))
         self.assertEqual(len(speech.calls), 1)
 
     def test_full_practice_moves_on_after_feedback_and_resumes_after_close(self) -> None:

@@ -197,7 +197,7 @@ class ComprehensionService:
 
         if not opts.words:
             return []
-        rows = self._db.word_candidates(practice.Direction.TO_REFERENCE.value)
+        rows = self._db.reviews.candidates(practice.Direction.TO_REFERENCE.value)
         count = min(opts.words * word_select.CANDIDATES_PER_SLOT, MAX_WORD_CANDIDATES)
         selection = practice.RoundOptions(direction=practice.Direction.TO_REFERENCE, count=count, include_early=opts.include_early)
         chosen = word_select.Selector(practice.ReviewPolicy()).select(rows, selection, time.time())

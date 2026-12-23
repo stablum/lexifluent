@@ -90,7 +90,7 @@ class LearningDbMixin:
                     continue
                 lookup_id = self._learning_lookup(conn, fix, role, capture)
                 conn.execute("INSERT INTO vocab_error_words VALUES(?,?,?)", (error, role, lookup_id))
-                self._word_observe(conn, kind, row, lookup_id, False)
+                self.reviews.observe(conn, kind, row, lookup_id, False)
                 self._accretion_compound(conn, lookup_id)
 
     def _learning_lookup(self, conn, fix, role: str, capture) -> int:

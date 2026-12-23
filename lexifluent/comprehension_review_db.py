@@ -90,7 +90,7 @@ class ComprehensionReviewDbMixin:
 
         rows = conn.execute('SELECT word_id,direction FROM comprehension_assessments WHERE presentation_id=?', (presentation_id,)).fetchall()
         for row in rows:
-            self._word_replay(conn, row['word_id'], row['direction'])
+            self.reviews.replay(conn, row['word_id'], row['direction'])
 
     @staticmethod
     def _comprehension_complete(conn) -> None:

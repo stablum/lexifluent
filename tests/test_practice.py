@@ -167,7 +167,7 @@ class PracticeTests(unittest.TestCase):
         self.assertEqual(len(self.db.practice_score_rows(time.time())), 2)
         self.assertEqual(practice_stats.snapshot(self.db)["totals"]["attempts"], 2)
         self.db.practice_flag(first["id"])
-        words = {row["word_id"]: row for row in self.db.word_candidates(opts.direction)}
+        words = {row["word_id"]: row for row in self.db.reviews.candidates(opts.direction)}
         self.assertEqual((words[first["word_id"]]["attempts"], words[second["word_id"]]["failures"]), (0, 1))
 
     def test_quiz_shows_one_gloss_per_option_and_keeps_the_full_feedback(self) -> None:
@@ -218,8 +218,8 @@ class PracticeTests(unittest.TestCase):
         session = self._round(count=1)
         first = self.db.practice_current(session)
         self.db.practice_answer(first["id"], first["correct_idx"], True, 900)
-        self.assertEqual(sum(bool(row["card_json"]) for row in self.db.word_candidates("to_reference")), 1)
-        self.assertTrue(all(row["card_json"] is None for row in self.db.word_candidates("to_learning")))
+        self.assertEqual(sum(bool(row["card_json"]) for row in self.db.reviews.candidates("to_reference")), 1)
+        self.assertTrue(all(row["card_json"] is None for row in self.db.reviews.candidates("to_learning")))
         reverse = self._round(practice.Direction.TO_LEARNING)
         row = self.db.practice_current(reverse)
         self.assertEqual(row["content"]["prompt"], row["content"]["meaning"])
@@ -343,7 +343,7 @@ class PracticeTests(unittest.TestCase):
         data = practice_stats.snapshot(self.db)
         self.assertEqual(data["totals"]["attempts"], 4)
         self.assertEqual(data["totals"]["invalid"], 1)
-        state = next(row for row in self.db.word_candidates("to_reference") if row["word_id"] == first["word_id"])
+        state = next(row for row in self.db.reviews.candidates("to_reference") if row["word_id"] == first["word_id"])
         expected = practice.ReviewPolicy(later["scheduler_json"]).answer(
             None, correct=True, unsure=False, now=later["answered_at"], elapsed_ms=500)
         actual_card, expected_card = json.loads(state["card_json"]), json.loads(expected["after_json"])
@@ -390,7 +390,7 @@ class PracticeTests(unittest.TestCase):
     def test_cached_variants_work_offline_and_rejected_questions_never_enter_round(self) -> None:
         """Preserve playable approved content during outages; e.g. no fallback to unchecked or random answers."""
 
-        candidates = self.db.word_candidates("to_reference")
+        candidates = self.db.reviews.candidates("to_reference")
         self.generator.rejected.add(candidates[0]["lookup_id"])
         with self.assertRaises(practice_round.NothingToPractice):
             self._round()
@@ -406,7 +406,7 @@ class PracticeTests(unittest.TestCase):
     def test_generator_uses_two_strict_passes_and_rejects_duplicate_choices(self, request) -> None:
         """Verify the real provider contract, including independent semantics review and literal saved answers."""
 
-        rows = self.db.word_candidates("to_reference")[:1]
+        rows = self.db.reviews.candidates("to_reference")[:1]
         label = rows[0]['meaning']
         rows[0]['lemma_meaning'] += '; alternate gloss'
         draft = self.generator.generate(rows, practice.Direction.TO_REFERENCE)[0]

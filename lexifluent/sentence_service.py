@@ -39,7 +39,7 @@ class SentenceService:
         """Prepare approved new sentences and due writing reviews before replacing a round; e.g. a provider outage preserves old progress."""
 
         policy, now = practice.ReviewPolicy(), time.time()
-        vocab = self._db.word_candidates(opts.direction.value)
+        vocab = self._db.reviews.candidates(opts.direction.value)
         spare = background and not fresh
         rows = self._db.stock.spare_candidates("sentence", opts, vocab) if spare else vocab
         if not rows:

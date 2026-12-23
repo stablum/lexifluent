@@ -71,7 +71,6 @@ class SnapshotResult(NamedTuple):
 class LibraryDb(
     comprehension_db.ComprehensionDbMixin,
     vocabulary_accretion_db.AccretionDbMixin,
-    word_reviews.WordReviewDbMixin,
     library_schema.SchemaDbMixin,
     library_media_db.MediaDbMixin,
     vocabulary_db.VocabularyDbMixin,
@@ -94,6 +93,7 @@ class LibraryDb(
         self.lexicon = verb_catalog_db.VerbCatalogDb(self.catalog)
         self.written = written_review_db.WrittenReviewDb(self.catalog)
         self.listening = listening_db.ListeningDb(self.catalog)
+        self.reviews = word_reviews.WordReviewDb(self.catalog)
         self.word_order = word_order_db.WordOrderDb(self.catalog)
         self.stock = practice_stock.StockDb(self.catalog)
         self.prep = practice_ready.PrepDb(self.catalog)  # Preparation leases and saved-round checks.

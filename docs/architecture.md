@@ -269,6 +269,7 @@ High-level groups:
 | `lexifluent.library_practice_activity` | Shared weekly bar chart and a native calendar with selected-day details. |
 | `lexifluent.library_practice_controls` | Round-options popover, answer targets, and guarded mouse/keyboard continuation. |
 | `lexifluent.library_practice`, `library_word_quiz` | Top-level direction pages and independent, resumable word-quiz controllers. |
+| `lexifluent.word_reviews` | Word review evidence shared by quizzes, sentences, verbs and comprehension, and the schedules rebuilt from it. |
 | `lexifluent.grammar_practice`, `grammar_db`, `library_grammar` | Dutch gap selection, independent review cards, and native rounds and topic progress. |
 | `lexifluent.practice_tracks`, `practice_stock` | Shared destination identity and ordered relational standby plans without exposure or answer-history side effects. |
 | `lexifluent.practice_sequence`, `library_practice_sequence` | Shared Full practice position, pending modes and guided navigation. |
@@ -332,8 +333,9 @@ Other structural data models are deliberately close to their behavior:
   knows where an output root keeps it.
 - `LibraryDb` composes the areas of SQL. Those that need nothing private from the others
   are separate `Repo` objects: `db.jobs`, `db.metadata`, `db.grammar`, `db.lexicon`,
-  `db.written`, `db.listening`, `db.word_order`, `db.stock` (spare rounds) and `db.prep`
-  (preparation leases and saved-round checks). Videos, vocabulary, and the practice modes that update
+  `db.written`, `db.listening`, `db.word_order`, `db.stock` (spare rounds), `db.prep`
+  (preparation leases and saved-round checks) and `db.reviews` (word schedules shared by
+  the vocabulary modes). Videos, vocabulary, and the practice modes that update
   vocabulary in the same transaction are still mixins. A repository method that takes
   `conn` joins the caller's transaction, such as `db.jobs.insert` during a channel check.
 - Services call these named methods instead of writing SQL. Only the correction queue and

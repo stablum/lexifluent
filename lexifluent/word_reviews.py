@@ -8,12 +8,20 @@ from __future__ import annotations
 import json
 from datetime import datetime
 
+from lexifluent import catalog
 from lexifluent import sentence_practice
 from lexifluent import vocabulary_accretion_schema as accretion
 from lexifluent import comprehension_schema
 
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS practice_states (
+    word_id INTEGER NOT NULL REFERENCES vocab_words(id),
+    direction TEXT NOT NULL CHECK(direction IN ('to_reference','to_learning','sound_alike')),
+    card_json TEXT NOT NULL,
+    due_at REAL NOT NULL,
+    PRIMARY KEY(word_id,direction)
+);
 CREATE TABLE IF NOT EXISTS word_transfers (
     id INTEGER PRIMARY KEY,
     word_id INTEGER NOT NULL REFERENCES vocab_words(id),
@@ -68,10 +76,10 @@ WHERE s.direction='dictation' AND p.outcome IN ('correct','wrong')
 """
 
 
-class WordReviewDbMixin:
+class WordReviewDb(catalog.Repo):
     """Own shared lexical scheduling without manufacturing quiz answers; e.g. one typed answer remains one activity event."""
 
-    def word_candidates(self, direction: str) -> list[dict]:
+    def candidates(self, direction: str) -> list[dict]:
         """Read the requested skill's evidence, e.g. veilig has independent translation and dictation dates."""
 
         from lexifluent import vocabulary_db
@@ -91,7 +99,15 @@ class WordReviewDbMixin:
         with self._connect() as conn:
             return [dict(row) for row in conn.execute(sql, {"direction": direction})]
 
-    def _word_observe(self, conn, kind: str, row: dict, lookup_id: int, correct: bool) -> None:
+    @staticmethod
+    def save_state(conn, row: dict, result: dict) -> None:
+        """Update the derived schedule in the answer transaction; e.g. simultaneous players cannot lose reviews."""
+
+        conn.execute("INSERT INTO practice_states VALUES(?,?,?,?) ON CONFLICT(word_id,direction) "
+                     "DO UPDATE SET card_json=excluded.card_json,due_at=excluded.due_at",
+                     (row["word_id"], row["direction"], result["after_json"], result["due_at"]))
+
+    def observe(self, conn, kind: str, row: dict, lookup_id: int, correct: bool) -> None:
         """Commit one transferable lexical observation; e.g. both sides of a confusion receive Again without duplicate reviews."""
 
         from lexifluent import practice
@@ -111,7 +127,7 @@ class WordReviewDbMixin:
             policy = practice.ReviewPolicy(row["scheduler_json"])
             card = state["card_json"] if state else policy.new_card(policy.word_card_id(word_id, direction), row["answered_at"])
             result = policy.answer(card, correct=correct, unsure=False, now=row["answered_at"], elapsed_ms=row["elapsed_ms"])
-            self._practice_state(conn, {"word_id": word_id, "direction": direction}, result)
+            self.save_state(conn, {"word_id": word_id, "direction": direction}, result)
         keys = ("rating", "recall", "due_at", "before_json", "after_json", "log_json")
         conn.execute(f"INSERT INTO word_transfers(word_id,lookup_id,direction,{source},correct,answered_at,elapsed_ms,"
                      "scheduler_json,include_early,scheduled,rating,recall,due_at,before_json,after_json,log_json) "
@@ -119,10 +135,10 @@ class WordReviewDbMixin:
                      (word_id, lookup_id, direction, row["id"], int(correct), row["answered_at"], row["elapsed_ms"],
                       row["scheduler_json"], int(early), int(result is not None), *[result[key] if result else None for key in keys]))
         if historical:
-            self._word_replay(conn, word_id, direction)
+            self.replay(conn, word_id, direction)
 
     @staticmethod
-    def _word_repair_skills(conn) -> set[tuple[int, str]]:
+    def repair_skills(conn) -> set[tuple[int, str]]:
         """Drop misclassified derived reviews, e.g. keep a dictation answer without its translation rating."""
 
         transfers = conn.execute("""
@@ -157,7 +173,7 @@ class WordReviewDbMixin:
         """).fetchall()
         return {tuple(row) for row in (*transfers, *choices, *dictation)}
 
-    def _word_sync(self, conn, affected: set[tuple[int, str]]) -> None:
+    def sync(self, conn, affected: set[tuple[int, str]]) -> None:
         """Bring recorded sentence word assessments into the common ledger once; e.g. earlier typed successes are retained without regrading."""
 
         rows = conn.execute(
@@ -177,9 +193,9 @@ class WordReviewDbMixin:
                           row["scheduler_json"],int(early)))
             affected.add((row["word_id"], direction))
         for word_id, direction in affected:
-            self._word_replay(conn, word_id, direction)
+            self.replay(conn, word_id, direction)
 
-    def _word_replay(self, conn, word_id: int, direction: str) -> None:
+    def replay(self, conn, word_id: int, direction: str) -> None:
         """Rebuild from all valid modes in time order; e.g. reporting a sentence removes its failures while retaining subsequent quiz successes."""
 
         from lexifluent import practice
@@ -196,13 +212,13 @@ class WordReviewDbMixin:
             result = policy.answer(card, correct=bool(row["correct"]), unsure=bool(row["unsure"]),
                                    now=row["answered_at"], elapsed_ms=row["elapsed_ms"])
             card, due = result["after_json"], result["due_at"]
-            self._practice_state(conn, {"word_id": word_id, "direction": direction}, result)
+            self.save_state(conn, {"word_id": word_id, "direction": direction}, result)
 
-    def _word_unlink(self, conn, kind: str, question_id: int) -> None:
+    def unlink(self, conn, kind: str, question_id: int) -> None:
         """Replay every affected lexical skill after a report; e.g. newly added confused words lose invalid review influence too."""
 
         source = "sentence_id" if kind == "sentence" else "verb_id"
         rows = conn.execute(f"SELECT DISTINCT r.word_id,r.direction FROM word_transfers r JOIN {kind}_presentations p "
                             f"ON p.id=r.{source} WHERE p.question_id=?", (question_id,)).fetchall()
         for row in rows:
-            self._word_replay(conn, row["word_id"], row["direction"])
+            self.replay(conn, row["word_id"], row["direction"])

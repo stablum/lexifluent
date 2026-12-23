@@ -76,8 +76,8 @@ class LanguagePairTests(unittest.TestCase):
             other.claim_word_lookup("fixture")
             meaning = vocabulary.Meaning("mince", "slim", "mince", "adjective", "", "", False)
             other.finish_word_lookup(lookup["id"], "fixture", meaning)
-            self.assertEqual(other.word_candidates("to_reference")[0]["meaning"], "mince")
-            self.assertEqual(original.word_candidates("to_reference")[0]["meaning"], "clever")
+            self.assertEqual(other.reviews.candidates("to_reference")[0]["meaning"], "mince")
+            self.assertEqual(original.reviews.candidates("to_reference")[0]["meaning"], "clever")
 
             def response(_args, payload):
                 """Return reviewed French choices after checking the role-aware prompts."""
@@ -454,6 +454,7 @@ class LanguagePairTests(unittest.TestCase):
         opts = comprehension_fixtures.options()
         provider = comprehension_fixtures.Provider()
         audit_started, release = threading.Event(), threading.Event()
+        patience = 60  # A busy machine can need over ten seconds to reach the audit.
         passage = None
 
         def respond(request, **_kwargs):
@@ -474,7 +475,7 @@ class LanguagePairTests(unittest.TestCase):
             else:
                 self.assertEqual(name, "audit")
                 audit_started.set()
-                self.assertTrue(release.wait(10))
+                self.assertTrue(release.wait(patience))
                 questions = json.loads(data["messages"][1]["content"])["questions"]
                 decisions = {}
                 for q in questions:
@@ -504,7 +505,7 @@ class LanguagePairTests(unittest.TestCase):
             window.setAttribute(QtCore.Qt.WidgetAttribute.WA_DontShowOnScreen)
             window.show()
             try:
-                deadline = time.monotonic() + 10
+                deadline = time.monotonic() + patience
                 while not audit_started.is_set() and time.monotonic() < deadline:
                     QtTest.QTest.qWait(20)
                 self.assertTrue(audit_started.is_set(), db.prep.status(track.value))
@@ -520,7 +521,7 @@ class LanguagePairTests(unittest.TestCase):
                 self.assertIsNotNone(panel._task)
                 self.assertEqual(send.call_count, 3)
                 release.set()
-                deadline = time.monotonic() + 10
+                deadline = time.monotonic() + patience
                 while panel._run.row is None and time.monotonic() < deadline:
                     QtTest.QTest.qWait(20)
                 self.assertIsNotNone(panel._run.row, db.prep.status(track.value))

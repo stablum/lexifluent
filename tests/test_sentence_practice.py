@@ -128,19 +128,19 @@ class SentenceTests(unittest.TestCase):
         features = {word["feature"]: word for word in stats["forms"]}
         self.assertEqual(features["superlative"]["failures"], 1)
         self.assertEqual(features["adjective_ending"]["failures"], 0)
-        word = next(word for word in self.db.word_candidates("to_learning") if word["lemma"] == "slim")
+        word = next(word for word in self.db.reviews.candidates("to_learning") if word["lemma"] == "slim")
         self.assertEqual((word["attempts"], word["failures"]), (1, 0))
         with self.db._connect() as conn:
             rating = conn.execute("SELECT rating FROM word_transfers WHERE sentence_id=? AND word_id=?",
                                   (row["id"], word["word_id"])).fetchone()[0]
             conn.execute("UPDATE word_transfers SET correct=0,rating=1 WHERE sentence_id=? AND word_id=?",
                          (row["id"], word["word_id"]))
-            self.db._word_replay(conn, word["word_id"], "to_learning")
+            self.db.reviews.replay(conn, word["word_id"], "to_learning")
             conn.execute("PRAGMA user_version = 0")
             conn.execute("DELETE FROM settings WHERE key='practice_skill_reviews_rebuilt'")
         self.assertEqual(rating, 3)
         self.db.initialize()
-        rebuilt = next(item for item in self.db.word_candidates("to_learning") if item["word_id"] == word["word_id"])
+        rebuilt = next(item for item in self.db.reviews.candidates("to_learning") if item["word_id"] == word["word_id"])
         self.assertEqual((rebuilt["failures"], rebuilt["card_json"]), (0, word["card_json"]))
 
     def test_valid_dutch_synonym_earns_sentence_credit_without_advancing_saved_target(self) -> None:
@@ -149,7 +149,7 @@ class SentenceTests(unittest.TestCase):
         row = self.db.sentence_current(self._round())
         result = self._answer(row, fixtures.DUTCH.replace("slimste", "intelligentste"))
         self.assertEqual(result["outcome"], "correct")
-        words = {item["surface"]: item for item in self.db.word_candidates("to_learning")}
+        words = {item["surface"]: item for item in self.db.reviews.candidates("to_learning")}
         self.assertIsNone(words["slim"]["card_json"])
         self.assertEqual(words["slim"]["attempts"], 0)
         self.assertIsNotNone(words["fiets"]["card_json"])
@@ -162,7 +162,7 @@ class SentenceTests(unittest.TestCase):
         row = self.db.sentence_current(self._round(direction=practice.Direction.TO_REFERENCE))
         result = self._answer(row, fixtures.ENGLISH.replace("cleverest", "smartest"))
         self.assertEqual(result["outcome"], "correct")
-        self.assertTrue(all(word["card_json"] for word in self.db.word_candidates("to_reference")))
+        self.assertTrue(all(word["card_json"] for word in self.db.reviews.candidates("to_reference")))
         forms = {item["feature"]: item for item in sentence_stats.snapshot(self.db)["forms"]}
         self.assertEqual(forms["adjective_ending"]["attempts"], 0)
 
@@ -290,7 +290,7 @@ class SentenceTests(unittest.TestCase):
         row = self.db.sentence_current(self._round())
         self._answer(row, row["content"]["alternatives"][0])
         self.assertEqual(len(self.provider.graded), 1)
-        words = {word["surface"]: word for word in self.db.word_candidates("to_learning")}
+        words = {word["surface"]: word for word in self.db.reviews.candidates("to_learning")}
         self.assertIsNone(words["slim"]["card_json"])
 
     def test_mastered_targets_wait_until_due_unless_early_is_requested(self) -> None:
@@ -305,7 +305,7 @@ class SentenceTests(unittest.TestCase):
     def test_selection_uses_shared_vocabulary_difficulty_and_varied_contexts(self) -> None:
         """Use common word evidence and varied scenes; e.g. failures increase probability in the shared selector."""
 
-        rows = self.db.word_candidates("to_learning")
+        rows = self.db.reviews.candidates("to_learning")
         selector = sentence_select.Selector(practice.ReviewPolicy(), np.random.default_rng(4))
         baseline = selector.weights(rows, time.time())
         rows[0].update(attempts=10, failures=10)
@@ -320,7 +320,7 @@ class SentenceTests(unittest.TestCase):
     def test_generation_audit_and_grading_share_luna_strict_contracts(self, request) -> None:
         """Exercise the real structured provider boundary; e.g. generation and independent audit are separate requests with storage disabled."""
 
-        rows = self.db.word_candidates("to_learning")
+        rows = self.db.reviews.candidates("to_learning")
         opts = fixtures.options()
         selector = sentence_select.Selector(practice.ReviewPolicy())
         plan = selector.plans(rows[:1], rows, opts, {}, time.time())[0]
@@ -349,7 +349,7 @@ class SentenceTests(unittest.TestCase):
     def test_overlapping_targets_have_required_audit_slots_and_locally_bound_ids(self, request) -> None:
         """Require one actual decision per question; e.g. shared vocabulary and reversed response order cannot corrupt audit identity."""
 
-        rows = self.db.word_candidates("to_learning")
+        rows = self.db.reviews.candidates("to_learning")
         opts = fixtures.options().model_copy(update={"count": 3})
         plans = sentence_select.Selector(practice.ReviewPolicy()).plans(rows, rows, opts, {}, time.time())
         documents = [self.engine._document(plan) for plan in plans]
@@ -414,7 +414,7 @@ class SentenceTests(unittest.TestCase):
     def test_incomplete_audit_retries_only_review_without_regenerating_paid_drafts(self, request) -> None:
         """Recover the reported failure once without inventing approvals; e.g. a missing slot triggers a corrected audit of the same content."""
 
-        rows = self.db.word_candidates("to_learning")
+        rows = self.db.reviews.candidates("to_learning")
         plan = sentence_select.Selector(practice.ReviewPolicy()).plans(rows[:1], rows, fixtures.options(), {}, time.time())[0]
         document = self.engine._document(plan)
         item = self.provider.generate([document], practice.Direction.TO_LEARNING, [])[0]

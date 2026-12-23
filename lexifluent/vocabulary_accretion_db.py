@@ -238,7 +238,7 @@ class AccretionDbMixin:
         ids = conn.execute("SELECT DISTINCT l.word_id FROM vocab_additions d JOIN vocab_lookups l ON l.id=d.lookup_id "
                            "WHERE d.source_id=? AND d.review=1", (source["id"],)).fetchall()
         for row in ids:
-            self._word_replay(conn, row[0], direction)
+            self.reviews.replay(conn, row[0], direction)
         for lookup_id in added:
             self._accretion_compound(conn, lookup_id)
         if self.pair.learning == "nl":
@@ -293,4 +293,4 @@ class AccretionDbMixin:
                             "JOIN vocab_additions d ON d.id=r.event_id JOIN vocab_audit_sources a ON a.id=d.source_id "
                             f"JOIN {table} p ON p.id=a.{column} WHERE p.question_id=?", (question_id,)).fetchall()
         for row in rows:
-            self._word_replay(conn, row["word_id"], row["direction"])
+            self.reviews.replay(conn, row["word_id"], row["direction"])

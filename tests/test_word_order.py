@@ -99,7 +99,7 @@ class OrderTests(unittest.TestCase):
         self.db.word_order.viewed(row["id"])
         self.assertIsNone(self.db.word_order.resume())
         self.assertEqual(practice_activity.read(self.db).week[-1].word_order, 1)
-        self.assertTrue(all(row["attempts"] == 0 for row in self.db.word_candidates("to_learning")))
+        self.assertTrue(all(row["attempts"] == 0 for row in self.db.reviews.candidates("to_learning")))
 
     def test_omitted_and_extra_blocks_get_partial_credit(self):
         """An otherwise plausible order can receive partial credit and specific exclusions."""
@@ -318,7 +318,7 @@ class OrderTests(unittest.TestCase):
         policy = practice_ready.question_policy(self.engine)
         stock = self.db.stock.questions(practice_tracks.Track.PHRASE_ORDER, opts, policy)
         approved = {row["lookup_id"] for row in stock}
-        due = next(row for row in self.db.word_candidates("to_learning") if row["lookup_id"] not in approved)
+        due = next(row for row in self.db.reviews.candidates("to_learning") if row["lookup_id"] not in approved)
         stamp = time.time() - 60
         with self.db._connect() as conn:
             conn.execute("INSERT INTO practice_states(word_id,direction,card_json,due_at) VALUES(?,?,?,?)",

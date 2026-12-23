@@ -75,13 +75,6 @@ CREATE TABLE IF NOT EXISTS practice_presentations (
 );
 CREATE INDEX IF NOT EXISTS idx_practice_presentations_question ON practice_presentations(question_id);
 CREATE INDEX IF NOT EXISTS idx_practice_presentations_date ON practice_presentations(shown_at);
-CREATE TABLE IF NOT EXISTS practice_states (
-    word_id INTEGER NOT NULL REFERENCES vocab_words(id),
-    direction TEXT NOT NULL CHECK(direction IN ('to_reference','to_learning','sound_alike')),
-    card_json TEXT NOT NULL,
-    due_at REAL NOT NULL,
-    PRIMARY KEY(word_id,direction)
-);
 """
 
 PRESENTATION = """
@@ -339,14 +332,6 @@ class PracticeDbMixin:
             return None
 
     @staticmethod
-    def _practice_state(conn, row: dict, result: dict) -> None:
-        """Update the derived schedule in the answer transaction; e.g. simultaneous players cannot lose reviews."""
-
-        conn.execute("INSERT INTO practice_states VALUES(?,?,?,?) ON CONFLICT(word_id,direction) "
-                     "DO UPDATE SET card_json=excluded.card_json,due_at=excluded.due_at",
-                     (row["word_id"], row["direction"], result["after_json"], result["due_at"]))
-
-    @staticmethod
     def _practice_complete(conn) -> None:
         """Finish rounds when their last item is resolved; e.g. closing on final feedback still leaves a completed result."""
 
@@ -395,7 +380,7 @@ class PracticeDbMixin:
             card_json = state[0] if state else practice.ReviewPolicy.new_card(card_id, now)
             result = practice.ReviewPolicy(row["scheduler_json"]).answer(
                 card_json, correct=correct, unsure=bool(unsure), now=now, elapsed_ms=elapsed_ms)
-            self._practice_state(conn, row, result)
+            self.reviews.save_state(conn, row, result)
             conn.execute("UPDATE practice_presentations SET answered_at=?,selected_idx=?,answer_text=?,draft_text='',elapsed_ms=?,unsure=?,"
                          "outcome=?,rating=?,recall=?,due_at=?,before_json=?,after_json=?,log_json=? WHERE id=?",
                          (now, selected_idx, answer_text, elapsed_ms, int(unsure), "correct" if correct else "wrong", result["rating"],
@@ -420,7 +405,7 @@ class PracticeDbMixin:
             conn.execute("UPDATE practice_presentations SET outcome='invalid',"
                          "answered_at=CASE WHEN shown_at IS NOT NULL THEN COALESCE(answered_at,?) ELSE answered_at END "
                          "WHERE question_id=?", (time.time(), row["question_id"]))
-            self._word_replay(conn, row["word_id"], row["direction"])
+            self.reviews.replay(conn, row["word_id"], row["direction"])
             self._accretion_unlink(conn, "quiz", row["question_id"])
             self._practice_complete(conn)
 

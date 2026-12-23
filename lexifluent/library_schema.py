@@ -249,15 +249,15 @@ class SchemaDbMixin:
         key = "practice_skill_reviews_rebuilt"
         affected = set()
         if not conn.execute("SELECT 1 FROM settings WHERE key=?", (key,)).fetchone():
-            affected = self._word_repair_skills(conn)
+            affected = self.reviews.repair_skills(conn)
             self._verb_repair_skills(conn)
             conn.execute("INSERT INTO settings VALUES(?, '1')", (key,))
-        self._word_sync(conn, affected)
+        self.reviews.sync(conn, affected)
 
     def _refresh_catalog(self, conn) -> None:
         """Refresh data derived from existing answers and the built-in grammar material."""
 
-        self._word_sync(conn, set())
+        self.reviews.sync(conn, set())
         self.prep.check_rounds(conn)
         if self.pair.key == "de-it":
             # Give newly bundled contrasts one turn even if the previous cloud attempt hit quota.

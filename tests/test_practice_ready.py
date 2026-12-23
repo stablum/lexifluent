@@ -219,7 +219,7 @@ class ReadyTests(unittest.TestCase):
                 direction = opts.direction.value
                 key = "word_id" if kind == "sentence" else "lookup_id"
                 approved = {row["anchor_word_id" if kind == "sentence" else "lookup_id"] for row in stock}
-                target = next(row["word_id"] for row in db.word_candidates(direction) if row[key] not in approved)
+                target = next(row["word_id"] for row in db.reviews.candidates(direction) if row[key] not in approved)
                 card = practice.ReviewPolicy.new_card(target, stamp)
                 states = "sentence_states" if direction == "dictation" else "practice_states"
                 conn.execute(f"INSERT INTO {states}(word_id,direction,card_json,due_at) VALUES(?,?,?,?)",

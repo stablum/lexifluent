@@ -306,7 +306,7 @@ class VerbDbMixin:
                 raise ValueError("This exercise has not been shown")
             conn.execute("UPDATE verb_questions SET flagged_at=? WHERE id=?", (time.time(), row["question_id"]))
             conn.execute("UPDATE verb_presentations SET outcome='invalid' WHERE question_id=?", (row["question_id"],))
-            self._word_unlink(conn, "verb", row["question_id"])
+            self.reviews.unlink(conn, "verb", row["question_id"])
             self._verb_replay(conn, row["target_id"])
             self._verb_complete(conn)
 

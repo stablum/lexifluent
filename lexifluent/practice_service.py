@@ -98,7 +98,7 @@ class PracticeService:
 
         opts = build.opts
         policy = practice.ReviewPolicy()
-        candidates = self._db.word_candidates(opts.direction.value)
+        candidates = self._db.reviews.candidates(opts.direction.value)
         if opts.direction == practice.Direction.SOUND:
             candidates = [row for row in candidates if sound_pairs.single_word(row["surface"])]
         if spare:

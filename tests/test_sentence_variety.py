@@ -27,8 +27,8 @@ class SentenceVarietyTests(unittest.TestCase):
     def test_standby_does_not_take_an_active_due_sentence_in_a_small_pool(self):
         """Keep an active review out of the next round even when target diversity is limited; e.g. the exact-review quota cannot bypass reservation."""
 
-        candidates = self.db.word_candidates("to_learning")[:13]
-        with mock.patch.object(self.db, "word_candidates", return_value=candidates):
+        candidates = self.db.reviews.candidates("to_learning")[:13]
+        with mock.patch.object(self.db.reviews, "candidates", return_value=candidates):
             session = self.engine.start(self.opts, lambda _: None)
             row = self.db.sentence_current(session)
             self.db.sentence_submit(row["id"], row["content"]["learning_text"], 1000)
@@ -91,8 +91,8 @@ class SentenceVarietyTests(unittest.TestCase):
 
         _, rows = self._past_round()
         ids = {row["anchor_word_id"] for row in rows}
-        candidates = [row for row in self.db.word_candidates("to_learning") if row["word_id"] in ids]
-        with mock.patch.object(self.db, "word_candidates", return_value=candidates):
+        candidates = [row for row in self.db.reviews.candidates("to_learning") if row["word_id"] in ids]
+        with mock.patch.object(self.db.reviews, "candidates", return_value=candidates):
             session = self.engine.start(self.opts, lambda _: None)
         self.assertEqual(self.db.sentence_summary(session)["planned"], 10)
         self.provider.generate.assert_not_called()
@@ -105,8 +105,8 @@ class SentenceVarietyTests(unittest.TestCase):
         ids = {row["anchor_word_id"] for row in rows}
         with self.db._connect() as conn:
             conn.execute("UPDATE practice_states SET due_at=?", (time.time() - 1,))
-        candidates = [row for row in self.db.word_candidates("to_learning") if row["word_id"] in ids]
-        with mock.patch.object(self.db, "word_candidates", return_value=candidates):
+        candidates = [row for row in self.db.reviews.candidates("to_learning") if row["word_id"] in ids]
+        with mock.patch.object(self.db.reviews, "candidates", return_value=candidates):
             session = self.engine.start(self.opts, lambda _: None, cached_first=True)
         following = [self.db.sentence_get(item["id"]) for item in self.db.written.history("sentence", session)]
         self.assertEqual(sum(row["question_id"] in old for row in following), 2)
@@ -123,7 +123,7 @@ class SentenceVarietyTests(unittest.TestCase):
         for row in reviews:
             row["word_count"] = 3
         selector = sentence_select.Selector(practice.ReviewPolicy())
-        checked, selected = selector.targets(self.db.word_candidates("to_learning"), reviews, self.opts, time.time())
+        checked, selected = selector.targets(self.db.reviews.candidates("to_learning"), reviews, self.opts, time.time())
         self.assertEqual(checked, [])
         self.assertEqual(len(selected), 10)
 
@@ -131,7 +131,7 @@ class SentenceVarietyTests(unittest.TestCase):
         """Send only previously shown reference pairs to generation; e.g. private typed answers never become novelty examples."""
 
         _, rows = self._past_round()
-        anchor = next(row for row in self.db.word_candidates("to_learning") if row["word_id"] == rows[0]["anchor_word_id"])
+        anchor = next(row for row in self.db.reviews.candidates("to_learning") if row["word_id"] == rows[0]["anchor_word_id"])
         opts = self.opts.model_copy(update={"count": 1, "include_early": True})
         selector = sentence_select.Selector(practice.ReviewPolicy())
         plan = selector.plans([anchor], [anchor], opts, {}, time.time())[0]

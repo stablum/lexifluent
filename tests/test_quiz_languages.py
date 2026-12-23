@@ -60,7 +60,7 @@ class QuizLanguages(unittest.TestCase):
 
     def test_resume_skips_old_mixed_choices_without_grading(self):
         """Reopen a pre-fix presentation with the wrong languages already shuffled."""
-        key = self.db.word_candidates("to_reference")[0]["lookup_id"]
+        key = self.db.reviews.candidates("to_reference")[0]["lookup_id"]
         item = dict(lookup_id=key, direction="to_reference", body_json="{}", validation_json="{}",
                     model="old", reasoning="low", prompt_version=2)
         saved = self.db.practice_cache([item])[key]

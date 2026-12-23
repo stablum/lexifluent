@@ -84,8 +84,8 @@ class SharedLearningTests(unittest.TestCase):
         """Submit a real graded supporting-word confusion; e.g. all three original saved targets can still be correct."""
 
         direction = practice.Direction.TO_REFERENCE if reverse else practice.Direction.TO_LEARNING
-        original = [word for word in self.db.word_candidates(direction.value) if word["lemma"] in {"slim","fiets","lopen"}]
-        with mock.patch.object(self.db,"word_candidates",return_value=original):
+        original = [word for word in self.db.reviews.candidates(direction.value) if word["lemma"] in {"slim","fiets","lopen"}]
+        with mock.patch.object(self.db.reviews,"candidates",return_value=original):
             session = self.engine.start(sentence_fixtures.options(direction=direction, include_early=True), lambda _: None)
         row = self.db.sentence_current(session)
         answer = ENGLISH.replace("safer", "more certain") if reverse else DUTCH.replace("veiliger", "zekerder")
@@ -108,7 +108,7 @@ class SharedLearningTests(unittest.TestCase):
         """Transfer the exact failed lexical review policy; e.g. safe and certain become due in English-to-Dutch word practice."""
 
         row = self._wrong()
-        terms = {word["surface"]: word for word in self.db.word_candidates("to_learning")}
+        terms = {word["surface"]: word for word in self.db.reviews.candidates("to_learning")}
         for lemma, meaning in (("veilig", "safe"), ("zeker", "certain")):
             word = terms[lemma]
             self.assertEqual((word["meaning"],word["clicks"],word["videos"],word["mistakes"],word["failures"]), (meaning,0,0,1,1))
@@ -125,7 +125,7 @@ class SharedLearningTests(unittest.TestCase):
         """Use one algorithm rather than approximate priors; e.g. the same seed chooses the same due words in either mode."""
 
         row = self._wrong()
-        words = self.db.word_candidates("to_learning")
+        words = self.db.reviews.candidates("to_learning")
         now = row["answered_at"] + 61
         policy = practice.ReviewPolicy()
         quiz = word_select.Selector(policy,np.random.default_rng(7))
@@ -154,7 +154,7 @@ class SharedLearningTests(unittest.TestCase):
         row = self._wrong()
         self.engine.check(row["id"],lambda _:None)
         self.db.sentence_flag(row["id"])
-        self.assertNotIn("veilig",{word["surface"] for word in self.db.word_candidates("to_learning")})
+        self.assertNotIn("veilig",{word["surface"] for word in self.db.reviews.candidates("to_learning")})
         self.assertEqual(practice_stats.snapshot(self.db)["totals"]["attempts"],0)
         self.assertEqual(practice_activity.read(self.db).answers,1)
         with self.db._connect() as conn:
@@ -165,10 +165,10 @@ class SharedLearningTests(unittest.TestCase):
         """Learn a confused English concept's Dutch counterpart; e.g. more certain for veiliger reviews zeker and veilig in comprehension."""
 
         self._wrong(reverse=True)
-        terms = {word["surface"]:word for word in self.db.word_candidates("to_reference")}
+        terms = {word["surface"]:word for word in self.db.reviews.candidates("to_reference")}
         self.assertEqual(terms["zeker"]["meaning"],"certain")
         self.assertIsNotNone(terms["veilig"]["card_json"])
-        reverse = {word["surface"]:word for word in self.db.word_candidates("to_learning")}
+        reverse = {word["surface"]:word for word in self.db.reviews.candidates("to_learning")}
         self.assertIsNone(reverse["veilig"]["card_json"])
 
     def test_untrusted_capture_rolls_back_grade_and_does_not_add_vocabulary(self) -> None:
@@ -221,16 +221,16 @@ class SharedLearningTests(unittest.TestCase):
         """Share subsequent success and loss of disputed evidence; e.g. reporting a quiz success restores the earlier sentence Again state."""
 
         row = self._wrong()
-        word = next(word for word in self.db.word_candidates("to_learning") if word["lemma"]=="veilig")
+        word = next(word for word in self.db.reviews.candidates("to_learning") if word["lemma"]=="veilig")
         first = word["card_json"]
         quiz = self._quiz(word,True,row["answered_at"]+70)
-        updated = next(word for word in self.db.word_candidates("to_learning") if word["lemma"]=="veilig")
+        updated = next(word for word in self.db.reviews.candidates("to_learning") if word["lemma"]=="veilig")
         self.assertNotEqual(updated["card_json"],first)
         selector = sentence_select.Selector(practice.ReviewPolicy())
         selected = selector.select([updated],sentences.Options(),row["answered_at"]+71)
         self.assertEqual(selected,[])
         self.db.practice_flag(quiz["id"])
-        restored = next(word for word in self.db.word_candidates("to_learning") if word["lemma"]=="veilig")
+        restored = next(word for word in self.db.reviews.candidates("to_learning") if word["lemma"]=="veilig")
         self.assertEqual(restored["card_json"],first)
 
     def test_existing_inflected_entry_is_reused_and_unknown_confused_word_is_not_invented(self) -> None:
@@ -244,7 +244,7 @@ class SharedLearningTests(unittest.TestCase):
         fix.confused = None
         with mock.patch.object(self,"_fix",return_value=fix):
             self._wrong()
-        words = self.db.word_candidates("to_learning")
+        words = self.db.reviews.candidates("to_learning")
         intended = next(word for word in words if word["lemma"]=="veilig")
         self.assertEqual(intended["word_id"],original)
         self.assertNotIn("zeker",{word["lemma"] for word in words})
@@ -259,7 +259,7 @@ class SharedLearningTests(unittest.TestCase):
         rows = verb_syllabus.candidates(catalog,[],opts)
         selector,now = verb_syllabus.Selector(practice.ReviewPolicy()),time.time()
         before = dict(zip([row["lemma"] for row in rows],selector.weights(rows,[],now)))
-        word = next(word for word in self.db.word_candidates("to_learning") if word["lemma"]=="werken")
+        word = next(word for word in self.db.reviews.candidates("to_learning") if word["lemma"]=="werken")
         self._quiz(word,False,now)
         catalog = [verb for verb in self.db.lexicon.verbs() if verb["lemma"] in {"werken","maken"}]
         rows = verb_syllabus.candidates(catalog,[],opts)
@@ -297,7 +297,7 @@ class SharedLearningTests(unittest.TestCase):
         self.db.verb_submit(row["id"],"Jij werkt vandaag zekerder.",1600)
         result = engine.check(row["id"],lambda _:None)
         self.assertEqual((result["outcome"], result["rating"]), ("wrong", 3))
-        self.assertEqual({word["lemma"] for word in self.db.word_candidates("to_learning") if word["failures"]}, {"veilig","zeker"})
+        self.assertEqual({word["lemma"] for word in self.db.reviews.candidates("to_learning") if word["failures"]}, {"veilig","zeker"})
         self.assertEqual(practice_activity.read(self.db).answers,1)
         with self.db._connect() as conn:
             conn.execute("UPDATE verb_presentations SET rating=1 WHERE id=?", (row["id"],))
@@ -310,7 +310,7 @@ class SharedLearningTests(unittest.TestCase):
         with self.db._connect() as conn:
             self.assertIsNone(conn.execute("SELECT 1 FROM verb_states WHERE target_id=?", (row["target_id"],)).fetchone())
         self.db.verb_flag(row["id"])
-        self.assertNotIn("veilig",{word["lemma"] for word in self.db.word_candidates("to_learning")})
+        self.assertNotIn("veilig",{word["lemma"] for word in self.db.reviews.candidates("to_learning")})
 
     @mock.patch("lexifluent.openai_client.responses_api_request")
     def test_focused_metadata_repair_preserves_the_existing_grade(self, request) -> None:

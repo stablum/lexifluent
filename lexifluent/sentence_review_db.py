@@ -82,7 +82,7 @@ class SentenceReviewDbMixin:
                 "WHERE w.question_id=?", (row["question_id"],))}
             for word in grade.words:
                 if row["direction"] != "dictation" and (word.target_used or not word.meaning_correct):
-                    self._word_observe(conn, "sentence", row, lookups[word.word_id], word.meaning_correct)
+                    self.reviews.observe(conn, "sentence", row, lookups[word.word_id], word.meaning_correct)
                 self._sentence_replay(conn, word.word_id, row["direction"])
             latest = self._sentence_question_reviews(conn, row["question_id"])
             conn.execute("UPDATE sentence_question_states SET card_json=?,due_at=? WHERE question_id=?",
@@ -128,7 +128,7 @@ class SentenceReviewDbMixin:
                 raise ValueError("This sentence has not been presented")
             conn.execute("UPDATE sentence_questions SET flagged_at=? WHERE id=?", (time.time(), row["question_id"]))
             conn.execute("UPDATE sentence_presentations SET outcome='invalid' WHERE question_id=?", (row["question_id"],))
-            self._word_unlink(conn, "sentence", row["question_id"])
+            self.reviews.unlink(conn, "sentence", row["question_id"])
             self._accretion_unlink(conn, "sentence", row["question_id"])
             conn.execute("DELETE FROM sentence_question_states WHERE question_id=?", (row["question_id"],))
             words = conn.execute("SELECT l.word_id FROM sentence_question_words w JOIN vocab_lookups l ON l.id=w.lookup_id "

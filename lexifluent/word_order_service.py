@@ -33,7 +33,7 @@ class Service:
 
         review = practice.ReviewPolicy()
         selector = word_select.Selector(review)
-        rows = self._db.word_candidates(practice.Direction.TO_LEARNING.value)
+        rows = self._db.reviews.candidates(practice.Direction.TO_LEARNING.value)
         if not rows:
             raise practice_round.NothingToPractice("no_words", i18n.tr('Save some words with translations first.'))
         spare = background and not fresh
