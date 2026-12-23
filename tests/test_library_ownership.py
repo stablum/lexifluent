@@ -205,6 +205,9 @@ class LibraryOwnershipTests(unittest.TestCase):
         Example: the first instance's catalog is never opened by the duplicate.
         """
 
+        # Qt aborts the process if the icon loads before a real application exists, e.g. when run alone.
+        widgets = library_app.QtWidgets
+        self.app = widgets.QApplication.instance() or widgets.QApplication([])
         with (
             output_lock.OutputLock(self.root, "library"),
             mock.patch.object(library_app.proc, "configure_stdio"),

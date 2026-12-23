@@ -182,7 +182,8 @@ class WindowStartupTests(unittest.TestCase):
             system = Path(os.environ["SystemRoot"]) / "System32"
             env = os.environ | {"LOCALAPPDATA": tmp, "UV_PROJECT_ENVIRONMENT": sys.prefix}
             args = ["--out-dir", str(root / "User's Video Library’s Folder"), "--start-hidden"]
-            cmd = [str(system / "cmd.exe"), "/d", "/c", "launch.cmd", *args]
+            # Some shells set NoDefaultCurrentDirectoryInExePath, which hides bare script names.
+            cmd = [str(system / "cmd.exe"), "/d", "/c", r".\launch.cmd", *args]
             probe = root / "probe.json"
             try:
                 subprocess.run(cmd, cwd=root, env=env, timeout=15, check=True)

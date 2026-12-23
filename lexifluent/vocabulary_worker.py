@@ -23,6 +23,7 @@ from lexifluent import vocabulary_accretion_worker
 
 
 Notify = Callable[[dict], None]
+_ACCRETION_RETRY_SECONDS = 30  # Long enough to avoid flooding the trace if a catalog error persists.
 
 
 class Capture(NamedTuple):
@@ -107,15 +108,19 @@ class VocabularyService:
     def _accretion_loop(self) -> None:
         """Batch independent lexical work without delaying clicks or local dictation; e.g. recover cached compounds on restart."""
 
-        try:
-            self._db.accretion_seed()
-            while not self._stop.is_set():
+        seeded = False
+        while not self._stop.is_set():
+            try:
+                if not seeded:
+                    self._db.accretion_seed()
+                    seeded = True
                 with ai_profiles.snapshot():
-                    worked = self._auditor.step()
-                if not worked:
-                    self._stop.wait(2)
-        except Exception as exc:
-            print(f"Vocabulary enrichment: {exc}")
+                    pause = 0 if self._auditor.step() else 2
+            except Exception as exc:
+                # The worker records provider failures itself, so this is usually a busy catalog.
+                print(f"Vocabulary enrichment: {exc}")
+                pause = _ACCRETION_RETRY_SECONDS
+            self._stop.wait(pause)
 
     @staticmethod
     def _notify(fn: Notify, result: dict) -> None:

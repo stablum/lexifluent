@@ -39,6 +39,15 @@ on upgrade, including automatic OpenAI use for previously unconfigured
 installations with a key. An explicitly emptied order disables text requests
 for that selection, even if an environment key is present.
 
+Saved choices that the installed version cannot use do not stop Lexifluent
+from opening. This can happen after a downgrade or when an update removes a
+model. Unknown providers, tasks and missing profiles are skipped, and an
+unavailable Whisper model or device returns to its default. If hosted
+transcription is no longer available, Lexifluent uses local Whisper. A text
+order left empty stays disabled and never switches to another account. The
+diagnostic log names the skipped choices. The saved record stays unchanged
+until you next choose **Save**.
+
 ### Adaptive text routing
 
 The saved order is the starting preference for desktop jobs, background
@@ -104,7 +113,8 @@ Transcription and speech synthesis retain their own
 selections. Choose the transcription method in **Transcription** and
 configure voices in **Practice → Configure voices**.
 
-Workers skip limited profiles until the server's Retry-After time.
+Workers skip limited profiles until the server's Retry-After time, given
+in whole or fractional seconds or as an HTTP date.
 OpenRouter's daily free-model limit can also supply a reset timestamp
 inside the error response. An explicit Workers Free daily exhaustion
 message uses midnight UTC.

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import re
 from collections.abc import Iterator
@@ -19,6 +20,7 @@ from lexifluent import i18n
 from lexifluent import provider_credentials
 
 
+_LOG = logging.getLogger(__name__)
 NO_TEXT_PROVIDER = i18n.mark("No AI text provider configured")
 
 
@@ -213,6 +215,9 @@ TASKS = {
 }
 
 
+_DEVICES = frozenset({"cpu", "cuda"})
+
+
 class Settings(NamedTuple):
     """Keep ordered profile IDs and sparse overrides, e.g. a separate practice order."""
 
@@ -250,6 +255,25 @@ class Settings(NamedTuple):
             raise ValueError("The selected profile does not support text generation.")
         return profiles
 
+    def repaired(self) -> Settings:
+        """Drop saved choices this version cannot honor, e.g. a Whisper model removed by an update."""
+        profiles = tuple(profile for profile in self.profiles if profile.id != ENV.id)
+        known = {profile.id: profile for profile in (*profiles, ENV)}
+
+        def usable(ids: tuple[str, ...]) -> tuple[str, ...]:
+            """Keep the remaining priorities. An emptied order stays disabled, e.g. never bills .env instead."""
+            return tuple(key for key in dict.fromkeys(ids) if key in known and known[key].spec.text_model)
+
+        speech = known.get(self.speech_id)
+        return Settings(
+            profiles,
+            None if self.text_ids is None else usable(self.text_ids),
+            self.speech_id if speech and speech.spec.speech_model else "",
+            self.local_model if self.local_model in cfg.MODEL_CHOICES else cfg.DEFAULT_WHISPER_MODEL,
+            self.local_device if self.local_device in _DEVICES else cfg.whisper_device(),
+            tuple((purpose, usable(ids)) for purpose, ids in self.overrides),
+        )
+
     def validate(self) -> None:
         """Reject dangling routes before writing credentials or dispatching a request."""
         if any(profile.id == ENV.id for profile in self.profiles):
@@ -259,7 +283,7 @@ class Settings(NamedTuple):
             self.chain(purpose)
         if self.speech and not self.speech.spec.speech_model:
             raise ValueError("The selected profile does not support transcription.")
-        if self.local_model not in cfg.MODEL_CHOICES or self.local_device not in {"cpu", "cuda"}:
+        if self.local_model not in cfg.MODEL_CHOICES or self.local_device not in _DEVICES:
             raise ValueError("Invalid local Whisper settings.")
 
     @property
@@ -288,29 +312,48 @@ _task_keys: ContextVar[dict[str, str] | None] = ContextVar("ai_provider_keys", d
 
 
 def load(store: _Store) -> Settings:
-    """Read one atomic settings record, for example before launching a job."""
+    """Read one atomic record, tolerating choices from other versions, e.g. an unknown provider after a downgrade.
+
+    The stored record stays intact until the next save, so returning to the other version restores its choices.
+    """
 
     data = json.loads(store.setting(_SETTING, "{}"))
     # A CPU-only build cannot honor an older CUDA preference. Keep the saved profile intact.
     if cfg.whisper_device() == "cpu":
         data["local_device"] = "cpu"
     profiles = []
+    ignored = []
     for row in data.pop("profiles", ()):
+        if row["provider"] not in Provider:
+            ignored.append(f"provider {row['provider']}")
+            continue
         row["provider"] = Provider(row["provider"])
         if row["provider"] == Provider.OPENROUTER:
             # 0.7.109 always used paid Luna. Never change an existing account's route silently.
             row.setdefault("model", LEGACY_LUNA)
-        profiles.append(Profile(**row))
+        profiles.append(Profile(**_known(row, Profile, ignored)))
     first = data.pop("text_id", "")
     backups = data.pop("fallback_ids", ())
     ids = data.pop("text_ids", (first, *backups) if first or backups else None)
     routes = data.pop("overrides", {})
     if not isinstance(routes, dict):
         raise ValueError("Invalid text provider orders.")
-    overrides = tuple((Purpose(key), tuple(order)) for key, order in routes.items())
-    settings = Settings(tuple(profiles), tuple(ids) if ids is not None else None, overrides=overrides, **data)
-    settings.validate()
+    ignored.extend(f"task {key}" for key in routes if key not in Purpose)
+    overrides = tuple((Purpose(key), tuple(order)) for key, order in routes.items() if key in Purpose)
+    saved = Settings(tuple(profiles), tuple(ids) if ids is not None else None, overrides=overrides,
+                     **_known(data, Settings, ignored))
+    settings = saved.repaired()
+    ignored.extend(name for name, old, new in zip(Settings._fields, saved, settings, strict=True) if old != new)
+    if ignored:
+        _LOG.warning("Ignored saved AI choices that this version cannot use: %s", ", ".join(ignored))
     return settings
+
+
+def _known(row: dict, record: type[NamedTuple], ignored: list[str]) -> dict:
+    """Separate fields added by a newer version, e.g. after a downgrade, and note their names only."""
+
+    ignored.extend(f"field {key}" for key in row if key not in record._fields)
+    return {key: value for key, value in row.items() if key in record._fields}
 
 
 def save(store: _Store, settings: Settings, keys: dict[str, str]) -> None:

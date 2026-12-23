@@ -254,7 +254,9 @@ Model/reasoning policy is preserved with each leased job across restarts.
 
 Generated proposals are checkpointed **before verification**. Failures do not
 automatically repeat paid requests; **Vocabulary → Retry failed lookups / enrichment**
-retries only the unfinished stage. Closing practice leaves enrichment durable,
+retries only the unfinished stage. If the catalog is temporarily unavailable, for
+example while another process is writing to it, the lane tries again after
+30 seconds. Closing practice leaves enrichment durable,
 and reopening the library resumes it. The first launch after upgrading also
 checks existing saved vocabulary in bounded batches. **Vocabulary** displays
 separate component-source counts, parent links, and pending/failed enrichment

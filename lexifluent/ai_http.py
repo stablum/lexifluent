@@ -3,6 +3,7 @@
 from concurrent import futures
 import contextlib
 import contextvars
+import email.utils
 import http.client
 import io
 import json
@@ -342,12 +343,23 @@ def _read(req: request.Request, timeout: float) -> bytes:
     return raw
 
 
-def _delay(attempt: int, retry_after: str | None) -> float:
-    """Honor numeric Retry-After or fall back to bounded exponential backoff."""
+def retry_seconds(retry_after: str | None) -> float | None:
+    """Read a server's wait in seconds or as an HTTP date, e.g. for retries, cooldowns and provider tests."""
 
-    if retry_after:
+    if not retry_after:
+        return None
+    try:
+        seconds = float(retry_after)
+    except ValueError:
         try:
-            return max(0.0, float(retry_after))
-        except ValueError:
-            pass
-    return cfg.DEFAULT_OPENAI_RETRY_INITIAL_DELAY * (2 ** attempt)
+            seconds = email.utils.parsedate_to_datetime(retry_after).timestamp() - time.time()
+        except (ValueError, OverflowError, OSError):
+            return None
+    return max(0.0, seconds) if math.isfinite(seconds) else None
+
+
+def _delay(attempt: int, retry_after: str | None) -> float:
+    """Honor Retry-After or fall back to bounded exponential backoff."""
+
+    seconds = retry_seconds(retry_after)
+    return cfg.DEFAULT_OPENAI_RETRY_INITIAL_DELAY * (2 ** attempt) if seconds is None else seconds

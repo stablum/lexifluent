@@ -2,6 +2,7 @@
 
 import argparse
 import io
+import math
 from typing import NamedTuple
 import wave
 
@@ -59,9 +60,9 @@ class Target(NamedTuple):
                 message = i18n.tr("The model host is temporarily overloaded. Try again later or choose another model.")
                 if self.profile.provider == ai_profiles.Provider.OPENROUTER and self.profile.spec.text_model.endswith(":free"):
                     message = i18n.tr("The model host is temporarily overloaded. Try again later or select openrouter/free.")
-                delay = exc.retry_after or ""
-                if delay.isascii() and delay.isdigit() and len(delay) <= 6:
-                    message += " " + i18n.tr("Suggested wait: {seconds} s", seconds=int(delay))
+                delay = ai_http.retry_seconds(exc.retry_after)
+                if delay is not None and delay < 1_000_000:
+                    message += " " + i18n.tr("Suggested wait: {seconds} s", seconds=math.ceil(delay))
                 raise RuntimeError(f"HTTP 429 · {message}") from None
             except ai_http.RequestError as exc:
                 if self.profile.provider in ai_profiles.MODELSCOPE_REGIONS:

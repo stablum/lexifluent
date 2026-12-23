@@ -364,7 +364,8 @@ class UpdateTests(unittest.TestCase):
                 git("commit", "-m", version)
                 if version == "first":
                     git("clone", "--no-hardlinks", str(origin), str(checkout))
-            cmd = ["cmd.exe", "/d", "/c", "update.cmd"]
+            # Some shells set NoDefaultCurrentDirectoryInExePath, which hides bare script names.
+            cmd = ["cmd.exe", "/d", "/c", r".\update.cmd"]
             result = subprocess.run(cmd, cwd=checkout, input=b"x", capture_output=True, timeout=30)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual((checkout / "result.txt").read_text().strip(), "second --refresh-tools")

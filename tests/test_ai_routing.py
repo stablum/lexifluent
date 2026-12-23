@@ -12,7 +12,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6 import QtWidgets
 
 import lexifluent
-from lexifluent import ai_health, ai_http, ai_models, ai_profiles, ai_quota, ai_thinking
+from lexifluent import ai_health, ai_http, ai_models, ai_profiles, ai_quota, ai_thinking, cfg
 from lexifluent import library_ai_settings, openai_client, resource_usage, whisper_cloud
 from lexifluent import language_pairs, sentence_generate, verb_generate, vocabulary_learning
 
@@ -216,6 +216,49 @@ class RoutingTests(unittest.TestCase):
                 self._send()
             key.assert_not_called()
             self.read.assert_not_called()
+
+    def test_unusable_saved_choices_do_not_block_loading(self):
+        """Keep healthy choices without enabling an unselected account, e.g. after a downgrade or a removed model."""
+        a, b, _ = self.settings.profiles
+        data = {
+            "profiles": [a._asdict() | {"future": 1}, b._asdict(), a._asdict() | {"id": "new", "provider": "future"}],
+            "text_ids": ["gone", b.id, b.id, "new"], "speech_id": b.id, "local_model": "retired", "local_device": "npu",
+            "overrides": {"practice": ["gone"], "chapters": [a.id], "future": [a.id]}, "future": True,
+        }
+        store = mock.Mock()
+        store.setting.return_value = json.dumps(data)
+        with self.assertLogs(ai_profiles.__name__, "WARNING") as logs:
+            settings = ai_profiles.load(store)
+        settings.validate()
+        self.assertNotIn(a.credential, logs.output[0])
+        self.assertEqual(settings.profiles, (a, b))
+        self.assertEqual(settings.text_ids, (b.id,))
+        self.assertEqual(settings.speech_id, "")
+        self.assertEqual(settings.local_model, cfg.DEFAULT_WHISPER_MODEL)
+        self.assertEqual(settings.local_device, cfg.whisper_device())
+        self.assertEqual(settings.order(ai_profiles.Purpose.CHAPTERS), (a.id,))
+        args = argparse.Namespace(_ai_settings=settings, _ai_purpose=ai_profiles.Purpose.PRACTICE)
+        self.assertTrue(ai_profiles.text_disabled(args))
+        store.set_setting.assert_not_called()
+        # Saving a correction must work while the broken record is still the stored one.
+        with self.assertLogs(ai_profiles.__name__, "WARNING"):
+            ai_profiles.save(store, settings._replace(local_model="small"), {})
+        store.setting.return_value = store.set_setting.call_args.args[1]
+        with self.assertNoLogs(ai_profiles.__name__, "WARNING"):
+            self.assertEqual(ai_profiles.load(store).local_model, "small")
+
+    def test_retry_after_formats(self):
+        """Agree on every documented form, e.g. fractional seconds and an HTTP date in both retry layers."""
+        profile = self.settings.profiles[1]
+        with mock.patch.object(ai_http.time, "time", return_value=1000):
+            for value, seconds in (("1.5", 1.5), ("120", 120), ("Thu, 01 Jan 1970 00:18:40 GMT", 120)):
+                self.assertEqual(ai_http.retry_seconds(value), seconds)
+                self.assertEqual(ai_http._delay(0, value), seconds)
+                limit = ai_http.RequestError("busy", status=429, retry_after=value)
+                self.assertEqual(ai_quota._deadline(profile, limit), 1000 + seconds)
+            for value in (None, "", "soon", "nan", "inf"):
+                self.assertIsNone(ai_http.retry_seconds(value))
+            self.assertEqual(ai_http.retry_seconds("Thu, 01 Jan 1970 00:00:00 GMT"), 0)
 
     def test_prompt_only_model(self):
         """Validate locally when a free endpoint cannot enforce the requested schema."""

@@ -1,7 +1,6 @@
 """Apply quota and retry boundaries around adaptive text selection."""
 
 import contextlib
-import email.utils
 import logging
 import time
 
@@ -14,14 +13,8 @@ _LOG = logging.getLogger(__name__)
 def _deadline(profile, error) -> float:
     """Prefer server reset hints, e.g. Retry-After in seconds or an HTTP date."""
     now = time.time()
-    if error.retry_after:
-        try:
-            return now + max(1, int(error.retry_after))
-        except ValueError:
-            try:
-                return email.utils.parsedate_to_datetime(error.retry_after).timestamp()
-            except (TypeError, ValueError, OverflowError):
-                pass
+    if (seconds := ai_http.retry_seconds(error.retry_after)) is not None:
+        return now + max(1, seconds)
     if profile.provider == ai_profiles.Provider.CLOUDFLARE and "daily free allocation" in str(error).lower():
         return (int(now) // 86400 + 1) * 86400  # Workers Free resets at midnight UTC.
     return now + (900 if error.status in {402, 403} else 60)

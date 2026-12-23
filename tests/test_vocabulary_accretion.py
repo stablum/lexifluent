@@ -4,6 +4,7 @@ Example: a quiz distractor becomes vocabulary only after it was selected and ind
 """
 
 import json
+import sqlite3
 import tempfile
 import time
 import unittest
@@ -307,6 +308,27 @@ class AccretionTests(unittest.TestCase):
             service.close()
             service._threads[2].join(3)
         self.assertEqual(practice_activity.read(self.db).answers, 1)
+
+    def test_background_service_survives_a_busy_catalog(self) -> None:
+        """Retry both startup and later steps; e.g. another process holds the SQLite write lock."""
+
+        from tests import test_vocabulary
+
+        self._quiz()
+        locked = sqlite3.OperationalError("database is locked")
+        seed = mock.Mock(side_effect=[locked, None])
+        claim = mock.Mock(side_effect=[locked, *([mock.DEFAULT] * 1000)], wraps=self.db.accretion_claim)
+        service = vocabulary_worker.VocabularyService(self.db, auditor=self.provider)
+        with (mock.patch.object(self.db, "accretion_seed", seed), mock.patch.object(self.db, "accretion_claim", claim),
+              mock.patch.object(vocabulary_worker, "_ACCRETION_RETRY_SECONDS", 0.01)):
+            try:
+                service.start()
+                test_vocabulary.wait_for(lambda: "markt" in {word["lemma"] for word in self.db.word_candidates("to_learning")})
+            finally:
+                service.close()
+                service._threads[2].join(3)
+        self.assertEqual(seed.call_count, 2)
+        self.assertEqual((len(self.provider.generated), len(self.provider.verified)), (1, 1))
 
     def test_source_reported_during_verification_cannot_publish_or_starve_other_work(self) -> None:
         """Check source validity again on publication; e.g. a saved paid result remains reusable but inactive after reporting."""
