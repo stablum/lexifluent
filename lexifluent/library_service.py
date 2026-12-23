@@ -174,7 +174,7 @@ class LibraryService(
         """
 
         retry_seconds = round(cfg.DEFAULT_LIBRARY_METADATA_RETRY_HOURS * 3600)
-        return self.db.metadata_queue_state(retry_seconds)
+        return self.db.metadata.queue_state(retry_seconds)
 
     def scan_local(self, report: ReportFn = _ignore_report) -> int:
         """Reconcile downloaded media and ingest every available info sidecar.
@@ -241,15 +241,15 @@ class LibraryService(
 
         retry_seconds = round(cfg.DEFAULT_LIBRARY_METADATA_RETRY_HOURS * 3600)
         retry_before = int(time.time()) - retry_seconds
-        video_ids = self.db.metadata_backfill_ids(1, retry_before)
+        video_ids = self.db.metadata.backfill_ids(1, retry_before)
         remaining = self.metadata_queue_state().pending
         if not video_ids:
             return MetadataBackfillResult(False, False, remaining)
 
         video_id = video_ids[0]
-        if wait := self.db.reserve_video_lookup(video_id):
+        if wait := self.db.metadata.reserve_lookup(video_id):
             return MetadataBackfillResult(False, False, remaining, wait)
-        self.db.mark_metadata_attempt(video_id)
+        self.db.metadata.mark_attempt(video_id)
         report(i18n.tr("Reading queued metadata · {video_id}", video_id=video_id))
         try:
             info = self._feed.video_info(youtube.watch_url(video_id))
@@ -414,9 +414,9 @@ class LibraryService(
 
         if not self.db.video(video_id):
             raise RuntimeError(f"unknown video: {video_id}")
-        self.db.queue_pipeline_jobs((video_id,), types.PipelineKind.DOWNLOAD, force_live_check=force_live_check)
-        self.db.retry_pipeline_now(video_id, force_live_check=force_live_check)
-        job = self.db.pipeline_job(video_id)
+        self.db.jobs.queue((video_id,), types.PipelineKind.DOWNLOAD, force_live_check=force_live_check)
+        self.db.jobs.retry_now(video_id, force_live_check=force_live_check)
+        job = self.db.jobs.get(video_id)
         if job is None or job.kind is not types.PipelineKind.DOWNLOAD:
             raise RuntimeError(f"Download is no longer queued for {video_id}")
         self.run_pipeline_job(job, report)
@@ -469,7 +469,7 @@ class LibraryService(
         """
 
         video_id = record.meta.identity.video_id
-        wait = self.db.reserve_video_lookup(
+        wait = self.db.metadata.reserve_lookup(
             video_id,
             live_cooldown=cfg.DEFAULT_LIBRARY_LIVE_RECHECK_SECONDS,
             force=force,
@@ -503,7 +503,7 @@ class LibraryService(
 
         try:
             with output_lock.OutputLock(self.out_dir, "pipeline"):
-                return self.db.recover_pipeline_jobs()
+                return self.db.jobs.recover()
         except output_lock.OutputBusyError:
             return []
 
@@ -544,7 +544,7 @@ class LibraryService(
         Example: a crash while paused remains recoverable at next startup.
         """
 
-        self.db.set_pipeline_job_paused(video_id, paused)
+        self.db.jobs.set_paused(video_id, paused)
 
     def chapter_set(self, video_id: str) -> chapters.ChapterSet | None:
         """Load the selected video's durable chapter plan when available.

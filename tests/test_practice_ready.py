@@ -75,7 +75,7 @@ class ReadyTests(unittest.TestCase):
                 opts = practice.RoundOptions(direction=practice.Direction.TO_REFERENCE, count=2)
             else:
                 catalog = verb_fixtures.catalog(db)
-                patch = mock.patch.object(db, "verb_catalog", return_value=catalog)
+                patch = mock.patch.object(db.lexicon, "verbs", return_value=catalog)
                 patch.start()
                 self.addCleanup(patch.stop)
                 provider = verb_fixtures.FakeVerbProvider()
@@ -195,8 +195,8 @@ class ReadyTests(unittest.TestCase):
                 elif direction == practice.Direction.SOUND:
                     engine.audio = pronunciation.Audio(db, speech=speech)
                 if kind == "verb":
-                    catalog = [row for row in type(db).verb_catalog(db) if row["lemma"] in {"werken", "maken", "gaan"}]
-                    with mock.patch.object(db, "verb_catalog", return_value=catalog):
+                    catalog = [row for row in type(db.lexicon).verbs(db.lexicon) if row["lemma"] in {"werken", "maken", "gaan"}]
+                    with mock.patch.object(db.lexicon, "verbs", return_value=catalog):
                         self._check_resize(db, provider, engine, kind, opts, speech)
                 else:
                     self._check_resize(db, provider, engine, kind, opts, speech)
@@ -210,7 +210,7 @@ class ReadyTests(unittest.TestCase):
         with db._connect() as conn:
             if kind == "verb":
                 approved = {row["target_id"] for row in stock}
-                rows = verb_syllabus.candidates(db.verb_catalog(), db.verb_targets(), opts)
+                rows = verb_syllabus.candidates(db.lexicon.verbs(), db.verb_targets(), opts)
                 candidate = next(row for row in rows if row.get("target_id") not in approved)
                 target = db.verb_target(candidate)["target_id"]
                 card = practice.ReviewPolicy.new_card(target, stamp)
@@ -315,7 +315,7 @@ class ReadyTests(unittest.TestCase):
             finally:
                 release.set()
             self.assertTrue(QtCore.QThreadPool.globalInstance().waitForDone(8000))
-        self.assertIn("fietsen", db.verb_lexemes())
+        self.assertIn("fietsen", db.lexicon.lexemes())
 
     def test_pending_answer_allows_one_spare_without_replacing_the_active_round(self) -> None:
         """Prepare ahead while corrections arrive; e.g. one queued answer cannot strand next-round preparation or create an unlimited backlog."""
@@ -655,12 +655,12 @@ class ReadyTests(unittest.TestCase):
         row = db.sentence_current(session)
         cursor = json.dumps({"session": session, "id": row["id"]})
         db.set_setting("sentence_cursor", cursor)
-        db.written_save_draft("sentence", row["id"], "Mijn bestaande concept", 1000)
+        db.written.save_draft("sentence", row["id"], "Mijn bestaande concept", 1000)
         with db._connect() as conn:
             conn.execute("PRAGMA user_version = 0")
         db.initialize()
         self.assertEqual(db.setting("sentence:to_learning_cursor", ""), cursor)
-        self.assertEqual(db.written_draft("sentence", row["id"])["text"], "Mijn bestaande concept")
+        self.assertEqual(db.written.draft("sentence", row["id"])["text"], "Mijn bestaande concept")
 
     def test_unanswered_current_round_does_not_generate_an_unused_spare(self) -> None:
         """Require actual practice before stocking another round; e.g. merely browsing a destination cannot keep spending on untouched questions."""

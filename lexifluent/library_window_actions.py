@@ -52,9 +52,9 @@ class WindowActionsMixin:
         if not record:
             return
         video_id = record.meta.identity.video_id
-        job = self._service.db.pipeline_job(video_id)
+        job = self._service.db.jobs.get(video_id)
         if job and job.state.waiting:
-            self._service.db.retry_pipeline_now(video_id, force_live_check=True if force_live_check else None)
+            self._service.db.jobs.retry_now(video_id, force_live_check=True if force_live_check else None)
             self._continue_video_queue()
             return
         issue = self._service.pipeline_issue(record)
@@ -82,7 +82,7 @@ class WindowActionsMixin:
                 self._ui.trace.append_message(message)
             self.statusBar().showMessage(message, 5_000)
             return
-        job = self._service.db.pipeline_job(record.meta.identity.video_id) if record else None
+        job = self._service.db.jobs.get(record.meta.identity.video_id) if record else None
         issue = self._service.pipeline_issue(record) if record else None
         recoverable = bool(job and job.state is types.PipelineJobState.INTERRUPTED)
         if record and record.downloaded and not issue and not record.download_error and not recoverable:
@@ -164,7 +164,7 @@ class WindowActionsMixin:
         self._notifications.configure_practice(values.practice_reminders)
         self.refresh()
         if cookies_changed:
-            released = self._service.db.reset_metadata_attempts()
+            released = self._service.db.metadata.reset_attempts()
             if released:
                 self._ui.trace.append_message(
                     i18n.tr('Metadata · Retrying {released:,} deferred item(s) with updated browser cookies', released=released)
@@ -368,7 +368,7 @@ class WindowActionsMixin:
                 if model
                 else library_artifacts.pipeline_issue(record)
             )
-        job = self._service.db.pipeline_job(record.meta.identity.video_id) if record else None
+        job = self._service.db.jobs.get(record.meta.identity.video_id) if record else None
         recoverable = bool(job and job.state is types.PipelineJobState.INTERRUPTED)
         video_id = record.meta.identity.video_id if record else ""
         pending = bool(record and pending_fn(video_id))

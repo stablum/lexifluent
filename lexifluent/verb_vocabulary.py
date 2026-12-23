@@ -47,12 +47,12 @@ class VocabularySync:
     def _collect(self, policy: dict) -> tuple[list[dict], int]:
         """Use only dictionary metadata here, avoiding the exercise weighting and review queries."""
 
-        rows = self._db.verb_vocab_pending(policy)
+        rows = self._db.lexicon.pending(policy)
         if not rows:
             return [], 0
         catalog = {lemma: dict(family=family, transitive=transitive)
                    for lemma, family, transitive in verb_syllabus.CATALOG}
-        catalog.update(self._db.verb_lexemes())
+        catalog.update(self._db.lexicon.lexemes())
         local_rows, local, pending = [], [], []
         for row in rows:
             lemma = vocabulary.normalized(" ".join(row["lemma"].split()))
@@ -70,14 +70,14 @@ class VocabularySync:
             local.append({"lexeme": lexeme.model_dump(), "verdict": verdict.model_dump(),
                           "strategy": "saved_lemma" if is_verb else "saved_part_of_speech"})
         if local:
-            self._db.verb_vocab_save(local_rows, local, policy)
+            self._db.lexicon.save(local_rows, local, policy)
         return pending, len(local)
 
     def sync(self, report, *, batches: int | None = None) -> int:
         """Share one audit lease; e.g. a foreground request can reuse a background batch already checked."""
 
         policy = self._policy()
-        if not self._db.verb_vocab_pending(policy):
+        if not self._db.lexicon.pending(policy):
             return 0
         with practice_ready.preparing(self._db, TRACK, report) as progress:
             pending, linked = self._collect(policy)
@@ -108,7 +108,7 @@ class VocabularySync:
             results = self._provider.lexemes(document)
             report(i18n.tr('Saving checked vocabulary verbs…'))
             chosen = {row["lookup_id"] for row in document}
-            self._db.verb_vocab_save([row for row in rows if row["lookup_id"] in chosen], results, policy)
+            self._db.lexicon.save([row for row in rows if row["lookup_id"] in chosen], results, policy)
             rejected = {item["verdict"]["lookup_id"]: item["verdict"]["reason"]
                         for item in results if not item["verdict"]["valid"]}
             if not rejected or attempt:

@@ -184,9 +184,9 @@ class ListeningCard(library_sentences.SentenceCard):
             if not (audio := self._recording()):
                 self._repair_audio()
                 return
-            path = self._db.listening_paths(audio["cache_key"])[speed]
+            path = self._db.listening.paths(audio["cache_key"])[speed]
             self._player.play(path, audio[f"{speed}_seconds"])
-            self._db.listening_play(self._row["id"], speed, cache_key=audio["cache_key"])
+            self._db.listening.play(self._row["id"], speed, cache_key=audio["cache_key"])
             self._requested = None
             self._stop.setEnabled(True)
             self._audio_note.setText(i18n.tr('Playing slowly…') if speed == "slow" else i18n.tr('Playing…'))
@@ -197,8 +197,8 @@ class ListeningCard(library_sentences.SentenceCard):
         """Resolve verified audio for the selected voice; e.g. a changed preset cannot play an old cache entry."""
 
         profile = self._cache().engine(self._preset.config).profile
-        audio = self._db.listening_audio(self._row['question_id'], profile)
-        return audio if audio and self._db.listening_audio_valid(audio) else None
+        audio = self._db.listening.audio(self._row['question_id'], profile)
+        return audio if audio and self._db.listening.audio_valid(audio) else None
 
     def _repair_audio(self) -> None:
         """Rebuild missing speech off the GUI thread without changing drafts; e.g. clearing a cache is recoverable inside an active round."""
@@ -261,7 +261,7 @@ class ListeningCard(library_sentences.SentenceCard):
         notes = {}
         if spoken:
             known = listening_glosses.known(row)
-            cached = self._db.listening_glosses(row["question_id"])
+            cached = self._db.listening.glosses(row["question_id"])
             for span in spoken:
                 if span in cached:
                     notes[span] = cached[span]
@@ -289,7 +289,7 @@ class ListeningCard(library_sentences.SentenceCard):
             """Cache a full validated batch, e.g. reopening an answer can use it offline."""
 
             glosses = listening_glosses.Translator(pair=self._db.pair).translate(row["content"], spans)
-            db.listening_save_glosses(question_id, glosses)
+            db.listening.save_glosses(question_id, glosses)
 
         task = library_workers.BackgroundTask(fetch)
         self._gloss_task = task

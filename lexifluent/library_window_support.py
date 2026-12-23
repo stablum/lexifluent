@@ -446,7 +446,7 @@ class WindowRuntimeMixin(library_window_menus.MenusMixin):
         if not task or not task.cancel():
             return
         if self._active_video_id:
-            self._service.db.cancel_waiting_pipeline(self._active_video_id)
+            self._service.db.jobs.cancel_waiting(self._active_video_id)
         self.statusBar().showMessage(i18n.tr('Cancelling current operation…'))
         self._ui.trace.append_message(i18n.tr('■ Cancellation requested'))
         if update := self._active_progress:

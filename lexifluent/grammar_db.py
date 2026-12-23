@@ -4,6 +4,7 @@ import json
 import time
 import uuid
 
+from lexifluent import catalog
 from lexifluent import grammar_practice as grammar
 from lexifluent import i18n
 from lexifluent import practice
@@ -73,24 +74,24 @@ def seed(conn) -> None:
                       for topic, gaps in grammar.GAPS.items() for gap in gaps])
 
 
-class GrammarDbMixin:
+class GrammarDb(catalog.Repo):
     """Manage round scope, answer transactions and topic-level progress."""
 
-    def grammar_active(self, topic: str = "") -> str | None:
+    def active(self, topic: str = "") -> str | None:
         """Resume a scope independently, for example a focused round beside a mixed draft."""
 
         with self._connect() as conn:
             row = conn.execute("SELECT id FROM grammar_sessions WHERE topic=? AND status='active'", (topic,)).fetchone()
             return row[0] if row else None
 
-    def grammar_has_history(self) -> bool:
+    def has_history(self) -> bool:
         """Enable reminders for learners who use grammar before capturing vocabulary."""
 
         with self._connect() as conn:
             return bool(conn.execute("SELECT EXISTS(SELECT 1 FROM grammar_sessions)").fetchone()[0])
 
     @staticmethod
-    def _grammar_mistakes(conn) -> list[dict]:
+    def _mistakes(conn) -> list[dict]:
         """Rank topics from recent valid Dutch translations without changing their grades."""
 
         rows = conn.execute(
@@ -100,7 +101,7 @@ class GrammarDbMixin:
             "ORDER BY p.answered_at DESC,p.id DESC LIMIT 60")
         return [{"question_id": row["question_id"], "grade": json.loads(row["grade_json"])} for row in rows]
 
-    def grammar_start(self, opts: grammar.Options, *, focus: grammar.Target | None = None, require_full: bool = False) -> str | None:
+    def start(self, opts: grammar.Options, *, focus: grammar.Target | None = None, require_full: bool = False) -> str | None:
         """Publish a complete plan before replacing the old round in the same scope."""
 
         if self.pair.learning != "nl":
@@ -118,7 +119,7 @@ class GrammarDbMixin:
                 LEFT JOIN grammar_retries r ON r.prompt=q.prompt
                 WHERE q.flagged_at IS NULL GROUP BY q.id
             """, (opts.topic,))
-            questions = grammar.plan([dict(row) for row in rows], opts, self._grammar_mistakes(conn), now=now, focus=focus)
+            questions = grammar.plan([dict(row) for row in rows], opts, self._mistakes(conn), now=now, focus=focus)
             if not questions:
                 return None
             if require_full and len(questions) < opts.count:
@@ -134,7 +135,7 @@ class GrammarDbMixin:
                              [(session, question, idx) for idx, question in enumerate(questions, 1)])
             return session
 
-    def grammar_current(self, session: str) -> dict | None:
+    def current(self, session: str) -> dict | None:
         """Expose the next unresolved gap only when its page opens."""
 
         with self._connect() as conn:
@@ -146,7 +147,7 @@ class GrammarDbMixin:
             conn.execute("UPDATE grammar_presentations SET shown_at=? WHERE id=? AND shown_at IS NULL", (time.time(), row["id"]))
             return dict(row)
 
-    def grammar_save_draft(self, ident: int, text: str) -> None:
+    def save_draft(self, ident: int, text: str) -> None:
         """Keep unfinished typing through navigation or app restart."""
 
         with self._connect() as conn:
@@ -154,7 +155,7 @@ class GrammarDbMixin:
                          "AND outcome IS NULL AND session_id IN (SELECT id FROM grammar_sessions WHERE status='active')",
                          (text[:2000], ident))
 
-    def grammar_submit(self, ident: int, answer: str, elapsed_ms: int) -> dict:
+    def submit(self, ident: int, answer: str, elapsed_ms: int) -> dict:
         """Grade locally and update the gap's independent FSRS card exactly once."""
 
         answer = answer.strip()
@@ -180,10 +181,10 @@ class GrammarDbMixin:
                          "card_json=excluded.card_json,due_at=excluded.due_at", (question, review["after_json"], review["due_at"]))
             conn.execute("UPDATE grammar_presentations SET answer_text=?,draft_text='',answered_at=?,outcome=?,due_at=? WHERE id=?",
                          (answer, now, "correct" if correct else "wrong", review["due_at"], ident))
-            self._grammar_complete(conn, now)
+            self._complete(conn, now)
             return dict(conn.execute(_PRESENTATION + " WHERE p.id=?", (ident,)).fetchone())
 
-    def grammar_flag(self, ident: int) -> None:
+    def flag(self, ident: int) -> None:
         """Quarantine the gap and remove its schedule while retaining submitted effort."""
 
         with self._connect() as conn:
@@ -195,17 +196,17 @@ class GrammarDbMixin:
             conn.execute("UPDATE grammar_questions SET flagged_at=? WHERE id=?", (time.time(), question))
             conn.execute("UPDATE grammar_presentations SET outcome='invalid' WHERE question_id=?", (question,))
             conn.execute("DELETE FROM grammar_states WHERE question_id=?", (question,))
-            self._grammar_complete(conn, time.time())
+            self._complete(conn, time.time())
 
     @staticmethod
-    def _grammar_complete(conn, now: float) -> None:
+    def _complete(conn, now: float) -> None:
         """Close resolved rounds even if the learner leaves on the final correction."""
 
         conn.execute("UPDATE grammar_sessions SET status='completed',finished_at=? WHERE status='active' AND NOT EXISTS "
                      "(SELECT 1 FROM grammar_presentations WHERE session_id=grammar_sessions.id AND outcome IS NULL)", (now,))
 
     @staticmethod
-    def _grammar_summary(conn, session: str) -> dict:
+    def _summary(conn, session: str) -> dict:
         """Count only submitted answers and resolved gaps in a round."""
 
         return dict(conn.execute("""
@@ -216,24 +217,24 @@ class GrammarDbMixin:
             FROM grammar_presentations WHERE session_id=?
         """, (session,)).fetchone())
 
-    def grammar_summary(self, session: str) -> dict:
+    def summary(self, session: str) -> dict:
         """Read a round for its progress header or a guided checkpoint."""
 
         with self._connect() as conn:
-            return self._grammar_summary(conn, session)
+            return self._summary(conn, session)
 
-    def grammar_finish(self, session: str) -> dict:
+    def finish(self, session: str) -> dict:
         """Finish a fully resolved round or save a partial round's actual results."""
 
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
-            result = self._grammar_summary(conn, session)
+            result = self._summary(conn, session)
             complete = result["planned"] == result["correct"] + result["wrong"] + result["invalid"]
             conn.execute("UPDATE grammar_sessions SET status=?,finished_at=? WHERE id=? AND status='active'",
                          ("completed" if complete else "stopped", time.time(), session))
             return result
 
-    def grammar_progress(self) -> list[dict]:
+    def progress(self) -> list[dict]:
         """Return topic accuracy, new gaps and independent due counts."""
 
         with self._connect() as conn:

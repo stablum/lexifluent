@@ -25,7 +25,7 @@ _ASSESSMENTS = (
 def metrics(db) -> list[dict]:
     """Aggregate independent dimensions for adaptive selection; e.g. exclude every use of a reported question."""
 
-    with db._connect() as conn:
+    with db.catalog.connect() as conn:
         rows = [dict(row) for row in conn.execute(_ASSESSMENTS)]
     return _metrics(rows)
 
@@ -45,7 +45,7 @@ def _metrics(rows: list[dict]) -> list[dict]:
 def snapshot(db) -> dict:
     """Read presentation, diagnosis and review evidence in one snapshot; e.g. pending answers count effort, not failure."""
 
-    with db._connect() as conn:
+    with db.catalog.connect() as conn:
         conn.execute("BEGIN")
         rows = [dict(row) for row in conn.execute(verb_db.PRESENTATION + " WHERE p.shown_at IS NOT NULL ORDER BY p.id")]
         errors = [dict(row) for row in conn.execute(

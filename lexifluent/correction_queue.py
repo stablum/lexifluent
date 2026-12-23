@@ -26,7 +26,7 @@ class Queue:
         if kind == "verb":
             pending += " AND s.variant=''"
         scope = {"sentence": "(q.direction='dictation')=?", "comprehension": "q.kind='open'", "verb": "s.variant=''"}[kind]
-        with self._db._connect() as conn:
+        with self._db.catalog.connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             conn.execute(f"INSERT OR IGNORE INTO {kind}_checks(presentation_id,state) SELECT p.id,'queued' "
                          f"FROM {kind}_presentations p JOIN {kind}_sessions s ON s.id=p.session_id WHERE {pending}")
@@ -50,7 +50,7 @@ class Queue:
     def touch(self, presentation_id: int, owner: str) -> None:
         """Renew ownership between provider operations; e.g. lexical metadata repair stays within the same job."""
 
-        with self._db._connect() as conn:
+        with self._db.catalog.connect() as conn:
             cursor = conn.execute(f"UPDATE {self._kind}_checks SET lease_until=? WHERE presentation_id=? AND owner=? AND state='checking'",
                                   (time.time() + 900, presentation_id, owner))
             if cursor.rowcount != 1:
@@ -59,7 +59,7 @@ class Queue:
     def done(self, presentation_id: int, owner: str, *, error="", cancelled=False) -> None:
         """Keep operational failure distinct from an incorrect answer; e.g. cancellation leaves the first attempt queued."""
 
-        with self._db._connect() as conn:
+        with self._db.catalog.connect() as conn:
             row = conn.execute(f"SELECT outcome FROM {self._kind}_presentations WHERE id=?", (presentation_id,)).fetchone()
             if row is None:
                 return
@@ -70,6 +70,6 @@ class Queue:
     def retry(self, presentation_id: int) -> None:
         """Retry only a failed saved answer; e.g. pressing Retry never adds another activity event."""
 
-        with self._db._connect() as conn:
+        with self._db.catalog.connect() as conn:
             conn.execute(f"UPDATE {self._kind}_checks SET state='queued',error='' WHERE presentation_id=? AND state='failed' "
                          f"AND EXISTS(SELECT 1 FROM {self._kind}_presentations p WHERE p.id=presentation_id AND p.outcome IS NULL)", (presentation_id,))

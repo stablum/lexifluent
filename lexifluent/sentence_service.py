@@ -107,8 +107,8 @@ class SentenceService:
         """Find missing recordings in the round the learner will resume; e.g. a newly enabled voice needs audio for questions already shown."""
 
         direction = sentences.Direction.DICTATION.value
-        session = self._db.sentence_active(direction) or self._db.written_unseen_session(practice_tracks.Track.LISTENING)
-        questions = self._db.listening_questions(session) if session else []
+        session = self._db.sentence_active(direction) or self._db.written.unseen_session(practice_tracks.Track.LISTENING)
+        questions = self._db.listening.questions(session) if session else []
         return questions if questions and not self.audio.ready(questions) else []
 
     def prepare_resumed_dictation(self, report) -> bool:

@@ -7,13 +7,12 @@ from __future__ import annotations
 
 import sqlite3
 import time
-from collections.abc import Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
+from lexifluent import catalog
 from lexifluent import cfg
-from lexifluent import language_pairs
 from lexifluent import library_types as types
 from lexifluent import library_job_db
 from lexifluent import library_media_db
@@ -21,7 +20,7 @@ from lexifluent import library_metadata_db
 from lexifluent import library_schema
 from lexifluent import playback_progress as playback
 from lexifluent import vocabulary_db
-from lexifluent import ai_profiles, practice_db
+from lexifluent import practice_db
 from lexifluent import verb_db
 from lexifluent import verb_catalog_db
 from lexifluent import sentence_db
@@ -70,7 +69,6 @@ class SnapshotResult(NamedTuple):
 
 
 class LibraryDb(
-    grammar_db.GrammarDbMixin,
     word_order_db.WordOrderDbMixin,
     comprehension_db.ComprehensionDbMixin,
     vocabulary_accretion_db.AccretionDbMixin,
@@ -78,25 +76,27 @@ class LibraryDb(
     practice_ready.ReadyDbMixin,
     practice_stock.StockDbMixin,
     library_schema.SchemaDbMixin,
-    library_metadata_db.MetadataDbMixin,
-    library_job_db.PipelineJobDbMixin,
     library_media_db.MediaDbMixin,
     vocabulary_db.VocabularyDbMixin,
     practice_db.PracticeDbMixin,
     verb_db.VerbDbMixin,
-    verb_catalog_db.VerbCatalogDbMixin,
     sentence_db.SentenceDbMixin,
-    written_review_db.WrittenReviewDbMixin,
-    listening_db.ListeningDbMixin,
+    catalog.Repo,
 ):
-    """Own catalog SQL while opening one SQLite connection per worker thread.
+    """Compose the catalog's areas while opening one SQLite connection per operation.
 
-    Example: `db.videos(channel_id=1)` lists one subscription's catalog.
+    Areas that share no transactions are separate repositories, e.g. `db.grammar.progress()`.
+    Videos, vocabulary and the practice modes built on it still share private helpers as mixins.
     """
 
     def __init__(self, path: Path) -> None:
-        self.path = path
-        self.pair = language_pairs.LanguagePair.at_root(path.parent.parent)
+        super().__init__(catalog.Catalog(path))
+        self.jobs = library_job_db.PipelineJobDb(self.catalog)
+        self.metadata = library_metadata_db.MetadataDb(self.catalog)
+        self.grammar = grammar_db.GrammarDb(self.catalog)
+        self.lexicon = verb_catalog_db.VerbCatalogDb(self.catalog)
+        self.written = written_review_db.WrittenReviewDb(self.catalog)
+        self.listening = listening_db.ListeningDb(self.catalog)
 
     @classmethod
     def at_root(cls, root: Path) -> LibraryDb:
@@ -104,23 +104,14 @@ class LibraryDb(
 
         return cls(root / "library" / "catalog.sqlite3")
 
-    @contextmanager
-    def _connect(self) -> Iterator[sqlite3.Connection]:
-        """Yield a short-lived WAL connection safe for background tasks.
+    def practice_op(self, kind: str, name: str) -> Callable:
+        """Find a practice mode's operation in its own area or among the mixins.
 
-        Example: `with self._connect() as conn: ...`.
+        Example: `db.practice_op("grammar", "summary")` is `db.grammar.summary`.
         """
 
-        conn = sqlite3.connect(self.path, timeout=30)
-        conn.row_factory = sqlite3.Row
-        conn.create_function("learning_language", 0, lambda: self.pair.learning, deterministic=True)
-        conn.create_function("includes_models", 2, ai_profiles.includes_models, deterministic=True)
-        conn.execute("PRAGMA foreign_keys = ON")
-        try:
-            yield conn
-            conn.commit()
-        finally:
-            conn.close()
+        area = getattr(self, kind, None)
+        return getattr(area, name) if area else getattr(self, f"{kind}_{name}")
 
     def add_channel(self, url: str, title: str, auto_download: bool) -> types.Channel:
         """Add a subscription placeholder before its first network check.
@@ -271,7 +262,7 @@ class LibraryDb(
             queued = []
             if channel and channel["baseline_at"] is not None and channel["auto_download"]:
                 video_ids = [meta.identity.video_id for meta in snapshot.videos]
-                queued = self._queue_snapshot_downloads(conn, channel_id, video_ids, set(new_ids) - archived)
+                queued = self.jobs.queue_snapshot(conn, channel_id, video_ids, set(new_ids) - archived)
         return SnapshotResult(new_ids, pruned, queued, titles_changed)
 
     def channel_video_ids(self, channel_id: int) -> set[str]:

@@ -108,7 +108,7 @@ def options(count: int = 2) -> verbs.Options:
 def catalog(db) -> list[dict]:
     """Select two real relational lemmas; e.g. IDs remain governed by the production database."""
 
-    return [row for row in db.verb_catalog() if row["lemma"] in {"werken", "maken"}]
+    return [row for row in db.lexicon.verbs() if row["lemma"] in {"werken", "maken"}]
 
 
 def seed_vocab(db, entries: list[dict]) -> list[int]:

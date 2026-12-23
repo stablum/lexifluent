@@ -186,7 +186,7 @@ class ListeningFlowTests(unittest.TestCase):
                                                           "spans": list(expected)})
             self.panel._jump(row["id"])
             request.assert_called_once()
-        self.assertEqual(self.db.listening_glosses(row["question_id"]), expected)
+        self.assertEqual(self.db.listening.glosses(row["question_id"]), expected)
         for mark in card.editor._marks:
             self.assertEqual(mark.explanation, expected[mark.correction])
         self.assertEqual(len(card.editor._marks), 2)
@@ -198,8 +198,8 @@ class ListeningFlowTests(unittest.TestCase):
         self._wait(lambda: bool(card._player.calls))
         card.editor.setPlainText("De slimste")
         row = self.panel._run.row
-        cached = self.db.listening_audio(row["question_id"])
-        self.db.listening_paths(cached["cache_key"])["normal"].unlink()
+        cached = self.db.listening.audio(row["question_id"])
+        self.db.listening.paths(cached["cache_key"])["normal"].unlink()
         before = len(card._player.calls)
         with mock.patch.object(card, "_cache", return_value=self.engine.audio), \
              mock.patch.object(self.engine.audio, "prepare", wraps=self.engine.audio.prepare) as prepare:
@@ -245,8 +245,8 @@ class ListeningFlowTests(unittest.TestCase):
 
         card = self.panel._view.card
         self._wait(lambda: bool(card._player.calls))
-        cached = self.db.listening_audio(self.panel._run.row["question_id"])
-        self.db.listening_paths(cached["cache_key"])["normal"].unlink()
+        cached = self.db.listening.audio(self.panel._run.row["question_id"])
+        self.db.listening.paths(cached["cache_key"])["normal"].unlink()
         entered, release = threading.Event(), threading.Event()
         self.addCleanup(release.set)
 

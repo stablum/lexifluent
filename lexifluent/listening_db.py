@@ -6,6 +6,7 @@ Example: replaying slowly adds an assistance event, never another submitted answ
 import json
 import time
 
+from lexifluent import catalog
 from lexifluent import listening_tts
 
 
@@ -61,23 +62,23 @@ def upgrade(conn) -> None:
         conn.execute("ALTER TABLE listening_audio_new RENAME TO listening_audio")
 
 
-class ListeningDbMixin:
+class ListeningDb(catalog.Repo):
     """Keep auxiliary dictation data separate from grades, e.g. a gloss can arrive after feedback."""
 
-    def listening_glosses(self, question_id: int) -> dict[str, str]:
+    def glosses(self, question_id: int) -> dict[str, str]:
         """Read previously explained spans, e.g. reuse the meaning of vergaderruimte on reopening."""
 
         with self._connect() as conn:
             return dict(conn.execute("SELECT learning_text,reference_text FROM listening_glosses WHERE question_id=?", (question_id,)))
 
-    def listening_save_glosses(self, question_id: int, glosses: dict[str, str]) -> None:
+    def save_glosses(self, question_id: int, glosses: dict[str, str]) -> None:
         """Fill missing translations idempotently, e.g. two reviews can finish in either order."""
 
         rows = [(question_id, learning_text, reference_text) for learning_text, reference_text in glosses.items()]
         with self._connect() as conn:
             conn.executemany("INSERT INTO listening_glosses VALUES(?,?,?) ON CONFLICT DO NOTHING", rows)
 
-    def audio_asset(self, key: str) -> dict | None:
+    def asset(self, key: str) -> dict | None:
         """Share recordings independently from exercise type; e.g. comprehension narration can reuse a listening sentence's sound."""
 
         with self._connect() as conn:
@@ -85,7 +86,7 @@ class ListeningDbMixin:
             return dict(row) if row else None
 
     @staticmethod
-    def _audio_publish(conn, key, profile, paths, settings) -> None:
+    def _publish(conn, key, profile, paths, settings) -> None:
         """Validate both speeds before publishing shared provenance; e.g. a truncated narration chunk never becomes ready stock."""
 
         hashes = [listening_tts.digest(paths[speed]) for speed in ('normal', 'slow')]
@@ -95,13 +96,13 @@ class ListeningDbMixin:
                      'normal_seconds=excluded.normal_seconds,slow_seconds=excluded.slow_seconds,settings_json=excluded.settings_json',
                      (key, profile, *hashes, *seconds, time.time(), json.dumps(settings or {})))
 
-    def audio_store(self, key, profile, paths, *, settings=None) -> None:
+    def store_asset(self, key, profile, paths, *, settings=None) -> None:
         """Publish speech without pretending it belongs to a dictation question; e.g. paragraph narration references the same asset table."""
 
         with self._connect() as conn:
-            self._audio_publish(conn, key, profile, paths, settings)
+            self._publish(conn, key, profile, paths, settings)
 
-    def listening_questions(self, session_id: str) -> list[dict]:
+    def questions(self, session_id: str) -> list[dict]:
         """Read existing text only for local media preparation; e.g. enabling another voice keeps every current question and draft."""
 
         with self._connect() as conn:
@@ -109,7 +110,7 @@ class ListeningDbMixin:
                                 "WHERE p.session_id=? AND q.direction='dictation' ORDER BY p.ordinal", (session_id,))
             return [dict(row) for row in rows]
 
-    def listening_paths(self, key: str) -> dict:
+    def paths(self, key: str) -> dict:
         """Derive opaque recording paths from a trusted digest; e.g. filenames do not disclose the hidden sentence."""
 
         if len(key) != 64 or any(char not in "0123456789abcdef" for char in key):
@@ -117,7 +118,7 @@ class ListeningDbMixin:
         root = self.path.parent / "practice-audio" / "sentences"
         return {speed: root / f"{key}-{speed}.wav" for speed in ("normal", "slow")}
 
-    def listening_audio(self, question_id: int, profile: str | None = None) -> dict | None:
+    def audio(self, question_id: int, profile: str | None = None) -> dict | None:
         """Read durable speech metadata without revealing it in the UI; e.g. a replay needs no synthesis."""
 
         with self._connect() as conn:
@@ -126,31 +127,31 @@ class ListeningDbMixin:
                                (question_id, profile, profile)).fetchone()
         return dict(row) if row else None
 
-    def listening_audio_valid(self, row: dict) -> bool:
+    def audio_valid(self, row: dict) -> bool:
         """Check each published recording before declaring stock ready; e.g. a deleted or corrupt file gets rebuilt."""
 
         try:
             return all(path.is_file() and listening_tts.digest(path) == row[f"{speed}_sha256"]
-                       for speed, path in self.listening_paths(row["cache_key"]).items())
+                       for speed, path in self.paths(row["cache_key"]).items())
         except OSError:
             return False
 
-    def listening_store(self, question_id: int, key: str, profile: str, paths: dict, *, settings: dict | None = None) -> None:
+    def store(self, question_id: int, key: str, profile: str, paths: dict, *, settings: dict | None = None) -> None:
         """Publish metadata only after both files validate; e.g. an interrupted render cannot become ready audio."""
 
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
-            self._audio_publish(conn, key, profile, paths, settings)
+            self._publish(conn, key, profile, paths, settings)
             conn.execute("INSERT OR IGNORE INTO listening_audio VALUES(?,?)",
                          (question_id, key))
 
-    def listening_link(self, clips: dict[int, str]) -> None:
+    def link(self, clips: dict[int, str]) -> None:
         """Attach finished recordings to their questions, e.g. two questions can share one cache key."""
 
         with self._connect() as conn:
             conn.executemany('INSERT OR IGNORE INTO listening_audio VALUES(?,?)', clips.items())
 
-    def listening_play(self, presentation_id: int, speed: str, *, cache_key: str | None = None) -> None:
+    def play(self, presentation_id: int, speed: str, *, cache_key: str | None = None) -> None:
         """Record only successfully started playback of a visible question; e.g. a post-correction replay is not pre-answer assistance."""
 
         with self._connect() as conn:

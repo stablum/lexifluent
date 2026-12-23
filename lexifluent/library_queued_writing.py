@@ -63,9 +63,9 @@ class QueuedWriting(library_written.WrittenPanel):
         self._run.pending = False
         if self._opening:
             self._opening = False
-            active = self._db.written_history(self._track.kind, self._run.session) if self._run.session else []
+            active = self._db.written.history(self._track.kind, self._run.session) if self._run.session else []
             if not any(row["shown_at"] is not None for row in active):
-                self._run.session = self._db.written_unseen_session(self._track) or self._run.session
+                self._run.session = self._db.written.unseen_session(self._track) or self._run.session
         if not self._run.session:
             self._prepare(cached_first=True, automatic=True)
             return
@@ -73,7 +73,7 @@ class QueuedWriting(library_written.WrittenPanel):
             cursor = json.loads(self._db.setting(self._mode.settings_key.removesuffix("_options") + "_cursor", "{}"))
         except ValueError:
             cursor = {}
-        history = self._db.written_history(self._track.kind, self._run.session)
+        history = self._db.written.history(self._track.kind, self._run.session)
         visited = {row["id"] for row in history if row["shown_at"] is not None}
         complete = all(row["answer_text"] is not None or row["outcome"] is not None for row in history)
         if not complete and cursor.get("session") == self._run.session and cursor.get("id") in visited:
@@ -93,7 +93,7 @@ class QueuedWriting(library_written.WrittenPanel):
 
         if not self._active or not self._run.session or self._task:
             return
-        rows = self._db.written_history(self._track.kind, self._run.session)
+        rows = self._db.written.history(self._track.kind, self._run.session)
         writing = self._mode.ops.active() == self._run.session
         unanswered = next((row for row in rows if row["answer_text"] is None and row["outcome"] is None), None) if writing else None
         current = self._run.row
@@ -111,7 +111,7 @@ class QueuedWriting(library_written.WrittenPanel):
 
         if not self._active or self._task or self._view.options.menu.isVisible():
             return
-        rows = self._db.written_history(self._track.kind, self._run.session)
+        rows = self._db.written.history(self._track.kind, self._run.session)
         target = next((row for row in rows if row["id"] == presentation_id), None)
         if target is None:
             return
@@ -123,7 +123,8 @@ class QueuedWriting(library_written.WrittenPanel):
         if self.before_question and not self.before_question(self._run.session, lambda: self._jump(presentation_id, guard=guard)):
             return
         self._save_draft()
-        row = self._db.written_open(self._track.kind, presentation_id)
+        self._db.written.open(self._track.kind, presentation_id)
+        row = self._db.practice_op(self._track.kind, "get")(presentation_id)
         self._db.set_setting(self._mode.settings_key.removesuffix("_options") + "_cursor", json.dumps({"session": self._run.session, "id": presentation_id}))
         self._present(row, guard=guard)
         self._refresh()
@@ -135,7 +136,7 @@ class QueuedWriting(library_written.WrittenPanel):
         try:
             super()._present(row, guard=guard)
             if row["answer_text"] is None and row["outcome"] is None:
-                draft = self._db.written_draft(self._track.kind, row["id"])
+                draft = self._db.written.draft(self._track.kind, row["id"])
                 self._elapsed = draft["elapsed_ms"]
                 self._view.card.editor.setPlainText(draft["text"])
                 self._view.action.setText(i18n.tr('Submit & next →'))
@@ -159,7 +160,7 @@ class QueuedWriting(library_written.WrittenPanel):
         row = self._run.row
         visible = self._active and self.window().isActiveWindow() and not self.window().isMinimized()
         if visible and row and row["outcome"] in {"correct", "wrong"} and row["grade"] and row["viewed_at"] is None:
-            row["viewed_at"] = self._db.written_seen(self._track.kind, row["id"])
+            row["viewed_at"] = self._db.written.seen(self._track.kind, row["id"])
 
     def _input_changed(self) -> None:
         """Autosave drafts without enabling resubmission; e.g. reviewing an answered question never changes its recorded text."""
@@ -180,7 +181,7 @@ class QueuedWriting(library_written.WrittenPanel):
             now = time.monotonic()
             self._elapsed += max(0, round((now - self._run.started) * 1000)) if self._run.started else 0
             self._run.started = now
-            self._db.written_save_draft(self._track.kind, row["id"], self._view.card.editor.toPlainText(), self._elapsed)
+            self._db.written.save_draft(self._track.kind, row["id"], self._view.card.editor.toPlainText(), self._elapsed)
 
     def _submit(self) -> None:
         """Commit and move forward immediately; e.g. repeated Enter cannot submit the next blank sentence while correction is queued."""
@@ -206,7 +207,7 @@ class QueuedWriting(library_written.WrittenPanel):
 
         if not self._run.session:
             return
-        rows = self._db.written_history(self._track.kind, self._run.session)
+        rows = self._db.written.history(self._track.kind, self._run.session)
         current = self._run.row
         self._rail.refresh(rows, current["id"] if current else None)
         self._rail.show()
@@ -243,9 +244,9 @@ class QueuedWriting(library_written.WrittenPanel):
             return
         current = self._run.row
         if current and current["id"] == presentation_id:
-            self._present(getattr(self._db, f"{self._track.kind}_get")(presentation_id))
+            self._present(self._db.practice_op(self._track.kind, "get")(presentation_id))
         elif current is None and self._active and self._run.session and not self._run.pending:
-            rows = self._db.written_history(self._track.kind, self._run.session)
+            rows = self._db.written.history(self._track.kind, self._run.session)
             complete = all(row["answer_text"] is not None or row["outcome"] is not None for row in rows)
             if complete or (rows and rows[0]["session_status"] != "active"):
                 self._advance(guard=True)
@@ -261,7 +262,7 @@ class QueuedWriting(library_written.WrittenPanel):
             return
         row = self._run.row
         if row is None:
-            rows = self._db.written_history(self._track.kind, self._run.session) if self._run.session else []
+            rows = self._db.written.history(self._track.kind, self._run.session) if self._run.session else []
             unseen = any(item["outcome"] in {"correct", "wrong"} and item["viewed_at"] is None for item in rows)
             failed = next((item for item in rows if item["outcome"] is None and item["state"] == "failed"), None)
             if unseen or (self._run.session and self._mode.ops.active() == self._run.session
@@ -274,7 +275,7 @@ class QueuedWriting(library_written.WrittenPanel):
         elif row["answer_text"] is None and row["outcome"] is None:
             self._submit()
         else:
-            status = next(item for item in self._db.written_history(self._track.kind, self._run.session) if item["id"] == row["id"])
+            status = next(item for item in self._db.written.history(self._track.kind, self._run.session) if item["id"] == row["id"])
             if row["outcome"] is None and status["state"] == "failed":
                 self._checks.retry(row["id"], self._engine)
                 self._refresh()
@@ -292,7 +293,7 @@ class QueuedWriting(library_written.WrittenPanel):
         """Keep session history available after writing ends; e.g. queued corrections keep arriving on the rail while answers are reviewed."""
 
         self._save_draft()
-        rows = self._db.written_history(self._track.kind, self._run.session)
+        rows = self._db.written.history(self._track.kind, self._run.session)
         summary = self._mode.ops.summary(self._run.session)
         pending = sum(row["answer_text"] is not None and row["outcome"] is None for row in rows)
         unseen = sum(row["outcome"] in {"correct", "wrong"} and row["viewed_at"] is None for row in rows)

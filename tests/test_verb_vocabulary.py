@@ -50,7 +50,7 @@ class VocabularyVerbTests(unittest.TestCase):
         self.provider.available = False
         self.sync.sync(lambda _: None)
         self.sync.sync(lambda _: None)
-        catalog = self.db.verb_catalog()
+        catalog = self.db.lexicon.verbs()
         row = next(row for row in catalog if row["lemma"] == "lopen")
         self.assertEqual((row["lookups"], row["clicks"], row["videos"]), (2, 3, 3))
         self.assertEqual(len(catalog), 36)
@@ -70,7 +70,7 @@ class VocabularyVerbTests(unittest.TestCase):
             {"surface": "op", "lemma": "bellen", "pos": "separable verb particle", "sentence": "Ik bel haar op."},
         ])
         self.sync.sync(lambda _: None)
-        rows = {row["lemma"]: row for row in self.db.verb_catalog()}
+        rows = {row["lemma"]: row for row in self.db.lexicon.verbs()}
         self.assertEqual(rows["fietsen"]["lookups"], 2)
         self.assertFalse(rows["fietsen"]["starter"])
         self.assertEqual(rows["zich vergissen"]["family"], "reflexive")
@@ -94,7 +94,7 @@ class VocabularyVerbTests(unittest.TestCase):
         opts = verb_fixtures.options(1).model_copy(update={"source": "vocabulary"})
         with self.assertRaises(practice_round.NothingToPractice):
             self.engine.start(opts, lambda _: None)
-        self.assertNotIn("huis", {row["lemma"] for row in self.db.verb_catalog()})
+        self.assertNotIn("huis", {row["lemma"] for row in self.db.lexicon.verbs()})
 
     def test_invalid_batch_ids_cannot_partially_link_accepted_words(self) -> None:
         """Validate the complete batch before SQL writes; e.g. duplicate extraction IDs cannot import the first result anyway."""
@@ -142,7 +142,7 @@ class VocabularyVerbTests(unittest.TestCase):
             sync.sync(lambda _: None)
         self.assertEqual(calls, [(verbs.Lexemes, ids), (verbs.LexemeChecks, ids[:1]),
                                  (verbs.Lexemes, ids[1:]), (verbs.LexemeChecks, ids[1:])])
-        saved = {row["lemma"]: row["lookups"] for row in self.db.verb_catalog()}
+        saved = {row["lemma"]: row["lookups"] for row in self.db.lexicon.verbs()}
         self.assertEqual((saved["fietsen"], saved["knutselen"]), (1, 1))
 
     def test_standby_and_lexicon_prepare_independently(self) -> None:
@@ -152,13 +152,13 @@ class VocabularyVerbTests(unittest.TestCase):
         opts = verb_fixtures.options(2)
         with mock.patch.object(self.provider, "lexemes", side_effect=AssertionError("unexpected on the round path")):
             self.engine.start(opts, lambda _: None, background=True)
-        self.assertFalse(any(row["lemma"] == "fietsen" for row in self.db.verb_catalog()))
+        self.assertFalse(any(row["lemma"] == "fietsen" for row in self.db.lexicon.verbs()))
         self.assertTrue(self.db.practice_prepare_claim("verb", "fixture"))
         self.db.practice_prepare_done("verb", "fixture", "Earlier lexical validation failed")
         self.assertGreater(self.db.practice_prepare_status("verb")["next_at"], time.time())
         self.assertTrue(self.engine.warm_vocabulary(lambda _: None))
         self.assertEqual(self.db.practice_prepare_status("verb")["next_at"], 0)
-        self.assertIn("fietsen", self.db.verb_lexemes())
+        self.assertIn("fietsen", self.db.lexicon.lexemes())
         self.assertFalse(self.engine.warm_vocabulary(lambda _: None))
         self.provider.available = False
         session = self.engine.start(opts, lambda _: None)
@@ -180,17 +180,17 @@ class VocabularyVerbTests(unittest.TestCase):
 
         self.provider.lexemes = changed
         self.sync.sync(lambda _: None)
-        self.assertFalse(any(row["lookups"] for row in self.db.verb_catalog()))
+        self.assertFalse(any(row["lookups"] for row in self.db.lexicon.verbs()))
         self.provider.lexemes = original
         self.sync.sync(lambda _: None)
-        self.assertTrue(any(row["lemma"] == "fietsen" and row["lookups"] for row in self.db.verb_catalog()))
+        self.assertTrue(any(row["lemma"] == "fietsen" and row["lookups"] for row in self.db.lexicon.verbs()))
 
     def test_source_filters_and_weighting_prefer_vocabulary_without_dropping_starters(self) -> None:
         """Expose both origins clearly; e.g. vocabulary-only testing excludes every uncaptured starter verb."""
 
         verb_fixtures.seed_vocab(self.db, [{"surface": "fietste", "lemma": "fietsen"}])
         self.sync.sync(lambda _: None)
-        catalog = self.db.verb_catalog()
+        catalog = self.db.lexicon.verbs()
         opts = verb_fixtures.options(50)
         rows = verb_syllabus.candidates(catalog, [], opts)
         by_lemma = {row["lemma"]: row for row in rows}
@@ -216,7 +216,7 @@ class VocabularyVerbTests(unittest.TestCase):
         """Support already-resumable rounds immutably; e.g. source help sends only its Dutch sentence to the translator."""
 
         catalog = verb_fixtures.catalog(self.db)
-        with mock.patch.object(self.db, "verb_catalog", return_value=catalog):
+        with mock.patch.object(self.db.lexicon, "verbs", return_value=catalog):
             session = self.engine.start(verb_fixtures.options(1), lambda _: None)
         row = self.db.verb_current(session)
         content = row["content"].copy()
@@ -269,7 +269,7 @@ class VocabularyVerbTests(unittest.TestCase):
         with mock.patch("lexifluent.verb_catalog_db.time.time", return_value=later):
             self.sync.sync(lambda _: None)
         self.assertEqual(len(self.provider.lexical_calls), 4)
-        self.assertFalse(any(row["lemma"] == "fietsen" for row in self.db.verb_catalog()))
+        self.assertFalse(any(row["lemma"] == "fietsen" for row in self.db.lexicon.verbs()))
 
     def test_changed_ambiguous_lookup_stops_feeding_new_rounds(self) -> None:
         """Use only currently valid vocabulary links; e.g. a retranslation marked ambiguous cannot keep an orphan verb eligible."""
@@ -278,7 +278,7 @@ class VocabularyVerbTests(unittest.TestCase):
         self.sync.sync(lambda _: None)
         with self.db._connect() as conn:
             conn.execute("UPDATE vocab_lookups SET ambiguous=1,updated_at=updated_at+1 WHERE id=?", (ids[0],))
-        rows = verb_syllabus.candidates(self.db.verb_catalog(), [], verb_fixtures.options())
+        rows = verb_syllabus.candidates(self.db.lexicon.verbs(), [], verb_fixtures.options())
         self.assertNotIn("fietsen", {row["lemma"] for row in rows})
 
     def test_mixed_part_of_speech_requires_context_audit_even_for_a_starter(self) -> None:
@@ -299,7 +299,7 @@ class VocabularyVerbTests(unittest.TestCase):
         self.provider.lexemes = noun_reading
         self.sync.sync(lambda _: None)
         self.assertEqual(len(self.provider.lexical_calls), 1)
-        leven = next(row for row in self.db.verb_catalog() if row["lemma"] == "leven")
+        leven = next(row for row in self.db.lexicon.verbs() if row["lemma"] == "leven")
         self.assertEqual(leven["lookups"], 0)
 
 

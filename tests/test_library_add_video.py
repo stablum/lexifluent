@@ -32,7 +32,7 @@ class SingleVideoTests(unittest.TestCase):
         """Discard playlist and timestamp data, e.g. when sharing a watch page."""
 
         self._service.add_video(f" https://www.youtube.com/watch?list=PL123&v={self._id}&t=20 ")
-        self.assertEqual(self._db.pipeline_jobs(), [])
+        self.assertEqual(self._db.jobs.all(), [])
         self.assertEqual(self._db.channels(), [])
         self.assertIsNone(self._db.video(self._id).subscription_id)
         for link in (self._id, f"youtu.be/{self._id}?si=xyz", f"https://m.youtube.com/shorts/{self._id}"):
@@ -40,7 +40,7 @@ class SingleVideoTests(unittest.TestCase):
         self._feed.video_info.assert_called_once_with(f"https://www.youtube.com/watch?v={self._id}")
         self._feed.channel.assert_not_called()
         self.assertEqual(len(self._db.videos()), 1)
-        job, = self._db.pipeline_jobs()
+        job, = self._db.jobs.all()
         self.assertEqual((job.video_id, job.kind), (self._id, types.PipelineKind.DOWNLOAD))
         self.assertTrue((self._root / "metadata" / f"{self._id}.info.json").is_file())
 
@@ -59,7 +59,7 @@ class SingleVideoTests(unittest.TestCase):
             self._service.add_video(self._id, download=True)
         self.assertFalse(self._service.metadata_dir.exists())
         self.assertEqual(self._db.videos(), [])
-        self.assertEqual(self._db.pipeline_jobs(), [])
+        self.assertEqual(self._db.jobs.all(), [])
 
     def test_manual_video_survives_retention_and_untracking(self) -> None:
         """Keep the personal list across restart, e.g. after the channel drops this upload."""
@@ -97,7 +97,7 @@ class SingleVideoTests(unittest.TestCase):
         before = self._db.video(self._id)
         self._service.add_video(self._id, download=True)
         self.assertEqual(self._db.video(self._id), before._replace(manually_added=True))
-        self.assertEqual(self._db.pipeline_jobs(), [])
+        self.assertEqual(self._db.jobs.all(), [])
         self._db.forget_added_video(self._id)
         self.assertEqual(self._db.video(self._id), before)
         self.assertTrue(video.is_file())

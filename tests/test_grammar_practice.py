@@ -28,25 +28,25 @@ class GrammarPracticeTests(unittest.TestCase):
         """Practice all three topics, then verify review state, activity, scoring and reporting."""
 
         opts = grammar.Options(count=3)
-        session = self.db.grammar_start(opts)
+        session = self.db.grammar.start(opts)
         self.assertEqual(practice_activity.read(self.db).answers, 0)
         topics = set()
         for idx in range(opts.count):
-            row = self.db.grammar_current(session)
+            row = self.db.grammar.current(session)
             topics.add(row["topic"])
             answer = row["answer"].upper() if idx else "wrong answer"
-            saved = self.db.grammar_submit(row["id"], f" {answer} ", 1100)
-            self.assertEqual(saved, self.db.grammar_submit(row["id"], "later answer", 9000))
+            saved = self.db.grammar.submit(row["id"], f" {answer} ", 1100)
+            self.assertEqual(saved, self.db.grammar.submit(row["id"], "later answer", 9000))
             self.assertEqual(saved["outcome"], "correct" if idx else "wrong")
             self.assertGreater(saved["due_at"], saved["answered_at"])
         self.assertEqual(topics, set(grammar.LABELS))
-        self.assertIsNone(self.db.grammar_active())
+        self.assertIsNone(self.db.grammar.active())
         self.assertEqual(self.db.practice_day_states(0, time.time()), {"grammar": 1})
         day = practice_activity.read(self.db).days[0]
         self.assertEqual((day.answers, day.grammar, day.words), (3, 3, 0))
         self.assertEqual(practice_score.daily(self.db)[0].modes[0].track, practice_tracks.Track.GRAMMAR)
-        self.assertTrue(all(topic["answers"] == 1 and topic["next_due"] for topic in self.db.grammar_progress()))
-        self.db.grammar_flag(row["id"])
+        self.assertTrue(all(topic["answers"] == 1 and topic["next_due"] for topic in self.db.grammar.progress()))
+        self.db.grammar.flag(row["id"])
         self.assertEqual(practice_activity.read(self.db).answers, 3)
         self.assertEqual(practice_score.daily(self.db)[0].answers, 2)
 
@@ -58,15 +58,15 @@ class GrammarPracticeTests(unittest.TestCase):
         target, = grammar.targets(grade)
         self.assertEqual(target, grammar.Target("preposition", "wachten op"))
         opts = grammar.Options(topic=target.topic, count=1)
-        first = self.db.grammar_current(self.db.grammar_start(opts, focus=target))
+        first = self.db.grammar.current(self.db.grammar.start(opts, focus=target))
         self.assertEqual(first["pattern"], target.pattern)
-        self.db.grammar_submit(first["id"], "op", 900)
-        next_gap = self.db.grammar_current(self.db.grammar_start(opts, focus=target))
+        self.db.grammar.submit(first["id"], "op", 900)
+        next_gap = self.db.grammar.current(self.db.grammar.start(opts, focus=target))
         self.assertEqual(next_gap["pattern"], target.pattern)
         self.assertNotEqual(next_gap["prompt"], first["prompt"])
-        self.db.grammar_save_draft(next_gap["id"], "o")
+        self.db.grammar.save_draft(next_gap["id"], "o")
         self.db.initialize()
-        resumed = self.db.grammar_current(self.db.grammar_active(target.topic))
+        resumed = self.db.grammar.current(self.db.grammar.active(target.topic))
         self.assertEqual((resumed["id"], resumed["draft_text"]), (next_gap["id"], "o"))
 
     def test_full_size_grammar_round_preserves_partial_attempt_until_full_replacement(self) -> None:
@@ -76,14 +76,23 @@ class GrammarPracticeTests(unittest.TestCase):
             conn.execute("UPDATE grammar_questions SET flagged_at=? WHERE id NOT IN "
                          "(SELECT id FROM grammar_questions ORDER BY id LIMIT 2)", (time.time(),))
         opts = grammar.Options(count=2)
-        previous = self.db.grammar_start(opts)
-        row = self.db.grammar_current(previous)
-        self.db.grammar_submit(row["id"], row["answer"], 900)
+        previous = self.db.grammar.start(opts)
+        row = self.db.grammar.current(previous)
+        self.db.grammar.submit(row["id"], row["answer"], 900)
         with self.assertRaisesRegex(practice_round.NothingToPractice, 'Only 1 grammar'):
-            self.db.grammar_start(opts, require_full=True)
-        self.assertEqual(self.db.grammar_active(), previous)
-        fresh = self.db.grammar_start(opts.model_copy(update={"include_early": True}), require_full=True)
+            self.db.grammar.start(opts, require_full=True)
+        self.assertEqual(self.db.grammar.active(), previous)
+        fresh = self.db.grammar.start(opts.model_copy(update={"include_early": True}), require_full=True)
         self.assertNotEqual(fresh, previous)
-        self.assertEqual(self.db.grammar_summary(fresh)["planned"], 2)
-        self.assertEqual(self.db.grammar_summary(fresh)["submitted"], 0)
+        self.assertEqual(self.db.grammar.summary(fresh)["planned"], 2)
+        self.assertEqual(self.db.grammar.summary(fresh)["submitted"], 0)
         self.assertEqual(practice_activity.read(self.db).answers, 1)
+
+    def test_every_practice_mode_resolves_its_operations(self) -> None:
+        """Find shared operations by mode, e.g. moving a mode to its own repository keeps guided practice working."""
+
+        for track in practice_tracks.Track:
+            for name in ("active", "summary"):
+                with self.subTest(track=track, name=name):
+                    self.assertTrue(callable(self.db.practice_op(track.kind, name)))
+        self.assertEqual(self.db.practice_op("grammar", "summary"), self.db.grammar.summary)

@@ -146,12 +146,12 @@ class PracticeReady(QtCore.QObject):
             if track == practice_tracks.Track.SOUND:
                 return not engine.sound_ready(self._db.practice_session_questions(track.kind, session))
             if track == practice_tracks.Track.LISTENING:
-                return not engine.audio.ready(self._db.listening_questions(session))
+                return not engine.audio.ready(self._db.listening.questions(session))
             return False
         if fresh:
             return True
         if session := self._active_round(track):
-            summary = getattr(self._db, track.kind + "_summary")(session)
+            summary = self._db.practice_op(track.kind, "summary")(session)
             answered = summary.get("submitted", summary["correct"] + summary["wrong"])
             if not answered and self._db.practice_session_matches(track.kind, session, opts):
                 return False
@@ -203,7 +203,7 @@ class PracticeReady(QtCore.QObject):
 
     def _active_round(self, track) -> str | None:
         """Check whether a mode has work to resume, e.g. a translation in the selected direction."""
-        active = getattr(self._db, track.kind + "_active")
+        active = self._db.practice_op(track.kind, "active")
         scope = track.session_filter
         return active(scope[1]) if scope else active()
 

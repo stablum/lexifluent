@@ -30,7 +30,7 @@ def _aggregate(frame: pl.DataFrame, keys: list[str]) -> pl.DataFrame:
 def _history(db) -> tuple[list[dict], list[dict], list[dict], set[int]]:
     """Read all related histories in one SQLite snapshot; e.g. a background answer cannot split totals."""
 
-    with db._connect() as conn:
+    with db.catalog.connect() as conn:
         conn.execute("BEGIN")
         rows = [dict(row) for row in conn.execute(
             "SELECT p.id,p.shown_at,p.answered_at,p.selected_idx,p.elapsed_ms,p.outcome,s.direction,l.word_id,"

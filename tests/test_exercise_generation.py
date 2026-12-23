@@ -36,9 +36,9 @@ class GrammarGenerationTests(unittest.TestCase):
                 db.initialize()
                 opts = grammar_practice.Options(topic=topic, count=2)
                 with resource_usage.track(root):
-                    round_id = db.grammar_start(opts, require_full=True)
+                    round_id = db.grammar.start(opts, require_full=True)
                 self.assertIsNotNone(round_id)
-                self.assertEqual(db.grammar_summary(round_id)["planned"], opts.count)
+                self.assertEqual(db.grammar.summary(round_id)["planned"], opts.count)
                 self.assertEqual(resource_usage.Ledger(root).entries(), ())
 
 

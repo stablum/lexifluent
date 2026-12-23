@@ -62,7 +62,7 @@ class VerbFlowTests(unittest.TestCase):
         self.db = library_db.LibraryDb(Path(tmp.name) / "catalog.sqlite3")
         self.db.initialize()
         catalog = verb_fixtures.catalog(self.db)
-        patch = mock.patch.object(self.db, "verb_catalog", return_value=catalog)
+        patch = mock.patch.object(self.db.lexicon, "verbs", return_value=catalog)
         patch.start()
         self.addCleanup(patch.stop)
         self.provider = verb_fixtures.FakeVerbProvider()
@@ -128,7 +128,7 @@ class VerbFlowTests(unittest.TestCase):
         panel = self.dialog._panels[library_practice.Page.VERB_FORMS]
         provider = verb_generate.VerbGenerator(pair=language_pairs.DEFAULT)
         panel._engine = verb_service.VerbService(self.db, provider)
-        catalog = [row for row in type(self.db).verb_catalog(self.db) if row['lemma'] == 'hebben']
+        catalog = [row for row in type(self.db.lexicon).verbs(self.db.lexicon) if row['lemma'] == 'hebben']
 
         def request(schema, _prompt, document):
             """Supply both standard u forms through the real generation and audit path."""
@@ -143,7 +143,7 @@ class VerbFlowTests(unittest.TestCase):
             return schema(verdicts=[verbs.Verdict(target_id=target_id, valid=True, reason='Both forms checked')])
 
         with (mock.patch.object(provider, '_request', side_effect=request) as api,
-              mock.patch.object(self.db, 'verb_catalog', return_value=catalog)):
+              mock.patch.object(self.db.lexicon, 'verbs', return_value=catalog)):
             panel._engine.start(options, lambda _: None, background=True)
         policy = practice_ready.question_policy(panel._engine)
         self.assertEqual(len(self.db.practice_stock(track, options, policy)), 1)

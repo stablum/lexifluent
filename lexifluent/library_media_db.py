@@ -39,7 +39,7 @@ class MediaDbMixin:
                 self._upsert_video(conn, meta, None, now, metadata_checked_at=now)
             conn.execute("UPDATE videos SET manually_added=1 WHERE video_id=?", (video_id,))
             if download and not conn.execute("SELECT 1 FROM media WHERE video_id=?", (video_id,)).fetchone():
-                self._insert_pipeline_jobs(conn, (video_id,), types.PipelineKind.DOWNLOAD)
+                self.jobs.insert(conn, (video_id,), types.PipelineKind.DOWNLOAD)
 
     def forget_added_video(self, video_id: str) -> None:
         """Drop only the manual listing, e.g. leave downloaded or tracked videos in All videos."""

@@ -11,7 +11,7 @@ import polars as pl
 def snapshot(db, direction: str) -> dict:
     """Keep modality, question format and language scores distinct; e.g. reading success does not claim listening mastery."""
 
-    with db._connect() as conn:
+    with db.catalog.connect() as conn:
         answers = [dict(row) for row in conn.execute("SELECT p.*,q.kind,json_extract(q.body_json,'$.skill') AS skill,"
                     "json_extract(q.body_json,'$.prompt') AS prompt FROM comprehension_presentations p "
                     "JOIN comprehension_questions q ON q.id=p.question_id JOIN comprehension_sessions s ON s.id=p.session_id "

@@ -5,6 +5,8 @@ Example: closing Verb Transformations keeps queued answers and resumes unread co
 
 import time
 
+from lexifluent import catalog
+
 
 _KINDS = ("sentence", "verb")
 SCHEMA = "\n".join(f"""
@@ -35,10 +37,10 @@ def enqueue(conn, kind: str, presentation_id: int) -> None:
     conn.execute(f"INSERT OR IGNORE INTO {kind}_checks(presentation_id,state) VALUES(?,'queued')", (presentation_id,))
 
 
-class WrittenReviewDbMixin:
+class WrittenReviewDb(catalog.Repo):
     """Expose a round's saved answers, drafts and correction status to the review sidebar."""
 
-    def written_history(self, kind: str, session_id: str) -> list[dict]:
+    def history(self, kind: str, session_id: str) -> list[dict]:
         """Read a compact outline without changing which questions have been shown."""
 
         # Verb feedback delivered before this queue was introduced is already part of past practice.
@@ -54,7 +56,7 @@ class WrittenReviewDbMixin:
                 "WHERE p.session_id=? ORDER BY p.ordinal", (session_id,))
             return [dict(row) for row in rows]
 
-    def written_seen(self, kind: str, presentation_id: int) -> float | None:
+    def seen(self, kind: str, presentation_id: int) -> float | None:
         """Acknowledge visible, usable feedback once, such as a corrected transformation."""
 
         with self._connect() as conn:
@@ -65,7 +67,7 @@ class WrittenReviewDbMixin:
                                (presentation_id,)).fetchone()
             return row[0] if row else None
 
-    def written_unseen_session(self, track) -> str | None:
+    def unseen_session(self, track) -> str | None:
         """Find the latest round with outstanding corrections ahead of unused stock."""
 
         kind = track.kind
@@ -79,7 +81,7 @@ class WrittenReviewDbMixin:
                 "ORDER BY s.created_at DESC LIMIT 1", (value,)).fetchone()
             return row[0] if row else None
 
-    def written_open(self, kind: str, presentation_id: int) -> dict:
+    def open(self, kind: str, presentation_id: int) -> None:
         """Mark only the selected question as shown, without counting another exposure on review."""
 
         with self._connect() as conn:
@@ -89,9 +91,8 @@ class WrittenReviewDbMixin:
                 (time.time(), presentation_id))
             if not cursor.rowcount:
                 raise ValueError("This exercise is not available")
-        return getattr(self, f"{kind}_get")(presentation_id)
 
-    def written_draft(self, kind: str, presentation_id: int) -> dict:
+    def draft(self, kind: str, presentation_id: int) -> dict:
         """Restore draft text and time spent editing, for example after reviewing an earlier answer."""
 
         with self._connect() as conn:
@@ -99,7 +100,7 @@ class WrittenReviewDbMixin:
                                (presentation_id,)).fetchone()
             return dict(row) if row else {"text": "", "elapsed_ms": 0}
 
-    def written_save_draft(self, kind: str, presentation_id: int, text: str, elapsed_ms: int) -> None:
+    def save_draft(self, kind: str, presentation_id: int, text: str, elapsed_ms: int) -> None:
         """Save only active, editable exercises so a late timer cannot alter a submission."""
 
         with self._connect() as conn:

@@ -284,7 +284,7 @@ class AudioCache:
 
         try:
             profiles = {self.engine(row.config).profile for row in listening_voices.read(self._db).dictation_presets()}
-            return all((audio := self._db.listening_audio(row['id'], profile)) and self._db.listening_audio_valid(audio)
+            return all((audio := self._db.listening.audio(row['id'], profile)) and self._db.listening.audio_valid(audio)
                        for row in questions for profile in profiles)
         except (ValueError, OSError):
             return False
@@ -294,7 +294,7 @@ class AudioCache:
 
         texts = {row['id']: json.loads(row['body_json'])['learning_text'] for row in questions}
         assets = Recordings(self._db).prepare(engine, list(texts.values()), report)
-        self._db.listening_link({qid: assets[text] for qid, text in texts.items()})
+        self._db.listening.link({qid: assets[text] for qid, text in texts.items()})
 
 
 class AudioProgress:
@@ -355,10 +355,10 @@ class Recordings:
         jobs, prepared = {}, []
         result = {text: self.key(engine.profile, text) for text in texts}
         for text, key in result.items():
-            cached = self._db.audio_asset(key)
-            if cached and cached["cache_key"] == key and self._db.listening_audio_valid(cached):
+            cached = self._db.listening.asset(key)
+            if cached and cached["cache_key"] == key and self._db.listening.audio_valid(cached):
                 continue
-            paths = self._db.listening_paths(key)
+            paths = self._db.listening.paths(key)
             missing = {}
             for speed, path in paths.items():
                 try:
@@ -375,5 +375,5 @@ class Recordings:
             engine.render_many(list(jobs.values()), report)
         for key, paths in prepared:
             settings = engine.config.model_dump(mode="json") if hasattr(engine, "config") else {}
-            self._db.audio_store(key, engine.profile, paths, settings=settings)
+            self._db.listening.store_asset(key, engine.profile, paths, settings=settings)
         return result

@@ -103,7 +103,7 @@ class VerbService:
     def _candidates(self, opts: verbs.Options, unused: set[int], *, background: bool) -> list[dict]:
         """Read only checked verbs, protecting current targets when building a spare."""
 
-        candidates = verb_syllabus.candidates(self._db.verb_catalog(), self._db.verb_targets(), opts)
+        candidates = verb_syllabus.candidates(self._db.lexicon.verbs(), self._db.verb_targets(), opts)
         if background:
             candidates = self._db.practice_spare_candidates("verb", opts, candidates)
         for row in candidates:

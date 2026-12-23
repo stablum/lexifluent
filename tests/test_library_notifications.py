@@ -209,7 +209,7 @@ class TrayNotificationTests(unittest.TestCase):
             self.assertEqual(self._service.check_all(videos_discovered=batches.append), 1)
             run.assert_not_called()
         self.assertEqual([len(batch) for batch in batches], [3])
-        self.assertEqual(len(self._service.db.pipeline_jobs()), 1)
+        self.assertEqual(len(self._service.db.jobs.all()), 1)
 
     def test_baseline_rediscovery_and_archived_metadata_stay_quiet(self) -> None:
         """Exclude subscription imports, repeat scans, and known archived entries.

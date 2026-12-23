@@ -86,7 +86,7 @@ class VideoHistoryTests(unittest.TestCase):
             (directory / f"aaaaaaaaaaa{suffix}").write_text("yield", encoding="utf-8")
         self.service.db.record_playback(playback.make("aaaaaaaaaaa", 96, 100))
         watched_at = self.service.db.video("aaaaaaaaaaa").playback.completed_at
-        self.service.db.set_auto_pending({"aaaaaaaaaaa"}, True)
+        self.service.db.jobs.set_auto_pending({"aaaaaaaaaaa"}, True)
         fixtures.claim_download(self.service.db, "aaaaaaaaaaa")
         self.service.db.set_setting("channel_published_after", "2026-01-01")
 
@@ -103,8 +103,8 @@ class VideoHistoryTests(unittest.TestCase):
         self.assertIsNotNone(record.history.removed_at)
         self.assertEqual(record.playback.completed_at, watched_at)
         self.assertIsNone(reopened.video("bbbbbbbbbbb"))
-        self.assertEqual(reopened.auto_pending_ids(self.channel.channel_id), set())
-        self.assertEqual(reopened.recover_pipeline_jobs(), [])
+        self.assertEqual(reopened.jobs.auto_pending_ids(self.channel.channel_id), set())
+        self.assertEqual(reopened.jobs.recover(), [])
         snapshot = self.feed.channel(self.channel.url, None, set())._replace(videos=[])
         self.assertEqual(reopened.store_snapshot(self.channel.channel_id, snapshot).pruned, 0)
         reopened.remove_channel(self.channel.channel_id)

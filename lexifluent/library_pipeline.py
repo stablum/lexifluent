@@ -225,7 +225,7 @@ class PipelineJobTracker:
 
         if control := task_cancel.current():
             control.checkpoint()
-        claimed = self._db.claim_pipeline_job(self.job)
+        claimed = self._db.jobs.claim(self.job)
         if claimed is None:
             raise task_cancel.CancelledError("Pipeline request is no longer ready")
         self.job = claimed
@@ -245,19 +245,19 @@ class PipelineJobTracker:
         control = task_cancel.current()
         video_id = self.job.video_id
         if exc_type is None:
-            self._db.finish_pipeline_job(video_id)
+            self._db.jobs.finish(video_id)
         elif issubclass(exc_type, Exception):
             if control and control.cancelled:
                 if control.preserve_work:
-                    self._db.interrupt_pipeline_job(video_id)
+                    self._db.jobs.interrupt(video_id)
                 else:
-                    self._db.finish_pipeline_job(video_id)
+                    self._db.jobs.finish(video_id)
                 if not issubclass(exc_type, task_cancel.CancelledError):
                     control.checkpoint()
             elif issubclass(exc_type, task_cancel.CancelledError):
-                self._db.finish_pipeline_job(video_id)
+                self._db.jobs.finish(video_id)
             else:
-                self._db.interrupt_pipeline_job(video_id, failed=True)
+                self._db.jobs.interrupt(video_id, failed=True)
         return False
 
     def report(self, message: str) -> None:
@@ -271,6 +271,6 @@ class PipelineJobTracker:
             overall_percent = round(progress.overall_fraction(update) * 100)
             checkpoint = (update.stage, overall_percent)
             if checkpoint != self._checkpoint:
-                self._db.update_pipeline_job(update)
+                self._db.jobs.update(update)
                 self._checkpoint = checkpoint
         self._report(message)

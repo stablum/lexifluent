@@ -1,6 +1,6 @@
 """Persist the paced metadata queue as one focused database concern.
 
-Example: `LibraryDb` composes `MetadataDbMixin` beside catalog methods.
+Example: `db.metadata` paces lookups independently of the video list.
 """
 
 from __future__ import annotations
@@ -8,6 +8,7 @@ from __future__ import annotations
 import time
 from typing import NamedTuple
 
+from lexifluent import catalog
 from lexifluent import cfg
 
 
@@ -31,13 +32,13 @@ class MetadataQueueState(NamedTuple):
         return self.pending - self.ready
 
 
-class MetadataDbMixin:
-    """Add cooldown-aware metadata queue operations to a SQLite catalog owner.
+class MetadataDb(catalog.Repo):
+    """Order and pace pending metadata lookups with a cooldown after each attempt.
 
-    Example: `db.metadata_backfill_ids(1, retry_before)` selects one lookup.
+    Example: `db.metadata.backfill_ids(1, retry_before)` selects one lookup.
     """
 
-    def reserve_video_lookup(
+    def reserve_lookup(
         self,
         video_id: str,
         *,
@@ -82,10 +83,10 @@ class MetadataDbMixin:
                 )
         return 0
 
-    def metadata_backfill_ids(self, limit: int, retry_before: int) -> list[str]:
+    def backfill_ids(self, limit: int, retry_before: int) -> list[str]:
         """Select a fair metadata work slice without retrying cooled-down rows.
 
-        Example: `db.metadata_backfill_ids(1, retry_before)` returns one ID.
+        Example: `db.metadata.backfill_ids(1, retry_before)` returns one ID.
         """
 
         with self._connect() as conn:
@@ -109,10 +110,10 @@ class MetadataDbMixin:
             ).fetchall()
         return [str(row[0]) for row in rows]
 
-    def mark_metadata_attempt(self, video_id: str, attempted_at: int | None = None) -> None:
+    def mark_attempt(self, video_id: str, attempted_at: int | None = None) -> None:
         """Move one lookup to the queue tail and start its retry cooldown.
 
-        Example: `db.mark_metadata_attempt(video_id)` precedes network access.
+        Example: `db.metadata.mark_attempt(video_id)` precedes network access.
         """
 
         timestamp = attempted_at if attempted_at is not None else int(time.time())
@@ -122,14 +123,14 @@ class MetadataDbMixin:
                 (timestamp, video_id),
             )
 
-    def metadata_queue_state(
+    def queue_state(
         self,
         retry_seconds: int,
         now: int | None = None,
     ) -> MetadataQueueState:
         """Describe ready work and the earliest deferred retry in one query.
 
-        Example: `db.metadata_queue_state(86_400)` distinguishes queued work.
+        Example: `db.metadata.queue_state(86_400)` distinguishes queued work.
         """
 
         current = now if now is not None else int(time.time())
@@ -155,7 +156,7 @@ class MetadataDbMixin:
         retry_at = int(row["retry_at"]) if row["retry_at"] is not None else None
         return MetadataQueueState(int(row["pending"]), int(row["ready"]), retry_at)
 
-    def reset_metadata_attempts(self) -> int:
+    def reset_attempts(self) -> int:
         """Release unresolved lookups after the user supplies new credentials.
 
         Example: selecting Firefox cookies makes deferred age-gated rows ready.

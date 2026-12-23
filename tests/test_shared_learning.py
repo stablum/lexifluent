@@ -255,13 +255,13 @@ class SharedLearningTests(unittest.TestCase):
         verb_fixtures.seed_vocab(self.db,[{"surface":"werkt","lemma":"werken","pos":"verb","meaning":"works",
                                          "sentence":"Hij werkt hier.","event":"shared-work"}])
         opts = verb_fixtures.options().model_copy(update={"source":"starter"})
-        catalog = [verb for verb in self.db.verb_catalog() if verb["lemma"] in {"werken","maken"}]
+        catalog = [verb for verb in self.db.lexicon.verbs() if verb["lemma"] in {"werken","maken"}]
         rows = verb_syllabus.candidates(catalog,[],opts)
         selector,now = verb_syllabus.Selector(practice.ReviewPolicy()),time.time()
         before = dict(zip([row["lemma"] for row in rows],selector.weights(rows,[],now)))
         word = next(word for word in self.db.word_candidates("to_learning") if word["lemma"]=="werken")
         self._quiz(word,False,now)
-        catalog = [verb for verb in self.db.verb_catalog() if verb["lemma"] in {"werken","maken"}]
+        catalog = [verb for verb in self.db.lexicon.verbs() if verb["lemma"] in {"werken","maken"}]
         rows = verb_syllabus.candidates(catalog,[],opts)
         after = dict(zip([row["lemma"] for row in rows],selector.weights(rows,[],now)))
         self.assertGreater(after["werken"],before["werken"])
@@ -283,9 +283,9 @@ class SharedLearningTests(unittest.TestCase):
             return items
 
         provider.generate = exercise
-        catalog = [verb for verb in self.db.verb_catalog() if verb["lemma"]=="werken"]
+        catalog = [verb for verb in self.db.lexicon.verbs() if verb["lemma"]=="werken"]
         engine = verb_service.VerbService(self.db,provider)
-        with mock.patch.object(self.db,"verb_catalog",return_value=catalog):
+        with mock.patch.object(self.db.lexicon,"verbs",return_value=catalog):
             session = engine.start(verb_fixtures.options(1).model_copy(update={"source":"starter"}),lambda _:None)
         row = self.db.verb_current(session)
         fix = self._fix().model_copy(update={"reference_text":["more safely"]})

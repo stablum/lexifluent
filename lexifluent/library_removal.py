@@ -65,7 +65,7 @@ class RemovalServiceMixin:
         """Protect queued, recoverable, and playing videos; e.g. a paused repair."""
 
         return bool(
-            video_id in excluded or self.db.pipeline_job(video_id)
+            video_id in excluded or self.db.jobs.get(video_id)
             or video_id in self._playback.active_video_ids()
         )
 

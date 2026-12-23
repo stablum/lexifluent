@@ -122,9 +122,9 @@ class VoiceTests(unittest.TestCase):
 
         settings = self._save()
         session = self.engine.start(self.options, lambda _: None)
-        rows = self.db.listening_questions(session)
+        rows = self.db.listening.questions(session)
         self.assertTrue(self.engine.audio.ready(rows))
-        assets = [self.db.listening_audio(rows[0]["id"], cfg.config.identity()) for cfg in settings.enabled]
+        assets = [self.db.listening.audio(rows[0]["id"], cfg.config.identity()) for cfg in settings.enabled]
         self.assertEqual(len({row["cache_key"] for row in assets}), 2)
         self.assertEqual(json.loads(assets[1]["settings_json"])["controls"], {"mood.clarity": .35})
         calls = sum(len(engine.calls) for engine in self.engines.values())
@@ -177,8 +177,8 @@ class VoiceTests(unittest.TestCase):
 
         session = self.engine.start(self.options, lambda _: None)
         row = self.db.sentence_current(session)
-        cached = self.db.listening_audio(row["question_id"])
-        self.db.listening_play(row["id"], "normal", cache_key=cached["cache_key"])
+        cached = self.db.listening.audio(row["question_id"])
+        self.db.listening.play(row["id"], "normal", cache_key=cached["cache_key"])
         with self.db._connect() as conn:
             conn.execute("PRAGMA user_version = 0")
             conn.execute("ALTER TABLE listening_assets DROP COLUMN settings_json")
@@ -188,9 +188,9 @@ class VoiceTests(unittest.TestCase):
             conn.execute("INSERT INTO listening_audio SELECT * FROM old_links")
             conn.execute("DROP TABLE old_links")
         self.db.initialize()
-        self.assertEqual(self.db.listening_audio(row["question_id"])["cache_key"], cached["cache_key"])
+        self.assertEqual(self.db.listening.audio(row["question_id"])["cache_key"], cached["cache_key"])
         self._save()
-        self.engine.audio.prepare(self.db.listening_questions(session), lambda _: None)
+        self.engine.audio.prepare(self.db.listening.questions(session), lambda _: None)
         with self.db._connect() as conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM listening_plays").fetchone()[0], 1)
             self.assertFalse(conn.execute("PRAGMA foreign_key_check").fetchall())
@@ -262,14 +262,14 @@ class VoiceTests(unittest.TestCase):
 
         settings = self._save()
         session = self.engine.start(self.options, lambda _: None)
-        rows = self.db.listening_questions(session)
+        rows = self.db.listening.questions(session)
         good, bad = [self.engine.audio.engine(row.config) for row in settings.enabled]
         bad.available = False
-        asset = self.db.listening_audio(rows[0]["id"], good.profile)
-        self.db.listening_paths(asset["cache_key"])["normal"].unlink()
+        asset = self.db.listening.audio(rows[0]["id"], good.profile)
+        self.db.listening.paths(asset["cache_key"])["normal"].unlink()
         with mock.patch.object(bad, "render_many", side_effect=AssertionError("unrelated voice was requested")):
             self.engine.audio.prepare(rows[:1], lambda _: None, preset=settings.enabled[0])
-        self.assertTrue(self.db.listening_audio_valid(self.db.listening_audio(rows[0]["id"], good.profile)))
+        self.assertTrue(self.db.listening.audio_valid(self.db.listening.audio(rows[0]["id"], good.profile)))
 
     def test_runaway_recording_names_the_speed_and_recommends_the_expression_control(self) -> None:
         """Reject a native success exit without a speech end token; e.g. a 30-second runaway slow clip never becomes cached speech."""
@@ -292,8 +292,8 @@ class VoiceTests(unittest.TestCase):
         row = self.db.sentence_current(session)
         first, second = [self.engine.audio.engine(preset.config) for preset in settings.enabled]
         for engine in (first, second):
-            asset = self.db.listening_audio(row["question_id"], engine.profile)
-            self.db.listening_paths(asset["cache_key"])["normal"].unlink()
+            asset = self.db.listening.audio(row["question_id"], engine.profile)
+            self.db.listening.paths(asset["cache_key"])["normal"].unlink()
         entered, release = threading.Event(), threading.Event()
         self.addCleanup(release.set)
 
@@ -314,8 +314,8 @@ class VoiceTests(unittest.TestCase):
             card.voice_changed()
             release.set()
             self._wait(lambda: bool(card._player.calls))
-        asset = self.db.listening_audio(row["question_id"], second.profile)
-        self.assertEqual(card._player.calls[-1][0], self.db.listening_paths(asset["cache_key"])["normal"])
+        asset = self.db.listening.audio(row["question_id"], second.profile)
+        self.assertEqual(card._player.calls[-1][0], self.db.listening.paths(asset["cache_key"])["normal"])
 
     def test_native_controls_are_calibrated_and_do_not_request_missing_release_bundle(self) -> None:
         """Build supported native arguments only; e.g. the published bundle has no temporal steering release data."""
@@ -344,7 +344,7 @@ class VoiceTests(unittest.TestCase):
 
         session = self.engine.start(self.options, lambda _: None)
         row = self.db.sentence_current(session)
-        self.db.written_open("sentence", row['id'])
+        self.db.written.open("sentence", row['id'])
         track = practice_tracks.Track.LISTENING
         ready = self._own(library_practice_ready.PracticeReady(self.db, modes={"sentence": (self.options, self.engine)}))
         self.assertFalse(ready._needed(track, self.options, self.engine))
@@ -353,7 +353,7 @@ class VoiceTests(unittest.TestCase):
         self.provider.available = False
         ready.prepare(lambda _: None)
         self.assertEqual(self.db.sentence_active("dictation"), session)
-        self.assertTrue(self.engine.audio.ready(self.db.listening_questions(session)))
+        self.assertTrue(self.engine.audio.ready(self.db.listening.questions(session)))
         self.assertIsNone(self.db.sentence_get(row['id'])['answer_text'])
 
     def test_reordering_and_removing_presets_keeps_each_configuration(self) -> None:

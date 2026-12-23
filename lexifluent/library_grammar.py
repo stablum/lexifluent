@@ -120,7 +120,7 @@ class GrammarPanel(library_written.WrittenPanel):
         self._focus = None
         options = RoundOptions(db.setting(track.settings_key, ""))
         ops = library_written.SessionOps.for_db(db, track.kind).model_copy(
-            update={"active": lambda: db.grammar_active(options.options().topic)})
+            update={"active": lambda: db.grammar.active(options.options().topic)})
         label = track.label_for(db.pair)
         mode = library_written.Mode(key=i18n.tr('grammar'), settings_key=track.settings_key, label=label,
                                     tab_name=label, intro=i18n.tr('Fill gaps in Dutch sentences and review recurring grammar mistakes.'),
@@ -165,7 +165,7 @@ class GrammarPanel(library_written.WrittenPanel):
         self._run.empty = ""
         self._run.operation = "prepare"
         try:
-            session = self._db.grammar_start(opts, focus=self._focus, require_full=self._run.fresh)
+            session = self._db.grammar.start(opts, focus=self._focus, require_full=self._run.fresh)
         except practice_round.NothingToPractice as empty:
             self._prepared(empty)
             return
@@ -194,7 +194,7 @@ class GrammarPanel(library_written.WrittenPanel):
         text = editor.toPlainText()
         if text != row["draft_text"]:
             try:
-                self._db.grammar_save_draft(row["id"], text)
+                self._db.grammar.save_draft(row["id"], text)
             except sqlite3.Error as exc:
                 self._view.card.message(i18n.tr('Could not save your answer: {exc}', exc=exc))
                 return
@@ -220,7 +220,7 @@ class Progress(QtWidgets.QWidget):
         """Read grammar outcomes independently of vocabulary and sentence scores."""
 
         rows = []
-        for row in self._db.grammar_progress():
+        for row in self._db.grammar.progress():
             accuracy = row["correct"] / row["answers"] if row["answers"] else None
             percent = (i18n.number(accuracy, '.0%'), accuracy) if accuracy is not None else ("—", float("-inf"))
             stamp = row["next_due"]

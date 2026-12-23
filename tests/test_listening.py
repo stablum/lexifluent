@@ -58,8 +58,8 @@ class ListeningTests(unittest.TestCase):
         session = reopened.start(self.opts, messages.append)
         self.assertIn("Validated questions 1/1 · 100%", messages[-1])
         row = self.db.sentence_current(session)
-        recording = self.db.listening_audio(row["question_id"])
-        self.assertTrue(self.db.listening_audio_valid(recording))
+        recording = self.db.listening.audio(row["question_id"])
+        self.assertTrue(self.db.listening.audio_valid(recording))
         self.assertGreater(recording["slow_seconds"], recording["normal_seconds"])
         self.assertEqual((len(self.provider.calls), len(self.speech.calls)), (1, 1))
 
@@ -68,7 +68,7 @@ class ListeningTests(unittest.TestCase):
 
         report = lambda _: None
         stock = listening_tts.Recordings(self.db).prepare(self.speech, ['Ik lees.'], report)
-        normal = self.db.listening_paths(stock['Ik lees.'])['normal']
+        normal = self.db.listening.paths(stock['Ik lees.'])['normal']
         reader = pronunciation.Audio(self.db, speech=self.speech)
         texts = ['Ik lees. Ik schrijf.', 'Ik lees.']
         messages = []
@@ -95,8 +95,8 @@ class ListeningTests(unittest.TestCase):
         """Ignore case and punctuation while retaining the spoken words; e.g. replays add assistance, not extra practice answers."""
 
         row = self._row()
-        self.db.listening_play(row["id"], "normal")
-        self.db.listening_play(row["id"], "slow")
+        self.db.listening.play(row["id"], "normal")
+        self.db.listening.play(row["id"], "slow")
         self.assertEqual(practice_activity.read(self.db).answers, 0)
         answer = fixtures.DUTCH.upper().replace(".", "!")
         self.db.sentence_submit(row["id"], answer, 2300)
@@ -198,8 +198,8 @@ class ListeningTests(unittest.TestCase):
         self.speech.available = True
         row = self._row()
         self.assertEqual(len(self.provider.calls), 1)
-        recording = self.db.listening_audio(row["question_id"])
-        paths = self.db.listening_paths(recording["cache_key"])
+        recording = self.db.listening.audio(row["question_id"])
+        paths = self.db.listening.paths(recording["cache_key"])
         paths["slow"].unlink()
         # An unexposed foreground round follows the same materialization path on reuse.
         with self.db._connect() as conn:
@@ -239,13 +239,13 @@ class ListeningTests(unittest.TestCase):
         self.assertEqual(len(self.speech.calls), 1)
         policy = {"model": self.provider.model, "reasoning": self.provider.reasoning, "prompt_version": self.engine.start.prompt_version}
         rows = self.db.practice_stock(practice_tracks.Track.LISTENING, self.opts, policy)
-        cached = self.db.listening_audio(rows[0]["id"])
-        path = self.db.listening_paths(cached["cache_key"])["normal"]
+        cached = self.db.listening.audio(rows[0]["id"])
+        path = self.db.listening.paths(cached["cache_key"])["normal"]
         raw = path.read_bytes()
         path.write_bytes(raw[:-2] + b"\x01\x01")
-        self.assertFalse(self.db.listening_audio_valid(cached))
+        self.assertFalse(self.db.listening.audio_valid(cached))
         self.engine.start(self.opts, lambda _: None)
-        self.assertTrue(self.db.listening_audio_valid(self.db.listening_audio(rows[0]["id"])))
+        self.assertTrue(self.db.listening.audio_valid(self.db.listening.audio(rows[0]["id"])))
         self.assertEqual(len(self.provider.calls), 1)
 
     def test_piper_reports_each_recording_across_batches(self):
@@ -288,13 +288,13 @@ class ListeningTests(unittest.TestCase):
         self.engine.start(self.opts, lambda _: None, background=True)
         policy = {"model": self.provider.model, "reasoning": self.provider.reasoning, "prompt_version": self.engine.start.prompt_version}
         rows = self.db.practice_stock(practice_tracks.Track.LISTENING, self.opts, policy)
-        first = self.db.listening_audio(rows[0]["id"])
-        paths = self.db.listening_paths(first["cache_key"])
+        first = self.db.listening.audio(rows[0]["id"])
+        paths = self.db.listening.paths(first["cache_key"])
         # Real neural synthesis may produce different valid PCM bytes on a later render.
         paths["normal"].write_bytes(paths["normal"].read_bytes()[:-2] + b"\x01\x01")
-        self.db.listening_store(rows[0]["id"], first["cache_key"], first["voice_profile"], paths)
-        other = self.db.listening_audio(rows[1]["id"])
-        self.assertTrue(self.db.listening_audio_valid(other))
+        self.db.listening.store(rows[0]["id"], first["cache_key"], first["voice_profile"], paths)
+        other = self.db.listening.audio(rows[1]["id"])
+        self.assertTrue(self.db.listening.audio_valid(other))
         self.assertNotEqual(first["normal_sha256"], other["normal_sha256"])
         with self.db._connect() as conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM listening_assets").fetchone()[0], 1)

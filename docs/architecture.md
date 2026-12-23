@@ -247,11 +247,13 @@ High-level groups:
 | `lexifluent.i18n`, `library_locale` | Gettext interface catalogs, named/plural messages, locale formatting and native Qt translations. |
 | `lexifluent.library_practice_labels` | Localized presentation of stable practice status and grammar/error codes. |
 | `tools/update_translations.py`, `lexifluent/locales/` | Extracted English message template, editable translations, validation and compiled runtime catalogs. |
-| `lexifluent.library_db` | Thread-safe SQLite subscriptions, complete-snapshot retention, metadata, settings, local downloads, and playback state. |
+| `lexifluent.catalog` | The catalog file, its connection settings, and the base for one independent area of SQL. |
+| `lexifluent.library_db` | Composition of the catalog's areas, plus subscriptions, complete-snapshot retention, settings, and playback state. |
 | `lexifluent.library_schema` | Startup catalog tables, indexes, and schema changes. |
 | `lexifluent.legacy_roles` | One-time upgrade of Dutch–English-named fields, directions, settings and ledger tasks to language roles. |
 | `lexifluent.library_backup` | Verified online catalog snapshots, ten-file rotation, partial cleanup, and an independent cancellable startup worker. |
 | `lexifluent.library_media_db` | Individual video additions, batched local-file reconciliation and durable sidecar metadata updates. |
+| `lexifluent.library_metadata_db` | Paced metadata lookups with a cooldown after each attempt. |
 | `lexifluent.library_job_db` | SQLite queue, ownership, progress checkpoints, and retry deadlines for library pipelines. |
 | `lexifluent.yield_files` | Atomic staged yield replacement and durable dependency-marker paths. |
 | `lexifluent.output_lock` | Nonblocking OS locks for a single library instance and shared CLI/GUI pipeline writes. |
@@ -326,10 +328,17 @@ Other structural data models are deliberately close to their behavior:
   remote metadata to local file state.
 - `VideoRecord` adds subscription ownership, optional `LocalMedia`, and optional
   durable `PlaybackState` to that metadata.
-- `LibraryDb` composes cohesive SQL mixins, retaining one catalog and transaction boundary.
-  `LibraryDb.at_root` alone knows where an output root keeps its catalog. Services call
-  its named methods instead of writing SQL; only the correction queue and the
-  statistics modules still open a connection for their own queries.
+- `Catalog` owns the database file and opens every connection. `LibraryDb.at_root` alone
+  knows where an output root keeps it.
+- `LibraryDb` composes the areas of SQL. Those that need nothing private from the others
+  are separate `Repo` objects: `db.jobs`, `db.metadata`, `db.grammar`, `db.lexicon`,
+  `db.written` and `db.listening`. Videos, vocabulary, and the practice modes that update
+  vocabulary in the same transaction are still mixins. A repository method that takes
+  `conn` joins the caller's transaction, such as `db.jobs.insert` during a channel check.
+- Services call these named methods instead of writing SQL. Only the correction queue and
+  the statistics modules run their own queries, through `db.catalog.connect()`.
+- `db.practice_op(kind, name)` is the only place that finds a practice mode's method by
+  name, so moving a mode into its own repository leaves its callers unchanged.
 
 ## Responsiveness And Derived-State Safety
 

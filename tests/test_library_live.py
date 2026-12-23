@@ -54,7 +54,7 @@ class StreamPolicyTests(unittest.TestCase):
             self.assertEqual(service.check_all(), 0)
             record = service.db.video(video_id)
             self.assertEqual(record.meta.details.live_status, types.LIVE_UNKNOWN)
-            self.assertEqual(service.db.auto_pending_ids(channel.channel_id), {video_id})
+            self.assertEqual(service.db.jobs.auto_pending_ids(channel.channel_id), {video_id})
             self.assertEqual(downloader.calls, [])
             self.assertEqual(feed.video_info_calls, 0)
 
@@ -65,7 +65,7 @@ class StreamPolicyTests(unittest.TestCase):
             self.assertIn("Double-click to check", cell.data(QtCore.Qt.ItemDataRole.ToolTipRole))
             feed.videos = [fixtures.with_live_status(live, "was_live")]
             self.assertEqual(service.check_all(), 1)
-            service.run_pipeline_job(service.db.pipeline_job(video_id))
+            service.run_pipeline_job(service.db.jobs.get(video_id))
             self.assertEqual(downloader.calls, [video_id])
 
     def test_refresh_repairs_false_upload_warning_without_downloading_baseline(self) -> None:
@@ -120,12 +120,12 @@ class StreamPolicyTests(unittest.TestCase):
             upload = fixtures.with_live_status(fixtures.make_meta(video_id, "Upload"), None)
             service.db.upsert_video(upload, channel.channel_id)
             service.db.set_live_status(video_id, types.LIVE_UNKNOWN)
-            service.db.set_auto_pending((video_id,), True)
+            service.db.jobs.set_auto_pending((video_id,), True)
             feed.videos = [upload]
             self.assertEqual(service.check_all(), 1)
-            service.run_pipeline_job(service.db.pipeline_job(video_id))
+            service.run_pipeline_job(service.db.jobs.get(video_id))
             self.assertEqual(downloader.calls, [video_id])
-            self.assertEqual(service.db.auto_pending_ids(channel.channel_id), set())
+            self.assertEqual(service.db.jobs.auto_pending_ids(channel.channel_id), set())
             self.assertEqual(feed.video_info_calls, 0)
 
     def test_full_lookup_missing_status_preserves_only_existing_stream_guard(self) -> None:

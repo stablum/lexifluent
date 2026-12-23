@@ -51,10 +51,10 @@ class Audio:
         profile, result = self._engine(preset).profile, []
         for part in segments(passage['paragraphs']):
             key = listening_tts.Recordings.key(profile, part['text'])
-            asset = self._db.audio_asset(key)
-            if asset is None or not self._db.listening_audio_valid(asset):
+            asset = self._db.listening.asset(key)
+            if asset is None or not self._db.listening.audio_valid(asset):
                 raise ValueError(i18n.tr('The listening audio is still being prepared.'))
-            result.append(dict(index=part['index'], paragraph=part['paragraph'], paths=self._db.listening_paths(key), **asset))
+            result.append(dict(index=part['index'], paragraph=part['paragraph'], paths=self._db.listening.paths(key), **asset))
         return result
 
     def ready(self, passage_id: int) -> bool:

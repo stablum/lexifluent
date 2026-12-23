@@ -170,7 +170,7 @@ class ChannelRefreshTests(unittest.TestCase):
         self.assertEqual(self._visible_ids(), {"aaaaaaaaaaa"})
         self.assertEqual(window._selected_record().meta.identity.video_id, "aaaaaaaaaaa")
         self.assertEqual(window._ui.catalog.proxy.facet_counts()[views.VideoView.AVAILABLE], 1)
-        self.assertEqual(self._service.db.pipeline_jobs(), [])
+        self.assertEqual(self._service.db.jobs.all(), [])
         self._feed.channel.assert_not_called()
         window._ui.catalog.channels.setCurrentRow(0)
         self.assertEqual(len(self._visible_ids()), 61)
@@ -204,7 +204,7 @@ class ChannelRefreshTests(unittest.TestCase):
         self.assertEqual(record.meta.identity.video_id, video_id)
         self.assertEqual(cmd[cmd.index("--url") + 1], url)
         self.assertIn("--no-play", cmd)
-        self.assertEqual(self._service.db.pipeline_jobs(), [])
+        self.assertEqual(self._service.db.jobs.all(), [])
 
     def test_desktop_window_and_tray_use_the_app_name(self) -> None:
         """Show lexifluent in the app chrome and keep the catalog tab explicit."""

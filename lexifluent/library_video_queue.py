@@ -34,7 +34,7 @@ class VideoQueueMixin:
 
         if self._quitting:
             return False
-        if self._is_video_pending(video_id) or not self._service.db.queue_pipeline_jobs(
+        if self._is_video_pending(video_id) or not self._service.db.jobs.queue(
             (video_id,), kind, force_live_check=force_live_check,
         ):
             title = self._ui.catalog.model.title_for(video_id)
@@ -68,10 +68,10 @@ class VideoQueueMixin:
         if self._busy or self._quitting:
             return
         db = self._service.db
-        jobs = db.pipeline_jobs()
+        jobs = db.jobs.all()
         if any(not job.state.waiting for job in jobs):
             self._service.recover_pipeline_jobs()
-            jobs = db.pipeline_jobs()
+            jobs = db.jobs.all()
             if any(not job.state.waiting for job in jobs):
                 # A previous child may still hold the pipeline writer lock.
                 self._pipeline_timer.start(5_000)
@@ -150,7 +150,7 @@ class VideoQueueMixin:
         """
 
         if jobs is None:
-            jobs = self._service.db.pipeline_jobs()
+            jobs = self._service.db.jobs.all()
         self._video_queue.clear()
         deferred = 0
         now = int(time.time())
@@ -192,7 +192,7 @@ class VideoQueueMixin:
         if not record:
             return
         video_id = record.meta.identity.video_id
-        if self._is_video_active(video_id) or not self._service.db.cancel_waiting_pipeline(video_id):
+        if self._is_video_active(video_id) or not self._service.db.jobs.cancel_waiting(video_id):
             return
         self._finish_video_playback(video_id, succeeded=False)
         self._ui.catalog.model.set_progress(progress.make(video_id, progress.Stage.CANCELLED))

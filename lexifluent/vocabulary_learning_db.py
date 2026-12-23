@@ -140,14 +140,15 @@ class LearningDbMixin:
 
         if self.learning_captured(kind, presentation_id):
             return
-        row = getattr(self, f"{kind}_get")(presentation_id)
+        get = self.practice_op(kind, "get")
+        row = get(presentation_id)
         if row is None or row["outcome"] not in {"correct", "wrong"}:
             raise ValueError("Only a valid graded attempt can add vocabulary")
         provider = provider or vocabulary_learning.LearningGenerator(pair=self.pair)
         corrections = provider.extract(vocabulary_learning.document(kind, row))
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
-            current = getattr(self, f"{kind}_get")(presentation_id)
+            current = get(presentation_id)
             if current["outcome"] not in {"correct", "wrong"}:
                 raise ValueError("The exercise was reported during vocabulary recovery")
             self._learning_save(conn, kind, current, corrections, {"model": provider.model, "reasoning": provider.reasoning})

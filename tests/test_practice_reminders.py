@@ -122,7 +122,7 @@ class ReminderTests(unittest.TestCase):
         with mock.patch.object(self.db, "practice_has_candidates", return_value=False):
             self.notifier.check_practice()
             self.assertFalse(self._practice_visible)
-            with mock.patch.object(self.db, "verb_catalog", return_value=catalog):
+            with mock.patch.object(self.db.lexicon, "verbs", return_value=catalog):
                 session = engine.start(verb_fixtures.options(1), lambda _: None)
             self.notifier.check_practice()
             self.assertTrue(self._practice_visible)

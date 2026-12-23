@@ -126,9 +126,9 @@ class Audio:
             return path, _verified_seconds(path, (stat.st_mtime_ns, stat.st_size))
         except (OSError, ValueError, EOFError, wave.Error):
             pass
-        path = self._db.listening_paths(key)[speed]
+        path = self._db.listening.paths(key)[speed]
         try:
-            asset = self._db.audio_asset(key)
+            asset = self._db.listening.asset(key)
             if asset and listening_tts.digest(path) == asset[f'{speed}_sha256']:
                 return path, asset[f'{speed}_seconds']
         except OSError:

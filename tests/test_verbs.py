@@ -49,7 +49,7 @@ class VerbTests(unittest.TestCase):
         self.db = library_db.LibraryDb(Path(tmp.name) / "catalog.sqlite3")
         self.db.initialize()
         self.catalog = verb_fixtures.catalog(self.db)
-        patch = mock.patch.object(self.db, "verb_catalog", return_value=self.catalog)
+        patch = mock.patch.object(self.db.lexicon, "verbs", return_value=self.catalog)
         patch.start()
         self.addCleanup(patch.stop)
         self.provider = verb_fixtures.FakeVerbProvider()

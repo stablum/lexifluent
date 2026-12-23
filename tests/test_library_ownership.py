@@ -71,7 +71,7 @@ class LibraryOwnershipTests(unittest.TestCase):
                     else:
                         db.remove_channel(channel.channel_id)
                     self.assertIsNotNone(db.video(self.video_id))
-                    self.assertEqual(db.pipeline_job(self.video_id).state, state)
+                    self.assertEqual(db.jobs.get(self.video_id).state, state)
                     self.assertIsNone(db.video("bbbbbbbbbbb"))
 
     def test_second_catalog_client_does_not_recover_live_or_paused_owner(self) -> None:
@@ -83,23 +83,23 @@ class LibraryOwnershipTests(unittest.TestCase):
         fixtures.claim_download(self.db, self.video_id)
         second = library_db.LibraryDb(self.db.path)
         for paused in (False, True):
-            self.db.set_pipeline_job_paused(self.video_id, paused)
-            self.assertEqual(second.recover_pipeline_jobs(), [])
+            self.db.jobs.set_paused(self.video_id, paused)
+            self.assertEqual(second.jobs.recover(), [])
             expected = types.PipelineJobState.PAUSED if paused else types.PipelineJobState.RUNNING
-            self.assertEqual(self.db.pipeline_job(self.video_id).state, expected)
+            self.assertEqual(self.db.jobs.get(self.video_id).state, expected)
 
     def test_old_dispatch_cannot_claim_a_replacement_request(self) -> None:
         """Keep a withdrawn worker from claiming the next request for the same video."""
 
         with mock.patch.object(library_job_db.time, "time_ns", side_effect=(1, 2)):
-            self.db.queue_pipeline_jobs((self.video_id,), types.PipelineKind.DOWNLOAD)
-            cancelled = self.db.pipeline_job(self.video_id)
-            self.assertTrue(self.db.cancel_waiting_pipeline(self.video_id))
-            self.db.queue_pipeline_jobs((self.video_id,), types.PipelineKind.DOWNLOAD)
-        replacement = self.db.pipeline_job(self.video_id)
-        self.assertIsNone(self.db.claim_pipeline_job(cancelled))
-        self.assertIsNotNone(self.db.claim_pipeline_job(replacement))
-        self.assertIsNone(self.db.claim_pipeline_job(replacement))
+            self.db.jobs.queue((self.video_id,), types.PipelineKind.DOWNLOAD)
+            cancelled = self.db.jobs.get(self.video_id)
+            self.assertTrue(self.db.jobs.cancel_waiting(self.video_id))
+            self.db.jobs.queue((self.video_id,), types.PipelineKind.DOWNLOAD)
+        replacement = self.db.jobs.get(self.video_id)
+        self.assertIsNone(self.db.jobs.claim(cancelled))
+        self.assertIsNotNone(self.db.jobs.claim(replacement))
+        self.assertIsNone(self.db.jobs.claim(replacement))
 
     def test_dead_owner_recovers_with_progress_and_retention_protection(self) -> None:
         """Restore only genuinely abandoned execution while retaining its checkpoint.
@@ -110,11 +110,11 @@ class LibraryOwnershipTests(unittest.TestCase):
         child = subprocess.run([sys.executable, "-c", "import os; print(os.getpid())"], capture_output=True, text=True, check=True)
         fixtures.claim_download(self.db, self.video_id)
         update = progress.make(self.video_id, progress.Stage.TRANSCRIBING, 0.5)
-        self.db.update_pipeline_job(update)
+        self.db.jobs.update(update)
         with self.db._connect() as conn:
             conn.execute("UPDATE pipeline_jobs SET owner_pid=?", (int(child.stdout),))
         self.assertEqual(self.db.prune_remote_before(200), 0)
-        jobs = self.db.recover_pipeline_jobs()
+        jobs = self.db.jobs.recover()
         self.assertEqual(len(jobs), 1)
         self.assertEqual(jobs[0].state, types.PipelineJobState.INTERRUPTED)
         self.assertEqual(jobs[0].stage, progress.Stage.TRANSCRIBING.value)
@@ -129,7 +129,7 @@ class LibraryOwnershipTests(unittest.TestCase):
         fixtures.claim_download(self.db, self.video_id)
         with self.db._connect() as conn:
             conn.execute("UPDATE pipeline_jobs SET owner_started_at=owner_started_at-1")
-        self.assertEqual(self.db.recover_pipeline_jobs()[0].state, types.PipelineJobState.INTERRUPTED)
+        self.assertEqual(self.db.jobs.recover()[0].state, types.PipelineJobState.INTERRUPTED)
 
     def test_unknown_process_access_does_not_claim_it_is_dead(self) -> None:
         """Preserve a job when ownership cannot be disproved.
@@ -139,7 +139,7 @@ class LibraryOwnershipTests(unittest.TestCase):
 
         fixtures.claim_download(self.db, self.video_id)
         with mock.patch.object(library_job_db.psutil, "Process", side_effect=library_job_db.psutil.AccessDenied(os.getpid())):
-            self.assertEqual(self.db.recover_pipeline_jobs(), [])
+            self.assertEqual(self.db.jobs.recover(), [])
 
     def test_existing_checkpoint_schema_gains_owner_columns_without_losing_jobs(self) -> None:
         """Evolve the existing catalog in place without erasing recovery state.
@@ -153,7 +153,7 @@ class LibraryOwnershipTests(unittest.TestCase):
             conn.execute("ALTER TABLE pipeline_jobs DROP COLUMN owner_pid")
             conn.execute("ALTER TABLE pipeline_jobs DROP COLUMN owner_started_at")
         self.db.initialize()
-        jobs = self.db.recover_pipeline_jobs()
+        jobs = self.db.jobs.recover()
         self.assertEqual(len(jobs), 1)
         self.assertEqual(jobs[0].video_id, self.video_id)
         with self.db._connect() as conn:

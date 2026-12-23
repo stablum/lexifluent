@@ -330,7 +330,7 @@ class DetailPanelTests(unittest.TestCase):
         current = library_settings.SettingsValues(4, "", True, False, 50, "")
         db = mock.Mock()
         db.setting.side_effect = lambda _key, default: default
-        db.reset_metadata_attempts.return_value = 1
+        db.metadata.reset_attempts.return_value = 1
         window = mock.Mock()
         window._service.out_dir = Path("D:/Videos")
         window._service.db = db
@@ -339,7 +339,7 @@ class DetailPanelTests(unittest.TestCase):
 
         library_gui.LibraryWindow._save_settings(window, current._replace(cookies_from_browser="firefox"), current)
 
-        db.reset_metadata_attempts.assert_called_once_with()
+        db.metadata.reset_attempts.assert_called_once_with()
         window._schedule_metadata_backfill.assert_called_once_with(immediate=True)
         window._ui.trace.append_message.assert_called_once()
 
@@ -565,7 +565,7 @@ class DetailPanelTests(unittest.TestCase):
         )
         window = mock.Mock()
         window._selected_record.return_value = record
-        window._service.db.pipeline_job.return_value = None
+        window._service.db.jobs.get.return_value = None
         window._service.pipeline_issue.return_value = None
 
         library_gui.LibraryWindow._download_selected(window, force_live_check=True)
@@ -1011,7 +1011,7 @@ class VideoQueueTests(unittest.TestCase):
         window = mock.Mock()
         window._busy = True
         window._selected_record.return_value = record
-        window._service.db.pipeline_job.return_value = None
+        window._service.db.jobs.get.return_value = None
         window._service.pipeline_issue.return_value = None
 
         library_gui.LibraryWindow._download_selected(window)

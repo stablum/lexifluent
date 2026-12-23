@@ -76,7 +76,7 @@ class VerbProgress(QtWidgets.QWidget):
             pending=data['pending'],
         ))
         self._plot(data["daily"])
-        catalog = {row["lemma"]: row for row in self._db.verb_catalog()}
+        catalog = {row["lemma"]: row for row in self._db.lexicon.verbs()}
         names = {str(row["id"]): row["lemma"] for row in catalog.values()}
         axes = {"tense": verbs.TENSE_LABELS, "subject": verbs.SUBJECTS, "structure": verbs.STRUCTURES, "verb": names}
         forms = []

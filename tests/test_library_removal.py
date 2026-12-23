@@ -146,7 +146,7 @@ class FilteredRemovalTests(RemovalFixture, unittest.TestCase):
         )
         self.assertEqual(result, library_yields.RemovalResult(2, 2, 2))
         self.assertTrue(self.service.db.video(self.ids[0]).downloaded)
-        self.assertIsNotNone(self.service.db.pipeline_job(self.ids[1]))
+        self.assertIsNotNone(self.service.db.jobs.get(self.ids[1]))
 
     def test_stale_manifest_aborts_whole_batch_before_removal(self) -> None:
         """Never remove newly created unapproved yields; e.g. another tool wrote a log."""

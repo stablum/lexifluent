@@ -102,7 +102,7 @@ class DeferredPlaybackTests(unittest.TestCase):
     def _finish_task(self, video_id: str, task) -> None:
         """Simulate successful publication and the worker's corresponding Qt signal."""
 
-        self._service.db.finish_pipeline_job(video_id)
+        self._service.db.jobs.finish(video_id)
         task.signals.finished.emit(None)
 
     def _activate(self, video_id: str) -> None:
@@ -241,17 +241,17 @@ class DeferredPlaybackTests(unittest.TestCase):
                 self._activate("bbbbbbbbbbb")
                 task = self._tasks[-1]
                 if outcome == "failed":
-                    self._service.db.interrupt_pipeline_job("aaaaaaaaaaa", failed=True)
+                    self._service.db.jobs.interrupt("aaaaaaaaaaa", failed=True)
                     task.signals.failed.emit("Pipeline failed", "Controlled failure")
                 else:
-                    self._service.db.finish_pipeline_job("aaaaaaaaaaa")
+                    self._service.db.jobs.finish("aaaaaaaaaaa")
                     task.signals.cancelled.emit()
                 self.assertEqual(self._players, [])
                 self.assertEqual(self._window._play_after_pipeline, {"bbbbbbbbbbb"})
-                self._service.db.finish_pipeline_job("bbbbbbbbbbb")
+                self._service.db.jobs.finish("bbbbbbbbbbb")
                 self._tasks[-1].signals.cancelled.emit()
                 self.assertEqual(self._window._play_after_pipeline, set())
-                self._service.db.cancel_waiting_pipeline("aaaaaaaaaaa")
+                self._service.db.jobs.cancel_waiting("aaaaaaaaaaa")
 
     def test_incomplete_success_does_not_process_a_different_selected_row(self) -> None:
         """Check the requested catalog record before any deferred playback launch.
@@ -304,11 +304,11 @@ class DeferredPlaybackTests(unittest.TestCase):
 
         with mock.patch.object(self._service._downloader, "download", side_effect=close_during_translation):
             self._tasks[0].run()
-        job = self._service.db.pipeline_job(first)
+        job = self._service.db.jobs.get(first)
         self.assertEqual(job.state, types.PipelineJobState.INTERRUPTED)
         self.assertEqual(job.stage, progress.Stage.TRANSLATING)
         self.assertEqual(job.fraction, progress.overall_fraction(update))
-        self.assertEqual(self._service.db.pipeline_job(second).state, types.PipelineJobState.QUEUED)
+        self.assertEqual(self._service.db.jobs.get(second).state, types.PipelineJobState.QUEUED)
 
         self._close_window()
         self._tasks.clear()
@@ -321,7 +321,7 @@ class DeferredPlaybackTests(unittest.TestCase):
         self.assertEqual(self._window._active_video_id, second)
         self._tasks[1].run()
         self.assertEqual(downloader.calls, [first, second])
-        self.assertEqual(self._service.db.pipeline_jobs(), [])
+        self.assertEqual(self._service.db.jobs.all(), [])
         self.assertEqual(self._players, [])
 
     def test_startup_rechecks_orphaned_pipeline_after_the_writer_releases_its_lock(self) -> None:
@@ -335,7 +335,7 @@ class DeferredPlaybackTests(unittest.TestCase):
             self._app.processEvents()
             self.assertEqual(self._tasks, [])
             self.assertTrue(self._window._pipeline_timer.isActive())
-            self.assertEqual(self._service.db.pipeline_job(video_id).state, types.PipelineJobState.RUNNING)
+            self.assertEqual(self._service.db.jobs.get(video_id).state, types.PipelineJobState.RUNNING)
         self._window._pipeline_timer.timeout.emit()
         self.assertEqual(self._window._active_video_id, video_id)
         self.assertEqual(len(self._tasks), 1)
@@ -348,7 +348,7 @@ class DeferredPlaybackTests(unittest.TestCase):
         self._window._cancel_active_task()
         self._window._prepare_to_quit()
         self._tasks[0].run()
-        self.assertEqual([job.video_id for job in self._service.db.pipeline_jobs()], ["bbbbbbbbbbb"])
+        self.assertEqual([job.video_id for job in self._service.db.jobs.all()], ["bbbbbbbbbbb"])
 
     def test_provider_recovery_from_saved_error(self) -> None:
         """Recover from a failed first visit without keys, including a stored OpenAI warning."""
@@ -404,7 +404,7 @@ class DeferredPlaybackTests(unittest.TestCase):
         panel = catalog.detail._error
         self.assertFalse(panel.isHidden())
         self.assertIn("Whisper not installed", panel.toPlainText())
-        retry_at = self._service.db.pipeline_job(video_id).retry_at
+        retry_at = self._service.db.jobs.get(video_id).retry_at
         self.enterContext(mock.patch("lexifluent.library_video_queue.time.time", return_value=retry_at))
         self._window._pipeline_timer.timeout.emit()
         self.assertTrue(panel.isHidden())
@@ -431,7 +431,7 @@ class DeferredPlaybackTests(unittest.TestCase):
         downloader = fixtures.FakeDownloader(self._root)
         with mock.patch.object(self._service._downloader, "download", side_effect=RuntimeError("offline")):
             self._tasks[0].run()
-        retry_at = self._service.db.pipeline_job(first).retry_at
+        retry_at = self._service.db.jobs.get(first).retry_at
         self.assertEqual(self._window._active_video_id, second)
         with mock.patch.object(self._service._downloader, "download", side_effect=downloader.download):
             self._tasks[1].run()
@@ -442,7 +442,7 @@ class DeferredPlaybackTests(unittest.TestCase):
                 self.assertEqual(self._window._active_video_id, first)
                 self._tasks[2].run()
         self.assertEqual(downloader.calls, [second, first])
-        self.assertEqual(self._service.db.pipeline_jobs(), [])
+        self.assertEqual(self._service.db.jobs.all(), [])
 
 
 if __name__ == "__main__":

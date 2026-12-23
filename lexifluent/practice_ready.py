@@ -365,7 +365,7 @@ def serialized(kind: str, version: int, *, materialize: str | None = None):
                         return track.value
                     progress(i18n.tr("Loading your prepared round…"))
                     options = opts.model_dump(mode="json") if kind == "practice" else opts
-                    return getattr(db, f"{kind}_create")(options, questions, practice.ReviewPolicy().document())
+                    return db.practice_op(kind, "create")(options, questions, practice.ReviewPolicy().document())
 
                 if cached_only:
                     raise RoundNotReady()

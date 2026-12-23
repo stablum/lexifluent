@@ -8,20 +8,21 @@ from __future__ import annotations
 import json
 import time
 
+from lexifluent import catalog
 from lexifluent import vocabulary_db
 from lexifluent import word_reviews
 
 
-class VerbCatalogDbMixin:
+class VerbCatalogDb(catalog.Repo):
     """Own lexicon provenance independently of exercise transactions; e.g. catalog updates never rewrite past questions."""
 
-    def verb_lexemes(self) -> dict[str, dict]:
+    def lexemes(self) -> dict[str, dict]:
         """Read validated dictionary metadata without aggregating clicks or practice history."""
 
         with self._connect() as conn:
             return {row["lemma"]: dict(row) for row in conn.execute("SELECT lemma,family,transitive FROM verb_lemmas")}
 
-    def verb_catalog(self) -> list[dict]:
+    def verbs(self) -> list[dict]:
         """Combine starter verbs with captured lemmas and click counts; e.g. vocabulary verbs receive selection priority."""
 
         from lexifluent import verb_syllabus
@@ -45,7 +46,7 @@ class VerbCatalogDbMixin:
                  "word_attempts": lexical[row["lemma"]]["attempts"] if row["lemma"] in lexical else 0,
                  "word_failures": lexical[row["lemma"]]["failures"] if row["lemma"] in lexical else 0} for row in result]
 
-    def verb_vocab_pending(self, policy: dict) -> list[dict]:
+    def pending(self, policy: dict) -> list[dict]:
         """Load newly translated or changed occurrences once per policy; e.g. repeated clicks reuse the same lexical decision."""
 
         with self._connect() as conn:
@@ -61,7 +62,7 @@ class VerbCatalogDbMixin:
                 {**policy, "retry_before": time.time() - 86400})
             return [dict(row) for row in rows]
 
-    def verb_vocab_save(self, rows: list[dict], results: list[dict], policy: dict) -> None:
+    def save(self, rows: list[dict], results: list[dict], policy: dict) -> None:
         """Commit exact audited mappings and rejected occurrences together; e.g. invalid IDs cannot partially update the lexicon."""
 
         from lexifluent import verb_practice as verbs

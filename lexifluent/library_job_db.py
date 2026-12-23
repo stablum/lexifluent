@@ -1,6 +1,6 @@
 """Persist crash-recoverable pipeline jobs as one focused database concern.
 
-Example: `LibraryDb` composes `PipelineJobDbMixin` beside its catalog methods.
+Example: `db.jobs` keeps a queued download through a crash or restart.
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from collections.abc import Iterable
 
 import psutil
 
+from lexifluent import catalog
 from lexifluent import library_types as types
 from lexifluent import pipeline_progress as progress
 
@@ -67,13 +68,13 @@ def _owner_is_alive(row: sqlite3.Row) -> bool:
         return True
 
 
-class PipelineJobDbMixin:
-    """Add durable pipeline checkpoints to a SQLite catalog owner.
+class PipelineJobDb(catalog.Repo):
+    """Own the durable job queue, its checkpoints and retry deadlines.
 
-    Example: `db.recover_pipeline_jobs()` finds work left by a system crash.
+    Example: `db.jobs.recover()` finds work left by a system crash.
     """
 
-    def queue_pipeline_jobs(
+    def queue(
         self,
         video_ids: Iterable[str],
         kind: types.PipelineKind,
@@ -83,9 +84,9 @@ class PipelineJobDbMixin:
         """Commit new work in order, e.g. promote a batch of automatic downloads."""
 
         with self._connect() as conn:
-            return self._insert_pipeline_jobs(conn, video_ids, kind, force_live_check=force_live_check)
+            return self.insert(conn, video_ids, kind, force_live_check=force_live_check)
 
-    def _queue_snapshot_downloads(
+    def queue_snapshot(
         self, conn: sqlite3.Connection, channel_id: int, video_ids: list[str], new_ids: set[str],
     ) -> list[str]:
         """Commit auto-download intent with discovery, e.g. release an ended stream."""
@@ -108,7 +109,7 @@ class PipelineJobDbMixin:
             if video_id in candidates:
                 (blocked if candidates[video_id] in types.LIVE_BLOCKED else ready).append(video_id)
         conn.executemany("UPDATE videos SET auto_pending=1 WHERE video_id=?", ((vid,) for vid in blocked))
-        return self._insert_pipeline_jobs(conn, ready, types.PipelineKind.DOWNLOAD, automatic=True)
+        return self.insert(conn, ready, types.PipelineKind.DOWNLOAD, automatic=True)
 
     def set_auto_pending(self, video_ids: Iterable[str], pending: bool) -> None:
         """Remember eligible new streams until a later channel snapshot ends them.
@@ -135,7 +136,7 @@ class PipelineJobDbMixin:
             ).fetchall()
         return {str(row[0]) for row in rows}
 
-    def _insert_pipeline_jobs(
+    def insert(
         self,
         conn: sqlite3.Connection,
         video_ids: Iterable[str],
@@ -167,7 +168,7 @@ class PipelineJobDbMixin:
                 conn.execute("UPDATE videos SET auto_pending=0 WHERE video_id=?", (video_id,))
         return queued
 
-    def claim_pipeline_job(self, job: types.PipelineJob) -> types.PipelineJob | None:
+    def claim(self, job: types.PipelineJob) -> types.PipelineJob | None:
         """Acquire the exact ready request once, e.g. skip work cancelled after dispatch."""
 
         now = int(time.time())
@@ -192,9 +193,9 @@ class PipelineJobDbMixin:
                     now,
                 ),
             ).fetchone()
-            return self._pipeline_job(row) if row else None
+            return self._job(row) if row else None
 
-    def update_pipeline_job(self, update: progress.Update) -> None:
+    def update(self, update: progress.Update) -> None:
         """Checkpoint a reached stage and overall fraction for crash recovery.
 
         Example: completing download records the start of audio extraction.
@@ -216,7 +217,7 @@ class PipelineJobDbMixin:
                 ),
             )
 
-    def set_pipeline_job_paused(self, video_id: str, paused: bool) -> None:
+    def set_paused(self, video_id: str, paused: bool) -> None:
         """Persist whether the live process tree is deliberately suspended.
 
         Example: Pause writes `paused`; Resume returns the job to `running`.
@@ -229,7 +230,7 @@ class PipelineJobDbMixin:
                 (state.value, int(time.time()), video_id),
             )
 
-    def finish_pipeline_job(self, video_id: str) -> None:
+    def finish(self, video_id: str) -> None:
         """Retire the request after success or explicit cancellation.
 
         Example: cancelling a manual stream download also clears auto-pending.
@@ -239,7 +240,7 @@ class PipelineJobDbMixin:
             conn.execute("DELETE FROM pipeline_jobs WHERE video_id=?", (video_id,))
             conn.execute("UPDATE videos SET auto_pending=0 WHERE video_id=?", (video_id,))
 
-    def interrupt_pipeline_job(self, video_id: str, *, failed: bool = False) -> None:
+    def interrupt(self, video_id: str, *, failed: bool = False) -> None:
         """Release ownership and keep the checkpoint, e.g. defer a network failure."""
 
         now = int(time.time())
@@ -254,7 +255,7 @@ class PipelineJobDbMixin:
                 (types.PipelineJobState.INTERRUPTED, now, failed, now, failed, video_id),
             )
 
-    def retry_pipeline_now(self, video_id: str, *, force_live_check: bool | None = None) -> None:
+    def retry_now(self, video_id: str, *, force_live_check: bool | None = None) -> None:
         """Release the cooldown for an explicit retry, e.g. after reconnecting."""
 
         with self._connect() as conn:
@@ -266,7 +267,7 @@ class PipelineJobDbMixin:
                 (force_live_check, video_id, *_WAITING),
             )
 
-    def cancel_waiting_pipeline(self, video_id: str) -> bool:
+    def cancel_waiting(self, video_id: str) -> bool:
         """Discard a waiting request without stopping the active worker."""
 
         with self._connect() as conn:
@@ -276,7 +277,7 @@ class PipelineJobDbMixin:
                 conn.execute("UPDATE videos SET auto_pending=0 WHERE video_id=?", (video_id,))
             return bool(removed)
 
-    def recover_pipeline_jobs(self) -> list[types.PipelineJob]:
+    def recover(self) -> list[types.PipelineJob]:
         """Mark stale live states interrupted and return them in start order.
 
         Example: GUI startup offers to resume the job active during a crash.
@@ -303,9 +304,9 @@ class PipelineJobDbMixin:
                 "SELECT * FROM pipeline_jobs WHERE state=? ORDER BY rowid",
                 (types.PipelineJobState.INTERRUPTED.value,),
             ).fetchall()
-        return [self._pipeline_job(row) for row in rows]
+        return [self._job(row) for row in rows]
 
-    def pipeline_job(self, video_id: str) -> types.PipelineJob | None:
+    def get(self, video_id: str) -> types.PipelineJob | None:
         """Read one durable recovery marker for contextual GUI actions.
 
         Example: an interrupted row changes Download into Resume.
@@ -316,20 +317,20 @@ class PipelineJobDbMixin:
                 "SELECT * FROM pipeline_jobs WHERE video_id=?",
                 (video_id,),
             ).fetchone()
-        return self._pipeline_job(row) if row else None
+        return self._job(row) if row else None
 
-    def pipeline_jobs(self) -> list[types.PipelineJob]:
+    def all(self) -> list[types.PipelineJob]:
         """Read execution and waiting state in request order, e.g. for the queue UI."""
 
         with self._connect() as conn:
             rows = conn.execute("SELECT * FROM pipeline_jobs ORDER BY rowid").fetchall()
-        return [self._pipeline_job(row) for row in rows]
+        return [self._job(row) for row in rows]
 
     @staticmethod
-    def _pipeline_job(row: sqlite3.Row) -> types.PipelineJob:
+    def _job(row: sqlite3.Row) -> types.PipelineJob:
         """Decode one SQLite recovery row into its typed domain value.
 
-        Example: `_pipeline_job(row).kind` is a `PipelineKind`.
+        Example: `_job(row).kind` is a `PipelineKind`.
         """
 
         return types.PipelineJob(

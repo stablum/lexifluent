@@ -28,7 +28,7 @@ FROM sentence_presentations p JOIN sentence_questions q ON q.id=p.question_id
 def metrics(db, direction: str) -> dict:
     """Supply compact form/context difficulty to selection; e.g. no personal sentence history is sent for planning."""
 
-    with db._connect() as conn:
+    with db.catalog.connect() as conn:
         forms = [dict(row) for row in conn.execute(_FORMS + " AND s.direction=? AND f.correct IS NOT NULL", (direction,))]
         answers = [dict(row) for row in conn.execute(_ANSWERS + " WHERE p.outcome IN ('correct','wrong') AND q.direction=?", (direction,))]
         kinds = [dict(row) for row in conn.execute(
@@ -49,7 +49,7 @@ def metrics(db, direction: str) -> dict:
 def snapshot(db, *, listening: bool = False) -> dict:
     """Read a consistent relational snapshot, then aggregate with Polars; e.g. reported work keeps exposure but loses grading influence."""
 
-    with db._connect() as conn:
+    with db.catalog.connect() as conn:
         conn.execute("BEGIN")
         rows = [dict(row) for row in conn.execute(_ANSWERS + " WHERE p.shown_at IS NOT NULL ORDER BY p.id")]
         exposures = [dict(row) for row in conn.execute(

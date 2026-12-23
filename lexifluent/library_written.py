@@ -35,7 +35,7 @@ class SessionOps(pd.BaseModel):
     def for_db(cls, db, kind: str, direction: str | None = None) -> SessionOps:
         """Bind the explicit operation family once; e.g. changing a mode cannot accidentally submit into another history."""
 
-        operations = {name: getattr(db, f"{kind}_{name}") for name in cls.model_fields}
+        operations = {name: db.practice_op(kind, name) for name in cls.model_fields}
         if direction:
             operations["active"] = functools.partial(operations["active"], direction)
         return cls(**operations)

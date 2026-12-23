@@ -59,8 +59,8 @@ def with_live_status(meta: types.VideoMeta, status: str | None) -> types.VideoMe
 def claim_download(db: library_db.LibraryDb, video_id: str) -> types.PipelineJob:
     """Seed active ownership for tests, e.g. before simulating a dead process."""
 
-    db.queue_pipeline_jobs((video_id,), types.PipelineKind.DOWNLOAD)
-    job = db.claim_pipeline_job(db.pipeline_job(video_id))
+    db.jobs.queue((video_id,), types.PipelineKind.DOWNLOAD)
+    job = db.jobs.claim(db.jobs.get(video_id))
     assert job is not None
     return job
 
@@ -192,8 +192,8 @@ class PipelineDownloaderTests(unittest.TestCase):
             video_id = "aaaaaaaaaaa"
             meta = make_meta(video_id, "Both chapters and subtitles")
             db.upsert_video(meta)
-            db.queue_pipeline_jobs((video_id,), types.PipelineKind.CHAPTERS)
-            job = db.pipeline_job(video_id)
+            db.jobs.queue((video_id,), types.PipelineKind.CHAPTERS)
+            job = db.jobs.get(video_id)
             local = types.LocalMedia(root / "videos" / f"{video_id}.mkv", 0, 100)
             record = types.VideoRecord(meta, None, 0, local, None, None)
             files = chapters.ChapterFiles.for_video(root, video_id)
@@ -494,20 +494,20 @@ class LibraryDbTests(unittest.TestCase):
             )
             db.store_snapshot(channel.channel_id, snapshot)
 
-            attempted_id = db.metadata_backfill_ids(1, retry_before=1_000)[0]
-            db.mark_metadata_attempt(attempted_id, attempted_at=1_000)
-            next_id = db.metadata_backfill_ids(1, retry_before=999)[0]
+            attempted_id = db.metadata.backfill_ids(1, retry_before=1_000)[0]
+            db.metadata.mark_attempt(attempted_id, attempted_at=1_000)
+            next_id = db.metadata.backfill_ids(1, retry_before=999)[0]
             self.assertNotEqual(next_id, attempted_id)
-            db.mark_metadata_attempt(next_id, attempted_at=1_001)
+            db.metadata.mark_attempt(next_id, attempted_at=1_001)
 
-            self.assertEqual(db.metadata_backfill_ids(1, retry_before=999), [])
-            self.assertEqual(db.metadata_backfill_ids(1, retry_before=1_000), [attempted_id])
-            state = db.metadata_queue_state(100, now=1_050)
+            self.assertEqual(db.metadata.backfill_ids(1, retry_before=999), [])
+            self.assertEqual(db.metadata.backfill_ids(1, retry_before=1_000), [attempted_id])
+            state = db.metadata.queue_state(100, now=1_050)
             self.assertEqual(state.pending, 2)
             self.assertEqual(state.ready, 0)
             self.assertEqual(state.retry_at, 1_100)
-            self.assertEqual(db.reset_metadata_attempts(), 2)
-            self.assertEqual(db.metadata_queue_state(100, now=1_050).ready, 2)
+            self.assertEqual(db.metadata.reset_attempts(), 2)
+            self.assertEqual(db.metadata.queue_state(100, now=1_050).ready, 2)
 
     def test_missing_description_does_not_enter_full_metadata_queue(self) -> None:
         """Keep dated rows out of the expensive per-video lookup queue.
@@ -532,7 +532,7 @@ class LibraryDbTests(unittest.TestCase):
 
             db.store_snapshot(channel.channel_id, snapshot)
 
-            self.assertEqual(db.metadata_queue_state(86_400).pending, 0)
+            self.assertEqual(db.metadata.queue_state(86_400).pending, 0)
 
     def test_cached_metadata_updates_known_rows_without_resurrecting_pruned_rows(self) -> None:
         """Apply sidecars to admitted rows without rebuilding removed history.
@@ -552,7 +552,7 @@ class LibraryDbTests(unittest.TestCase):
             removed = make_meta("bbbbbbbbbbb", "Removed title", 100)
             self.assertEqual(db.refresh_known_metadata([cached, removed]), 1)
 
-            self.assertEqual(db.metadata_queue_state(86_400).pending, 0)
+            self.assertEqual(db.metadata.queue_state(86_400).pending, 0)
             self.assertEqual(db.video("aaaaaaaaaaa").meta.identity.title, "Flat listing")
             self.assertEqual(db.video("aaaaaaaaaaa").meta.origin.published_at, 200)
             self.assertIsNone(db.video("bbbbbbbbbbb"))
@@ -689,7 +689,7 @@ class LibraryServiceTests(unittest.TestCase):
             self.assertEqual(service.check_all(), 1)
 
             self.assertEqual(downloader.calls, [])
-            service.run_pipeline_job(service.db.pipeline_job("bbbbbbbbbbb"))
+            service.run_pipeline_job(service.db.jobs.get("bbbbbbbbbbb"))
             self.assertEqual(downloader.calls, ["bbbbbbbbbbb"])
             self.assertTrue(service.db.video("bbbbbbbbbbb").downloaded)
             self.assertFalse(service.db.video("aaaaaaaaaaa").downloaded)
@@ -946,13 +946,13 @@ class LibraryServiceTests(unittest.TestCase):
             feed.videos = [with_live_status(make_meta(video_id, "Stream"), "is_live")]
             self.assertEqual(service.check_all(), 0)
             self.assertEqual(downloader.calls, [])
-            self.assertEqual(service.db.auto_pending_ids(channel.channel_id), {video_id})
+            self.assertEqual(service.db.jobs.auto_pending_ids(channel.channel_id), {video_id})
 
             feed.videos = [with_live_status(make_meta(video_id, "Stream"), "was_live")]
             self.assertEqual(service.check_all(), 1)
-            service.run_pipeline_job(service.db.pipeline_job(video_id))
+            service.run_pipeline_job(service.db.jobs.get(video_id))
             self.assertEqual(downloader.calls, [video_id])
-            self.assertEqual(service.db.auto_pending_ids(channel.channel_id), set())
+            self.assertEqual(service.db.jobs.auto_pending_ids(channel.channel_id), set())
             self.assertEqual(feed.video_info_calls, 0)
 
     def test_new_upload_without_live_status_downloads_normally(self) -> None:
@@ -975,9 +975,9 @@ class LibraryServiceTests(unittest.TestCase):
             feed.videos = [with_live_status(ordinary, None)]
 
             self.assertEqual(service.check_all(), 1)
-            service.run_pipeline_job(service.db.pipeline_job(video_id))
+            service.run_pipeline_job(service.db.jobs.get(video_id))
             self.assertIsNone(service.db.video(video_id).meta.details.live_status)
-            self.assertEqual(service.db.auto_pending_ids(channel.channel_id), set())
+            self.assertEqual(service.db.jobs.auto_pending_ids(channel.channel_id), set())
             self.assertEqual(feed.video_info_calls, 0)
             self.assertEqual(downloader.calls, [video_id])
 
@@ -1066,7 +1066,7 @@ class LibraryServiceTests(unittest.TestCase):
             )
             channel = service.track_channel("@example", True)
             service.initialize_channel(channel.channel_id)
-            service.db.set_auto_pending((video_id,), True)
+            service.db.jobs.set_auto_pending((video_id,), True)
 
             self.assertEqual(service.check_all(), 0)
             self.assertEqual(feed.video_info_calls, 0)
@@ -1080,7 +1080,7 @@ class LibraryServiceTests(unittest.TestCase):
             service.download(video_id, force_live_check=True)
             self.assertEqual(feed.video_info_calls, 2)
             self.assertEqual(downloader.calls, [video_id])
-            self.assertFalse(service.db.auto_pending_ids(channel.channel_id))
+            self.assertFalse(service.db.jobs.auto_pending_ids(channel.channel_id))
             with self.assertRaisesRegex(RuntimeError, "retry in"):
                 service.download(video_id)
             self.assertEqual(feed.video_info_calls, 2)
@@ -1772,12 +1772,12 @@ class PipelineRecoveryTests(unittest.TestCase):
             db.upsert_video(make_meta(second, "Second"))
             claim_download(db, first)
             with mock.patch("lexifluent.library_job_db._owner_is_alive", return_value=False):
-                db.recover_pipeline_jobs()
+                db.jobs.recover()
 
             claim_download(db, second)
 
-            self.assertEqual(db.pipeline_job(first).state, types.PipelineJobState.INTERRUPTED)
-            self.assertEqual([job.video_id for job in db.pipeline_jobs()], [first, second])
+            self.assertEqual(db.jobs.get(first).state, types.PipelineJobState.INTERRUPTED)
+            self.assertEqual([job.video_id for job in db.jobs.all()], [first, second])
 
     def test_video_metadata_requests_share_a_durable_global_pace(self) -> None:
         """Serialize full video lookups across the queue and manual live probes.
@@ -1793,10 +1793,10 @@ class PipelineRecoveryTests(unittest.TestCase):
             db.upsert_video(make_meta(second, "Second"))
 
             with mock.patch("lexifluent.library_metadata_db.time.time", return_value=1000):
-                self.assertEqual(db.reserve_video_lookup(first), 0)
-                self.assertEqual(db.reserve_video_lookup(second), 60)
+                self.assertEqual(db.metadata.reserve_lookup(first), 0)
+                self.assertEqual(db.metadata.reserve_lookup(second), 60)
             with mock.patch("lexifluent.library_metadata_db.time.time", return_value=1060):
-                self.assertEqual(db.reserve_video_lookup(second), 0)
+                self.assertEqual(db.metadata.reserve_lookup(second), 0)
 
     def test_forced_lookup_still_delays_the_background_queue(self) -> None:
         """Record explicit checks in the shared request clock despite override.
@@ -1812,10 +1812,10 @@ class PipelineRecoveryTests(unittest.TestCase):
             db.upsert_video(make_meta(second, "Second"))
 
             with mock.patch("lexifluent.library_metadata_db.time.time", return_value=1000):
-                self.assertEqual(db.reserve_video_lookup(first), 0)
+                self.assertEqual(db.metadata.reserve_lookup(first), 0)
             with mock.patch("lexifluent.library_metadata_db.time.time", return_value=1001):
-                self.assertEqual(db.reserve_video_lookup(second, force=True), 0)
-                self.assertEqual(db.reserve_video_lookup(first), 60)
+                self.assertEqual(db.metadata.reserve_lookup(second, force=True), 0)
+                self.assertEqual(db.metadata.reserve_lookup(first), 60)
 
     def test_running_job_recovers_with_reached_stage_and_fraction(self) -> None:
         """Persist meaningful progress and mark stale execution interrupted.
@@ -1829,10 +1829,10 @@ class PipelineRecoveryTests(unittest.TestCase):
             db.upsert_video(make_meta("aaaaaaaaaaa", "Example"))
             claim_download(db, "aaaaaaaaaaa")
             update = progress.make("aaaaaaaaaaa", progress.Stage.TRANSCRIBING, 0.5)
-            db.update_pipeline_job(update)
+            db.jobs.update(update)
 
             with mock.patch("lexifluent.library_job_db._owner_is_alive", return_value=False):
-                jobs = db.recover_pipeline_jobs()
+                jobs = db.jobs.recover()
 
             self.assertEqual(len(jobs), 1)
             self.assertEqual(jobs[0].state, types.PipelineJobState.INTERRUPTED)
@@ -1856,24 +1856,24 @@ class PipelineRecoveryTests(unittest.TestCase):
             db.initialize()
             video_id = "aaaaaaaaaaa"
             db.upsert_video(make_meta(video_id, "Example"))
-            db.queue_pipeline_jobs((video_id,), types.PipelineKind.DOWNLOAD)
+            db.jobs.queue((video_id,), types.PipelineKind.DOWNLOAD)
             now = 1_000
             for delay in (60, 120, 240, 480, 960, 1_920, 3_600, 3_600):
-                tracker = library_pipeline.PipelineJobTracker(db, db.pipeline_job(video_id), mock.Mock())
+                tracker = library_pipeline.PipelineJobTracker(db, db.jobs.get(video_id), mock.Mock())
                 with mock.patch("lexifluent.library_job_db.time.time", return_value=now):
                     with self.assertRaisesRegex(RuntimeError, "offline"), tracker:
                         raise RuntimeError("offline")
-                    retry = db.pipeline_job(video_id)
+                    retry = db.jobs.get(video_id)
                     self.assertEqual(retry.retry_at, now + delay)
-                    self.assertIsNone(db.claim_pipeline_job(retry))
+                    self.assertIsNone(db.jobs.claim(retry))
                 db = library_db.LibraryDb(db.path)
                 now += delay
 
-            tracker = library_pipeline.PipelineJobTracker(db, db.pipeline_job(video_id), mock.Mock())
+            tracker = library_pipeline.PipelineJobTracker(db, db.jobs.get(video_id), mock.Mock())
             with mock.patch("lexifluent.library_job_db.time.time", return_value=now):
                 with self.assertRaises(HardInterruption), tracker:
                     raise HardInterruption()
-            self.assertEqual(db.pipeline_job(video_id).state, types.PipelineJobState.RUNNING)
+            self.assertEqual(db.jobs.get(video_id).state, types.PipelineJobState.RUNNING)
 
 
 if __name__ == "__main__":
