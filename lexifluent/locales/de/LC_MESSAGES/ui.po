@@ -136,7 +136,7 @@ msgstr " · {invalid} gemeldet"
 msgid " · {value:.0%} overall"
 msgstr " · insgesamt {value:.0%}"
 
-#: lexifluent/ai_models.py:174
+#: lexifluent/ai_models.py:168
 msgid "$0 · funding may be required"
 msgstr "0 $ · ggf. Guthaben nötig"
 
@@ -194,7 +194,7 @@ msgstr "API-Schlüssel"
 msgid "API profile"
 msgstr "API-Profil"
 
-#: lexifluent/ai_probe.py:89
+#: lexifluent/ai_probe.py:92
 msgid "Access denied. Check the API key, account and permissions."
 msgstr "Zugriff verweigert. Prüfe API-Schlüssel, Konto und Berechtigungen."
 
@@ -455,7 +455,7 @@ msgstr "Audio zur Transkription gesendet"
 msgid "Auto-read"
 msgstr "Automatisch vorlesen"
 
-#: lexifluent/library_ai_models.py:86
+#: lexifluent/library_ai_models.py:84
 msgid "Automatic"
 msgstr "Automatisch"
 
@@ -670,11 +670,11 @@ msgstr "Jetzt prüfen"
 msgid "Check sentence"
 msgstr "Satz prüfen"
 
-#: lexifluent/ai_probe.py:87
+#: lexifluent/ai_probe.py:90
 msgid "Check the local sign-in and subscription."
 msgstr "Prüfe die lokale Anmeldung und das Abonnement."
 
-#: lexifluent/ai_probe.py:85
+#: lexifluent/ai_probe.py:88
 msgid "Check the provider’s quota, rate limits and billing."
 msgstr "Prüfe Kontingent, Anfragelimits und Abrechnung beim Anbieter."
 
@@ -1178,7 +1178,7 @@ msgstr "KI-Anbieter konnten nicht geöffnet werden."
 msgid "Could not open Practice."
 msgstr "Übungen konnten nicht geöffnet werden."
 
-#: lexifluent/library_app.py:202
+#: lexifluent/library_app.py:206
 msgid "Could not open lexifluent"
 msgstr "lexifluent konnte nicht geöffnet werden"
 
@@ -1216,7 +1216,7 @@ msgstr "API-Schlüssel nicht lesbar. Prüfe das Profil und den Anmeldedatenspeic
 msgid "Could not read usage history"
 msgstr "Nutzungsverlauf konnte nicht gelesen werden"
 
-#: lexifluent/library_ai_models.py:190
+#: lexifluent/library_ai_models.py:186
 msgid "Could not refresh models. Kept the previous selection."
 msgstr "Modelle konnten nicht aktualisiert werden. Die bisherige Auswahl bleibt erhalten."
 
@@ -1455,7 +1455,7 @@ msgstr ""
 "berücksichtigt, sofern verfügbar. Zeige auf einen Punkt, um die Übungstypen und die Anzahl der "
 "Antworten zu sehen."
 
-#: lexifluent/library_ai_models.py:112
+#: lexifluent/library_ai_models.py:108
 msgid "Each request uses ModelScope credits. Free quota depends on your account."
 msgstr "Jede Anfrage verbraucht ModelScope-Guthaben. Das Freikontingent hängt vom Konto ab."
 
@@ -1717,7 +1717,7 @@ msgstr "Formeller Wunsch oder feste Wendung"
 msgid "Forms"
 msgstr "Formen"
 
-#: lexifluent/ai_models.py:172
+#: lexifluent/ai_models.py:166
 msgid "Free"
 msgstr "Kostenlos"
 
@@ -1738,15 +1738,9 @@ msgstr ""
 "Der kostenlose Tarif enthält 1 Million Tokens pro 30 Tage. Bestätige dein Konto per Telegram, um "
 "einen API-Schlüssel zu erstellen. Keine Karte erforderlich."
 
-#: lexifluent/ai_models.py:170
+#: lexifluent/ai_models.py:164
 msgid "Free quota"
 msgstr "Freikontingent"
-
-#: lexifluent/library_ai_models.py:7
-msgid "Free quota without a payment method. Linked payment methods enable paid usage."
-msgstr ""
-"Ohne Zahlungsmethode gilt das kostenlose Kontingent. Mit einer hinterlegten Zahlungsmethode ist "
-"die Nutzung kostenpflichtig."
 
 #: lexifluent/library_ai_settings.py:39
 msgid "Free variants need no credit purchase. Other models may require funding or charge per request."
@@ -1918,7 +1912,7 @@ msgstr "Öffne „{tab}“, füge für „{role}“ ein Profil hinzu oder wähle
 msgid "Include forms not due yet"
 msgstr "Auch noch nicht fällige Formen"
 
-#: lexifluent/library_ai_models.py:39
+#: lexifluent/library_ai_models.py:37
 msgid "Include paid models"
 msgstr "Kostenpflichtige Modelle anzeigen"
 
@@ -2240,7 +2234,7 @@ msgstr "Lebhaft"
 msgid "Loading Whisper"
 msgstr "Whisper wird geladen"
 
-#: lexifluent/library_ai_models.py:153
+#: lexifluent/library_ai_models.py:149
 msgid "Loading models…"
 msgstr "Modelle werden geladen…"
 
@@ -2650,7 +2644,7 @@ msgstr ""
 msgid "No update for {seconds}s"
 msgstr "{seconds} s ohne Update"
 
-#: lexifluent/ai_probe.py:93
+#: lexifluent/ai_probe.py:96
 msgid "No usable response. Check that the selected model is available for this account."
 msgstr "Keine brauchbare Antwort. Prüfe, ob das ausgewählte Modell für dieses Konto verfügbar ist."
 
@@ -2835,7 +2829,7 @@ msgstr "Gesamt"
 msgid "Overall expression"
 msgstr "Ausdrucksstärke"
 
-#: lexifluent/ai_models.py:176
+#: lexifluent/ai_models.py:170
 msgid "Paid"
 msgstr "Kostenpflichtig"
 
@@ -2939,6 +2933,10 @@ msgstr "Pausiert"
 #, python-brace-format
 msgid "Paused · {value}"
 msgstr "Pausiert · {value}"
+
+#: lexifluent/ai_probe.py:86
+msgid "Payment required. Add a payment method or credits to your provider account."
+msgstr "Zahlung erforderlich. Hinterlege eine Zahlungsmethode oder Guthaben in deinem Anbieterkonto."
 
 #: lexifluent/sentence_practice.py:25
 msgid "Perfect tenses"
@@ -3323,7 +3321,7 @@ msgstr "Anbieterprofile"
 msgid "Provider profiles and selections apply to all language pairs."
 msgstr "Anbieterprofile und die Auswahl gelten für alle Sprachpaare."
 
-#: lexifluent/ai_probe.py:91
+#: lexifluent/ai_probe.py:94
 msgid "Provider temporarily unavailable. Try again later."
 msgstr "Anbieter vorübergehend nicht verfügbar. Versuche es später erneut."
 
@@ -3523,7 +3521,7 @@ msgstr "Auswertung aktualisieren"
 msgid "Refresh listening statistics"
 msgstr "Hörstatistik aktualisieren"
 
-#: lexifluent/library_ai_models.py:40
+#: lexifluent/library_ai_models.py:38
 msgid "Refresh models"
 msgstr "Modelle aktualisieren"
 
@@ -3878,6 +3876,10 @@ msgstr "Test starten"
 msgid "SHOW"
 msgstr "ANZEIGEN"
 
+#: lexifluent/library_ai_settings.py:56
+msgid "SambaNova requires a payment method on the account. Requests can incur charges."
+msgstr "SambaNova verlangt eine Zahlungsmethode im Konto. Anfragen können Kosten verursachen."
+
 #: lexifluent/sentence_service.py:46
 msgid "Save and translate some vocabulary words before sentence practice."
 msgstr "Speichere und übersetze einige Wörter, bevor du mit Satzübungen beginnst."
@@ -3976,7 +3978,7 @@ msgstr "Sprung → {timestamp} · {title}"
 msgid "Select a downloaded video"
 msgstr "Wähle ein heruntergeladenes Video aus"
 
-#: lexifluent/library_ai_models.py:231
+#: lexifluent/library_ai_models.py:227
 msgid "Select a model from the list."
 msgstr "Wähle ein Modell aus der Liste."
 
@@ -4481,7 +4483,7 @@ msgstr "Text und Fragen"
 msgid "Text generation"
 msgstr "Texterzeugung"
 
-#: lexifluent/library_ai_models.py:38 lexifluent/library_ai_settings.py:133
+#: lexifluent/library_ai_models.py:36 lexifluent/library_ai_settings.py:133
 #: lexifluent/library_ai_settings.py:506 lexifluent/library_ai_settings.py:507
 #: lexifluent/library_resources.py:435
 msgid "Text model"
@@ -4544,7 +4546,7 @@ msgstr "Dieselbe Variantennummer und dieselben Einstellungen ergeben dieselbe Au
 msgid "The selected cloud API profile is missing. Update the voice in Configure voices."
 msgstr "Das ausgewählte Cloud-API-Profil fehlt. Aktualisiere die Stimme unter Stimmen konfigurieren."
 
-#: lexifluent/library_ai_models.py:108
+#: lexifluent/library_ai_models.py:106
 msgid "The selected model is no longer listed. Choose another model."
 msgstr "Das gewählte Modell ist nicht mehr gelistet. Wähle ein anderes Modell."
 
@@ -4601,11 +4603,11 @@ msgstr "Für diese Filter gibt es keine gültigen niederländischen Formen. Änd
 msgid "These verb forms are not due yet. Try other forms or practise early."
 msgstr "Diese Verbformen sind noch nicht fällig. Probiere andere Formen oder übe vorzeitig."
 
-#: lexifluent/library_ai_models.py:27
+#: lexifluent/library_ai_models.py:25
 msgid "Thinking effort"
 msgstr "Denkaufwand"
 
-#: lexifluent/library_ai_models.py:114
+#: lexifluent/library_ai_models.py:110
 msgid "This model may require credits. Tests and automatic fallback can incur charges."
 msgstr "Dieses Modell kann Guthaben erfordern. Tests und automatischer Wechsel können Kosten verursachen."
 
@@ -4849,7 +4851,7 @@ msgstr "Tippe den Satz ein, den du hörst…"
 msgid "Type the transformed Dutch sentence…"
 msgstr "Gib den umformulierten niederländischen Satz ein …"
 
-#: lexifluent/library_ai_models.py:116
+#: lexifluent/library_ai_models.py:112
 msgid "Type to search. Free models have usage limits."
 msgstr "Zum Suchen tippen. Kostenlose Modelle haben Nutzungslimits."
 
@@ -4920,7 +4922,7 @@ msgstr "Standardreihenfolge verwenden"
 msgid "Use text-to-speech profiles in Practice → Configure voices."
 msgstr "Verwende Profile für Sprachausgabe unter Üben → Stimmen konfigurieren."
 
-#: lexifluent/library_app.py:196
+#: lexifluent/library_app.py:200
 msgid "Use the open window or the system tray icon."
 msgstr "Verwende das geöffnete Fenster oder das Symbol im Infobereich."
 
@@ -5300,7 +5302,7 @@ msgstr "Wörter {direction}: {count}"
 msgid "Work and study"
 msgstr "Arbeit und Studium"
 
-#: lexifluent/ai_models.py:172
+#: lexifluent/ai_models.py:166
 msgid "Workers Free"
 msgstr "Workers Free"
 
@@ -5477,7 +5479,7 @@ msgstr "Standard"
 msgid "grammar"
 msgstr "Grammatik"
 
-#: lexifluent/library_app.py:195
+#: lexifluent/library_app.py:199
 msgid "lexifluent is already running"
 msgstr "lexifluent läuft bereits"
 

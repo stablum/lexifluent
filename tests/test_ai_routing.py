@@ -340,9 +340,10 @@ class ModelTests(unittest.TestCase):
             choices = [picker._effort.itemData(i) for i in range(picker._effort.count())]
             self.assertEqual(choices, levels[name])
             self.assertEqual(picker.effort(), "")
-            quota = name in {"gpt-oss-120b", "gemma-4-31B-it"}
-            self.assertEqual(ai_health.allowance(dialog.values()[0]), quota)
-            self.assertIn("[Free quota]" if quota else "[Paid]", picker._combo.currentText())
+            # SambaCloud answers HTTP 402 without a payment method, so no model may join the free pool.
+            self.assertFalse(ai_health.allowance(dialog.values()[0]))
+            self.assertIn("[Paid]", picker._combo.currentText())
+            self.assertIn("charges", picker._status.text())
             picker._effort.setCurrentIndex(1 if name == "gemma-4-31B-it" else len(choices) - 1)
         picker._combo.setCurrentIndex(indices["GLM-5.3"])
         picker._loaded((provider, models))

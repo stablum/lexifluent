@@ -147,7 +147,8 @@ class ProbeTests(unittest.TestCase):
 
         target = ai_probe.Target(ai_profiles.ENV, resource_usage.Kind.TEXT)
         with mock.patch.dict(os.environ, {"OPENAI_API_KEY": "example-secret"}):
-            for status, hint in ((401, "Access denied"), (403, "permissions"), (429, "quota"), (503, "later")):
+            for status, hint in ((401, "Access denied"), (402, "payment method"), (403, "permissions"),
+                                 (429, "quota"), (503, "later")):
                 self.send.side_effect = ai_http.RequestError("example-secret", status=status)
                 with self.assertRaisesRegex(RuntimeError, hint) as caught:
                     target.run({})

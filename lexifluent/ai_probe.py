@@ -81,7 +81,10 @@ class Target(NamedTuple):
     def _reason(self, status: int | None) -> str:
         """Map API failures to safe guidance, e.g. distinguish rejected access from a busy service."""
 
-        if status in {402, 429}:
+        if status == 402:
+            # Waiting cannot help, e.g. SambaNova rejects every request without a payment method.
+            message = i18n.tr("Payment required. Add a payment method or credits to your provider account.")
+        elif status == 429:
             message = i18n.tr("Check the provider’s quota, rate limits and billing.")
         elif not self.profile.spec.requires_key:
             message = i18n.tr("Check the local sign-in and subscription.")

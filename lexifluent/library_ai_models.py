@@ -4,8 +4,6 @@ from PySide6 import QtCore, QtWidgets
 
 from lexifluent import ai_models, ai_profiles, ai_thinking, i18n, library_workers
 
-SAMBA_BILLING = i18n.mark("Free quota without a payment method. Linked payment methods enable paid usage.")
-
 
 class Picker(QtWidgets.QWidget):
     """Refresh public choices off the GUI thread while keeping the selected ID pinned."""
@@ -106,8 +104,6 @@ class Picker(QtWidgets.QWidget):
         self._combo.lineEdit().home(False)
         if self._models and model.id not in {entry.id for entry in self._models}:
             message = i18n.tr("The selected model is no longer listed. Choose another model.")
-        elif self._provider == ai_profiles.Provider.SAMBANOVA and model.quota(self._provider):
-            message = i18n.tr(SAMBA_BILLING)
         elif model.quota(self._provider):
             message = i18n.tr("Each request uses ModelScope credits. Free quota depends on your account.")
         elif not model.free:

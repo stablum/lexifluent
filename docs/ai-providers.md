@@ -57,13 +57,12 @@ learns separately for each task, even when two tasks inherit the same order.
 The saved order and the model list used to identify reusable work stay stable.
 
 Keep the profiles you want to compete next to one another. Free OpenRouter
-variants, Workers Free models, direct ModelScope quota models, **Groq** and
-**SambaNova** GPT-OSS 120B and Gemma 4 31B form one group. Other profiles
-form a separate group. Groq and these two SambaNova models are treated as
-free-tier eligible regardless of account plan. Check your plan before adding
-them. Listed accounts may receive the same text and use quota or incur charges.
-Keep paid profiles out of the list for free-only use. A later group can take
-over on quota or payment limits (HTTP 429 or 402).
+variants, Workers Free models, direct ModelScope quota models and **Groq**
+form one group. Other profiles, including every **SambaNova** model, form a
+separate group. Groq is treated as free-tier eligible regardless of account
+plan. Check your plan before adding it. Listed accounts may receive the same
+text and use quota or incur charges. Keep paid profiles out of the list for
+free-only use. A later group can take over on quota or payment limits (HTTP 429 or 402).
 
 - Lexifluent ranks each available profile by its last 12 attempts for that
   task. For exercise batches it learns separately by exercise, language pair
@@ -191,11 +190,11 @@ with `--library-ai`. **Automatic** leaves reasoning to SambaNova.
 The picker checks the [public catalog](https://api.sambanova.ai/v1/models)
 without sending a key and keeps built-in suggestions if offline. SambaNova
 lists these as [preview models](https://docs.sambanova.ai/docs/en/models/sambacloud-models).
-**[Free quota]** marks GPT-OSS and Gemma on accounts without a payment method.
-Linking a payment method switches the account to the Developer tier. Check
-[SambaNova limits](https://docs.sambanova.ai/docs/en/models/rate-limits)
-before enabling background work. Lexifluent treats GLM and MiniMax as paid
-because the free-tier table does not list them. Tests also use quota and can
+Every SambaNova model is marked **[Paid]**. The API rejects requests with
+**HTTP 402** (`PAYMENT_METHOD_REQUIRED`) until you add a payment method on the
+[billing page](https://cloud.sambanova.ai/plans/billing), even for models that
+its [rate limits](https://docs.sambanova.ai/docs/en/models/rate-limits) page
+lists under a free tier. Requests can then incur charges, including tests, which
 allow up to 2,048 output tokens for automatic reasoning.
 
 Choose **ModelScope (.ai)** for an [international token](https://modelscope.ai/my/myaccesstoken)

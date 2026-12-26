@@ -11,10 +11,6 @@ from urllib import request
 from lexifluent import ai_http, ai_profiles, ai_thinking, i18n
 
 
-# Keep routing eligibility explicit even if the suggested model changes.
-_SAMBA_QUOTA = {"gpt-oss-120b", "gemma-4-31B-it"}
-
-
 class Model(NamedTuple):
     """Keep request capabilities alongside an ID, e.g. a chat model without native schemas."""
 
@@ -25,8 +21,6 @@ class Model(NamedTuple):
 
     def quota(self, provider: ai_profiles.Provider) -> bool:
         """Identify routes with a published allowance, e.g. direct ModelScope IDs."""
-        if provider == ai_profiles.Provider.SAMBANOVA:
-            return self.id in _SAMBA_QUOTA
         return provider in ai_profiles.MODELSCOPE_REGIONS and ":" not in self.id
 
     @property

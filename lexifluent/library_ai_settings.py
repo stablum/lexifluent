@@ -53,8 +53,8 @@ _GUIDE = {
         "https://console.groq.com/docs/rate-limits",
     ),
     ai_profiles.Provider.SAMBANOVA: (
-        library_ai_models.SAMBA_BILLING,
-        "https://docs.sambanova.ai/docs/en/models/rate-limits",
+        i18n.mark("SambaNova requires a payment method on the account. Requests can incur charges."),
+        "https://cloud.sambanova.ai/plans",
     ),
     ai_profiles.Provider.CLOUDFLARE: (
         i18n.mark("No card required on Workers Free. Text and transcription share 10,000 Neurons each day. "
