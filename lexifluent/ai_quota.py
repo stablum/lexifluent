@@ -34,7 +34,7 @@ def route(chain, send, *, task=ai_profiles.Purpose.TRANSLATION, usable=None):
             control.checkpoint()
         if ai_http.remaining() <= 0:
             raise ai_http.DeadlineExceeded()
-        choice = ai_health.Choice(chain[0], ()) if pinned else router.choose(pending, task, explore=last is None)
+        choice = router.pin(chain[0]) if pinned else router.choose(pending, task, explore=last is None)
         if not choice:
             break
         profile = choice.profile
@@ -85,8 +85,7 @@ def route(chain, send, *, task=ai_profiles.Purpose.TRANSLATION, usable=None):
             return result
         finally:
             elapsed = time.monotonic() - started
-            if not pinned:
-                router.finish(choice, task, elapsed, status, until)
+            router.finish(choice, task, elapsed, status, until)
             if status is not None:
                 ai_performance.record(profile, task, elapsed, status, invalid=invalid)
     if last:

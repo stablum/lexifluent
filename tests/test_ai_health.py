@@ -299,6 +299,44 @@ class RoutingTests(unittest.TestCase):
             self.assertEqual(send.call_count, 2)
             self.assertNotIn(mock.call(ai_profiles.ENV), send.call_args_list)
 
+    def test_rejected_correction_moves_retry_to_new_profile(self):
+        """A fast model whose grade fails validation must not win the retry, e.g. after adding Z.ai."""
+        old, new = self.chain[:2]
+
+        def send(profile):
+            """Answer quickly, so only the rejection can explain a switch."""
+            self.now += 1
+            return profile
+
+        for _ in range(3):
+            ai_quota.route((old,), send)
+        with self.assertRaisesRegex(ValueError, "inconsistent"), ai_health.correction():
+            ai_quota.route((old,), send)
+            raise ValueError("The correction remained inconsistent")
+        self.assertEqual(ai_quota.route((old, new), send), new)
+        self.assertEqual(ai_quota.route((old, new), send, task=ai_profiles.Purpose.VOCABULARY), old)
+
+    def test_outage_does_not_blame_earlier_replies(self):
+        """Only failed validation discredits usable replies, e.g. not a later network error or a cancelled job."""
+        old, new = self.chain[:2]
+        for failure in (ai_http.NetworkError("offline"), task_cancel.CancelledError()):
+            with self.subTest(failure=failure), mock.patch.object(ai_health, "current", ai_health.Router()):
+                with self.assertRaises(type(failure)), ai_health.correction():
+                    ai_quota.route((old,), lambda p: p)
+                    raise failure
+                self.assertEqual(ai_quota.route((old, new), lambda p: p), old)
+
+    def test_only_profile_leaves_evidence_for_a_later_backup(self):
+        """A rejected key tried alone must not go first once another profile is listed."""
+        old, new = self.chain[:2]
+        denied = mock.Mock(side_effect=ai_http.RequestError("auth", status=401))
+        for _ in range(2):
+            # A single profile stays pinned despite its failures.
+            with self.assertRaisesRegex(ai_http.RequestError, "auth"):
+                ai_quota.route((old,), denied)
+        self.assertEqual(denied.call_count, 2)
+        self.assertEqual(ai_quota.route((old, new), lambda p: p), new)
+
     def test_malformed_reply_loses_priority(self):
         """Schema errors count against the model without replaying the same request."""
         send = mock.Mock(side_effect=openai_client.StructuredOutputError("invalid"))

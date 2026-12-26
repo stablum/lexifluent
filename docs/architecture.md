@@ -289,7 +289,7 @@ High-level groups:
 | `lexifluent.library_widgets` | Native smart-filter shelf, dialogs, scroll-bounded bilingual chapter inspector, selected-video details, and activity trace. |
 | `lexifluent.library_settings` / `lexifluent.library_ai_settings` | Settings and AI providers tabs, including profile editing and the cloud provider guide. |
 | `lexifluent.library_ai_routes` / `lexifluent.library_ai_models` | Task orders, inline provider tests and model selection. |
-| `lexifluent.ai_health` / `lexifluent.ai_quota` | Recent text request outcomes, adaptive selection, recovery and quota boundaries. |
+| `lexifluent.ai_health` / `lexifluent.ai_quota` | Recent text request outcomes, rejected corrections, adaptive selection, recovery and quota boundaries. |
 | `lexifluent.library_resources` / `lexifluent.library_resource_charts` | Native resource dashboard, sortable breakdowns, and usage charts. |
 | `lexifluent.resource_storage` / `lexifluent.resource_usage` | Live file inventory and shared daily counters for measured transfers and provider-reported usage. |
 | `lexifluent.library_chapter_actions` | GUI chapter generation, live-player seeking, and timestamp-aware playback fallback. |

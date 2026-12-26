@@ -10,7 +10,7 @@ import psutil
 from PySide6 import QtCore
 from PySide6 import QtWidgets
 
-from lexifluent import ai_http
+from lexifluent import ai_health, ai_http
 from lexifluent import library_requests, library_workers
 from lexifluent import practice_tracks
 from lexifluent import sentence_service
@@ -113,7 +113,7 @@ class Checks(QtCore.QObject):
 
             job = library_requests.Job(f"#{presentation_id}")
             try:
-                with job.observe(self.status, correction=label), ai_http.budget(90):
+                with job.observe(self.status, correction=label), ai_http.budget(90), ai_health.correction():
                     engine.check(presentation_id, progress)
             except task_cancel.CancelledError:
                 self._queue.done(presentation_id, self._owner, cancelled=True)

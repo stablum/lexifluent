@@ -2,6 +2,7 @@
 
 import collections
 import contextlib
+import contextvars
 import hashlib
 import itertools
 import json
@@ -161,6 +162,12 @@ class Router:
         self._exploring = set()
         self._lock = threading.Lock()
 
+    def pin(self, profile):
+        """Reserve the only selected profile even during a cooldown, e.g. so a backup added later can outrank it."""
+        with self._lock:
+            self._busy[profile] += 1
+            return Choice(profile, ())
+
     def choose(self, chain, task, *, explore):
         """Rank the first available billing group and occasionally revisit a neglected route."""
         with self._lock:
@@ -231,9 +238,32 @@ class Router:
                 del self._busy[profile]
             if status is not None:
                 self._history.add(Sample(_key(profile), task, time.time(), elapsed, status, until, choice.explored))
+            if status == 200 and (replies := _replies.get()) is not None:
+                replies.add((_key(profile), task))
+
+    def reject(self, replies):
+        """Record a failure after the fact, e.g. for a quick grade that contradicts itself."""
+        with self._lock:
+            for key, task in replies:
+                self._history.add(Sample(key, task, time.time(), 0, 0, 0, False))
 
 
 current = Router()
+# (profile, task) of each usable reply behind one saved answer, e.g. its grade and the independent review.
+_replies = contextvars.ContextVar("correction_replies", default=None)
+
+
+@contextlib.contextmanager
+def correction():
+    """Hold models to the finished correction, e.g. so a retry prefers another free profile."""
+    replies = set()
+    with _replies.set(replies):
+        try:
+            yield
+        except ValueError:
+            # Lexifluent's own checks refused the result, although each reply looked usable alone.
+            current.reject(replies)
+            raise
 
 
 @contextlib.contextmanager

@@ -1050,7 +1050,8 @@ no vocabulary additions. A copied source
 sentence cannot serve as the translation when the audited texts differ.
 Persistent disagreement, uncertainty and unresolved provider failures leave
 the saved attempt pending for **Retry correction**. They do not lower your
-score. New translation corrections record grading policy version 10.
+score. [Adaptive text routing](ai-providers.md#adaptive-text-routing) picks the
+provider for the retry. New translation corrections record grading policy version 10.
 
 The first typed attempt and its queue entry commit **together before correction
 starts**. One application-owned worker corrects queued sentences in submission

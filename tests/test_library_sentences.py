@@ -22,6 +22,7 @@ import shiboken6
 from tests import listening_fixtures
 from tests import practice_fixtures
 from tests import sentence_fixtures as fixtures
+from lexifluent import ai_health, ai_profiles, openai_client
 from lexifluent import library_db
 from lexifluent import library_listening
 from lexifluent import library_practice
@@ -32,6 +33,7 @@ from lexifluent import practice
 from lexifluent import practice_activity
 from lexifluent import practice_service
 from lexifluent import pronunciation
+from lexifluent import sentence_generate
 from lexifluent import sentence_practice
 from lexifluent import sentence_service
 from lexifluent import sentence_stats
@@ -325,6 +327,41 @@ class SentenceFlowTests(unittest.TestCase):
         self.panel._view.action.click()
         self._wait(lambda: self.panel._run.row["outcome"] == "wrong")
         self.assertEqual(practice_activity.read(self.db).answers, 1)
+
+    def test_retry_reaches_a_provider_added_after_a_rejected_correction(self) -> None:
+        """Reproduce the Chromebook report: Workers AI alone fails validation, then Z.ai joins the order."""
+
+        kinds = (ai_profiles.Provider.CLOUDFLARE, ai_profiles.Provider.ZAI)
+        old, new = (ai_profiles.Profile.edited(kind.value, kind, "a" * 32, "fake") for kind in kinds)
+        self._open()
+        self._wait(lambda: self.panel._run.row is not None)
+        row = self.panel._run.row
+        text = fixtures.DUTCH.replace("zou eventueel", "eventueel zou")
+        good = self.provider.grade({"exercise": row["content"], "direction": "to_learning", "learner_answer": text})
+        # A word-order error blamed on a word marked correct contradicts itself, so validation refuses the grade.
+        bad = good.model_copy(deep=True)
+        bad.errors[0].word_ids = [bad.words[0].word_id]
+        calls = []
+
+        def generate(_args, profile, _payload):
+            """Reply instantly from both accounts, e.g. so response speed cannot favor the new one."""
+            calls.append(profile)
+            return {"output_text": (good if profile == new else bad).model_dump_json()}
+
+        self.panel._engine = sentence_service.SentenceService(self.db, sentence_generate.SentenceGenerator(pair=self.db.pair))
+        with (mock.patch.object(ai_profiles, "_library_settings", ai_profiles.Settings((old,), (old.id,))),
+              mock.patch.object(ai_health, "current", ai_health.Router()),
+              mock.patch.object(openai_client, "_generate", side_effect=generate)):
+            self._answer(text)
+            self._wait(lambda: self.db.written.history("sentence", self.panel._run.session)[0]["state"] == "failed")
+            self.panel._jump(row["id"])
+            self.assertEqual(self.panel._view.action.text(), "Retry correction")
+            self.assertEqual(set(calls), {old})
+            calls.clear()
+            ai_profiles.use_library_settings(ai_profiles.Settings((old, new), (old.id, new.id)))
+            self.panel._view.action.click()
+            self._wait(lambda: self.panel._run.row["outcome"] == "wrong")
+        self.assertEqual(calls, [new])
 
     def test_slow_checks_queue_while_typing_and_survive_dialog_close(self) -> None:
         """Keep one paid request in flight while later answers queue; e.g. closing practice does not cancel a submitted correction."""

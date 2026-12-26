@@ -52,9 +52,10 @@ until you next choose **Save**.
 
 The saved order is the starting preference for desktop jobs, background
 preparation and CLI runs with `--library-ai`. Only listed profiles can receive
-the text. A single profile stays pinned. With several profiles, Lexifluent
-learns separately for each task, even when two tasks inherit the same order.
-The saved order and the model list used to identify reusable work stay stable.
+the text. A single profile stays pinned, but its results count as soon as you
+add another. With several profiles, Lexifluent learns separately for each
+task, even when two tasks inherit the same order. The saved order and the
+model list used to identify reusable work stay stable.
 
 Keep the profiles you want to compete next to one another. Free OpenRouter
 variants, Workers Free models, direct ModelScope quota models, the free
@@ -86,6 +87,11 @@ or payment limits (HTTP 429 or 402).
   the weight of pre-recovery history by 90%. There are no scheduled test
   calls. The router measures request outcomes, including malformed replies
   caught by the provider client. It cannot judge linguistic quality.
+- An exercise correction also counts as a failure when Lexifluent's own checks
+  refuse it, for example because the feedback contradicts itself or the model
+  is uncertain. This applies to every model that replied for that answer, however
+  quickly. **Retry correction** then prefers another profile in the same group,
+  such as one you have just added to the order.
 - HTTP 403 temporarily excludes the denied profile and retries within its
   group. For example, if ModelScope hits a limit and both Groq models deny
   access, preparation can continue on a listed free OpenRouter model.
