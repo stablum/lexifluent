@@ -47,6 +47,16 @@ jobs:
           grep -Fx 'Icon=lexifluent' "$launcher"
           cmp logo-256.png "$HOME/.local/share/icons/hicolor/256x256/apps/lexifluent.png"
           sh ./launch.sh --check-startup
+          .venv/bin/python - <<'PY'
+          from PySide6 import QtGui, QtWidgets
+          from lexifluent import library_app
+
+          assert library_app.main(["--check-startup"]) == 0
+          app_id = QtWidgets.QApplication.instance().desktopFileName()
+          assert app_id == "lexifluent", app_id
+          QtGui.QIcon.setThemeName("hicolor")
+          assert not QtGui.QIcon.fromTheme(app_id).pixmap(64, 64).isNull()
+          PY
           command -v ffmpeg
           command -v ffprobe
           command -v mpv

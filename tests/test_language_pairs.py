@@ -638,7 +638,8 @@ class LanguagePairTests(unittest.TestCase):
             self.assertEqual(second._pair_button.text(), "Dutch · English — Elena")
             restored = language_pairs.Registry(base)
             self.assertEqual(restored.name(restored.active), "Elena")
-            self.assertEqual(restored.active.root(base), second._service.out_dir)
+            # Windows runners can expose the same temporary folder via an 8.3 alias.
+            self.assertTrue(restored.active.root(base).samefile(second._service.out_dir))
 
             cleanup.callback(library_locale.switch, app, "en")
             library_locale.switch(app, "it")
