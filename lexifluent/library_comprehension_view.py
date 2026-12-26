@@ -21,6 +21,7 @@ class PassagePane(QtWidgets.QWidget):
     """Own display-safe source presentation; e.g. transcript text never enters a hidden browser before explicit post-submission reveal."""
 
     read_requested = QtCore.Signal(list, bool)
+    passage_changed = QtCore.Signal(list)  # Paragraphs that Read passage aloud would speak.
 
     def __init__(self, db, direction, audio) -> None:
         """Keep audio separate from the visible transcript; e.g. source playback can proceed while an open answer is typed."""
@@ -46,6 +47,7 @@ class PassagePane(QtWidgets.QWidget):
         self._read.clicked.connect(self._read_passage)
         self._slow = QtWidgets.QPushButton(i18n.tr('▶ Slower'))
         self._slow.setAutoDefault(False)
+        self.read_buttons = self._read, self._slow
         self._slow.clicked.connect(lambda: self._read_passage(slow=True))
         self.note = QtWidgets.QLabel(i18n.tr('The text stays hidden until all answers are submitted.'))
         self.note.setWordWrap(True)
@@ -86,6 +88,8 @@ class PassagePane(QtWidgets.QWidget):
             self._content = self._db.comprehension.passage(self._passage_id)['content']
             self._revealed = self._direction == comp.Direction.READ
             library_theme.rich_text(self.browser, "")
+            if self._direction == comp.Direction.READ:
+                self.passage_changed.emit(self._content['paragraphs'])
         self._allowed = summary['submitted'] == summary['planned']
         listen = self._direction == comp.Direction.LISTEN
         self.audio.setVisible(listen)

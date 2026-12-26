@@ -211,6 +211,67 @@ class ListeningFlowTests(unittest.TestCase):
         self.assertEqual(self.panel._run.row["id"], row["id"])
         self.assertEqual(practice_activity.read(self.db).answers, 0)
 
+    def test_replay_is_gray_until_the_voice_is_prepared(self) -> None:
+        """Unlock both speeds after either outcome, e.g. a failed render still allows another try."""
+
+        card = self.panel._view.card
+        self._wait(lambda: bool(card._player.calls))
+        cached = self.db.listening.audio(self.panel._run.row["question_id"])
+        self.db.listening.paths(cached["cache_key"])["normal"].unlink()
+        buttons = card._replay, card._slow
+        self.assertTrue(all(button.isEnabled() for button in buttons))
+        release = threading.Event()
+        self.addCleanup(release.set)
+        error = OSError("Voice failed")
+
+        def held(*args, **kwargs):
+            """Keep the render unfinished until the buttons were checked."""
+
+            release.wait(5)
+            if error:
+                raise error
+            return self.engine.audio.prepare(*args, **kwargs)
+
+        cache = SimpleNamespace(prepare=held, engine=self.engine.audio.engine)
+        with mock.patch.object(card, "_cache", return_value=cache):
+            before = len(card._player.calls)
+            card._replay.click()
+            self.assertFalse(any(button.isEnabled() for button in buttons))
+            release.set()
+            self._wait(lambda: all(button.isEnabled() for button in buttons))
+            self.assertIn("Voice failed", card._audio_note.text())
+            self.assertEqual(len(card._player.calls), before)
+
+            release.clear()
+            error = None
+            card._slow.click()
+            self.assertFalse(any(button.isEnabled() for button in buttons))
+            release.set()
+            self._wait(lambda: len(card._player.calls) > before)
+            self.assertTrue(all(button.isEnabled() for button in buttons))
+
+    def test_feedback_does_not_offer_replay_while_the_voice_is_prepared(self) -> None:
+        """Keep the preparation note on a reviewed answer, e.g. after its recording was deleted."""
+
+        card = self.panel._view.card
+        first = self.panel._run.row
+        card.editor.setPlainText(fixtures.DUTCH)
+        self.panel._view.action.click()
+        self._wait(lambda: self.db.sentence.get(first["id"])["outcome"] == "correct")
+        cached = self.db.listening.audio(first["question_id"])
+        self.db.listening.paths(cached["cache_key"])["normal"].unlink()
+        release = threading.Event()
+        self.addCleanup(release.set)
+        cache = SimpleNamespace(prepare=lambda *_args, **_kwargs: release.wait(5), engine=self.engine.audio.engine)
+        with mock.patch.object(card, "_cache", return_value=cache):
+            self.panel._jump(first["id"])
+            self.assertEqual(card._correction.text(), fixtures.DUTCH)
+            self.assertFalse(card._replay.isEnabled())
+            self.assertIn("Preparing", card._audio_note.text())
+            release.set()
+            self._wait(card._replay.isEnabled)
+            self.assertEqual(card._audio_note.text(), "Listen again if you need to.")
+
     def test_local_feedback_does_not_wait_for_a_remote_translation(self) -> None:
         """Keep local dictation responsive while the API lane is occupied; e.g. a slow English-to-Dutch correction cannot block listening."""
 

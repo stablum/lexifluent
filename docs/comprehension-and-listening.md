@@ -152,8 +152,10 @@ The transcript stays absent from the browser until all answers are submitted and
 you explicitly choose **Transcript bekijken**. Feedback is also withheld until
 then so an early explanation cannot reveal a later answer. Navigating away stops
 narration. When a passage opens with missing recordings, preparation starts in
-the background. Pressing Listen during that work queues playback on the same
-job. Audio recovery uses the existing passage and keeps your current draft.
+the background. **▶ Listen**, **▶ Slower**, **From the beginning** and the
+paragraph menu are grayed out until the voice is ready or its preparation fails.
+**Stop** stays available and cancels playback that was due to start.
+Audio recovery uses the existing passage and keeps your current draft.
 
 Preparation uses the existing two-worker scheduler and per-destination leases,
 keeping one unexposed spare after answering begins. If the passage settings
@@ -191,7 +193,9 @@ corrections scroll, including in the other typed practice modes.
 
 **Listen again** (`Alt+P`) replays the cached recording; **Listen slowly**
 (`Alt+L`) uses separately synthesized slower speech without lowering its pitch,
-at the pace set in [Slow listening](#slow-listening).
+at the pace set in [Slow listening](#slow-listening). Both are grayed out while
+the sentence's recording is being prepared. If that fails, they become available
+again so you can retry.
 **Stop**, changing question, leaving the page or closing practice stops playback.
 Hover a highlighted transcription mistake to see the spoken word or phrase
 and its meaning in the pair's reference language. The full spoken sentence

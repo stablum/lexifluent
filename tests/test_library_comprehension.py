@@ -373,9 +373,13 @@ class ComprehensionFlowTests(unittest.TestCase):
             audio = panel._view.source.audio
             self._wait(entered.is_set)
             self.assertFalse(audio._player.calls)
+            self.assertEqual([button.text() for button in audio.findChildren(QtWidgets.QPushButton) if button.isEnabled()], ['Stop'])
+            self.assertFalse(audio._paragraph.isEnabled())
             audio.play()
             self.release.set()
             self._wait(lambda: bool(audio._player.calls))
+            self.assertTrue(all(button.isEnabled() for button in audio.findChildren(QtWidgets.QPushButton)))
+            self.assertTrue(audio._paragraph.isEnabled())
             worker.assert_called_once()
         self.assertEqual(panel._run.session, session)
         self.assertEqual(len(self.provider.generated), 1)

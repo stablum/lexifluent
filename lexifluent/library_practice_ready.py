@@ -35,6 +35,7 @@ class PracticeReady(QtCore.QObject):
 
     changed = QtCore.Signal()
     status = QtCore.Signal(object, str)
+    speech_advanced = QtCore.Signal(bool)  # Emits whether more clips are still being recorded.
     _candidate = QtCore.Signal(object)
 
     def __init__(self, db, parent=None, *, modes=None, speech=None) -> None:
@@ -52,6 +53,7 @@ class PracticeReady(QtCore.QObject):
         speech_enabled = not self._custom
         self._speech = pronunciation_stock.Stock(db) if speech is None and speech_enabled else speech
         self._speech_task = None
+        self.speech_pending = False
         self._speech_retry = 0.0
         self._verb_index = None
         self._pool = QtCore.QThreadPool(self)
@@ -325,6 +327,7 @@ class PracticeReady(QtCore.QObject):
         task = library_workers.BackgroundTask(
             lambda report: listening_voices.available(self._db) and self._speech.warm(self._requests(), report))
         self._speech_task = task
+        task.signals.progress.connect(self._speech_recording)
         task.signals.finished.connect(self._speech_finished)
         task.signals.failed.connect(self._speech_failed)
         task.signals.cancelled.connect(self._speech_cancelled)
@@ -344,6 +347,18 @@ class PracticeReady(QtCore.QObject):
         self._db.prep.reconsider_failures()
         self.check()
 
+    @QtCore.Slot(str)
+    def _speech_recording(self, _message) -> None:
+        """Note each clip as it starts, since a scan that finds everything cached reports nothing."""
+
+        self._announce_speech(True)
+
+    def _announce_speech(self, pending: bool) -> None:
+        """Let open exercises recheck their own clips, e.g. Read aloud unlocks once its word is recorded."""
+
+        self.speech_pending = pending
+        self.speech_advanced.emit(pending)
+
     @QtCore.Slot()
     def _speech_cancelled(self) -> None:
         """Replace the cancelled warm-up once it releases the speech engine."""
@@ -355,6 +370,7 @@ class PracticeReady(QtCore.QObject):
         """Recheck after a batch so new rounds can change the priority of the remaining clips."""
 
         self._speech_task = None
+        self._announce_speech(bool(warmed))
         if warmed and not self._stopped:
             QtCore.QTimer.singleShot(0, self, self._check_speech)
 
@@ -363,6 +379,7 @@ class PracticeReady(QtCore.QObject):
         """Let text practice continue during an audio problem and retry on a later tick."""
 
         self._speech_task = None
+        self._announce_speech(False)
         self._speech_retry = time.monotonic() + 60
         logging.getLogger(__name__).warning('Practice speech preparation failed: %s', message)
 

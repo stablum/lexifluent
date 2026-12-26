@@ -359,8 +359,8 @@ go through their usual grading, vocabulary review, activity and reminder rules.
 
 Choose **Read aloud** beside the practice menu to hear the current text in the
 learning language. **Listen slowly** (`Alt+L`) plays the same prompt or feedback
-at a slower speed. Both buttons become available together so hidden answers
-stay hidden. Preparing both speeds can use additional cloud speech quota.
+at a slower speed. Neither button is available while an answer is hidden.
+Preparing both speeds can use additional cloud speech quota.
 Turn on **Auto-read** (**Auto-read Dutch** for Dutch) to hear
 it as you work through an exercise.
 The preference is shared across word quizzes, verb exercises, sentence
@@ -382,8 +382,12 @@ for resumable and standby rounds, including passages and checked answers.
 With **Auto-read** on, an opened round finishes any missing audio before
 showing its first question. This also applies when resuming a cold round or
 opening it with another voice. **Read aloud** and feedback play only cached
-audio. If a clip is missing, **Speech unavailable** appears and replay remains
-available once the recording is ready. Turning autoplay off lets you practise
+audio. **Read aloud**, **Listen slowly**, **Read passage aloud** and **▶ Slower**
+are grayed out while their recording is being prepared, and each becomes
+available as soon as its own clip is ready. Hover a grayed-out button to see
+why. If a clip is missing and nothing is preparing it, for example after a voice
+error, the buttons stay available and a click shows **Speech unavailable**.
+Turning autoplay off lets you practise
 with text while audio prepares in the background. The same preset also
 supplies dictation and listening comprehension.
 

@@ -134,6 +134,11 @@ class PracticeView(QtWidgets.QWidget):
         self._spoken = {page: (0, '') for page in self._panels
                         if page not in {Page.GRAMMAR, Page.LISTENING, Page.LISTEN_COMPREHENSION}}
         self._comprehension[read].passage_requested.connect(self._pronunciation.read)
+        source = self._comprehension[read]._view.source
+        source.passage_changed.connect(self._pronunciation.gate(*source.read_buttons).offer)
+        if preparation:
+            preparation.speech_advanced.connect(self._pronunciation.follow_preparation)
+            self._pronunciation.follow_preparation(preparation.speech_pending)
         self._sequence = library_practice_sequence.SequenceBar(self._db)
         self._sequence.requested.connect(self._show_sequence_track)
         for track in practice_tracks.Track:

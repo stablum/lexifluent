@@ -79,7 +79,28 @@ class WavePlayer(QtCore.QObject):
             self.finished.emit()
 
 
-class ListeningCard(library_sentences.SentenceCard):
+class SpeechRenderMixin:
+    """Own one speech render and gray out the controls that need it, e.g. Listen while a new voice is prepared."""
+
+    _task = None
+    _playable = ()  # Controls that need the finished recording.
+
+    def _own(self, task) -> None:
+        """Let the controls follow the render, e.g. None after a failure allows another try."""
+
+        self._task = task
+        for control in self._playable:
+            control.setEnabled(task is None)
+
+    def _abandon(self) -> None:
+        """Cancel an unfinished render, e.g. after leaving the page."""
+
+        if self._task:
+            self._task.cancel()
+            self._own(None)
+
+
+class ListeningCard(SpeechRenderMixin, library_sentences.SentenceCard):
     """Share draft, feedback and correction-hover behavior while concealing both texts; e.g. accessible labels cannot expose the script early."""
 
     def __init__(self, db, *, player=None, audio_cache=None) -> None:
@@ -89,7 +110,6 @@ class ListeningCard(library_sentences.SentenceCard):
         self._db = db
         self._player = player or WavePlayer(self)
         self._row = None
-        self._task = None
         self._gloss_task = None
         self._cache = audio_cache or (lambda: listening_tts.AudioCache(db))
         self._preset = listening_voices.read(db).selected
@@ -99,6 +119,7 @@ class ListeningCard(library_sentences.SentenceCard):
         self._replay.setShortcut("Alt+P")
         self._slow = QtWidgets.QPushButton(i18n.tr('Listen slowly · Alt+L'))
         self._slow.setShortcut("Alt+L")
+        self._playable = self._replay, self._slow
         self._stop = QtWidgets.QPushButton(i18n.tr('Stop'))
         self._audio_note = QtWidgets.QLabel()
         self._audio_note.setWordWrap(True)
@@ -210,7 +231,7 @@ class ListeningCard(library_sentences.SentenceCard):
         questions = [{"id": row["question_id"], "body_json": json.dumps(row["content"])}]
         self._audio_note.setText(i18n.tr('Preparing {name} for this sentence…', name=preset.name))
         task = library_workers.BackgroundTask(lambda report: self._cache().prepare(questions, report, preset=preset))
-        self._task = task
+        self._own(task)
         task.signals.finished.connect(lambda _: self._repaired(task))
         task.signals.failed.connect(lambda message, _: self._repair_failed(task, message))
         library_workers.Pool.SPEECH.pool().start(task)
@@ -219,7 +240,7 @@ class ListeningCard(library_sentences.SentenceCard):
         """Replay only the repaired question still on screen; e.g. a late completion cannot speak the previous exercise."""
 
         if shiboken6.isValid(self) and self._task is task:
-            self._task = None
+            self._own(None)
             self._audio_note.setText(i18n.tr('Listen again if you need to.'))
             if self._row and self._row["id"] == self._requested:
                 self._play(self._speed)
@@ -228,7 +249,7 @@ class ListeningCard(library_sentences.SentenceCard):
         """Offer a local retry without losing typed text; e.g. a voice download failure is not a wrong answer."""
 
         if shiboken6.isValid(self) and self._task is task:
-            self._task = None
+            self._own(None)
             self._audio_note.setText(i18n.tr('Could not prepare audio. Click Listen again to retry. ') + message.rsplit("\n", 1)[-1])
 
     def _stopped(self) -> None:
@@ -250,7 +271,8 @@ class ListeningCard(library_sentences.SentenceCard):
         grade = dict(row['grade'], explanation=listening_grade.feedback_note(self._db.pair.reference))
         super().feedback(dict(row, grade=grade))
         self._source.setText(i18n.tr('The sentence you heard'))
-        self._audio_note.setText(i18n.tr('Listen again while comparing your transcription.'))
+        if not self._task:  # Keep the preparation note while the buttons are gray.
+            self._audio_note.setText(i18n.tr('Listen again while comparing your transcription.'))
 
     def _annotate(self, row: dict, *, lookup: bool = True) -> None:
         """Show a reference-language gloss beneath a spoken correction, e.g. for a misheard word."""
@@ -320,6 +342,4 @@ class ListeningCard(library_sentences.SentenceCard):
         """Cancel background repair and playback, e.g. the voice editor can preview privately."""
 
         self._stopped()
-        if self._task:
-            self._task.cancel()
-            self._task = None
+        self._abandon()

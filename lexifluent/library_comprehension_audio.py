@@ -15,7 +15,7 @@ from lexifluent import library_workers
 from lexifluent import listening_voices
 
 
-class Narration(QtWidgets.QWidget):
+class Narration(library_listening.SpeechRenderMixin, QtWidgets.QWidget):
     """Own sequential playback and repair, independent from question submission; e.g. answering a question never restarts the article."""
 
     def __init__(self, db, audio, *, player=None) -> None:
@@ -30,7 +30,6 @@ class Narration(QtWidgets.QWidget):
         self._preset = None
         self._rows = []
         self._index, self._speed, self._playing = 0, 'normal', False
-        self._task = None
         self._wanted = False
         self._note = QtWidgets.QLabel(i18n.tr('Listen to the text and answer the questions.'))
         self._note.setWordWrap(True)
@@ -42,11 +41,15 @@ class Narration(QtWidgets.QWidget):
         controls = QtWidgets.QGridLayout()
         actions = ((i18n.tr('▶ Listen'), lambda: self.play('normal')), (i18n.tr('▶ Slower'), lambda: self.play('slow')),
                    (i18n.tr('From the beginning'), self.restart), (i18n.tr('Stop'), self.stop))
+        buttons = []
         for idx, (label, fn) in enumerate(actions):
             button = QtWidgets.QPushButton(label)
             button.setAutoDefault(False)
             button.clicked.connect(fn)
             controls.addWidget(button, idx // 2, idx % 2)
+            buttons.append(button)
+        *starts, _stop = buttons  # Stop can still cancel playback queued for a new voice.
+        self._playable = *starts, self._paragraph
         controls.addWidget(self._paragraph, 2, 0, 1, 2)
         layout = QtWidgets.QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -170,7 +173,7 @@ class Narration(QtWidgets.QWidget):
                 return self._audio.rows(passage_id, preset=preset)
 
         task = library_workers.BackgroundTask(prepare)
-        self._task = task
+        self._own(task)
         self._note.setText(i18n.tr('Preparing voice: {value}…', value=preset.name))
         task.signals.progress.connect(lambda message: self._progress(task, message))
         task.signals.finished.connect(lambda rows: self._repaired(task, rows))
@@ -191,7 +194,7 @@ class Narration(QtWidgets.QWidget):
 
         if shiboken6.isValid(self) and self._task is task:
             self._rows = rows
-            self._task = None
+            self._own(None)
             self._paragraphs()
             self._note.setText(i18n.tr('Voice ready: {value}. Choose Listen to play.', value=self._preset.name))
             if self._wanted:
@@ -201,7 +204,7 @@ class Narration(QtWidgets.QWidget):
         """Show an operational error without changing the learner's score; e.g. a failed expressive narrator is not a comprehension mistake."""
 
         if shiboken6.isValid(self) and self._task is task:
-            self._task = None
+            self._own(None)
             self._note.setText(i18n.tr('Speech unavailable: ') + message)
 
     def hideEvent(self, event) -> None:
@@ -220,6 +223,4 @@ class Narration(QtWidgets.QWidget):
         """Cancel only owned media work as well as playback; e.g. deleting the practice window cannot leave a repair callback targeting its labels."""
 
         self.stop()
-        if self._task:
-            self._task.cancel()
-            self._task = None
+        self._abandon()

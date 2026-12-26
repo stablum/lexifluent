@@ -12,6 +12,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -28,6 +29,8 @@ from lexifluent import library_workers
 from lexifluent import ai_http
 from lexifluent import practice_round
 from lexifluent import library_db
+from lexifluent import library_listening
+from lexifluent import library_practice
 from lexifluent import library_practice_ready
 from lexifluent import library_practice_sequence
 from lexifluent import library_sentences
@@ -283,6 +286,54 @@ class ReadyTests(unittest.TestCase):
         standby = [json.loads(row['body_json'])['surface'] for row in spare]
         self.assertEqual(speech.calls[0][0], resumed)
         self.assertEqual(len(reader.prepare([resumed, *standby], lambda _: None)), 1 + len(standby))
+
+    def test_read_aloud_unlocks_with_its_own_background_recording(self) -> None:
+        """Open a cold quiz with autoplay off, then change to a voice that fails."""
+
+        speech = listening_fixtures.Speech()
+        db, _provider, engine, _opts, ready = self._case("practice", speech=speech)
+        ready.prepare(lambda _: None)
+        release, render = threading.Event(), speech.render_many
+        self.addCleanup(release.set)
+
+        def until(predicate):
+            """Process replies from the round, recording and cache workers."""
+
+            deadline = time.monotonic() + 8
+            while not predicate() and time.monotonic() < deadline:
+                self.app.processEvents()
+                time.sleep(.01)
+            self.assertTrue(predicate())
+
+        with (mock.patch.object(library_listening, "WavePlayer", listening_fixtures.Player),
+              mock.patch.object(speech, "render_many", side_effect=lambda *args: release.wait(8) and render(*args))):
+            view = library_practice.PracticeView(SimpleNamespace(db=db), engine=engine, preparation=ready)
+            self.addCleanup(view.close)
+            view.setAttribute(QtCore.Qt.WidgetAttribute.WA_DontShowOnScreen)
+            controls = view._pronunciation
+            controls._audio = pronunciation.Audio(db, speech=speech)
+            buttons = controls._listen, controls._slow
+            quiz = view._quizzes[practice.Direction.TO_REFERENCE]
+            view.show_page(False)
+            view.show()
+            until(lambda: quiz._current is not None)
+            ready.check()
+            until(lambda: not any(button.isEnabled() for button in buttons))
+            self.assertFalse(controls._player.calls)
+            release.set()
+            until(lambda: all(button.isEnabled() for button in buttons))
+            controls._listen.click()
+            until(lambda: bool(controls._player.calls))
+            until(lambda: not ready.speech_pending and ready._speech_task is None)
+
+            release.clear()
+            speech.profile, speech.available = "broken-voice", False
+            ready.voice_changed()
+            until(lambda: not any(button.isEnabled() for button in buttons))
+            release.set()
+            until(lambda: all(button.isEnabled() for button in buttons))
+            self.assertFalse(ready.speech_pending)
+            self.assertTrue(library_workers.Pool.UTILITY.pool().waitForDone(5000))
 
     def test_ready_verb_round_opens_while_vocabulary_is_audited(self) -> None:
         """The real scheduler indexes unfamiliar words even with a complete standby."""

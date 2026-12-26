@@ -229,7 +229,8 @@ High-level groups:
 | `lexifluent.listening_voices` / `zonos_speech` / `zonos_install` | Named sound presets, full native Zonos steering strategy and shared verified source/model installation. |
 | `lexifluent.library_voice_config` / `library_voice_controls` | Native preset management, local previews, calibrated expression sliders and quick starting styles. |
 | `lexifluent.listening_grade` / `listening_db` | Local dictation alignment, relational audio provenance and timestamped replay assistance. |
-| `lexifluent.library_listening` | Native concealed listening card, normal/slow replay and background audio recovery. |
+| `lexifluent.library_listening` | Native concealed listening card, normal/slow replay, background audio recovery, and the mixin that grays out listen buttons during a render. |
+| `lexifluent.library_pronunciation` | Shared Read aloud controls, round audio preparation, and gates that gray out buttons until `library_practice_ready` has recorded their clips. |
 | `lexifluent.comprehension`, `comprehension_generate`, `comprehension_service` | Grounded long-form Dutch passage contracts, blind independent question audits, shared adaptive vocabulary and checkpointed open grading. |
 | `lexifluent.comprehension_schema`, `comprehension_db`, `comprehension_review_db`, `comprehension_stats` | Relational passage stock, immutable answers, partial content credit, lexical evidence and Polars trends. |
 | `lexifluent.comprehension_audio`, `library_comprehension_audio` | Cached bounded narration, sequential playback, paragraph navigation and asynchronous speech repair. |

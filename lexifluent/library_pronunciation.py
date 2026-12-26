@@ -21,6 +21,7 @@ class RoundAudio(QtCore.QObject):
 
     progress = QtCore.Signal(str)
     finished = QtCore.Signal(str)
+    busy_changed = QtCore.Signal()
 
     def __init__(self, db, audio, parent) -> None:
         """Bind the same cache used by replay, e.g. warm standby clips require no synthesis here."""
@@ -38,6 +39,12 @@ class RoundAudio(QtCore.QObject):
 
         return self._task is not None
 
+    def _own(self, task) -> None:
+        """Announce the start and end of preparation, e.g. to gray out Read aloud meanwhile."""
+
+        self._task = task
+        self.busy_changed.emit()
+
     def bind(self, track, session) -> bool:
         """Switch rounds without allowing a stale callback to expose a hidden question."""
 
@@ -53,7 +60,7 @@ class RoundAudio(QtCore.QObject):
 
         if self._task:
             self._task.cancel()
-            self._task = None
+            self._own(None)
         self._done = False
 
     def ensure(self, resume=None) -> bool:
@@ -67,7 +74,7 @@ class RoundAudio(QtCore.QObject):
             track, session = self._round
             stock = pronunciation_stock.Stock(self._db, audio=self._audio())
             task = library_workers.BackgroundTask(lambda report: stock.prepare_session(track, session, report))
-            self._task = task
+            self._own(task)
             task.signals.progress.connect(self._progress)
             task.signals.finished.connect(lambda _: self._complete(task, ''))
             task.signals.failed.connect(lambda message, _: self._complete(task, message))
@@ -86,7 +93,8 @@ class RoundAudio(QtCore.QObject):
         """Let optional audio errors leave text practice usable."""
 
         if shiboken6.isValid(self) and self._task is task:
-            self._task, self._done = None, True
+            self._done = True
+            self._own(None)
             self.resume()
             self.finished.emit(message)
 
@@ -96,6 +104,68 @@ class RoundAudio(QtCore.QObject):
         callback, self._resume = self._resume, None
         if callback:
             callback()
+
+
+class ReadyGate(QtCore.QObject):
+    """Gray out listen buttons while their clips are being made, e.g. Read passage aloud on a new article."""
+
+    def __init__(self, normal, slow, audio) -> None:
+        """Take the player's cache as a callable, like RoundAudio, so both always use the same one."""
+
+        super().__init__(normal)
+        self._buttons = {False: normal, True: slow}  # Keyed by slow speed.
+        self._audio = audio
+        self._texts, self._tip = [], ''
+        self._held = self._pending = False
+        self._missing = set()
+        self._task = None
+        self._apply()
+
+    def offer(self, texts: list[str], tip: str = '') -> None:
+        """Show new text as playable until the cache disagrees, e.g. warmed questions never flicker."""
+
+        self._texts, self._tip = texts, tip
+        self._missing = set()
+        self._check()
+
+    def refresh(self, *, held: bool, pending: bool) -> None:
+        """Follow round and background preparation, e.g. recheck after another clip was recorded."""
+
+        self._held, self._pending = held, pending
+        self._check()
+
+    def _check(self) -> None:
+        """Look for both speeds off the GUI thread, but only while a missing clip can still arrive."""
+
+        self._task = None
+        if self._pending and self._texts:
+            audio, texts = self._audio(), self._texts
+            task = library_workers.BackgroundTask(
+                lambda _: {slow for slow in (False, True) if not audio.cached(texts, slow=slow)})
+            self._task = task
+            task.signals.finished.connect(lambda missing: self._checked(task, missing))
+            # With a broken voice the buttons stay usable, so a click can still report the problem.
+            task.signals.failed.connect(lambda *_: self._checked(task, set()))
+            library_workers.Pool.UTILITY.pool().start(task, 1)
+        else:
+            self._missing = set()
+        self._apply()
+
+    def _checked(self, task, missing: set[bool]) -> None:
+        """Ignore an answer about earlier text, e.g. after moving to the next question."""
+
+        if shiboken6.isValid(self) and self._task is task:
+            self._task, self._missing = None, missing
+            self._apply()
+
+    def _apply(self) -> None:
+        """Explain a temporarily unavailable button in its tooltip."""
+
+        for slow, button in self._buttons.items():
+            waiting = bool(self._texts) and (self._held or slow in self._missing)
+            button.setEnabled(bool(self._texts) and not waiting)
+            tip = '' if slow else self._tip
+            button.setToolTip(i18n.tr('Preparing listening audio…') if waiting else tip)
 
 
 class _SpeechStatus(QtWidgets.QLabel):
@@ -142,11 +212,9 @@ class Controls(QtWidgets.QWidget):
         self._auto.setChecked(db.setting(SETTING, '0') == '1')
         self._auto.toggled.connect(self._toggle)
         self._listen = QtWidgets.QPushButton(i18n.tr('Read aloud'))
-        self._listen.setEnabled(False)
         self._listen.clicked.connect(self._repeat)
         self._slow = QtWidgets.QPushButton(i18n.tr('Listen slowly · Alt+L'))
         self._slow.setShortcut("Alt+L")
-        self._slow.setEnabled(False)
         self._slow.clicked.connect(lambda: self._repeat(slow=True))
         self._stop = QtWidgets.QPushButton(i18n.tr('Stop'))
         self._stop.setEnabled(False)
@@ -157,6 +225,10 @@ class Controls(QtWidgets.QWidget):
         self._status.setWordWrap(True)
         self._round.progress.connect(self._status.setText)
         self._round.finished.connect(self._round_finished)
+        self._round.busy_changed.connect(self._refresh_gates)
+        self._pending = False
+        self._gates = []
+        self._gate = self.gate(self._listen, self._slow)
         actions = QtWidgets.QHBoxLayout()
         actions.addWidget(self._auto)
         for button in (self._listen, self._slow, self._stop):
@@ -167,6 +239,25 @@ class Controls(QtWidgets.QWidget):
         layout.addLayout(actions)
         layout.addWidget(self._status)
 
+    def gate(self, normal, slow) -> ReadyGate:
+        """Tie a pair of buttons to this player's recordings, e.g. those that read a whole passage."""
+
+        gate = ReadyGate(normal, slow, lambda: self._audio)
+        self._gates.append(gate)
+        return gate
+
+    def follow_preparation(self, pending: bool) -> None:
+        """Track the background recorder, e.g. a cold question unlocks as soon as its clip exists."""
+
+        self._pending = pending
+        self._refresh_gates()
+
+    def _refresh_gates(self) -> None:
+        """Hold every button while the open round records, then ask the cache."""
+
+        for gate in self._gates:
+            gate.refresh(held=self._round.busy, pending=self._pending)
+
     def prompt(self, key, text: str) -> None:
         """Speak once when the visible text changes, e.g. rerendering an old answer stays quiet."""
 
@@ -176,9 +267,7 @@ class Controls(QtWidgets.QWidget):
         self.stop()
         self._repair_on_replay = False
         self._prompt = cue
-        self._listen.setEnabled(cue is not None)
-        self._slow.setEnabled(cue is not None)
-        self._listen.setToolTip('' if self._required else text)
+        self._gate.offer([text] if cue else [], tip='' if self._required else text)
         if cue and self.isVisible() and self._autoplay:
             self._wake.start(0)
 

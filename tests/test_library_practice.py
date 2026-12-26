@@ -27,6 +27,7 @@ import shiboken6
 
 from tests import listening_fixtures
 from tests import practice_fixtures
+from lexifluent import comprehension
 from lexifluent import library_workers
 from lexifluent import language_pairs
 from lexifluent import library_db
@@ -443,6 +444,77 @@ class PracticeViewTests(unittest.TestCase):
             play.assert_called_once_with(*clip)
             self.assertEqual(controls._status.text(), '')
             self.assertEqual(len(speech.calls), 1)
+
+    def _until(self, predicate) -> None:
+        """Wait for a visible state that follows a worker reply, e.g. a button turning gray."""
+
+        deadline = time.monotonic() + 8
+        while not predicate() and time.monotonic() < deadline:
+            self.app.processEvents()
+            time.sleep(.01)
+        self.assertTrue(predicate())
+
+    def test_read_aloud_is_gray_while_the_open_round_records(self) -> None:
+        """Hold both speeds during a cold round, but let Stop cancel the queued playback."""
+
+        controls = self.dialog._pronunciation
+        speech = listening_fixtures.Speech()
+        controls._audio = pronunciation.Audio(self.db, speech=speech)
+        release, render = threading.Event(), speech.render_many
+        self.addCleanup(release.set)
+        self.dialog._nav._buttons.button(library_practice.Page.WORD_TO_REFERENCE).click()
+        self._wait_ready()
+        text = self.quiz._current['content']['surface']
+        buttons = controls._listen, controls._slow
+        self.assertTrue(all(button.isEnabled() for button in buttons))
+        self.assertEqual(controls._listen.toolTip(), text)
+        with (mock.patch.object(controls._player, 'play') as play,
+              mock.patch.object(speech, 'render_many', side_effect=lambda *args: release.wait(8) and render(*args))):
+            controls._auto.click()
+            self.assertFalse(any(button.isEnabled() for button in buttons))
+            self.assertEqual(controls._listen.toolTip(), 'Preparing listening audio…')
+            self.assertTrue(controls._stop.isEnabled())
+            release.set()
+            self._until(lambda: play.called)
+        self.assertTrue(all(button.isEnabled() for button in buttons))
+        self.assertEqual(controls._listen.toolTip(), text)
+
+    def test_passage_buttons_unlock_once_every_clip_exists(self) -> None:
+        """Follow a passage through background recording, a new slowdown and an abandoned preparation."""
+
+        controls = self.dialog._pronunciation
+        speech = listening_fixtures.Speech()
+        audio = controls._audio = pronunciation.Audio(self.db, speech=speech)
+        source = self.dialog._comprehension[comprehension.Direction.READ]._view.source
+        paragraphs = ['De gemeente wil minder verkeer.', 'Dat is goed nieuws.']
+
+        def states():
+            """Read the normal and slow buttons together."""
+
+            return source._read.isEnabled(), source._slow.isEnabled()
+
+        def recorded():
+            """Report another finished clip and let the cache check settle."""
+
+            controls.follow_preparation(True)
+            self.assertTrue(library_workers.Pool.UTILITY.pool().waitForDone(5000))
+            self.app.processEvents()
+
+        source.passage_changed.emit(paragraphs)
+        self.assertEqual(states(), (True, True))
+        recorded()
+        self.assertEqual(states(), (False, False))
+        audio.prepare(paragraphs[:1], lambda _: None)
+        recorded()
+        self.assertEqual(states(), (False, False))
+        audio.prepare(paragraphs, lambda _: None)
+        recorded()
+        self.assertEqual(states(), (True, True))
+        speech.slowdown = 2.0
+        recorded()
+        self.assertEqual(states(), (True, False))
+        controls.follow_preparation(False)
+        self.assertEqual(states(), (True, True))
 
     def test_sound_quiz_plays_prepared_target_and_only_grades_listening(self) -> None:
         """Consume a warmed round, replay it and reveal the gloss without advancing either meaning card."""
