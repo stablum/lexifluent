@@ -340,19 +340,21 @@ class Audit(practice.Content):
         unsupported = {key: set(q.unsupported_word_ids) for key, q in verdicts.items()}
         if any(ids.difference(expected[key].word_ids) for key, ids in unsupported.items()):
             raise AuditIncomplete("The reviewer referred to unknown vocabulary targets.")
-        rejected = []
+        rejected, text_issue = [], self.passage_issue.strip()
         for q in self.questions:
             question = expected[q.key]
-            if q.unasked_criteria:
-                if set(q.unasked_criteria) - {criterion.key for criterion in question.rubric}:
-                    raise AuditIncomplete("The reviewer referred to unknown rubric criteria.")
+            unknown = set(q.unasked_criteria) - {criterion.key for criterion in question.rubric}
+            if unknown and not text_issue:
+                raise AuditIncomplete("The reviewer referred to unknown rubric criteria.")
+            # A stray key must not hide a fault of the text, whose repair leads to a new review anyway.
+            if q.unasked_criteria and not unknown:
                 keys = ", ".join(q.unasked_criteria)
                 reason = f"Only score distinct requested facts covered by the model answer. Revise {keys}. {q.explanation}"
                 rejected.append(QuestionIssue(key=q.key, explanation=reason))
             elif not q.valid or q.answer_idx != question.correct_idx:
                 rejected.append(q)
-        if rejected or self.passage_issue.strip():
-            raise DraftRejected.from_issues(tuple(rejected), self.passage_issue.strip())
+        if rejected or text_issue:
+            raise DraftRejected.from_issues(tuple(rejected), text_issue)
         return unsupported
 
 

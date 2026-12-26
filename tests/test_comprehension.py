@@ -343,6 +343,21 @@ class ComprehensionTests(unittest.TestCase):
         self.assertIn('zou eventueel', error)
         self.assertIn('Question 1:', error)
 
+    def test_stray_rubric_key_does_not_hide_a_text_fault(self):
+        """Repair a reported typo even if the same review cites a scoring point that does not exist, e.g. p9."""
+
+        passage = self.provider.generate(dict(options=self.opts.model_dump(mode='json'), words=[]))
+        verdict = self.provider.audit(passage, self.opts.level)
+        verdict.questions[0].valid = False
+        verdict.questions[2].unasked_criteria = ['p9']
+        with self.assertRaisesRegex(comp.AuditIncomplete, 'unknown rubric'):
+            verdict.check(passage)
+        verdict.passage_issue = 'Tikfout in alinea 1.'
+        with self.assertRaises(comp.DraftRejected) as rejected:
+            verdict.check(passage)
+        self.assertEqual(rejected.exception.passage_issue, 'Tikfout in alinea 1.')
+        self.assertEqual([item.key for item in rejected.exception.questions], [1])
+
     def test_false_alarm_about_the_text_gets_a_second_review(self):
         """Keep a sound passage, but never publish it without a clean review, e.g. of 'im neunzehnten Jahrhundert'."""
 
