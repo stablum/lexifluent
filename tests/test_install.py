@@ -47,8 +47,10 @@ class InstallationTests(unittest.TestCase):
             system.name, system.environ = "posix", {}
             desktop.register(paths)
             entry = Path(tmp, "applications/lexifluent.desktop").read_text(encoding="utf-8")
-            self.assertIn("Icon=lexifluent", entry.splitlines())
             png = Path(tmp, "icons/hicolor/256x256/apps/lexifluent.png")
+            # A theme name stays blank until the next login if this folder is new.
+            icon_value = str(png).replace("\\", "\\\\")
+            self.assertIn(f"Icon={icon_value}", entry.splitlines())
             self.assertLessEqual(png.stat().st_size, 1_048_576)  # ChromeOS Garcon limit.
             image = QtGui.QImage.fromData(png.read_bytes(), "PNG")
             self.assertEqual((image.width(), image.height()), (256, 256))
@@ -80,6 +82,7 @@ class InstallationTests(unittest.TestCase):
                 self.assertEqual(install.main(args), 0)
                 self.assertEqual(icon.read_bytes(), cfg.LAUNCHER_ICON.read_bytes())
                 self.assertEqual(launcher.read_bytes(), menu.read_bytes())
+                self.assertIn(f"Icon={icon}", launcher.read_text().splitlines())
                 self.assertTrue(os.access(launcher, os.X_OK))
                 launcher.write_text("obsolete")
                 launcher.chmod(0o600)

@@ -30,8 +30,11 @@ def _exec_arg(value: str) -> str:
     return _desktop_value(f'"{quoted}"')
 
 
-def entry(venv: Path, *extra: str, icon: str = lexifluent.APP_NAME) -> str:
-    """Reuse the managed launcher with optional arguments, e.g. for quiet login."""
+def entry(venv: Path, *extra: str, icon: Path) -> str:
+    """Reuse the managed launcher with optional arguments, e.g. for quiet login.
+
+    The icon is a file because a running desktop cannot find a theme name in folders created after login.
+    """
 
     root = cfg.PROJECT_DIR
     args = [f"UV_PROJECT_ENVIRONMENT={venv.absolute()}", "/bin/sh", str(root / "launch.sh")]
@@ -42,7 +45,7 @@ def entry(venv: Path, *extra: str, icon: str = lexifluent.APP_NAME) -> str:
         "[Desktop Entry]\nType=Application\n"
         f"Name={lexifluent.APP_NAME}\nExec={command}\nPath={_desktop_value(str(root))}\n"
         "Comment=Language learning with videos and subtitles\n"
-        f"Icon={_desktop_value(icon)}\nTerminal=false\nCategories=AudioVideo;Education;\n"
+        f"Icon={_desktop_value(str(icon))}\nTerminal=false\nCategories=AudioVideo;Education;\n"
     )
 
 
@@ -62,7 +65,7 @@ def _login_entry(out_dir: Path) -> str:
     """Preserve the shared library root, e.g. across language pair switches."""
 
     # Keep existing login files valid even when menu shortcuts are disabled.
-    return entry(cfg.venv_dir(), "--out-dir", str(out_dir.resolve()), "--start-hidden", icon=str(cfg.APP_LOGO))
+    return entry(cfg.venv_dir(), "--out-dir", str(out_dir.resolve()), "--start-hidden", icon=cfg.APP_LOGO)
 
 
 def is_enabled(out_dir: Path) -> bool:

@@ -44,8 +44,9 @@ jobs:
           export QT_QPA_PLATFORM=xcb LEXIFLUENT_TEST_MPV=1
           launcher="$HOME/.local/share/applications/lexifluent.desktop"
           desktop-file-validate "$launcher"
-          grep -Fx 'Icon=lexifluent' "$launcher"
-          cmp logo-256.png "$HOME/.local/share/icons/hicolor/256x256/apps/lexifluent.png"
+          icon="$HOME/.local/share/icons/hicolor/256x256/apps/lexifluent.png"
+          grep -Fx "Icon=$icon" "$launcher"
+          cmp logo-256.png "$icon"
           sh ./launch.sh --check-startup
           .venv/bin/python - <<'PY'
           from PySide6 import QtGui, QtWidgets

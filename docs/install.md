@@ -190,7 +190,8 @@ or newer on x86-64 and 2.39 or newer on ARM64. Fedora's default
 Open **lexifluent** from the desktop or application menu, or run `sh ./launch.sh`
 from the project folder. The launcher uses the installed Python environment
 directly. With option **7** enabled, setup and updates refresh the shortcuts
-and install the 256 × 256 logo in the user's `hicolor` icon theme. The window
+and install the 256 × 256 logo in the user's `hicolor` icon theme. The shortcuts
+point to that file, so the icon appears without signing out first. The window
 and tray use the full-size `logo.png`.
 To repair them after moving the folder or upgrading from a menu-only install,
 run `sh ./install.sh --desktop` in the updated folder.
