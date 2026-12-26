@@ -1,5 +1,6 @@
 """Verify that installed engines are opt-in and cloud exercises run in the base environment."""
 
+import hashlib
 import json
 import os
 import subprocess
@@ -55,6 +56,35 @@ class InstallationTests(unittest.TestCase):
             image = QtGui.QImage.fromData(png.read_bytes(), "PNG")
             self.assertEqual((image.width(), image.height()), (256, 256))
 
+    def test_desktop_trust(self) -> None:
+        """Approve our launcher for each desktop, e.g. after a power cut damaged the stored flags."""
+        ok, damaged, unsupported = (
+            subprocess.CompletedProcess([], int(bool(error)), "", error)
+            for error in ("", "gio: Unable to set metadata key\n", "gio: Setting attribute metadata::trust not supported\n")
+        )
+        cases = dict(saved=([ok] * 3, 0, True), repaired=([damaged] * 3 + [ok] * 3, 1, True),
+                     unsupported=([unsupported] * 3, 0, False), broken=([damaged] * 6, 1, False))
+        for name, (results, waits, refreshed) in cases.items():
+            with (
+                self.subTest(name),
+                tempfile.TemporaryDirectory() as tmp,
+                mock.patch.object(desktop.shutil, "which", return_value="/usr/bin/gio"),
+                mock.patch.object(desktop.subprocess, "run", side_effect=results) as run,
+                mock.patch.object(desktop.time, "sleep") as sleep,
+            ):
+                launcher = Path(tmp, "lexifluent.desktop")
+                launcher.write_bytes(b"[Desktop Entry]\n")
+                os.utime(launcher, (0, 0))
+                desktop._trust(launcher)
+                self.assertEqual(run.call_count, len(results))
+                self.assertEqual(sleep.call_count, waits)
+                self.assertEqual(launcher.stat().st_mtime > 0, refreshed)  # Prompts the desktop to redraw.
+                flags = dict(call.args[0][-2:] for call in run.call_args_list)
+                self.assertEqual(flags, {
+                    "metadata::trust": "true", "metadata::trusted": "true",
+                    "metadata::xfce-exe-checksum": hashlib.sha256(launcher.read_bytes()).hexdigest(),
+                })
+
     @unittest.skipUnless(sys.platform == "linux", "Linux desktop permissions")
     def test_linux_shortcut_refresh(self) -> None:
         """Upgrade a menu-only install, e.g. on a localized Lubuntu desktop."""
@@ -79,7 +109,12 @@ class InstallationTests(unittest.TestCase):
                 self.assertFalse((home / menu.name).exists())
                 icon.write_bytes(b"obsolete")
                 config.write_text('XDG_DESKTOP_DIR="$HOME/Mijn bureaublad"\n')
+                gio, trusted = home / "gio", home / "trusted"
+                gio.write_text('#!/bin/sh\necho "$4 $5" >> "$HOME/trusted"\n')
+                gio.chmod(0o700)
                 self.assertEqual(install.main(args), 0)
+                self.assertIn(f"{launcher} metadata::trust", trusted.read_text().splitlines())
+                trusted.unlink()
                 self.assertEqual(icon.read_bytes(), cfg.LAUNCHER_ICON.read_bytes())
                 self.assertEqual(launcher.read_bytes(), menu.read_bytes())
                 self.assertIn(f"Icon={icon}", launcher.read_text().splitlines())
@@ -90,6 +125,7 @@ class InstallationTests(unittest.TestCase):
                 self.assertEqual(install.main([*args, "--no-desktop"]), 0)
                 self.assertFalse(icon.exists())
                 self.assertEqual(launcher.read_text(), "obsolete")
+                self.assertFalse(trusted.exists())  # Never approve a file we did not write.
                 helper = home / "xdg-user-dir"
                 helper.write_text('#!/bin/sh\necho "$HOME/Mijn bureaublad"\n')
                 helper.chmod(0o700)

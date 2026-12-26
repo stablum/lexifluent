@@ -1,11 +1,13 @@
 """Register app shortcuts and launch them with the installed environment."""
 
+import hashlib
 import os
 from pathlib import Path
 import shlex
 import shutil
 import subprocess
 import sys
+import time
 
 import lexifluent
 from lexifluent import cfg
@@ -14,6 +16,7 @@ from lexifluent import windows_startup
 from lexifluent import yield_files
 
 
+_GVFS_REPAIR = 65  # GVfs rebuilds a damaged metadata journal 60 seconds after a failed write.
 _WINDOWS_SHORTCUT = """
 $ErrorActionPreference = 'Stop'
 $shell = New-Object -ComObject WScript.Shell
@@ -90,8 +93,42 @@ def register(paths: dict[str, Path]) -> None:
             yield_files.atomic_write(launcher, entry)
         launcher.chmod(0o700)
         print(f"Desktop shortcut: {launcher}")
+        _trust(launcher)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         print(f"Could not refresh the desktop shortcut: {exc}. Use the application menu.", file=sys.stderr)
+
+
+def _trust(launcher: Path) -> None:
+    """Approve the launcher we just wrote, e.g. so LXQt opens it without a warning badge.
+
+    File managers keep this approval in the user's GVfs metadata, under a different flag per desktop.
+    """
+
+    gio = shutil.which("gio")
+    if gio is None:
+        return
+    flags = {
+        "metadata::trust": "true",  # LXQt.
+        "metadata::trusted": "true",  # GNOME.
+        "metadata::xfce-exe-checksum": hashlib.sha256(launcher.read_bytes()).hexdigest(),
+    }
+    env = os.environ | {"LC_ALL": "C"}  # Keep the error text below in English.
+    for delay in (_GVFS_REPAIR, 0):
+        errors = []
+        for name, value in flags.items():
+            cmd = [gio, "set", "-t", "string", str(launcher), name, value]
+            result = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=10)
+            if result.returncode:
+                errors.append(result.stderr.strip())
+        if not errors:
+            launcher.touch()  # A running desktop rereads the flags only when the file changes.
+            return
+        if "not supported" in errors[0]:
+            return  # No GVfs here, e.g. on a minimal desktop, so there are no flags to set.
+        if delay:
+            print(f"Your desktop is repairing its file settings. Trying again in {delay} seconds.", flush=True)
+            time.sleep(delay)
+    print(f"Could not mark the desktop shortcut as trusted: {errors[0]}", file=sys.stderr)
 
 
 def _desktop_dir() -> Path | None:

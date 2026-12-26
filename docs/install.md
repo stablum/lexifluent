@@ -198,9 +198,15 @@ run `sh ./install.sh --desktop` in the updated folder.
 
 Setup prints the launcher paths and uses your configured Linux desktop folder,
 including localized names. If the desktop folder is disabled or unavailable
-(common in WSL), use the application menu. If your file manager asks whether
+(common in WSL), use the application menu. Some desktops hide icons in their
+desktop settings.
+
+Setup and updates also mark the desktop shortcut as trusted in LXQt, GNOME and
+Xfce, so it opens without a question or warning badge. If a crash or power cut
+damaged the desktop's stored file settings, setup waits about a minute for the
+system to rebuild them and tries again. If your file manager still asks whether
 to trust `lexifluent.desktop`, check that it points to your checkout and allow
-launching. Some desktops hide icons in their desktop settings.
+launching.
 
 When running `bash launch.sh` or `sh launch.sh` in a terminal, press **Ctrl+C**
 to quit, including from the tray. The terminal reports shutdown progress,
