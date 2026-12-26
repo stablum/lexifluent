@@ -22,6 +22,7 @@ from lexifluent import verb_practice
 
 
 MAX_DRAFTS = 3
+MAX_REPAIRS = 3  # Per draft. A local check and the reviewer often flag different questions in turn.
 MAX_WORD_CANDIDATES = 50
 
 
@@ -140,8 +141,6 @@ class ComprehensionService:
             except comp.DraftRejected as exc:
                 job.checked(0, 1)
                 reason = str(exc)
-                if row is not None:
-                    self._db.comprehension.reject(row['id'], reason)
                 if attempt == MAX_DRAFTS:
                     raise
                 if opts.level.beginner or attempt == MAX_DRAFTS - 1:
@@ -149,33 +148,39 @@ class ComprehensionService:
                 row = None
 
     def _review_draft(self, row: dict, opts: comp.Options, report) -> dict:
-        """Repair just the flagged questions once per draft and recheck the full set before reserving it."""
+        """Repair just what was flagged and recheck the full set, e.g. an odd-length choice, then a typo in the text."""
 
-        passage = comp.Passage.model_validate_json(row['body_json'])
         words = json.loads(row['targets_json'])
-        try:
-            self._audit_draft(row['id'], passage, opts, words, report)
-            return row
-        except comp.DraftRejected as exc:
-            if not exc.questions:
-                raise
-            report(i18n.tr('Revising questions flagged by the independent review…'))
+        track = practice_tracks.Track.for_options("comprehension", opts)
+        repair = None  # Scored by the review that follows it.
+        for left in reversed(range(MAX_REPAIRS + 1)):
+            passage = comp.Passage.model_validate_json(row['body_json'])
             try:
-                track = practice_tracks.Track.for_options("comprehension", opts)
-                with ai_performance.exercise(track.value, self._db.pair, "repair") as repair:
-                    with repair.writing():
-                        fixed = self._provider.repair_questions(passage, exc.questions, opts.level)
-            except ValueError as err:
-                raise comp.DraftRejected(f'{exc}\n{err}') from err
-            pid = self._db.comprehension.cache(fixed, opts, words, self.policy, replaces=(row['id'], str(exc)))
-        try:
-            self._audit_draft(pid, fixed, opts, words, report)
-        except comp.DraftRejected as exc:
-            repair.checked(0, 1)
-            self._db.comprehension.reject(pid, str(exc))
-            raise
-        repair.checked(1, 1)
-        return self._db.comprehension.passage(pid)
+                self._audit_draft(row['id'], passage, opts, words, report)
+            except comp.DraftRejected as exc:
+                if repair:
+                    repair.checked(0, 1)
+                if not left or not (exc.questions or isinstance(exc, comp.PassageRejected)):
+                    self._db.comprehension.reject(row['id'], str(exc))
+                    raise
+                if exc.questions:
+                    report(i18n.tr('Revising questions flagged by the independent review…'))
+                try:
+                    with ai_performance.exercise(track.value, self._db.pair, "repair") as repair, repair.writing():
+                        if exc.questions:
+                            fixed = self._provider.repair_questions(passage, exc.questions, opts.level)
+                        else:
+                            fixed = self._provider.repair_text(passage, str(exc), opts.level)
+                except ValueError as err:
+                    reason = f'{exc}\n{err}'
+                    self._db.comprehension.reject(row['id'], reason)
+                    raise comp.DraftRejected(reason) from err
+                pid = self._db.comprehension.cache(fixed, opts, words, self.policy, replaces=(row['id'], str(exc)))
+                row = self._db.comprehension.passage(pid)
+            else:
+                if repair:
+                    repair.checked(1, 1)
+                return row
 
     def _audit_draft(self, passage_id: int, passage: comp.Passage, opts, targets: list[dict], report) -> None:
         """Distinguish content defects from reviewer failures so a broken audit leaves its draft reusable."""

@@ -188,10 +188,90 @@ class ComprehensionTests(unittest.TestCase):
         with mock.patch.object(self.provider, 'audit', side_effect=reject), self.assertRaises(comp.DraftRejected):
             self._start()
         self.assertEqual(len(self.provider.generated), 3)
-        self.assertEqual(len(self.provider.repaired), 3)
-        self.assertEqual(len(self.provider.audited), 6)
+        self.assertEqual(len(self.provider.repaired), 9)
+        self.assertEqual(len(self.provider.audited), 12)
         self.assertEqual(self.provider.generated[-1]['words'], [])
         self.assertIsNone(self.db.comprehension.active('read'))
+        with self.db._connect() as conn:
+            errors = [row[0] for row in conn.execute('SELECT error FROM comprehension_passages')]
+        self.assertEqual(len(errors), 12)
+        self.assertTrue(all(errors))
+
+    def test_one_draft_survives_objections_to_different_questions(self):
+        """Keep the passage when a local check uses the first repair and the reviewer then objects twice."""
+
+        generate, audit = self.provider.generate, self.provider.audit
+
+        def bad_quote(document, **_kwargs):
+            """Fail a local check before the reviewer sees the draft."""
+
+            passage = generate(document)
+            passage.questions[0].evidence[0].quote = 'Het besluit is voorlopig.'
+            return passage
+
+        def fix_quote(passage, issues, level):
+            """Ground the first question while leaving later objections to the fixture."""
+
+            fixed = self.repair(passage, issues, level).model_copy(deep=True)
+            fixed.questions[0].evidence[0].quote = 'Het besluit is nog niet definitief.'
+            return fixed
+
+        def object_in_turn(passage, level):
+            """Flag question two, then three, and approve the third complete review."""
+
+            verdict = audit(passage, level)
+            if (reviews := len(self.provider.audited)) < 3:
+                verdict.questions[reviews].valid = False
+            return verdict
+
+        self.repair = self.provider.repair_questions
+        with (
+            mock.patch.object(self.provider, 'generate', side_effect=bad_quote),
+            mock.patch.object(self.provider, 'repair_questions', side_effect=fix_quote),
+            mock.patch.object(self.provider, 'audit', side_effect=object_in_turn),
+        ):
+            session = self._start()
+
+        self.assertEqual(len(self.provider.generated), 1)
+        self.assertEqual([[item.key for item in batch] for batch in self.provider.repaired], [[1], [2], [3]])
+        self.assertEqual(len(self.provider.audited), 3)
+        self.assertEqual(len(self.db.comprehension.history(session)), self.opts.count)
+
+    def test_typo_in_the_passage_is_corrected_without_another_draft(self):
+        """Keep the story, questions and exact quotes when the reviewer objects to one misspelled word."""
+
+        generate, audit, typo = self.provider.generate, self.provider.audit, 'definietief'
+
+        def misspell(document, **_kwargs):
+            """Put the same typo in the passage and the evidence copied from it."""
+
+            passage = generate(document)
+            passage.paragraphs[0] = passage.paragraphs[0].replace('definitief', typo)
+            for question in passage.questions:
+                question.evidence[0].quote = question.evidence[0].quote.replace('definitief', typo)
+            return passage
+
+        def proofread(passage, level):
+            """Object to the text itself until the typo is gone."""
+
+            verdict = audit(passage, level)
+            verdict.passage_issue = f'Tikfout: {typo}.' if typo in passage.paragraphs[0] else ''
+            return verdict
+
+        # The second edit is ambiguous because its word occurs many times.
+        self.provider.edits = [comp.TextEdit(wrong=typo, right='definitief'), comp.TextEdit(wrong='de', right='het')]
+        with (
+            mock.patch.object(self.provider, 'generate', side_effect=misspell),
+            mock.patch.object(self.provider, 'audit', side_effect=proofread),
+        ):
+            session = self._start()
+
+        self.assertEqual((len(self.provider.generated), len(self.provider.audited)), (1, 2))
+        self.assertFalse(self.provider.repaired)
+        pid = self.db.comprehension.session(session)['passage_id']
+        self.assertEqual(self.db.comprehension.passage(pid)['content']['paragraphs'], fixtures.PARAGRAPHS)
+        for row in self.db.comprehension.history(session):
+            self.assertEqual(row['content']['evidence'][0]['quote'], 'Het besluit is nog niet definitief.')
 
     def test_a1_audit_replaces_off_level_passage_and_accepts_short_paragraphs(self):
         """Keep shorter paragraphs after the audit rejects a passage for exceeding A1 difficulty."""
@@ -224,7 +304,7 @@ class ComprehensionTests(unittest.TestCase):
         ):
             session = self._start(opts)
 
-        self.assertEqual(self.provider.generated[1]['previous_rejection'], 'De zinnen zijn te moeilijk voor A1.')
+        self.assertIn('De zinnen zijn te moeilijk voor A1.', self.provider.generated[1]['previous_rejection'])
         self.assertEqual(len(self.provider.generated[0]['words']), opts.words)
         self.assertEqual(self.provider.generated[1]['words'], [])
         self.assertEqual(self.provider.generated[0]['options'], self.provider.generated[1]['options'])

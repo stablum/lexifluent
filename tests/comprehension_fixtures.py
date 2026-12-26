@@ -55,7 +55,7 @@ class Provider:
         """Control failures at the actual provider boundaries; e.g. an audio outage is independent from generation availability."""
 
         self.generated, self.audited, self.graded = [], [], []
-        self.repaired = []
+        self.repaired, self.edits = [], []
         self.available, self.audit_available = True, True
         self.reject_first, self.omit_question = False, False
         self.grade_result = None
@@ -110,6 +110,11 @@ class Provider:
         questions = [q.model_copy(update={'prompt': f'Herziene vraag {q.key} over de tekst?'})
                      for q in passage.questions if any(item.key == q.key for item in rejected)]
         return comp.QuestionRepairs(questions=questions).apply(passage, rejected)
+
+    def repair_text(self, passage, issue, level):
+        """Apply preset edits through production code, e.g. none for a passage above the requested level."""
+
+        return comp.TextRepair(edits=self.edits).apply(passage)
 
     def grade(self, document):
         """Award one of two content points with separate language status; e.g. a missing qualification gives genuine partial credit."""

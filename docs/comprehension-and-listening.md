@@ -71,11 +71,16 @@ locally as well. A bad quote or an answer revealed by another question triggers
 a focused repair and a fresh review of the entire set. If a question is valid
 but only mentions a tagged word, review removes that tag without changing the
 question or recording a vocabulary assessment for it.
-Preparation can try up to three drafts, with one focused question repair per
-draft. Replacements retain the selected level, genre, paragraph count and
-question mix. After an unsuccessful beginner draft, the next one has no saved
-vocabulary requirement. The final attempt can also omit saved words at higher
-levels. An incomplete audit is retried once on the same draft. If it remains
+Preparation can try up to three drafts, with up to three focused repairs per
+draft, because a local check and the reviewer often object to different things
+in turn. A repair rewrites only the flagged questions. If the reviewer objects to
+the passage itself, for example because of a typo, the repair makes small exact
+corrections in the text and in the quotes taken from it. The entire set is then
+reviewed again. A passage that needs more than that, such as one above the
+selected level, is replaced by a new draft. Replacements retain the selected
+level, genre, paragraph count and question mix. After an unsuccessful beginner
+draft, the next one has no saved vocabulary requirement. The final attempt can
+also omit saved words at higher levels. An incomplete audit is retried once on the same draft. If it remains
 incomplete, **Try again** rechecks the saved text and **Resume previous round**
 returns to the earlier round when one is available.
 This is a quality safeguard, not a guarantee that an LLM can never make a mistake;

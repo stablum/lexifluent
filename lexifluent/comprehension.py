@@ -319,6 +319,10 @@ class DraftRejected(ValueError):
         return cls(reason, questions)
 
 
+class PassageRejected(DraftRejected):
+    """Carry a reviewer objection to the source text, e.g. a misspelled verb that a small edit can fix."""
+
+
 class AuditIncomplete(ValueError):
     """Keep the draft when the reviewer omitted or invented a verdict, e.g. a duplicate question number."""
 
@@ -340,7 +344,7 @@ class Audit(practice.Content):
         if any(ids.difference(expected[key].word_ids) for key, ids in unsupported.items()):
             raise AuditIncomplete("The reviewer referred to unknown vocabulary targets.")
         if self.passage_issue.strip():
-            raise DraftRejected(self.passage_issue)
+            raise PassageRejected(self.passage_issue)
         rejected = []
         for q in self.questions:
             question = expected[q.key]
@@ -373,6 +377,40 @@ class QuestionRepairs(practice.Content):
         if any(old.kind != new.kind for old, new in zip(passage.questions, questions, strict=True)):
             raise ValueError("The repair changed the requested question types.")
         return passage.model_copy(update={'questions': questions})
+
+
+class TextEdit(practice.Content):
+    """Replace one exact fragment, e.g. erkllangen with erklangen."""
+
+    wrong: str = pd.Field(min_length=1, max_length=300)
+    right: str = pd.Field(min_length=1, max_length=300)
+
+
+class TextRepair(practice.Content):
+    """Correct wording on a fixed story so its questions stay usable, e.g. one misspelled verb."""
+
+    edits: list[TextEdit] = pd.Field(max_length=12)
+
+    def apply(self, passage: Passage) -> Passage:
+        """Carry each edit into the supporting quotes, but skip an ambiguous one, e.g. a word that occurs twice."""
+
+        fixed = passage.model_copy(deep=True)
+        for edit in self.edits:
+            pattern = re.compile(r"(?<!\w)" + re.escape(edit.wrong) + r"(?!\w)")
+            if len(pattern.findall("\n".join((fixed.title, *fixed.paragraphs)))) != 1:
+                continue
+            fixed.title = pattern.sub(lambda _: edit.right, fixed.title)
+            fixed.paragraphs = [pattern.sub(lambda _: edit.right, text) for text in fixed.paragraphs]
+            for item in (item for q in fixed.questions for item in q.evidence):
+                item.quote = pattern.sub(lambda _: edit.right, item.quote)
+        if fixed == passage:
+            raise DraftRejected("The passage needs more than small corrections.")
+        # A corrected word may no longer match its optional vocabulary tag.
+        fixed.targets = fixed.grounded({t.word_id for t in fixed.targets}, len(fixed.targets))
+        ids = {t.word_id for t in fixed.targets}
+        for q in fixed.questions:
+            q.word_ids = [wid for wid in q.word_ids if wid in ids]
+        return fixed
 
 
 class CriterionResult(practice.Content):

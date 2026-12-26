@@ -113,6 +113,23 @@ class WritingTests(unittest.TestCase):
             with self.assertRaisesRegex(openai_client.StructuredOutputError, 'outside the passage'):
                 generator.repair_questions(passage, rejected, self.opts.level)
 
+    def test_text_repair_drops_a_tag_its_edit_removed_and_rejects_empty_edits(self):
+        """Send the objection with the passage, e.g. so a wrong word form can be replaced in place."""
+        generator = comprehension_generate.Generator(pair=self.db.pair)
+        words = [dict(word_id=2, lemma='slim')]
+        passage = self.provider.generate(dict(options=self.opts.model_dump(), words=words))
+        edit = dict(wrong='De slimste buurman', right='De oudste buurman')
+        with mock.patch('lexifluent.openai_client.responses_api_request') as send:
+            send.return_value = {'output_text': json.dumps(dict(edits=[edit]))}
+            fixed = generator.repair_text(passage, 'Falsche Form', self.opts.level)
+            self.assertEqual(json.loads(send.call_args.args[1]['input'])['review'], 'Falsche Form')
+            self.assertTrue(fixed.paragraphs[0].startswith('De oudste buurman'))
+            self.assertEqual((fixed.targets, fixed.questions[0].word_ids), ([], []))
+            fixed.check(self.opts, {2})
+            send.return_value = {'output_text': '{"edits": []}'}
+            with self.assertRaisesRegex(comp.DraftRejected, 'more than small'):
+                generator.repair_text(passage, 'Zu schwer', self.opts.level)
+
     def test_open_response_schema_and_bounded_repair(self):
         """Missing rubric entries can be retried once, e.g. books mentioned but photos omitted."""
         generator = comprehension_generate.Generator(pair=self.db.pair)
