@@ -72,11 +72,12 @@ class CloudSpeechTests(unittest.TestCase):
                     self.assertEqual(requests[0].get_header("Authorization"), "Bearer sample-key")
                     if provider == ai_profiles.Provider.CARTESIA:
                         self.assertEqual(normal["voice"], "test-voice")
-                        self.assertLess(slow["generation_config"]["speed"], normal["generation_config"]["speed"])
+                        self.assertEqual(normal["generation_config"]["speed"], 1)
+                        self.assertAlmostEqual(slow["generation_config"]["speed"], 1 / listening_tts.SLOWDOWN)
                         self.assertEqual(requests[0].get_header("Cartesia-version"), "2026-08-14")
                     else:
                         self.assertEqual(normal["voice_id"], "test-voice")
-                        self.assertIn('rate="-', slow["input"])
+                        self.assertIn('rate="-37.5%"', slow["input"])
                 with mock.patch.object(request, "urlopen", side_effect=AssertionError("cache called network")):
                     self.assertEqual(keys, recordings.prepare(engine, [text], lambda _: None))
 

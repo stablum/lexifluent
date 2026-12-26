@@ -115,7 +115,7 @@ class Audio:
     def _path(self, key: str, speed: str) -> Path:
         """Locate the shared optional recording for both prewarming and replay."""
 
-        return self._root / (f'{key}.wav' if speed == 'normal' else f'{key}-slow.wav')
+        return self._root / (f'{key}.wav' if speed == 'normal' else f'{key}-{listening_tts.TAKES[speed]}.wav')
 
     def _cached(self, key: str, speed: str) -> Clip | None:
         """Check cache integrity before replay, e.g. replace a truncated optional clip on demand."""

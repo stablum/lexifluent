@@ -91,6 +91,23 @@ class ListeningTests(unittest.TestCase):
         self.assertFalse(reader.warm(texts, report))
         self.assertEqual(practice_activity.read(self.db).answers, 0)
 
+    def test_new_slowdown_records_only_slow_takes_again(self) -> None:
+        """Keep normal takes from an earlier release, e.g. so an update does not buy cloud speech twice."""
+
+        report = lambda _: None
+        stock, reader = listening_tts.Recordings(self.db), pronunciation.Audio(self.db, speech=self.speech)
+        with mock.patch.dict(listening_tts.TAKES, slow="slow"):
+            key = stock.prepare(self.speech, ['Ik lees.'], report)['Ik lees.']
+            reader.prepare(['Ik schrijf.'], report)
+        self.assertFalse(self.db.listening.audio_valid(self.db.listening.asset(key)))
+        self.assertIsNone(reader.cached(['Ik schrijf.'], slow=True))
+        self.speech.calls.clear()
+        stock.prepare(self.speech, ['Ik lees.'], report)
+        self.assertTrue(reader.warm(['Ik schrijf.'], report))
+        self.assertEqual([(text, set(paths)) for text, paths in self.speech.calls],
+                         [('Ik lees.', {'slow'}), ('Ik schrijf.', {'slow'})])
+        self.assertTrue(self.db.listening.audio_valid(self.db.listening.asset(key)))
+
     def test_transcription_is_local_reveals_english_and_counts_only_submitted_effort(self) -> None:
         """Ignore case and punctuation while retaining the spoken words; e.g. replays add assistance, not extra practice answers."""
 

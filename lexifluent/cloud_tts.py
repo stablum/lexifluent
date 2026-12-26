@@ -80,7 +80,7 @@ class Speech:
                 for speed, path in paths.items():
                     listening_tts._checkpoint()
                     report(i18n.tr('Preparing listening audio…'))
-                    pace = self._config.pace if speed == "normal" else max(0.5, self._config.pace / 1.3)
+                    pace = self._config.pace if speed == "normal" else max(0.5, self._config.pace / listening_tts.SLOWDOWN)
                     audio = self._audio(token, text, pace)
                     listening_tts._checkpoint()
                     with yield_files.staged_path(path, prefix=".tts-") as stage:

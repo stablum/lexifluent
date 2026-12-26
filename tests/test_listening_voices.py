@@ -6,11 +6,13 @@ Example: switching styles must reuse approved questions and record the exact voi
 import io
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import threading
 import time
 import unittest
+import wave
 from pathlib import Path
 from unittest import mock
 
@@ -329,6 +331,31 @@ class VoiceTests(unittest.TestCase):
         self.assertIn("mood.clarity=1", command)
         self.assertIn("delivery.tempo=-0.6", command)
         self.assertNotIn("--steer-hold", command)
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg is optional")
+    def test_only_slow_zonos_takes_are_stretched(self) -> None:
+        """Lengthen the finished slow WAV and leave normal speech alone; e.g. one second becomes about 1.23."""
+
+        def native(command, **kwargs):
+            """Stand in for the native model but run FFmpeg for real."""
+
+            if command[0] == "ffmpeg":
+                return run(command, **kwargs)
+            with wave.open(str(command[1]), "wb") as stream:
+                stream.setparams((1, 2, 24000, 0, "NONE", "not compressed"))
+                stream.writeframes(b"\1\0" * 24000)
+            return subprocess.CompletedProcess(command, 0, stdout="")
+
+        run = proc.run
+        engine = zonos_speech.ZonosSpeech(voices.Config(engine="zonos"), language=self.db.pair.learning)
+        paths = {speed: self.root / f"{speed}.wav" for speed in listening_tts.TAKES}
+        with mock.patch.object(zonos_speech.zonos_install, "installation", return_value={}), \
+             mock.patch.object(engine, "_command", side_effect=lambda _install, _text, output, _speed: ["zonos", output]), \
+             mock.patch.object(zonos_speech.proc, "run", side_effect=native):
+            engine.render_many([("public sample", paths)], lambda _: None)
+        self.assertEqual(listening_tts.duration(paths["normal"]), 1)
+        self.assertAlmostEqual(listening_tts.duration(paths["slow"]), listening_tts.SLOWDOWN / 1.3, delta=.05)
+        self.assertEqual({path.name for path in self.root.glob("*.wav")}, {"normal.wav", "slow.wav"})
 
     def test_native_capture_never_prints_hidden_script(self) -> None:
         """Capture diagnostics privately instead of echoing a spoken answer; e.g. a hidden Dutch sentence stays out of progress logs."""

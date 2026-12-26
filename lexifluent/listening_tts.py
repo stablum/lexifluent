@@ -32,8 +32,12 @@ from lexifluent import resource_usage
 
 VOICE = "nl_NL-ronnie-medium"
 REVISION = "e9ab671f2a0e50a701b34361136ba3e6a3a9eb0c"
+SLOWDOWN = 1.6  # Requested length of a slow take relative to a normal one.
+# Filename part per speed. A new slowdown re-records only slow clips, e.g. cloud quota is not spent on normal ones.
+TAKES = {"normal": "normal", "slow": f"slow{SLOWDOWN}"}
 PIPER_VERSION = "1.7.0"  # Cache namespace for recordings made by this Piper release.
-PROFILE = f"piper-{PIPER_VERSION}:{VOICE}:{REVISION}:1.0,1.3"
+_RECIPE = "1.0,1.3"  # Fixed cache tag from the first release. Changing it would discard every normal take.
+PROFILE = f"piper-{PIPER_VERSION}:{VOICE}:{REVISION}:{_RECIPE}"
 _BASE = f"https://huggingface.co/rhasspy/piper-voices/resolve/{REVISION}/nl/nl_NL/ronnie/medium"
 # LFS SHA-256 for the network weights, and published Git blob IDs for the small files.
 _FILES = {f"{VOICE}.onnx": ("sha256", "c6b69203247c9ff9aaadf59ec51147fffb16bb2c2892eb92d5b75d2f9d096622"),
@@ -166,7 +170,7 @@ class PiperSpeech:
             rev = catalog["revision"]
             self._voice, self._files = voice["voice"], voice["files"]
             self._base = f"https://huggingface.co/rhasspy/piper-voices/resolve/{rev}/{voice['directory']}"
-            self.profile = f"piper-{PIPER_VERSION}:{self._voice}:{rev}:1.0,1.3"
+            self.profile = f"piper-{PIPER_VERSION}:{self._voice}:{rev}:{_RECIPE}"
         if (self.config.pace, self.config.volume) != (1, 1):
             self.profile += ":" + self.config.identity()
 

@@ -16,6 +16,31 @@ from lexifluent import listening_tts
 class SynthesisTests(unittest.TestCase):
     """Exercise the full batch entry point against a linked data install; e.g. Windows must receive the real dictionary directory."""
 
+    def test_slow_take_scales_with_the_preset_pace(self) -> None:
+        """Slow down relative to the chosen pace, e.g. pace 0.8 lengthens both takes."""
+
+        scales = []
+
+        def synthesize(_text, stream, *, syn_config):
+            """Record the requested length while publishing valid PCM."""
+
+            scales.append(syn_config.length_scale)
+            stream.setparams((1, 2, 22050, 0, "NONE", "not compressed"))
+            stream.writeframes(b"\0\0" * 2205)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = {speed: str(root / f"{speed}.wav") for speed in listening_tts.TAKES}
+            manifest = root / "batch.json"
+            manifest.write_text(json.dumps({"model": "fixture.onnx", "pace": .8, "jobs": [{"text": "Hallo", "paths": paths}]}))
+            with (
+                mock.patch.object(listening_synth, "phoneme_data", return_value=root),
+                mock.patch.object(listening_synth.voice.PiperVoice, "load", return_value=mock.Mock(synthesize_wav=synthesize)),
+            ):
+                listening_synth.main(str(manifest))
+        self.assertAlmostEqual(scales[0], 1.25)
+        self.assertAlmostEqual(scales[1], 1.25 * listening_tts.SLOWDOWN)
+
     def test_file_symlink_install_uses_complete_real_data_directory(self) -> None:
         """Keep matching data files together instead of resolving only the containing folder; e.g. uv's phondata link must not reach native stat()."""
 

@@ -3,6 +3,7 @@
 Example: two named presets share one model while keeping independent cached normal and slow recordings.
 """
 
+import shutil
 import subprocess
 import uuid
 from pathlib import Path
@@ -11,7 +12,11 @@ from lexifluent import i18n
 from lexifluent import listening_tts
 from lexifluent import listening_voices
 from lexifluent import proc
+from lexifluent import yield_files
 from lexifluent import zonos_install
+
+
+_STEERED = 1.3  # Typical length ratio from the slow tempo control alone. Single takes vary widely.
 
 
 class ZonosSpeech:
@@ -41,6 +46,7 @@ class ZonosSpeech:
             cmd.extend(["--speaker-embedding", files[voice["file"]]])
         controls = cfg.steering()
         # Tempo is a measured style axis: slowing speech keeps its pitch and character.
+        # Stronger steering was no slower in tests, so _stretch adds the rest.
         adjustment = -0.6 if speed == "slow" else 0
         if cfg.pace != 1 or adjustment:
             controls["delivery.tempo"] = max(-1, min(1, controls.get("delivery.tempo", 0) + (cfg.pace - 1) + adjustment))
@@ -75,11 +81,25 @@ class ZonosSpeech:
                             raise RuntimeError("Zonos speech synthesis failed. Check the voice preview; diagnostics are in the shared model folder's last-error.log.")
                         listening_tts.duration(temp)
                         self._gain(temp)
+                        if speed == "slow":
+                            self._stretch(temp)
                         temp.replace(path)
                     except subprocess.TimeoutExpired:
                         raise TimeoutError("Zonos speech synthesis timed out. Preview this preset or try another voice.") from None
                     finally:
                         temp.unlink(missing_ok=True)
+
+    @staticmethod
+    def _stretch(path: Path) -> None:
+        """Lengthen a steered take at the same pitch to approach SLOWDOWN; e.g. 4.0 s becomes 4.9 s."""
+
+        if shutil.which("ffmpeg") is None:
+            return  # FFmpeg is optional, and tempo steering alone usually still slows the take.
+        with yield_files.staged_path(path, prefix=".tts-") as stage:
+            proc.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", path, "-af", f"atempo={_STEERED / listening_tts.SLOWDOWN:.4g}",
+                      "-c:a", "pcm_s16le", stage], capture_stdout=True, quiet=True, timeout=30)
+            listening_tts.duration(stage)
+            stage.replace(path)
 
     def _gain(self, path: Path) -> None:
         """Apply the preset's output level without changing pitch or speed; e.g. a quiet character can remain comfortable to hear."""

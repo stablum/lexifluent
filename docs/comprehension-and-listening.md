@@ -186,6 +186,13 @@ corrections scroll, including in the other typed practice modes.
 
 **Listen again** (`Alt+P`) replays the cached recording; **Listen slowly**
 (`Alt+L`) uses separately synthesized slower speech without lowering its pitch.
+Every engine aims for a slow take 1.6 times as long as the normal one. Piper
+and the cloud voices are asked for that pace directly. In local tests, Piper's
+slow takes were about 1.4 to 1.5 times as long. Zonos combines
+its tempo control with an FFmpeg stretch, and its result varies more between
+sentences. Without FFmpeg, Zonos uses only the tempo control. After an update
+that changes the slow pace, only slow takes are recorded again, which can use
+cloud speech quota.
 **Stop**, changing question, leaving the page or closing practice stops playback.
 Hover a highlighted transcription mistake to see the spoken word or phrase
 and its meaning in the pair's reference language. The full spoken sentence

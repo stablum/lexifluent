@@ -116,7 +116,7 @@ class ListeningDb(catalog.Repo):
         if len(key) != 64 or any(char not in "0123456789abcdef" for char in key):
             raise ValueError("Invalid listening cache key")
         root = self.path.parent / "practice-audio" / "sentences"
-        return {speed: root / f"{key}-{speed}.wav" for speed in ("normal", "slow")}
+        return {speed: root / f"{key}-{take}.wav" for speed, take in listening_tts.TAKES.items()}
 
     def audio(self, question_id: int, profile: str | None = None) -> dict | None:
         """Read durable speech metadata without revealing it in the UI; e.g. a replay needs no synthesis."""
