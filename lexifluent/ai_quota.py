@@ -20,8 +20,11 @@ def _deadline(profile, error) -> float:
     return now + (900 if error.status in {402, 403} else 60)
 
 
-def route(chain, send, *, task=ai_profiles.Purpose.TRANSLATION, usable=None):
-    """Try each selected profile at most once, e.g. switch free hosts after an outage."""
+def route(chain, send, *, task=ai_profiles.Purpose.TRANSLATION, usable=None, size=0):
+    """Try each selected profile at most once, e.g. switch free hosts after an outage.
+
+    The input size in characters lets the router compare small and large batches fairly.
+    """
     pinned = len(chain) == 1
     # One malformed exercise response can move to a free peer within the same time budget.
     retry_format = task == ai_profiles.Purpose.PRACTICE and ai_http.remaining() < float("inf")
@@ -35,7 +38,10 @@ def route(chain, send, *, task=ai_profiles.Purpose.TRANSLATION, usable=None):
         if ai_http.remaining() <= 0:
             raise ai_http.DeadlineExceeded()
         try:
-            choice = router.pin(chain[0]) if pinned else router.choose(pending, task, explore=last is None)
+            if pinned:
+                choice = router.pin(chain[0], size)
+            else:
+                choice = router.choose(pending, task, explore=last is None, size=size)
         except ai_http.RequestError as exc:
             # Only denied profiles are left. A limit hit just now ends sooner, so callers can wait for it.
             raise last or exc

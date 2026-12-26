@@ -82,7 +82,7 @@ def _route(args, payload):
         return jsonschema.Draft202012Validator(schema).is_valid(document)
 
     return ai_quota.route(chain, lambda profile: _generate(args, profile, payload),
-                          task=ai_profiles.text_purpose(args), usable=usable)
+                          task=ai_profiles.text_purpose(args), usable=usable, size=len(payload.get("input", "")))
 
 
 def _generate(args, profile, payload):

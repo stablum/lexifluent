@@ -70,8 +70,12 @@ or payment limits (HTTP 429 or 402).
   task. For exercise batches it learns separately by exercise, language pair
   and stage. A rejected Word order draft does not affect the model's
   score for reviewing those exercises. Draft approval rates are for
-  comparison only. A success costs up to 45 seconds of measured time, a failure counts
+  comparison only. A success costs up to 45 seconds of adjusted time. HTTP 429
+  counts as 20 seconds because its cooldown already applies. Other failures count
   as 60 seconds, and a new profile starts with one 5-second estimate.
+  Time is adjusted for input length, so a profile that received larger batches
+  does not look slower. The adjustment compares each request with the task's
+  median size and assumes half of a typical request's time is fixed overhead.
   Each newer result reduces the weight of older results by 30%. Most of the
   weight (90%) halves every ten minutes. The remaining 10% halves daily,
   retaining a weak preference overnight. Lower scores win. Saved order breaks close calls
@@ -132,7 +136,7 @@ allowance ran out. This needs at least two profiles in the order. Corrections
 and other tasks fail without waiting.
 The desktop app and CLI share recent results and cooldowns across restarts in
 `library/ai-routing.sqlite3` under the output root. It stores a profile
-fingerprint, task, timing, outcome, cooldown and recheck flag. Prompts,
+fingerprint, task, input length, timing, outcome, cooldown and recheck flag. Prompts,
 replies and keys stay out of this journal. Scores are rebuilt from those
 observations on demand. The journal keeps up to 12 results per task and
 profile for seven days, pruning on writes and retaining longer active cooldowns.

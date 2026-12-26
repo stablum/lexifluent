@@ -26,6 +26,8 @@ _WINDOW = 12
 _RECHECK_AFTER = 9
 _RECOVERY_WINDOW = 120  # Seconds to remember consecutive failures across tasks.
 FREE_SLICE = 25  # Seconds per free profile when another responsive peer is available.
+_FAILURE = 60  # Seconds charged for lost work, e.g. a malformed reply.
+_LIMITED = 20  # A 429 already has a cooldown, so charge less but still more than a normal reply.
 _ZAI_PARALLEL = 2  # Z.ai publishes no limit. Two requests per model passed in a trial, four were refused.
 _LOG = logging.getLogger(__name__)
 
@@ -55,6 +57,7 @@ class Sample(NamedTuple):
     status: int
     until: float
     explored: bool
+    size: int = 0  # Input characters, or 0 when unknown, e.g. history from before 0.8.64.
 
 
 class History:
@@ -70,21 +73,35 @@ class History:
         """Keep lock waits short so a busy journal cannot stall a correction."""
         self._path.parent.mkdir(parents=True, exist_ok=True)
         with contextlib.closing(sqlite3.connect(self._path, timeout=0.1)) as conn, conn:
-            conn.execute("""CREATE TABLE IF NOT EXISTS attempts (
-                profile TEXT, task TEXT, stamp REAL, elapsed REAL, status INTEGER, until REAL, explored INTEGER
-            )""")
-            legacy_roles.upgrade_tasks(conn, "attempts")
+            if not self._has(conn, "samples"):
+                self._create(conn)
             yield conn
+
+    @staticmethod
+    def _has(conn, table):
+        """Detect which journal generation exists, e.g. attempts from before 0.8.64."""
+        return conn.execute("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?", (table,)).fetchone() is not None
+
+    def _create(self, conn):
+        """Copy old evidence and leave its table intact, e.g. for an older app still running during an update."""
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute("""CREATE TABLE samples (
+            profile TEXT, task TEXT, stamp REAL, elapsed REAL, status INTEGER, until REAL, explored INTEGER, size INTEGER
+        )""")
+        legacy_roles.upgrade_tasks(conn, "attempts")
+        if self._has(conn, "attempts"):
+            conn.execute("INSERT INTO samples SELECT *, 0 FROM attempts ORDER BY rowid")
+        conn.commit()
 
     def add(self, sample: Sample) -> None:
         """Append atomically and prune stale evidence, retaining longer quota blocks."""
         if self._path:
             try:
                 with self._connect() as conn:
-                    conn.execute("INSERT INTO attempts VALUES (?, ?, ?, ?, ?, ?, ?)", sample)
+                    conn.execute("INSERT INTO samples VALUES (?, ?, ?, ?, ?, ?, ?, ?)", sample)
                     conn.execute("""
-                        DELETE FROM attempts WHERE until <= ? AND (stamp < ? OR rowid IN (
-                            SELECT rowid FROM attempts WHERE profile = ? AND task = ?
+                        DELETE FROM samples WHERE until <= ? AND (stamp < ? OR rowid IN (
+                            SELECT rowid FROM samples WHERE profile = ? AND task = ?
                             ORDER BY stamp DESC, rowid DESC LIMIT -1 OFFSET ?
                         ))
                     """, (sample.stamp, sample.stamp - _RETENTION, sample.key, sample.task, _WINDOW))
@@ -101,7 +118,7 @@ class History:
         if self._path and self._path.is_file():
             try:
                 with self._connect() as conn:
-                    query = "SELECT * FROM attempts WHERE until > ? OR stamp >= ? OR (task = ? AND stamp >= ?) ORDER BY rowid"
+                    query = "SELECT * FROM samples WHERE until > ? OR stamp >= ? OR (task = ? AND stamp >= ?) ORDER BY rowid"
                     rows.extend(Sample(*row) for row in conn.execute(query, (now, recent, task, since)))
             except (OSError, sqlite3.Error) as exc:
                 _LOG.warning("Could not read AI routing history: %s", exc)
@@ -124,7 +141,16 @@ def _standby(rows, now):
     return {key for key, attempts in recent.items() if len(attempts) == 2 and all(attempts)}
 
 
-def _cost(samples, now):
+def _loss(sample, typical):
+    """Charge comparable seconds per outcome, e.g. a slow reply to a double-size batch is not a slow model."""
+    if sample.status != 200:
+        return _LIMITED if sample.status == 429 else _FAILURE
+    # Assume half of a typical request's time is fixed overhead and half grows with its input.
+    scale = 2 / (1 + sample.size / typical) if sample.size and typical else 1
+    return min(sample.elapsed * scale, 45)
+
+
+def _cost(samples, now, typical=0):
     """Estimate seconds lost per attempt, e.g. reject fast errors as a speed advantage."""
     # One optimistic 5 s prior lets an unknown model compete with a slow incumbent.
     if not samples:
@@ -134,8 +160,7 @@ def _cost(samples, now):
     # Keep a weak baseline overnight while reacting quickly to today's traffic.
     decay = 0.9 * np.exp2(-ages / _HALF_LIFE) + 0.1 * np.exp2(-ages / _DAY)
     weights = 0.7 ** np.arange(len(samples)) * decay
-    # L = capped latency on success, or a full minute of lost work on failure.
-    losses = [min(s.elapsed, 45) if s.status == 200 else 60 for s in samples]
+    losses = [_loss(s, typical) for s in samples]
     # A successful recheck is evidence the outage ended. Retain a smaller penalty for flakiness.
     for idx, sample in enumerate(samples):
         if sample.explored and sample.status == 200:
@@ -151,6 +176,7 @@ class Choice(NamedTuple):
     peers: tuple[ai_profiles.Profile, ...]
     explored: bool = False
     slice_seconds: int = FREE_SLICE
+    size: int = 0
 
 
 class Router:
@@ -163,13 +189,13 @@ class Router:
         self._exploring = set()
         self._lock = threading.Lock()
 
-    def pin(self, profile):
+    def pin(self, profile, size=0):
         """Reserve the only selected profile even during a cooldown, e.g. so a backup added later can outrank it."""
         with self._lock:
             self._busy[profile] += 1
-            return Choice(profile, ())
+            return Choice(profile, (), size=size)
 
-    def choose(self, chain, task, *, explore):
+    def choose(self, chain, task, *, explore, size=0):
         """Rank the first available billing group and occasionally revisit a neglected route."""
         with self._lock:
             now = time.time()
@@ -203,7 +229,7 @@ class Router:
             peers = tuple(p for p in available if p != profile)
             # Don't cut off a working model at 25 s just to try a repeatedly stalled backup.
             seconds = 2 * FREE_SLICE if len(preferred) == 1 and peers else FREE_SLICE
-            return Choice(profile, peers, explored, seconds)
+            return Choice(profile, peers, explored, seconds, size)
 
     def _full(self, profile) -> bool:
         """Hold preparation back before the host refuses it, e.g. a third exercise on one Z.ai model."""
@@ -239,8 +265,10 @@ class Router:
             oldest = min(idle, key=lambda p: history[p][0].stamp if history[p] else -1)
             _LOG.info("Rechecking %s · %s", oldest.spec.label, oldest.spec.text_model)
             return oldest, True
+        sizes = [s.size for samples in history.values() for s in samples if s.size]
+        typical = float(np.median(sizes)) if sizes else 0
         # Small order bias (at most 1 s), plus 5 s per concurrent request.
-        costs = {p: _cost(history[p], now) + min(idx * 0.25, 1) + 5 * self._busy[p]
+        costs = {p: _cost(history[p], now, typical) + min(idx * 0.25, 1) + 5 * self._busy[p]
                  for idx, p in enumerate(profiles)}
         best = min(costs, key=costs.get)
         _LOG.info("Adaptive text choice %s · %s (estimated cost %.1f s)",
@@ -257,7 +285,8 @@ class Router:
             if not self._busy[profile]:
                 del self._busy[profile]
             if status is not None:
-                self._history.add(Sample(_key(profile), task, time.time(), elapsed, status, until, choice.explored))
+                self._history.add(Sample(_key(profile), task, time.time(), elapsed, status, until,
+                                         choice.explored, choice.size))
             if status == 200 and (replies := _replies.get()) is not None:
                 replies.add((_key(profile), task))
 

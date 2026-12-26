@@ -1,8 +1,10 @@
 """Replay changing service conditions through the text router without live quota."""
 
 import argparse
+import contextlib
 import io
 import json
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -102,6 +104,55 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(ai_quota.route(chain, send), first)
         self.now += 8 * 86400
         self.assertEqual(ai_quota.route(chain, send), first)
+
+    def test_batch_size_does_not_look_like_a_slow_model(self):
+        """A large batch must not cost a fast model its lead, while real slowness still does."""
+        chain = self.chain[:2]
+        for sizes, winner in (((9000, 1000), 0), ((1000, 1000), 1), ((0, 0), 1)):
+            with self.subTest(sizes=sizes):
+                router = ai_health.Router()
+                for profile, elapsed, size in zip(chain, (20, 10), sizes, strict=True):
+                    choice = router.choose([profile], "review", explore=False, size=size)
+                    router.finish(choice, "review", elapsed, 200, 0)
+                self.assertEqual(router.choose(chain, "review", explore=False).profile, chain[winner])
+
+    def test_rate_limit_costs_less_than_broken_output(self):
+        """An expired limit beats malformed output but not a normal reply, e.g. 10 seconds."""
+        limited, other = self.chain[:2]
+        for status, elapsed, winner in ((0, 1, limited), (200, 10, other)):
+            with self.subTest(status=status):
+                router = ai_health.Router()
+                for profile, seconds, code in ((limited, 1, 429), (other, elapsed, status)):
+                    router.finish(router.choose([profile], "review", explore=False), "review", seconds, code, 0)
+                self.assertEqual(router.choose((limited, other), "review", explore=False).profile, winner)
+
+    def test_old_journal_is_copied_and_stays_readable(self):
+        """An app from before 0.8.64 can keep using its own seven-column table."""
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        path = root / "library" / "ai-routing.sqlite3"
+        path.parent.mkdir()
+        old = ("key", "review", 9999.0, 3.0, 429, 20000.0, 0)
+        with contextlib.closing(sqlite3.connect(path)) as conn, conn:
+            conn.execute("CREATE TABLE attempts (profile TEXT, task TEXT, stamp REAL, elapsed REAL, "
+                         "status INTEGER, until REAL, explored INTEGER)")
+            conn.execute("INSERT INTO attempts VALUES (?, ?, ?, ?, ?, ?, ?)", old)
+        history = ai_health.History(root)
+        self.assertEqual(history.recent("review", self.now), [ai_health.Sample(*old)])
+        new = ai_health.Sample("key", "review", 10000.0, 4.0, 200, 0.0, False, 1234)
+        history.add(new)
+        self.assertEqual(ai_health.History(root).recent("review", self.now), [new, ai_health.Sample(*old)])
+        with contextlib.closing(sqlite3.connect(path)) as conn:
+            self.assertEqual(conn.execute("SELECT * FROM attempts").fetchall(), [old])
+
+    def test_request_size_reaches_the_journal(self):
+        """Record input characters from the real client, e.g. seven for a tiny prompt."""
+        chain = self.chain[1:3]
+        args = argparse.Namespace(_ai_settings=ai_profiles.Settings(chain, tuple(p.id for p in chain)))
+        reply = b'{"choices":[{"message":{"content":"ok"}}]}'
+        with (mock.patch.object(ai_profiles.provider_credentials, "get", return_value="token"),
+              mock.patch.object(ai_http, "_read", return_value=reply)):
+            openai_client.responses_api_request(args, {"input": "example"})
+        self.assertEqual([s.size for s in ai_health.current._history._local], [7])
 
     def test_learned_speed_survives_overnight_restart(self):
         """A fresh router can still prefer yesterday's fast model before collecting new data."""
