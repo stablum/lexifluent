@@ -3,6 +3,7 @@
 Example: reading and listening share an audited story but keep independent attempts and progress.
 """
 
+from collections import Counter
 import enum
 import json
 import re
@@ -444,7 +445,9 @@ class Error(practice.Content):
         if not before or not after or before == after:
             return False
         if self.kind == 'word_order':
-            return sorted(before) == sorted(after)
+            # A reorder may also adjust a word, e.g. "weil er kann öffnen" to "weil er öffnen konnte".
+            shared = (Counter(before) & Counter(after)).total()
+            return 2 * shared > max(len(before), len(after))
         return self.kind in {'grammar', 'spelling'}
 
 
@@ -491,14 +494,9 @@ class Grade(practice.Content):
         """Resolve inconsistent annotations locally, e.g. Buuch can earn full content credit with a spelling error."""
         answer = document['learner_answer']
         self.errors = [e for e in self.errors if e.evidence or e.correction or e.explanation]
-        if self.language_correct and self.score == 1:
-            for error in self.errors:
-                if error.kind != 'spelling' or not error.shows_language_error():
-                    continue
-                # Only override a contradictory flag when the cited edit alone reproduces the correction.
-                if answer.replace(error.evidence, error.correction, 1) == self.corrected and answer != self.corrected:
-                    self.language_correct = False
-                    break
+        # The learner sees this verdict right above the listed errors, so they must agree.
+        if any(error.shows_language_error() for error in self.errors):
+            self.language_correct = False
         targets = map(Target.model_validate, document.get('targets', ()))
         used = {target.word_id for target in targets if target.appears_in(answer)}
         for word in self.words:

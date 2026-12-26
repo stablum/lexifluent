@@ -151,6 +151,21 @@ class SentenceGradingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "copies the source"):
                 grade.check(answer, document["exercise"], direction)
 
+    def test_wrong_language_proposal_is_not_handed_to_the_retry(self):
+        """Replay the HP grader that demanded German for a requested Italian answer, twice in a row."""
+        answer = fixtures.ENGLISH.replace("would possibly", "possibly would")
+        doc = dict(direction="to_reference", exercise=self.row["content"], learner_answer=answer)
+        grade = fixtures.FakeSentenceProvider().grade(doc)
+        confused = grade.model_copy(update=dict(corrected=fixtures.DUTCH))
+        self.request.side_effect = [self._response(confused), self._response(grade)]
+        result = sentence_generate.SentenceGenerator(pair=language_pairs.DEFAULT).grade(doc)
+        self.assertEqual(result.corrected, fixtures.ENGLISH)
+        payloads = [call.args[1] for call in self.request.call_args_list]
+        retry = json.loads(payloads[1]["input"])
+        self.assertIn("copies the source", retry["previous_rejection"])
+        self.assertNotIn("previous_proposal", retry)
+        self.assertIn("English is the REQUIRED answer language", payloads[0]["instructions"])
+
     def test_unrelated_answer_translated_into_both_feedback_fields(self):
         """Recover the HP failure only when the full prompt is cited for a complete miss."""
         grade = self.grade.model_copy(deep=True)

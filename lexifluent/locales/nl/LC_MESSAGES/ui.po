@@ -168,6 +168,14 @@ msgstr "Een goede gok krijgt een korter herhaalinterval. Antwoordsnelheid beïnv
 msgid "A profile with this name already exists."
 msgstr "Er bestaat al een profiel met deze naam."
 
+#: lexifluent/library_word_order.py:336
+msgid ""
+"AI could not check your order now. It may be valid too, because only the prepared solutions were "
+"compared."
+msgstr ""
+"AI kon je volgorde nu niet controleren. Die kan ook goed zijn, want alleen de voorbereide "
+"oplossingen zijn vergeleken."
+
 #: lexifluent/ai_profiles.py:58 lexifluent/library_gui.py:281 lexifluent/library_pipeline_text.py:22
 msgid "AI providers"
 msgstr "AI-providers"
@@ -416,7 +424,7 @@ msgstr "Afspraken en diensten"
 msgid "Approved drafts"
 msgstr "Goedgekeurde concepten"
 
-#: lexifluent/comprehension.py:71
+#: lexifluent/comprehension.py:72
 msgid "Arguments"
 msgstr "Argumentatie"
 
@@ -605,7 +613,7 @@ msgstr "Catalogus en instellingen"
 msgid "Catalog backups"
 msgstr "Catalogusback-ups"
 
-#: lexifluent/comprehension.py:70
+#: lexifluent/comprehension.py:71
 msgid "Cause and effect"
 msgstr "Oorzaak en gevolg"
 
@@ -755,7 +763,7 @@ msgstr "Woorden controleren {slots}/{total}"
 msgid "Checking your answer and the meanings of words used…"
 msgstr "Je antwoord en de betekenis van gebruikte woorden beoordelen…"
 
-#: lexifluent/verb_service.py:192
+#: lexifluent/library_word_order.py:280 lexifluent/verb_service.py:192
 msgid "Checking your sentence…"
 msgstr "Je zin controleren…"
 
@@ -797,7 +805,7 @@ msgstr "Kies een alinea zonder het transcript te tonen."
 msgid "Choose a smaller round"
 msgstr "Kies een kleinere ronde"
 
-#: lexifluent/comprehension.py:91
+#: lexifluent/comprehension.py:92
 msgid "Choose a total of 1–30 questions."
 msgstr "Kies in totaal 1–30 vragen."
 
@@ -1010,7 +1018,7 @@ msgstr "Vervoeg een Nederlands werkwoord voor het gegeven onderwerp en de gegeve
 msgid "Connecting or waiting for headers"
 msgstr "Verbinden of wachten op headers"
 
-#: lexifluent/comprehension.py:71
+#: lexifluent/comprehension.py:72
 msgid "Connections and references"
 msgstr "Verbanden en verwijzingen"
 
@@ -1064,7 +1072,7 @@ msgid "Correct"
 msgstr "Goed"
 
 #: lexifluent/library_order_blocks.py:363 lexifluent/library_order_replay.py:173
-#: lexifluent/library_word_order.py:290
+#: lexifluent/library_word_order.py:324
 msgid "Correct order"
 msgstr "Juiste volgorde"
 
@@ -1336,7 +1344,7 @@ msgstr "Bepaalde lidwoorden"
 msgid "Degree"
 msgstr "Graad"
 
-#: lexifluent/comprehension.py:70 lexifluent/library_layout.py:72
+#: lexifluent/comprehension.py:71 lexifluent/library_layout.py:72
 msgid "Details"
 msgstr "Details"
 
@@ -1617,7 +1625,7 @@ msgstr "Mislukt · {download_error}"
 msgid "Fetching the open-source Zonos runtime…"
 msgstr "Opensource-runtime van Zonos ophalen…"
 
-#: lexifluent/comprehension.py:69
+#: lexifluent/comprehension.py:70
 msgid "Fictional news article"
 msgstr "Fictief nieuwsartikel"
 
@@ -1933,7 +1941,7 @@ msgstr "Lettergrootte van de interface vergroten"
 msgid "Independently checking new word meanings…"
 msgstr "Nieuwe woordbetekenissen onafhankelijk controleren…"
 
-#: lexifluent/comprehension.py:70
+#: lexifluent/comprehension.py:71
 msgid "Inferences"
 msgstr "Gevolgtrekkingen"
 
@@ -2105,7 +2113,7 @@ msgstr "Laat leeg om de opgeslagen sleutel te behouden"
 msgid "Leave out"
 msgstr "Weglaten"
 
-#: lexifluent/library_word_order.py:304
+#: lexifluent/library_word_order.py:340
 #, python-brace-format
 msgid "Leave out “{block}”. {reason}"
 msgstr "Laat ‘{block}’ weg. {reason}"
@@ -2190,7 +2198,7 @@ msgstr "Luister naar de tekst en beantwoord de vragen."
 msgid "Listening"
 msgstr "Luisteren"
 
-#: lexifluent/comprehension.py:44 lexifluent/library_practice_activity.py:49
+#: lexifluent/comprehension.py:45 lexifluent/library_practice_activity.py:49
 msgid "Listening comprehension"
 msgstr "Luisterbegrip"
 
@@ -2381,7 +2389,7 @@ msgstr "Ontbreekt"
 msgid "Missing API profile"
 msgstr "API-profiel ontbreekt"
 
-#: lexifluent/library_word_order.py:302
+#: lexifluent/library_word_order.py:338
 #, python-brace-format
 msgid "Missing blocks: {blocks}"
 msgstr "Ontbrekende blokken: {blocks}"
@@ -2393,7 +2401,7 @@ msgstr "Ontbrekende blokken: {blocks}"
 msgid "Mistakes"
 msgstr "Fouten"
 
-#: lexifluent/comprehension.py:69 lexifluent/library_grammar.py:35
+#: lexifluent/comprehension.py:70 lexifluent/library_grammar.py:35
 msgid "Mixed"
 msgstr "Afwisselend"
 
@@ -2528,7 +2536,7 @@ msgstr "Volgende"
 msgid "Next correction →"
 msgstr "Volgende correctie →"
 
-#: lexifluent/library_word_order.py:56 lexifluent/library_word_order.py:307
+#: lexifluent/library_word_order.py:56 lexifluent/library_word_order.py:343
 msgid "Next question"
 msgstr "Volgende vraag"
 
@@ -2784,7 +2792,7 @@ msgstr "Optionele lokale stemopname"
 msgid "Or select a hosted transcription service in {providers}."
 msgstr "Of kies een online transcriptiedienst in {providers}."
 
-#: lexifluent/library_word_order.py:290
+#: lexifluent/library_word_order.py:324
 #, python-brace-format
 msgid "Order score: {score:.0%}"
 msgstr "Woordvolgordescore: {score:.0%}"
@@ -2932,7 +2940,7 @@ msgstr "Betaling vereist. Voeg een betaalmethode of tegoed toe aan je account bi
 msgid "Perfect tenses"
 msgstr "Voltooide tijden"
 
-#: lexifluent/word_order.py:42
+#: lexifluent/word_order.py:45
 msgid "Phrase and clause order"
 msgstr "Volgorde van zinsdelen en bijzinnen"
 
@@ -3162,7 +3170,7 @@ msgstr "{len} werkwoordoefeningen voorbereiden en controleren…"
 msgid "Preparing audio…"
 msgstr "Audio voorbereiden…"
 
-#: lexifluent/practice_round.py:149 lexifluent/word_order_service.py:96
+#: lexifluent/practice_round.py:149 lexifluent/word_order_service.py:121
 msgid "Preparing checked replacement questions…"
 msgstr "Gecontroleerde vervangende vragen voorbereiden…"
 
@@ -3180,7 +3188,7 @@ msgstr "Luisteraudio voorbereiden…"
 msgid "Preparing pipeline"
 msgstr "Verwerking voorbereiden"
 
-#: lexifluent/library_word_order.py:171 lexifluent/word_order_service.py:97
+#: lexifluent/library_word_order.py:171 lexifluent/word_order_service.py:122
 msgid "Preparing sentence builds…"
 msgstr "Zinsbouwoefeningen voorbereiden…"
 
@@ -3398,7 +3406,7 @@ msgstr "Tekst voorlezen"
 msgid "Reading"
 msgstr "Lezen"
 
-#: lexifluent/comprehension.py:44
+#: lexifluent/comprehension.py:45
 msgid "Reading comprehension"
 msgstr "Leesbegrip"
 
@@ -3491,7 +3499,7 @@ msgstr "Referentiespreker"
 msgid "Refining {len} unconfirmed vocabulary verb mappings…"
 msgstr "{len} onbevestigde werkwoordkoppelingen verfijnen…"
 
-#: lexifluent/comprehension.py:69
+#: lexifluent/comprehension.py:70
 msgid "Reflective essay"
 msgstr "Beschouwing"
 
@@ -3872,7 +3880,7 @@ msgstr "Sla enkele woorden op met hun vertaling voordat je zinnen oefent."
 msgid "Save cancelled. Changes are still unsaved."
 msgstr "Opslaan geannuleerd. De wijzigingen zijn nog niet opgeslagen."
 
-#: lexifluent/library_practice_ready.py:166 lexifluent/word_order_service.py:38
+#: lexifluent/library_practice_ready.py:166 lexifluent/word_order_service.py:42
 msgid "Save some words with translations first."
 msgstr "Sla eerst enkele woorden op met hun vertaling."
 
@@ -4330,7 +4338,7 @@ msgstr "Opslag per bestandstype"
 msgid "Storage scope"
 msgstr "Opslagbereik"
 
-#: lexifluent/comprehension.py:69
+#: lexifluent/comprehension.py:70
 msgid "Story"
 msgstr "Verhaal"
 
@@ -4520,7 +4528,7 @@ msgstr "De modelserver is tijdelijk overbelast. Probeer het later opnieuw of kie
 msgid "The model host is temporarily overloaded. Try again later or select openrouter/free."
 msgstr "De modelserver is tijdelijk overbelast. Probeer het later opnieuw of kies openrouter/free."
 
-#: lexifluent/library_word_order.py:300
+#: lexifluent/library_word_order.py:334
 msgid "The replay uses the valid order closest to your submission."
 msgstr "De animatie toont de juiste volgorde die het meest op jouw antwoord lijkt."
 
@@ -4601,7 +4609,7 @@ msgstr "Denkinspanning"
 msgid "This model may require credits. Tests and automatic fallback can incur charges."
 msgstr "Dit model kan tegoed vereisen. Tests en automatisch overschakelen kunnen geld kosten."
 
-#: lexifluent/library_word_order.py:299
+#: lexifluent/library_word_order.py:333
 msgid "This order also works."
 msgstr "Deze volgorde is ook goed."
 
@@ -4665,7 +4673,7 @@ msgstr ""
 msgid "Tokens without a split"
 msgstr "Tokens zonder uitsplitsing"
 
-#: lexifluent/comprehension.py:71
+#: lexifluent/comprehension.py:72
 msgid "Tone and intent"
 msgstr "Toon en bedoeling"
 
@@ -5252,7 +5260,7 @@ msgstr "Woordverwarringen"
 msgid "Word correct"
 msgstr "Woord goed"
 
-#: lexifluent/library_practice_labels.py:19 lexifluent/word_order.py:42
+#: lexifluent/library_practice_labels.py:19 lexifluent/word_order.py:45
 msgid "Word order"
 msgstr "Woordvolgorde"
 

@@ -156,6 +156,10 @@ class Verdict(practice.Content):
     reason: str
     orders: list[list[int]] = pd.Field(max_length=24)
 
+    def leaves_open(self, draft: Draft, selected: list[int]) -> bool:
+        """Spot the right blocks in an order nobody has judged, e.g. an adverb moved behind the verb."""
+        return selected not in self.orders and sorted(selected) == list(range(len(draft.tiles)))
+
     def check_solution(self, draft: Draft) -> None:
         """Require the writer's order before revealing it, e.g. an alternative alone cannot unlock review."""
         if not self.valid or self.word_id != draft.word_id:
@@ -190,6 +194,7 @@ class Grade(pd.BaseModel):
     solution: list[int]
     omitted: list[int]
     excluded: list[int]
+    unjudged: bool = False  # AI was unavailable, so a valid order may count as wrong.
 
 
 def normalized(text: str) -> str:

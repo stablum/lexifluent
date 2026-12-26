@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import tempfile
+import threading
 import time
 from types import SimpleNamespace
 import unittest
@@ -65,6 +66,12 @@ class Provider:
         """Accept each solved fixture, e.g. a two-clause bank."""
         return [item.solution for item in proposals]
 
+    def judge(self, draft, order):
+        """Accept a fronted reason clause and nothing else, or fail like an offline provider."""
+        if not self.available:
+            raise OSError("Provider unavailable")
+        return order == [1, 2, 3, 4, 0]
+
 
 class OrderTests(unittest.TestCase):
     """Exercise the new round through the shared selector, stock and activity boundaries."""
@@ -118,6 +125,41 @@ class OrderTests(unittest.TestCase):
         verdict.orders.append([0, 1, 2, 3, 5])
         with self.assertRaises(ValueError):
             verdict.check(word_order.Draft.model_validate_json(row["body_json"]))
+
+    def test_unlisted_order_is_judged_without_changing_the_solutions(self):
+        """Replay the HP's refused 'Die Schwester brachte damals den Kuchen', a real mistake and an outage."""
+
+        natural, broken = [1, 2, 3, 4, 0], [4, 0, 1, 2, 3]
+        for order, online, outcome in ((natural, True, "correct"), (broken, True, "wrong"), (natural, False, "wrong")):
+            with self.subTest(order=order, online=online):
+                self.provider.available = True
+                row = self.db.word_order.current(self.engine.start(word_order.Options(count=1), lambda _: None))
+                for instant in (list(range(5)), order[:-1], [*order[:-1], 5], [*order, 5]):
+                    self.assertFalse(self.engine.needs_review(row, instant))
+                self.assertTrue(self.engine.needs_review(row, order))
+                self.provider.available = online
+                result = self.engine.check(row, order, 900)
+                grade = word_order.Grade.model_validate_json(result["grade_json"])
+                self.assertEqual((result["outcome"], grade.unjudged), (outcome, not online))
+                self.assertEqual(grade.solution == order, outcome == "correct")
+                self.assertEqual(result["validation_json"], row["validation_json"])
+
+    def test_judge_compares_whole_sentences_and_decides_last(self):
+        """Send words rather than block numbers, without the comma that a moved block drags along."""
+
+        draft, = self.provider.generate([dict(word_id=1, lemma="lopen", pattern="subordinate")], word_order.Options())
+        draft.tiles[0] += ","
+        learner = "omdat mijn buurman graag wil lopen als het regent Ik blijf thuis"
+        for valid in (True, False):
+            reply = dict(corrected=draft.learning_text, reason="Both verbs are in place.", valid=valid)
+            with mock.patch("lexifluent.openai_client.responses_api_request", return_value={"output_text": json.dumps(reply)}) as call:
+                judge = word_order_generate.Generator(pair=self.db.pair).judge
+                self.assertEqual(judge(draft, [1, 2, 3, 4, 0]), valid)
+        payload = call.call_args.args[1]
+        model = "Ik blijf thuis omdat mijn buurman graag wil lopen als het regent"
+        self.assertEqual(json.loads(payload["input"]), dict(reference_text=draft.reference_text, model_sentence=model, learner_sentence=learner))
+        self.assertEqual(list(payload["text"]["format"]["schema"]["properties"]), ["corrected", "reason", "valid"])
+        self.assertIn("Dutch main clause exactly one phrase", payload["instructions"])
 
     def test_blind_solver_cannot_replace_the_writer(self):
         """A different permutation alone cannot override the sentence used for the grammar explanation."""
@@ -414,6 +456,44 @@ class OrderTests(unittest.TestCase):
         self.assertFalse(panel._moves.grab().isNull())
         panel._next.click()
         self.assertTrue(panel._finished)
+
+    def test_blocks_stay_locked_while_a_new_order_is_reviewed(self):
+        """Keep the window responsive and the submitted order fixed, then show either verdict or an outage note."""
+
+        app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+        app.setQuitOnLastWindowClosed(False)
+        for online, note in ((False, "could not check"), (True, "also works")):
+            with self.subTest(online=online):
+                self.provider.available = True
+                self.engine.start(word_order.Options(count=1), lambda _: None)
+                panel = library_word_order.Panel(self.db, engine=self.engine)
+                self.addCleanup(panel.close)
+                panel.setAttribute(QtCore.Qt.WidgetAttribute.WA_DontShowOnScreen)
+                panel.show()
+                panel.activate()
+                app.processEvents()
+                for idx in (1, 2, 3, 4, 0):
+                    panel._board._move(idx, True, -1)
+                self.provider.available = online
+                proceed, judge = threading.Event(), self.provider.judge
+
+                def wait(draft, order):
+                    """Hold the reply until the locked board was inspected."""
+                    proceed.wait(5)
+                    return judge(draft, order)
+
+                with mock.patch.object(self.provider, "judge", side_effect=wait) as asked:
+                    panel._check.click()
+                    app.processEvents()
+                    self.assertFalse(panel._board.isEnabled() or panel._check.isEnabled() or panel._result.isVisible())
+                    panel._submit()
+                    proceed.set()
+                    self.assertTrue(QtCore.QThreadPool.globalInstance().waitForDone(5000))
+                    app.processEvents()
+                    asked.assert_called_once()
+                self.assertTrue(panel._board.isEnabled() and panel._report.isEnabled())
+                self.assertIn(note, panel._note.text())
+                self.assertEqual(panel._replay.isVisible(), not online)
 
     def test_saved_blocks_hide_capitals_until_feedback_in_both_modes(self):
         """Show neutral labels in the tray, tooltips and draft, e.g. 'Na het lange overleg' gives no start clue."""

@@ -270,17 +270,51 @@ class Panel(QtWidgets.QWidget):
             self._check.setEnabled(bool(selected))
 
     def _submit(self) -> None:
-        """Grade on the spot using the audited solutions."""
+        """Grade on the spot using the audited solutions, or ask about an order that they do not cover."""
 
-        if not self._row or self._row["outcome"] or not self._board.selected:
+        if self._task or not self._row or self._row["outcome"] or not self._board.selected:
+            return
+        row, selected = self._row, self._board.selected
+        elapsed = int((time.monotonic() - self._started) * 1000)
+        if self._engine.needs_review(row, selected):
+            self._hint.setText(i18n.tr('Checking your sentence…'))
+            self._lock(True)
+            self._task = library_workers.BackgroundTask(lambda _report: self._engine.check(row, selected, elapsed))
+            self._task.signals.finished.connect(self._graded)
+            self._task.signals.failed.connect(self._ungraded)
+            QtCore.QThreadPool.globalInstance().start(self._task)
             return
         try:
-            self._row = self._db.word_order.answer(self._row["id"], self._board.selected, int((time.monotonic() - self._started) * 1000))
+            row = self._db.word_order.answer(row["id"], selected, elapsed)
         except ValueError as exc:
-            self._hint.setText(str(exc))
+            self._ungraded(str(exc))
+        else:
+            self._graded(row)
+
+    def _lock(self, on: bool) -> None:
+        """Hold the submitted blocks still during a review, e.g. a late drag cannot change the graded answer."""
+
+        for widget in (self._board, self._check, self._reset, self._report, self._options):
+            widget.setEnabled(not on)
+
+    def _graded(self, row: dict) -> None:
+        """Show saved feedback, or leave it for the next visit if the learner moved on during the review."""
+
+        self._row, self._task = row, None
+        if self._closed:
             return
+        self._lock(False)
         self.activity_changed.emit()
-        self._open_question()
+        if self.isVisible():
+            self._open_question()
+
+    def _ungraded(self, message: str, _trace: str = '') -> None:
+        """Keep the blocks in place for another try, e.g. after the round was replaced elsewhere."""
+
+        self._task = None
+        if not self._closed:
+            self._lock(False)
+            self._hint.setText(message.partition('\n')[0])
 
     def _feedback(self, draft: word_order.Draft, selected: list[int]) -> None:
         """Explain the rule, exclusions and omissions while replaying the block movement."""
@@ -298,6 +332,8 @@ class Panel(QtWidgets.QWidget):
         if grade.solution != list(range(len(draft.tiles))):
             notes.append(i18n.tr('This order also works.') if grade.correct else
                          i18n.tr('The replay uses the valid order closest to your submission.'))
+        if grade.unjudged:
+            notes.append(i18n.tr('AI could not check your order now. It may be valid too, because only the prepared solutions were compared.'))
         if grade.omitted:
             notes.append(i18n.tr('Missing blocks: {blocks}', blocks=' · '.join(draft.bank[idx] for idx in grade.omitted)))
         for idx in grade.excluded:

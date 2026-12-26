@@ -236,6 +236,10 @@ class Error(practice.Content):
     source_forms: list[str] = pd.Field(max_length=8)
 
 
+class WrongLanguage(ValueError):
+    """Mark a grade that corrects into the prompt's language, e.g. German feedback on a requested Italian answer."""
+
+
 class Grade(practice.Content):
     """Persist whole-sentence correctness plus diagnostic word/form evidence; e.g. uncertain judgments stay pending."""
 
@@ -320,12 +324,12 @@ class Grade(practice.Content):
             target = content["learning_text" if direction == "to_learning" else "reference_text"]
             original = verb_practice.normalized(source)
             if original != verb_practice.normalized(target) and verb_practice.normalized(self.corrected) == original:
-                raise ValueError("The correction copies the source instead of translating it into the answer language.")
+                raise WrongLanguage("The correction copies the source instead of translating it into the answer language.")
             if original != verb_practice.normalized(target) and (
                 verb_practice.normalized(self.corrected) == verb_practice.normalized(self.corrected_meaning)
                 or any(verb_practice.normalized(e.correction) == original for e in self.errors)
             ):
-                raise ValueError("Use the answer language for every correction and the source language for its translation.")
+                raise WrongLanguage("Use the answer language for every correction and the source language for its translation.")
         for error in self.errors:
             for form in error.source_forms:
                 if not form.strip() or form not in source:

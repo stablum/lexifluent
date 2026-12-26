@@ -108,6 +108,9 @@ the application's durable background queue, so you can continue immediately.
 Partial comprehension is the proportion of fixed content criteria met; accurate
 paraphrases are accepted and grammar is tracked separately. A 50% content answer
 therefore shows real progress even when the whole answer is not yet correct.
+Each criterion goes to the grader together with its own question. That question
+and the passage decide whether your answer is right. The stored sample answer is
+only a hint, so a right answer also counts when the sample misses the question.
 The grader must return the exact rubric keys and the selected word IDs.
 It receives each selected word's forms from the passage. A negative word
 rating requires those forms in the learner's reply. A genuine lexical mix-up
@@ -120,11 +123,11 @@ uncertain assessment stays pending for the learner to retry.
 Pending or failed corrections have no fabricated zero score. If the grader
 repeats an incomplete answer unchanged, feedback shows the reviewed example
 instead. To count against writing accuracy, a language failure needs a
-specific grammar or spelling change, a reordering of the same words or a
-verified vocabulary correction. A factual substitution alone leaves writing
-accuracy unassessed. If the grader identifies a spelling mistake whose
-single edit exactly reproduces the corrected answer, a contradictory
-language pass is corrected while full comprehension credit is preserved.
+specific grammar or spelling change, a reordering that keeps most of the
+words or a verified vocabulary correction. A factual substitution alone leaves
+writing accuracy unassessed. The language verdict always agrees with the
+corrections listed below it. One listed grammar, spelling or word order mistake
+is enough for **language errors corrected**, whatever the content score.
 Corrections retain localized
 hover annotations, rubric points, explanations and supporting evidence.
 Independent dictionary-check failures retain the semantic

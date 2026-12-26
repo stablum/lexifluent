@@ -146,12 +146,28 @@ class WritingTests(unittest.TestCase):
             self.assertEqual(fields["words"]["maxItems"], 0)
             self.assertEqual(fields["criteria"]["minItems"], 2)
             self.assertIn("response_error", json.loads(retry["input"]))
+            sent = json.loads(first["input"])
+            self.assertEqual(sent["criteria"], [dict(key=item.key, question=question.prompt, sample_answer=item.text)
+                                                for item in question.rubric])
+            self.assertFalse({"rubric", "answer"} & sent["question"].keys())
             grade.confident = False
             call.reset_mock()
             call.side_effect = [{"output_text": grade.model_dump_json()}]
             with self.assertRaisesRegex(ValueError, "uncertain"):
                 generator.grade(document)
             call.assert_called_once()
+
+    def test_each_criterion_carries_its_own_question(self):
+        """Replay the HP's sample answer that missed its question, e.g. 'Wen brauchte der Vermummte?'."""
+        passage = self.provider.generate(dict(options=self.opts.model_dump(), words=[]))
+        question = passage.questions[-1]
+        question.prompt = "Wen brauchte der Vermummte? Warum kam er nicht hinein?"
+        document = dict(paragraphs=passage.paragraphs, question=question.model_dump(), learner_answer="Den Mann mit dem Schlüssel.")
+        reply = {"output_text": self.provider.grade(document).model_dump_json()}
+        with mock.patch("lexifluent.openai_client.responses_api_request", return_value=reply) as call:
+            comprehension_generate.Generator(pair=self.db.pair).grade(document)
+        criteria = json.loads(call.call_args.args[1]["input"])["criteria"]
+        self.assertEqual([item["question"] for item in criteria], ["Wen brauchte der Vermummte?", "Warum kam er nicht hinein?"])
 
     def test_bad_optional_word_spans_never_repeat_a_content_grade(self):
         """Replay the HP correction of Koffer to Buch, including the German span in the Italian field."""
@@ -201,8 +217,23 @@ class WritingTests(unittest.TestCase):
             result.ground_feedback(document)
             self.assertEqual(result.errors, [typo])
             self.assertEqual(result.score, 1)
-        self.assertFalse(grade.language_correct)
-        self.assertTrue(paraphrase.language_correct)
+            self.assertFalse(result.language_correct)
+
+    def test_language_label_agrees_with_the_errors_below_it(self):
+        """Replay the HP's 'language correct' above two grammar corrections of a partly right answer."""
+        passage = self.provider.generate(dict(options=self.opts.model_dump(), words=[]))
+        answer = "Er bittet um Hilfe, weil er kann das Tor nicht öffnen."
+        document = dict(question=passage.questions[-1].model_dump(), learner_answer=answer)
+        clause, fixed = "weil er kann das Tor nicht öffnen", "weil er das Tor nicht öffnen konnte"
+        cases = (("grammar", "bittet", "bat", False), ("grammar", clause, fixed, False), ("word_order", clause, fixed, False),
+                 ("word_order", "Hilfe", "Geld", True), ("meaning", "Hilfe", "Geld", True), ("grammar", "Hilfe", "Hilfe", True))
+        for kind, evidence, correction, correct in cases:
+            with self.subTest(kind=kind, evidence=evidence):
+                grade = self.provider.grade(document)
+                self.assertEqual((grade.score, grade.language_correct), (.5, True))
+                grade.errors = [comp.Error(kind=kind, evidence=evidence, correction=correction, explanation="Im Text steht es anders.")]
+                grade.ground_feedback(document)
+                self.assertEqual(grade.language_correct, correct)
 
     def test_audit_cannot_approve_an_unasked_rubric_requirement(self):
         """Repair only a question with a hidden demand, e.g. repeating context already in the prompt."""

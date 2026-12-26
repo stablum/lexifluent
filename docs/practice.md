@@ -1047,7 +1047,10 @@ grader replaces the entire reply with the approved answer, Lexifluent can
 reconnect missing word IDs when the error cites the entire source sentence
 or every target's exact source forms. When a word was entirely omitted and the grader cannot assess its
 form, its individual inflections also remain unassessed. If the provider swaps the two audited sentences
-exactly, Lexifluent restores the requested answer language. It can also use
+exactly, Lexifluent restores the requested answer language. Each request names
+the language that your answer has to be in. If a correction still comes back in
+the other language, it is discarded and the repair starts again from your
+answer. Lexifluent can also use
 the approved pair when every target meaning failed, both feedback fields
 repeat the same text, a correction quotes the entire prompt and there are
 no vocabulary additions. A copied source
@@ -1055,7 +1058,7 @@ sentence cannot serve as the translation when the audited texts differ.
 Persistent disagreement, uncertainty and unresolved provider failures leave
 the saved attempt pending for **Retry correction**. They do not lower your
 score. [Adaptive text routing](ai-providers.md#adaptive-text-routing) picks the
-provider for the retry. New translation corrections record grading policy version 10.
+provider for the retry. New translation corrections record grading policy version 11.
 
 The first typed attempt and its queue entry commit **together before correction
 starts**. One application-owned worker corrects queued sentences in submission
@@ -1271,9 +1274,19 @@ word and meaning. Either issue can veto a fluent translation. That check
 costs additional provider quota.
 Each proposed alternative needs its own approval. If another set of blocks
 also works, the exercise is ambiguous and gets rejected. Every accepted
-order must use each required block exactly once. **Check answer** grades
-locally. For a wrong
-answer, the dark, color-outlined blocks move along curved paths within **Your
+order must use each required block exactly once.
+
+**Check answer** compares your sentence with the reviewed orders on your
+computer, so most results appear at once. Preparation often reviews only one
+order, although several can be right. If you used exactly the required blocks
+in an order that was not reviewed, a short AI request decides whether it is
+correct too. For example, *Die Schwester brachte damals den Kuchen* is as good
+as *Damals brachte die Schwester den Kuchen*. The blocks stay locked while you
+wait, for up to 45 seconds. An approval counts for that answer only and does
+not change the exercise. If no provider answers, only the reviewed orders
+count, and the feedback says that your order may be valid too.
+
+For a wrong answer, the dark, color-outlined blocks move along curved paths within **Your
 sentence**, starting in your submitted order. Extra blocks move out and
 missing blocks slide in. Replay the movement or scrub through it with the
 slider. Select **Arrow diagram** to compare the two orders with colored arrows.

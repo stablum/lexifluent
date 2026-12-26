@@ -7,15 +7,19 @@ import operator
 import random
 import time
 
-from lexifluent import ai_performance
+from lexifluent import ai_http, ai_performance
 from lexifluent import ai_profiles, i18n
 from lexifluent import openai_client
 from lexifluent import practice
 from lexifluent import practice_ready
 from lexifluent import practice_round, practice_tracks
+from lexifluent import task_cancel
 from lexifluent import word_order
 from lexifluent import word_order_generate
 from lexifluent import word_select
+
+
+_REVIEW_SECONDS = 45  # The learner waits for this answer, so an outage must not take minutes.
 
 
 class Service:
@@ -73,6 +77,27 @@ class Service:
         if background:
             return self._db.stock.stage("word_order", opts, questions)
         return self._db.word_order.create(opts, questions, review.document())
+
+    @staticmethod
+    def needs_review(row: dict, blocks: list[int]) -> bool:
+        """Tell instant answers from new orders, e.g. a sentence with a distractor needs no request."""
+
+        verdict = word_order.Verdict.model_validate_json(row["validation_json"])
+        return verdict.leaves_open(word_order.Draft.model_validate_json(row["body_json"]), blocks)
+
+    def check(self, row: dict, blocks: list[int], elapsed_ms: int) -> dict:
+        """Ask about a new order before scoring it, e.g. preparation listed only one of two valid sentences."""
+
+        draft = word_order.Draft.model_validate_json(row["body_json"])
+        track = practice_tracks.Track.for_options("word_order", word_order.Options(variant=row["variant"]))
+        try:
+            with ai_performance.exercise(track.value, self._db.pair, "grade"), ai_http.budget(_REVIEW_SECONDS):
+                valid = self._provider.judge(draft, blocks)
+        except task_cancel.CancelledError:
+            raise
+        except Exception:
+            valid = None  # Practice continues offline, using the prepared solutions.
+        return self._db.word_order.answer(row["id"], blocks, elapsed_ms, valid=valid)
 
     def _prepare(self, rows, build, stock, patterns, policy) -> dict:
         """Keep checked variants on outage, and never pay to regenerate untouched stock."""

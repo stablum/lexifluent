@@ -74,7 +74,7 @@ CREATE INDEX IF NOT EXISTS idx_word_order_presented ON word_order_presentations(
 """
 
 _PRESENTATION = """
-SELECT p.*,q.body_json,q.validation_json,q.flagged_at,s.status
+SELECT p.*,q.body_json,q.validation_json,q.flagged_at,q.variant,s.status
 FROM word_order_presentations p JOIN word_order_questions q ON q.id=p.question_id
 JOIN word_order_sessions s ON s.id=p.session_id
 """
@@ -220,8 +220,8 @@ class WordOrderDb(catalog.Repo):
             conn.execute("UPDATE word_order_presentations SET draft_json=? WHERE id=? AND outcome IS NULL AND shown_at IS NOT NULL",
                          (json.dumps(blocks), presentation_id))
 
-    def answer(self, presentation_id: int, blocks: list[int], elapsed_ms: int) -> dict:
-        """Score and save one immutable submission, even if Check is clicked twice."""
+    def answer(self, presentation_id: int, blocks: list[int], elapsed_ms: int, *, valid: bool | None = None) -> dict:
+        """Score and save one immutable submission, e.g. valid=True accepts an order that preparation missed."""
 
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
@@ -234,7 +234,12 @@ class WordOrderDb(catalog.Repo):
                 raise ValueError("This sentence builder round has ended")
             draft = word_order.Draft.model_validate_json(row["body_json"])
             verdict = word_order.Verdict.model_validate_json(row["validation_json"])
+            new = verdict.leaves_open(draft, blocks)
+            if new and valid:
+                # One opinion covers this answer only. Stored solutions also serve as corrections, so they need a full audit.
+                verdict.orders.append(blocks)
             grade = word_order.grade(draft, verdict, blocks)
+            grade.unjudged = new and valid is None
             conn.execute("UPDATE word_order_presentations SET answer_json=?,answered_at=?,elapsed_ms=?,outcome=?,grade_json=? WHERE id=?",
                          (json.dumps(blocks), time.time(), elapsed_ms, "correct" if grade.correct else "wrong",
                           grade.model_dump_json(), presentation_id))

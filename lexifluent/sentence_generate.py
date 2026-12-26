@@ -18,7 +18,7 @@ from lexifluent import vocabulary_learning as learning
 
 ROLE_PROMPT_VERSION = 3  # First bilingual policy with explicit language roles in the provider request.
 PROMPT_VERSION = ROLE_PROMPT_VERSION
-GRADE_VERSION = 10
+GRADE_VERSION = 11
 _MEANING = (
     "Preserve every detail in both directions, including supporting details outside the saved vocabulary: "
     "who did what to whom, where, when, how, why, and any condition, qualifier, negation, or quantity. "
@@ -260,7 +260,11 @@ class SentenceGenerator(learning.GradingGenerator):
         source = exercise["reference_text" if writing_learning else "learning_text"]
         target = exercise["learning_text" if writing_learning else "reference_text"]
         languages = ('<learning>', '<reference>') if writing_learning else ('<reference>', '<learning>')
-        roles = (f"Write corrected and every error correction in {languages[0]}. "
+        # Models otherwise assume that every answer belongs in the language being learned.
+        roles = (f"The exercise shows a {languages[1]} sentence and asks for its {languages[0]} translation. "
+                 f"learner_answer is that translation, so {languages[0]} is the REQUIRED answer language. "
+                 f"Never object that the answer is in {languages[0]}, and never ask for {languages[1]} instead. "
+                 f"Write corrected and every error correction in {languages[0]}. "
                  f"Write corrected_meaning and copy source_forms in {languages[1]}. "
                  "If the answer is unrelated, use the approved target sentence as corrected and the original source "
                  "as corrected_meaning. Never translate an unrelated learner reply as its own correction. ")
@@ -282,6 +286,8 @@ class SentenceGenerator(learning.GradingGenerator):
                 if grade is not None and not grade.confident:
                     raise
                 reason = str(exc)
+                if isinstance(exc, sentences.WrongLanguage):
+                    grade = None  # Repairing this proposal would repeat its mistake about the languages.
             else:
                 if not grade.correct:
                     if verb_practice.normalized(grade.corrected) == verb_practice.normalized(target):
