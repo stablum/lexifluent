@@ -20,6 +20,7 @@ from PySide6 import QtWidgets
 from tests import comprehension_fixtures as fixtures
 from tests import listening_fixtures as speech
 from tests import sentence_fixtures
+from lexifluent import ai_http
 from lexifluent import library_workers
 from lexifluent import comprehension as comp
 from lexifluent import comprehension_service
@@ -139,6 +140,23 @@ class ComprehensionFlowTests(unittest.TestCase):
                 self.assertEqual(saved.level, level)
                 reopened = type(control)(self.db, direction)
                 self.assertEqual(reopened.options().level, level)
+
+    def test_provider_refusal_names_the_cause_without_its_message(self):
+        """Tell limits from a refused key, e.g. a raw reply that quotes the passage stays off the page."""
+
+        panel = self._panel()
+        cases = {429: 'reached their limits', 402: 'reached their limits', 401: 'Access denied', 403: 'Access denied',
+                 500: 'Your previous answers and prepared text are saved'}
+        for status, hint in cases.items():
+            refusal = ai_http.RequestError('Private passage', status=status)
+            with (self.subTest(status=status), mock.patch.object(self.engine, 'start', side_effect=refusal),
+                  mock.patch.object(panel._view.card, 'idle', wraps=panel._view.card.idle) as idle):
+                panel._new()
+                self._wait(lambda: panel._run.phase == 'error')
+                title, message = idle.call_args.args
+                self.assertEqual(title, 'Preparation failed')
+                self.assertIn(hint, message)
+                self.assertNotIn('Private', message)
 
     def test_resumed_listening_round_shows_its_own_counts_in_round_options(self):
         """An eight-question round keeps its answer while the next text uses the saved four-question mix."""

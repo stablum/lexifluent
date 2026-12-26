@@ -10,6 +10,7 @@ import pydantic as pd
 from PySide6 import QtCore
 from PySide6 import QtWidgets
 
+from lexifluent import ai_http
 from lexifluent import i18n
 from lexifluent import comprehension as comp
 from lexifluent import comprehension_service
@@ -17,6 +18,13 @@ from lexifluent import library_checks
 from lexifluent import library_comprehension_view
 from lexifluent import library_preparation
 from lexifluent import library_workers
+
+
+_LIMITED = i18n.mark('The AI providers are busy or have reached their limits. Completed parts are saved. '
+                     'Try again later or add another provider.')
+_DENIED = i18n.mark('Access denied. Check the API key, account and permissions.')
+# Name the cause by HTTP status alone, because the provider's own message may echo private text.
+_REFUSALS = {401: _DENIED, 402: _LIMITED, 403: _DENIED, 429: _LIMITED}
 
 
 class Run(pd.BaseModel):
@@ -166,13 +174,17 @@ class Panel(QtWidgets.QWidget):
         fresh = self._run.fresh
 
         def prepare(report):
-            """Show quality failures separately from transport or audio failures."""
+            """Show quality failures and provider refusals separately from transport or audio failures."""
 
             try:
                 if automatic and self.load_round:
                     return self.load_round(opts, self._engine, report, fresh=fresh)
                 return self._engine.start(opts, report, cached_first=cached and not fresh, fresh=fresh)
             except (comp.DraftRejected, comp.AuditIncomplete) as err:
+                return err
+            except ai_http.RequestError as err:
+                if err.status not in _REFUSALS:
+                    raise
                 return err
 
         task = library_workers.BackgroundTask(prepare)
@@ -198,6 +210,9 @@ class Panel(QtWidgets.QWidget):
         if isinstance(result, comp.DraftRejected):
             self._rest(i18n.tr('Preparation failed'),
                        i18n.tr('The text and questions did not pass the independent review. Try again for a new draft.'))
+            return
+        if isinstance(result, ai_http.RequestError):
+            self._rest(i18n.tr('Preparation failed'), i18n.tr(_REFUSALS[result.status]))
             return
         self._run.session, self._run.phase = result, 'ready'
         self._run.fresh = False

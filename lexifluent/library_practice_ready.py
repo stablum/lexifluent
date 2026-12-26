@@ -12,6 +12,7 @@ import time
 
 from PySide6 import QtCore
 
+from lexifluent import ai_http
 from lexifluent import i18n
 from lexifluent import language_pairs
 from lexifluent import library_requests
@@ -186,6 +187,8 @@ class PracticeReady(QtCore.QObject):
             if cooling_down and not (status["lease_until"] > now and practice_ready.owner_alive(status["owner"])):
                 if reason == "incomplete":
                     raise practice_round.NothingToPractice("no_questions", status["error"])
+                if reason.isdecimal():
+                    raise ai_http.RequestError(status["error"], status=int(reason))
                 if reason and reason != "transient":
                     raise practice_round.NothingToPractice(reason, status["error"])
                 raise RuntimeError(status["error"])

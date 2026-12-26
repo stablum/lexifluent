@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest import mock
 from urllib import error
 
-from lexifluent import ai_health, ai_http, ai_profiles, ai_quota, openai_client, task_cancel
+from lexifluent import ai_health, ai_http, ai_profiles, ai_quota, openai_client, practice_ai, task_cancel
 
 
 def _profiles():
@@ -268,9 +268,69 @@ class RoutingTests(unittest.TestCase):
                     ai_quota.route(chain, send)
                 self.assertEqual([c.args[0] for c in send.call_args_list], list(chain[:2]))
                 if failure.status == 403:
-                    with self.assertRaisesRegex(ai_http.RequestError, "403"):
+                    # The limited peer recovers first, so report its status rather than the lasting refusal.
+                    with self.assertRaisesRegex(ai_http.RequestError, "waiting") as blocked:
                         ai_quota.route(chain, send)
+                    self.assertEqual(blocked.exception.status, 429)
                     self.assertEqual(send.call_count, 2)
+                    self.now += 61
+                    send.side_effect = failure
+                    with self.assertRaisesRegex(ai_http.RequestError, "forbidden"):
+                        ai_quota.route(chain, send)
+                    with self.assertRaisesRegex(ai_http.RequestError, "after HTTP 403"):
+                        ai_quota.route(chain, send)
+                    self.assertNotIn(mock.call(ai_profiles.ENV), send.call_args_list)
+
+    def test_preparation_outlasts_short_limits(self):
+        """Wait a minute for busy GLM models, but never for tomorrow's allowance, e.g. beside a used-up Cloudflare."""
+        zai = ai_profiles.Profile.edited("zai", ai_profiles.Provider.ZAI, "", "fake")._replace(id="flash")
+        chain = (self.chain[4], zai, zai._replace(id="air", model="glm-4.5-flash"))
+        settings = ai_profiles.Settings(chain, tuple(p.id for p in chain))
+        args = argparse.Namespace(_ai_settings=settings, openai_max_retries=0, openai_timeout=90)
+        args = ai_profiles.for_purpose(args, ai_profiles.Purpose.PRACTICE)
+        clock = mock.Mock()
+        clock.monotonic.side_effect = lambda: self.now
+
+        def sleep(seconds):
+            """Advance the shared clock, e.g. until the busy models accept work again."""
+            self.now += seconds
+
+        clock.sleep.side_effect = sleep
+        used = ai_http.RequestError("daily free allocation", status=429)
+        denied = ai_http.RequestError("forbidden", status=403)
+        busy = ai_http.UpstreamLimit("overloaded", status=429)
+        for refusal in (used, denied):
+            # In the second round only GLM is tried, and its limit must outrank Cloudflare's lasting refusal.
+            with (self.subTest(refusal=refusal), mock.patch.object(ai_health, "current", ai_health.Router()),
+                  mock.patch.object(practice_ai, "time", clock),
+                  mock.patch.object(openai_client, "_generate", side_effect=[refusal, *[busy] * 4, {}]) as send):
+                clock.sleep.reset_mock()
+                # Another exercise has just found every profile blocked.
+                with self.assertRaises(ai_http.UpstreamLimit), ai_http.budget(90):
+                    openai_client.responses_api_request(args, {"input": ""})
+                self.assertEqual(practice_ai.StructuredGenerator._prepare(args, {"input": ""}), {})
+                self.assertEqual(clock.sleep.call_args_list, [mock.call(60)] * 2)
+                self.assertEqual(send.call_count, 6)
+        limit = ai_http.RequestError("limit", status=429, retry_after="3600")
+        with (mock.patch.object(ai_health, "current", ai_health.Router()), mock.patch.object(practice_ai, "time", clock),
+              mock.patch.object(openai_client, "_generate", side_effect=limit) as send):
+            clock.sleep.reset_mock()
+            with self.assertRaisesRegex(ai_http.RequestError, "limit"):
+                practice_ai.StructuredGenerator._prepare(args, {"input": ""})
+            clock.sleep.assert_not_called()
+            self.assertEqual(send.call_count, 3)
+
+    def test_zai_preparation_stays_below_its_parallel_limit(self):
+        """A third passage waits its turn without paid spillover, while a correction may still try."""
+        zai = ai_profiles.Profile.edited("zai", ai_profiles.Provider.ZAI, "", "fake")
+        chain, router = (zai, ai_profiles.ENV), ai_health.current
+        with ai_http.preparing.set(True):
+            first, _ = (router.choose(chain, "practice", explore=False) for _ in range(2))
+            self.assertIsNone(router.choose(chain, "practice", explore=False))
+            self.assertEqual(router.cooldown(chain), 0)
+            router.finish(first, "practice", 1, 200, 0)
+            self.assertEqual(router.choose(chain, "practice", explore=False).profile, zai)
+        self.assertEqual(router.choose(chain, "practice", explore=False).profile, zai)
 
     def test_timed_practice_retries_invalid_structure_once_with_free_peer(self):
         """Recover one malformed reply in the current budget, e.g. a missing paraphrase review."""

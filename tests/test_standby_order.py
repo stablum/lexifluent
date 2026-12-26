@@ -187,6 +187,23 @@ class StandbyTests(unittest.TestCase):
         session = ready.load_round(self.track, opts, engine, lambda _: None, fresh=False)
         self.assertEqual(self.db.word_order.summary(session)["planned"], opts.count)
 
+    def test_entry_keeps_the_status_of_a_background_refusal(self):
+        """Tell a rate limit from a refused key after the worker has ended, e.g. to name the cause on the page."""
+        for status in (429, 401):
+            provider = test_word_order.Provider()
+            engine = word_order_service.Service(self.db, provider)
+            opts = word_order.Options(count=1)
+            ready = library_practice_ready.PracticeReady(self.db, modes={"word_order": (opts, engine)})
+            self.addCleanup(ready.stop)
+            ready._timer.stop()
+            self.db.prep.reconsider(self.track.value)
+            refusal = ai_http.RequestError("Refused", status=status)
+            with self.subTest(status=status), mock.patch.object(provider, "generate", side_effect=refusal):
+                ready.prepare(lambda _: None)
+                with self.assertRaisesRegex(ai_http.RequestError, "Refused") as failure:
+                    ready.load_round(self.track, opts, engine, lambda _: None, fresh=False)
+                self.assertEqual(failure.exception.status, status)
+
     def test_join_shows_worker_age_and_progress_immediately(self):
         """A panel opened after 75 seconds should not make a running job look newly started."""
         label = QtWidgets.QLabel()

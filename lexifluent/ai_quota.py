@@ -34,7 +34,11 @@ def route(chain, send, *, task=ai_profiles.Purpose.TRANSLATION, usable=None):
             control.checkpoint()
         if ai_http.remaining() <= 0:
             raise ai_http.DeadlineExceeded()
-        choice = router.pin(chain[0]) if pinned else router.choose(pending, task, explore=last is None)
+        try:
+            choice = router.pin(chain[0]) if pinned else router.choose(pending, task, explore=last is None)
+        except ai_http.RequestError as exc:
+            # Only denied profiles are left. A limit hit just now ends sooner, so callers can wait for it.
+            raise last or exc
         if not choice:
             break
         profile = choice.profile

@@ -214,12 +214,14 @@ class ComprehensionService:
         skills = self._db.comprehension.skills(opts.direction.value)
         document = dict(options=json.loads(opts.content_key()), words=words, weak_skills=skills,
                         recent_titles=self._db.comprehension.recent(), previous_rejection=reason)
-        report(i18n.tr('Preparing a passage with exactly the requested questions…'))
+        message = i18n.tr('Preparing a passage with exactly the requested questions…')
+        report(message)
         pid = pending['id'] if pending else None
 
         def save(draft):
             """Keep the original candidate snapshot and passage ID through interrupted writing."""
             nonlocal pid
+            report(message)  # Renews the lease, because a request may wait minutes for a rate limit.
             if pid is None:
                 pid = self._db.comprehension.cache(draft, opts, words, self.policy)
             else:

@@ -328,6 +328,8 @@ def preparing(db, track: str, report):
             isinstance(exc, ai_http.RequestError) and exc.status in {408, 500, 502, 503, 504}
         ):
             reason = "transient"
+        elif isinstance(exc, ai_http.RequestError) and exc.status:
+            reason = str(exc.status)  # Lets a page name the cause later, e.g. a rate limit or a refused key.
         raise
     finally:
         with _live_lock:

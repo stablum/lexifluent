@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lexifluent VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-26 19:18+0100\n"
+"POT-Creation-Date: 2026-12-26 19:22+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -181,7 +181,7 @@ msgstr ""
 msgid "API profile"
 msgstr ""
 
-#: lexifluent/ai_probe.py:92
+#: lexifluent/ai_probe.py:92 lexifluent/library_comprehension.py:25
 msgid "Access denied. Check the API key, account and permissions."
 msgstr ""
 
@@ -731,7 +731,7 @@ msgstr ""
 msgid "Checking words {slots}/{total}"
 msgstr ""
 
-#: lexifluent/comprehension_service.py:267
+#: lexifluent/comprehension_service.py:269
 msgid "Checking your answer and the meanings of words used…"
 msgstr ""
 
@@ -793,7 +793,7 @@ msgstr ""
 msgid "Choose an answer"
 msgstr ""
 
-#: lexifluent/library_practice_ready.py:167
+#: lexifluent/library_practice_ready.py:168
 msgid "Choose an available voice in Configure voices."
 msgstr ""
 
@@ -913,7 +913,7 @@ msgstr ""
 msgid "Completed at least two rounds today"
 msgstr ""
 
-#: lexifluent/library_comprehension.py:222 lexifluent/library_word_order.py:218
+#: lexifluent/library_comprehension.py:237 lexifluent/library_word_order.py:218
 msgid "Completed parts remain available."
 msgstr ""
 
@@ -935,14 +935,14 @@ msgstr ""
 msgid "Comprehension"
 msgstr ""
 
-#: lexifluent/library_comprehension.py:433
+#: lexifluent/library_comprehension.py:448
 #, python-brace-format
 msgid ""
 "Comprehension {score} · {correct} fully correct. Choose an earlier question on the left or start "
 "a new text."
 msgstr ""
 
-#: lexifluent/library_comprehension.py:316
+#: lexifluent/library_comprehension.py:331
 #, python-brace-format
 msgid "Comprehension {score} · {correct}/{graded} fully correct · {unseen} unseen corrections"
 msgstr ""
@@ -1875,7 +1875,7 @@ msgstr ""
 msgid "Increase interface font size"
 msgstr ""
 
-#: lexifluent/comprehension_service.py:289
+#: lexifluent/comprehension_service.py:291
 msgid "Independently checking new word meanings…"
 msgstr ""
 
@@ -2172,7 +2172,7 @@ msgstr ""
 msgid "Loading models…"
 msgstr ""
 
-#: lexifluent/practice_ready.py:359 lexifluent/practice_ready.py:367
+#: lexifluent/practice_ready.py:361 lexifluent/practice_ready.py:369
 msgid "Loading your prepared round…"
 msgstr ""
 
@@ -2437,7 +2437,7 @@ msgstr ""
 msgid "New sentence round"
 msgstr ""
 
-#: lexifluent/library_comprehension.py:439
+#: lexifluent/library_comprehension.py:454
 msgid "New text"
 msgstr ""
 
@@ -2457,7 +2457,7 @@ msgstr ""
 msgid "News and public life"
 msgstr ""
 
-#: lexifluent/library_comprehension.py:276
+#: lexifluent/library_comprehension.py:291
 msgid "Next"
 msgstr ""
 
@@ -3022,12 +3022,12 @@ msgstr ""
 msgid "Preparation cancelled."
 msgstr ""
 
-#: lexifluent/library_comprehension.py:195 lexifluent/library_comprehension.py:199
-#: lexifluent/library_comprehension.py:215
+#: lexifluent/library_comprehension.py:207 lexifluent/library_comprehension.py:211
+#: lexifluent/library_comprehension.py:215 lexifluent/library_comprehension.py:230
 msgid "Preparation failed"
 msgstr ""
 
-#: lexifluent/library_comprehension.py:222
+#: lexifluent/library_comprehension.py:237
 msgid "Preparation paused"
 msgstr ""
 
@@ -3051,7 +3051,7 @@ msgstr ""
 msgid "Preparing a passage with exactly the requested questions…"
 msgstr ""
 
-#: lexifluent/comprehension_service.py:253
+#: lexifluent/comprehension_service.py:255
 msgid "Preparing and checking speech clips…"
 msgstr ""
 
@@ -3104,7 +3104,7 @@ msgstr ""
 msgid "Preparing speech translation"
 msgstr ""
 
-#: lexifluent/library_comprehension.py:156
+#: lexifluent/library_comprehension.py:164
 msgid "Preparing text…"
 msgstr ""
 
@@ -3139,7 +3139,7 @@ msgstr ""
 msgid "Preparing {name} for this sentence…"
 msgstr ""
 
-#: lexifluent/library_practice_ready.py:218 lexifluent/library_written.py:184
+#: lexifluent/library_practice_ready.py:221 lexifluent/library_written.py:184
 #, python-brace-format
 msgid "Preparing {value}…"
 msgstr ""
@@ -3154,7 +3154,7 @@ msgid "Preparing · Download · Audio · Speech-to-text · Translation · Final 
 msgstr ""
 
 #: lexifluent/library_preparation.py:22 lexifluent/library_word_quiz.py:250
-#: lexifluent/library_written.py:185 lexifluent/practice_ready.py:373
+#: lexifluent/library_written.py:185 lexifluent/practice_ready.py:375
 msgid "Preparing…"
 msgstr ""
 
@@ -3302,7 +3302,7 @@ msgstr ""
 msgid "Read aloud"
 msgstr ""
 
-#: lexifluent/library_comprehension.py:77
+#: lexifluent/library_comprehension.py:85
 msgid "Read or listen to a passage and answer the questions."
 msgstr ""
 
@@ -3595,7 +3595,7 @@ msgstr ""
 msgid "Report question"
 msgstr ""
 
-#: lexifluent/library_comprehension.py:478 lexifluent/library_comprehension_view.py:204
+#: lexifluent/library_comprehension.py:493 lexifluent/library_comprehension_view.py:204
 msgid "Report text or question"
 msgstr ""
 
@@ -3694,7 +3694,7 @@ msgstr ""
 msgid "Return to Word quiz to continue."
 msgstr ""
 
-#: lexifluent/library_comprehension.py:208
+#: lexifluent/library_comprehension.py:223
 msgid "Return to begin."
 msgstr ""
 
@@ -3731,7 +3731,7 @@ msgstr ""
 msgid "Rewrite a Dutch sentence for a new subject, tense or situation."
 msgstr ""
 
-#: lexifluent/library_comprehension.py:432 lexifluent/library_word_order.py:245
+#: lexifluent/library_comprehension.py:447 lexifluent/library_word_order.py:245
 #: lexifluent/library_word_quiz.py:555
 msgid "Round complete"
 msgstr ""
@@ -3782,7 +3782,7 @@ msgstr ""
 msgid "Save cancelled. Changes are still unsaved."
 msgstr ""
 
-#: lexifluent/library_practice_ready.py:165 lexifluent/word_order_service.py:38
+#: lexifluent/library_practice_ready.py:166 lexifluent/word_order_service.py:38
 msgid "Save some words with translations first."
 msgstr ""
 
@@ -4271,7 +4271,7 @@ msgstr ""
 msgid "Submit answer"
 msgstr ""
 
-#: lexifluent/library_comprehension.py:276
+#: lexifluent/library_comprehension.py:291
 msgid "Submit answer and continue"
 msgstr ""
 
@@ -4373,7 +4373,7 @@ msgstr ""
 msgid "Text provider order"
 msgstr ""
 
-#: lexifluent/library_comprehension.py:484
+#: lexifluent/library_comprehension.py:499
 msgid "Text reported"
 msgstr ""
 
@@ -4384,6 +4384,12 @@ msgstr ""
 
 #: lexifluent/library_comprehension_controls.py:52
 msgid "Text type"
+msgstr ""
+
+#: lexifluent/library_comprehension.py:23
+msgid ""
+"The AI providers are busy or have reached their limits. Completed parts are saved. Try again "
+"later or add another provider."
 msgstr ""
 
 #: lexifluent/library_voice_controls.py:100
@@ -4406,7 +4412,7 @@ msgstr ""
 msgid "The replay uses the valid order closest to your submission."
 msgstr ""
 
-#: lexifluent/library_comprehension.py:196
+#: lexifluent/library_comprehension.py:208
 msgid "The review was incomplete. Try again to recheck the saved draft."
 msgstr ""
 
@@ -4426,11 +4432,11 @@ msgstr ""
 msgid "The sentence you heard"
 msgstr ""
 
-#: lexifluent/comprehension_service.py:189 lexifluent/library_comprehension.py:156
+#: lexifluent/comprehension_service.py:189 lexifluent/library_comprehension.py:164
 msgid "The text and all questions are independently checked."
 msgstr ""
 
-#: lexifluent/library_comprehension.py:200
+#: lexifluent/library_comprehension.py:212
 msgid "The text and questions did not pass the independent review. Try again for a new draft."
 msgstr ""
 
@@ -4662,7 +4668,7 @@ msgstr ""
 msgid "Travel and directions"
 msgstr ""
 
-#: lexifluent/library_comprehension.py:239 lexifluent/library_word_quiz.py:295
+#: lexifluent/library_comprehension.py:254 lexifluent/library_word_quiz.py:295
 #: lexifluent/library_word_quiz.py:311 lexifluent/library_word_quiz.py:319
 #: lexifluent/library_workspaces.py:35 lexifluent/library_written.py:234
 #: lexifluent/library_written.py:385
@@ -5038,7 +5044,7 @@ msgstr ""
 msgid "Well understood"
 msgstr ""
 
-#: lexifluent/library_comprehension.py:478
+#: lexifluent/library_comprehension.py:493
 msgid "What is wrong?"
 msgstr ""
 
@@ -5208,7 +5214,7 @@ msgstr ""
 msgid "Your answer"
 msgstr ""
 
-#: lexifluent/library_comprehension.py:432
+#: lexifluent/library_comprehension.py:447
 msgid "Your answers are saved"
 msgstr ""
 
@@ -5234,7 +5240,7 @@ msgstr ""
 msgid "Your practice history will appear here"
 msgstr ""
 
-#: lexifluent/library_comprehension.py:215
+#: lexifluent/library_comprehension.py:230
 msgid "Your previous answers and prepared text are saved. Try again."
 msgstr ""
 
@@ -5259,7 +5265,7 @@ msgstr ""
 msgid "Your sentence targets and writing reviews are not due yet. Try early practice if you wish."
 msgstr ""
 
-#: lexifluent/library_comprehension.py:484
+#: lexifluent/library_comprehension.py:499
 msgid "Your submitted answers remain in your activity but no longer count toward scores."
 msgstr ""
 
@@ -5267,7 +5273,7 @@ msgstr ""
 msgid "Your text"
 msgstr ""
 
-#: lexifluent/library_comprehension.py:208
+#: lexifluent/library_comprehension.py:223
 msgid "Your text is ready"
 msgstr ""
 
@@ -5612,7 +5618,7 @@ msgid ""
 "forms due · {pending} awaiting correction"
 msgstr ""
 
-#: lexifluent/library_comprehension.py:324
+#: lexifluent/library_comprehension.py:339
 #, python-brace-format
 msgid "{submitted}/{planned} submitted · {value} pending · {unseen} unseen corrections"
 msgstr ""

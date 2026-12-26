@@ -8,16 +8,20 @@ from __future__ import annotations
 import argparse
 import contextlib
 import json
+import time
 from collections.abc import Collection
 from typing import Literal
 
 import pydantic as pd
 
-from lexifluent import ai_http, ai_profiles
+from lexifluent import ai_health, ai_http, ai_profiles
 from lexifluent import cfg
 from lexifluent import language_pairs
 from lexifluent import openai_client
 from lexifluent import task_cancel
+
+
+_PATIENCE = 180  # Seconds one request may wait for a free slot, e.g. not until a daily allowance resets.
 
 
 class StructuredGenerator:
@@ -74,10 +78,31 @@ class StructuredGenerator:
         if timeout is not None:
             args = argparse.Namespace(**vars(self._args))
             args.openai_timeout = timeout
-        # A socket timeout alone resets every time the provider sends another byte.
-        limit = ai_http.budget(min(90, args.openai_timeout)) if ai_http.preparing.get() else contextlib.nullcontext()
-        with limit:
-            result = openai_client.responses_api_request(args, payload)
+        result = self._prepare(args, payload) if ai_http.preparing.get() else openai_client.responses_api_request(args, payload)
         if control := task_cancel.current():
             control.checkpoint()
         return model.model_validate_json(openai_client.response_output_text(result))
+
+    @staticmethod
+    def _prepare(args, payload) -> dict:
+        """Sit out short limits on every profile, e.g. a minute after parallel exercises filled a free account."""
+
+        end = time.monotonic() + _PATIENCE
+        while True:
+            try:
+                # A socket timeout alone resets every time the provider sends another byte.
+                with ai_http.budget(min(90, args.openai_timeout)):
+                    return openai_client.responses_api_request(args, payload)
+            except ai_http.RequestError as exc:
+                chain = ai_profiles.text_chain(args)
+                # A single profile has no recorded cooldown to wait for.
+                if exc.status != 429 or len(chain) < 2:
+                    raise
+                # Another worker's request can end at any moment, so check a busy profile every second.
+                pause = max(1, ai_health.current.cooldown(chain))
+                if time.monotonic() + pause > end:
+                    raise
+            if control := task_cancel.current():
+                control.delay(pause)
+            else:
+                time.sleep(pause)

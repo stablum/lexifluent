@@ -34,7 +34,10 @@ type, including during repairs. The writer first creates one passage, then
 writes up to three questions per request. A default round takes two writing
 requests before review. Five multiple-choice and three open questions take
 four. A timeout or rate limit during writing preserves the passage and
-saved questions. A malformed batch gets one retry. If only question five
+saved questions. Short provider limits are
+[waited out](ai-providers.md#adaptive-text-routing). If preparation still
+fails, the page says when the AI providers are busy, have reached their limits or
+refused access. A malformed batch gets one retry. If only question five
 cites a nonexistent sentence, Lexifluent saves four and six and requests
 five again. Retrying with the same options and provider configuration fills
 only empty slots, even after restart.

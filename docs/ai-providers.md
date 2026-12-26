@@ -125,7 +125,11 @@ OpenRouter's daily free-model limit can also supply a reset timestamp
 inside the error response. An explicit Workers Free daily exhaustion
 message uses midnight UTC.
 Without a reset hint, the wait is one minute for 429 or 15 minutes for 402
-or 403. When all eligible profiles are blocked, the request fails.
+or 403. When every eligible profile is blocked, exercise preparation waits
+for the first one to recover, for up to three minutes per request. It fails
+at once if no profile recovers in that time, for example after a daily
+allowance ran out. This needs at least two profiles in the order. Corrections
+and other tasks fail without waiting.
 The desktop app and CLI share recent results and cooldowns across restarts in
 `library/ai-routing.sqlite3` under the output root. It stores a profile
 fingerprint, task, timing, outcome, cooldown and recheck flag. Prompts,
@@ -188,7 +192,9 @@ key, add the profile to **Text provider order** and **Save**. Only GLM-4.7-Flash
 and GLM-4.5-Flash are offered, because Z.ai's [price list](https://docs.z.ai/guides/overview/pricing)
 marks them free. Its other models need a balance. Z.ai does not publish limits
 for the free models. Your [account page](https://z.ai/manage-apikey/rate-limits)
-shows them. **Automatic** turns thinking off for faster exercises. Replies are
+shows them. Exercise preparation sends at most two requests at a time to each
+model, because more were refused in a trial. Further exercises wait their turn.
+**Automatic** turns thinking off for faster exercises. Replies are
 checked against the expected format on your computer. If a test reports an
 overloaded model host, the free model is busy for everyone. Try again later or
 select the other one.

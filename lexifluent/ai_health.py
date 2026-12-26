@@ -26,6 +26,7 @@ _WINDOW = 12
 _RECHECK_AFTER = 9
 _RECOVERY_WINDOW = 120  # Seconds to remember consecutive failures across tasks.
 FREE_SLICE = 25  # Seconds per free profile when another responsive peer is available.
+_ZAI_PARALLEL = 2  # Z.ai publishes no limit. Two requests per model passed in a trial, four were refused.
 _LOG = logging.getLogger(__name__)
 
 
@@ -176,14 +177,20 @@ class Router:
             blocked = {s.key for s in rows if s.until > now and s.status != 403}
             denied = {s.key for s in rows if s.until > now and s.status == 403}
             for _, group in itertools.groupby(chain, allowance):
+                group = tuple(group)
                 eligible = [p for p in group if _key(p) not in blocked]
                 available = [p for p in eligible if _key(p) not in denied]
                 if available:
                     break
                 if eligible:
                     # A forbidden free route must never unlock a billed fallback on the next job.
+                    if len(eligible) < len(group):
+                        return None  # A limited peer recovers sooner, e.g. busy Z.ai beside a denied Cloudflare.
                     raise ai_http.RequestError("Text providers temporarily unavailable after HTTP 403.", status=403)
             else:
+                return None
+            available = [p for p in available if not self._full(p)]
+            if not available:
                 return None
             # Only reorder within a group. A slow free route must still precede any paid fallback.
             standby = _standby(rows, now) if allowance(available[0]) else set()
@@ -197,6 +204,19 @@ class Router:
             # Don't cut off a working model at 25 s just to try a repeatedly stalled backup.
             seconds = 2 * FREE_SLICE if len(preferred) == 1 and peers else FREE_SLICE
             return Choice(profile, peers, explored, seconds)
+
+    def _full(self, profile) -> bool:
+        """Hold preparation back before the host refuses it, e.g. a third exercise on one Z.ai model."""
+        crowded = profile.provider == ai_profiles.Provider.ZAI and self._busy[profile] >= _ZAI_PARALLEL
+        return crowded and ai_http.preparing.get()
+
+    def cooldown(self, chain) -> float:
+        """Count the seconds until a listed profile accepts work again, e.g. 40 after the last one hit a minute limit."""
+        now = time.time()
+        until = collections.defaultdict(lambda: now)
+        for sample in self._history.recent("", now):
+            until[sample.key] = max(until[sample.key], sample.until)
+        return min(until[_key(p)] for p in chain) - now
 
     def _rank(self, profiles, rows, now, explore):
         """Prefer low estimated cost, breaking close calls with the user's original order."""
