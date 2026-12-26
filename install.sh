@@ -12,9 +12,37 @@ if [[ $(id -u) == 0 ]]; then
     exit 1
 fi
 
+# Check the locked Qt wheels before fetching uv or installing system packages.
+check_linux() {
+    local arch bits libc minor debian
+    arch=$(uname -m)
+    bits=$(getconf LONG_BIT 2>/dev/null || :)
+    libc=$(getconf GNU_LIBC_VERSION 2>/dev/null || :)
+    printf 'Linux runtime: %s %s\n' "$arch" "$libc"
+    case "$arch:$bits" in
+        x86_64:64|x86_64:) minor=34; debian=12 ;;
+        aarch64:64|aarch64:) minor=39; debian=13 ;;
+        *)
+            printf '%s\n' 'Lexifluent requires 64-bit Linux on Intel/AMD (x86_64) or ARM (aarch64).' >&2
+            return 1 ;;
+    esac
+    if [[ $libc =~ ^glibc\ 2\.([0-9]+) ]] && (( BASH_REMATCH[1] < minor )); then
+        printf 'The Qt desktop on %s needs glibc 2.%s or later. Use Debian %s or newer on a Chromebook.\n' \
+            "$arch" "$minor" "$debian" >&2
+        return 1
+    fi
+    # ChromeOS shares do not provide the filesystem semantics needed by the venv.
+    case "$(realpath -m -- "${UV_PROJECT_ENVIRONMENT:-.venv}")" in
+        /mnt/chromeos/*)
+            printf '%s\n' 'Copy the Lexifluent folder to Linux files in the Chromebook Files app, then run setup there.' >&2
+            return 1 ;;
+    esac
+}
+
 setup() (
     set -e
     printf 'Lexifluent setup | %s | %s\n' "$(date -Is)" "$PWD"
+    check_linux
     if ! command -v uv >/dev/null 2>&1; then
         printf '%s\n' 'Downloading uv for your user account...'
         local uv_setup

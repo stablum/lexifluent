@@ -5,6 +5,17 @@ local state, deadline = 0, mp.get_time() + 23
 local pending_click, after_minimum = false, nil
 local first_tint, walked_tint
 
+-- Read the renderer's real properties on both current mpv and Debian 12.
+local function inspect(key)
+    local path = 'user-data/lexifluent/' .. key
+    local value = mp.get_property_native(path)
+    if not value and utils.shared_script_property_get then
+        local json = utils.shared_script_property_get(path)
+        if json then value = utils.parse_json(json) end
+    end
+    return value or {}
+end
+
 -- Report an observable player failure; e.g. counts disappear after an asynchronous translation.
 local function fail(reason)
     mp.commandv('script-message', 'vocab-test-result', (utils.format_json({state = state, error = reason})))
@@ -13,7 +24,7 @@ end
 
 -- Read the production renderer's inspectable hitboxes; e.g. after resize or seek.
 local function box(cue, token, track)
-    for _, item in ipairs(mp.get_property_native('user-data/lexifluent/word-boxes', {})) do
+    for _, item in ipairs(inspect('word-boxes')) do
         if item.track == (track or 2) and item.cue == cue and item.token == token then return item end
     end
 end
@@ -50,12 +61,11 @@ end
 
 -- Drive stages only after durable acknowledgements; e.g. no timing-only pass conditions.
 mp.add_periodic_timer(0.1, function()
-    local saved = mp.get_property_native('user-data/lexifluent/last-save', {})
-    local feedback = mp.get_property_native('user-data/lexifluent/word-feedback', {})
+    local saved, feedback = inspect('last-save'), inspect('word-feedback')
     if mp.get_time() > deadline then
         mp.commandv('script-message', 'vocab-test-result', (utils.format_json({state = state, timeout = true,
             mouse = mp.get_property_native('mouse-pos'), saved = saved, feedback = feedback,
-            boxes = mp.get_property_native('user-data/lexifluent/word-boxes')})))
+            boxes = inspect('word-boxes')})))
         mp.commandv('quit', 1)
     elseif state == 0 and box(1, 3) then
         click(1, 3)
@@ -143,7 +153,7 @@ mp.add_periodic_timer(0.1, function()
         mp.commandv('keypress', 'Ctrl+Shift+v')
         state = 9
     elseif state == 9 then
-        local boxes = mp.get_property_native('user-data/lexifluent/word-boxes', {})
+        local boxes = inspect('word-boxes')
         if #boxes == 0 and mp.get_property_bool('secondary-sub-visibility') then
             mp.commandv('keypress', 'Ctrl+Shift+v')
             mp.set_property_bool('fullscreen', true)
@@ -168,7 +178,7 @@ mp.add_periodic_timer(0.1, function()
         state = 12
     elseif state == 12 then
         local only_secondary = true
-        for _, item in ipairs(mp.get_property_native('user-data/lexifluent/word-boxes', {})) do
+        for _, item in ipairs(inspect('word-boxes')) do
             if item.track == 1 then only_secondary = false end
         end
         if only_secondary then
@@ -176,7 +186,7 @@ mp.add_periodic_timer(0.1, function()
             state = 13
         end
     elseif state == 13 then
-        local boxes = mp.get_property_native('user-data/lexifluent/word-boxes', {})
+        local boxes = inspect('word-boxes')
         if #boxes == 0 then
             mp.set_property_bool('fullscreen', false)
             mp.commandv('script-message', 'vocab-test-result', (utils.format_json({state = state, passed = true})))

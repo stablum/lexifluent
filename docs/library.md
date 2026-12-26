@@ -998,8 +998,8 @@ uv run --no-sync python lexifluent_cli.py `
 ### Clickable Subtitle Words And Vocabulary
 
 Launch a video from the library or project CLI and click a word in either
-prepared subtitle track to save it. This works with mpv 0.37 on Lubuntu
-and 0.41 on Windows. Hovering underlines the word. You can click immediately,
+prepared subtitle track to save it. Tested versions include mpv 0.35.1 on
+Debian 12, 0.37 on Lubuntu and 0.41 on Windows. Hovering underlines the word. You can click immediately,
 even before the highlight appears. Each word has its own mouse area so clicks
 outside the words remain available to mpv.
 A click assigns a color, and the underline stays after the local
@@ -1072,7 +1072,9 @@ occurrence or choose **Play occurrence** to seek/open its video at the cue start
 **Open source** opens the original video URL or local input file. Use
 **Retry failed lookups / enrichment** after restoring internet access or credentials.
 The tab refreshes while visible and catches up on background work when you
-return. **Ctrl+F** focuses the vocabulary search.
+return. **Ctrl+F** focuses the vocabulary search. Columns initially adapt to
+the system font and translated headings. Drag a heading divider to adjust
+the width for the rest of the session.
 
 Vocabulary lives in `<output root>/library/catalog.sqlite3`, including CLI
 captures. Four related tables separate durable source references (`vocab_sources`),

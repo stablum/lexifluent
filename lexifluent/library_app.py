@@ -161,6 +161,12 @@ def main(argv: list[str] | None = None) -> int:
     qt_app.setWindowIcon(QtGui.QIcon(str(logo)))
     library_theme.install(qt_app)
     if args.check_startup:
+        if sys.platform == "linux":
+            # Practice loads Qt Multimedia separately from the main window.
+            from PySide6 import QtMultimedia
+
+            output = QtMultimedia.QMediaDevices.defaultAudioOutput()
+            print("Practice audio output:", output.description() if not output.isNull() else "no device detected")
         print(f"Desktop runtime OK (Qt platform: {qt_app.platformName()}).")
         return 0
     qt_app.setApplicationName(lexifluent.APP_NAME)

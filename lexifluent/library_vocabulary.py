@@ -100,7 +100,16 @@ class VocabularyView(QtWidgets.QWidget):
         """Catch up on new words and translations when the user returns to the tab."""
 
         super().showEvent(event)
+        first_show = self._snapshot is None
         self.refresh()
+        if first_show:
+            # Include the sort indicator and desktop font, then respect manual resizing.
+            for table in (self._words, self._history):
+                header = table.horizontalHeader()
+                for col in range(header.count()):
+                    width = header.sectionSizeHint(col)
+                    if header.sectionSize(col) < width:
+                        header.resizeSection(col, width)
         self._timer.start()
 
     def hideEvent(self, event: QtGui.QHideEvent) -> None:

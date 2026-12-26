@@ -9,6 +9,51 @@ permissions:
   contents: read
 
 jobs:
+  chromebook-linux:
+    # Test the Debian user environment on each CPU. ChromeOS itself runs outside it.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            debian: bookworm
+          - runner: ubuntu-24.04-arm
+            debian: trixie
+    runs-on: ${{ matrix.runner }}
+    container: debian:${{ matrix.debian }}-slim
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Prepare a Linux user in the disposable container
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git curl ca-certificates sudo
+          useradd -m learner
+          echo 'learner ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/learner
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install with Piper and verify the desktop, practice and video tools
+        run: |
+          cp -R . /home/learner/lexifluent
+          cd /home/learner/lexifluent
+          chown -R learner:learner .
+          sudo -Hu learner sh ./install.sh --install-tools --yes --piper
+          apt-get install -y --no-install-recommends xvfb xauth desktop-file-utils
+          sudo -Hu learner xvfb-run -a -s '-screen 0 1366x768x24' sh -eu <<'CHECK'
+          export QT_QPA_PLATFORM=xcb LEXIFLUENT_TEST_MPV=1
+          desktop-file-validate "$HOME/.local/share/applications/lexifluent.desktop"
+          sh ./launch.sh --check-startup
+          command -v ffmpeg
+          command -v ffprobe
+          command -v mpv
+          "$HOME/.local/bin/deno" --version
+          .venv/bin/python -c 'from lexifluent import sound_pairs; assert sound_pairs.transcribe(["huis"], "nl")["huis"]'
+          .venv/bin/python -m unittest tests.test_install tests.test_library_window_fit \
+            tests.test_library_vocabulary tests.test_vocabulary_mpv \
+            tests.test_library_practice.PracticeViewTests.test_answer_report_and_next_use_real_saved_history
+          CHECK
+
   base-install:
     strategy:
       matrix:

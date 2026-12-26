@@ -140,6 +140,41 @@ class InstallationTests(unittest.TestCase):
             missing.assert_called_once_with(["ffmpeg"])
             install_system.assert_called_once_with("apt-get", ["ffmpeg"], yes=True)
 
+    @unittest.skipUnless(sys.platform == "linux" and os.getuid() != 0, "Linux user installer")
+    def test_linux_setup_preflight(self) -> None:
+        """Check Chromebook container boundaries before uv can download anything, e.g. ARM64 Bookworm."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            commands = {
+                "uname": 'echo "$CPU"',
+                "getconf": 'case "$1" in LONG_BIT) echo "$BITS" ;; GNU_LIBC_VERSION) echo "glibc $LIBC" ;; esac',
+                "uv": 'echo "called uv"',
+            }
+            for name, body in commands.items():
+                stub = root / name
+                stub.write_text(f"#!/bin/sh\n{body}\n")
+                stub.chmod(0o700)
+            cases = (
+                ("x86_64", "64", "2.33", ".venv", "glibc 2.34"),
+                ("x86_64", "64", "2.36", ".venv", ""),
+                ("aarch64", "64", "2.36", ".venv", "Debian 13"),
+                ("aarch64", "64", "2.39", ".venv", ""),
+                ("aarch64", "32", "2.41", ".venv", "64-bit Linux"),
+                ("armv7l", "32", "2.41", ".venv", "64-bit Linux"),
+                ("x86_64", "64", "2.41", "/mnt/chromeos/MyFiles/Lexi/.venv", "Linux files"),
+            )
+            for arch, bits, libc, venv, error in cases:
+                with self.subTest(arch=arch, bits=bits, libc=libc, venv=venv):
+                    env = dict(HOME=tmp, PATH=f"{tmp}:/usr/bin:/bin", UV_PROJECT_ENVIRONMENT=venv,
+                               CPU=arch, BITS=bits, LIBC=libc)
+                    result = subprocess.run(["sh", "install.sh"], cwd=cfg.PROJECT_DIR, env=env,
+                                            capture_output=True, text=True, timeout=10)
+                    output = result.stdout + result.stderr
+                    self.assertEqual(result.returncode, int(bool(error)), output)
+                    self.assertEqual("called uv" in output, not error, output)
+                    if error:
+                        self.assertIn(error, output)
+
     @unittest.skipUnless(sys.platform == "linux", "Linux desktop launcher")
     def test_linux_launcher_reports_missing_environment(self) -> None:
         """Leave actionable startup logs, e.g. after the checkout environment is removed."""

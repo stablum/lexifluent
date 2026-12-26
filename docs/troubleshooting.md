@@ -80,7 +80,13 @@ Open `${XDG_STATE_HOME:-$HOME/.local/state}/lexifluent/logs`. The latest
 installer transcript is `install.log`, and the latest failed app launch
 is `startup.log`. For a desktop check that leaves your library closed, run
 `sh ./launch.sh --check-startup` in the project folder from your graphical
-session. If Qt reports a missing library, rerun `sh ./install.sh --install-tools`
+session. The check also loads Qt Multimedia and lists the default practice
+audio output. If it says `no device detected`, check the desktop's audio
+output and try playing sound in another Linux app. On a Chromebook, check
+the [Linux environment requirements](install.md#chromebook) and make sure
+you can hear audio from Linux before troubleshooting voice providers.
+
+If Qt reports a missing library, rerun `sh ./install.sh --install-tools`
 or install the equivalent libraries from your distribution. If Qt cannot
 connect to the display under WSL, check that WSLg is running and open the
 launcher from a WSL terminal.

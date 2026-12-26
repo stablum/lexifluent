@@ -1,6 +1,6 @@
 # Install, launch, and update
 
-How to install Lexifluent on Windows, Linux and WSL, choose optional engines, and keep it up to date. Back to the [README](../README.md).
+How to install Lexifluent on Windows, Linux, Chromebook and WSL, choose optional engines, and keep it up to date. Back to the [README](../README.md).
 
 Keep a checkout or extracted release archive in a permanent location and run
 the installer from that directory. Both installers use [uv](https://docs.astral.sh/uv/getting-started/installation/)
@@ -99,6 +99,50 @@ the new PATH. The desktop launcher reads the saved paths on startup.
 To set up tools from the installed subtitle CLI without processing a video,
 run `.\.venv\Scripts\python.exe lexifluent_cli.py --install-tools` in the
 project directory. You can also supply a video to continue into the pipeline.
+
+## Chromebook
+
+Lexifluent runs as a Linux desktop app. In **Settings → About ChromeOS →
+Developers**, select **Set up** next to **Linux development environment**.
+If the option is missing, check [Google's Linux setup guide](https://support.google.com/chromebook/answer/9145439?hl=en).
+Some models and managed devices cannot run Linux apps.
+
+In the Linux **Terminal**, run `dpkg --print-architecture` and
+`cat /etc/debian_version`. The processor and Debian release determine which
+desktop packages can run.
+
+| Linux architecture | Debian requirement |
+| --- | --- |
+| `amd64` (64-bit Intel or AMD) | Debian 12 or later |
+| `arm64` (64-bit ARM) | Debian 13 or later |
+| `armhf` or `i386` (32-bit) | Unsupported |
+
+If Linux is too old, use a Linux upgrade offered by ChromeOS after
+[backing up Linux files](https://support.google.com/chromebook/answer/9592813?hl=en).
+If no suitable upgrade is available, this version cannot run in that environment.
+
+For a first install, paste these commands into Terminal. Keep the checkout and
+library in **Linux files**. Setup checks the environment before downloading
+Lexifluent's dependencies and explains how to move a copy out of a ChromeOS
+shared folder.
+
+```sh
+cd ~
+sudo apt-get update && sudo apt-get install -y git curl
+git clone https://github.com/stablum/lexifluent.git
+cd ~/lexifluent && sh ./install.sh
+```
+
+Press **Enter** to accept the [Linux defaults](#linux-and-wsl). On a Chromebook
+with limited memory or storage, leave local Whisper off and choose a hosted
+transcription provider in **AI providers**. Hosted services can require an API
+key and may charge for use.
+
+Open **lexifluent** from the [ChromeOS Launcher](https://chromeos.dev/en/linux)
+or run `sh ~/lexifluent/launch.sh` from Terminal. To check the desktop and
+practice audio device without opening your library, run
+`sh ~/lexifluent/launch.sh --check-startup`. For logs and audio issues,
+see [Linux troubleshooting](troubleshooting.md#linux-installation-or-startup-fails).
 
 ## Linux and WSL
 

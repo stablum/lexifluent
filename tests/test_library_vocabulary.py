@@ -62,6 +62,18 @@ class VocabularyViewTests(unittest.TestCase):
         self._view.show()
         self.addCleanup(self._view.close)
 
+    def test_headers_fit_until_manually_resized(self) -> None:
+        """Fit the Linux font on first display, then respect a narrower Language column."""
+
+        for table in (self._view._words, self._view._history):
+            header = table.horizontalHeader()
+            for col in range(header.count()):
+                self.assertGreaterEqual(header.sectionSize(col), header.sectionSizeHint(col))
+        self._view._words.setColumnWidth(1, 60)
+        self._view.hide()
+        self._view.show()
+        self.assertEqual(self._view._words.columnWidth(1), 60)
+
     def test_counts_grouping_and_immutable_occurrence_replay(self) -> None:
         """Show both click and video counts, then group inflections without losing history."""
 

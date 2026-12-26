@@ -118,6 +118,9 @@ class MpvVocabularyTests(unittest.TestCase):
                            "--hidpi-window-scale=no", "--sub-auto=no", "--sid=1", "--secondary-sid=2",
                            f"--sub-file={en}", f"--sub-file={loaded[1]}", f"--script={script}",
                            f"--script={driver}", f"--log-file={log}", monitor.mpv_option, str(video)]
+                    # Xvfb can select SDL, which accepts window-scale without resizing the video.
+                    if os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY") and os.name == "posix":
+                        cmd.insert(1, "--vo=x11")
                     result = subprocess.run(cmd, capture_output=True, timeout=30, creationflags=flags)
                 debug = "\n".join(line for line in log.read_text(encoding="utf-8").splitlines()
                                   if "[vocabulary]" in line or "vocab-click" in line or "script-binding" in line)

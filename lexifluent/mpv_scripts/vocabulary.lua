@@ -17,6 +17,14 @@ local routes = {
 }
 local render, schedule, update_hover
 
+-- Debian 12's mpv 0.35 exposes only string properties to other scripts.
+local function publish(key, value)
+    local path = 'user-data/lexifluent/' .. key
+    if not mp.set_property_native(path, value) and utils.shared_script_property_set then
+        utils.shared_script_property_set(path, utils.format_json(value))
+    end
+end
+
 -- Keep text literal, including braces; e.g. subtitle text cannot inject ASS commands.
 local function escape(text)
     -- Older mpv lacks escape-ass. Separate literal backslashes from ASS codes such as \N.
@@ -243,7 +251,7 @@ local function feedback(w, h)
         if active or requests[row.request] then retained[#retained + 1] = row end
     end
     rows = retained
-    mp.set_property_native('user-data/lexifluent/word-feedback', visible)
+    publish('word-feedback', visible)
     if #visible == 0 then return end
 
     local lines, height = {}, 0
@@ -391,7 +399,7 @@ render = function()
     bind_words()
     overlay:update()
     -- A namespaced inspectable property also supports genuine mpv integration tests.
-    mp.set_property_native('user-data/lexifluent/word-boxes', boxes)
+    publish('word-boxes', boxes)
     update_hover()
 end
 
@@ -413,13 +421,14 @@ mp.register_script_message('vocab-config', function(document)
     schedule()
 end)
 
+local last_request = 0
 mp.register_script_message('vocab-result', function(document)
     local result = utils.parse_json(document)
     local request = result and requests[result.request]
     if not request then return end
-    local last = mp.get_property_native('user-data/lexifluent/last-save', {})
-    if not last.request or result.request >= last.request then
-        mp.set_property_native('user-data/lexifluent/last-save', result)
+    if result.request >= last_request then
+        last_request = result.request
+        publish('last-save', result)
     end
     local row = request.row
     if result.saved then marks[row.key] = true end

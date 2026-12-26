@@ -390,10 +390,10 @@ class LibraryWindow(
         channels.setObjectName("channelList")
         layout.addWidget(channels, 1)
         for label, action in (
-            (i18n.tr("＋  Add video"), self._add_video),
-            (i18n.tr("＋  Track channel"), self._add_channel),
+            (i18n.tr("Add video"), self._add_video),
+            (i18n.tr("Track channel"), self._add_channel),
         ):
-            button = QtWidgets.QPushButton(label)
+            button = QtWidgets.QPushButton(f"+  {label}")
             button.setObjectName("primaryButton")
             button.clicked.connect(action)
             layout.addWidget(button)

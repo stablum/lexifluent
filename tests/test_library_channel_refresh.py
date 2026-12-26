@@ -146,7 +146,7 @@ class ChannelRefreshTests(unittest.TestCase):
         window._ui.catalog.channels.setCurrentItem(self._channel_item(self._alpha.channel_id))
         window._ui.header.search.setText("unrelated")
         window._video_view_changed(int(views.VideoView.ISSUES))
-        button = next(b for b in window.findChildren(QtWidgets.QPushButton) if b.text() == "＋  Add video")
+        button = next(b for b in window.findChildren(QtWidgets.QPushButton) if b.text() == "+  Add video")
         observations = []
 
         def paste() -> None:

@@ -231,6 +231,9 @@ interactive setup, then open **lexifluent** from the application menu or run
 sh ./install.sh
 ```
 
+**Chromebook** — Enable the Linux development environment, then follow the
+[Chromebook setup guide](docs/install.md#chromebook) for Intel, AMD or ARM64.
+
 From a terminal, `uv run --no-sync python -m lexifluent` opens the desktop app
 (`lexifluent.pyw` on Windows).
 
@@ -249,7 +252,7 @@ translation, chapters and exercises. Then add a channel or a single video in
 
 | Page | What it covers |
 | --- | --- |
-| [Install, launch, and update](docs/install.md) | Windows, Linux and WSL setup, optional engines, updates, start at sign-in |
+| [Install, launch, and update](docs/install.md) | Windows, Linux, Chromebook and WSL setup, optional engines, updates, start at sign-in |
 | [Desktop library](docs/library.md) | Channels, single videos, notifications, Resources, appearance, interface languages, mpv playback and clickable words |
 | [Practice exercises](docs/practice.md) | Word and sound quizzes, verbs, sentence translation, grammar, word order, Full practice |
 | [Comprehension and listening](docs/comprehension-and-listening.md) | Reading and listening comprehension, dictation, practice voices |

@@ -136,6 +136,16 @@ Run the isolated backup and background-startup checks:
 python -m unittest tests.test_library_backup -v
 ```
 
+## Chromebook checks
+
+The `chromebook-linux` jobs in [Install smoke tests](../.github/workflows/install.yml)
+use clean Debian containers on native x86-64 and ARM64 runners. They install
+the [Chromebook configuration](install.md#chromebook) as a regular user,
+validate the menu entry, load Qt and Piper, and exercise practice and
+clickable subtitles with a virtual X11 display. The player test uses real
+FFmpeg, mpv and SQLite with a fake translator. ChromeOS Launcher integration,
+speaker output and touchpad behavior still require a physical Chromebook.
+
 ## Trying The Running App
 
 The tests replace AI, speech and downloads with fakes and never show how a whole
