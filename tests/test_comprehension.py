@@ -237,6 +237,37 @@ class ComprehensionTests(unittest.TestCase):
         self.assertEqual(len(self.provider.audited), 3)
         self.assertEqual(len(self.db.comprehension.history(session)), self.opts.count)
 
+    def test_local_defects_leave_the_reviewers_repairs_intact(self):
+        """Replay a live draft that was lost over one question, e.g. after two long options and a repeated fact."""
+
+        generate, audit, repair = self.provider.generate, self.provider.audit, self.provider.repair_questions
+
+        def misquote(passage):
+            """Fail the local check until the third repair."""
+
+            passage = passage.model_copy(deep=True)
+            if len(self.provider.repaired) < 3:
+                passage.questions[0].evidence[0].quote = 'Het besluit is voorlopig.'
+            else:
+                passage.questions[0].evidence[0].quote = 'Het besluit is nog niet definitief.'
+            return passage
+
+        def object_three_times(passage, level):
+            """Flag another question in each of the first three reviews."""
+
+            verdict = audit(passage, level)
+            if (reviews := len(self.provider.audited)) <= 3:
+                verdict.questions[reviews - 1].valid = False
+            return verdict
+
+        with (
+            mock.patch.object(self.provider, 'generate', side_effect=lambda document, **_kwargs: misquote(generate(document))),
+            mock.patch.object(self.provider, 'repair_questions', side_effect=lambda *args: misquote(repair(*args))),
+            mock.patch.object(self.provider, 'audit', side_effect=object_three_times),
+        ):
+            self._start()
+        self.assertEqual((len(self.provider.generated), len(self.provider.repaired), len(self.provider.audited)), (1, 6, 4))
+
     def test_typo_in_the_passage_is_corrected_without_another_draft(self):
         """Keep the story, questions and exact quotes when the reviewer objects to one misspelled word."""
 
@@ -259,7 +290,8 @@ class ComprehensionTests(unittest.TestCase):
             return verdict
 
         # The second edit is ambiguous because its word occurs many times.
-        self.provider.edits = [comp.TextEdit(wrong=typo, right='definitief'), comp.TextEdit(wrong='de', right='het')]
+        edits = [comp.TextEdit(wrong=typo, right='definitief'), comp.TextEdit(wrong='de', right='het')]
+        self.provider.text_repair = comp.TextRepair(edits=edits, questions=[], rewrite=False)
         with (
             mock.patch.object(self.provider, 'generate', side_effect=misspell),
             mock.patch.object(self.provider, 'audit', side_effect=proofread),
@@ -272,6 +304,69 @@ class ComprehensionTests(unittest.TestCase):
         self.assertEqual(self.db.comprehension.passage(pid)['content']['paragraphs'], fixtures.PARAGRAPHS)
         for row in self.db.comprehension.history(session):
             self.assertEqual(row['content']['evidence'][0]['quote'], 'Het besluit is nog niet definitief.')
+
+    def test_mixed_remark_is_repaired_in_one_round(self):
+        """Replay the HP's lost drafts, e.g. a typo plus 'In Frage 2 …' reported as a fault of the passage."""
+
+        audit, repair_questions = self.provider.audit, self.provider.repair_questions
+        texts = []
+
+        def review(passage, level):
+            """Flag question one properly, but hide question two in a remark on the passage."""
+
+            verdict = audit(passage, level)
+            if len(self.provider.audited) == 1:
+                verdict.passage_issue = 'In alinea 1 staat "zou eventueel". Vraag 2 en vraag 9 zijn onbegrijpelijk.'
+                verdict.questions[0].valid = False
+            return verdict
+
+        def keep_text(passage, issues, level):
+            """Record the text that the new questions are written for."""
+
+            texts.append(passage.paragraphs[0])
+            return repair_questions(passage, issues, level)
+
+        self.provider.text_repair = comp.TextRepair(
+            edits=[comp.TextEdit(wrong='zou eventueel', right='zou misschien')], rewrite=True,
+            questions=[comp.QuestionIssue(key=key, explanation='Onbegrijpelijk.') for key in (2, 9)])
+        with (
+            mock.patch.object(self.provider, 'audit', side_effect=review),
+            mock.patch.object(self.provider, 'repair_questions', side_effect=keep_text),
+        ):
+            session = self._start()
+
+        self.assertEqual((len(self.provider.generated), len(self.provider.audited)), (1, 2))
+        self.assertEqual([{item.key for item in batch} for batch in self.provider.repaired], [{1, 2}])
+        self.assertIn('zou misschien', texts[0])
+        self.assertEqual(self.db.comprehension.history(session)[2]['content']['prompt'], self.provider.audited[0].questions[2].prompt)
+        error = self.db.comprehension.passage(1)['error']
+        self.assertIn('zou eventueel', error)
+        self.assertIn('Question 1:', error)
+
+    def test_false_alarm_about_the_text_gets_a_second_review(self):
+        """Keep a sound passage, but never publish it without a clean review, e.g. of 'im neunzehnten Jahrhundert'."""
+
+        audit = self.provider.audit
+        self.provider.text_repair = comp.TextRepair(edits=[], questions=[], rewrite=False)
+        for objections, generated, audited in ((1, 1, 2), (4, 2, 5)):
+            with self.subTest(objections=objections):
+                self.provider.generated.clear()
+                self.provider.audited.clear()
+
+                def review(passage, level):
+                    """Object to correct wording a fixed number of times."""
+
+                    verdict = audit(passage, level)
+                    verdict.passage_issue = 'Verkeerd woord.' if len(self.provider.audited) <= objections else ''
+                    return verdict
+
+                with mock.patch.object(self.provider, 'audit', side_effect=review):
+                    self.engine.start(self.opts, lambda _: None, fresh=True)
+                self.assertEqual((len(self.provider.generated), len(self.provider.audited)), (generated, audited))
+                self.assertFalse(self.provider.repaired)
+                session = self.db.comprehension.active('read')
+                question = self.db.comprehension.history(session)[0]
+                self.db.comprehension.submit(self.db.comprehension.open(question['id'])['id'], 0, 10)
 
     def test_a1_audit_replaces_off_level_passage_and_accepts_short_paragraphs(self):
         """Keep shorter paragraphs after the audit rejects a passage for exceeding A1 difficulty."""

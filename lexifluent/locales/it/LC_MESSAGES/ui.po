@@ -761,7 +761,7 @@ msgstr "Verifica della traduzione · blocco {idx}/{total}"
 msgid "Checking words {slots}/{total}"
 msgstr "Verifica parole {slots}/{total}"
 
-#: lexifluent/comprehension_service.py:269
+#: lexifluent/comprehension_service.py:279
 msgid "Checking your answer and the meanings of words used…"
 msgstr "Verifica della risposta e del significato delle parole usate…"
 
@@ -1941,7 +1941,7 @@ msgstr "Incompleto · {resolved}"
 msgid "Increase interface font size"
 msgstr "Aumenta la dimensione dei caratteri dell’interfaccia"
 
-#: lexifluent/comprehension_service.py:291
+#: lexifluent/comprehension_service.py:301
 msgid "Independently checking new word meanings…"
 msgstr "Verifica indipendente del significato delle nuove parole…"
 
@@ -2942,7 +2942,7 @@ msgstr "Pagamento richiesto. Aggiungi un metodo di pagamento o del credito al tu
 msgid "Perfect tenses"
 msgstr "Tempi composti"
 
-#: lexifluent/word_order.py:45
+#: lexifluent/word_order.py:42
 msgid "Phrase and clause order"
 msgstr "Ordine di sintagmi e proposizioni"
 
@@ -3141,11 +3141,11 @@ msgstr "Preparazione"
 msgid "Preparing Zonos installation tools…"
 msgstr "Preparazione degli strumenti di installazione di Zonos…"
 
-#: lexifluent/comprehension_service.py:217
+#: lexifluent/comprehension_service.py:227
 msgid "Preparing a passage with exactly the requested questions…"
 msgstr "Preparazione di un brano con esattamente le domande richieste…"
 
-#: lexifluent/comprehension_service.py:255
+#: lexifluent/comprehension_service.py:265
 msgid "Preparing and checking speech clips…"
 msgstr "Preparazione e verifica dei brani audio…"
 
@@ -3823,7 +3823,7 @@ msgstr "Rivedi correzioni in attesa"
 msgid "Review the explanation"
 msgstr "Leggi la spiegazione"
 
-#: lexifluent/comprehension_service.py:167
+#: lexifluent/comprehension_service.py:172
 msgid "Revising questions flagged by the independent review…"
 msgstr "Revisione delle domande segnalate dal controllo indipendente…"
 
@@ -4564,7 +4564,7 @@ msgstr "Il modello selezionato non è più in elenco. Scegline un altro."
 msgid "The sentence you heard"
 msgstr "La frase che hai sentito"
 
-#: lexifluent/comprehension_service.py:189 lexifluent/library_comprehension.py:164
+#: lexifluent/comprehension_service.py:199 lexifluent/library_comprehension.py:164
 msgid "The text and all questions are independently checked."
 msgstr "Il testo e tutte le domande vengono verificati in modo indipendente."
 
@@ -5271,7 +5271,7 @@ msgstr "Confusioni lessicali"
 msgid "Word correct"
 msgstr "Parola corretta"
 
-#: lexifluent/library_practice_labels.py:19 lexifluent/word_order.py:45
+#: lexifluent/library_practice_labels.py:19 lexifluent/word_order.py:42
 msgid "Word order"
 msgstr "Ordine delle parole"
 

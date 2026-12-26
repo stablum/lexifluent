@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lexifluent VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-26 20:50+0100\n"
+"POT-Creation-Date: 2026-12-26 22:07+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -737,7 +737,7 @@ msgstr ""
 msgid "Checking words {slots}/{total}"
 msgstr ""
 
-#: lexifluent/comprehension_service.py:269
+#: lexifluent/comprehension_service.py:279
 msgid "Checking your answer and the meanings of words used…"
 msgstr ""
 
@@ -1881,7 +1881,7 @@ msgstr ""
 msgid "Increase interface font size"
 msgstr ""
 
-#: lexifluent/comprehension_service.py:291
+#: lexifluent/comprehension_service.py:301
 msgid "Independently checking new word meanings…"
 msgstr ""
 
@@ -2854,7 +2854,7 @@ msgstr ""
 msgid "Perfect tenses"
 msgstr ""
 
-#: lexifluent/word_order.py:45
+#: lexifluent/word_order.py:42
 msgid "Phrase and clause order"
 msgstr ""
 
@@ -3053,11 +3053,11 @@ msgstr ""
 msgid "Preparing Zonos installation tools…"
 msgstr ""
 
-#: lexifluent/comprehension_service.py:217
+#: lexifluent/comprehension_service.py:227
 msgid "Preparing a passage with exactly the requested questions…"
 msgstr ""
 
-#: lexifluent/comprehension_service.py:255
+#: lexifluent/comprehension_service.py:265
 msgid "Preparing and checking speech clips…"
 msgstr ""
 
@@ -3729,7 +3729,7 @@ msgstr ""
 msgid "Review the explanation"
 msgstr ""
 
-#: lexifluent/comprehension_service.py:167
+#: lexifluent/comprehension_service.py:172
 msgid "Revising questions flagged by the independent review…"
 msgstr ""
 
@@ -4438,7 +4438,7 @@ msgstr ""
 msgid "The sentence you heard"
 msgstr ""
 
-#: lexifluent/comprehension_service.py:189 lexifluent/library_comprehension.py:164
+#: lexifluent/comprehension_service.py:199 lexifluent/library_comprehension.py:164
 msgid "The text and all questions are independently checked."
 msgstr ""
 
@@ -5115,7 +5115,7 @@ msgstr ""
 msgid "Word correct"
 msgstr ""
 
-#: lexifluent/library_practice_labels.py:19 lexifluent/word_order.py:45
+#: lexifluent/library_practice_labels.py:19 lexifluent/word_order.py:42
 msgid "Word order"
 msgstr ""
 

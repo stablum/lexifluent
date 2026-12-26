@@ -759,7 +759,7 @@ msgstr "Vertaling controleren · deel {idx}/{total}"
 msgid "Checking words {slots}/{total}"
 msgstr "Woorden controleren {slots}/{total}"
 
-#: lexifluent/comprehension_service.py:269
+#: lexifluent/comprehension_service.py:279
 msgid "Checking your answer and the meanings of words used…"
 msgstr "Je antwoord en de betekenis van gebruikte woorden beoordelen…"
 
@@ -1937,7 +1937,7 @@ msgstr "Onvolledig · {resolved}"
 msgid "Increase interface font size"
 msgstr "Lettergrootte van de interface vergroten"
 
-#: lexifluent/comprehension_service.py:291
+#: lexifluent/comprehension_service.py:301
 msgid "Independently checking new word meanings…"
 msgstr "Nieuwe woordbetekenissen onafhankelijk controleren…"
 
@@ -2940,7 +2940,7 @@ msgstr "Betaling vereist. Voeg een betaalmethode of tegoed toe aan je account bi
 msgid "Perfect tenses"
 msgstr "Voltooide tijden"
 
-#: lexifluent/word_order.py:45
+#: lexifluent/word_order.py:42
 msgid "Phrase and clause order"
 msgstr "Volgorde van zinsdelen en bijzinnen"
 
@@ -3139,11 +3139,11 @@ msgstr "Voorbereiden"
 msgid "Preparing Zonos installation tools…"
 msgstr "Installatiehulpmiddelen voor Zonos voorbereiden…"
 
-#: lexifluent/comprehension_service.py:217
+#: lexifluent/comprehension_service.py:227
 msgid "Preparing a passage with exactly the requested questions…"
 msgstr "Tekst met precies de gevraagde vragen voorbereiden…"
 
-#: lexifluent/comprehension_service.py:255
+#: lexifluent/comprehension_service.py:265
 msgid "Preparing and checking speech clips…"
 msgstr "Spraakfragmenten voorbereiden en controleren…"
 
@@ -3821,7 +3821,7 @@ msgstr "Wachtende correcties bekijken"
 msgid "Review the explanation"
 msgstr "Bekijk de uitleg"
 
-#: lexifluent/comprehension_service.py:167
+#: lexifluent/comprehension_service.py:172
 msgid "Revising questions flagged by the independent review…"
 msgstr "Vragen uit de onafhankelijke controle worden aangepast…"
 
@@ -4552,7 +4552,7 @@ msgstr "Het gekozen model staat niet meer in de lijst. Kies een ander model."
 msgid "The sentence you heard"
 msgstr "De zin die je hoorde"
 
-#: lexifluent/comprehension_service.py:189 lexifluent/library_comprehension.py:164
+#: lexifluent/comprehension_service.py:199 lexifluent/library_comprehension.py:164
 msgid "The text and all questions are independently checked."
 msgstr "De tekst en alle vragen worden onafhankelijk gecontroleerd."
 
@@ -5260,7 +5260,7 @@ msgstr "Woordverwarringen"
 msgid "Word correct"
 msgstr "Woord goed"
 
-#: lexifluent/library_practice_labels.py:19 lexifluent/word_order.py:45
+#: lexifluent/library_practice_labels.py:19 lexifluent/word_order.py:42
 msgid "Word order"
 msgstr "Woordvolgorde"
 

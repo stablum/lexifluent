@@ -74,13 +74,18 @@ locally as well. A bad quote or an answer revealed by another question triggers
 a focused repair and a fresh review of the entire set. If a question is valid
 but only mentions a tagged word, review removes that tag without changing the
 question or recording a vocabulary assessment for it.
-Preparation can try up to three drafts, with up to three focused repairs per
-draft, because a local check and the reviewer often object to different things
-in turn. A repair rewrites only the flagged questions. If the reviewer objects to
-the passage itself, for example because of a typo, the repair makes small exact
-corrections in the text and in the quotes taken from it. The entire set is then
-reviewed again. A passage that needs more than that, such as one above the
-selected level, is replaced by a new draft. Replacements retain the selected
+Preparation can try up to three drafts. Each draft gets up to three focused
+repairs for defects that the local checks find, and three more for objections of
+the reviewer, because both often object to different things in turn. One repair covers everything that was flagged. It first makes small
+exact corrections in the text and in the quotes taken from it, for example of a
+typo, and then rewrites only the flagged questions. Reviewers sometimes report an
+unclear question as a fault of the passage. The repair recognizes that and
+rewrites the question instead. If the remark was a false alarm, the text stays as
+it is. The entire set is then reviewed again, and nothing is published
+without a review that finds no fault. A malformed text correction is requested
+once more, preferably from another provider, and never discards the draft. Only
+a story that small corrections cannot save, such as one above the selected
+level, is replaced by a new draft. Replacements retain the selected
 level, genre, paragraph count and question mix. After an unsuccessful beginner
 draft, the next one has no saved vocabulary requirement. The final attempt can
 also omit saved words at higher levels. An incomplete audit is retried once on the same draft. If it remains

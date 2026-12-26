@@ -22,7 +22,7 @@ from lexifluent import verb_practice
 
 
 MAX_DRAFTS = 3
-MAX_REPAIRS = 3  # Per draft. A local check and the reviewer often flag different questions in turn.
+MAX_REPAIRS = 3  # Per draft, for the local checks and again for the reviewer, who often flag different questions in turn.
 MAX_WORD_CANDIDATES = 50
 
 
@@ -153,25 +153,27 @@ class ComprehensionService:
         words = json.loads(row['targets_json'])
         track = practice_tracks.Track.for_options("comprehension", opts)
         repair = None  # Scored by the review that follows it.
-        for left in reversed(range(MAX_REPAIRS + 1)):
+        left = dict(check=MAX_REPAIRS, review=MAX_REPAIRS)
+        while True:
             passage = comp.Passage.model_validate_json(row['body_json'])
+            step = 'check'
             try:
-                self._audit_draft(row['id'], passage, opts, words, report)
+                passage.check(opts, {target['word_id'] for target in words})
+                step = 'review'
+                self._audit_draft(row['id'], passage, opts, report)
             except comp.DraftRejected as exc:
                 if repair:
                     repair.checked(0, 1)
-                if not left or not (exc.questions or isinstance(exc, comp.PassageRejected)):
+                if not left[step] or not (exc.questions or exc.passage_issue):
                     self._db.comprehension.reject(row['id'], str(exc))
                     raise
+                left[step] -= 1
                 if exc.questions:
                     report(i18n.tr('Revising questions flagged by the independent review…'))
                 try:
                     with ai_performance.exercise(track.value, self._db.pair, "repair") as repair, repair.writing():
-                        if exc.questions:
-                            fixed = self._provider.repair_questions(passage, exc.questions, opts.level)
-                        else:
-                            fixed = self._provider.repair_text(passage, str(exc), opts.level)
-                except ValueError as err:
+                        fixed = self._repair(passage, exc, opts.level)
+                except comp.DraftRejected as err:
                     reason = f'{exc}\n{err}'
                     self._db.comprehension.reject(row['id'], reason)
                     raise comp.DraftRejected(reason) from err
@@ -182,10 +184,18 @@ class ComprehensionService:
                     repair.checked(1, 1)
                 return row
 
-    def _audit_draft(self, passage_id: int, passage: comp.Passage, opts, targets: list[dict], report) -> None:
+    def _repair(self, passage: comp.Passage, rejected: comp.DraftRejected, level: comp.Level) -> comp.Passage:
+        """Fix the text before its questions in one round, e.g. a typo in paragraph three and an unclear question four."""
+
+        flagged = {item.key: item for item in rejected.questions}
+        if rejected.passage_issue:
+            passage, misfiled = self._provider.repair_text(passage, rejected.passage_issue, level)
+            flagged = {item.key: item for item in misfiled} | flagged
+        return self._provider.repair_questions(passage, tuple(flagged.values()), level) if flagged else passage
+
+    def _audit_draft(self, passage_id: int, passage: comp.Passage, opts, report) -> None:
         """Distinguish content defects from reviewer failures so a broken audit leaves its draft reusable."""
 
-        passage.check(opts, {target['word_id'] for target in targets})
         report(i18n.tr('The text and all questions are independently checked.'))
         for attempt in range(2):
             try:

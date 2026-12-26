@@ -250,7 +250,7 @@ class Passage(Text):
             if issue:
                 issues.append(QuestionIssue(key=q.key, explanation=issue))
         if issues:
-            raise DraftRejected.from_questions(tuple(issues))
+            raise DraftRejected.from_issues(tuple(issues))
 
     def _question_issue(self, q: Question, target_ids: set[int]) -> str | None:
         """Identify a local violation, e.g. repeated options cannot pass independent review."""
@@ -304,24 +304,20 @@ class AuditQuestion(Decision, QuestionIssue):
 
 
 class DraftRejected(ValueError):
-    """Carry quality feedback and repairable questions, e.g. two questions that give each other away."""
+    """Carry quality feedback and its repairable parts, e.g. a typo and two questions that give each other away."""
 
-    def __init__(self, message: str, questions: tuple[QuestionIssue, ...] = ()) -> None:
-        """Keep the reviewer notes available for a focused repair."""
+    def __init__(self, message: str, questions: tuple[QuestionIssue, ...] = (), passage_issue: str = "") -> None:
+        """Keep the reviewer notes available for a focused repair, e.g. of the text and question four together."""
 
         super().__init__(message)
-        self.questions = questions
+        self.questions, self.passage_issue = questions, passage_issue
 
     @classmethod
-    def from_questions(cls, questions: tuple[QuestionIssue, ...]) -> DraftRejected:
+    def from_issues(cls, questions: tuple[QuestionIssue, ...], passage_issue: str = "") -> DraftRejected:
         """Keep question numbers in the diagnostic, e.g. a later audit can identify a repeat defect."""
 
-        reason = "\n".join(f"Question {q.key}: {q.explanation}" for q in questions)
-        return cls(reason, questions)
-
-
-class PassageRejected(DraftRejected):
-    """Carry a reviewer objection to the source text, e.g. a misspelled verb that a small edit can fix."""
+        notes = [f"Question {q.key}: {q.explanation}" for q in questions]
+        return cls("\n".join(filter(None, (passage_issue, *notes))), questions, passage_issue)
 
 
 class AuditIncomplete(ValueError):
@@ -344,8 +340,6 @@ class Audit(practice.Content):
         unsupported = {key: set(q.unsupported_word_ids) for key, q in verdicts.items()}
         if any(ids.difference(expected[key].word_ids) for key, ids in unsupported.items()):
             raise AuditIncomplete("The reviewer referred to unknown vocabulary targets.")
-        if self.passage_issue.strip():
-            raise PassageRejected(self.passage_issue)
         rejected = []
         for q in self.questions:
             question = expected[q.key]
@@ -357,8 +351,8 @@ class Audit(practice.Content):
                 rejected.append(QuestionIssue(key=q.key, explanation=reason))
             elif not q.valid or q.answer_idx != question.correct_idx:
                 rejected.append(q)
-        if rejected:
-            raise DraftRejected.from_questions(tuple(rejected))
+        if rejected or self.passage_issue.strip():
+            raise DraftRejected.from_issues(tuple(rejected), self.passage_issue.strip())
         return unsupported
 
 
@@ -386,32 +380,50 @@ class TextEdit(practice.Content):
     wrong: str = pd.Field(min_length=1, max_length=300)
     right: str = pd.Field(min_length=1, max_length=300)
 
+    def fits(self, passage: Text) -> bool:
+        """Require one unmistakable place, e.g. skip a word that occurs twice."""
+
+        return len(self._pattern().findall("\n".join((passage.title, *passage.paragraphs)))) == 1
+
+    def fix(self, text: str) -> str:
+        """Replace whole words only, e.g. Buch inside Buchhandlung stays."""
+
+        return self._pattern().sub(lambda _: self.right, text)
+
+    def _pattern(self) -> re.Pattern:
+        """Match the fragment literally, e.g. a question mark is no wildcard."""
+
+        return re.compile(r"(?<!\w)" + re.escape(self.wrong) + r"(?!\w)")
+
 
 class TextRepair(practice.Content):
-    """Correct wording on a fixed story so its questions stay usable, e.g. one misspelled verb."""
+    """Sort a remark on a fixed story into edits and question faults, e.g. a typo and an unclear question four."""
 
     edits: list[TextEdit] = pd.Field(max_length=12)
+    questions: list[QuestionIssue] = pd.Field(max_length=30)
+    rewrite: bool  # Only a story that small edits cannot save, e.g. far above the requested level.
 
-    def apply(self, passage: Passage) -> Passage:
-        """Carry each edit into the supporting quotes, but skip an ambiguous one, e.g. a word that occurs twice."""
+    def apply(self, passage: Passage) -> tuple[Passage, tuple[QuestionIssue, ...]]:
+        """Carry edits into the supporting quotes and pass on question faults, e.g. a false alarm changes nothing."""
 
         fixed = passage.model_copy(deep=True)
         for edit in self.edits:
-            pattern = re.compile(r"(?<!\w)" + re.escape(edit.wrong) + r"(?!\w)")
-            if len(pattern.findall("\n".join((fixed.title, *fixed.paragraphs)))) != 1:
+            if not edit.fits(fixed):
                 continue
-            fixed.title = pattern.sub(lambda _: edit.right, fixed.title)
-            fixed.paragraphs = [pattern.sub(lambda _: edit.right, text) for text in fixed.paragraphs]
+            fixed.title = edit.fix(fixed.title)
+            fixed.paragraphs = [edit.fix(text) for text in fixed.paragraphs]
             for item in (item for q in fixed.questions for item in q.evidence):
-                item.quote = pattern.sub(lambda _: edit.right, item.quote)
-        if fixed == passage:
+                item.quote = edit.fix(item.quote)
+        keys = {q.key for q in passage.questions}
+        misfiled = tuple(item for item in self.questions if item.key in keys)
+        if self.rewrite and not misfiled and fixed == passage:
             raise DraftRejected("The passage needs more than small corrections.")
         # A corrected word may no longer match its optional vocabulary tag.
         fixed.targets = fixed.grounded({t.word_id for t in fixed.targets}, len(fixed.targets))
         ids = {t.word_id for t in fixed.targets}
         for q in fixed.questions:
             q.word_ids = [wid for wid in q.word_ids if wid in ids]
-        return fixed
+        return fixed, misfiled
 
 
 class CriterionResult(practice.Content):

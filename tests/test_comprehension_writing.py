@@ -113,22 +113,52 @@ class WritingTests(unittest.TestCase):
             with self.assertRaisesRegex(openai_client.StructuredOutputError, 'outside the passage'):
                 generator.repair_questions(passage, rejected, self.opts.level)
 
-    def test_text_repair_drops_a_tag_its_edit_removed_and_rejects_empty_edits(self):
+    def test_text_repair_drops_a_tag_its_edit_removed_and_rejects_a_hopeless_story(self):
         """Send the objection with the passage, e.g. so a wrong word form can be replaced in place."""
         generator = comprehension_generate.Generator(pair=self.db.pair)
         words = [dict(word_id=2, lemma='slim')]
         passage = self.provider.generate(dict(options=self.opts.model_dump(), words=words))
         edit = dict(wrong='De slimste buurman', right='De oudste buurman')
         with mock.patch('lexifluent.openai_client.responses_api_request') as send:
-            send.return_value = {'output_text': json.dumps(dict(edits=[edit]))}
-            fixed = generator.repair_text(passage, 'Falsche Form', self.opts.level)
+            send.return_value = {'output_text': json.dumps(dict(edits=[edit], questions=[], rewrite=False))}
+            fixed, misfiled = generator.repair_text(passage, 'Falsche Form', self.opts.level)
             self.assertEqual(json.loads(send.call_args.args[1]['input'])['review'], 'Falsche Form')
+            self.assertEqual(misfiled, ())
+            send.assert_called_once()
             self.assertTrue(fixed.paragraphs[0].startswith('De oudste buurman'))
             self.assertEqual((fixed.targets, fixed.questions[0].word_ids), ([], []))
             fixed.check(self.opts, {2})
-            send.return_value = {'output_text': '{"edits": []}'}
+            send.return_value = {'output_text': '{"edits": [], "questions": [], "rewrite": true}'}
             with self.assertRaisesRegex(comp.DraftRejected, 'more than small'):
                 generator.repair_text(passage, 'Zu schwer', self.opts.level)
+
+    def test_text_repair_retries_a_misquoted_fragment_and_keeps_the_draft_on_garbage(self):
+        """Ask once more before giving up, e.g. when the model paraphrases the faulty words or returns no JSON."""
+        generator = comprehension_generate.Generator(pair=self.db.pair)
+        passage = self.provider.generate(dict(options=self.opts.model_dump(), words=[]))
+        remark = dict(key=3, explanation='Vraag 3 is onduidelijk.')
+        replies = [dict(edits=[dict(wrong=wrong, right='De oudste buurman')], questions=[remark], rewrite=False)
+                   for wrong in ('Die slimste buurman', 'De slimste buurman')]
+        with mock.patch('lexifluent.openai_client.responses_api_request') as send:
+            send.side_effect = [{'output_text': json.dumps(reply)} for reply in replies]
+            fixed, misfiled = generator.repair_text(passage, 'Falsche Form', self.opts.level)
+            self.assertIn('Die slimste buurman', json.loads(send.call_args.args[1]['input'])['response_error'])
+            self.assertTrue(fixed.paragraphs[0].startswith('De oudste buurman'))
+            self.assertEqual([item.key for item in misfiled], [3])
+            send.side_effect = None
+            send.return_value = {'output_text': 'no JSON'}
+            with (
+                mock.patch.object(generator, 'generate', side_effect=lambda *_args, **_kwargs: passage),
+                mock.patch.object(generator, 'audit', side_effect=self._object_to_text),
+                self.assertRaisesRegex(openai_client.StructuredOutputError, 'malformed'),
+            ):
+                comprehension_service.ComprehensionService(self.db, generator).start(self.opts, lambda _: None)
+        policy = comprehension_service.ComprehensionService(self.db, generator).policy
+        self.assertEqual(self.db.comprehension.pool(self.opts, policy)['error'], '')
+
+    def _object_to_text(self, passage, level):
+        """Approve every question but not the passage, e.g. because of one word."""
+        return self.provider.audit(passage, level).model_copy(update={'passage_issue': 'Falsche Form'})
 
     def test_open_response_schema_and_bounded_repair(self):
         """Missing rubric entries can be retried once, e.g. books mentioned but photos omitted."""
