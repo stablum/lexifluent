@@ -95,7 +95,7 @@ Provide exactly one source for video processing. Omit it for standalone `--insta
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `--out-dir DIR` | `~/Videos/yt-whisper-subs` | Base for media, subtitles, chapters, metadata, logs, and library state. You can also pass a matching catalog or standalone run directory directly. |
+| `--out-dir DIR` | `~/Videos/lexifluent`, or an [existing older folder](data-and-backups.md#output-root) | Base for media, subtitles, chapters, metadata, logs, and library state. You can also pass a matching catalog or standalone run directory directly. |
 | `--language LANGUAGE` | `nl` | Whisper language code, or `auto`. |
 | `--reference-language CODE` | Automatic English for Dutch | Set a reference language for an explicit `--language`. OpenAI translates subtitle text. Whisper audio translation supports English output. |
 | `--task transcribe|translate` | `transcribe` | Primary Whisper task. |

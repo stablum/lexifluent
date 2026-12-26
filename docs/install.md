@@ -286,7 +286,7 @@ Version 0.7.16 makes `python -m lexifluent` open the desktop app. For terminal
 subtitle jobs, use `python lexifluent_cli.py`. If Windows sign-in was configured
 before this launcher change, save **Start quietly in the system tray when I
 sign in** in Settings to refresh the registered command. The catalog and media
-are still in `~/Videos/yt-whisper-subs` by default.
+are still in the same [output root](data-and-backups.md#output-root).
 
 In the **AI providers** tab, choose a hosted
 transcription and text provider. Choose a cloud voice in **Practice →

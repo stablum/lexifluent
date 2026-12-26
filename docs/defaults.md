@@ -12,7 +12,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Interface font size | 10 pt by default, adjustable from 5 to 20 pt in Settings |
 | Exercise scale | 100% by default, adjustable from 25% to 200% in Settings |
 | Library/practice interface language | English by default. Dutch, French, Italian, German and Spanish are also available in Settings. Changes apply when you save. |
-| Output root | `~/Videos/yt-whisper-subs` |
+| Output root | `~/Videos/lexifluent`, or an [existing older folder](data-and-backups.md#output-root) |
 | Pipeline scratch directory | `.tmp` under the configured output root |
 | Managed virtual environment | `.venv` beside the script |
 | Whisper language | `nl` |
@@ -52,7 +52,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | CLI chapter generation | opt-in with `--chapters`; library downloads enable it |
 | Subprocess silence heartbeat | `60` seconds |
 | OpenAI env file | `.env` beside the script |
-| Run logs | timestamped under `~/Videos/yt-whisper-subs/logs` |
+| Run logs | timestamped under `logs` in the output root |
 | Device | Installed Whisper runtime (CUDA by default) |
 | Python version for uv venv | `3.14` |
 | Local Whisper CUDA extra | PyTorch CUDA 13.0 wheels |

@@ -319,7 +319,7 @@ class InstallationTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
-            preferred = root / "Videos" / "yt-whisper-subs"
+            preferred = root / "Videos" / "lexifluent"
             fallback = root / "Local" / "lexifluent" / "data"
             explicit = root / "Selected Library"
             mkdir = type(preferred).mkdir
@@ -334,7 +334,7 @@ class InstallationTests(unittest.TestCase):
             with (
                 mock.patch.object(sys, "platform", "win32"),
                 mock.patch.dict(os.environ, {"LOCALAPPDATA": str(root / "Local")}),
-                mock.patch.object(cfg, "DEFAULT_OUTPUT_DIR", preferred),
+                mock.patch.multiple(cfg, DEFAULT_OUTPUT_DIR=preferred, LEGACY_OUTPUT_DIR=root / "Videos" / "old"),
             ):
                 with mock.patch.object(type(preferred), "mkdir", autospec=True, side_effect=restricted_mkdir):
                     self.assertEqual(pipeline.resolve_output_dir(str(explicit)), explicit)
@@ -342,6 +342,26 @@ class InstallationTests(unittest.TestCase):
                     self.assertTrue(fallback.is_dir())
                 preferred.mkdir(parents=True)
                 self.assertEqual(pipeline.resolve_output_dir(None), fallback)
+
+    def test_new_library_uses_the_app_name_and_an_older_folder_stays_in_use(self) -> None:
+        """Check the default root on both systems, e.g. after updating from before the rename."""
+
+        videos = Path.home() / "Videos"
+        self.assertEqual(cfg.DEFAULT_OUTPUT_DIR, videos / "lexifluent")
+        self.assertEqual(cfg.LEGACY_OUTPUT_DIR, videos / "yt-whisper-subs")
+        for platform in ("win32", "linux"):
+            with self.subTest(platform=platform), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp).resolve()
+                new, old = root / "Videos" / "lexifluent", root / "Videos" / "yt-whisper-subs"
+                with (
+                    mock.patch.object(sys, "platform", platform),
+                    mock.patch.dict(os.environ, {"LOCALAPPDATA": str(root / "Local")}),
+                    mock.patch.multiple(cfg, DEFAULT_OUTPUT_DIR=new, LEGACY_OUTPUT_DIR=old),
+                ):
+                    self.assertEqual(pipeline.resolve_output_dir(None), new)
+                    self.assertFalse(old.exists())
+                    old.mkdir(parents=True)
+                    self.assertEqual(pipeline.resolve_output_dir(None), old)
 
     def test_auto_whisper_saves_only_the_verified_choice(self):
         """Cover no GPU, working CUDA, and a driver that fails the PyTorch check."""

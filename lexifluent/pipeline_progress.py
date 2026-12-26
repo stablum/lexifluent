@@ -15,7 +15,7 @@ from typing import NamedTuple
 from lexifluent import i18n
 ENV_VIDEO_ID = "LEXIFLUENT_PROGRESS_VIDEO_ID"
 ENV_UI_LANGUAGE = "LEXIFLUENT_PROGRESS_UI_LANGUAGE"
-PREFIX = "@@yt-whisper-progress "
+PREFIX = "@@lexifluent-progress "
 
 
 class Stage(StrEnum):

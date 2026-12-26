@@ -160,7 +160,7 @@ def transcribe(audio: Path, target: Path, checkpoint: Path, args: argparse.Names
     completed = _read_checkpoint(checkpoint, identity)
     if len(completed) > chunks:
         completed = []
-    with tempfile.TemporaryDirectory(prefix="yt-whisper-cloud-") as directory:
+    with tempfile.TemporaryDirectory(prefix="lexifluent-cloud-") as directory:
         clip = Path(directory) / "clip.mp3"
         for idx in range(len(completed), chunks):
             start = idx * _CHUNK_MS

@@ -18,12 +18,12 @@ Use the command below from a Linux or Debian WSL checkout with Lexifluent
 installed and the saved profile available to the system credential store.
 
 ```sh
-LEXIFLUENT_LIVE_CLOUDFLARE_DB="$HOME/Videos/yt-whisper-subs/library/catalog.sqlite3" \
+LEXIFLUENT_LIVE_CLOUDFLARE_DB="$HOME/Videos/lexifluent/library/catalog.sqlite3" \
   .venv/bin/python -u -m unittest -v tests.test_exercise_generation
 ```
 
 Set `LEXIFLUENT_LIVE_CLOUDFLARE_DB` to the main `library/catalog.sqlite3` under
-your configured output root if it differs. On Windows, set the same variable
+your [output root](data-and-backups.md#output-root) if it differs. On Windows, set the same variable
 with `$env:LEXIFLUENT_LIVE_CLOUDFLARE_DB` and run the test with
 `.venv\Scripts\python.exe`. Without this variable, the test suite runs only
 the local grammar cases from this battery.
@@ -258,11 +258,8 @@ uv run --no-sync python lexifluent_cli.py --download-progress-delta 5 <source>
 ## A repeated run plays the wrong video
 
 This should not happen for supported YouTube URL shapes because cache lookup is
-by exact video ID. If it happens, inspect filenames under:
-
-```text
-~/Videos/yt-whisper-subs/videos
-```
+by exact video ID. If it happens, inspect the filenames under `videos` in your
+[output root](data-and-backups.md#output-root).
 
 The final video filename should end with:
 

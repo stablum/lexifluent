@@ -426,7 +426,8 @@ Start by preserving these invariants:
    the compacted and gap-extended primary SRT.
 5. Do not independently compact OpenAI English output after translation.
 6. Do not print or commit `.env` or API keys.
-7. Keep video and subtitle yields under `~/Videos/yt-whisper-subs` by default.
+7. Keep video and subtitle yields under the default [output root](data-and-backups.md#output-root), and
+   keep using a library folder from before the project was renamed.
 8. Keep video storage lossy.
 9. Keep local Whisper/PyTorch dependencies in `.venv` beside the script.
 10. Preserve sidecar/archive repair behavior.

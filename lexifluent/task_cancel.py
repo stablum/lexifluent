@@ -156,7 +156,7 @@ class TaskControl:
                 self._resumes.discard(resume)
 
 
-_CURRENT: ContextVar[TaskControl | None] = ContextVar("yt_whisper_task_control", default=None)
+_CURRENT: ContextVar[TaskControl | None] = ContextVar("lexifluent_task_control", default=None)
 
 
 @contextmanager

@@ -29,8 +29,9 @@ WHISPER_BYTES = {
 }
 WHISPER_ALIASES = {"large": "large-v3"}
 MODEL_CHOICES = (*WHISPER_BYTES, *WHISPER_ALIASES)
-# The catalog stores absolute media paths, so keep its established default root.
-DEFAULT_OUTPUT_DIR = Path.home() / "Videos" / "yt-whisper-subs"
+DEFAULT_OUTPUT_DIR = Path.home() / "Videos" / lexifluent.APP_NAME
+# Libraries from before the rename stay here because their catalogs store absolute media paths.
+LEGACY_OUTPUT_DIR = DEFAULT_OUTPUT_DIR.with_name("yt-whisper-subs")
 OUTPUT_SCRATCH_DIR_NAME = ".tmp"
 DEFAULT_OPENAI_ENV_FILE = PROJECT_DIR / ".env"
 DEFAULT_WHISPER_MODEL = "turbo"
@@ -109,22 +110,20 @@ def whisper_device() -> str:
 
 
 def default_output_dir() -> Path:
-    """Choose a writable root for a new library, e.g. when Windows protects Videos."""
+    """Reuse this machine's library root or choose a writable one, e.g. when Windows protects Videos."""
 
-    local_app_data = os.environ.get("LOCALAPPDATA")
-    if sys.platform != "win32" or not local_app_data:
-        return DEFAULT_OUTPUT_DIR
-    app_data = Path(local_app_data) / lexifluent.APP_NAME / "data"
-    if app_data.is_dir():
-        return app_data
-    if DEFAULT_OUTPUT_DIR.is_dir():
-        return DEFAULT_OUTPUT_DIR
-    try:
-        DEFAULT_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    except (PermissionError, FileNotFoundError):
-        # Windows Controlled Folder Access can report a blocked creation as a missing path.
-        app_data.mkdir(parents=True, exist_ok=True)
-        return app_data
+    local_app_data = os.environ.get("LOCALAPPDATA") if sys.platform == "win32" else None
+    app_data = Path(local_app_data) / lexifluent.APP_NAME / "data" if local_app_data else None
+    for root in (app_data, LEGACY_OUTPUT_DIR, DEFAULT_OUTPUT_DIR):
+        if root and root.is_dir():
+            return root
+    if app_data:
+        try:
+            DEFAULT_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        except (PermissionError, FileNotFoundError):
+            # Windows Controlled Folder Access can report a blocked creation as a missing path.
+            app_data.mkdir(parents=True, exist_ok=True)
+            return app_data
     return DEFAULT_OUTPUT_DIR
 
 

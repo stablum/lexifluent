@@ -12,7 +12,7 @@ from typing import NamedTuple
 
 from lexifluent import cfg
 
-PREFIX = "@@yt-whisper-playback "
+PREFIX = "@@lexifluent-playback "
 
 
 class WatchPolicy(NamedTuple):

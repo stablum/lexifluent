@@ -7,8 +7,8 @@ How a video becomes reviewed bilingual subtitles and chapters: download, transcr
 The script is optimized for this workflow:
 
 1. Run it on a Dutch YouTube video.
-2. Keep a local lossy video file under `~/Videos/yt-whisper-subs/videos`,
-   named from the YouTube video ID.
+2. Keep a local lossy video file under `videos` in the
+   [output root](data-and-backups.md#output-root), named from the YouTube video ID.
 3. Generate Dutch subtitles locally with Whisper, then retry bounded internal
    gaps for confident speech that the first decode omitted.
 4. Compact the Dutch subtitle cues so fragmented speech becomes easier to read,
@@ -19,11 +19,11 @@ The script is optimized for this workflow:
    bounded indexed JSON chunks whose cue order is dispersed inside each batch.
 6. Receive natural English translations with the exact same cue count and time
    markings as the compacted and gap-extended Dutch SRT.
-7. Store subtitle archives under `~/Videos/yt-whisper-subs/subtitles`.
+7. Store subtitle archives under `subtitles` in the output root.
 8. Store the `.srt` sidecars beside the video so `mpv` can discover them.
 9. When requested, generate durable primary-language/English topic chapters
    whose boundaries are mapped locally to real subtitle timestamps.
-10. Write a timestamped run log under `~/Videos/yt-whisper-subs/logs`.
+10. Write a timestamped run log under `logs` in the output root.
 11. Re-run cheaply: if the video and requested subtitles/chapters already
     exist, skip download, audio extraction, CUDA checks, Whisper, and OpenAI,
     then just open `mpv`.
@@ -33,16 +33,16 @@ English translation, and can fall back to Whisper's built-in audio translation.
 
 ## What The Script Produces
 
-For a YouTube URL, the default output root is:
+For a YouTube URL, the default [output root](data-and-backups.md#output-root) on a new installation is:
 
 ```text
-C:\Users\<you>\Videos\yt-whisper-subs
+C:\Users\<you>\Videos\lexifluent
 ```
 
 Inside it:
 
 ```text
-yt-whisper-subs\
+lexifluent\
   .tmp\
     library.lock
     pipeline.lock

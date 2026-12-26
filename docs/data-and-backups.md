@@ -2,6 +2,15 @@
 
 Where each learner profile keeps its data, automatic catalog backups, restoring them, and schema migrations. Back to the [README](../README.md).
 
+## Output Root
+
+A new installation keeps its library, media and logs in `~/Videos/lexifluent`.
+If `~/Videos/yt-whisper-subs` exists, Lexifluent keeps using it: that was the
+folder name before the project was renamed, and the catalog stores absolute media
+paths. Both the desktop app and the command line follow this rule. When Windows
+blocks the Videos folder, Lexifluent uses the
+[fallback folder](install.md#windows). Pass `--out-dir` to choose another folder.
+
 ## Language-Pair Catalogs
 
 Each [learner profile](language-pairs.md#create-or-switch-profiles) has a

@@ -39,7 +39,10 @@ def parse_args() -> argparse.Namespace:
 
     parser.add_argument(
         "--out-dir",
-        help=f"Output root directory. Default: {cfg.DEFAULT_OUTPUT_DIR}",
+        help=(
+            f"Output root directory. Default: {cfg.DEFAULT_OUTPUT_DIR}, "
+            f"or an existing {cfg.LEGACY_OUTPUT_DIR.name} folder beside it."
+        ),
     )
     parser.add_argument(
         "--log-file",
