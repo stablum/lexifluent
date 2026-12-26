@@ -1252,6 +1252,16 @@ If a reviewer rejects one sentence, the writer can revise that word and
 pattern using the rejection reason. Every revision goes through both
 independent checks again.
 
+Every word in a round gets its own sentence. The writer sees up to six
+sentences of the round's other words and is asked for a different event.
+Lexifluent then compares the sentences on your computer. If two share at
+least 60% of their words, in any order, the second one is refused and the
+writer gets one request for a new sentence with the same word. If that
+fails, another word can take the slot, still within the draft limit. The
+same comparison covers prepared questions and unfinished drafts from
+earlier rounds. A prepared question that repeats another sentence is used
+only if the AI request for a new one fails, e.g. while you are offline.
+
 Word order and Phrase and clause order save locally checked drafts and
 blind solutions separately from playable questions. After a provider outage
 or restart, preparation first uses eligible unseen approvals, then resumes

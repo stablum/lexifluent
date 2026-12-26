@@ -2941,7 +2941,7 @@ msgstr "Pago necesario. Añade un método de pago o créditos a tu cuenta del pr
 msgid "Perfect tenses"
 msgstr "Tiempos compuestos"
 
-#: lexifluent/word_order.py:42
+#: lexifluent/word_order.py:45
 msgid "Phrase and clause order"
 msgstr "Orden de grupos de palabras y oraciones"
 
@@ -3171,7 +3171,7 @@ msgstr "Preparando y revisando {len} ejercicios de verbos…"
 msgid "Preparing audio…"
 msgstr "Preparando el audio…"
 
-#: lexifluent/practice_round.py:149 lexifluent/word_order_service.py:121
+#: lexifluent/practice_round.py:149 lexifluent/word_order_service.py:124
 msgid "Preparing checked replacement questions…"
 msgstr "Preparando preguntas de reemplazo verificadas…"
 
@@ -3189,7 +3189,7 @@ msgstr "Preparando el audio…"
 msgid "Preparing pipeline"
 msgstr "Preparando el proceso"
 
-#: lexifluent/library_word_order.py:171 lexifluent/word_order_service.py:122
+#: lexifluent/library_word_order.py:171 lexifluent/word_order_service.py:125
 msgid "Preparing sentence builds…"
 msgstr "Preparando los ejercicios de construcción de frases…"
 
@@ -5273,7 +5273,7 @@ msgstr "Confusiones entre palabras"
 msgid "Word correct"
 msgstr "Palabra correcta"
 
-#: lexifluent/library_practice_labels.py:19 lexifluent/word_order.py:42
+#: lexifluent/library_practice_labels.py:19 lexifluent/word_order.py:45
 msgid "Word order"
 msgstr "Orden de palabras"
 

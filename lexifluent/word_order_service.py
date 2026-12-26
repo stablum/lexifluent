@@ -68,11 +68,11 @@ class Service:
                 chosen.extend(selector.select(cold, opts.model_copy(update={"count": missing}), now))
             return chosen
 
-        patterns = _Patterns(opts.variant, self._db.word_order.results(opts.variant), dutch=self._db.pair.learning == "nl")
+        variety = _Variety(opts.variant, self._db.word_order.results(opts.variant), dutch=self._db.pair.learning == "nl")
         build = practice_round.Build(opts=opts, report=report, cached_first=cached_first, background=background)
         plan = practice_round.Plan(candidates=rows, initial=choose(rows, opts.count), select=choose,
                                    key=operator.itemgetter("word_id"),
-                                   load=lambda selected, build: self._prepare(selected, build, stock, patterns, policy))
+                                   load=lambda selected, build: self._prepare(selected, build, stock, variety, policy))
         questions = build.fill(plan)
         if background:
             return self._db.stock.stage("word_order", opts, questions)
@@ -99,15 +99,18 @@ class Service:
             valid = None  # Practice continues offline, using the prepared solutions.
         return self._db.word_order.answer(row["id"], blocks, elapsed_ms, valid=valid)
 
-    def _prepare(self, rows, build, stock, patterns, policy) -> dict:
+    def _prepare(self, rows, build, stock, variety, policy) -> dict:
         """Keep checked variants on outage, and never pay to regenerate untouched stock."""
 
-        ready, resumed, fresh = {}, [], []
+        ready, copies, resumed, fresh = {}, {}, [], []
         for row in rows:
             if variants := stock.get(row["lookup_id"]):
-                ready[row["word_id"]] = variants[0]
-                if variants[0]["uses"] == 0:
+                new = next((q for q in variants if variety.admit(word_order.Draft.model_validate_json(q["body_json"]))), None)
+                (ready if new else copies)[row["word_id"]] = new or variants[0]
+                if new and new["uses"] == 0:
                     continue
+            if "pending" in row and not variety.admit(row["pending"].draft):
+                del row["pending"]
             (resumed if "pending" in row else fresh).append(row)
         track = practice_tracks.Track.for_options("word_order", build.opts)
         size = 2 if ai_profiles.using_workers_ai() else 4
@@ -124,7 +127,7 @@ class Service:
             try:
                 with ai_performance.exercise(track.value, self._db.pair, stage) as job:
                     if stage != "review":
-                        self._write(batch, build.opts, stock, patterns, policy)
+                        self._write(batch, build.opts, stock, variety, policy)
                     approved = self._review(batch, build.opts, policy)
                     job.checked(len(approved), len(batch))
                 ready.update(approved)
@@ -132,6 +135,9 @@ class Service:
                 for row in batch:
                     row["quality_feedback"] = str(exc)
             except Exception:
+                for row in batch:  # Without AI, a stored sentence that repeats another beats having no round.
+                    if copy := copies.get(row["word_id"]):
+                        ready.setdefault(row["word_id"], copy)
                 if any(row["word_id"] not in ready for row in batch):
                     raise
 
@@ -139,12 +145,12 @@ class Service:
         for stage, source, limit in (("review", resumed, 1), ("generate", fresh, size)):
             for batch in batched(source, limit):
                 run(batch, stage)
-                repairs = [row for row in batch if row.get("previous_draft") and row["word_id"] not in ready]
+                repairs = [row for row in batch if "previous_draft" in row and row["word_id"] not in ready]
                 if repairs:
                     run(repairs, "repair")
         return ready
 
-    def _write(self, rows, opts, stock, patterns, policy) -> None:
+    def _write(self, rows, opts, stock, variety, policy) -> None:
         """Save locally sound banks before calling a solver, e.g. two drafts survive a quota outage."""
         targets = []
         for row in rows:
@@ -153,14 +159,19 @@ class Service:
                 data["previous_draft"] = previous
                 data["pattern"] = previous["pattern"]
             else:
-                data["pattern"] = patterns.pick()
-            data["recent_examples"] = [json.loads(q["body_json"])["reference_text"] for q in stock.get(row["lookup_id"], [])[:2]]
+                data["pattern"] = variety.pick()
+            own = [json.loads(q["body_json"])["reference_text"] for q in stock.get(row["lookup_id"], [])[:2]]
+            data["recent_examples"] = own + variety.others(row["word_id"])
             data["quality_feedback"] = row.get("quality_feedback", "")
             targets.append(data)
         drafts = _by_word(self._provider.generate(targets, opts), targets)
         changes = {}
         for row, target in zip(rows, targets, strict=True):
             draft = drafts[row["word_id"]]
+            if not variety.admit(draft):
+                row["quality_feedback"] = "Another word already has this sentence. Write about a different everyday event."
+                row["previous_draft"] = None  # Start over, because nothing of a repeat is worth keeping.
+                continue
             try:
                 draft.check(row["word_id"], opts, language=self._db.pair.learning)
                 if draft.pattern != target["pattern"]:
@@ -222,8 +233,8 @@ def _by_word(items: list, expected: list[dict]) -> dict:
     return by_id
 
 
-class _Patterns:
-    """Favor troublesome Dutch structures while avoiding repetitive rounds."""
+class _Variety:
+    """Favor troublesome structures while avoiding repetitive rounds, e.g. two words in the same sentence."""
 
     def __init__(self, variant: word_order.Variant, history: list[dict], *, dutch: bool = True) -> None:
         """Use the shared smoothed error weighting for constructions, e.g. missed verb clusters recur."""
@@ -235,6 +246,7 @@ class _Patterns:
             self._labels = ("subordinate", "relative")
         self._weights = word_select.error_weight([attempts[key] for key in self._labels], [failures[key] for key in self._labels])
         self._chosen = Counter()
+        self._drafts = []
 
     def pick(self) -> str:
         """Discount patterns already chosen for this round and leave room for new ones."""
@@ -243,3 +255,16 @@ class _Patterns:
         key = random.choices(self._labels, weights=weights, k=1)[0]
         self._chosen[key] += 1
         return key
+
+    def admit(self, draft: word_order.Draft) -> bool:
+        """Reserve a sentence for its word, e.g. a corrected draft keeps its event but another word cannot take it."""
+
+        if any(draft.word_id != other.word_id and draft.repeats(other) for other in self._drafts):
+            return False
+        self._drafts.append(draft)
+        return True
+
+    def others(self, word_id: int) -> list[str]:
+        """Show the writer the latest sentences of other words, a few at a time to keep long rounds affordable."""
+
+        return [draft.reference_text for draft in self._drafts if draft.word_id != word_id][-6:]

@@ -2940,7 +2940,7 @@ msgstr "Betaling vereist. Voeg een betaalmethode of tegoed toe aan je account bi
 msgid "Perfect tenses"
 msgstr "Voltooide tijden"
 
-#: lexifluent/word_order.py:42
+#: lexifluent/word_order.py:45
 msgid "Phrase and clause order"
 msgstr "Volgorde van zinsdelen en bijzinnen"
 
@@ -3170,7 +3170,7 @@ msgstr "{len} werkwoordoefeningen voorbereiden en controleren…"
 msgid "Preparing audio…"
 msgstr "Audio voorbereiden…"
 
-#: lexifluent/practice_round.py:149 lexifluent/word_order_service.py:121
+#: lexifluent/practice_round.py:149 lexifluent/word_order_service.py:124
 msgid "Preparing checked replacement questions…"
 msgstr "Gecontroleerde vervangende vragen voorbereiden…"
 
@@ -3188,7 +3188,7 @@ msgstr "Luisteraudio voorbereiden…"
 msgid "Preparing pipeline"
 msgstr "Verwerking voorbereiden"
 
-#: lexifluent/library_word_order.py:171 lexifluent/word_order_service.py:122
+#: lexifluent/library_word_order.py:171 lexifluent/word_order_service.py:125
 msgid "Preparing sentence builds…"
 msgstr "Zinsbouwoefeningen voorbereiden…"
 
@@ -5260,7 +5260,7 @@ msgstr "Woordverwarringen"
 msgid "Word correct"
 msgstr "Woord goed"
 
-#: lexifluent/library_practice_labels.py:19 lexifluent/word_order.py:42
+#: lexifluent/library_practice_labels.py:19 lexifluent/word_order.py:45
 msgid "Word order"
 msgstr "Woordvolgorde"
 

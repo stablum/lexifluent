@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lexifluent VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-26 22:14+0100\n"
+"POT-Creation-Date: 2026-12-26 22:47+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2854,7 +2854,7 @@ msgstr ""
 msgid "Perfect tenses"
 msgstr ""
 
-#: lexifluent/word_order.py:42
+#: lexifluent/word_order.py:45
 msgid "Phrase and clause order"
 msgstr ""
 
@@ -3084,7 +3084,7 @@ msgstr ""
 msgid "Preparing audio…"
 msgstr ""
 
-#: lexifluent/practice_round.py:149 lexifluent/word_order_service.py:121
+#: lexifluent/practice_round.py:149 lexifluent/word_order_service.py:124
 msgid "Preparing checked replacement questions…"
 msgstr ""
 
@@ -3102,7 +3102,7 @@ msgstr ""
 msgid "Preparing pipeline"
 msgstr ""
 
-#: lexifluent/library_word_order.py:171 lexifluent/word_order_service.py:122
+#: lexifluent/library_word_order.py:171 lexifluent/word_order_service.py:125
 msgid "Preparing sentence builds…"
 msgstr ""
 
@@ -5115,7 +5115,7 @@ msgstr ""
 msgid "Word correct"
 msgstr ""
 
-#: lexifluent/library_practice_labels.py:19 lexifluent/word_order.py:42
+#: lexifluent/library_practice_labels.py:19 lexifluent/word_order.py:45
 msgid "Word order"
 msgstr ""
 

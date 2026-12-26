@@ -23,6 +23,9 @@ PATTERNS = {
     "coordination": i18n.mark("Coordinated clauses"),
 }
 
+# Share of words two sentences may have in common. In stored exercises, different sentences stay below one half.
+_SAME = 0.6
+
 
 class Variant(enum.StrEnum):
     """Distinguish local word placement from ordering whole sentence constituents."""
@@ -103,6 +106,13 @@ class Draft(Proposal):
         """Hide case clues before grading while preserving block IDs and original feedback text."""
 
         return [block.lower() for block in self.bank]
+
+    def repeats(self, other: "Draft") -> bool:
+        """Spot one sentence written for two words, e.g. only the weekday or the saved word was swapped."""
+
+        # Sorted words also match the same sentence in another valid order.
+        words = [sorted(normalized(draft.learning_text).split()) for draft in (self, other)]
+        return LCSseq.normalized_similarity(*words) >= _SAME
 
     def check(self, word_id: int, opts: Options, *, language: str = "") -> None:
         """Reject malformed builds before audit, e.g. two visually indistinguishable tiles."""

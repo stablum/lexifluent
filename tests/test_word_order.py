@@ -27,11 +27,24 @@ from lexifluent import word_order_generate
 from lexifluent import word_order_service
 
 
+# One scene per seeded word, because a round refuses the same sentence for two words.
+_WORDS = (("ik blijf thuis", "mijn buurman", "als het regent"), ("wij wachten buiten", "onze leraar", "na het werk"),
+          ("zij belt morgen", "een vriendin", "op maandag"), ("jullie eten laat", "de oude kok", "voor het feest"))
+_PHRASES = (("na het lange overleg", "bleven mijn nieuwe buren", "in de warme keuken"),
+            ("op een koude ochtend", "wachtten twee oude vrienden", "bij het kleine station"),
+            ("tijdens deze drukke week", "werkten alle jonge artsen", "op hun eigen afdeling"),
+            ("voor het grote feest", "zongen onze kleine kinderen", "achter een rode bus"))
+
+
 class Provider:
     """Supply deterministic clauses and two independently accepted orders."""
 
     model, reasoning = "fixture-sentence-builder", "low"
     available = True
+
+    def scene(self, word_id, scenes):
+        """Pick the event for a word, e.g. a test can give every word the same one."""
+        return scenes[(word_id - 1) % len(scenes)]
 
     def generate(self, targets, opts):
         """Use the selected word in a subordinate clause."""
@@ -40,11 +53,11 @@ class Provider:
             raise AssertionError("A prepared round must not call the model")
         drafts = []
         for target in targets:
-            tiles = ["ik blijf thuis", "omdat", "mijn buurman", f"graag wil {target['lemma']}", "als het regent"]
+            opening, subject, ending = self.scene(target["word_id"], _WORDS)
+            tiles = [opening, "omdat", subject, f"graag wil {target['lemma']}", ending]
             distractors = ["toch", "voordat"]
             if opts.variant == word_order.Variant.PHRASES:
-                tiles = ["na het lange overleg", "bleven mijn nieuwe buren", "in de warme keuken",
-                         f"omdat ze graag wilden {target['lemma']}"]
+                tiles = [*self.scene(target["word_id"], _PHRASES), f"omdat ze graag wilden {target['lemma']}"]
                 distractors = ["vlak voor de deur", "terwijl de buurt sliep"]
             tiles[0] = tiles[0].capitalize()
             distractors[0] = distractors[0].capitalize()
