@@ -56,8 +56,8 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Python version for uv venv | `3.14` |
 | Local Whisper CUDA extra | PyTorch CUDA 13.0 wheels |
 | Downloaded video container | `mkv` |
-| Preferred video resolution | `1080p`; configurable in Settings and the CLI |
-| Resolution preference order | `1080p` → `720p` → higher than `1080p` → remaining lower resolutions |
+| Preferred video resolution | `720p`; configurable in Settings and the CLI |
+| Resolution preference order | `720p` → `480p` → higher than `720p` → remaining lower resolutions |
 | Higher-resolution fallback | allowed only after the preferred resolution and next lower preset are unavailable |
 | yt-dlp format selector | derived from the resolution preferences; explicit CLI override supported |
 | YouTube media fallback | default-client HLS, then `web_safari` HLS; at most three attempts |

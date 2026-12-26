@@ -182,7 +182,7 @@ def parse_args() -> argparse.Namespace:
         default=cfg.DEFAULT_VIDEO_RESOLUTION,
         help=(
             "Preferred height, then next lower preset, higher, and remaining lower heights. "
-            "0 selects best available. Default: 1080."
+            f"0 selects best available. Default: {cfg.DEFAULT_VIDEO_RESOLUTION}."
         ),
     )
     parser.add_argument(

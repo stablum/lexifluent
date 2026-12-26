@@ -31,7 +31,7 @@ from tests import test_library as fixtures  # noqa: E402
 class ResolutionTests(unittest.TestCase):
     """Exercise the installed downloader's parser rather than duplicate its rules.
 
-    Example: a 1080p combined format still beats separate 4K video/audio.
+    Example: a 720p combined format still beats separate 4K video/audio.
     """
 
     def _select(
@@ -40,7 +40,7 @@ class ResolutionTests(unittest.TestCase):
     ) -> dict:
         """Feed synthetic metadata through the actual CLI command and yt-dlp.
 
-        Example: `_select((720, 1080, 2160))` returns a 1080p result offline.
+        Example: `_select((720, 1080, 2160))` returns a 720p result offline.
         """
 
         with mock.patch.object(sys, "argv", ["test", "https://youtu.be/aaaaaaaaaaa", *flags]):
@@ -73,16 +73,16 @@ class ResolutionTests(unittest.TestCase):
     def test_default_chain_in_all_transports(self) -> None:
         """Keep the four resolution stages ahead of every transport's ranking.
 
-        Example: missing 1080p chooses 720p even when 4K is available.
+        Example: missing 720p chooses 480p even when 4K is available.
         """
 
         cases = (
-            ((720, 1080, 1440, 2160), 1080),
-            ((480, 720, 1440, 2160), 720),
-            ((480, 1440, 2160), 2160),
-            ((240, 360, 480), 480),
-            ((480, 900, 1440), 1440),
-            ((720, 900, 1440), 720),
+            ((480, 720, 1080, 2160), 720),
+            ((360, 480, 1080, 2160), 480),
+            ((360, 1080, 2160), 2160),
+            ((144, 240, 360), 360),
+            ((360, 600, 1080), 1080),
+            ((480, 600, 1080), 480),
         )
         for mode in youtube.DownloadMode:
             for combined in (False, True):
@@ -95,10 +95,10 @@ class ResolutionTests(unittest.TestCase):
     def test_missing_preference_accepts_other_resolutions(self) -> None:
         """Retain usable fallbacks when preferred formats or height metadata are absent.
 
-        Example: missing 1080p and 720p still permits 1440p.
+        Example: missing 720p and 480p still permits 1440p.
         """
 
-        for heights, expected in (((480, 1440), 1440), ((720,), 720), ((None,), None)):
+        for heights, expected in (((360, 1440), 1440), ((480,), 480), ((None,), None)):
             with self.subTest(heights=heights):
                 self.assertEqual(self._select(heights).get("height"), expected)
 
@@ -109,13 +109,13 @@ class ResolutionTests(unittest.TestCase):
         """
 
         cases = (
-            (("--video-resolution", "720"), (720, 1080, 2160), 720),
-            (("--video-resolution", "720"), (360, 480, 1080), 480),
+            (("--video-resolution", "1080"), (720, 1080, 2160), 1080),
+            (("--video-resolution", "1080"), (480, 720, 1440), 720),
             (("--video-resolution", "1440"), (720, 1080, 2160), 1080),
             (("--video-resolution", "360"), (240,), 240),
-            (("--no-allow-higher-resolution",), (720, 1440), 720),
-            (("--no-allow-higher-resolution",), (720, 900, 1440), 720),
-            (("--no-allow-higher-resolution",), (480, 900, 1440), 900),
+            (("--no-allow-higher-resolution",), (480, 1080), 480),
+            (("--no-allow-higher-resolution",), (480, 600, 1080), 480),
+            (("--no-allow-higher-resolution",), (360, 600, 1080), 600),
             (("--video-resolution", "0"), (720, 1080, 2160), 2160),
             (("--no-allow-higher-resolution", "--video-format", "bv*+ba/b"), (1080, 2160), 2160),
         )
@@ -154,24 +154,24 @@ class NativePrefsTests(unittest.TestCase):
         self.addCleanup(dialog.close)
         resolution = dialog.findChild(QtWidgets.QComboBox, "videoResolution")
         higher = dialog.findChild(QtWidgets.QCheckBox, "allowHigherResolution")
-        self.assertEqual(dialog.values().download, download_prefs.VideoPrefs(1080, True))
-        resolution.setCurrentIndex(resolution.findData(720))
+        self.assertEqual(dialog.values().download, download_prefs.VideoPrefs(720, True))
+        resolution.setCurrentIndex(resolution.findData(1080))
         higher.setChecked(False)
-        self.assertEqual(dialog.values().download, download_prefs.VideoPrefs(720, False))
+        self.assertEqual(dialog.values().download, download_prefs.VideoPrefs(1080, False))
         resolution.setCurrentIndex(resolution.findData(0))
         self.assertFalse(higher.isEnabled())
-        resolution.setCurrentIndex(resolution.findData(1080))
+        resolution.setCurrentIndex(resolution.findData(720))
         self.assertTrue(higher.isEnabled())
         self.assertFalse(higher.isChecked())
 
     def test_saved_settings_reach_reloaded_downloads(self) -> None:
         """Save via the window action and inspect the next real pipeline command.
 
-        Example: a reopened library sends a durable 720p ceiling to the CLI.
+        Example: a reopened library sends a durable 480p ceiling to the CLI.
         """
 
         values = library_settings.SettingsValues(
-            4, "", True, False, 50, "", download_prefs.VideoPrefs(720, False),
+            4, "", True, False, 50, "", download_prefs.VideoPrefs(480, False),
         )
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -191,5 +191,5 @@ class NativePrefsTests(unittest.TestCase):
                     record = types.VideoRecord(meta, None, 0, None, None, None)
                     client._downloader.download(record, mock.Mock())
                     cmd = run.call_args.args[1]
-                self.assertEqual(cmd[cmd.index("--video-resolution") + 1], "720")
+                self.assertEqual(cmd[cmd.index("--video-resolution") + 1], "480")
                 self.assertIn("--no-allow-higher-resolution", cmd)

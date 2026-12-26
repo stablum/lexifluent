@@ -123,9 +123,9 @@ Privacy note: yt-dlp warns that info JSON can contain personal information and
 temporary extractor URLs. Keep the `metadata\` directory private; the project
 does not upload these sidecars or put them in the repository.
 
-The video file is intentionally not lossless. New downloads try 1080p, then
-720p, then higher than 1080p, then remaining lower resolutions. This saves disk
-space when 720p is available alongside higher resolutions but 1080p is missing.
+The video file is intentionally not lossless. New downloads try 720p, then
+480p, then higher than 720p, then remaining lower resolutions. This saves disk
+space when 480p is available alongside higher resolutions but 720p is missing.
 The yt-dlp format selector keeps YouTube's already-compressed audio/video streams
 and merges them into an `mkv` container without resizing or re-encoding. Audio
 extracted for Whisper is also lossy, defaulting to Opus at 48 kbps, mono, 16 kHz.
@@ -305,11 +305,11 @@ Design notes:
 The default format selector is:
 
 ```text
-bv*[height=1080]+ba/b[height=1080]/bv*[height=720]+ba/b[height=720]/bv*[height>1080]+ba/b[height>1080]/bv*[height<1080]+ba/b[height<1080]/bv*+ba/b
+bv*[height=720]+ba/b[height=720]/bv*[height=480]+ba/b[height=480]/bv*[height>720]+ba/b[height>720]/bv*[height<720]+ba/b[height<720]/bv*+ba/b
 ```
 
-This tries four stages: exactly 1080 pixels high, exactly 720 pixels high,
-higher than 1080 pixels, then remaining lower heights. Within each stage it
+This tries four stages: exactly 720 pixels high, exactly 480 pixels high,
+higher than 720 pixels, then remaining lower heights. Within each stage it
 selects the best video stream with the best audio, or a combined format. Formats
 with unreported heights are a last resort after all known heights. The stages
 are checked before transport preferences on HLS retries. These are compressed
@@ -317,7 +317,8 @@ source streams; the script does not resize or re-encode them.
 
 In **Settings**, choose **Preferred video resolution** (360p through
 4320p, or **Best available**) and **Allow higher resolution when preferred is
-unavailable**. The defaults are 1080p with higher-resolution fallback enabled.
+unavailable**. The defaults are 720p with higher-resolution fallback enabled.
+A library with saved settings keeps its saved resolution when the default changes.
 Choosing another preferred resolution substitutes that target and its next
 lower preset: for example, 1440p → 1080p → higher than 1440p → remaining lower
 heights. The lowest preset, 360p, has no second preferred preset. Turning higher

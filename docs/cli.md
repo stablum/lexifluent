@@ -169,7 +169,7 @@ validated before sending a request.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `--video-resolution HEIGHT` | `1080` | Try this height, next lower preset, higher, then remaining lower; choices: `0` (best available), `360`, `480`, `720`, `1080`, `1440`, `2160`, `4320`. |
+| `--video-resolution HEIGHT` | `720` | Try this height, next lower preset, higher, then remaining lower; choices: `0` (best available), `360`, `480`, `720`, `1080`, `1440`, `2160`, `4320`. |
 | `--allow-higher-resolution` / `--no-allow-higher-resolution` | allowed | Allow the higher stage after both preferred heights are missing; disabling sets a strict resolution ceiling. |
 | `--video-format FORMAT` | derived from resolution preferences | Explicit yt-dlp format selector; overrides both resolution preferences. |
 | `--merge-output-format mkv|mp4|webm` | `mkv` | Container for downloaded streams. |
