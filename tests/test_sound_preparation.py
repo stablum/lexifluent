@@ -21,6 +21,20 @@ from tests import listening_fixtures, practice_fixtures
 class SoundPreparationTests(unittest.TestCase):
     """Run real Qt workers against an isolated catalog, e.g. before the first quiz opens."""
 
+    def test_native_warnings_do_not_replace_phonemes(self):
+        """Recover the worker's result even when a Linux runtime logs extra output."""
+        def noisy_worker(cmd, **kwargs):
+            """Model a successful eSpeak call alongside a native diagnostic."""
+            Path(cmd[-1]).write_text('{"huis": "hœys"}', encoding="utf-8")
+            return mock.Mock(stdout="Native device warning\n")
+
+        with (
+            mock.patch.object(sound_pairs.importlib.util, "find_spec", return_value=True),
+            mock.patch.object(sound_pairs.proc, "run", side_effect=noisy_worker) as run,
+        ):
+            self.assertEqual(sound_pairs.transcribe(["huis"], "nl"), {"huis": "hœys"})
+            self.assertFalse(Path(run.call_args.args[0][-1]).exists())
+
     def test_german_contrasts(self):
         """Check all playable directions with eSpeak, including umlauts and ß."""
         pair = language_pairs.LanguagePair.parse("de-it")

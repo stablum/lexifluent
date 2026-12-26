@@ -6,6 +6,7 @@ import importlib.util
 import itertools
 import re
 import sys
+import tempfile
 import unicodedata
 from pathlib import Path
 
@@ -132,16 +133,18 @@ def transcribe(words: list[str], language: str) -> dict[str, str]:
     python = Path(sys.executable)
     if python.name.lower() == 'pythonw.exe':
         python = python.with_name('python.exe')
-    boot = "import sys; sys.path.insert(0,sys.argv[1]); from lexifluent.sound_pairs import _worker; _worker(sys.argv[2])"
+    boot = "import sys; sys.path.insert(0,sys.argv[1]); from lexifluent.sound_pairs import _worker; _worker(*sys.argv[2:])"
     aliases = {"zh": "cmn", "yue": "yue", "pt": "pt", "no": "nb", "jw": "jv"}
     payload = json.dumps([aliases.get(language, language), list(dict.fromkeys(words))])
-    result = proc.run([python, '-c', boot, cfg.PROJECT_DIR, payload],
-                      capture_stdout=True, quiet=True, timeout=30)
-    return json.loads(result.stdout)
+    # proc merges native diagnostics with stdout. Keep the phonemes on a separate channel.
+    with tempfile.TemporaryDirectory(prefix="lexifluent-phones-") as tmp:
+        output = Path(tmp) / "phones.json"
+        proc.run([python, '-c', boot, cfg.PROJECT_DIR, payload, output], quiet=True, timeout=30)
+        return json.loads(output.read_text(encoding="utf-8"))
 
 
-def _worker(payload: str) -> None:
-    """Emit broad phonemes as ASCII-safe JSON, e.g. Dutch raad/raat share one pronunciation."""
+def _worker(payload: str, output: str) -> None:
+    """Write broad phonemes independently of library warnings, e.g. Dutch raad/raat share one pronunciation."""
 
     from piper import phonemize_espeak
     from lexifluent import listening_synth
@@ -156,7 +159,7 @@ def _worker(payload: str) -> None:
     except (RuntimeError, ValueError):
         # If eSpeak has no voice for this language, the independent language audit still runs.
         result = {}
-    print(json.dumps(result, ensure_ascii=True))
+    Path(output).write_text(json.dumps(result), encoding="utf-8")
 
 
 def single_word(text: str) -> bool:

@@ -402,7 +402,9 @@ review dates and accuracy series. They count toward daily listening activity.
 
 The practice model proposes two real, similar-sounding words and independently
 reviews the three choices. Where eSpeak supports the learning language, a local
-pronunciation check rejects identical pronunciations and choices too far apart in sound. Background preparation
+pronunciation check rejects identical pronunciations and choices too far apart in sound.
+The check reads phonemes from a temporary file so diagnostic messages from the
+local speech engine cannot interfere with the result. Background preparation
 caches approved choices and the selected voice’s target recordings.
 Sound alike is third in the default Full practice order, so it can start in
 the first four background jobs while you work on the first quiz. An available
