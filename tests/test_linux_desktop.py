@@ -29,6 +29,7 @@ class LoginTests(unittest.TestCase):
                 self.assertIn('launch.sh" "--out-dir"', entry)
                 self.assertIn('my 50%% library" "--start-hidden"', entry)
                 self.assertIn("managed env", entry)
+                self.assertIn("logo.png", entry)  # Login can be enabled without installing shortcuts.
                 self.assertIn("Terminal=false", entry)
                 path.write_text(entry + "Hidden=true\n")
                 self.assertFalse(linux_desktop.is_enabled(root))

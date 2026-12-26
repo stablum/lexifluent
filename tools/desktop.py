@@ -71,14 +71,18 @@ def register(paths: dict[str, Path]) -> None:
                        env=env, check=True)
         return
     data_home = linux_desktop.xdg_home("XDG_DATA_HOME", ".local/share")
+    # ChromeOS rejects icons larger than 1 MiB. Publish the small PNG before the menu entry.
+    icon = data_home / "icons/hicolor/256x256/apps" / f"{lexifluent.APP_NAME}.png"
+    yield_files.atomic_copy(cfg.LAUNCHER_ICON, icon)
     path = data_home / "applications" / f"{lexifluent.APP_NAME}.desktop"
     entry = linux_desktop.entry(paths["venv_dir"])
     yield_files.atomic_write(path, entry)
+    print(f"Launcher icon: {icon}")
     print(f"Application menu shortcut: {path}")
     try:
         folder = _desktop_dir()
         if folder is None:
-            print("No active desktop folder found. Open Lexifluent from the application menu.")
+            print("Open Lexifluent from the application menu or Chromebook Launcher.")
             return
         launcher = folder / path.name
         # Keep file-manager trust metadata on repeat installs with unchanged paths.

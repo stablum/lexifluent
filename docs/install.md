@@ -34,7 +34,7 @@ and Start menu. Each library window gives Explorer the icon path and a command
 to reopen the same library. Normal updates refresh both shortcuts when **App
 shortcuts** is enabled. Restart Lexifluent after updating to refresh the running
 taskbar button. Lexifluent reapplies the icon after the window appears so
-Explorer can recover if the library was busy loading. Linux uses `logo.png` for the window, tray and launchers.
+Explorer can recover if the library was busy loading.
 
 After installation, double-click **lexifluent** on your desktop or open it
 from the Start menu. The installer checks that Python and Qt can start before
@@ -138,8 +138,19 @@ with limited memory or storage, leave local Whisper off and choose a hosted
 transcription provider in **AI providers**. Hosted services can require an API
 key and may charge for use.
 
-Open **lexifluent** from the [ChromeOS Launcher](https://chromeos.dev/en/linux)
-or run `sh ~/lexifluent/launch.sh` from Terminal. To check the desktop and
+Leave option **7** enabled to install the Lexifluent icon. Search for
+**lexifluent** in the [ChromeOS Launcher](https://chromeos.dev/en/linux).
+For quick access, right-click the icon and choose
+[**Pin to shelf**](https://support.google.com/chromebook/answer/3113576).
+ChromeOS keeps shortcuts in the Launcher and on the shelf instead of the desktop background.
+
+To update an existing Git install and repair the icon, quit Lexifluent and run
+
+```sh
+cd ~/lexifluent && sh ./install.sh --update --desktop
+```
+
+You can also start the app with `sh ~/lexifluent/launch.sh`. To check the desktop and
 practice audio device without opening your library, run
 `sh ~/lexifluent/launch.sh --check-startup`. For logs and audio issues,
 see [Linux troubleshooting](troubleshooting.md#linux-installation-or-startup-fails).
@@ -178,7 +189,9 @@ or newer on x86-64 and 2.39 or newer on ARM64. Fedora's default
 
 Open **lexifluent** from the desktop or application menu, or run `sh ./launch.sh`
 from the project folder. The launcher uses the installed Python environment
-directly. Setup and updates refresh both shortcuts when option **7** is enabled.
+directly. With option **7** enabled, setup and updates refresh the shortcuts
+and install the 256 × 256 logo in the user's `hicolor` icon theme. The window
+and tray use the full-size `logo.png`.
 To repair them after moving the folder or upgrading from a menu-only install,
 run `sh ./install.sh --desktop` in the updated folder.
 

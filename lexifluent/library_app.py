@@ -156,7 +156,12 @@ def main(argv: list[str] | None = None) -> int:
 
         # Give the taskbar its own group even when launched by pythonw.exe.
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(windows_taskbar.APP_ID)
-    qt_app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv[:1])
+    # Match the Linux launcher on X11 (argv[0]) and Wayland (desktop file ID).
+    qt_args = [lexifluent.APP_NAME] if sys.platform == "linux" else sys.argv[:1]
+    qt_app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(qt_args)
+    qt_app.setApplicationName(lexifluent.APP_NAME)
+    if sys.platform == "linux":
+        qt_app.setDesktopFileName(lexifluent.APP_NAME)
     logo = cfg.WINDOWS_ICON if sys.platform == "win32" else cfg.APP_LOGO
     qt_app.setWindowIcon(QtGui.QIcon(str(logo)))
     library_theme.install(qt_app)
@@ -169,7 +174,6 @@ def main(argv: list[str] | None = None) -> int:
             print("Practice audio output:", output.description() if not output.isNull() else "no device detected")
         print(f"Desktop runtime OK (Qt platform: {qt_app.platformName()}).")
         return 0
-    qt_app.setApplicationName(lexifluent.APP_NAME)
     qt_app.setOrganizationName(lexifluent.APP_NAME)
     qt_app.setQuitOnLastWindowClosed(False)
     try:

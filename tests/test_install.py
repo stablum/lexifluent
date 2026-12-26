@@ -9,6 +9,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from PySide6 import QtGui
+
 from tools import desktop
 from tools import install
 from tools import linux_setup
@@ -37,15 +39,19 @@ class InstallationTests(unittest.TestCase):
         env = run.call_args.kwargs["env"]
         self.assertEqual(env["LEXIFLUENT_SHORTCUT_ICON"], f"{icon},0")
         with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.dict(os.environ, XDG_DATA_HOME=tmp),
             mock.patch.object(desktop, "os") as system,
-            mock.patch.object(desktop.yield_files, "atomic_write") as write,
             mock.patch.object(desktop, "_desktop_dir", return_value=None),
         ):
             system.name, system.environ = "posix", {}
             desktop.register(paths)
-        entry = write.call_args.args[1]
-        icon_path = str(cfg.APP_LOGO).replace("\\", "\\\\")
-        self.assertIn(f"Icon={icon_path}", entry.splitlines())
+            entry = Path(tmp, "applications/lexifluent.desktop").read_text(encoding="utf-8")
+            self.assertIn("Icon=lexifluent", entry.splitlines())
+            png = Path(tmp, "icons/hicolor/256x256/apps/lexifluent.png")
+            self.assertLessEqual(png.stat().st_size, 1_048_576)  # ChromeOS Garcon limit.
+            image = QtGui.QImage.fromData(png.read_bytes(), "PNG")
+            self.assertEqual((image.width(), image.height()), (256, 256))
 
     @unittest.skipUnless(sys.platform == "linux", "Linux desktop permissions")
     def test_linux_shortcut_refresh(self) -> None:
@@ -54,6 +60,7 @@ class InstallationTests(unittest.TestCase):
             home = Path(tmp)
             env = dict(HOME=tmp, PATH=tmp, XDG_CONFIG_HOME=tmp, XDG_DATA_HOME=tmp, UV_PROJECT_ENVIRONMENT=tmp + "/venv")
             menu = home / "applications/lexifluent.desktop"
+            icon = home / "icons/hicolor/256x256/apps/lexifluent.png"
             launcher = home / "Mijn bureaublad" / menu.name
             config = home / "user-dirs.dirs"
             with (
@@ -66,20 +73,26 @@ class InstallationTests(unittest.TestCase):
                 config.write_text('XDG_DESKTOP_DIR="$HOME/"\n')
                 self.assertEqual(install.main(args), 0)
                 self.assertTrue(menu.exists())
+                self.assertEqual(icon.read_bytes(), cfg.LAUNCHER_ICON.read_bytes())
                 self.assertFalse((home / menu.name).exists())
+                icon.write_bytes(b"obsolete")
                 config.write_text('XDG_DESKTOP_DIR="$HOME/Mijn bureaublad"\n')
                 self.assertEqual(install.main(args), 0)
+                self.assertEqual(icon.read_bytes(), cfg.LAUNCHER_ICON.read_bytes())
                 self.assertEqual(launcher.read_bytes(), menu.read_bytes())
                 self.assertTrue(os.access(launcher, os.X_OK))
                 launcher.write_text("obsolete")
                 launcher.chmod(0o600)
+                icon.unlink()
                 self.assertEqual(install.main([*args, "--no-desktop"]), 0)
+                self.assertFalse(icon.exists())
                 self.assertEqual(launcher.read_text(), "obsolete")
                 helper = home / "xdg-user-dir"
                 helper.write_text('#!/bin/sh\necho "$HOME/Mijn bureaublad"\n')
                 helper.chmod(0o700)
                 config.unlink()
-                self.assertEqual(install.main(args), 0)
+                self.assertEqual(install.main([*args, "--desktop"]), 0)
+                self.assertEqual(icon.read_bytes(), cfg.LAUNCHER_ICON.read_bytes())
                 self.assertEqual(launcher.read_bytes(), menu.read_bytes())
                 self.assertTrue(os.access(launcher, os.X_OK))
 

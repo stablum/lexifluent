@@ -30,7 +30,7 @@ def _exec_arg(value: str) -> str:
     return _desktop_value(f'"{quoted}"')
 
 
-def entry(venv: Path, *extra: str) -> str:
+def entry(venv: Path, *extra: str, icon: str = lexifluent.APP_NAME) -> str:
     """Reuse the managed launcher with optional arguments, e.g. for quiet login."""
 
     root = cfg.PROJECT_DIR
@@ -42,7 +42,7 @@ def entry(venv: Path, *extra: str) -> str:
         "[Desktop Entry]\nType=Application\n"
         f"Name={lexifluent.APP_NAME}\nExec={command}\nPath={_desktop_value(str(root))}\n"
         "Comment=Language learning with videos and subtitles\n"
-        f"Icon={_desktop_value(str(cfg.APP_LOGO))}\nTerminal=false\nCategories=AudioVideo;Education;\n"
+        f"Icon={_desktop_value(icon)}\nTerminal=false\nCategories=AudioVideo;Education;\n"
     )
 
 
@@ -61,7 +61,8 @@ def _login_path() -> Path:
 def _login_entry(out_dir: Path) -> str:
     """Preserve the shared library root, e.g. across language pair switches."""
 
-    return entry(cfg.venv_dir(), "--out-dir", str(out_dir.resolve()), "--start-hidden")
+    # Keep existing login files valid even when menu shortcuts are disabled.
+    return entry(cfg.venv_dir(), "--out-dir", str(out_dir.resolve()), "--start-hidden", icon=str(cfg.APP_LOGO))
 
 
 def is_enabled(out_dir: Path) -> bool:

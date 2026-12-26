@@ -141,10 +141,14 @@ python -m unittest tests.test_library_backup -v
 The `chromebook-linux` jobs in [Install smoke tests](../.github/workflows/install.yml)
 use clean Debian containers on native x86-64 and ARM64 runners. They install
 the [Chromebook configuration](install.md#chromebook) as a regular user,
-validate the menu entry, load Qt and Piper, and exercise practice and
+validate the menu entry and installed icon, load Qt and Piper, and exercise practice and
 clickable subtitles with a virtual X11 display. The player test uses real
 FFmpeg, mpv and SQLite with a fake translator. ChromeOS Launcher integration,
 speaker output and touchpad behavior still require a physical Chromebook.
+
+Keep the 256 × 256 PNG from `logo.ico` as `logo-256.png` when updating the logo.
+The [ChromeOS Linux app service](https://chromium.googlesource.com/chromiumos/platform2/+/HEAD/vm_tools/garcon/service_impl.cc#60)
+limits icons to 1 MiB.
 
 ## Trying The Running App
 

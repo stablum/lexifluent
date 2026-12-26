@@ -42,7 +42,10 @@ jobs:
           apt-get install -y --no-install-recommends xvfb xauth desktop-file-utils
           sudo -Hu learner xvfb-run -a -s '-screen 0 1366x768x24' sh -eu <<'CHECK'
           export QT_QPA_PLATFORM=xcb LEXIFLUENT_TEST_MPV=1
-          desktop-file-validate "$HOME/.local/share/applications/lexifluent.desktop"
+          launcher="$HOME/.local/share/applications/lexifluent.desktop"
+          desktop-file-validate "$launcher"
+          grep -Fx 'Icon=lexifluent' "$launcher"
+          cmp logo-256.png "$HOME/.local/share/icons/hicolor/256x256/apps/lexifluent.png"
           sh ./launch.sh --check-startup
           command -v ffmpeg
           command -v ffprobe
