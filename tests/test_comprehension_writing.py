@@ -275,12 +275,15 @@ class WritingTests(unittest.TestCase):
 
         def reply(_url, payload, **_kwargs):
             """Fill the slots in schema order, e.g. both answers come before the verdict on question three."""
-            slots = list(payload["text"]["format"]["schema"]["properties"])
+            schema = payload["text"]["format"]["schema"]
+            slots = list(schema["properties"])
+            # Reviewers invented names for scoring points while they had to write them, e.g. "restate given context".
+            self.assertNotIn("criteria", json.dumps(schema))
             self.assertEqual(slots, ["passage_issue", "q_1", "q_2", "q_3_1", "q_3_2", "q_3"])
             sent = json.loads(payload["input"])["questions"][-1]["criteria"]
             self.assertEqual([(item["slot"], item["question"]) for item in sent],
                              [("q_3_1", "Wen brauchte der Vermummte?"), ("q_3_2", "Welches Problem hatte er?")])
-            verdict = dict(explanation="Belegt.", valid=True, unsupported_word_ids=[], unasked_criteria=[])
+            verdict = dict(explanation="Belegt.", valid=True, unsupported_word_ids=[])
             result = {f"q_{q.key}": dict(verdict, answer_idx=q.correct_idx) for q in passage.questions}
             result |= {slot: dict(own_answer="Einen Mann mit Schlüssel.", sample=word) for slot, word in samples.items()}
             return {"output_text": json.dumps(dict(result, passage_issue=""))}
@@ -323,18 +326,6 @@ class WritingTests(unittest.TestCase):
         second.rubric[0].text = second.rubric[1].text
         with self.assertRaisesRegex(comp.DraftRejected, "criteria are duplicated"):
             passage.check(opts, set())
-
-    def test_audit_cannot_approve_an_unasked_rubric_requirement(self):
-        """Repair only a question with a hidden demand, e.g. repeating context already in the prompt."""
-        passage = self.provider.generate(dict(options=self.opts.model_dump(), words=[]))
-        audit = self.provider.audit(passage, self.opts.level)
-        audit.questions[-1].unasked_criteria = ["voorbehoud"]
-        with self.assertRaisesRegex(comp.DraftRejected, "voorbehoud") as err:
-            audit.check(passage)
-        self.assertEqual([q.key for q in err.exception.questions], [3])
-        audit.questions[-1].unasked_criteria = ["unknown"]
-        with self.assertRaises(comp.AuditIncomplete):
-            audit.check(passage)
 
     def test_private_sentence_numbers_need_focused_repair(self):
         """A listening question cannot expect the learner to find sentence five in the writer's map."""

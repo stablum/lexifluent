@@ -486,7 +486,7 @@ class LanguagePairTests(unittest.TestCase):
                 for q in questions:
                     idx = next((i for i, text in enumerate(q["choices"]) if text.startswith("Om eerst")), None)
                     decisions |= {item["slot"]: dict(own_answer="OK", sample="fits") for item in q["criteria"]}
-                    decisions[f'q_{q["key"]}'] = dict(valid=True, answer_idx=idx, unsupported_word_ids=[], unasked_criteria=[], explanation="OK")
+                    decisions[f'q_{q["key"]}'] = dict(valid=True, answer_idx=idx, unsupported_word_ids=[], explanation="OK")
                 result = dict(decisions, passage_issue="")
             return {"choices": [{"message": {"content": json.dumps(result)}, "finish_reason": "stop"}]}
 

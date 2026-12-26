@@ -62,16 +62,17 @@ requires asking about both. Equivalent wording still earns credit.
 Independent review has a required response slot for each question. It solves every choice
 question without the proposed answer key, checking that exactly one option is
 supported and the other plausible answers are wrong for a concrete reason.
-It flags open questions whose scoring criteria demand an unrequested detail,
-repeat a given fact or demand literal wording. For
-example, asking which object someone used should not require restating
-why they used it. The reviewer also answers every point of an open question
-itself before it judges the sample answer. A sample that is true but replies to
+The reviewer also answers every point of an open question
+itself before it judges the sample answer. A sample may contain extra details,
+because your answer is graded by the question and the passage. For example,
+asking which object someone used does not require restating why they used it. A sample that is true but replies to
 something else is refused, such as *He could not open the door* for *Whom did
 he need to open the door?*. The reviewer's own answer then guides the
 rewrite. Weaker models sometimes refuse a sample although they gave much
 the same answer to a question they approve. Lexifluent compares the words of
-both answers and ignores such a refusal. From 0.8.33, fresh rounds use the new review rules. A
+both answers and ignores such a refusal. Every point has its own place in the
+reply, so a reviewer never has to name one. Up to 0.9.0, an invented name made
+the review incomplete and repeated it. From 0.8.33, fresh rounds use the new review rules. A
 partly written passage from the previous policy can finish under the new
 review. Existing sessions and recorded grades retain their original rubric.
 Questions cover detail, inference, cause, argument, tone and reference; weak

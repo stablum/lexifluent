@@ -327,12 +327,8 @@ class Generator(practice_ai.StructuredGenerator):
             'compare. Set sample to "misses" if the sample_answer replies to a different question or only repeats '
             'what the question already says, even if it is a true statement. For example, "He could not open the door" '
             'misses "Whom did he need to open the door?". Set it to "fits" for the same answer in other words, a shorter '
-            'or longer reply and any other answer that the passage supports. '
-            'Use answer_idx=null and verify each sample_answer against the text, accepting legitimate '
-            'alternatives. For each open question put in unasked_criteria the exact criteria keys that require anything '
-            'not requested by their own question, restate given context, duplicate another point or demand literal wording. '
-            'Example: asking which object someone used must not require '
-            'the purpose already given in the question. Use [] for fair criteria and all mc questions. '
+            'reply, one with extra details and any other answer that the passage supports. '
+            'Use answer_idx=null and verify each sample_answer against the text, accepting legitimate alternatives. '
             'List in unsupported_word_ids only IDs from that question’s word_ids whose meaning the question '
             'does not test. Use [] if all tags are supported or absent. An unsupported tag alone does not affect valid. '
             'Each evidence quote must support the actual answer. Answer each question in its named q_NUMBER slot, '
@@ -345,7 +341,7 @@ class Generator(practice_ai.StructuredGenerator):
         for key, slots in points.items():
             decision = getattr(reply, f'q_{key}')
             faults = [getattr(reply, slot).fault(point, valid=decision.valid) for slot, point in slots.items()]
-            verdicts.append(comp.AuditQuestion(key=key, missed=[fault for fault in faults if fault], **decision.model_dump()))
+            verdicts.append(comp.AuditQuestion(key=key, faults=[fault for fault in faults if fault], **decision.model_dump()))
         return comp.Audit(passage_issue=reply.passage_issue, questions=verdicts)
 
     def repair_questions(self, passage: comp.Passage, rejected: tuple[comp.QuestionIssue, ...], level: comp.Level) -> comp.Passage:
