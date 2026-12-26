@@ -8,6 +8,7 @@ import time
 
 from lexifluent import catalog
 from lexifluent import listening_tts
+from lexifluent import listening_voices
 
 
 SCHEMA = """
@@ -110,13 +111,18 @@ class ListeningDb(catalog.Repo):
                                 "WHERE p.session_id=? AND q.direction='dictation' ORDER BY p.ordinal", (session_id,))
             return [dict(row) for row in rows]
 
-    def paths(self, key: str) -> dict:
-        """Derive opaque recording paths from a trusted digest; e.g. filenames do not disclose the hidden sentence."""
+    def paths(self, key: str, slowdown: float | None = None) -> dict:
+        """Derive opaque recording paths from a trusted digest; e.g. filenames do not disclose the hidden sentence.
+
+        Playback follows the saved slowdown. Preparation passes its engine's own, so changing
+        the setting during a render cannot file a clip under the wrong pace.
+        """
 
         if len(key) != 64 or any(char not in "0123456789abcdef" for char in key):
             raise ValueError("Invalid listening cache key")
         root = self.path.parent / "practice-audio" / "sentences"
-        return {speed: root / f"{key}-{take}.wav" for speed, take in listening_tts.TAKES.items()}
+        takes = listening_tts.takes(slowdown or listening_voices.slowdown(self))
+        return {speed: root / f"{key}-{take}.wav" for speed, take in takes.items()}
 
     def audio(self, question_id: int, profile: str | None = None) -> dict | None:
         """Read durable speech metadata without revealing it in the UI; e.g. a replay needs no synthesis."""
@@ -127,12 +133,12 @@ class ListeningDb(catalog.Repo):
                                (question_id, profile, profile)).fetchone()
         return dict(row) if row else None
 
-    def audio_valid(self, row: dict) -> bool:
+    def audio_valid(self, row: dict, slowdown: float | None = None) -> bool:
         """Check each published recording before declaring stock ready; e.g. a deleted or corrupt file gets rebuilt."""
 
         try:
             return all(path.is_file() and listening_tts.digest(path) == row[f"{speed}_sha256"]
-                       for speed, path in self.paths(row["cache_key"]).items())
+                       for speed, path in self.paths(row["cache_key"], slowdown).items())
         except OSError:
             return False
 

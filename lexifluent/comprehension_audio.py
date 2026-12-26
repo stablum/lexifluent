@@ -65,11 +65,13 @@ class Audio:
         except (OSError, ValueError):
             return False
 
-    @staticmethod
-    def valid(row: dict, speed: str) -> bool:
+    def valid(self, row: dict, speed: str) -> bool:
         """Verify the actual selected recording before playback; e.g. clearing an audio cache midway through a passage is recoverable."""
 
+        path = row['paths'][speed]
+        if path != self._db.listening.paths(row['cache_key'])[speed]:
+            return False  # The slowdown setting changed after this passage was loaded.
         try:
-            return listening_tts.digest(row['paths'][speed]) == row[speed + '_sha256']
+            return listening_tts.digest(path) == row[speed + '_sha256']
         except OSError:
             return False

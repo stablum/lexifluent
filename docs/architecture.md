@@ -248,9 +248,9 @@ High-level groups:
 | `lexifluent.i18n`, `library_locale` | Gettext interface catalogs, named/plural messages, locale formatting and native Qt translations. |
 | `lexifluent.library_practice_labels` | Localized presentation of stable practice status and grammar/error codes. |
 | `tools/update_translations.py`, `lexifluent/locales/` | Extracted English message template, editable translations, validation and compiled runtime catalogs. |
-| `lexifluent.catalog` | The catalog file, its connection settings, and the base for one independent area of SQL. |
+| `lexifluent.catalog` | The catalog file, its connection settings, and the base for one independent area of SQL, including saved preferences. |
 | `lexifluent.language_pairs`, `library_language_pairs` | Language roles drive exercises and subtitle flags. Stable profile keys identify catalogs and live windows. The registry owns names, selection and [legacy pair upgrades](data-and-backups.md#language-pair-catalogs). |
-| `lexifluent.library_db` | Composition of the catalog's areas, plus subscriptions, complete-snapshot retention, settings, and playback state. |
+| `lexifluent.library_db` | Composition of the catalog's areas, plus subscriptions, complete-snapshot retention, and playback state. |
 | `lexifluent.library_schema` | Startup catalog tables, indexes, and schema changes. |
 | `lexifluent.legacy_roles` | One-time upgrade of Dutch–English-named fields, directions, settings and ledger tasks to language roles. |
 | `lexifluent.library_backup` | Verified online catalog snapshots, ten-file rotation, partial cleanup, and an independent cancellable startup worker. |

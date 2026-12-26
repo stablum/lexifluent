@@ -17,6 +17,7 @@ from lexifluent import library_db
 from lexifluent import library_schema
 from lexifluent import listening_tts
 from lexifluent import listening_grade
+from lexifluent import listening_voices
 from lexifluent import practice_activity
 from lexifluent import practice_tracks
 from lexifluent import pronunciation
@@ -91,22 +92,56 @@ class ListeningTests(unittest.TestCase):
         self.assertFalse(reader.warm(texts, report))
         self.assertEqual(practice_activity.read(self.db).answers, 0)
 
+    def _slow_down(self, factor: float) -> None:
+        """Save a factor and give the fake engine the same one, as `listening_voices.speech` does."""
+
+        self.db.set_setting(listening_voices.SLOWDOWN_KEY, factor)
+        self.speech.slowdown = listening_voices.slowdown(self.db)
+
     def test_new_slowdown_records_only_slow_takes_again(self) -> None:
-        """Keep normal takes from an earlier release, e.g. so an update does not buy cloud speech twice."""
+        """Keep normal takes and earlier factors, e.g. so trying 2.0 and returning does not buy cloud speech twice."""
 
         report = lambda _: None
         stock, reader = listening_tts.Recordings(self.db), pronunciation.Audio(self.db, speech=self.speech)
-        with mock.patch.dict(listening_tts.TAKES, slow="slow"):
-            key = stock.prepare(self.speech, ['Ik lees.'], report)['Ik lees.']
-            reader.prepare(['Ik schrijf.'], report)
+        key = stock.prepare(self.speech, ['Ik lees.'], report)['Ik lees.']
+        reader.prepare(['Ik schrijf.'], report)
+        self._slow_down(2.0)
         self.assertFalse(self.db.listening.audio_valid(self.db.listening.asset(key)))
         self.assertIsNone(reader.cached(['Ik schrijf.'], slow=True))
+        self.assertIsNotNone(reader.cached(['Ik schrijf.']))
         self.speech.calls.clear()
         stock.prepare(self.speech, ['Ik lees.'], report)
         self.assertTrue(reader.warm(['Ik schrijf.'], report))
         self.assertEqual([(text, set(paths)) for text, paths in self.speech.calls],
                          [('Ik lees.', {'slow'}), ('Ik schrijf.', {'slow'})])
         self.assertTrue(self.db.listening.audio_valid(self.db.listening.asset(key)))
+        self._slow_down(listening_voices.SLOWDOWN)
+        stock.prepare(self.speech, ['Ik lees.'], report)
+        self.assertFalse(reader.warm(['Ik schrijf.'], report))
+        self.assertEqual(len(self.speech.calls), 2)
+        self.assertTrue(self.db.listening.audio_valid(self.db.listening.asset(key)))
+
+    def test_render_finishing_after_a_new_slowdown_keeps_its_own_filename(self) -> None:
+        """Never file a clip under another pace, e.g. when Settings changes during a cloud request."""
+
+        stock = listening_tts.Recordings(self.db)
+        self.db.set_setting(listening_voices.SLOWDOWN_KEY, 2.0)
+        key = stock.prepare(self.speech, ['Ik lees.'], lambda _: None)['Ik lees.']
+        self.assertTrue(self.db.listening.paths(key, listening_voices.SLOWDOWN)['slow'].is_file())
+        self.assertFalse(self.db.listening.paths(key)['slow'].exists())
+        self.assertFalse(self.db.listening.audio_valid(self.db.listening.asset(key)))
+
+    def test_slowdown_setting_reaches_every_engine_and_ignores_damaged_values(self) -> None:
+        """Share one factor between local and cloud voices, e.g. 2.1 for Piper, Zonos, Speechify and Cartesia."""
+
+        cloud = dict(cloud_profile="account", cloud_voice="voice")
+        configs = [listening_voices.Config(engine=name, **(cloud if name in {"speechify", "cartesia"} else {}))
+                   for name in ("piper", "zonos", "speechify", "cartesia")]
+        self.db.set_setting(listening_voices.SLOWDOWN_KEY, 2.1)
+        self.assertEqual([listening_voices.speech(self.db, row).slowdown for row in configs], [2.1] * 4)
+        for value in ("bad", "nan", "0", "1", "2.6", ""):
+            self.db.set_setting(listening_voices.SLOWDOWN_KEY, value)
+            self.assertEqual(listening_voices.slowdown(self.db), listening_voices.SLOWDOWN)
 
     def test_transcription_is_local_reveals_english_and_counts_only_submitted_effort(self) -> None:
         """Ignore case and punctuation while retaining the spoken words; e.g. replays add assistance, not extra practice answers."""

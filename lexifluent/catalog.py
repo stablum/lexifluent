@@ -65,3 +65,22 @@ class Repo:
         """Open a connection for this area's own queries, e.g. `with self._connect() as conn`."""
 
         return self.catalog.connect()
+
+    def setting(self, key: str, default: str) -> str:
+        """Read a persisted preference that any area may need, e.g. `db.setting("check_hours", "12")`."""
+
+        with self._connect() as conn:
+            row = conn.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+        return str(row[0]) if row else default
+
+    def set_setting(self, key: str, value: str | int | float | bool) -> None:
+        """Persist one small GUI or scheduler preference, e.g. `db.set_setting("check_hours", 12)`."""
+
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO settings(key, value) VALUES (?, ?)
+                ON CONFLICT(key) DO UPDATE SET value=excluded.value
+                """,
+                (key, str(value)),
+            )

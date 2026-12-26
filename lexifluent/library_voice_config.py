@@ -239,7 +239,7 @@ class VoiceDialog(QtWidgets.QDialog):
             return
         key = hashlib.sha256((engine.profile + "\0" + text).encode("utf-8")).hexdigest()
         speed = "slow" if slow else "normal"
-        path = zonos_install.root() / "previews" / f"{key}-{listening_tts.TAKES[speed]}.wav"
+        path = zonos_install.root() / "previews" / f"{key}-{listening_tts.takes(engine.slowdown)[speed]}.wav"
 
         def preview(report):
             """Reuse exact public preview audio; e.g. returning to the same slider settings spends no synthesis work."""

@@ -20,6 +20,7 @@ from lexifluent import library_settings
 from lexifluent import library_types as types
 from lexifluent import library_widgets
 from lexifluent import library_workers
+from lexifluent import listening_voices
 
 
 class WindowActionsMixin:
@@ -123,6 +124,7 @@ class WindowActionsMixin:
             ui_font_size=library_theme.saved_size(self._app_db),
             exercise_scale=library_theme.saved_exercise_scale(self._app_db),
             ui_language=self._app_db.setting("ui_language", "en"),
+            slowdown=listening_voices.slowdown(self._service.db),
         )
 
     def _save_settings(self, values: library_settings.SettingsValues, current: library_settings.SettingsValues) -> bool:
@@ -156,6 +158,9 @@ class WindowActionsMixin:
         self._service.db.set_setting("allow_higher_resolution", int(values.download.allow_higher))
         self._service.db.set_setting("mpv_speed_percent", values.playback.speed_percent)
         self._service.db.set_setting("mpv_seek_seconds", values.playback.seek_seconds)
+        if values.slowdown != current.slowdown:
+            self._service.db.set_setting(listening_voices.SLOWDOWN_KEY, values.slowdown)
+            self.voice_changed.emit()  # Record slow clips for ready rounds before the next listen.
         self._service.reload_clients()
         self._service.db.set_watch_policy(values.watch)
         values.notifications.save(self._service.db)

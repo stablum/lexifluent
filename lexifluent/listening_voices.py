@@ -14,6 +14,9 @@ from typing import Literal
 import pydantic as pd
 
 SETTING = "listening_voices"
+SLOWDOWN_KEY = "listen_slowdown"
+SLOWDOWN = 1.6  # Default length of a slow take relative to a normal one.
+SLOWDOWN_RANGE = (1.1, 2.5)
 CATALOG = Path(__file__).with_name("zonos_catalog.json")
 
 
@@ -153,6 +156,17 @@ def read(db) -> Voices:
     return Voices.model_validate_json(saved) if saved else Voices()
 
 
+def slowdown(db) -> float:
+    """Read the pair's slowdown for every engine, e.g. a damaged setting falls back to 1.6."""
+
+    try:
+        value = float(db.setting(SLOWDOWN_KEY, ""))
+    except ValueError:
+        return SLOWDOWN
+    low, high = SLOWDOWN_RANGE
+    return value if low <= value <= high else SLOWDOWN
+
+
 def select(db, preset_id: str) -> None:
     """Remember one enabled preset for all practice playback, e.g. dictation and reading use the same voice."""
 
@@ -166,18 +180,18 @@ def select(db, preset_id: str) -> None:
 def speech(db, cfg: Config):
     """Choose the synthesis strategy at the domain boundary; e.g. tests can still inject a deterministic speech provider."""
 
-    language = db.pair.learning
+    language, factor = db.pair.learning, slowdown(db)
     if cfg.engine == "zonos":
         from lexifluent import zonos_speech
 
-        return zonos_speech.ZonosSpeech(cfg, language=language)
+        return zonos_speech.ZonosSpeech(cfg, language=language, slowdown=factor)
     if cfg.engine != "piper":
         from lexifluent import cloud_tts
 
-        return cloud_tts.Speech(cfg, language)
+        return cloud_tts.Speech(cfg, language, slowdown=factor)
     from lexifluent import listening_tts
 
-    return listening_tts.PiperSpeech(db.path.parent / "practice-audio", config=cfg, language=language)
+    return listening_tts.PiperSpeech(db.path.parent / "practice-audio", config=cfg, language=language, slowdown=factor)
 
 
 def available(db) -> bool:

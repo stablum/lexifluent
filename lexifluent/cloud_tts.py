@@ -46,9 +46,10 @@ class Speech:
 
     batch_size = 1
 
-    def __init__(self, config, language: str) -> None:
+    def __init__(self, config, language: str, *, slowdown: float) -> None:
         """Resolve the spoken locale without credentials so saved WAVs work offline."""
 
+        self.slowdown = slowdown
         self._provider = ai_profiles.Provider(config.engine)
         self._spec = ai_profiles.SPECS[self._provider]
         locale = (config.locale.strip() or language).replace("_", "-")
@@ -80,7 +81,7 @@ class Speech:
                 for speed, path in paths.items():
                     listening_tts._checkpoint()
                     report(i18n.tr('Preparing listening audio…'))
-                    pace = self._config.pace if speed == "normal" else max(0.5, self._config.pace / listening_tts.SLOWDOWN)
+                    pace = self._config.pace if speed == "normal" else max(0.5, self._config.pace / self.slowdown)
                     audio = self._audio(token, text, pace)
                     listening_tts._checkpoint()
                     with yield_files.staged_path(path, prefix=".tts-") as stage:

@@ -331,6 +331,8 @@ class VoiceTests(unittest.TestCase):
         self.assertIn("mood.clarity=1", command)
         self.assertIn("delivery.tempo=-0.6", command)
         self.assertNotIn("--steer-hold", command)
+        gentle = zonos_speech.ZonosSpeech(cfg, language=self.db.pair.learning, slowdown=1.1)
+        self.assertIn("delivery.tempo=-0.2", gentle._command({"binary": "zonos", "files": files}, "Public sample", Path("test.wav"), "slow"))
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg is optional")
     def test_only_slow_zonos_takes_are_stretched(self) -> None:
@@ -347,15 +349,18 @@ class VoiceTests(unittest.TestCase):
             return subprocess.CompletedProcess(command, 0, stdout="")
 
         run = proc.run
-        engine = zonos_speech.ZonosSpeech(voices.Config(engine="zonos"), language=self.db.pair.learning)
-        paths = {speed: self.root / f"{speed}.wav" for speed in listening_tts.TAKES}
-        with mock.patch.object(zonos_speech.zonos_install, "installation", return_value={}), \
-             mock.patch.object(engine, "_command", side_effect=lambda _install, _text, output, _speed: ["zonos", output]), \
-             mock.patch.object(zonos_speech.proc, "run", side_effect=native):
-            engine.render_many([("public sample", paths)], lambda _: None)
-        self.assertEqual(listening_tts.duration(paths["normal"]), 1)
-        self.assertAlmostEqual(listening_tts.duration(paths["slow"]), listening_tts.SLOWDOWN / 1.3, delta=.05)
-        self.assertEqual({path.name for path in self.root.glob("*.wav")}, {"normal.wav", "slow.wav"})
+        paths = {speed: self.root / f"{speed}.wav" for speed in ("normal", "slow")}
+        # Tempo steering alone covers factors up to 1.3.
+        for factor, seconds in ((1.2, 1), (1.6, 1.6 / 1.3), (2.5, 2.5 / 1.3)):
+            engine = zonos_speech.ZonosSpeech(voices.Config(engine="zonos"), language=self.db.pair.learning, slowdown=factor)
+            with self.subTest(factor=factor), \
+                 mock.patch.object(zonos_speech.zonos_install, "installation", return_value={}), \
+                 mock.patch.object(engine, "_command", side_effect=lambda _install, _text, output, _speed: ["zonos", output]), \
+                 mock.patch.object(zonos_speech.proc, "run", side_effect=native):
+                engine.render_many([("public sample", paths)], lambda _: None)
+                self.assertEqual(listening_tts.duration(paths["normal"]), 1)
+                self.assertAlmostEqual(listening_tts.duration(paths["slow"]), seconds, delta=.05)
+                self.assertEqual({path.name for path in self.root.glob("*.wav")}, {"normal.wav", "slow.wav"})
 
     def test_native_capture_never_prints_hidden_script(self) -> None:
         """Capture diagnostics privately instead of echoing a spoken answer; e.g. a hidden Dutch sentence stays out of progress logs."""

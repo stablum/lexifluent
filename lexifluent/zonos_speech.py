@@ -24,10 +24,11 @@ class ZonosSpeech:
 
     batch_size = 1
 
-    def __init__(self, config: listening_voices.Config, *, language: str) -> None:
+    def __init__(self, config: listening_voices.Config, *, language: str, slowdown: float = listening_voices.SLOWDOWN) -> None:
         """Bind reproducible settings to a voice identity; e.g. labels can change while audio is reused."""
 
-        self.config = config
+        self.config, self.slowdown = config, slowdown
+        self._steered = min(slowdown, _STEERED)  # Length ratio left to tempo steering. _stretch adds the rest.
         self.profile = f"zonos3-mini:{zonos_install.REVISION}:{zonos_install.SOURCE}:" + config.identity()
         if language != "nl":
             self.profile += f":{language}"
@@ -46,8 +47,8 @@ class ZonosSpeech:
             cmd.extend(["--speaker-embedding", files[voice["file"]]])
         controls = cfg.steering()
         # Tempo is a measured style axis: slowing speech keeps its pitch and character.
-        # Stronger steering was no slower in tests, so _stretch adds the rest.
-        adjustment = -0.6 if speed == "slow" else 0
+        # -0.6 gives about 1.3 times the length. Stronger steering was no slower in tests.
+        adjustment = -2 * (self._steered - 1) if speed == "slow" else 0
         if cfg.pace != 1 or adjustment:
             controls["delivery.tempo"] = max(-1, min(1, controls.get("delivery.tempo", 0) + (cfg.pace - 1) + adjustment))
         for row in listening_voices.catalog()["controls"]:
@@ -89,14 +90,14 @@ class ZonosSpeech:
                     finally:
                         temp.unlink(missing_ok=True)
 
-    @staticmethod
-    def _stretch(path: Path) -> None:
-        """Lengthen a steered take at the same pitch to approach SLOWDOWN; e.g. 4.0 s becomes 4.9 s."""
+    def _stretch(self, path: Path) -> None:
+        """Lengthen a steered take at the same pitch to approach the slowdown; e.g. 4.0 s becomes 4.9 s for 1.6."""
 
-        if shutil.which("ffmpeg") is None:
-            return  # FFmpeg is optional, and tempo steering alone usually still slows the take.
+        # FFmpeg is optional, and tempo steering alone usually still slows the take.
+        if self.slowdown == self._steered or shutil.which("ffmpeg") is None:
+            return
         with yield_files.staged_path(path, prefix=".tts-") as stage:
-            proc.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", path, "-af", f"atempo={_STEERED / listening_tts.SLOWDOWN:.4g}",
+            proc.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", path, "-af", f"atempo={self._steered / self.slowdown:.4g}",
                       "-c:a", "pcm_s16le", stage], capture_stdout=True, quiet=True, timeout=30)
             listening_tts.duration(stage)
             stage.replace(path)

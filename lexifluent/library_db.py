@@ -479,31 +479,6 @@ class LibraryDb(
         duration = stored.duration_seconds if stored else record.meta.details.duration
         return self.record_playback(playback.Update(video_id, position, duration, True))
 
-    def setting(self, key: str, default: str) -> str:
-        """Read a persisted application setting with a supplied default.
-
-        Example: `db.setting("check_hours", "12")`.
-        """
-
-        with self._connect() as conn:
-            row = conn.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
-        return str(row[0]) if row else default
-
-    def set_setting(self, key: str, value: str | int | float | bool) -> None:
-        """Persist one small GUI or scheduler preference.
-
-        Example: `db.set_setting("check_hours", 12)`.
-        """
-
-        with self._connect() as conn:
-            conn.execute(
-                """
-                INSERT INTO settings(key, value) VALUES (?, ?)
-                ON CONFLICT(key) DO UPDATE SET value=excluded.value
-                """,
-                (key, str(value)),
-            )
-
     @staticmethod
     def _prune_snapshot(
         conn: sqlite3.Connection,

@@ -22,6 +22,7 @@ from lexifluent import cli  # noqa: E402
 from lexifluent import library_service  # noqa: E402
 from lexifluent import library_settings  # noqa: E402
 from lexifluent import library_window_actions  # noqa: E402
+from lexifluent import listening_voices  # noqa: E402
 from lexifluent import playback  # noqa: E402
 
 
@@ -102,6 +103,24 @@ class PlaybackSettingsTests(unittest.TestCase):
             self.assertEqual(run.call_count, 2)
             self.assertIn("--speed=0.83", run.call_args.args[0])
             self.assertIn("--script-opts-append=lexifluent_seek-seconds=2.75", run.call_args.args[0])
+
+    def test_slowdown_is_saved_and_wakes_speech_preparation_only_when_changed(self) -> None:
+        """Save the real control and record new slow clips early, e.g. before the next dictation."""
+
+        current = library_settings.SettingsValues(4, "", True, False, 50, "")
+        page = library_settings.SettingsPage(current)
+        self.addCleanup(page.close)
+        control = page.findChild(QtWidgets.QDoubleSpinBox, "listenSlowdown")
+        self.assertEqual((control.value(), control.minimum(), control.maximum()), (1.6, 1.1, 2.5))
+        window = mock.Mock(_service=self._service)
+        window._app_db, window._app_root = self._service.db, self._root
+        save = library_window_actions.WindowActionsMixin._save_settings
+        save(window, page.values(), current)
+        window.voice_changed.emit.assert_not_called()
+        control.stepBy(3)
+        save(window, page.values(), current)
+        window.voice_changed.emit.assert_called_once_with()
+        self.assertEqual(listening_voices.slowdown(self._service.db), 1.9)
 
     def test_missing_or_invalid_speed_keeps_normal_playback(self) -> None:
         """Protect fresh installs and preserve other settings, e.g. a custom seek step."""

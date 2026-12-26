@@ -7,11 +7,14 @@ import wave
 
 from PySide6 import QtCore
 
+from lexifluent import listening_voices
+
 
 class Speech:
     """Count only missing speech jobs; e.g. a cached round cannot silently synthesize again."""
 
     profile = "test-learning_text-voice-1"
+    slowdown = listening_voices.SLOWDOWN
 
     def __init__(self) -> None:
         """Allow a controlled speech failure; e.g. approved question text remains reusable after an outage."""

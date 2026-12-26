@@ -185,14 +185,8 @@ The main Submit/Next controls stay visible while question content and long
 corrections scroll, including in the other typed practice modes.
 
 **Listen again** (`Alt+P`) replays the cached recording; **Listen slowly**
-(`Alt+L`) uses separately synthesized slower speech without lowering its pitch.
-Every engine aims for a slow take 1.6 times as long as the normal one. Piper
-and the cloud voices are asked for that pace directly. In local tests, Piper's
-slow takes were about 1.4 to 1.5 times as long. Zonos combines
-its tempo control with an FFmpeg stretch, and its result varies more between
-sentences. Without FFmpeg, Zonos uses only the tempo control. After an update
-that changes the slow pace, only slow takes are recorded again, which can use
-cloud speech quota.
+(`Alt+L`) uses separately synthesized slower speech without lowering its pitch,
+at the pace set in [Slow listening](#slow-listening).
 **Stop**, changing question, leaving the page or closing practice stops playback.
 Hover a highlighted transcription mistake to see the spoken word or phrase
 and its meaning in the pair's reference language. The full spoken sentence
@@ -252,6 +246,24 @@ revision is pinned; the weights are checked against the published LFS SHA-256 an
 configuration/model card against their published Git blob identities. Later
 speech synthesis works offline. Sentence generation still needs the configured
 practice API whenever approved unused stock is insufficient.
+
+### Slow listening
+
+**Settings → Slowdown factor for Listen slowly** sets how long slow speech lasts
+compared with normal speech, from 1.1 to 2.5. The default is 1.6. It applies to
+every voice engine and is saved for each language pair.
+
+- **Piper** is asked for that length directly. With 1.6, its slow takes were about
+  1.4 to 1.5 times as long in local tests.
+- **Zonos** uses its tempo control for factors up to 1.3 and an FFmpeg stretch for
+  the rest. Its result varies more between sentences. Without FFmpeg it uses only
+  the tempo control.
+- **Cloud voices** have a slowest speed. For a voice at normal pace, Speechify gets
+  no slower above 2.0 and Cartesia above about 1.7.
+
+After a change, the app records the slow takes again for the rounds that are ready,
+which can use cloud speech quota. Normal takes are kept, and so are the slow takes
+of earlier factors, so returning to one of them normally needs no new recordings.
 
 ### Cloud voice setup
 

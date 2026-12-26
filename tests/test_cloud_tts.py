@@ -73,7 +73,7 @@ class CloudSpeechTests(unittest.TestCase):
                     if provider == ai_profiles.Provider.CARTESIA:
                         self.assertEqual(normal["voice"], "test-voice")
                         self.assertEqual(normal["generation_config"]["speed"], 1)
-                        self.assertAlmostEqual(slow["generation_config"]["speed"], 1 / listening_tts.SLOWDOWN)
+                        self.assertAlmostEqual(slow["generation_config"]["speed"], 1 / listening_voices.SLOWDOWN)
                         self.assertEqual(requests[0].get_header("Cartesia-version"), "2026-08-14")
                     else:
                         self.assertEqual(normal["voice_id"], "test-voice")

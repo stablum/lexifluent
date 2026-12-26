@@ -39,6 +39,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Listening | Dictation in the learning language, 3 questions, configurable 1–50. The transcript and reference translation stay hidden until feedback. |
 | Practice voice | one saved preset per language pair for dictation, listening comprehension, and read-aloud. Choose local Piper or ZONOS3-Mini, or cloud-based Speechify or Cartesia. |
 | Optional pronunciation | **Read aloud** and **Listen slowly** in text-based exercises. **Auto-read** is off initially and remembered across practice modes. |
+| Slowdown factor for Listen slowly | 1.6 by default, adjustable from 1.1 to 2.5 in Settings for each language pair. See [slow listening](comprehension-and-listening.md#slow-listening). |
 | Comprehension | Reading and listening in the learning language at A1, A2, B1, B2 (default), or C1. Each passage defaults to 5 paragraphs, 2 multiple-choice questions and 1 open question. |
 | Comprehension narration | normal and slow clips for the selected local or cloud voice. Switch voices on the same passage and see the transcript and feedback after submitting all answers. |
 | Shared vocabulary learning | word quizzes, translation, verb word-choice corrections and evidenced open comprehension answers share meaning reviews; dictation has its own review schedule and can discover unassessed vocabulary |

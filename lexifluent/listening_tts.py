@@ -32,9 +32,6 @@ from lexifluent import resource_usage
 
 VOICE = "nl_NL-ronnie-medium"
 REVISION = "e9ab671f2a0e50a701b34361136ba3e6a3a9eb0c"
-SLOWDOWN = 1.6  # Requested length of a slow take relative to a normal one.
-# Filename part per speed. A new slowdown re-records only slow clips, e.g. cloud quota is not spent on normal ones.
-TAKES = {"normal": "normal", "slow": f"slow{SLOWDOWN}"}
 PIPER_VERSION = "1.7.0"  # Cache namespace for recordings made by this Piper release.
 _RECIPE = "1.0,1.3"  # Fixed cache tag from the first release. Changing it would discard every normal take.
 PROFILE = f"piper-{PIPER_VERSION}:{VOICE}:{REVISION}:{_RECIPE}"
@@ -116,6 +113,12 @@ def cache_writes(profile: str, *, foreground: bool = False):
         _FOREGROUND.reset(token)
 
 
+def takes(slowdown: float) -> dict[str, str]:
+    """Name each speed's file so another slowdown records only slow clips again; e.g. 1.6 gives `slow1.6`."""
+
+    return {"normal": "normal", "slow": f"slow{slowdown:g}"}
+
+
 def digest(path: Path, algorithm: str = "sha256") -> str:
     """Validate a file against its published identity; e.g. Git blobs include the length header in their SHA-1."""
 
@@ -155,10 +158,10 @@ class PiperSpeech:
     profile = PROFILE
     batch_size = 8
 
-    def __init__(self, root: Path, *, language: str, config=None) -> None:
+    def __init__(self, root: Path, *, language: str, config=None, slowdown: float = listening_voices.SLOWDOWN) -> None:
         """Store assets beside the catalog; e.g. a custom output root has its own durable speech cache."""
 
-        self._root = root
+        self._root, self.slowdown = root, slowdown
         self._model = None
         self.config = config or listening_voices.Config()
         self._voice, self._base, self._files, self.profile = VOICE, _BASE, _FILES, PROFILE
@@ -228,7 +231,8 @@ class PiperSpeech:
 
         try:
             self._load(report)
-            document = {"model": str(self._model.resolve()), "pace": self.config.pace, "volume": self.config.volume, "jobs": [
+            document = {"model": str(self._model.resolve()), "pace": self.config.pace, "volume": self.config.volume,
+                        "slowdown": self.slowdown, "jobs": [
                 {"text": text, "paths": {speed: str(path.resolve()) for speed, path in paths.items()}} for text, paths in jobs]}
             manifest.write_text(json.dumps(document, ensure_ascii=False), encoding="utf-8")
             python = Path(sys.executable)
@@ -360,15 +364,18 @@ class Recordings:
         result = {text: self.key(engine.profile, text) for text in texts}
         for text, key in result.items():
             cached = self._db.listening.asset(key)
-            if cached and cached["cache_key"] == key and self._db.listening.audio_valid(cached):
+            if cached and self._db.listening.audio_valid(cached, engine.slowdown):
                 continue
-            paths = self._db.listening.paths(key)
+            paths = self._db.listening.paths(key, engine.slowdown)
+            # The stored hash describes the last slowdown used. Returning to 1.6 can reuse its earlier file.
+            published = json.loads(cached["settings_json"]).get("slowdown", engine.slowdown) if cached else None
+            hashed = {"normal": cached is not None, "slow": published == engine.slowdown}
             missing = {}
             for speed, path in paths.items():
                 try:
                     duration(path)
                     # Previously published hashes also detect plausible but changed WAVs.
-                    if cached and cached["cache_key"] == key and digest(path) != cached[f"{speed}_sha256"]:
+                    if hashed[speed] and digest(path) != cached[f"{speed}_sha256"]:
                         missing[speed] = path
                 except (OSError, EOFError, ValueError, wave.Error):
                     missing[speed] = path
@@ -379,5 +386,5 @@ class Recordings:
             engine.render_many(list(jobs.values()), report)
         for key, paths in prepared:
             settings = engine.config.model_dump(mode="json") if hasattr(engine, "config") else {}
-            self._db.listening.store_asset(key, engine.profile, paths, settings=settings)
+            self._db.listening.store_asset(key, engine.profile, paths, settings=settings | {"slowdown": engine.slowdown})
         return result

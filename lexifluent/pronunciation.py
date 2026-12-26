@@ -45,7 +45,7 @@ class Audio:
         clips = []
         for part in comprehension_audio.segments(paragraphs):
             key = listening_tts.Recordings.key(engine.profile, part['text'])
-            if not (clip := self._cached(key, 'slow' if slow else 'normal')):
+            if not (clip := self._cached(key, 'slow' if slow else 'normal', engine.slowdown)):
                 return None
             clips.append(clip)
         return clips
@@ -54,7 +54,8 @@ class Audio:
         """Use one sound identity per job so switching voices cannot mix recordings."""
 
         keys = {text: listening_tts.Recordings.key(engine.profile, text) for text in texts}
-        missing = {text: key for text, key in keys.items() if not self._ready(key)}
+        pace = engine.slowdown
+        missing = {text: key for text, key in keys.items() if not self._ready(key, pace)}
         done = len(keys) - len(missing)
         batch_size = getattr(engine, 'batch_size', _WARM_BATCH)
         for batch in batched(missing.items(), batch_size):
@@ -63,7 +64,7 @@ class Audio:
                 jobs = []
                 for text, key in batch:
                     # Recheck under the lock so an older normal take survives a slow-only repair.
-                    paths = {speed: self._path(key, speed) for speed in _SPEEDS if not self._cached(key, speed)}
+                    paths = {speed: self._path(key, speed, pace) for speed in _SPEEDS if not self._cached(key, speed, pace)}
                     if paths:
                         jobs.append((text, paths))
                 if jobs:
@@ -79,7 +80,7 @@ class Audio:
             listening_tts.AudioProgress(report, done, len(keys))
         clips = []
         for text in texts:
-            if not (clip := self._cached(keys[text], 'normal')):
+            if not (clip := self._cached(keys[text], 'normal', pace)):
                 raise OSError("Missing pronunciation recording")
             clips.append(clip)
         return clips
@@ -94,7 +95,7 @@ class Audio:
         for part in comprehension_audio.segments(texts):
             text = part['text']
             key = listening_tts.Recordings.key(engine.profile, text)
-            if text not in batch and not self._ready(key):
+            if text not in batch and not self._ready(key, engine.slowdown):
                 batch.append(text)
                 if len(batch) == _WARM_BATCH:
                     break
@@ -107,26 +108,26 @@ class Audio:
 
         return self._speech or listening_voices.speech(self._db, listening_voices.read(self._db).selected.config)
 
-    def _ready(self, key: str) -> bool:
+    def _ready(self, key: str, slowdown: float) -> bool:
         """Warm both speeds, e.g. upgrade a normal-only word from an earlier release."""
 
-        return all(self._cached(key, speed) for speed in _SPEEDS)
+        return all(self._cached(key, speed, slowdown) for speed in _SPEEDS)
 
-    def _path(self, key: str, speed: str) -> Path:
+    def _path(self, key: str, speed: str, slowdown: float) -> Path:
         """Locate the shared optional recording for both prewarming and replay."""
 
-        return self._root / (f'{key}.wav' if speed == 'normal' else f'{key}-{listening_tts.TAKES[speed]}.wav')
+        return self._root / (f'{key}.wav' if speed == 'normal' else f'{key}-{listening_tts.takes(slowdown)[speed]}.wav')
 
-    def _cached(self, key: str, speed: str) -> Clip | None:
+    def _cached(self, key: str, speed: str, slowdown: float) -> Clip | None:
         """Check cache integrity before replay, e.g. replace a truncated optional clip on demand."""
 
-        path = self._path(key, speed)
+        path = self._path(key, speed, slowdown)
         try:
             stat = path.stat()
             return path, _verified_seconds(path, (stat.st_mtime_ns, stat.st_size))
         except (OSError, ValueError, EOFError, wave.Error):
             pass
-        path = self._db.listening.paths(key)[speed]
+        path = self._db.listening.paths(key, slowdown)[speed]
         try:
             asset = self._db.listening.asset(key)
             if asset and listening_tts.digest(path) == asset[f'{speed}_sha256']:

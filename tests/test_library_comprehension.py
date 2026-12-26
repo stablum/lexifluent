@@ -434,6 +434,22 @@ class ComprehensionFlowTests(unittest.TestCase):
             self._wait(lambda: len(audio._player.calls) == calls + 1 and audio._task is None)
             self.assertEqual(len(engines), 3)
 
+    def test_open_passage_uses_a_new_slowdown_on_the_next_listen(self):
+        """Replace loaded slow clips after Settings changes, e.g. without reopening the passage."""
+
+        panel = self._panel(direction=comp.Direction.LISTEN)
+        audio = panel._view.source.audio
+        self._wait(lambda: bool(audio._player.calls))
+        audio.play('slow')
+        self.assertIn('slow1.6', audio._player.calls[-1][0].name)
+        self.db.set_setting(listening_voices.SLOWDOWN_KEY, 2.0)
+        self.speech.slowdown = 2.0
+        self.speech.calls.clear()
+        audio.play('slow')
+        self._wait(lambda: audio._task is None and 'slow2' in audio._player.calls[-1][0].name)
+        self.assertTrue(all(set(paths) == {'slow'} for _, paths in self.speech.calls))
+        self.assertEqual(len(self.provider.generated), 1)
+
     def test_switching_back_while_voice_prepares_ignores_obsolete_results(self):
         """Bind callbacks to the actual job rather than the session alone; e.g. an old voice failure cannot overwrite a newer successful playback."""
 
