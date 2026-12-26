@@ -132,6 +132,7 @@ class LibraryWindow(
         self._pipeline_lane = pipeline_lane
         self._practice_preparation = None
         self._app_db, self._app_root = app_settings or (service.db, service.out_dir)
+        self._profiles = None
         self._pool = QtCore.QThreadPool(self)
         self._pool.setMaxThreadCount(1)
         self._playback_pool = QtCore.QThreadPool(self)
@@ -293,7 +294,6 @@ class LibraryWindow(
         workspace_header.addWidget(library_theme.ThemeButton(self._app_db))
         self._pair_button = QtWidgets.QToolButton()
         self._pair_button.setAccessibleName(i18n.tr("Language pair"))
-        self._pair_button.setToolTip(i18n.tr("Language to learn · reference language"))
         self._pair_button.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
         self._pair_button.hide()
         workspace_header.addWidget(self._pair_button)
@@ -346,7 +346,7 @@ class LibraryWindow(
     def retranslate_ui(self) -> None:
         """Refresh computed captions such as the active language pair."""
 
-        self._pair_button.setText(self._service.db.pair.label(i18n.language()))
+        self.refresh_profiles()
         model = self._ui.catalog.model
         model.headerDataChanged.emit(QtCore.Qt.Orientation.Horizontal, 0, model.columnCount() - 1)
 
@@ -357,15 +357,6 @@ class LibraryWindow(
             window._playback_tasks for window in QtWidgets.QApplication.topLevelWidgets()
             if isinstance(window, LibraryWindow)
         )
-
-    def set_pair_menu(self, build) -> None:
-        """Place the pair selector beside the workspace tabs, including in Practice."""
-
-        self.pair_menu = QtWidgets.QMenu(self._pair_button)
-        self.pair_menu.aboutToShow.connect(build)
-        self._pair_button.setMenu(self.pair_menu)
-        self._pair_button.setText(self._service.db.pair.label(i18n.language()))
-        self._pair_button.show()
 
     def _set_pair_foreground(self, active: bool) -> None:
         """Give the selected pair the tray icon and popup notifications."""

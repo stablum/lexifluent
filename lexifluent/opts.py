@@ -59,9 +59,10 @@ def language_pair(args: argparse.Namespace) -> language_pairs.LanguagePair:
 def output_root(args: argparse.Namespace, base: Path) -> Path:
     """Route CLI yields by language and task, for example Spanish into its own cache."""
 
-    managed = language_pairs.LanguagePair.nested_at_root(base)
+    profile = language_pairs.Profile.nested_at_root(base)
     requested = language_pair(args) if args.reference_language else None
-    if managed is not None:
+    if profile is not None:
+        managed = profile.pair
         if requested is None:
             raise ValueError(f"Use --language {managed.learning} --reference-language {managed.reference} "
                              "with this language pair's output directory")

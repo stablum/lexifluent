@@ -109,12 +109,14 @@ def yield_signature(out_dir: Path, record: types.VideoRecord) -> str:
     Example: a repaired chapter file changes the signature on the next scan.
     """
 
+    # Match the service's canonical catalog root, including directory casing on Windows.
+    out_dir = out_dir.resolve()
     video = record.local.path if record.local else None
     primary = video.with_suffix(".srt") if video else None
     pair = language_pairs.LanguagePair.at_root(out_dir)
     reference = language_pairs.subtitle_path(video, pair.reference) if video else None
     chapter = chapters.ChapterFiles.for_video(out_dir, record.meta.identity.video_id).archive
-    stale = _stale_yields(out_dir, record.meta.identity.video_id)
+    stale = _stale_yields(out_dir, record.meta.identity.video_id, pair)
     paths = (video, primary, reference, chapter, *stale.values())
     return json.dumps([_stamp(path) if path else None for path in paths], separators=(",", ":"))
 

@@ -54,15 +54,17 @@ _EMPTY_DISK = storage.Breakdown((), ())
 _NUMERIC = QtCore.Qt.ItemDataRole.UserRole
 
 
-def _scope_label(scope: str) -> str:
-    """Localize the scope selector, for example Spanish · English."""
+def _scope_label(scope: str, profiles: language_pairs.Registry) -> str:
+    """Use the switcher's labels, e.g. Spanish · English (2)."""
 
     labels = {
         storage.ALL_OUTPUT: i18n.tr("All output folders"),
         storage.STANDALONE: i18n.tr("Standalone CLI runs"),
         storage.RUNTIMES: i18n.tr("Local runtimes and shared caches"),
     }
-    return labels[scope] if scope in labels else language_pairs.LanguagePair.parse(scope).label(i18n.language())
+    if scope in labels:
+        return labels[scope]
+    return profiles.label(language_pairs.Profile.parse(scope), i18n.language())
 
 
 def _note(text: str = "") -> QtWidgets.QLabel:
@@ -169,9 +171,10 @@ class _Table(QtWidgets.QTableWidget):
 class _Disk:
     """Display volume headroom, app footprint, and the files that account for it."""
 
-    def __init__(self, layout: QtWidgets.QVBoxLayout) -> None:
+    def __init__(self, layout: QtWidgets.QVBoxLayout, profiles: language_pairs.Registry) -> None:
         """Build storage charts and the clickable largest-files breakdown."""
 
+        self._profiles = profiles
         self._data = storage.Snapshot({}, 0, 0, 0)
         controls = QtWidgets.QHBoxLayout()
         self._scope = QtWidgets.QComboBox()
@@ -209,13 +212,7 @@ class _Disk:
         """Update the disk view while preserving the chosen language-pair scope."""
 
         self._data = data
-        scope = self._scope.currentData() or storage.ALL_OUTPUT
-        with QtCore.QSignalBlocker(self._scope):
-            self._scope.clear()
-            keys = (storage.ALL_OUTPUT, *sorted(key for key in data.scopes if key != storage.ALL_OUTPUT))
-            for key in keys:
-                self._scope.addItem(_scope_label(key), key)
-            self._scope.setCurrentIndex(max(0, self._scope.findData(scope)))
+        self.refresh_profiles()
         self._volume_meter.setVisible(bool(data.drive_total))
         if data.drive_total:
             label = i18n.tr("{free} free of {total} on the output drive",
@@ -225,8 +222,6 @@ class _Disk:
             self._volume_meter.setValue(round(1000 * (data.drive_total - data.drive_free) / data.drive_total))
         else:
             self._volume_label.clear()
-        self._scopes.set_rows([(_scope_label(key), value.size) for key, value in data.scopes.items()
-                               if key not in {storage.ALL_OUTPUT, storage.RUNTIMES}])
         notes = [
             i18n.tr("Sizes are file lengths. Double-click a file to open its folder."),
         ]
@@ -234,6 +229,21 @@ class _Disk:
             notes.append(i18n.tr("Some files or folders were unavailable ({count}).", count=charts.count(data.unreadable)))
         self._details.setText(" ".join(notes))
         self._show_scope()
+
+    def refresh_profiles(self) -> None:
+        """Relabel saved measurements without a disk scan, e.g. after a rename."""
+
+        scope = self._scope.currentData() or storage.ALL_OUTPUT
+        scopes = self._data.scopes
+        keys = (storage.ALL_OUTPUT, *sorted(key for key in scopes if key != storage.ALL_OUTPUT))
+        labels = {key: _scope_label(key, self._profiles) for key in keys}
+        with QtCore.QSignalBlocker(self._scope):
+            self._scope.clear()
+            for key, label in labels.items():
+                self._scope.addItem(label, key)
+            self._scope.setCurrentIndex(max(0, self._scope.findData(scope)))
+        self._scopes.set_rows([(labels[key], value.size) for key, value in scopes.items()
+                               if key not in {storage.ALL_OUTPUT, storage.RUNTIMES}])
 
     def _show_scope(self) -> None:
         """Apply the scope selection to yield sizes and drill-down files."""
@@ -473,12 +483,12 @@ class _Reading(NamedTuple):
 class ResourcesPage(QtWidgets.QWidget):
     """Refresh native resource charts on demand without blocking downloads or practice."""
 
-    def __init__(self, root: Path, venv: Path | None, parent: QtWidgets.QWidget) -> None:
+    def __init__(self, profiles: language_pairs.Registry, venv: Path | None, parent: QtWidgets.QWidget) -> None:
         """Build the Resources workspace, with storage, network, and AI as separate views."""
 
         super().__init__(parent)
         self.setObjectName("resourcesPage")
-        self._root, self._venv = root, venv
+        self._root, self._venv = profiles.base, venv
         self._pool = QtCore.QThreadPool(self)
         self._pool.setMaxThreadCount(1)
         self._task: library_workers.BackgroundTask | None = None
@@ -521,10 +531,16 @@ class ResourcesPage(QtWidgets.QWidget):
 
         tabs = QtWidgets.QTabWidget()
         tabs.tabBar().setObjectName("resourceViews")
-        self._disk = _Disk(_scrolled_tab(tabs, i18n.tr("Disk usage")))
+        self._disk = _Disk(_scrolled_tab(tabs, i18n.tr("Disk usage")), profiles)
         self._activity = _Activity(tabs)
         self._performance = _Performance(tabs)
         root_layout.addWidget(tabs, 1)
+
+    def refresh_profiles(self) -> None:
+        """Include new catalogs on the next visit, e.g. immediately after adding a learner."""
+
+        self._disk.refresh_profiles()
+        self._last_scan = None
 
     def showEvent(self, event: QtGui.QShowEvent) -> None:
         """Refresh on return so a newly finished job shows up without a restart."""

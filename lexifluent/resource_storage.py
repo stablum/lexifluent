@@ -103,10 +103,10 @@ def _storage_type(parts: tuple[str, ...], default_pair: language_pairs.LanguageP
     pair, scope = default_pair, default_pair.key
     if len(parts) >= 3 and parts[0] == language_pairs.PAIR_DIR:
         try:
-            pair = language_pairs.LanguagePair.parse(parts[1])
+            profile = language_pairs.Profile.parse(parts[1])
         except ValueError:
             return scope, Bucket.OTHER
-        scope, parts = pair.key, parts[2:]
+        pair, scope, parts = profile.pair, profile.key, parts[2:]
     elif len(parts) >= 3 and parts[0] == language_pairs.STANDALONE_DIR:
         scope, parts = STANDALONE, parts[2:]
     if len(parts) < 2:

@@ -74,15 +74,15 @@ class LibraryService(
         *,
         feed: library_feed.YtDlpFeed | None = None,
         downloader: library_pipeline.PipelineDownloader | None = None,
-        pair: language_pairs.LanguagePair | None = None,
+        profile: language_pairs.Profile | None = None,
     ) -> None:
         self.out_dir = out_dir.resolve()
         self.paths = paths
         self.video_dir = self.out_dir / "videos"
         self.metadata_dir = self.out_dir / "metadata"
         self.db = library_db.LibraryDb.at_root(self.out_dir)
-        if pair is not None and pair != self.db.pair:
-            raise ValueError(f"Catalog location does not match language pair {pair.key}")
+        if profile is not None and profile != self.db.catalog.profile:
+            raise ValueError(f"Catalog location does not match language profile {profile.key}")
         self.db.initialize()
         cookies = self.cookies_from_browser()
         self._feed = feed or library_feed.YtDlpFeed(paths["python"], cookies, language=self.db.pair.learning)

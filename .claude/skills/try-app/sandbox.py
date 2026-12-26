@@ -37,7 +37,7 @@ def check(sandbox: Path) -> Path:
 
 
 def make(sandbox: Path, source: Path, *, audio: bool = False) -> None:
-    """Copy every language pair's catalog without media, e.g. while the user's own app is open."""
+    """Copy every learner's catalog without media, e.g. while the user's own app is open."""
 
     sandbox, source = sandbox.resolve(), source.resolve()
     if sandbox.is_relative_to(source) or source.is_relative_to(sandbox):
@@ -50,8 +50,8 @@ def make(sandbox: Path, source: Path, *, audio: bool = False) -> None:
     registry = source / "library" / "language-pairs.json"
     if registry.is_file():
         shutil.copy2(registry, sandbox / "library")
-    for pair in language_pairs.Registry(source).pairs:
-        real, copy = pair.root(source), pair.root(sandbox)
+    for profile in language_pairs.Registry(source).profiles:
+        real, copy = profile.root(source), profile.root(sandbox)
         catalog = real / "library" / "catalog.sqlite3"
         if not catalog.is_file():
             continue
@@ -59,7 +59,7 @@ def make(sandbox: Path, source: Path, *, audio: bool = False) -> None:
         recordings = real / "library" / "practice-audio"
         if audio and recordings.is_dir():
             shutil.copytree(recordings, copy / "library" / "practice-audio")
-        print("copied", pair.key)
+        print("copied", profile.key)
 
 
 def disarm(catalog: Path, source: Path, sandbox: Path) -> None:

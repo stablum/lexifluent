@@ -15,8 +15,8 @@ practice from them, all in one window.
 - **Practice** – word and sound quizzes, dictation, verb forms and
   transformations, sentence translation, word and phrase order, Dutch grammar,
   and reading and listening comprehension, with adaptive spaced review.
-- **Any language pair** – learn any supported language against any reference
-  language and switch pairs without restarting.
+- **Language pairs and learner profiles** – switch languages or learners
+  without restarting. People studying the same pair can keep separate progress.
 - **Your choice of AI providers and voices** – OpenAI, a Claude subscription,
   OpenRouter, Groq, Cloudflare Workers AI and others, with local Piper or
   ZONOS3-Mini voices or cloud Speechify and Cartesia voices.
@@ -177,7 +177,7 @@ choose a date in the activity calendar.
 ### Settings, providers, and resources
 
 Configure the app and its AI providers, inspect resource usage, or choose
-a new learning and reference language.
+a language pair and an optional learner name.
 
 <table>
   <tr>
@@ -206,8 +206,8 @@ a new learning and reference language.
       <a href="docs/screenshots/resources-ai.png"><img src="docs/screenshots/resources-ai.png" alt="Token history by model alongside transcription duration and speech character counts"></a>
     </td>
     <td width="50%" valign="top">
-      <strong>Add a language pair</strong><br>
-      <a href="docs/screenshots/language-pairs.png"><img src="docs/screenshots/language-pairs.png" alt="The dialog for choosing separate learning and reference languages"></a>
+      <strong>Add a language pair or profile</strong><br>
+      <a href="docs/screenshots/language-pairs.png"><img src="docs/screenshots/language-pairs.png" alt="Creating a Dutch–English profile for Alex"></a>
     </td>
   </tr>
 </table>
@@ -256,7 +256,7 @@ translation, chapters and exercises. Then add a channel or a single video in
 | [Desktop library](docs/library.md) | Channels, single videos, notifications, Resources, appearance, interface languages, mpv playback and clickable words |
 | [Practice exercises](docs/practice.md) | Word and sound quizzes, verbs, sentence translation, grammar, word order, Full practice |
 | [Comprehension and listening](docs/comprehension-and-listening.md) | Reading and listening comprehension, dictation, practice voices |
-| [Language pairs](docs/language-pairs.md) | Adding and switching learning and reference languages |
+| [Language pairs](docs/language-pairs.md) | Creating, naming and switching learner profiles |
 | [AI providers](docs/ai-providers.md) | Provider profiles, text provider orders, adaptive routing, profile tests |
 | [Subtitle pipeline](docs/subtitle-pipeline.md) | Download, transcription, review, translation, chapters and compaction |
 | [Command line](docs/cli.md) | `lexifluent_cli.py` examples and every option |

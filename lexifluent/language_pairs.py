@@ -50,23 +50,11 @@ class LanguagePair(NamedTuple):
         return base if self == DEFAULT else base / PAIR_DIR / self.key
 
     @classmethod
-    def nested_at_root(cls, root: Path) -> LanguagePair | None:
-        """Validate reserved catalog paths, for example `language-pairs/fr-de`."""
-
-        if root.name.casefold() == PAIR_DIR:
-            raise ValueError(f"Choose the base output directory or a catalog under {root}")
-        if root.parent.name.casefold() != PAIR_DIR:
-            return None
-        pair = cls.parse(root.name)
-        if pair == DEFAULT:
-            raise ValueError(f"The Dutch–English catalog uses the base output directory: {root.parent.parent}")
-        return pair
-
-    @classmethod
     def at_root(cls, root: Path) -> LanguagePair:
-        """Resolve the language owner of a catalog, including the original base directory."""
+        """Resolve language roles independently of the learner, e.g. Dutch verb practice."""
 
-        return cls.nested_at_root(root) or DEFAULT
+        profile = Profile.nested_at_root(root)
+        return profile.pair if profile else DEFAULT
 
     def label(self, locale: str = "en") -> str:
         """Display a learner-first label, for example French · German reference."""
@@ -81,6 +69,51 @@ class LanguagePair(NamedTuple):
 
 
 DEFAULT = LanguagePair("nl", "en")
+
+
+class Profile(NamedTuple):
+    """Identify a catalog independently of its editable name, e.g. the second Dutch learner."""
+
+    pair: LanguagePair
+    number: int = 1
+
+    @classmethod
+    def parse(cls, key: str) -> Profile:
+        """Accept original pair keys and canonical numbered siblings, e.g. `nl-en-2`."""
+
+        pair, _, suffix = key.rpartition("-")
+        if "-" not in pair:
+            return cls(LanguagePair.parse(key))
+        if not re.fullmatch(r"[1-9][0-9]*", suffix) or suffix == "1":
+            raise ValueError(f"Invalid language profile: {key}")
+        return cls(LanguagePair.parse(pair), int(suffix))
+
+    @property
+    def key(self) -> str:
+        """Keep the original key for the first catalog, e.g. `es-fr`."""
+
+        return self.pair.key if self.number == 1 else f"{self.pair.key}-{self.number}"
+
+    def root(self, base: Path) -> Path:
+        """Leave existing media and SQLite files in place, including the base Dutch catalog."""
+
+        return self.pair.root(base) if self.number == 1 else base / PAIR_DIR / self.key
+
+    @classmethod
+    def nested_at_root(cls, root: Path) -> Profile | None:
+        """Validate reserved paths, e.g. only additional Dutch–English catalogs are nested."""
+
+        if root.name.casefold() == PAIR_DIR:
+            raise ValueError(f"Choose the base output directory or a catalog under {root}")
+        if root.parent.name.casefold() != PAIR_DIR:
+            return None
+        profile = cls.parse(root.name)
+        if profile == ORIGINAL:
+            raise ValueError(f"The Dutch–English catalog uses the base output directory: {root.parent.parent}")
+        return profile
+
+
+ORIGINAL = Profile(DEFAULT)
 
 
 def language_name(code: str, locale: str = "en") -> str:
@@ -108,7 +141,7 @@ def output_base(root: Path) -> Path:
 
     if root.name.casefold() == STANDALONE_DIR:
         return root.parent
-    if standalone_at_root(root) or LanguagePair.nested_at_root(root) is not None:
+    if standalone_at_root(root) or Profile.nested_at_root(root) is not None:
         return root.parent.parent
     return root
 
@@ -118,32 +151,87 @@ def subtitle_base(root: Path, video: Path) -> Path:
 
     if video.parent == root / "videos":
         return video
-    if not standalone_at_root(root) and LanguagePair.at_root(root) == DEFAULT:
+    if not standalone_at_root(root) and Profile.nested_at_root(root) is None:
         return video
     identity = hashlib.sha256(str(video.resolve()).encode()).hexdigest()[:16]
     return root / "local-subtitles" / f"{video.stem}-{identity}{video.suffix}"
 
 
 class Registry:
-    """Persist the enabled pairs and last selection independently from their catalogs."""
+    """Keep ordered profile names and the last selection outside learner data, e.g. across upgrades."""
 
     def __init__(self, base: Path) -> None:
+        """Read older pair lists without changing any files, e.g. at first launch after an upgrade."""
+
         self._path = base / "library" / "language-pairs.json"
         self.base = base
-        self.active = DEFAULT
-        self.pairs = (DEFAULT,)
-        if self._path.exists():
+        self.active = ORIGINAL
+        self._names = {ORIGINAL: ""}
+        self._legacy = False
+        try:
             saved = json.loads(self._path.read_text(encoding="utf-8"))
-            self.pairs = tuple(dict.fromkeys((DEFAULT, *map(LanguagePair.parse, saved["pairs"]))))
-            self.active = LanguagePair.parse(saved["active"])
-            if self.active not in self.pairs:
-                raise ValueError("The active language pair is missing from the registry.")
+        except FileNotFoundError:
+            return
+        match saved:
+            case {"version": 1, "profiles": dict(names), "active": str(active)}:
+                for key, name in names.items():
+                    profile = Profile.parse(key)
+                    if profile.key != key or not isinstance(name, str):
+                        raise ValueError(f"Invalid language profile: {key}")
+                    self._names[profile] = name.strip()
+            case {"pairs": list(pairs), "active": str(active)} if "version" not in saved:
+                self._legacy = True
+                for key in pairs:
+                    if not isinstance(key, str):
+                        raise ValueError(f"Invalid language pair: {key}")
+                    self._names[Profile(LanguagePair.parse(key))] = ""
+            case _:
+                raise ValueError(f"Invalid language profile registry: {self._path}")
+        self.active = Profile.parse(active)
+        if self.active not in self._names:
+            raise ValueError("The active language profile is missing from the registry.")
 
-    def select(self, pair: LanguagePair) -> None:
-        """Commit a successfully opened pair, then update the live selection."""
+    @property
+    def profiles(self) -> tuple[Profile, ...]:
+        """Return profiles in menu order, e.g. when copying all catalogs for a trial run."""
 
-        pairs = tuple(dict.fromkeys((*self.pairs, pair)))
-        if pair != self.active or pairs != self.pairs:
-            data = {"active": pair.key, "pairs": [item.key for item in pairs]}
-            yield_files.atomic_write(self._path, json.dumps(data, indent=2) + "\n")
-        self.active, self.pairs = pair, pairs
+        return tuple(self._names)
+
+    def next_profile(self, pair: LanguagePair) -> Profile:
+        """Adopt a first CLI catalog but never reuse an unregistered sibling, e.g. after a failed save."""
+
+        profile = Profile(pair)
+        while profile in self._names or (profile.number > 1 and profile.root(self.base).exists()):
+            profile = Profile(pair, profile.number + 1)
+        return profile
+
+    def name(self, profile: Profile) -> str:
+        """Keep user input separate from generated suffixes, e.g. when renaming a profile."""
+
+        return self._names.get(profile, "")
+
+    def label(self, profile: Profile, locale: str = "en") -> str:
+        """Disambiguate unnamed learners and namesakes, e.g. Dutch · English (2)."""
+
+        label = profile.pair.label(locale)
+        name = self.name(profile)
+        siblings = (p for p in self._names if p.pair == profile.pair and p != profile)
+        if any(not name or self.name(p).casefold() == name.casefold() for p in siblings):
+            label += f" ({profile.number})"
+        return f"{label} — {name}" if name else label
+
+    def select(self, profile: Profile, name: str | None = None) -> None:
+        """Publish the new registry before changing live state, e.g. when naming an old catalog."""
+
+        names = self._names.copy()
+        names[profile] = self.name(profile) if name is None else name.strip()
+        if profile == self.active and names == self._names:
+            return
+        if self._legacy:
+            backup = self._path.with_suffix(".pre-profiles.json")
+            if not backup.is_file():
+                yield_files.atomic_copy(self._path, backup)
+        data = {"version": 1, "active": profile.key, "profiles": {p.key: value for p, value in names.items()}}
+        yield_files.atomic_write(self._path, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+        self._legacy = False
+        self.active, self._names = profile, names

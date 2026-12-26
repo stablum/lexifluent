@@ -62,7 +62,7 @@ class LanguagePairTests(unittest.TestCase):
             practice_fixtures.seed(original, [("slim", "clever", "Dat is een slim plan.")])
 
             registry = language_pairs.Registry(base)
-            registry.select(_PAIR)
+            registry.select(language_pairs.Profile(_PAIR))
             other = library_db.LibraryDb(_PAIR.root(base) / "library" / "catalog.sqlite3")
             other.initialize()
             self.assertEqual(other.channels(), [])
@@ -106,7 +106,7 @@ class LanguagePairTests(unittest.TestCase):
             self.assertEqual(practice_stats.snapshot(original)["totals"]["attempts"], 0)
             self.assertEqual(original.channels()[0].title, "Dutch channel")
             self.assertEqual(other.channels()[0].title, "English channel")
-            self.assertEqual(language_pairs.Registry(base).active, _PAIR)
+            self.assertEqual(language_pairs.Registry(base).active.pair, _PAIR)
 
     def test_pipeline_and_mpv_use_the_selected_reference_language(self) -> None:
         """Give an English video French sidecars, chapters, and capture metadata."""
@@ -204,6 +204,9 @@ class LanguagePairTests(unittest.TestCase):
             ("language-pairs/en-fr", ["--language", "en"], "Use --language en --reference-language fr"),
             ("language-pairs/sp-fr", es_fr, "Invalid language pair: sp-fr"),
             ("language-pairs/nl-en", es_fr, "Dutch–English catalog uses the base output directory"),
+            ("language-pairs/nl-en-2", es_fr, "does not match the output directory"),
+            ("language-pairs/es-fr-1", es_fr, "Invalid language profile"),
+            ("language-pairs/es-fr-02", es_fr, "Invalid language profile"),
             ("language-pairs", es_fr, "Choose the base output directory"),
             ("standalone/es-transcribe", ["--language", "en"], "do not match this standalone output directory"),
             ("standalone/es-transcribe", ["--language", "es", "--task", "translate"],
@@ -243,6 +246,8 @@ class LanguagePairTests(unittest.TestCase):
             (".", ["--language", "nl", "--reference-language", "en"], "."),
             (".", es_fr, "language-pairs/es-fr"),
             ("language-pairs/es-fr", es_fr, "language-pairs/es-fr"),
+            ("language-pairs/es-fr-2", es_fr, "language-pairs/es-fr-2"),
+            ("language-pairs/nl-en-2", ["--language", "nl", "--reference-language", "en"], "language-pairs/nl-en-2"),
             ("language-pairs/nl-fr", ["--language", "nl", "--reference-language", "fr"], "language-pairs/nl-fr"),
             (".", ["--language", "es"], "standalone/es-transcribe"),
             (".", ["--language", "auto"], "standalone/auto-transcribe"),
@@ -308,7 +313,7 @@ class LanguagePairTests(unittest.TestCase):
         """Retry Save in the AI providers tab and refresh the same tab in another pair."""
 
         qt = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
-        italian = language_pairs.LanguagePair.parse("it-en")
+        italian = language_pairs.Profile.parse("it-en")
         profile = ai_profiles.Profile.edited("Workers AI", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-token")
         settings = ai_profiles.Settings((profile,), (profile.id,), profile.id)
 
@@ -411,7 +416,7 @@ class LanguagePairTests(unittest.TestCase):
             mock.patch.object(library_practice_ready.PracticeReady, "check"),
         ):
             registry = language_pairs.Registry(Path(tmp))
-            registry.select(language_pairs.LanguagePair.parse("en-it"))
+            registry.select(language_pairs.Profile.parse("en-it"))
             sessions = library_language_pairs.Sessions(registry, {"python": Path(sys.executable)}, qt)
             window = sessions.window(registry.active)
             window.setAttribute(QtCore.Qt.WidgetAttribute.WA_DontShowOnScreen)
@@ -494,10 +499,10 @@ class LanguagePairTests(unittest.TestCase):
             mock.patch.object(ai_http.Request, "send", autospec=True, side_effect=respond) as send,
         ):
             registry = language_pairs.Registry(Path(tmp))
-            pair = language_pairs.LanguagePair.parse("en-it")
-            registry.select(pair)
+            learner = language_pairs.Profile.parse("en-it")
+            registry.select(learner)
             sessions = library_language_pairs.Sessions(registry, {"python": Path(sys.executable)}, qt)
-            window = sessions.window(pair)
+            window = sessions.window(learner)
             db = window._service.db
             track = practice_tracks.Track.READ_COMPREHENSION
             db.set_setting(track.settings_key, opts.model_dump_json())
@@ -547,6 +552,9 @@ class LanguagePairTests(unittest.TestCase):
         dialog._learning.setCurrentIndex(dialog._learning.findData('es'))
         self.assertTrue(ok.isEnabled())
         self.assertEqual(dialog.pair(), language_pairs.LanguagePair.parse('es-fr'))
+        self.assertEqual(dialog.name(), "")
+        dialog._name.setText("  Renée  ")
+        self.assertEqual(dialog.name(), "Renée")
         app.processEvents()
 
     def test_native_pair_menu_retains_windows_and_restores_selection(self) -> None:
@@ -572,10 +580,10 @@ class LanguagePairTests(unittest.TestCase):
                 mock.patch.object(dialog, "pair", return_value=_PAIR),
             ):
                 original.pair_menu.actions()[-1].trigger()
-            other = sessions.window(_PAIR)
+            other = sessions.window(language_pairs.Profile(_PAIR))
             self.assertTrue(other.isVisible())
             self.assertFalse(original.isVisible())
-            self.assertEqual(language_pairs.Registry(base).active, _PAIR)
+            self.assertEqual(language_pairs.Registry(base).active.pair, _PAIR)
             with mock.patch.object(library_practice.PracticeView, "showEvent"):
                 other._show_practice()
                 app.processEvents()
@@ -588,4 +596,57 @@ class LanguagePairTests(unittest.TestCase):
             other.pair_menu.actions()[0].trigger()
             self.assertEqual(original._ui.header.search.text(), "Dutch search")
             self.assertTrue(original.isVisible())
-            self.assertEqual(language_pairs.Registry(base).active, language_pairs.DEFAULT)
+            self.assertEqual(language_pairs.Registry(base).active, language_pairs.ORIGINAL)
+
+    def test_same_pair_menu_creates_renames_and_switches_independent_learners(self) -> None:
+        """Create a second Dutch learner and return to the first learner's own search and catalog."""
+
+        app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            ExitStack() as cleanup,
+            mock.patch.object(vocabulary_worker.VocabularyService, "start"),
+            mock.patch.object(library_practice_ready.PracticeReady, "check"),
+        ):
+            base = Path(tmp)
+            registry = language_pairs.Registry(base)
+            sessions = library_language_pairs.Sessions(registry, {"python": Path(sys.executable)}, app)
+            cleanup.callback(self._close_sessions, sessions)
+            first = sessions.window(registry.active)
+            first._ui.header.search.setText("original search")
+            self.assertEqual(first._pair_button.text(), "Dutch · English")
+            first.pair_menu.aboutToShow.emit()
+            dialog = library_language_pairs.PairDialog
+            with (
+                mock.patch.object(dialog, "exec", return_value=QtWidgets.QDialog.DialogCode.Accepted),
+                mock.patch.object(dialog, "pair", return_value=language_pairs.DEFAULT),
+            ):
+                first.pair_menu.actions()[-1].trigger()
+
+            second = sessions.window(registry.active)
+            self.assertIsNot(second, first)
+            self.assertNotEqual(second._service.db.path, first._service.db.path)
+            self.assertEqual(second._ui.header.search.text(), "")
+            self.assertEqual(first._pair_button.text(), "Dutch · English (1)")
+            self.assertEqual(second._pair_button.text(), "Dutch · English (2)")
+            second.pair_menu.aboutToShow.emit()
+            actions = second.pair_menu.actions()
+            self.assertEqual([a.isChecked() for a in actions[:2]], [False, True])
+            with mock.patch.object(QtWidgets.QInputDialog, "getText", return_value=("Elena", True)):
+                actions[-2].trigger()
+            self.assertIs(sessions.window(registry.active), second)
+            self.assertEqual(second._pair_button.text(), "Dutch · English — Elena")
+            restored = language_pairs.Registry(base)
+            self.assertEqual(restored.name(restored.active), "Elena")
+            self.assertEqual(restored.active.root(base), second._service.out_dir)
+
+            cleanup.callback(library_locale.switch, app, "en")
+            library_locale.switch(app, "it")
+            self.assertEqual(second._pair_button.text(), "olandese · inglese — Elena")
+            second.pair_menu.aboutToShow.emit()
+            self.assertEqual(second.pair_menu.actions()[1].text(), second._pair_button.text())
+            second.pair_menu.actions()[0].trigger()
+            self.assertTrue(first.isVisible())
+            self.assertEqual(first._ui.header.search.text(), "original search")
+            self.assertEqual(first._pair_button.text(), "olandese · inglese (1)")
+            self.assertEqual(language_pairs.Registry(base).active, language_pairs.ORIGINAL)

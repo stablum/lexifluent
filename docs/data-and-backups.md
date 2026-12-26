@@ -1,15 +1,29 @@
 # Data, catalogs, and backups
 
-Where each language pair keeps its data, automatic catalog backups, restoring them, and schema migrations. Back to the [README](../README.md).
+Where each learner profile keeps its data, automatic catalog backups, restoring them, and schema migrations. Back to the [README](../README.md).
 
 ## Language-Pair Catalogs
 
-The existing Dutch–English data stays at the original output root. Other pairs
-have independent SQLite catalogs and media under
-`<output root>/language-pairs/<learning>-<reference>/`. The app stores the pair
-list and last selection in `<output root>/library/language-pairs.json`. This layout
-also isolates cached subtitle and chapter files when the same video appears in
-multiple pairs. Standalone CLI runs use a separate cache keyed by source language
+Each [learner profile](language-pairs.md#create-or-switch-profiles) has a
+catalog root containing `library/catalog.sqlite3`, media, subtitles and chapters.
+
+| Profile | Catalog root relative to the output root |
+| --- | --- |
+| Original Dutch–English | The output root itself |
+| First profile for any other pair | `language-pairs/<learning>-<reference>/`, for example `language-pairs/es-fr/` |
+| Additional profiles | Numbered folders such as `language-pairs/nl-en-2/` and `language-pairs/es-fr-2/` |
+
+**Upgrading** keeps every existing catalog in place as its pair's first
+profile, including your last selection. You can name it without moving files.
+Lexifluent reads the old pair list directly. On the first change, it saves
+the old `library/language-pairs.json` as `library/language-pairs.pre-profiles.json`
+beside it before atomically saving the profile names and selection. If either
+step fails, the original registry stays in use. Installations with only the
+default catalog may have no registry until the first change.
+
+Include the current registry when copying the catalogs to another machine.
+Automatic database backups cover each catalog separately. They do not include
+the registry or media. Standalone CLI runs use a separate cache keyed by source language
 and Whisper task. With no reference track configured, standalone chapter titles
 and word glosses use the subtitle text's language. Each opened catalog gets the
 same startup backup policy.
@@ -28,8 +42,8 @@ verb transformations keep English-specific field names such as `source_english`.
 Every library startup, including a quiet tray launch, schedules one
 database backup on its own background worker. The window opens without waiting
 for the copy, and channel checks, downloads, and playback keep their own workers.
-Backups live in `<output root>/library/backups`, beside `catalog.sqlite3`; custom
-output roots use their own backup folder. The catalog contains subscriptions,
+Backups live in `<catalog root>/library/backups`, beside `catalog.sqlite3`.
+The catalog contains subscriptions,
 watch history, settings, vocabulary, and all practice modes and answer history.
 
 The SQLite online backup API includes committed WAL changes while the library
@@ -46,8 +60,8 @@ are cleaned up at the next startup. Backup work times out after two minutes;
 Quit requests cooperative cancellation without waiting on the GUI thread.
 A failed copy or integrity check preserves the previous successful backups.
 
-To restore a snapshot, quit the library and any CLI process using that output
-root. Preserve the current catalog and any `catalog.sqlite3-wal` and
+To restore a snapshot, quit the library and any CLI process using that catalog
+root. In the intended profile's folder, preserve the current catalog and any `catalog.sqlite3-wal` and
 `catalog.sqlite3-shm` companions elsewhere, then copy the chosen snapshot to
 `library/catalog.sqlite3` with no old WAL/SHM files alongside it. Reopen the library.
 

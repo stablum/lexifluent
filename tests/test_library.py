@@ -1229,6 +1229,7 @@ class LibraryServiceTests(unittest.TestCase):
             record = service.db.video(video_id)
             assert record is not None
             signature = library_artifacts.yield_signature(root, record)
+            self.assertEqual(signature, library_artifacts.yield_signature(video_dir / "..", record))
             service.db.set_download_error(video_id, "rerun failed", signature)
             with mock.patch.object(service._artifacts, "issue", return_value=None), mock.patch.object(
                 service, "chapter_set", return_value=mock.Mock()

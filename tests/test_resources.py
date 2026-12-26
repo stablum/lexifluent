@@ -43,6 +43,8 @@ class ResourceTests(unittest.TestCase):
                 "library/backups/snapshot.sqlite3": 30, "library/practice-audio/voices/nl/model.onnx": 50,
                 "language-pairs/es-fr/videos/movie.mkv": 250,
                 "language-pairs/es-fr/subtitles/movie.fr.srt": 11,
+                "language-pairs/es-fr-2/subtitles/movie.fr.srt": 13,
+                "language-pairs/nl-en-2/videos/movie.mkv": 300,
                 "standalone/de-transcribe/logs/run.log": 12,
             }
             for name, size in files.items():
@@ -59,14 +61,16 @@ class ResourceTests(unittest.TestCase):
             all_files = snapshot.scopes[storage.ALL_OUTPUT]
             sizes = {group.bucket: group.size for group in all_files.groups}
             self.assertEqual(all_files.size, sum(files.values()))
-            self.assertEqual(sizes[storage.Bucket.VIDEO], 1250)
+            self.assertEqual(sizes[storage.Bucket.VIDEO], 1550)
             self.assertEqual(sizes[storage.Bucket.PRIMARY], 4)
-            self.assertEqual(sizes[storage.Bucket.TRANSLATED], 19)
+            self.assertEqual(sizes[storage.Bucket.TRANSLATED], 32)
             self.assertEqual(sizes[storage.Bucket.SIDECARS], 8)
             self.assertEqual(sizes[storage.Bucket.CHECKPOINTS], 9)
             self.assertEqual(sizes[storage.Bucket.PIPER], 50)
             self.assertEqual(snapshot.scopes[storage.STANDALONE].size, 12)
             self.assertEqual(snapshot.scopes["es-fr"].size, 261)
+            self.assertEqual(snapshot.scopes["es-fr-2"].size, 13)
+            self.assertEqual(snapshot.scopes["nl-en-2"].size, 300)
             self.assertEqual(all_files.largest[0].path, root / "videos/movie.mkv")
 
     def test_http_counts_retries_and_reported_tokens_without_retaining_content(self) -> None:
@@ -161,13 +165,18 @@ class ResourceTests(unittest.TestCase):
             window = library_gui.LibraryWindow(service)
             self.addCleanup(window.deleteLater)
             try:
+                profiles = language_pairs.Registry(root)
+                learner = profiles.next_profile(language_pairs.DEFAULT)
+                profiles.select(learner, "Ada")
+                window.set_pair_menu(lambda: None, profiles)
                 window._media_timer.stop()
                 window._pipeline_timer.stop()
                 window._timer.stop()
                 window.show()
                 tabs = window._workspace_tabs
                 idx = next(i for i in range(tabs.count()) if tabs.tabText(i) == "Resources")
-                with mock.patch.object(storage, "scan", return_value=storage.Snapshot({}, 100, 50, 0)):
+                scopes = {key: storage.Breakdown((), ()) for key in ("nl-en", "nl-en-2")}
+                with mock.patch.object(storage, "scan", return_value=storage.Snapshot(scopes, 100, 50, 0)):
                     tabs.setCurrentIndex(idx)
                     page = window._workspaces.currentWidget()
                     deadline = time.monotonic() + 5
@@ -175,6 +184,14 @@ class ResourceTests(unittest.TestCase):
                         app.processEvents()
                         time.sleep(.01)
                 self.assertIs(page.window(), window)
+                scope = page._disk._scope
+                self.assertEqual(scope.itemText(scope.findData("nl-en")), "Dutch · English (1)")
+                scope.setCurrentIndex(scope.findData("nl-en-2"))
+                self.assertEqual(scope.currentText(), "Dutch · English — Ada")
+                profiles.select(learner, "Lea")
+                window.refresh_profiles()
+                self.assertEqual(scope.currentData(), "nl-en-2")
+                self.assertEqual(scope.currentText(), "Dutch · English — Lea")
                 self.assertEqual([card.text() for card in page._cards], ["0 B", "2.0 KiB", "1.0 KiB", "3"])
                 inner = page.findChild(QtWidgets.QTabWidget)
                 for subtab in (1, 2, 3):

@@ -103,15 +103,17 @@ Provide exactly one source for video processing. Omit it for standalone `--insta
 For example, `python lexifluent_cli.py VIDEO_URL --language es --reference-language fr --chapters`
 uses the Spanish–French catalog under `language-pairs/es-fr`. Add the same pair
 from the desktop selector to open that catalog. To pass an additional pair's
-directory directly, supply both language flags with matching codes. The
-Dutch–English catalog uses the base directory.
+directory directly, supply both language flags with matching codes. The base
+directory targets the first profile for the specified pair. To target another
+learner, pass that profile's [catalog root](data-and-backups.md#language-pair-catalogs)
+to `--out-dir`, for example `--out-dir /path/to/output/language-pairs/nl-en-2 --language nl --reference-language en`.
 
 Non-Dutch transcriptions without a reference language and all primary Whisper
 translations use `standalone/<language>-<task>/` under the base directory.
 For example, `--language es` uses `standalone/es-transcribe/`, and
 `--language auto --task translate` uses `standalone/auto-translate/`. When
 passing a standalone run directory directly, use matching language and task
-options. Additional pairs and standalone runs keep the sidecars for external
+options. Additional profiles and standalone runs keep the sidecars for external
 input videos in their own `local-subtitles` directory.
 
 ### Whisper And CUDA

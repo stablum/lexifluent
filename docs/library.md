@@ -64,7 +64,8 @@ The desktop app supports this workflow:
 ## Native YouTube Library
 
 The desktop library uses Qt's Fusion style and opens in dark mode by default.
-Use the [sun or moon button](#light-and-dark-mode) beside the language pair
+Use the [language pair selector](language-pairs.md#create-or-switch-profiles)
+beside the tabs to switch learners. Use the [sun or moon button](#light-and-dark-mode) beside it
 to change the app's appearance. Select the **Quit** power button to the right
 of the language pair to exit the app.
 Lexifluent opens maximized if the normal window (initially 1480 × 900)
@@ -121,7 +122,7 @@ finishes. Switching back to the tab also refreshes older readings.
   ranks yield types. The breakdown separates videos, extracted audio, original
   and translated subtitle archives, playback copies, subtitle checkpoints,
   chapters, metadata, catalogs, backups, logs, practice audio, and temporary
-  files. Use **Storage scope** to inspect an individual catalog, standalone CLI
+  files. Use **Storage scope** to inspect an individual learner profile, standalone CLI
   output, or local runtimes and shared caches. Double-click a row under
   **Largest files** to open its folder. Sizes are logical file lengths, so they
   can differ from allocated disk blocks. The scan covers existing output files,

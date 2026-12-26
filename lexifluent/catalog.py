@@ -19,7 +19,7 @@ class Catalog:
 
     def __init__(self, path: Path) -> None:
         self.path = path
-        self.pair = language_pairs.LanguagePair.at_root(path.parent.parent)
+        self.profile = language_pairs.Profile.nested_at_root(path.parent.parent) or language_pairs.ORIGINAL
 
     @contextmanager
     def connect(self) -> Iterator[sqlite3.Connection]:
@@ -30,7 +30,7 @@ class Catalog:
 
         conn = sqlite3.connect(self.path, timeout=30)
         conn.row_factory = sqlite3.Row
-        conn.create_function("learning_language", 0, lambda: self.pair.learning, deterministic=True)
+        conn.create_function("learning_language", 0, lambda: self.profile.pair.learning, deterministic=True)
         conn.create_function("includes_models", 2, ai_profiles.includes_models, deterministic=True)
         conn.execute("PRAGMA foreign_keys = ON")
         try:
@@ -59,7 +59,7 @@ class Repo:
     def pair(self) -> language_pairs.LanguagePair:
         """Read the course this catalog belongs to, e.g. grammar requires Dutch."""
 
-        return self.catalog.pair
+        return self.catalog.profile.pair
 
     def _connect(self):
         """Open a connection for this area's own queries, e.g. `with self._connect() as conn`."""

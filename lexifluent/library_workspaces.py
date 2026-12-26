@@ -6,6 +6,7 @@ import traceback
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from lexifluent import i18n
+from lexifluent import language_pairs
 from lexifluent import library_settings
 from lexifluent import library_theme
 from lexifluent import library_vocabulary
@@ -64,6 +65,33 @@ class WorkspaceOpening(QtWidgets.QWidget):
 
 class WorkspacesMixin:
     """Share tab routing between menus, keyboard shortcuts and reminder clicks."""
+
+    def set_pair_menu(self, build, registry: language_pairs.Registry | None = None) -> None:
+        """Bind the shared selector across tabs, e.g. while answering a question."""
+
+        self._profiles = registry or language_pairs.Registry(self._app_root)
+        self.pair_menu = QtWidgets.QMenu(self._pair_button)
+        self.pair_menu.aboutToShow.connect(build)
+        self._pair_button.setMenu(self.pair_menu)
+        self.refresh_profiles()
+        self._pair_button.show()
+
+    def refresh_profiles(self) -> None:
+        """Refresh open views together, e.g. the first learner now needs a number."""
+
+        if self._profiles is None:
+            return
+        profile = self._service.db.catalog.profile
+        label = self._profiles.label(profile, i18n.language())
+        button = self._pair_button
+        # Bound long names to keep workspace navigation usable on small screens.
+        metrics = button.fontMetrics()
+        width = 36 * metrics.averageCharWidth()
+        text = metrics.elidedText(label, QtCore.Qt.TextElideMode.ElideMiddle, width)
+        button.setText(text.replace("&", "&&"))
+        button.setToolTip(label + "\n" + i18n.tr("Language to learn · reference language"))
+        if self._resources is not None:
+            self._resources.refresh_profiles()
 
     def _show_vocabulary(self) -> None:
         """Reuse the vocabulary page so returning to it preserves the inspected occurrence."""
@@ -170,7 +198,8 @@ class WorkspacesMixin:
             from lexifluent import library_resources
 
             self._resources = library_resources.ResourcesPage(
-                self._app_root, self._service.paths.get("venv_dir"), self._workspaces,
+                self._profiles or language_pairs.Registry(self._app_root),
+                self._service.paths.get("venv_dir"), self._workspaces,
             )
             self._workspaces.addWidget(self._resources)
         self._select_workspace(_RESOURCES_TAB, self._resources)
