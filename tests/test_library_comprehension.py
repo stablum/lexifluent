@@ -28,6 +28,7 @@ from lexifluent import library_comprehension
 from lexifluent import library_db
 from lexifluent import library_listening
 from lexifluent import library_practice_voices
+from lexifluent import library_theme
 from lexifluent import listening_voices
 from lexifluent import practice_activity
 
@@ -299,6 +300,23 @@ class ComprehensionFlowTests(unittest.TestCase):
         panel.hide()
         self.assertFalse(source.audio._playing)
         self.assertEqual(practice_activity.read(self.db).answers, 2)
+
+    def test_double_scale_scrolls_audio_controls_instead_of_squashing_them(self):
+        """Keep every playback button at full size when 200% exercises exceed a small window."""
+
+        panel = self._panel(direction=comp.Direction.LISTEN, mc=2, open=0)
+        library_theme.style_exercise(panel, "")
+        self.addCleanup(library_theme.apply_size, 10, exercise_scale=100)
+        library_theme.apply_size(10, exercise_scale=200)
+        # A fixed size keeps Qt from growing the panel to fit, like the main window's own minimum.
+        panel.setFixedSize(1100, 380)
+        source = panel._view.source
+        viewport = source.parentWidget()
+        buttons = source.audio.findChildren(QtWidgets.QPushButton)
+        self.assertEqual(len(buttons), 4)
+        self._wait(lambda: source.width() == viewport.width()
+                   and all(button.height() >= button.sizeHint().height() for button in buttons))
+        self.assertGreater(source.height(), viewport.height())
 
     def test_audio_repair_preserves_same_question_and_typed_draft(self):
         """Repair only local speech when a WAV disappears; e.g. a narrator failure never buys replacement passage text."""

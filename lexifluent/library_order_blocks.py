@@ -343,7 +343,7 @@ class Moves(QtWidgets.QWidget):
     def _slots(self, ids, x, width) -> tuple[dict[int, QtCore.QRectF], int]:
         """Lay out a legible chip per row, allowing long blocks to wrap."""
 
-        slots, y = {}, 28
+        slots, y = {}, self.fontMetrics().height() + 10  # Below the column caption.
         for block in ids:
             height = chip_size(self.fontMetrics(), self._blocks[block], int(width)).height()
             slots[block] = QtCore.QRectF(x, y, width, height - 4)
@@ -358,8 +358,9 @@ class Moves(QtWidgets.QWidget):
         painter.setPen(library_theme.color("#d7e2ee"))
         width = self.width()
         col, right = self._columns()
-        painter.drawText(5, 18, i18n.tr('Your sentence'))
-        painter.drawText(int(right), 18, i18n.tr('Correct order'))
+        baseline = 4 + painter.fontMetrics().ascent()
+        painter.drawText(5, baseline, i18n.tr('Your sentence'))
+        painter.drawText(int(right), baseline, i18n.tr('Correct order'))
         lhs, _ = self._slots(self._before, 5, col)
         rhs, _ = self._slots(self._after, right, col)
         for block in (*self._before, *[idx for idx in self._after if idx not in lhs]):

@@ -256,7 +256,7 @@ class WidgetTests(unittest.TestCase):
         self.assertEqual(self.app.property("exerciseScale"), 80)
 
     def test_exercise_scale_is_scoped_shared_and_reversible(self) -> None:
-        """Shrink actual answer controls without changing navigation or discarding a typed draft."""
+        """Shrink and double actual answer controls without changing navigation or discarding a typed draft."""
 
         self.addCleanup(library_theme.apply_size, 10, exercise_scale=100)
         current = library_settings.SettingsValues(4, "", True, False, 50, "")
@@ -289,6 +289,14 @@ class WidgetTests(unittest.TestCase):
         self.assertLess(editor.minimumHeight(), initial[1])
         self.assertEqual((nav.font().pointSize(), field.font().pointSize()), (10, 10))
         self.assertEqual(editor.toPlainText(), "Een conceptantwoord.")
+
+        settings.load(settings.values())
+        field.setValue(200)
+        library_gui.LibraryWindow._save_settings(window, settings.values(), settings.saved_values)
+        self.assertEqual(library_theme.saved_exercise_scale(library_db.LibraryDb(self.db.path)), 200)
+        self.assertEqual((choice.font().pointSize(), editor.font().pointSize(), passage.font().pointSize()), (24, 24, 24))
+        self.assertGreater(choice.minimumHeight(), initial[0])
+        self.assertEqual((nav.font().pointSize(), field.font().pointSize()), (10, 10))
 
         settings.load(settings.values())
         settings.refresh_shared("en", False, 10, 85)

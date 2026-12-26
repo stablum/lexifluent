@@ -466,3 +466,26 @@ class OrderTests(unittest.TestCase):
             canvas = view._canvas
             self.assertGreaterEqual(canvas.height(), canvas.heightForWidth(canvas.width()))
             self.assertLess(canvas.geometry().bottom(), view._time.geometry().top())
+
+    def test_correction_captions_fit_at_double_scale(self):
+        """Keep both correction views' captions below the top edge and above their chips, e.g. at 24 pt."""
+
+        app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+        app.setQuitOnLastWindowClosed(False)
+        view = library_order_replay.Correction()
+        self.addCleanup(view.close)
+        for widget in (view._canvas, view._arrows):
+            widget.setStyleSheet("font-size:24pt;")
+            widget.ensurePolished()
+            widget.resize(1100, 700)
+        view.set_order(["na het overleg", "bleven ze"], {0: "#90c7f3", 1: "#c6b0f5"}, [1, 0], [0, 1])
+        view._clock.stop()
+        view._time.setValue(0)
+        caption = view._canvas.fontMetrics().height()
+        slots, _ = view._arrows._slots([0, 1], 5, 400)
+        for tops in (view._canvas._start, slots):
+            self.assertGreater(min(rect.top() for rect in tops.values()), caption)
+        image = view._canvas.grab().toImage()
+        # The third pixel row lies inside the border, where clipped letters used to appear.
+        row = {image.pixel(x, 3) for x in range(20, image.width() - 20)}
+        self.assertEqual(len(row), 1)

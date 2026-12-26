@@ -187,16 +187,18 @@ or **Ctrl+-** to decrease it. The same actions are in the **View** menu, and
 each shortcut saves the new size immediately. The setting is shared across
 language pairs and survives a restart. Choose **10 pt** for the default size.
 
-In **Settings → Exercise scale**, choose **25% to 125%** and select **Save**.
-Choose a lower percentage to fit more of each question, its answer choices,
-and feedback on a smaller screen. The setting scales exercise text relative to
+In **Settings → Exercise scale**, choose **25% to 200%** and select **Save**.
+Choose a higher percentage for larger, easier-to-read exercises, or a lower one
+to fit more of each question, its answer choices, and feedback on a smaller
+screen. The setting scales exercise text relative to
 the interface font size and adjusts spacing around the controls. It applies
 immediately across language pairs and is remembered after a restart. Navigation
 and progress use **Interface font size**. Choose **100%** for the standard
 exercise size.
 
 With the default 10 pt interface and 100% exercise scale, prompts use 14 pt
-and choices, passages, typed answers and corrections use 12 pt. On a small
+and choices, passages, typed answers and corrections use 12 pt. At 200%, these
+sizes double to 28 pt and 24 pt, and longer exercises scroll. On a small
 screen, try **85%** first. Exercise text stops shrinking at 8 pt (or the
 interface size if you chose a smaller one). Lower percentages still reduce
 padding. Multiple-choice answers wrap to the available width, including

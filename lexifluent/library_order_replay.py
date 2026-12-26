@@ -147,10 +147,12 @@ class _Canvas(QtWidgets.QWidget):
         """Map common blocks to both sentences and missing or extra blocks to their bins."""
 
         width = total_width - 18
-        before, before_bottom = self._wrap(self._before, 9, 47, width)
-        after, after_bottom = self._wrap(self._after, 9, 47, width)
+        caption = self.fontMetrics().height()  # Captions grow with the exercise scale.
+        top = caption + 26
+        before, before_bottom = self._wrap(self._before, 9, top, width)
+        after, after_bottom = self._wrap(self._after, 9, top, width)
         stage = max(before_bottom, after_bottom) + 24
-        bin_y = stage + 27
+        bin_y = stage + caption + 6
         excluded = [idx for idx in self._before if idx not in after]
         missing = [idx for idx in self._after if idx not in before]
         half = width // 2 - 7
@@ -171,11 +173,13 @@ class _Canvas(QtWidgets.QWidget):
         phase = i18n.tr('Submitted order') if self._t == 0 else i18n.tr('Correct order')
         if 0 < self._t < 1:
             phase = i18n.tr('Rearranging blocks…')
-        painter.drawText(10, 22, phase)
+        metrics = painter.fontMetrics()
+        painter.drawText(10, 5 + metrics.ascent(), phase)
+        bin_caption = self._bin_y - 3 - metrics.descent()
         if self._t < 1 and len(self._before) < len(self._start):
-            painter.drawText(self.width() // 2 + 6, self._bin_y - 7, i18n.tr('Add to sentence'))
+            painter.drawText(self.width() // 2 + 6, bin_caption, i18n.tr('Add to sentence'))
         if len(self._after) < len(self._end):
-            painter.drawText(9, self._bin_y - 7, i18n.tr('Leave out'))
+            painter.drawText(9, bin_caption, i18n.tr('Leave out'))
         if 0 < self._t < 1:
             painter.setOpacity(.34)
             painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)

@@ -133,6 +133,31 @@ class PassagePane(QtWidgets.QWidget):
             self.title.setText(self._content['title'])
 
 
+class _SourceScroll(QtWidgets.QScrollArea):
+    """Scroll a tall source pane instead of squashing it, e.g. audio buttons at 200% in a small window."""
+
+    def __init__(self, pane: PassagePane) -> None:
+        """Let the pane fill the splitter whenever it fits, e.g. a long article in a large window."""
+
+        super().__init__()
+        self.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        self.setWidgetResizable(True)
+        self.setWidget(pane)
+
+    def minimumSizeHint(self) -> QtCore.QSize:
+        """Keep the splitter from cutting off the pane's widest row, e.g. two playback buttons."""
+
+        width = self.widget().minimumSizeHint().width() + self.verticalScrollBar().sizeHint().width()
+        return QtCore.QSize(width, super().minimumSizeHint().height())
+
+    def eventFilter(self, watched, event) -> bool:
+        """Pass on width changes that a scroll area normally hides, e.g. after a new exercise scale."""
+
+        if event.type() == QtCore.QEvent.Type.LayoutRequest:
+            self.updateGeometry()
+        return super().eventFilter(watched, event)
+
+
 class View(QtWidgets.QWidget):
     """Keep primary actions outside independent source and feedback scroll areas; e.g. a long essay never pushes Submit below the window."""
 
@@ -162,7 +187,7 @@ class View(QtWidgets.QWidget):
         question_layout.addWidget(self.rail)
         question_layout.addWidget(scroll, 1)
         split = QtWidgets.QSplitter(QtCore.Qt.Orientation.Horizontal)
-        split.addWidget(self.source)
+        split.addWidget(_SourceScroll(self.source))
         split.addWidget(question)
         split.setSizes([480, 650])
         split.setChildrenCollapsible(False)
