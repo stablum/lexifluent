@@ -5,6 +5,8 @@ Example: whole-sentence translation hides the opposite-language answer while ver
 
 from __future__ import annotations
 
+import math
+
 import pydantic as pd
 from PySide6 import QtCore
 from PySide6 import QtGui
@@ -42,9 +44,48 @@ class Feedback(pd.BaseModel):
 
 
 class SentenceEdit(QtWidgets.QPlainTextEdit):
-    """Reserve fresh Enter for submission; e.g. held keys cannot submit a newly displayed exercise."""
+    """Fit the typed answer and submit it on a fresh Enter; e.g. a one-line reply leaves room for its correction."""
 
     submitted = QtCore.Signal()
+    _MAX_LINES = 6  # Longer answers scroll inside the box.
+
+    def __init__(self, *, lines: int = 2) -> None:
+        """Set the empty height in text lines, e.g. one for a verb form."""
+
+        super().__init__()
+        self._lines = lines
+        # Document signals also arrive while a card blocks the editor's own signals to restore a draft.
+        self.document().contentsChanged.connect(self._fit)
+
+    def _fit(self) -> None:
+        """Follow the wrapped text up to the limit, e.g. grow for a third line and drop spare lines after submission."""
+
+        margin = self.document().documentMargin()
+        block, text = self.document().begin(), 0.0
+        while block.isValid():
+            text += self.blockBoundingRect(block).height()  # The last block includes the bottom margin.
+            block = block.next()
+        # Laid-out lines can be taller than the font's nominal spacing, e.g. 22 instead of 20 pixels.
+        line = self.document().firstBlock().layout().lineAt(0).height()
+        low = line * (1 if self.isReadOnly() else self._lines) + margin
+        inner = min(max(text, low), line * self._MAX_LINES + margin)
+        frame = self.contentsMargins()
+        # Qt needs one spare pixel to show the last line without a scroll bar.
+        self.setFixedHeight(math.ceil(inner + margin) + 1 + frame.top() + frame.bottom())
+
+    def resizeEvent(self, event: QtGui.QResizeEvent) -> None:
+        """Refit when the width or padding changes, e.g. after moving the passage splitter."""
+
+        super().resizeEvent(event)
+        self._fit()
+
+    def changeEvent(self, event: QtCore.QEvent) -> None:
+        """Refit after a new exercise scale or a submission, e.g. when the answer becomes read-only."""
+
+        super().changeEvent(event)
+        if event.type() in (QtCore.QEvent.Type.FontChange, QtCore.QEvent.Type.StyleChange,
+                            QtCore.QEvent.Type.ReadOnlyChange):
+            self._fit()
 
     def keyPressEvent(self, event: QtGui.QKeyEvent) -> None:
         """Keep normal typing and Shift+Enter intact; e.g. Space remains part of the sentence."""
@@ -140,9 +181,9 @@ class WritingCard(controls.ContinueSurface):
         return ''
 
     def __init__(
-        self, editor: SentenceEdit | None = None, source: QtWidgets.QLabel | None = None, *, compact: bool = False,
+        self, editor: SentenceEdit | None = None, source: QtWidgets.QLabel | None = None,
     ) -> None:
-        """Keep the answer area spacious and stable; e.g. show the original sentence above the rewrite."""
+        """Stack the question, answer and feedback; e.g. show the original sentence above the rewrite."""
 
         super().__init__()
         self._source = source if source is not None else QtWidgets.QLabel()
@@ -153,11 +194,8 @@ class WritingCard(controls.ContinueSurface):
         self._instruction = QtWidgets.QLabel()
         library_theme.style_widget(self._instruction, "font-size: 12pt; color: #dce6f2;")
         self.editor = editor if editor is not None else SentenceEdit()
-        # These heights exclude the 8px padding and 1px border on each side.
-        height = "min-height: 1.6em; max-height: 1.6em;" if compact else "min-height: 64px; max-height: 154px;"
         library_theme.style_widget(self.editor, "font-size: 12pt; padding: 8px; border-radius: 8px; background: #1c2431; "
-                                 "color: #eef2f7; border: 1px solid #42536c; selection-background-color: #356198; "
-                                 + height)
+                                 "color: #eef2f7; border: 1px solid #42536c; selection-background-color: #356198;")
         self.editor.submitted.connect(self.submitted)
         self._verdict = QtWidgets.QLabel()
         library_theme.style_widget(self._verdict, "font-size: 12pt; font-weight: 600;")

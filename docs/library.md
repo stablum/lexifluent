@@ -204,6 +204,11 @@ interface size if you chose a smaller one). Lower percentages still reduce
 padding. Multiple-choice answers wrap to the available width, including
 when you drag the divider in reading practice.
 
+The box for typed answers starts at two lines, or one for verb forms and
+grammar gaps, and grows to six as you write. Longer answers scroll inside it.
+After you submit, the box shrinks to fit your answer, which leaves more room
+for the correction below it.
+
 ### Interface Languages
 
 Choose **English**, **Nederlands**, **Français**, **Italiano**, **Deutsch**, or

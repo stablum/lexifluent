@@ -16,7 +16,7 @@ class FormCard(written.WritingCard):
     def __init__(self) -> None:
         """Size the editor for a form such as ‘zijn aangekomen’."""
 
-        super().__init__(compact=True)
+        super().__init__(editor=written.SentenceEdit(lines=1))
         self.editor.setPlaceholderText(i18n.tr('Type the Dutch verb form…'))
         self.editor.setAccessibleName(i18n.tr('Your Dutch verb form'))
 

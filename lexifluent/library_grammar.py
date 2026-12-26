@@ -87,7 +87,7 @@ class GrammarCard(written.WritingCard):
     def __init__(self) -> None:
         """Keep the editor sized for a word or short phrase."""
 
-        super().__init__(compact=True)
+        super().__init__(editor=written.SentenceEdit(lines=1))
         prompt = i18n.tr('Type the missing word or phrase')
         self.editor.setPlaceholderText(prompt)
         self.editor.setAccessibleName(prompt)
