@@ -165,6 +165,14 @@ class Question(Stem):
     rubric: list[Criterion] = pd.Field(max_length=5)
     word_ids: list[int] = pd.Field(max_length=8)
 
+    def points(self) -> list[dict]:
+        """Pair each credit with its own question, e.g. "Whom did he need?" and "Why?" in one prompt."""
+
+        asks = [part.strip() for part in re.findall(r"[^?]+\?", self.prompt)]
+        if len(asks) != len(self.rubric):
+            asks = [self.prompt] * len(self.rubric)
+        return [dict(key=item.key, question=ask, sample_answer=item.text) for ask, item in zip(asks, self.rubric, strict=True)]
+
 
 class Text(practice.Content):
     """Share the source between authoring and review, e.g. a short story with optional word tags."""
@@ -239,9 +247,10 @@ class Passage(Text):
             if not issue:
                 # Different wording can still ask for the same fact, e.g. what was on the kitchen table.
                 prompt = verb_practice.normalized(q.prompt)
-                answer = q.answer if q.kind == "open" else q.choices[q.correct_idx].text
-                key = _fact_key(answer)
-                support = {(key, item.paragraph, item.quote) for item in q.evidence}
+                # One sample answer for two points misses at least one of their questions, e.g. "whom" and "which problem".
+                answers = [q.answer, *(c.text for c in q.rubric)] if q.kind == "open" else [q.choices[q.correct_idx].text]
+                keys = set(map(_fact_key, answers))
+                support = {(key, item.paragraph, item.quote) for key in keys for item in q.evidence}
                 if prompt in prompts or facts.intersection(support):
                     issue = "This repeats an earlier question. Ask about a different fact with different evidence."
                 else:
@@ -277,7 +286,7 @@ class Passage(Text):
                 return "The supported option stands out by length. Give four concise answers of comparable length."
         elif q.choices or q.correct_idx is not None or not 1 <= len(q.rubric) <= 5:
             return "An open question needs fixed scoring criteria."
-        if len({c.key for c in q.rubric}) != len(q.rubric):
+        if any(len(set(parts)) != len(q.rubric) for parts in ([c.key for c in q.rubric], [_fact_key(c.text) for c in q.rubric])):
             return "Scoring criteria are duplicated."
         return None
 
@@ -299,8 +308,26 @@ class Decision(practice.Content):
     unasked_criteria: list[str]
 
 
+class SampleCheck(practice.Content):
+    """Let the reviewer answer before judging the sample, e.g. "the boy with the key" exposes one about the locked door."""
+
+    own_answer: str
+    sample: Literal["fits", "misses"]
+
+    def fault(self, point: dict, *, valid: bool) -> str:
+        """Tell the writer what the passage really answers, or nothing if the sample fits."""
+
+        # Weak reviewers sometimes refuse a sample of a valid question while giving much the same answer themselves.
+        sample, own = (set(verb_practice.normalized(text).split()) for text in (point["sample_answer"], self.own_answer))
+        if self.sample == "fits" or valid and 2 * len(sample & own) >= len(sample):
+            return ""
+        return f'"{point["sample_answer"]}" does not answer "{point["question"]}". The passage says: {self.own_answer}'
+
+
 class AuditQuestion(Decision, QuestionIssue):
     """Bind the blind answer and rubric check to the stored question, e.g. for focused repair."""
+
+    missed: list[str] = []  # Sample answers that do not answer their own question.
 
 
 class DraftRejected(ValueError):
@@ -347,10 +374,12 @@ class Audit(practice.Content):
             if unknown and not text_issue:
                 raise AuditIncomplete("The reviewer referred to unknown rubric criteria.")
             # A stray key must not hide a fault of the text, whose repair leads to a new review anyway.
+            notes = q.missed.copy()
             if q.unasked_criteria and not unknown:
                 keys = ", ".join(q.unasked_criteria)
-                reason = f"Only score distinct requested facts covered by the model answer. Revise {keys}. {q.explanation}"
-                rejected.append(QuestionIssue(key=q.key, explanation=reason))
+                notes.append(f"Only score distinct requested facts covered by the sample answers. Revise {keys}.")
+            if notes:
+                rejected.append(QuestionIssue(key=q.key, explanation=" ".join([*notes, q.explanation])))
             elif not q.valid or q.answer_idx != question.correct_idx:
                 rejected.append(q)
         if rejected or text_issue:

@@ -50,7 +50,8 @@ forms in the text are dropped. Lexifluent shuffles the supported choice among
 three distractors and flags answers that stand out by length. A repeated
 prompt or the same answer tied to the same supporting sentence triggers
 repair of the later question. This includes longer answers that reuse the
-same words in a different order. The other questions stay in place.
+same words in a different order, and a sample answer that already belongs to
+another point of an open question. The other questions stay in place.
 
 Each point of a newly written open question pairs a visible request with
 a short sample answer. Lexifluent joins the requests into the displayed
@@ -62,9 +63,15 @@ Independent review has a required response slot for each question. It solves eve
 question without the proposed answer key, checking that exactly one option is
 supported and the other plausible answers are wrong for a concrete reason.
 It flags open questions whose scoring criteria demand an unrequested detail,
-repeat a given fact or would deny the example answer full credit. For
+repeat a given fact or demand literal wording. For
 example, asking which object someone used should not require restating
-why they used it. From 0.8.33, fresh rounds use the new review rules. A
+why they used it. The reviewer also answers every point of an open question
+itself before it judges the sample answer. A sample that is true but replies to
+something else is refused, such as *He could not open the door* for *Whom did
+he need to open the door?*. The reviewer's own answer then guides the
+rewrite. Weaker models sometimes refuse a sample although they gave much
+the same answer to a question they approve. Lexifluent compares the words of
+both answers and ignores such a refusal. From 0.8.33, fresh rounds use the new review rules. A
 partly written passage from the previous policy can finish under the new
 review. Existing sessions and recorded grades retain their original rubric.
 Questions cover detail, inference, cause, argument, tone and reference; weak

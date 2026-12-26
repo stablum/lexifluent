@@ -265,6 +265,65 @@ class WritingTests(unittest.TestCase):
                 grade.ground_feedback(document)
                 self.assertEqual(grade.language_correct, correct)
 
+    def test_reviewer_answers_before_judging_each_sample(self):
+        """Replay the HP's approved sample about the locked door for 'Wen brauchte der Vermummte?'."""
+        passage = self.provider.generate(dict(options=self.opts.model_dump(), words=[]))
+        question = passage.questions[-1]
+        question.prompt = "Wen brauchte der Vermummte? Welches Problem hatte er?"
+        question.rubric[0].text = question.rubric[1].text = "Er konnte das Tor nicht öffnen."
+        samples = {"q_3_1": "misses", "q_3_2": "fits"}
+
+        def reply(_url, payload, **_kwargs):
+            """Fill the slots in schema order, e.g. both answers come before the verdict on question three."""
+            slots = list(payload["text"]["format"]["schema"]["properties"])
+            self.assertEqual(slots, ["passage_issue", "q_1", "q_2", "q_3_1", "q_3_2", "q_3"])
+            sent = json.loads(payload["input"])["questions"][-1]["criteria"]
+            self.assertEqual([(item["slot"], item["question"]) for item in sent],
+                             [("q_3_1", "Wen brauchte der Vermummte?"), ("q_3_2", "Welches Problem hatte er?")])
+            verdict = dict(explanation="Belegt.", valid=True, unsupported_word_ids=[], unasked_criteria=[])
+            result = {f"q_{q.key}": dict(verdict, answer_idx=q.correct_idx) for q in passage.questions}
+            result |= {slot: dict(own_answer="Einen Mann mit Schlüssel.", sample=word) for slot, word in samples.items()}
+            return {"output_text": json.dumps(dict(result, passage_issue=""))}
+
+        with mock.patch("lexifluent.openai_client.responses_api_request", side_effect=reply):
+            generator = comprehension_generate.Generator(pair=self.db.pair)
+            with self.assertRaisesRegex(comp.DraftRejected, "Wen brauchte der Vermummte.*Einen Mann mit Schlüssel") as issue:
+                generator.audit(passage, self.opts.level).check(passage)
+            self.assertEqual([item.key for item in issue.exception.questions], [question.key])
+            self.assertNotIn("Welches Problem", str(issue.exception))
+            samples["q_3_1"] = "fits"
+            self.assertEqual(generator.audit(passage, self.opts.level).check(passage), {1: set(), 2: set(), 3: set()})
+
+    def test_contradictory_reviewer_cannot_refuse_a_fitting_sample(self):
+        """Replay live replies on one passage, e.g. a reviewer that refused the sentence it had just written itself."""
+        locked = "Er konnte das Tor zum alten Rathaus nicht öffnen."
+        cases = (("Er dankte mit einem kurzen Nicken und verschwand.", "Er dankte mit einem kurzen Nicken und verschwand, während das Gewitter tobte.", True, False),
+                 ("Sie klingen wie ein altes Lied.", "Die Kirchenglocken klingen wie ein altes Lied, wie der Text sagt.", True, False),
+                 ("Er streckte die Hand aus und bat um Hilfe.", "Der Vermummte tauchte aus den Schatten auf und bat um Hilfe.", True, False),
+                 (locked, "Der Vermummte brauchte jemanden, der ihm helfen konnte, das Tor zu öffnen.", True, True),
+                 (locked, "Den jungen Mann.", True, True),
+                 (locked, "Der Text sagt nur, dass er das Tor zum alten Rathaus nicht öffnen konnte.", False, True))
+        for sample, own, valid, missed in cases:
+            with self.subTest(own=own):
+                check = comp.SampleCheck(own_answer=own, sample="misses")
+                self.assertEqual(bool(check.fault(dict(question="Wen?", sample_answer=sample), valid=valid)), missed)
+                check.sample = "fits"
+                self.assertFalse(check.fault(dict(question="Wen?", sample_answer=sample), valid=valid))
+
+    def test_one_sample_cannot_answer_two_points(self):
+        """Catch the same case without AI, because the sentence was also the answer to the question before it."""
+        opts = fixtures.options(mc=0, open=2)
+        passage = self.provider.generate(dict(options=opts.model_dump(), words=[]))
+        first, second = passage.questions
+        passage.check(opts, set())
+        second.rubric[0].text = first.rubric[1].text
+        with self.assertRaisesRegex(comp.DraftRejected, "repeats") as issue:
+            passage.check(opts, set())
+        self.assertEqual([item.key for item in issue.exception.questions], [second.key])
+        second.rubric[0].text = second.rubric[1].text
+        with self.assertRaisesRegex(comp.DraftRejected, "criteria are duplicated"):
+            passage.check(opts, set())
+
     def test_audit_cannot_approve_an_unasked_rubric_requirement(self):
         """Repair only a question with a hidden demand, e.g. repeating context already in the prompt."""
         passage = self.provider.generate(dict(options=self.opts.model_dump(), words=[]))

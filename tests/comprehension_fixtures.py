@@ -41,7 +41,7 @@ def writer_response(passage, properties):
                 item.pop('rubric')
                 item.pop('answer')
                 item['points'] = [dict(ask=item.pop('prompt'), answer='De gemeente wil minder verkeer. ' + key),
-                                  dict(ask='Is het besluit al definitief?', answer='Het is nog niet definitief.')]
+                                  dict(ask='Is het besluit al definitief?', answer='Het is nog niet definitief. ' + key)]
             data[key] = item
     return data
 
@@ -87,7 +87,7 @@ class Provider:
                 prompt=f"Waarom kiest de gemeente voor een proef in plaats van een definitief besluit? Vraag {idx + 1}.",
                 choices=choices, correct_idx=1 if multiple else None,
                 answer=f'De gemeente wil minder verkeer in wijk {idx + 1}, maar het besluit is nog niet definitief.',
-                rubric=[] if multiple else [comp.Criterion(key='doel', text='Noemt minder verkeer.'), comp.Criterion(key='voorbehoud', text='Noemt het voorlopige karakter.')],
+                rubric=[] if multiple else [comp.Criterion(key='doel', text=f'Noemt minder verkeer in wijk {idx + 1}.'), comp.Criterion(key='voorbehoud', text=f'Noemt het voorlopige karakter in wijk {idx + 1}.')],
                 evidence=[comp.Evidence(paragraph=1, quote='Het besluit is nog niet definitief.')], word_ids=word_ids))
         return comp.Passage(title=f'Een proef in de wijk {len(self.generated)}', genre='article' if opts['genre'] == 'mixed' else opts['genre'],
                             paragraphs=paragraphs, targets=targets, questions=questions)

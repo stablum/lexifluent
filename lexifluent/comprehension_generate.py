@@ -6,7 +6,6 @@ Example: the auditor solves each multiple-choice question without seeing the pro
 import itertools
 import json
 import random
-import re
 from typing import Protocol
 
 import pydantic as pd
@@ -64,7 +63,8 @@ _QUESTION_RULES = (
     'For each open slot write ONE direct comprehension question in points[0].ask. A second related fact '
     'needs its own additional short question in the next point. Each ask is shown to the learner in order. '
     'Never give away the answer. Each point has a private answer, a short complete sentence answering ONLY '
-    'its matching ask. These answers will be joined in order and each is worth one point. Use a single '
+    'its matching ask. It names exactly what the ask wants, such as a person for "whom" or a reason for "why", '
+    'never just a neighbouring fact. These answers will be joined in order and each is worth one point. Use a single '
     'point unless a second is essential. Every point needs direct support in the cited sentences. For a single '
     'fact such as "which object?", use ONE point for that fact. Never ask the learner to rewrite a supplied '
     'answer. No word limits, language tests, style requirements or credit for restating the prompt. '
@@ -293,11 +293,14 @@ class Generator(practice_ai.StructuredGenerator):
     def audit(self, passage: comp.Passage, level: comp.Level) -> comp.Audit:
         """Solve choices blind before comparing their keys locally; e.g. the writer cannot simply rubber-stamp its proposed answer."""
 
-        questions = []
+        questions, fields, points = [], {}, {}
         for q in passage.questions:
+            points[q.key] = {f'q_{q.key}_{idx}': point for idx, point in enumerate(q.points(), 1)}
             questions.append(dict(key=q.key, kind=q.kind, prompt=q.prompt, choices=[c.text for c in q.choices],
-                                  rubric=[c.model_dump() for c in q.rubric], model_answer=q.answer if q.kind == 'open' else None,
+                                  criteria=[dict(point, slot=slot) for slot, point in points[q.key].items()],
                                   evidence=[e.model_dump() for e in q.evidence], word_ids=q.word_ids))
+            # Replies follow this order, so the reviewer solves an open question before judging it.
+            fields |= dict.fromkeys(points[q.key], (comp.SampleCheck, ...)) | {f'q_{q.key}': (comp.Decision, ...)}
         document = dict(title=passage.title, paragraphs=passage.paragraphs, targets=[t.model_dump() for t in passage.targets], questions=questions)
         level_check = ''
         if guidance := BEGINNER_GUIDANCE.get(level):
@@ -319,22 +322,30 @@ class Generator(practice_ai.StructuredGenerator):
             'and choices must make sense to a listener without numbered sentences. Reject references to private '
             'sentence IDs in any learner-facing text. For open questions, '
             'reject writing drills that supply the answer or grade style, word count or syntax as comprehension. '
-            'Use answer_idx=null and verify the model answer and each rubric criterion against the text, accepting legitimate '
-            'alternatives. For each open question put in unasked_criteria the exact rubric keys that require anything '
-            'not requested by the corresponding part of the prompt, restate given context, duplicate another point, demand literal wording, '
-            'or would deny the model answer full marks. Example: asking which object someone used must not require '
-            'the purpose already given in the question. Use [] for fair rubrics and all mc questions. '
+            'Each of its criteria has one question, a private sample_answer and its own slot. Fill that slot first. In '
+            'own_answer write briefly what the passage answers to that question, without relying on the sample. Then '
+            'compare. Set sample to "misses" if the sample_answer replies to a different question or only repeats '
+            'what the question already says, even if it is a true statement. For example, "He could not open the door" '
+            'misses "Whom did he need to open the door?". Set it to "fits" for the same answer in other words, a shorter '
+            'or longer reply and any other answer that the passage supports. '
+            'Use answer_idx=null and verify each sample_answer against the text, accepting legitimate '
+            'alternatives. For each open question put in unasked_criteria the exact criteria keys that require anything '
+            'not requested by their own question, restate given context, duplicate another point or demand literal wording. '
+            'Example: asking which object someone used must not require '
+            'the purpose already given in the question. Use [] for fair criteria and all mc questions. '
             'List in unsupported_word_ids only IDs from that question’s word_ids whose meaning the question '
             'does not test. Use [] if all tags are supported or absent. An unsupported tag alone does not affect valid. '
             'Each evidence quote must support the actual answer. Answer each question in its named q_NUMBER slot, '
             'even if the passage is unsuitable. Return no extra keys. Explain problems '
             f'precisely in <learning>. {level_check}'
         )
-        slots = {f'q_{q.key}': q.key for q in passage.questions}
-        fields = {name: (comp.Decision, ...) for name in slots}
         schema = pd.create_model('Audit', __base__=practice.Content, passage_issue=(str, ...), **fields)
         reply = self._request(schema, prompt, document, timeout=120)
-        verdicts = [comp.AuditQuestion(key=idx, **getattr(reply, name).model_dump()) for name, idx in slots.items()]
+        verdicts = []
+        for key, slots in points.items():
+            decision = getattr(reply, f'q_{key}')
+            faults = [getattr(reply, slot).fault(point, valid=decision.valid) for slot, point in slots.items()]
+            verdicts.append(comp.AuditQuestion(key=key, missed=[fault for fault in faults if fault], **decision.model_dump()))
         return comp.Audit(passage_issue=reply.passage_issue, questions=verdicts)
 
     def repair_questions(self, passage: comp.Passage, rejected: tuple[comp.QuestionIssue, ...], level: comp.Level) -> comp.Passage:
@@ -383,12 +394,7 @@ class Generator(practice_ai.StructuredGenerator):
         question = comp.Question.model_validate(document['question'])
         schema = comp.Grade.for_question(question)
         # Graders insist on a stored answer that is labelled as the rubric, even if it misses the question.
-        asks = [part.strip() for part in re.findall(r'[^?]+\?', question.prompt)]
-        if len(asks) != len(question.rubric):
-            asks = [question.prompt] * len(question.rubric)
-        criteria = [dict(key=item.key, question=ask, sample_answer=item.text)
-                    for ask, item in zip(asks, question.rubric, strict=True)]
-        data = dict(document, question=question.model_dump(include={'prompt', 'evidence', 'word_ids'}), criteria=criteria)
+        data = dict(document, question=question.model_dump(include={'prompt', 'evidence', 'word_ids'}), criteria=question.points())
         for attempt in range(2):
             grade = None
             try:
