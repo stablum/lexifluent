@@ -52,6 +52,10 @@ _GUIDE = {
                   "8 hours of Whisper audio. Shorter rate limits also apply."),
         "https://console.groq.com/docs/rate-limits",
     ),
+    ai_profiles.Provider.ZAI: (
+        i18n.mark("Z.ai lists GLM-4.7-Flash and GLM-4.5-Flash as free. Your Z.ai account shows the current rate limits."),
+        "https://docs.z.ai/guides/overview/pricing",
+    ),
     ai_profiles.Provider.SAMBANOVA: (
         i18n.mark("SambaNova requires a payment method on the account. Requests can incur charges."),
         "https://cloud.sambanova.ai/plans",

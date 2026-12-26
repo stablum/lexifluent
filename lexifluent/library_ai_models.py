@@ -84,7 +84,7 @@ class Picker(QtWidgets.QWidget):
             automatic = i18n.tr("Automatic")
             if self._provider == ai_profiles.Provider.CLAUDE:
                 automatic += " (low)"
-            elif self._provider == ai_profiles.Provider.CLOUDFLARE:
+            elif self._provider in {ai_profiles.Provider.CLOUDFLARE, ai_profiles.Provider.ZAI}:
                 automatic += " (off)"
             self._effort.addItem(automatic, "")
             for level in levels:
@@ -124,7 +124,7 @@ class Picker(QtWidgets.QWidget):
             model = ai_models.Model(prev.spec.text_model, prev.prompt_schema, prev.funding)
         else:
             model = ai_models.Model(ai_profiles.SPECS[provider].text_model)
-        self._refresh.setVisible(provider != ai_profiles.Provider.CLAUDE)
+        self._refresh.setVisible(provider in ai_models.SOURCES.keys() | ai_models.ACCOUNT_CATALOGS)
         self._refresh.setEnabled(provider not in self._tasks)
         if provider in ai_models.OPTIONS:
             names = (ai_profiles.SPECS[provider].text_model, *ai_models.OPTIONS[provider])

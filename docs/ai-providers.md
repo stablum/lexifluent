@@ -57,12 +57,13 @@ learns separately for each task, even when two tasks inherit the same order.
 The saved order and the model list used to identify reusable work stay stable.
 
 Keep the profiles you want to compete next to one another. Free OpenRouter
-variants, Workers Free models, direct ModelScope quota models and **Groq**
-form one group. Other profiles, including every **SambaNova** model, form a
-separate group. Groq is treated as free-tier eligible regardless of account
-plan. Check your plan before adding it. Listed accounts may receive the same
-text and use quota or incur charges. Keep paid profiles out of the list for
-free-only use. A later group can take over on quota or payment limits (HTTP 429 or 402).
+variants, Workers Free models, direct ModelScope quota models, the free
+**Z.ai** Flash models and **Groq** form one group. Other profiles, including
+every **SambaNova** model, form a separate group. Groq is treated as free-tier
+eligible regardless of account plan. Check your plan before adding it. Listed
+accounts may receive the same text and use quota or incur charges. Keep paid
+profiles out of the list for free-only use. A later group can take over on quota
+or payment limits (HTTP 429 or 402).
 
 - Lexifluent ranks each available profile by its last 12 attempts for that
   task. For exercise batches it learns separately by exercise, language pair
@@ -162,6 +163,7 @@ card and account requirements, and links to current plan details.
 | OpenRouter | — | GLM-5.3 Free by default, selectable free and paid models | — |
 | ModelScope | — | Qwen 3.8 27B by default, selectable | — |
 | Groq | Hosted Whisper Large v3 Turbo | Qwen 3.8 27B by default, selectable | — |
+| Z.ai | — | GLM-4.7-Flash by default, GLM-4.5-Flash selectable | — |
 | SambaNova | — | GPT-OSS 120B by default, selectable | — |
 | Cloudflare Workers AI | Hosted Whisper Large v3 Turbo | Gemma 4 26B A4B by default, selectable Workers Free models | — |
 | Speechify | — | — | Simba 3.5 |
@@ -173,6 +175,17 @@ add an **OpenRouter** profile in **AI providers**, then use **Add to order** und
 selection with `--library-ai`. New profiles suggest `z-ai/glm-5.3:free`.
 Existing 0.7.109 profiles retain their paid `~openai/gpt-luna-latest` route.
 Edit those profiles to switch to a free model.
+
+For **Z.ai**, create an [API key](https://z.ai/manage-apikey/apikey-list) and
+choose **AI providers → Add profile… → Z.ai**. Choose **Run test** to check the
+key, add the profile to **Text provider order** and **Save**. Only GLM-4.7-Flash
+and GLM-4.5-Flash are offered, because Z.ai's [price list](https://docs.z.ai/guides/overview/pricing)
+marks them free. Its other models need a balance. Z.ai does not publish limits
+for the free models. Your [account page](https://z.ai/manage-apikey/rate-limits)
+shows them. **Automatic** turns thinking off for faster exercises. Replies are
+checked against the expected format on your computer. If a test reports an
+overloaded model host, the free model is busy for everyone. Try again later or
+select the other one.
 
 For **SambaNova**, create a [SambaCloud API key](https://cloud.sambanova.ai/apis)
 and choose **AI providers → Add profile… → SambaNova**. Select a model and
@@ -212,7 +225,7 @@ marked **[Paid]** if already saved. The picker only discovers direct routes.
 
 In **AI providers → Edit profile**, choose **Thinking effort** below the text
 model when it supports a known control. **Automatic** keeps the task or provider
-default, including low for Claude Code and thinking off for Workers AI.
+default, including low for Claude Code and thinking off for Workers AI and Z.ai.
 OpenRouter choices come from model metadata. Some models offer only on/off.
 An explicit choice applies to new requests, including profile tests and
 background preparation. Each fallback uses its own profile. Changing effort

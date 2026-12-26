@@ -66,6 +66,7 @@ class ProbeTests(unittest.TestCase):
             (providers.MODELSCOPE_AI, "xhigh", "reasoning_effort", "xhigh"),
             (providers.MODELSCOPE, "off", "chat_template_kwargs", {"enable_thinking": False}),
             (providers.GROQ, "none", "reasoning_effort", "none"),
+            (providers.ZAI, "on", "thinking", {"type": "enabled"}),
             (providers.CLOUDFLARE, "on", "chat_template_kwargs", {"enable_thinking": True}),
             (providers.OPENROUTER, "high", "reasoning", {"effort": "high"}),
             (providers.OPENAI, "max", "reasoning", {"effort": "max"}),
@@ -171,6 +172,8 @@ class ProbeTests(unittest.TestCase):
         metadata = {"provider_error_code": "overloaded", "raw": "example-secret"}
         self.assertTrue(ai_http.UpstreamLimit.matches(json.dumps({"error": {"metadata": metadata}})))
         self.assertFalse(ai_http.UpstreamLimit.matches('{"error":{"code":429,"message":"daily quota"}}'))
+        self.assertTrue(ai_http.UpstreamLimit.matches('{"error":{"code":"1305","message":"overloaded"}}'))
+        self.assertFalse(ai_http.UpstreamLimit.matches('{"error":{"code":"1302","message":"rate limit"}}'))
         self.send.side_effect = ai_http.UpstreamLimit("example-secret", status=429, retry_after="5")
         with self.assertRaisesRegex(RuntimeError, "overloaded.*openrouter/free.*5 s") as caught:
             target.run({})

@@ -11,6 +11,10 @@ from urllib import request
 from lexifluent import ai_http, ai_profiles, ai_thinking, i18n
 
 
+# Z.ai sells its other models. Its catalog does not mark prices, so list the free ones explicitly.
+_ZAI_FREE = ("glm-4.7-flash", "glm-4.5-flash")
+
+
 class Model(NamedTuple):
     """Keep request capabilities alongside an ID, e.g. a chat model without native schemas."""
 
@@ -25,8 +29,8 @@ class Model(NamedTuple):
 
     @property
     def free(self) -> bool:
-        """Include explicit free variants and OpenRouter's dedicated free-only router."""
-        return self.id.startswith("@cf/") or self.id.endswith(":free") or self.id == "openrouter/free"
+        """Include explicit free variants, OpenRouter's free-only router and Z.ai's free Flash models."""
+        return self.id.startswith("@cf/") or self.id.endswith(":free") or self.id in ("openrouter/free", *_ZAI_FREE)
 
 
 def _read(url: str | request.Request) -> str:
@@ -109,13 +113,14 @@ SOURCES = {
 OPTIONS = {
     ai_profiles.Provider.SAMBANOVA: ("gemma-4-31B-it", "GLM-5.3", "MiniMax-M3.1-Flash"),
     ai_profiles.Provider.GROQ: ("openai/gpt-oss-20b", "openai/gpt-oss-120b"),
+    ai_profiles.Provider.ZAI: _ZAI_FREE[1:],
     ai_profiles.Provider.OPENAI: ("gpt-6.2-sol", "gpt-6.3-astra"),
     ai_profiles.Provider.FREEMODEL: ("gpt-6.2-sol", "gpt-6.3-astra"),
     ai_profiles.Provider.CLAUDE: ("sonnet", "opus"),
 }
 SELECTABLE = SOURCES.keys() | OPTIONS.keys()
 # Account lists stay local to the editor. Never reuse one key's entitlements for another.
-ACCOUNT_CATALOGS = OPTIONS.keys() - SOURCES.keys() - {ai_profiles.Provider.CLAUDE}
+ACCOUNT_CATALOGS = OPTIONS.keys() - SOURCES.keys() - {ai_profiles.Provider.CLAUDE, ai_profiles.Provider.ZAI}
 
 
 def account_models(provider: ai_profiles.Provider, key: str) -> tuple[Model, ...]:
@@ -158,7 +163,9 @@ def catalog(provider: ai_profiles.Provider, *, refresh: bool = False) -> tuple[M
 
 def label(model: Model, provider: ai_profiles.Provider | None = None) -> str:
     """Keep billing visible even when the end of a long model ID is clipped."""
-    if provider in OPTIONS and provider not in SOURCES and provider != ai_profiles.Provider.OPENAI:
+    priced = {ai_profiles.Provider.OPENAI, ai_profiles.Provider.ZAI, *SOURCES}
+    if provider in OPTIONS and provider not in priced:
+        # Billing follows the account plan rather than the model, e.g. on Groq.
         return model.id
     if model.quota(provider):
         tier = i18n.tr("Free quota")

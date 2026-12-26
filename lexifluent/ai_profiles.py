@@ -69,6 +69,7 @@ class Provider(StrEnum):
     MODELSCOPE_AI = "modelscope_ai"
     MODELSCOPE = "modelscope"
     GROQ = "groq"
+    ZAI = "zai"
     SAMBANOVA = "sambanova"
     CLOUDFLARE = "cloudflare"
     SPEECHIFY = "speechify"
@@ -91,6 +92,8 @@ CLOUDFLARE_TEXT_CUES = 12
 GLM_53_FREE = "z-ai/glm-5.3:free"
 
 MODELSCOPE_REGIONS = (Provider.MODELSCOPE_AI, Provider.MODELSCOPE)
+# These chat routes lack dependable native schemas. Send the schema in the prompt and validate locally.
+PROMPT_JSON = (*MODELSCOPE_REGIONS, Provider.ZAI)
 
 SPECS = {
     Provider.OPENAI: ProviderSpec("OpenAI", "https://api.openai.com/v1", cfg.DEFAULT_OPENAI_TRANSLATION_MODEL),
@@ -100,6 +103,7 @@ SPECS = {
     Provider.MODELSCOPE_AI: ProviderSpec("ModelScope (.ai)", "https://api-inference.modelscope.ai/v1", "Qwen/Qwen3.8-27B"),
     Provider.MODELSCOPE: ProviderSpec("ModelScope (.cn)", "https://api-inference.modelscope.cn/v1", "Qwen/Qwen3.8-27B"),
     Provider.GROQ: ProviderSpec("Groq", "https://api.groq.com/openai/v1", "qwen/qwen3.8-27b", "whisper-large-v3-turbo"),
+    Provider.ZAI: ProviderSpec("Z.ai", "https://api.z.ai/api/paas/v4", "glm-4.7-flash"),
     Provider.SAMBANOVA: ProviderSpec("SambaNova", "https://api.sambanova.ai/v1", "gpt-oss-120b"),
     Provider.CLOUDFLARE: ProviderSpec(
         "Cloudflare Workers AI", "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai",

@@ -97,6 +97,9 @@ class UpstreamLimit(RequestError):
     @staticmethod
     def matches(body: str) -> bool:
         """Recognize only explicit upstream overload signals, never a generic 429."""
+        # Z.ai has its own code for a busy model and uses 1302 for the account's rate limit.
+        if RequestError.provider_code(body) == "1305":
+            return True
         try:
             metadata = json.loads(body)["error"]["metadata"]
         except (ValueError, KeyError, TypeError):

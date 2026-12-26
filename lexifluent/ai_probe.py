@@ -102,9 +102,9 @@ class Target(NamedTuple):
         from lexifluent import openai_client
 
         args = argparse.Namespace(openai_timeout=30, openai_max_retries=0, library_ai=True, _provider_test=True)
-        # SambaCloud models such as GLM can reason even with automatic effort.
+        # Some models, such as GLM on SambaCloud or Z.ai, can reason even with automatic effort.
         thinking = self.profile.effort not in {"", "none", "off"}
-        if not self.profile.effort and self.profile.provider == ai_profiles.Provider.SAMBANOVA:
+        if not self.profile.effort and self.profile.provider in {ai_profiles.Provider.SAMBANOVA, ai_profiles.Provider.ZAI}:
             thinking = True
         payload = {"model": cfg.DEFAULT_OPENAI_TRANSLATION_MODEL, "input": "Reply with only the word OK.",
                    "max_output_tokens": 2048 if thinking else 128}

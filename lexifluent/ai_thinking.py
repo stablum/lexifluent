@@ -41,6 +41,8 @@ def levels(provider: ai_profiles.Provider, name: str) -> tuple[str, ...]:
                 return ("none", "default", *_LEVELS)
             if model.startswith("openai/gpt-oss"):
                 return _LEVELS
+        case ai_profiles.Provider.ZAI:
+            return _SWITCH
         case ai_profiles.Provider.SAMBANOVA if model == "minimax-m3.1-flash":
             return (*_LEVELS, "xhigh", "max")
         case (ai_profiles.Provider.CLOUDFLARE | ai_profiles.Provider.MODELSCOPE |
@@ -75,6 +77,9 @@ def chat_options(profile: ai_profiles.Profile, inherited: str = "") -> dict:
     if provider == ai_profiles.Provider.GROQ:
         value = effort or inherited
         return {"reasoning_effort": value} if value in levels(provider, name) else {}
+    if provider == ai_profiles.Provider.ZAI:
+        # Z.ai thinks unless told otherwise, which is too slow for timed exercises.
+        return {"thinking": {"type": "enabled" if effort == "on" else "disabled"}}
     if not effort:
         if provider == ai_profiles.Provider.CLOUDFLARE:
             return {"chat_template_kwargs": {"enable_thinking": False}}

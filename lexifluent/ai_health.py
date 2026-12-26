@@ -33,7 +33,8 @@ def allowance(profile: ai_profiles.Profile) -> bool:
     model = ai_models.Model(profile.spec.text_model)
     if profile.provider == ai_profiles.Provider.GROQ or model.quota(profile.provider):
         return True
-    return profile.provider in {ai_profiles.Provider.CLOUDFLARE, ai_profiles.Provider.OPENROUTER} and model.free
+    pooled = {ai_profiles.Provider.CLOUDFLARE, ai_profiles.Provider.OPENROUTER, ai_profiles.Provider.ZAI}
+    return profile.provider in pooled and model.free
 
 
 def _key(profile: ai_profiles.Profile) -> str:

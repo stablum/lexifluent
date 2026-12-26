@@ -69,7 +69,7 @@ def _route(args, payload):
             return False
         # These clients already validate locally before returning.
         if profile.provider in (ai_profiles.Provider.CLOUDFLARE, ai_profiles.Provider.CLAUDE,
-                                *ai_profiles.MODELSCOPE_REGIONS) or profile.prompt_schema:
+                                *ai_profiles.PROMPT_JSON) or profile.prompt_schema:
             return True
         schema = payload.get("text", {}).get("format", {}).get("schema")
         try:
@@ -148,9 +148,8 @@ def _chat_request(args: argparse.Namespace, profile: ai_profiles.Profile, payloa
     """Translate the app's prompt and schema to Chat Completions."""
 
     body = {"model": payload["model"], "messages": _messages(payload)}
-    # ModelScope chat routes vary in schema support. Validate prompted JSON locally.
-    scope = profile.provider in ai_profiles.MODELSCOPE_REGIONS
-    prompt_schema = scope or profile.prompt_schema
+    basic = profile.provider in ai_profiles.PROMPT_JSON
+    prompt_schema = basic or profile.prompt_schema
     free = profile.provider == ai_profiles.Provider.OPENROUTER and ai_models.Model(payload["model"]).free
     if free:
         body["provider"] = {"max_price": {"prompt": 0, "completion": 0, "request": 0}}
@@ -158,7 +157,7 @@ def _chat_request(args: argparse.Namespace, profile: ai_profiles.Profile, payloa
             # GLM requires reasoning and defaults to max, which can monopolize every standby worker.
             body["reasoning"] = {"effort": "low"}
     if limit := payload.get("max_output_tokens"):
-        body["max_tokens" if scope else "max_completion_tokens"] = limit
+        body["max_tokens" if basic else "max_completion_tokens"] = limit
     if fmt := payload.get("text", {}).get("format"):
         schema = {k: v for k, v in fmt.items() if k != "type"}
         if schema.get("strict") and not _strict_objects(schema["schema"]):

@@ -150,7 +150,8 @@ class ProviderRequestTests(unittest.TestCase):
                     self.assertEqual(actual["model"], "z-ai/glm-5.3:free")
                     self.assertTrue(actual["provider"]["require_parameters"])
                 if chat:
-                    self.assertTrue(req.url.endswith("/v1/chat/completions"))
+                    version = "v4" if provider == profiles.Provider.ZAI else "v1"
+                    self.assertTrue(req.url.endswith(f"/{version}/chat/completions"))
                     self.assertEqual(actual["messages"][-1]["content"], payload["input"])
                     if provider == profiles.Provider.CLOUDFLARE:
                         self.assertEqual(actual["response_format"], {"type": "json_schema", "json_schema": {
@@ -159,9 +160,12 @@ class ProviderRequestTests(unittest.TestCase):
                         self.assertEqual(actual["chat_template_kwargs"], {"enable_thinking": False})
                         self.assertEqual(actual["max_completion_tokens"], 4096)
                         self.assertEqual(send.call_args.kwargs, {"timeout": 60, "retries": 0})
-                    elif provider in profiles.MODELSCOPE_REGIONS:
-                        region = "ai" if provider == profiles.Provider.MODELSCOPE_AI else "cn"
-                        self.assertEqual(req.url, f"https://api-inference.modelscope.{region}/v1/chat/completions")
+                    elif provider in profiles.PROMPT_JSON:
+                        if provider == profiles.Provider.ZAI:
+                            self.assertEqual(actual["thinking"], {"type": "disabled"})
+                        else:
+                            region = "ai" if provider == profiles.Provider.MODELSCOPE_AI else "cn"
+                            self.assertEqual(req.url, f"https://api-inference.modelscope.{region}/v1/chat/completions")
                         self.assertNotIn("response_format", actual)
                         self.assertNotIn("reasoning_effort", actual)
                         self.assertIn(json.dumps(schema), actual["messages"][0]["content"])

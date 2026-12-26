@@ -313,6 +313,29 @@ class ModelTests(unittest.TestCase):
             self.addCleanup(reopened.deleteLater)
             self.assertEqual(reopened.values()[0].model, profile.model)
 
+    def test_zai_free_models(self):
+        """Offer only the free Flash models, e.g. never suggest a paid GLM to a card-free account."""
+        provider = ai_profiles.Provider.ZAI
+        self.assertNotIn(provider, ai_models.ACCOUNT_CATALOGS)
+        dialog = library_ai_settings._ProfileDialog(None, None)
+        self.addCleanup(dialog.deleteLater)
+        dialog._name.setText("Example")
+        dialog._provider.setCurrentIndex(dialog._provider.findData(provider))
+        dialog._key.setText("example")
+        picker = dialog._picker
+        self.assertTrue(picker._refresh.isHidden())
+        names = []
+        for idx in range(picker._combo.count()):
+            picker._combo.setCurrentIndex(idx)
+            self.assertIn("[Free]", picker._combo.currentText())
+            profile, _ = dialog.values()
+            self.assertTrue(ai_health.allowance(profile))
+            names.append(profile.spec.text_model)
+        self.assertEqual(names, ["glm-4.7-flash", "glm-4.5-flash"])
+        paid = ai_models.Model("glm-5.3-flash")
+        self.assertEqual(ai_models.label(paid, provider), "[Paid]  glm-5.3-flash")
+        self.assertFalse(ai_health.allowance(profile._replace(model=paid.id)))
+
     def test_sambanova_catalog_and_efforts(self):
         """Keep profile effort through refresh and reopening, e.g. GLM max after Gemma off."""
         provider = ai_profiles.Provider.SAMBANOVA
