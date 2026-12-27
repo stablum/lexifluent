@@ -99,7 +99,9 @@ SPECS = {
     Provider.OPENAI: ProviderSpec("OpenAI", "https://api.openai.com/v1", cfg.DEFAULT_OPENAI_TRANSLATION_MODEL),
     Provider.CLAUDE: ProviderSpec("Claude subscription", "", "claude-haiku-5-5", requires_key=False),
     Provider.FREEMODEL: ProviderSpec("FreeModel", "https://freemodel.in/v1", cfg.DEFAULT_OPENAI_TRANSLATION_MODEL),
-    Provider.OPENROUTER: ProviderSpec("OpenRouter", "https://openrouter.ai/api/v1", GLM_53_FREE),
+    Provider.OPENROUTER: ProviderSpec(
+        "OpenRouter", "https://openrouter.ai/api/v1", GLM_53_FREE, "openai/whisper-large-v3-turbo",
+    ),
     Provider.MODELSCOPE_AI: ProviderSpec("ModelScope (.ai)", "https://api-inference.modelscope.ai/v1", "Qwen/Qwen3.8-27B"),
     Provider.MODELSCOPE: ProviderSpec("ModelScope (.cn)", "https://api-inference.modelscope.cn/v1", "Qwen/Qwen3.8-27B"),
     Provider.GROQ: ProviderSpec("Groq", "https://api.groq.com/openai/v1", "qwen/qwen3.8-27b", "whisper-large-v3-turbo"),
@@ -173,6 +175,11 @@ class Profile(NamedTuple):
         name = self.spec.text_model
         return f"{name} [{self.effort}]" if self.effort else name
 
+    @property
+    def speech_route(self) -> Profile:
+        """Rank Whisper apart from the account's text model, e.g. a busy Groq Qwen must not block transcription."""
+        return self._replace(model=self.spec.speech_model, prompt_schema=False, funding=False, effort="")
+
     def api_root(self) -> str:
         """Resolve the provider's fixed API origin and the Cloudflare account path."""
 
@@ -229,15 +236,13 @@ class Settings(NamedTuple):
     # None preserves automatic environment discovery for unconfigured and legacy clients.
     # An explicitly empty list must never start billing the environment account.
     text_ids: tuple[str, ...] | None = None
-    speech_id: str = ""
+    speech_ids: tuple[str, ...] = ()  # Hosted transcription order. Empty means local Whisper.
     local_model: str = cfg.DEFAULT_WHISPER_MODEL
     local_device: str = cfg.whisper_device()
     overrides: tuple[tuple[Purpose, tuple[str, ...]], ...] = ()
 
-    def _selected(self, profile_id: str) -> Profile | None:
+    def _selected(self, profile_id: str) -> Profile:
         """Resolve saved IDs without copying environment secrets into the profile store."""
-        if not profile_id:
-            return None
         if profile_id == ENV.id:
             return ENV
         for profile in self.profiles:
@@ -249,14 +254,24 @@ class Settings(NamedTuple):
         """Only absent overrides inherit the default, e.g. practice can be explicitly disabled."""
         return dict(self.overrides).get(purpose, self.text_ids)
 
+    def _resolve(self, ids: tuple[str, ...]) -> tuple[Profile, ...]:
+        """Preserve the user's relative priorities, e.g. Groq before Workers AI."""
+        if len(set(ids)) != len(ids):
+            raise ValueError("Select each profile once.")
+        return tuple(self._selected(key) for key in ids)
+
     def chain(self, purpose=None) -> tuple[Profile, ...]:
-        """Resolve the selected order, preserving the user's relative priorities."""
-        ids = self.order(purpose) or ()
-        if not all(ids) or len(set(ids)) != len(ids):
-            raise ValueError("Select each text profile once.")
-        profiles = tuple(self._selected(key) for key in ids)
+        """Resolve the text order of one task, e.g. a custom order for practice."""
+        profiles = self._resolve(self.order(purpose) or ())
         if not all(profile.spec.text_model for profile in profiles):
             raise ValueError("The selected profile does not support text generation.")
+        return profiles
+
+    def speech_chain(self) -> tuple[Profile, ...]:
+        """Resolve the hosted transcription order, e.g. empty while Whisper runs locally."""
+        profiles = self._resolve(self.speech_ids)
+        if not all(profile.spec.speech_model for profile in profiles):
+            raise ValueError("The selected profile does not support transcription.")
         return profiles
 
     def repaired(self) -> Settings:
@@ -264,15 +279,14 @@ class Settings(NamedTuple):
         profiles = tuple(profile for profile in self.profiles if profile.id != ENV.id)
         known = {profile.id: profile for profile in (*profiles, ENV)}
 
-        def usable(ids: tuple[str, ...]) -> tuple[str, ...]:
-            """Keep the remaining priorities. An emptied order stays disabled, e.g. never bills .env instead."""
-            return tuple(key for key in dict.fromkeys(ids) if key in known and known[key].spec.text_model)
+        def usable(ids: tuple[str, ...], model="text_model") -> tuple[str, ...]:
+            """Keep the remaining priorities. An emptied text order stays disabled, e.g. never bills .env instead."""
+            return tuple(key for key in dict.fromkeys(ids) if key in known and getattr(known[key].spec, model))
 
-        speech = known.get(self.speech_id)
         return Settings(
             profiles,
             None if self.text_ids is None else usable(self.text_ids),
-            self.speech_id if speech and speech.spec.speech_model else "",
+            usable(self.speech_ids, "speech_model"),
             self.local_model if self.local_model in cfg.MODEL_CHOICES else cfg.DEFAULT_WHISPER_MODEL,
             self.local_device if self.local_device in _DEVICES else cfg.whisper_device(),
             tuple((purpose, usable(ids)) for purpose, ids in self.overrides),
@@ -285,16 +299,9 @@ class Settings(NamedTuple):
         self.chain()
         for purpose, _ in self.overrides:
             self.chain(purpose)
-        if self.speech and not self.speech.spec.speech_model:
-            raise ValueError("The selected profile does not support transcription.")
+        self.speech_chain()
         if self.local_model not in cfg.MODEL_CHOICES or self.local_device not in _DEVICES:
             raise ValueError("Invalid local Whisper settings.")
-
-    @property
-    def speech(self) -> Profile | None:
-        """Use a named speech provider or run Whisper locally."""
-
-        return self._selected(self.speech_id)
 
 
 class _Store(Protocol):
@@ -339,6 +346,9 @@ def load(store: _Store) -> Settings:
     first = data.pop("text_id", "")
     backups = data.pop("fallback_ids", ())
     ids = data.pop("text_ids", (first, *backups) if first or backups else None)
+    # Before 0.9.10 a single account handled all hosted transcription.
+    speech = data.pop("speech_id", "")
+    data["speech_ids"] = tuple(data.get("speech_ids", (speech,) if speech else ()))
     routes = data.pop("overrides", {})
     if not isinstance(routes, dict):
         raise ValueError("Invalid text provider orders.")
@@ -465,11 +475,11 @@ def using_workers_ai(args=None) -> bool:
     return any(p.provider == Provider.CLOUDFLARE for p in chain)
 
 
-def speech_profile(args: argparse.Namespace) -> Profile | None:
-    """Read the fixed speech selection for a library-owned pipeline."""
+def speech_chain(args: argparse.Namespace) -> tuple[Profile, ...]:
+    """Read the transcription order for a library-owned pipeline, e.g. empty for a CLI run without --library-ai."""
 
     settings = getattr(args, "_ai_settings", None)
-    return settings.speech if settings is not None else None
+    return settings.speech_chain() if settings is not None else ()
 
 
 def tts_profiles(provider: Provider) -> tuple[Profile, ...]:

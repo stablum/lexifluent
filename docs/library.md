@@ -141,7 +141,7 @@ finishes. Switching back to the tab also refreshes older readings.
   characters submitted for synthesis. Transcription duration includes overlap
   between clips. These are usage figures. Provider billing can use different
   rates or units.
-- **Model performance** compares text models for one **Task** at a time.
+- **Model performance** compares models for one **Task** at a time, including transcription.
   Select a task such as **Word order · de-it · Generation**. Click **Valid
   replies**, **Approved drafts** or **Average time** to sort in either direction.
   Check the counts beside each percentage before drawing conclusions from a small sample.
@@ -481,8 +481,9 @@ number of minutes left for the main Whisper pass, based on the speed of
 completed audio. The estimate updates as windows finish and can change with
 speech density and decoding retries.
 
-Hosted Whisper reports which audio clip it is processing, and OpenAI subtitle
-translation reports completed chunks. The right-hand percentage measures the
+Hosted Whisper reports which audio clip it is processing. While every
+[transcription account](ai-providers.md#transcription-order) is limited, it shows
+when the next try is due. OpenAI subtitle translation reports completed chunks. The right-hand percentage measures the
 weighted progress of the whole pipeline. Skipped or reused stages advance
 immediately. A failed run preserves the position reached in red, and hovering
 over the cell shows its diagnostic label.

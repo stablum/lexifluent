@@ -17,7 +17,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Managed virtual environment | `.venv` beside the script |
 | Whisper language | `nl` |
 | Primary Whisper model | `turbo` |
-| Library AI providers | Local Whisper and OpenAI from the environment. Text jobs adapt to recent performance within the default or per-task provider order. Transcription and speech synthesis stay independent. |
+| Library AI providers | Local Whisper and OpenAI from the environment. Text jobs adapt to recent performance within the default or per-task provider order. Transcription uses local Whisper until its [own order](ai-providers.md#transcription-order) lists an account. Speech synthesis stays independent. |
 | Whisper anti-loop decoding | previous-text conditioning off; word timestamps and hallucination silence skipping on |
 | Whisper gap recovery | one extra decode for up to 8 internal gaps of 8–30 seconds; only confident speech inside those gaps is inserted |
 | English translation provider | `openai` |

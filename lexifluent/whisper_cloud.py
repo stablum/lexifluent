@@ -2,16 +2,20 @@
 
 import argparse
 import base64
+import functools
 import json
 import math
 import re
 import tempfile
+from datetime import datetime, timedelta
 from pathlib import Path
+from typing import NamedTuple
 from uuid import uuid4
 
 from lexifluent import i18n
 from lexifluent import ai_http
 from lexifluent import ai_profiles
+from lexifluent import ai_quota
 from lexifluent import media
 from lexifluent import pipeline_progress as progress
 from lexifluent import proc
@@ -22,10 +26,23 @@ from lexifluent import resource_usage
 
 _CHUNK_MS = 240_000
 _OVERLAP_MS = 2_500
+# Seconds one clip may wait while every account is limited. Groq's hourly allowance frees four minutes of audio in about eight.
+_PATIENCE = 600
 
 
-def _groq_request(profile: ai_profiles.Profile, language: str, audio: bytes) -> ai_http.Request:
-    """Build the multipart request for Groq's timed Whisper transcription."""
+class Effort(NamedTuple):
+    """Bound the upload of one clip to one account, e.g. a single short attempt for a provider test."""
+
+    timeout: float = 180
+    retries: int = 2
+    route_quota: bool = False  # Report a rate limit at once because another account can take the clip.
+
+
+_SHARED = Effort(90, 1, True)
+
+
+def _upload_request(profile: ai_profiles.Profile, language: str, audio: bytes) -> ai_http.Request:
+    """Build the OpenAI-style multipart request for timed segments, e.g. for Groq and OpenRouter."""
 
     fields = {"model": profile.spec.speech_model, "response_format": "verbose_json",
               "timestamp_granularities[]": "segment", "temperature": "0"}
@@ -60,12 +77,12 @@ def _cloudflare_request(profile: ai_profiles.Profile, language: str, audio: byte
 
 
 def transcribe_clip(profile: ai_profiles.Profile, language: str, audio: bytes, work: ai_http.Work,
-                    *, timeout: float = 180, retries: int = 2) -> list:
+                    effort: Effort = Effort()) -> list:
     """Use the same timed response validation for real clips and silent connection tests."""
 
-    build = _groq_request if profile.provider == ai_profiles.Provider.GROQ else _cloudflare_request
-    req = build(profile, language, audio)._replace(work=work)
-    return _segments(req.send(timeout=timeout, retries=retries), profile.provider)
+    build = _cloudflare_request if profile.provider == ai_profiles.Provider.CLOUDFLARE else _upload_request
+    req = build(profile, language, audio)._replace(work=work, route_quota=effort.route_quota)
+    return _segments(req.send(timeout=effort.timeout, retries=effort.retries), profile.provider)
 
 
 def _segments(document: dict, provider: ai_profiles.Provider) -> list:
@@ -73,30 +90,47 @@ def _segments(document: dict, provider: ai_profiles.Provider) -> list:
 
     if provider == ai_profiles.Provider.CLOUDFLARE:
         if document.get("success") is not True:
-            raise RuntimeError("Cloudflare Workers AI transcription did not succeed. Check the API token and quota.")
+            raise ai_http.InvalidOutput("Cloudflare Workers AI transcription did not succeed. Check the API token and quota.")
         document = document.get("result") or {}
     segments = document.get("segments")
     if isinstance(segments, list):
         return segments
     if isinstance(document.get("text"), str) and not document["text"].strip():
         return []
-    raise RuntimeError("Hosted Whisper did not return timestamped subtitle segments.")
+    raise ai_http.InvalidOutput("Hosted Whisper did not return timestamped subtitle segments.")
 
 
-def _cues(segments: list, offset: int, start: int, end: int) -> list[srt.SubtitleCue]:
-    """Assign each overlapping window's segments by midpoint on the source timeline."""
+class _Window(NamedTuple):
+    """Place one clip on the source timeline in milliseconds, e.g. minutes 4 to 8 plus the overlap on both sides."""
 
-    cues = []
-    for segment in segments:
-        try:
-            first = offset + round(float(segment["start"]) * 1000)
-            last = offset + round(float(segment["end"]) * 1000)
-            text = srt.normalize_subtitle_text([segment["text"]])
-        except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
-            raise RuntimeError("Hosted Whisper returned invalid subtitle timings or text.") from None
-        if text and first < last and start <= (first + last) / 2 < end:
-            cues.append(srt.SubtitleCue(max(0, first), last, text))
-    return cues
+    start: int
+    end: int
+    offset: int
+    span: int
+
+    @classmethod
+    def at(cls, idx: int, duration: int) -> _Window:
+        """Divide the recording evenly, e.g. the last clip ends with the audio."""
+
+        start = idx * _CHUNK_MS
+        end = min(start + _CHUNK_MS, duration)
+        offset = max(0, start - _OVERLAP_MS)
+        return cls(start, end, offset, min(duration, end + _OVERLAP_MS) - offset)
+
+    def cues(self, segments: list) -> list[srt.SubtitleCue]:
+        """Assign each overlapping window's segments by midpoint on the source timeline."""
+
+        cues = []
+        for segment in segments:
+            try:
+                first = self.offset + round(float(segment["start"]) * 1000)
+                last = self.offset + round(float(segment["end"]) * 1000)
+                text = srt.normalize_subtitle_text([segment["text"]])
+            except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
+                raise ai_http.InvalidOutput("Hosted Whisper returned invalid subtitle timings or text.") from None
+            if text and first < last and self.start <= (first + last) / 2 < self.end:
+                cues.append(srt.SubtitleCue(max(0, first), last, text))
+        return cues
 
 
 def _merge_clip_overlap(left: srt.SubtitleCue, right: srt.SubtitleCue) -> srt.SubtitleCue | None:
@@ -133,7 +167,7 @@ def _join_clips(chunks: list[list[srt.SubtitleCue]]) -> list[srt.SubtitleCue]:
 
 
 def _read_checkpoint(path: Path, identity: list) -> list:
-    """Reuse completed clips only for the same source revision, language, and backend."""
+    """Reuse completed clips only for the same source revision and language, whichever account produced them."""
 
     try:
         saved = json.loads(path.read_text(encoding="utf-8"))
@@ -144,39 +178,66 @@ def _read_checkpoint(path: Path, identity: list) -> list:
     return []
 
 
+class _Dispatcher:
+    """Share the clips of one recording among the selected accounts, e.g. Workers AI takes over from a limited Groq."""
+
+    def __init__(self, chain: tuple[ai_profiles.Profile, ...], language: str) -> None:
+        """Rank each account by its Whisper results, separately from its text model."""
+
+        self._chain = tuple(profile.speech_route for profile in chain)
+        self._language = language
+        self._effort = _SHARED if len(chain) > 1 else Effort()
+
+    def cues(self, audio: bytes, window: _Window, report) -> list[srt.SubtitleCue]:
+        """Send one clip to the best available account, or wait for a short limit to end if none is left."""
+
+        def send(profile: ai_profiles.Profile) -> list[srt.SubtitleCue]:
+            """Count unusable timings against the account too, so that another one can take the clip."""
+
+            work = ai_http.Work(resource_usage.Kind.TRANSCRIPTION, profile.spec.speech_model, audio_ms=window.span)
+            return window.cues(transcribe_clip(profile, self._language, audio, work, self._effort))
+
+        route = functools.partial(ai_quota.route, self._chain, send,
+                                  task=resource_usage.Kind.TRANSCRIPTION, size=window.span)
+        return ai_quota.outlast(self._chain, route, _PATIENCE, report)
+
+
 def transcribe(audio: Path, target: Path, checkpoint: Path, args: argparse.Namespace) -> None:
     """Resume bounded cloud uploads and publish the SRT only when all clips finish."""
 
-    profile = ai_profiles.speech_profile(args)
-    if profile is None or args.task != "transcribe":
+    chain = ai_profiles.speech_chain(args)
+    if not chain or args.task != "transcribe":
         raise RuntimeError("Hosted Whisper requires a speech profile and the transcription task.")
+    dispatcher = _Dispatcher(chain, args.language)
     duration = media.probe_duration_ms(audio)
     if not duration:
         raise RuntimeError("Cannot determine the duration of the audio to upload.")
     chunks = math.ceil(duration / _CHUNK_MS)
     stat = audio.stat()
-    identity = [str(audio.resolve()), stat.st_size, stat.st_mtime_ns, args.language,
-                profile.provider, profile.spec.speech_model, _CHUNK_MS, _OVERLAP_MS]
+    identity = [str(audio.resolve()), stat.st_size, stat.st_mtime_ns, args.language, _CHUNK_MS, _OVERLAP_MS]
     completed = _read_checkpoint(checkpoint, identity)
     if len(completed) > chunks:
         completed = []
     with tempfile.TemporaryDirectory(prefix="lexifluent-cloud-") as directory:
         clip = Path(directory) / "clip.mp3"
         for idx in range(len(completed), chunks):
-            start = idx * _CHUNK_MS
-            end = min(start + _CHUNK_MS, duration)
-            offset = max(0, start - _OVERLAP_MS)
-            span = min(duration, end + _OVERLAP_MS) - offset
-            progress.emit(progress.Stage.TRANSCRIBING, idx / chunks, i18n.tr(
-                "Hosted Whisper · clip {idx}/{total}",
-                idx=idx + 1, total=chunks,
-            ))
-            proc.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{offset / 1000:.3f}",
-                      "-i", audio, "-t", f"{span / 1000:.3f}", "-vn", "-ac", "1", "-ar", "16000",
+            window = _Window.at(idx, duration)
+            label = i18n.tr("Hosted Whisper · clip {idx}/{total}", idx=idx + 1, total=chunks)
+            report = functools.partial(progress.emit, progress.Stage.TRANSCRIBING, idx / chunks)
+
+            def waiting(seconds: float) -> None:
+                """Show when transcription continues, e.g. while the only account waits out its hourly limit."""
+
+                clock = i18n.date_text(datetime.now() + timedelta(seconds=seconds), "%H:%M")
+                note = i18n.tr("provider limit, next try: {time}", time=clock)
+                print(f"All transcription providers are limited. Next try in {seconds:.0f} s.", flush=True)
+                report(f"{label} · {note}")
+
+            report(label)
+            proc.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{window.offset / 1000:.3f}",
+                      "-i", audio, "-t", f"{window.span / 1000:.3f}", "-vn", "-ac", "1", "-ar", "16000",
                       "-c:a", "libmp3lame", "-b:a", "48k", clip])
-            work = ai_http.Work(resource_usage.Kind.TRANSCRIPTION, profile.spec.speech_model, audio_ms=span)
-            segments = transcribe_clip(profile, args.language, clip.read_bytes(), work)
-            completed.append(_cues(segments, offset, start, end))
+            completed.append(dispatcher.cues(clip.read_bytes(), window, waiting))
             yield_files.atomic_write(checkpoint, json.dumps({"identity": identity, "chunks": completed}))
     cues = [cue._replace(end_ms=min(cue.end_ms, duration)) for cue in _join_clips(completed)
             if cue.start_ms < duration]

@@ -339,8 +339,7 @@ class RoutingTests(unittest.TestCase):
         settings = ai_profiles.Settings(chain, tuple(p.id for p in chain))
         args = argparse.Namespace(_ai_settings=settings, openai_max_retries=0, openai_timeout=90)
         args = ai_profiles.for_purpose(args, ai_profiles.Purpose.PRACTICE)
-        clock = mock.Mock()
-        clock.monotonic.side_effect = lambda: self.now
+        clock = ai_quota.time
 
         def sleep(seconds):
             """Advance the shared clock, e.g. until the busy models accept work again."""
@@ -353,7 +352,6 @@ class RoutingTests(unittest.TestCase):
         for refusal in (used, denied):
             # In the second round only GLM is tried, and its limit must outrank Cloudflare's lasting refusal.
             with (self.subTest(refusal=refusal), mock.patch.object(ai_health, "current", ai_health.Router()),
-                  mock.patch.object(practice_ai, "time", clock),
                   mock.patch.object(openai_client, "_generate", side_effect=[refusal, *[busy] * 4, {}]) as send):
                 clock.sleep.reset_mock()
                 # Another exercise has just found every profile blocked.
@@ -363,7 +361,7 @@ class RoutingTests(unittest.TestCase):
                 self.assertEqual(clock.sleep.call_args_list, [mock.call(60)] * 2)
                 self.assertEqual(send.call_count, 6)
         limit = ai_http.RequestError("limit", status=429, retry_after="3600")
-        with (mock.patch.object(ai_health, "current", ai_health.Router()), mock.patch.object(practice_ai, "time", clock),
+        with (mock.patch.object(ai_health, "current", ai_health.Router()),
               mock.patch.object(openai_client, "_generate", side_effect=limit) as send):
             clock.sleep.reset_mock()
             with self.assertRaisesRegex(ai_http.RequestError, "limit"):

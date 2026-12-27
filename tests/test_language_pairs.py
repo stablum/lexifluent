@@ -316,7 +316,7 @@ class LanguagePairTests(unittest.TestCase):
         qt = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
         italian = language_pairs.Profile.parse("it-en")
         profile = ai_profiles.Profile.edited("Workers AI", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-token")
-        settings = ai_profiles.Settings((profile,), (profile.id,), profile.id)
+        settings = ai_profiles.Settings((profile,), (profile.id,), (profile.id,))
 
         with (
             tempfile.TemporaryDirectory() as tmp,
@@ -360,7 +360,7 @@ class LanguagePairTests(unittest.TestCase):
             add.click()
             self.assertEqual(page._feedback.text(), "Unsaved changes")
             page._orders.append(profile.id)
-            page._speech.setCurrentIndex(page._speech.findData(profile.id))
+            page._speech.append(profile.id)
             buttons = page._buttons
             save.click()
             self.assertFalse(save.isEnabled())
@@ -383,7 +383,7 @@ class LanguagePairTests(unittest.TestCase):
             self.assertEqual(page.values(), (settings, {}))
             warn.assert_called_once()
             self.assertEqual(put.call_args_list, [mock.call(profile.credential, "test-token")] * 2)
-            page._speech.setCurrentIndex(0)
+            page._speech._remove.click()
             buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Cancel).click()
             self.assertEqual(page.values()[0], settings)
 

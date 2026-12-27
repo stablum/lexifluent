@@ -64,7 +64,7 @@ class SandboxTests(unittest.TestCase):
 
         db = self._make()
         settings = ai_profiles.load(db)
-        self.assertEqual((settings.profiles, settings.text_ids, settings.speech_id), ((), (), ""))
+        self.assertEqual((settings.profiles, settings.text_ids, settings.speech_ids), ((), (), ()))
         with closing(sqlite3.connect(db.path)) as conn:
             path = conn.execute("SELECT path FROM media").fetchone()[0]
         self.assertEqual(Path(path), self._copy / "videos" / "v.mkv")

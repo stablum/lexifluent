@@ -1,4 +1,4 @@
-"""Rank text profiles from recent local outcomes, e.g. a fast but flaky model."""
+"""Rank text and transcription profiles from recent local outcomes, e.g. a fast but flaky model."""
 
 import collections
 import contextlib
@@ -57,7 +57,7 @@ class Sample(NamedTuple):
     status: int
     until: float
     explored: bool
-    size: int = 0  # Input characters, or 0 when unknown, e.g. history from before 0.8.64.
+    size: int = 0  # Input characters or audio milliseconds. 0 when unknown, e.g. history from before 0.8.64.
 
 
 class History:
@@ -212,7 +212,7 @@ class Router:
                     # A forbidden free route must never unlock a billed fallback on the next job.
                     if len(eligible) < len(group):
                         return None  # A limited peer recovers sooner, e.g. busy Z.ai beside a denied Cloudflare.
-                    raise ai_http.RequestError("Text providers temporarily unavailable after HTTP 403.", status=403)
+                    raise ai_http.RequestError("AI providers temporarily unavailable after HTTP 403.", status=403)
             else:
                 return None
             available = [p for p in available if not self._full(p)]
@@ -271,7 +271,7 @@ class Router:
         costs = {p: _cost(history[p], now, typical) + min(idx * 0.25, 1) + 5 * self._busy[p]
                  for idx, p in enumerate(profiles)}
         best = min(costs, key=costs.get)
-        _LOG.info("Adaptive text choice %s · %s (estimated cost %.1f s)",
+        _LOG.info("Adaptive choice %s · %s (estimated cost %.1f s)",
                   best.spec.label, best.spec.text_model, costs[best])
         return best, False
 

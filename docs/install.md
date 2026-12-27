@@ -134,8 +134,8 @@ cd ~/lexifluent && sh ./install.sh
 ```
 
 Press **Enter** to accept the [Linux defaults](#linux-and-wsl). On a Chromebook
-with limited memory or storage, leave local Whisper off and choose a hosted
-transcription provider in **AI providers**. Hosted services can require an API
+with limited memory or storage, leave local Whisper off and add a hosted
+provider to the **Transcription** order in **AI providers**. Hosted services can require an API
 key and may charge for use.
 
 Leave option **7** enabled to install the Lexifluent icon. Search for

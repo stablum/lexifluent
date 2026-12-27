@@ -222,7 +222,8 @@ class RoutingTests(unittest.TestCase):
         a, b, _ = self.settings.profiles
         data = {
             "profiles": [a._asdict() | {"future": 1}, b._asdict(), a._asdict() | {"id": "new", "provider": "future"}],
-            "text_ids": ["gone", b.id, b.id, "new"], "speech_id": b.id, "local_model": "retired", "local_device": "npu",
+            "text_ids": ["gone", b.id, b.id, "new"], "speech_ids": ["gone", b.id, ai_profiles.ENV.id, b.id],
+            "local_model": "retired", "local_device": "npu",
             "overrides": {"practice": ["gone"], "chapters": [a.id], "future": [a.id]}, "future": True,
         }
         store = mock.Mock()
@@ -233,7 +234,7 @@ class RoutingTests(unittest.TestCase):
         self.assertNotIn(a.credential, logs.output[0])
         self.assertEqual(settings.profiles, (a, b))
         self.assertEqual(settings.text_ids, (b.id,))
-        self.assertEqual(settings.speech_id, "")
+        self.assertEqual(settings.speech_ids, (b.id,))
         self.assertEqual(settings.local_model, cfg.DEFAULT_WHISPER_MODEL)
         self.assertEqual(settings.local_device, cfg.whisper_device())
         self.assertEqual(settings.order(ai_profiles.Purpose.CHAPTERS), (a.id,))
@@ -277,8 +278,12 @@ class RoutingTests(unittest.TestCase):
         store = mock.Mock()
         profile = self.settings.profiles[1]
         old = {key: value for key, value in profile._asdict().items() if key not in {"model", "funding", "prompt_schema"}}
-        store.setting.return_value = json.dumps({"profiles": [old], "text_id": profile.id})
-        self.assertEqual(ai_profiles.load(store).chain()[0].spec.text_model, "~openai/gpt-luna-latest")
+        store.setting.return_value = json.dumps({"profiles": [old], "text_id": profile.id, "speech_id": profile.id})
+        loaded = ai_profiles.load(store)
+        self.assertEqual(loaded.chain()[0].spec.text_model, "~openai/gpt-luna-latest")
+        # The single transcription account of older versions becomes the first of an order.
+        self.assertEqual(loaded.speech_chain(), loaded.chain())
+        self.settings = self.settings._replace(speech_ids=self.settings.text_ids[:2])
         with mock.patch.object(ai_profiles.provider_credentials, "put"):
             ai_profiles.save(store, self.settings, {p.credential: "secret" for p in self.settings.profiles})
         store.setting.return_value = store.set_setting.call_args.args[1]
@@ -286,6 +291,8 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(ai_profiles.load(store), self.settings)
         with self.assertRaises(ValueError):
             ai_profiles.save(store, self.settings._replace(text_ids=self.settings.text_ids * 2), {})
+        with self.assertRaisesRegex(ValueError, "transcription"):
+            ai_profiles.save(store, self.settings._replace(speech_ids=self.settings.text_ids), {})
 
 
 class ModelTests(unittest.TestCase):

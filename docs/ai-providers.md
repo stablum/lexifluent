@@ -1,12 +1,13 @@
 # AI providers
 
-Provider profiles, text provider orders, adaptive routing, profile tests and supported services. Back to the [README](../README.md).
+Provider profiles, provider orders for text and transcription, adaptive routing, profile tests and supported services. Back to the [README](../README.md).
 
 The **AI providers** tab opens without a profile or API key. On the first
 visit it shows a loading message. If the editor cannot open, the tab shows
 the cause and a **Try again** button. Diagnostic details go to the activity trace.
 
-Local Whisper handles speech recognition. Translation, review, chapters,
+Local Whisper handles speech recognition until you list an account under
+[**Transcription**](#transcription-order). Translation, review, chapters,
 vocabulary and AI-generated exercises need a text provider. The video
 warning for missing setup offers **Configure AI providers…**.
 
@@ -27,7 +28,9 @@ warning for missing setup offers **Configure AI providers…**.
    have the same option. Sentence and verb exercises use **Practice** for
    both preparation and correction, including repairs to the feedback.
    Later enrichment of historical corrections uses **Vocabulary**.
-4. Choose **Save** to apply changes to new work across all language pairs.
+4. To transcribe in the cloud, use **Add to order** under **Transcription**.
+   Several accounts can [take turns](#transcription-order).
+5. Choose **Save** to apply changes to new work across all language pairs.
    **Cancel** restores saved choices. The status beside **Save** shows
    progress and confirms storage. A failed save keeps the draft for retry.
 
@@ -42,8 +45,8 @@ for that selection, even if an environment key is present.
 Saved choices that the installed version cannot use do not stop Lexifluent
 from opening. This can happen after a downgrade or when an update removes a
 model. Unknown providers, tasks and missing profiles are skipped, and an
-unavailable Whisper model or device returns to its default. If hosted
-transcription is no longer available, Lexifluent uses local Whisper. A text
+unavailable Whisper model or device returns to its default. If no listed
+account can transcribe any more, Lexifluent uses local Whisper. A text
 order left empty stays disabled and never switches to another account. The
 diagnostic log names the skipped choices. The saved record stays unchanged
 until you next choose **Save**.
@@ -119,9 +122,8 @@ available backups have the recent failures described above, the one
 remaining responsive profile gets up to 50 seconds within the same budget. A timeout
 alone never unlocks the paid group. An abandoned request may still consume provider quota.
 Saved answers and approved questions remain available for retry.
-Transcription and speech synthesis retain their own
-selections. Choose the transcription method in **Transcription** and
-configure voices in **Practice → Configure voices**.
+[Transcription](#transcription-order) has its own order. Configure voices for
+speech synthesis in **Practice → Configure voices**.
 
 Workers skip limited profiles until the server's Retry-After time, given
 in whole or fractional seconds or as an HTTP date.
@@ -133,7 +135,8 @@ or 403. When every eligible profile is blocked, exercise preparation waits
 for the first one to recover, for up to three minutes per request. It fails
 at once if no profile recovers in that time, for example after a daily
 allowance ran out. This needs at least two profiles in the order. Corrections
-[try again later](#when-a-correction-fails). Other tasks fail without waiting.
+[try again later](#when-a-correction-fails), and transcription
+[waits longer](#transcription-order). Other tasks fail without waiting.
 The desktop app and CLI share recent results and cooldowns across restarts in
 `library/ai-routing.sqlite3` under the output root. It stores a profile
 fingerprint, task, input length, timing, outcome, cooldown and recheck flag. Prompts,
@@ -141,6 +144,37 @@ replies and keys stay out of this journal. Scores are rebuilt from those
 observations on demand. The journal keeps up to 12 results per task and
 profile for seven days, pruning on writes and retaining longer active cooldowns.
 Usage tracking records the provider and model that handled each attempt.
+
+### Transcription order
+
+While the **Transcription** order is empty, local Whisper transcribes on this
+computer, and the section shows its model and its CPU or NVIDIA CUDA device.
+Use **Add to order** to list Groq, Cloudflare Workers AI or OpenRouter profiles
+instead. Remove them all to return to local Whisper. The account selected before
+0.9.10 becomes the first entry on upgrade. Lexifluent never adds another one by
+itself, because every listed account may receive the audio.
+
+Hosted Whisper uploads the extracted audio in clips of about four minutes and
+picks an account for each clip with the same ranking as
+[text](#adaptive-text-routing). An account's transcription results and limits
+count separately from its text model.
+
+- After a usage limit or a payment error (HTTP 429 or 402), the next account
+  takes the clip.
+- After an outage, a denied request (HTTP 403) or a reply without usable
+  subtitle timings, only another free-tier account in the same group takes it.
+  A refused key (HTTP 401) stops the job.
+- If every account is limited, the job waits for the first one to recover, for
+  up to ten minutes per clip. The video row shows when the next try is due. This
+  also works with a single account. If the limit lasts longer, for example
+  because a daily allowance ran out, the job fails without waiting for it.
+- Completed clips are saved until the primary SRT is ready. A retry continues
+  after the last one for unchanged audio and language, even with another account.
+
+OpenRouter always charges for transcription, also on a profile with a free text
+model. Its entry says **[Paid]**. Place it last to use it only after the free
+accounts reach their limits, or leave it out. Limits belong to the account, so
+two profiles of the same Groq or Cloudflare account do not add quota.
 
 ### When a correction fails
 
@@ -191,7 +225,7 @@ card and account requirements, and links to current plan details.
 | OpenAI | — | GPT-6 Luna by default, selectable | — |
 | Claude subscription | — | Claude Haiku 5.5 by default, selectable | — |
 | FreeModel | — | GPT-6 Luna by default, selectable | — |
-| OpenRouter | — | GLM-5.3 Free by default, selectable free and paid models | — |
+| OpenRouter | Hosted Whisper Large v3 Turbo, paid | GLM-5.3 Free by default, selectable free and paid models | — |
 | ModelScope | — | Qwen 3.8 27B by default, selectable | — |
 | Groq | Hosted Whisper Large v3 Turbo | Qwen 3.8 27B by default, selectable | — |
 | Z.ai | — | GLM-4.7-Flash by default, GLM-4.5-Flash selectable | — |
@@ -318,23 +352,18 @@ Lexifluent sends each text request in a fresh Claude Code session with tools
 and session history disabled. For CLI runs, use `--library-ai` to select the
 same saved profile.
 
-Select **Local Whisper** to show the local model and CPU or NVIDIA CUDA
-settings. Selecting a cloud transcription profile shows its hosted model.
 Add **OpenAI · .env** to a text order to use `OPENAI_API_KEY` from the environment or `.env` file.
 Whisper's local audio verification is available with local transcription.
 With hosted Whisper, transcript review still checks the text and abstains
 from corrections that require audio confirmation.
 
-Hosted Whisper uploads extracted audio in overlapping clips and saves
-completed clips until the primary SRT is ready. Strong matches at the
+The clips sent to hosted Whisper overlap slightly. Strong matches at the
 boundaries join duplicated speech once. Long hosted segments are split
 at phrase boundaries into up to two lines before review and translation.
 Internal split times are estimated within the original segment. Cue
-compaction also keeps merged cues within two lines. A retry reuses completed
-clips for unchanged audio, model, and language. Provider limits and billing
-follow the selected account's plan. A provider error leaves the work
-retryable and keeps the selected provider. When Workers AI is in a task's
-order, Lexifluent plans compatible batches before choosing the provider.
+compaction also keeps merged cues within two lines. Provider limits and billing
+follow each account's plan. When Workers AI is in a task's order, Lexifluent
+plans compatible batches before choosing the provider.
 Transcription review uses at most six cues per request and translation uses at most 12.
 A malformed or incomplete review reply is retried in two smaller groups.
 After confirming cue coverage, Lexifluent discards malformed suggestions

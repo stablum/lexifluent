@@ -401,6 +401,8 @@ def _task_label(task: str) -> str:
     """Localize stable task keys at display time, e.g. Italian names for German exercises."""
     if task in ai_profiles.TASKS:
         return i18n.tr(ai_profiles.TASKS[task])
+    if task == usage.Kind.TRANSCRIPTION:
+        return i18n.tr("Transcription")
     try:
         track, course, stage = task.split("/")
         pair = language_pairs.LanguagePair.parse(course)
@@ -432,7 +434,7 @@ class _Performance:
                    i18n.tr("Limits"), i18n.tr("Other failures"), i18n.tr("Average time"))
         # Leave room for complete model names on a compact laptop.
         headers = tuple(label.replace(" ", "\n", 1) for label in metrics)
-        self._table = _Table((i18n.tr("Text model"), *headers), 160)
+        self._table = _Table((i18n.tr("Model"), *headers), 160)
         header = self._table.horizontalHeader()
         header.setSectionResizeMode(0, QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
         header.setStretchLastSection(True)

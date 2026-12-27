@@ -16,8 +16,8 @@ or:
 uv run --no-sync python lexifluent_cli.py --url "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
-For hosted transcription from the CLI, save a profile in **AI providers** and
-pass `--library-ai`. For local transcription, install Whisper with `--whisper`.
+For hosted transcription from the CLI, add a profile to the **Transcription**
+order in **AI providers** and pass `--library-ai`. For local transcription, install Whisper with `--whisper`.
 The CLI uses the installed runtime by default. Override with `--device cpu`
 or `--device cuda` when supported.
 

@@ -161,7 +161,7 @@ class PipelineRunner:
         self._paths = paths
         self._log_path = log_path
         self._dirs = YieldDirs.from_output_root(out_dir)
-        self._cloud = ai_profiles.speech_profile(args)
+        self._cloud = ai_profiles.speech_chain(args)
 
     def run(self) -> int:
         """Run the full pipeline with cheap-yield reuse as the first-class path.
@@ -221,7 +221,7 @@ class PipelineRunner:
         )
         if need_reference_generation:
             run_yields.chapters.invalidate()
-        need_whisper = (need_primary_generation and self._cloud is None) or (
+        need_whisper = (need_primary_generation and not self._cloud) or (
             need_reference_generation and not opts.uses_openai_reference_translation(self._args)
         )
 
@@ -235,7 +235,7 @@ class PipelineRunner:
             print("Subtitle file already exists. Use --force to regenerate.")
 
         audio_probe = None
-        if self._cloud is None:
+        if not self._cloud:
             audio_probe = transcription_audio.Probe(run_yields.video, self._paths, self._args, audio=run_yields.audio)
         review = transcription_review.TranscriptionReview(run_yields.primary, self._args, audio_probe)
         if review_requested and not need_primary_generation:
@@ -429,7 +429,8 @@ class PipelineRunner:
         progress.emit(progress.Stage.EXTRACTING, 1.0, i18n.tr("Audio ready"))
 
         print()
-        backend = f"hosted Whisper on {self._cloud.spec.label}" if self._cloud else "local Whisper"
+        hosts = ", ".join(dict.fromkeys(profile.spec.label for profile in self._cloud))
+        backend = f"hosted Whisper on {hosts}" if hosts else "local Whisper"
         print(f"Running {backend}...")
         progress.emit(progress.Stage.TRANSCRIBING, 0.0)
         run_yields.primary.invalidate()

@@ -8,13 +8,12 @@ from __future__ import annotations
 import argparse
 import contextlib
 import json
-import time
 from collections.abc import Collection
 from typing import Literal
 
 import pydantic as pd
 
-from lexifluent import ai_health, ai_http, ai_profiles
+from lexifluent import ai_http, ai_profiles, ai_quota
 from lexifluent import cfg
 from lexifluent import language_pairs
 from lexifluent import openai_client
@@ -87,22 +86,11 @@ class StructuredGenerator:
     def _prepare(args, payload) -> dict:
         """Sit out short limits on every profile, e.g. a minute after parallel exercises filled a free account."""
 
-        end = time.monotonic() + _PATIENCE
-        while True:
-            try:
-                # A socket timeout alone resets every time the provider sends another byte.
-                with ai_http.budget(min(90, args.openai_timeout)):
-                    return openai_client.responses_api_request(args, payload)
-            except ai_http.RequestError as exc:
-                chain = ai_profiles.text_chain(args)
-                # A single profile has no recorded cooldown to wait for.
-                if exc.status != 429 or len(chain) < 2:
-                    raise
-                # Another worker's request can end at any moment, so check a busy profile every second.
-                pause = max(1, ai_health.current.cooldown(chain))
-                if time.monotonic() + pause > end:
-                    raise
-            if control := task_cancel.current():
-                control.delay(pause)
-            else:
-                time.sleep(pause)
+        def send() -> dict:
+            """Bound each round of attempts, since a socket timeout alone resets with every byte received."""
+            with ai_http.budget(min(90, args.openai_timeout)):
+                return openai_client.responses_api_request(args, payload)
+
+        chain = ai_profiles.text_chain(args)
+        # A single profile reports its limit at once instead of holding up the round.
+        return ai_quota.outlast(chain, send, _PATIENCE if len(chain) > 1 else 0)

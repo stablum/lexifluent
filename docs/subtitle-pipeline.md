@@ -452,7 +452,7 @@ or absent. The selected local model is marked. The total includes all regular
 `large` and `large-v3` share a file and appear together. The total excludes
 Python, PyTorch and installation caches.
 
-To switch models, choose **Local Whisper** under **Transcription**, pick a
+To switch models, remove any accounts listed under **Transcription**, pick a
 **Local Whisper model** and save. If the new model is missing or incomplete,
 the app asks for confirmation and shows its size. The download happens on
 first use. Switching models leaves existing downloads in place. The CLI

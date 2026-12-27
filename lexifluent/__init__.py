@@ -6,4 +6,4 @@ Example: `python -m lexifluent --help`.
 from __future__ import annotations
 
 APP_NAME = "lexifluent"
-__version__ = "0.9.9"
+__version__ = "0.9.10"

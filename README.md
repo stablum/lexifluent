@@ -187,7 +187,7 @@ a language pair and an optional learner name.
     </td>
     <td width="50%" valign="top">
       <strong>AI providers</strong><br>
-      <a href="docs/screenshots/ai-providers.png"><img src="docs/screenshots/ai-providers.png" alt="Profile tests, text provider order and transcription settings"></a>
+      <a href="docs/screenshots/ai-providers.png"><img src="docs/screenshots/ai-providers.png" alt="Profile tests and the provider orders for text and transcription"></a>
     </td>
   </tr>
   <tr>

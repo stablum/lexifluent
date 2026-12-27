@@ -38,6 +38,8 @@ The split is intentionally responsibility-oriented:
   downloads.
 - `media.py` owns local video paths and audio extraction.
 - `whisper_local.py` owns Whisper execution and model-cache validation.
+- `whisper_cloud.py` owns hosted Whisper: clips, uploads, the choice of account per
+  clip, checkpoints and joining.
 - `whisper_gaps.py` owns bounded uncovered-audio retries, confidence filtering,
   and insertion without replacing existing speech.
 - `transcription_review.py` owns conservative primary word/punctuation/case
@@ -206,6 +208,7 @@ High-level groups:
 | `lexifluent.youtube` | Exact YouTube ID cache lookup, yield migration, and yt-dlp invocation. |
 | `lexifluent.media` | Local video path validation and ffmpeg audio extraction. |
 | `lexifluent.whisper_local` | Whisper CLI execution and model-cache cleanup. |
+| `lexifluent.whisper_cloud` | Hosted Whisper requests, per-clip dispatch among accounts, checkpoints and clip joining. |
 | `lexifluent.srt` | `SubtitleCue`, SRT parsing/rendering, file-yield validation, cue compaction, and gap extension. |
 | `lexifluent.openai_client` | `.env` loading, Responses API requests, retries, response text extraction, JSON cleanup, and shared usage reporting. |
 | `lexifluent.openai_translate` | `OpenAISrtTranslator`, chunk objects, checkpoint persistence, prompts, repair requests, validation, and English SRT rendering. |
@@ -290,8 +293,8 @@ High-level groups:
 | `lexifluent.library_layout` | Default, persisted, and resettable table-column and video-inspector geometry. |
 | `lexifluent.library_widgets` | Native smart-filter shelf, dialogs, scroll-bounded bilingual chapter inspector, selected-video details, and activity trace. |
 | `lexifluent.library_settings` / `lexifluent.library_ai_settings` | Settings and AI providers tabs, including profile editing and the cloud provider guide. |
-| `lexifluent.library_ai_routes` / `lexifluent.library_ai_models` | Task orders, inline provider tests and model selection. |
-| `lexifluent.ai_health` / `lexifluent.ai_quota` | Recent text request outcomes, rejected corrections, adaptive selection, recovery and quota boundaries. |
+| `lexifluent.library_ai_routes` / `lexifluent.library_ai_models` | Text and transcription orders, inline provider tests and model selection. |
+| `lexifluent.ai_health` / `lexifluent.ai_quota` | Recent text and transcription outcomes, rejected corrections, adaptive selection, recovery, waiting for limits and quota boundaries. |
 | `lexifluent.library_resources` / `lexifluent.library_resource_charts` | Native resource dashboard, sortable breakdowns, and usage charts. |
 | `lexifluent.resource_storage` / `lexifluent.resource_usage` | Live file inventory and shared daily counters for measured transfers and provider-reported usage. |
 | `lexifluent.library_chapter_actions` | GUI chapter generation, live-player seeking, and timestamp-aware playback fallback. |

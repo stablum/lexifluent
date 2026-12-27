@@ -78,7 +78,7 @@ class ModelTests(unittest.TestCase):
 
         page = library_ai_settings.ProfilesPage(self.db)
         self.addCleanup(page.deleteLater)
-        page._model.setCurrentText("medium")
+        page._speech._model.setCurrentText("medium")
         self.question.return_value = self.buttons.Cancel
         with mock.patch.object(ai_profiles, "save") as save, mock.patch.object(ai_profiles, "use_library_settings"):
             page._save()
@@ -95,7 +95,7 @@ class ModelTests(unittest.TestCase):
             self.db.setting.return_value = '{"local_model":"medium"}'
             self.question.reset_mock()
             whisper_local.model_path("turbo").write_bytes(b"123456")
-            page._model.setCurrentText("turbo")
+            page._speech._model.setCurrentText("turbo")
             page._save()
             self.assertTrue(library_workers.Pool.UTILITY.pool().waitForDone(5000))
             self.app.processEvents()

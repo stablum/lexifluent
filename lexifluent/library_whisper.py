@@ -11,7 +11,7 @@ def confirm_change(parent, current: ai_profiles.Settings, proposed: ai_profiles.
     """Warn before saving a new uncached local choice, e.g. switching from Turbo to Medium."""
 
     model = proposed.local_model
-    if proposed.speech_id or (not current.speech_id and model == current.local_model):
+    if proposed.speech_ids or (not current.speech_ids and model == current.local_model):
         return True
     path = whisper_local.model_path(model)
     size = whisper_local.model_bytes(model)
@@ -80,7 +80,7 @@ class ModelDialog(QtWidgets.QDialog):
         """Protect the saved local choice even if the form has unsaved edits."""
 
         saved = ai_profiles.load(self._db)
-        return None if saved.speech_id else whisper_local.model_path(saved.local_model)
+        return None if saved.speech_ids else whisper_local.model_path(saved.local_model)
 
     def _refresh(self) -> None:
         """Account for actual file lengths, including other Whisper checkpoints in the total."""

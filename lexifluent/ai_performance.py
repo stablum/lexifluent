@@ -58,8 +58,8 @@ def exercise(track: str, pair, stage: str = "generate"):
         yield job
 
 
-def task(purpose: ai_profiles.Purpose) -> str:
-    """Retain the broad task outside exercise work, e.g. subtitle translation."""
+def task(purpose: ai_profiles.Purpose | usage.Kind) -> str:
+    """Retain the broad task outside exercise work, e.g. subtitle translation or transcription."""
     return job.task if (job := _current.get()) else purpose.value
 
 

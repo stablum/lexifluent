@@ -24,7 +24,7 @@ from lexifluent import language_pairs  # noqa: E402
 # Only folders holding this file are ever started or deleted.
 MARKER = ".lexifluent-sandbox"
 # An empty text order is explicit, so the app never falls back to an API key in the environment.
-_NO_AI = json.dumps({"profiles": [], "text_ids": [], "speech_id": "", "overrides": {}})
+_NO_AI = json.dumps({"profiles": [], "text_ids": [], "speech_ids": [], "overrides": {}})
 
 
 def check(sandbox: Path) -> Path:

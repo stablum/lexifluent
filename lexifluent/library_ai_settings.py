@@ -117,7 +117,7 @@ _SAVE_LOCK = threading.Lock()
 
 
 class ProfilesPage(QtWidgets.QWidget):
-    """Stage app-wide AI settings, for example assigning a profile to transcription."""
+    """Stage app-wide AI settings, for example adding a profile to the transcription order."""
 
     saved = QtCore.Signal()
     text_changed = QtCore.Signal()
@@ -129,6 +129,7 @@ class ProfilesPage(QtWidgets.QWidget):
         self._db = db
         self._pipeline_busy = pipeline_busy
         self._orders = library_ai_routes.Orders()
+        self._speech = library_ai_routes.SpeechOrder()
         self._probe = library_ai_routes.Probe(self._probe_source)
         self._list = QtWidgets.QTreeWidget()
         self._list.setRootIsDecorated(False)
@@ -170,7 +171,7 @@ class ProfilesPage(QtWidgets.QWidget):
         sections.setContentsMargins(0, 0, 0, 0)
         sections.addWidget(saved)
         sections.addWidget(self._orders)
-        sections.addWidget(self._transcription())
+        sections.addWidget(self._speech)
         scope = i18n.tr("Provider profiles and selections apply to all language pairs.")
         privacy = i18n.tr(
             "Hosted Whisper uploads extracted audio. Text providers receive subtitle and practice text. "
@@ -197,11 +198,10 @@ class ProfilesPage(QtWidgets.QWidget):
         self._saving = False
         self._first_show = True
         self._load(ai_profiles.load(self._db))
-        self._speech.currentIndexChanged.connect(self._sync_models)
-        self._orders.changed.connect(self._draft_changed)
-        self._orders.selected.connect(self._select_profile)
-        for choice in (self._speech, self._model, self._device):
-            choice.currentIndexChanged.connect(self._draft_changed)
+        self._speech.manage.connect(self._manage_models)
+        for order in (self._orders, self._speech):
+            order.changed.connect(self._draft_changed)
+            order.selected.connect(self._select_profile)
 
     def _load(self, settings: ai_profiles.Settings, *, only_changes: bool = False) -> None:
         """Restore the shared selection and clear draft keys, e.g. after Cancel."""
@@ -220,9 +220,8 @@ class ProfilesPage(QtWidgets.QWidget):
             self._profiles[ai_profiles.ENV.id] = ai_profiles.ENV
         self._orders.load(settings, self._profiles, has_key)
         self._keys: dict[str, str] = {}
-        self._model.setCurrentText(settings.local_model)
-        self._device.setCurrentIndex(self._device.findData(settings.local_device))
-        self._populate(settings.speech_id)
+        self._speech.load(settings, self._profiles)
+        self._populate()
 
     def showEvent(self, event: QtGui.QShowEvent) -> None:
         """Refresh an idle form if profiles were saved in another language pair."""
@@ -315,38 +314,6 @@ class ProfilesPage(QtWidgets.QWidget):
         self._notice(f"{title}. {message}", "error")
         QtWidgets.QMessageBox.warning(self, title, message)
 
-    def _transcription(self) -> QtWidgets.QGroupBox:
-        """Keep audio processing independent of the text order, e.g. local Whisper."""
-        self._speech = QtWidgets.QComboBox()
-        self._model = QtWidgets.QComboBox()
-        self._model.addItems(cfg.MODEL_CHOICES)
-        self._device = QtWidgets.QComboBox()
-        if cfg.whisper_device() == "cuda":
-            self._device.addItem("NVIDIA CUDA", "cuda")
-        self._device.addItem("CPU", "cpu")
-        self._speech_model = QtWidgets.QLabel()
-        group = QtWidgets.QGroupBox(i18n.tr("Transcription"))
-        group.setProperty("providerSection", True)
-        row = QtWidgets.QHBoxLayout(group)
-        row.addWidget(self._speech, 1)
-        self._speech.setAccessibleName(group.title())
-        self._speech.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        row.addWidget(self._speech_model)
-        self._local = QtWidgets.QWidget()
-        controls = QtWidgets.QHBoxLayout(self._local)
-        controls.setContentsMargins(0, 0, 0, 0)
-        for title, combo in ((i18n.tr("Local Whisper model"), self._model),
-                             (i18n.tr("Local Whisper device"), self._device)):
-            label = QtWidgets.QLabel(title)
-            label.setBuddy(combo)
-            controls.addWidget(label)
-            controls.addWidget(combo)
-        row.addWidget(self._local)
-        manage = QtWidgets.QPushButton(i18n.tr("Manage Whisper models"))
-        manage.clicked.connect(self._manage_models)
-        row.addWidget(manage)
-        return group
-
     def _manage_models(self) -> None:
         """Manage the shared cache even when a hosted provider is selected."""
 
@@ -354,23 +321,12 @@ class ProfilesPage(QtWidgets.QWidget):
 
         library_whisper.ModelDialog(self._db, self._pipeline_busy, self).exec()
 
-    def _sync_models(self) -> None:
-        """Reveal device controls only for local transcription."""
-        speech = self._profiles.get(self._speech.currentData())
-        self._speech_model.setText(speech.spec.speech_model if speech else "")
-        self._speech_model.setVisible(bool(speech))
-        self._local.setVisible(speech is None)
-
-    def _populate(self, speech_id: str, selected: str = "") -> None:
+    def _populate(self, selected: str = "") -> None:
         """Refresh all uses of a profile, e.g. after changing its model."""
-        with QtCore.QSignalBlocker(self._list), QtCore.QSignalBlocker(self._speech):
-            self._speech.clear()
-            self._speech.addItem(i18n.tr("Local Whisper"), "")
+        with QtCore.QSignalBlocker(self._list):
             self._list.clear()
             for profile in self._profiles.values():
                 spec = profile.spec
-                if spec.speech_model:
-                    self._speech.addItem(f"{profile.name} · {spec.label}", profile.id)
                 model = ai_models.model_label(profile) if spec.text_model else "—"
                 if profile == ai_profiles.ENV and not self._has_key:
                     model = i18n.tr("Key missing")
@@ -392,10 +348,9 @@ class ProfilesPage(QtWidgets.QWidget):
                 self._list.resizeColumnToContents(idx)
                 width = self._list.columnWidth(idx)
                 self._list.setColumnWidth(idx, min(width + 10, self.fontMetrics().height() * (15 if idx == 3 else 11)))
-            self._speech.setCurrentIndex(max(0, self._speech.findData(speech_id)))
         self._orders.update_profiles()
+        self._speech.update_profiles()
         self._selection_changed()
-        self._sync_models()
         self._draft_changed()
 
     def _selected(self) -> ai_profiles.Profile | None:
@@ -449,24 +404,23 @@ class ProfilesPage(QtWidgets.QWidget):
             self._profiles[profile.id] = profile
             if key:
                 self._keys[profile.credential] = key
-            self._populate(self._speech.currentData(), profile.id)
+            self._populate(profile.id)
             break
         dialog.deleteLater()
 
     def _remove_profile(self) -> None:
-        """Stage a removal and return any affected role to its built-in choice."""
+        """Stage a removal and drop the account from every order."""
 
         profile = self._selected()
         if profile and profile != ai_profiles.ENV:
             del self._profiles[profile.id]
-            self._populate(self._speech.currentData())
+            self._populate()
 
     def values(self) -> tuple[ai_profiles.Settings, dict[str, str]]:
         """Return the chosen settings and the pending keys that are still referenced."""
         profiles = tuple(p for p in self._profiles.values() if p != ai_profiles.ENV)
         ids, overrides = self._orders.values()
-        settings = ai_profiles.Settings(profiles, ids, self._speech.currentData(), self._model.currentText(),
-                                        self._device.currentData(), overrides)
+        settings = ai_profiles.Settings(profiles, ids, *self._speech.values(), overrides)
         keys = {p.credential: self._keys[p.credential] for p in settings.profiles if p.credential in self._keys}
         return settings, keys
 

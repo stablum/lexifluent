@@ -1,7 +1,6 @@
-"""Verify settings persistence, provider routing, and resumable hosted Whisper."""
+"""Verify settings persistence, provider requests and the profile editor."""
 
 import argparse
-import base64
 import json
 import os
 import sys
@@ -16,17 +15,13 @@ from PySide6 import QtWidgets
 from lexifluent import ai_http
 from lexifluent import ai_profiles as profiles
 from lexifluent import claude_code
-from lexifluent import cli
 from lexifluent import i18n
 from lexifluent import library_ai_settings
 from lexifluent import library_db
 from lexifluent import openai_client
-from lexifluent import pipeline
 from lexifluent import provider_credentials
 from lexifluent import runlog
-from lexifluent import srt
 from lexifluent import translation_review
-from lexifluent import whisper_cloud
 
 
 def _profile(provider, name="Test", key="fake-test-key"):
@@ -96,7 +91,7 @@ class ProfileStorageTests(unittest.TestCase):
             db.initialize()
             provider = profiles.Provider.GROQ
             first = _profile(provider)
-            settings = profiles.Settings((first,), (first.id,), first.id, "small", "cpu")
+            settings = profiles.Settings((first,), (first.id,), (first.id,), "small", "cpu")
             keys = {}
             with mock.patch.multiple(profiles.provider_credentials, put=keys.__setitem__,
                                      get=keys.__getitem__, discard=keys.pop):
@@ -106,7 +101,7 @@ class ProfileStorageTests(unittest.TestCase):
                 profiles.save(db, replacement, {edited.credential: "replacement-secret"})
                 loaded = profiles.load(db)
                 self.assertEqual(loaded, replacement)
-                self.assertEqual(loaded.speech.api_key(), "replacement-secret")
+                self.assertEqual(loaded.speech_chain()[0].api_key(), "replacement-secret")
                 self.assertNotIn(first.credential, keys)
                 stored = db.setting("ai_provider_profiles", "")
                 self.assertNotIn("replacement-secret", stored)
@@ -365,96 +360,6 @@ class ProviderRequestTests(unittest.TestCase):
                 finally:
                     send.assert_called_once()
 
-    def test_cloud_clip_overlap_stitches_only_matching_audio(self):
-        """Keep the repeated phrase once at a seam, while preserving honest repetition."""
-
-        first = srt.SubtitleCue(477_380, 482_480, "does make a big difference and then we get that milder")
-        second = srt.SubtitleCue(477_500, 483_080, "make a big difference and then we get that milder Atlantic")
-        following = srt.SubtitleCue(483_080, 488_220, "flow coming in")
-        expected = srt.SubtitleCue(477_380, 483_080, "does make a big difference and then we get that milder Atlantic")
-        self.assertEqual(whisper_cloud._join_clips([[first], [second, following]]), [expected, following])
-        self.assertEqual(whisper_cloud._join_clips([[first, second]]), [first, second])
-        separate = second._replace(start_ms=483_000, end_ms=488_000)
-        self.assertEqual(whisper_cloud._join_clips([[first], [separate]]), [first, separate])
-        different = second._replace(text="Different words with overlapping timing.")
-        self.assertEqual(whisper_cloud._join_clips([[first], [different]]), [first, different])
-
-    def test_cloud_pipeline_resumes_without_local_whisper(self):
-        """A failed second upload preserves the first clip and never needs CUDA."""
-
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            video = root / "example.mkv"
-            video.touch()
-            argv = ["lexifluent_cli.py", "--video-file", str(video), "--no-play",
-                    "--no-transcription-review", "--no-reference-subs"]
-            with mock.patch.object(sys, "argv", argv):
-                args = cli.parse_args()
-            profile = _profile(profiles.Provider.GROQ)
-            args._ai_settings = profiles.Settings((profile,), speech_id=profile.id)
-
-            def extract(_video, path, *_args):
-                """Write one stable audio source revision for both attempts."""
-                if not path.exists():
-                    path.write_bytes(b"synthetic extracted audio")
-
-            def clip(command):
-                """Materialize a fake ffmpeg clip for the multipart body."""
-                command[-1].write_bytes(b"synthetic upload")
-
-            intro = " ".join((
-                "It is Tuesday, the eighth of December. I'm meteorologist Brian Shields here in Europe.",
-                "We are watching a change as winter begins, with some above average temperatures.",
-                "We are tracking the influence from El Nino, as well as snow and rain on the move.",
-                "We have a lot to cover about the temperatures as we work our way toward Christmas.",
-                "We are going to cover all of that in the video. Now let's take a look at the setup.",
-            ))
-            first = {"segments": [{"start": 2, "end": 30.96, "text": intro}]}
-            second = {"segments": [{"start": 5, "end": 7, "text": "Twee."}]}
-            with mock.patch.object(pipeline.media, "extract_audio", side_effect=extract), \
-                    mock.patch.object(pipeline.media, "probe_duration_ms", return_value=300_000), \
-                    mock.patch.object(pipeline.proc, "run", side_effect=clip), \
-                    mock.patch.object(pipeline.PipelineRunner, "_ensure_whisper_ready") as local, \
-                    mock.patch.object(pipeline.proc, "check_cuda") as cuda, \
-                    mock.patch.object(profiles.provider_credentials, "get", return_value="fake-test-key"), \
-                    mock.patch.object(ai_http.Request, "send", autospec=True,
-                                      side_effect=[first, RuntimeError("quota"), second]) as send:
-                with self.assertRaisesRegex(RuntimeError, "quota"):
-                    pipeline.run_pipeline(args, {}, root, root / "ignored.log")
-                self.assertEqual(len(list((root / "subtitles").glob("*.cloud-asr.json"))), 1)
-                self.assertEqual(pipeline.run_pipeline(args, {}, root, root / "ignored.log"), 0)
-                local.assert_not_called()
-                cuda.assert_not_called()
-            self.assertEqual(send.call_count, 3)
-            self.assertIn(b"synthetic upload", send.call_args.args[0].body)
-            self.assertFalse(list((root / "subtitles").glob("*.cloud-asr.json")))
-            cues = srt.parse_srt(video.with_suffix(".srt").read_text(encoding="utf-8"))
-            self.assertEqual(cues[0].start_ms, 2_000)
-            self.assertEqual(cues[-1].start_ms, 242_500)
-            opening = cues[:-1]
-            self.assertGreater(len(opening), 1)
-            self.assertEqual(" ".join(cue.text for cue in opening), intro)
-            self.assertEqual(opening[-1].end_ms, 35_960)  # Includes the configured gap extension.
-            for left, right in zip(opening, opening[1:]):
-                self.assertEqual(left.end_ms, right.start_ms)
-            for cue in opening:
-                self.assertLessEqual(srt.wrap_subtitle_text(cue.text, args.compact_line_width).count("\n"), 1)
-                self.assertLessEqual(min(cue.end_ms, 30_960) - cue.start_ms, 9_000)
-
-    def test_cloudflare_whisper_uses_timed_native_response(self):
-        """Workers AI receives base64 audio and returns seconds under result."""
-
-        profile = _profile(profiles.Provider.CLOUDFLARE)
-        document = {"success": True, "result": {"segments": [{"start": .4, "end": 1.2, "text": " Hallo. "}]}}
-        with mock.patch.object(profiles.provider_credentials, "get", return_value="fake-test-key"):
-            request = whisper_cloud._cloudflare_request(profile, "nl", b"sample audio")
-        self.assertIn(f"/accounts/{profile.account_id}/ai/run/", request.url)
-        payload = json.loads(request.body)
-        self.assertEqual(base64.b64decode(payload["audio"]), b"sample audio")
-        self.assertEqual(payload["language"], "nl")
-        entries = whisper_cloud._segments(document, profile.provider)
-        self.assertEqual(whisper_cloud._cues(entries, 2_000, 2_000, 5_000), [srt.SubtitleCue(2_400, 3_200, "Hallo.")])
-
 
 class ProfileEditorTests(unittest.TestCase):
     """Keep the text and transcription choices independent in the native editor."""
@@ -476,35 +381,41 @@ class ProfileEditorTests(unittest.TestCase):
         self.assertEqual(dialog._text_model.text(), "claude-haiku-5-5")
         self.assertEqual((profile.credential, key), ("", ""))
 
-    def test_selects_two_profiles_and_returns_to_local(self):
-        """Only speech-capable profiles appear alongside Local Whisper."""
+    def test_transcription_order_and_local_whisper(self):
+        """Rank several accounts for transcription, and return to this computer once the list is empty."""
 
         app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
         luna = _profile(profiles.Provider.FREEMODEL, "Luna access")
         groq = _profile(profiles.Provider.GROQ, "Whisper access")
         cloudflare = _profile(profiles.Provider.CLOUDFLARE, "Workers AI access")
-        settings = profiles.Settings((luna, groq, cloudflare), (), speech_id=cloudflare.id,
-                                     local_model="small", local_device="cpu")
+        settings = profiles.Settings((luna, groq, cloudflare), (), (cloudflare.id,), "small", "cpu")
         with mock.patch.object(profiles, "load", return_value=settings):
-            dialog = library_ai_settings.ProfilesPage(mock.Mock())
-        self.addCleanup(dialog.deleteLater)
-        self.assertEqual(dialog._speech.findData(luna.id), -1)
-        self.assertFalse(dialog._speech_model.isHidden())
-        self.assertEqual(dialog._speech_model.text(), cloudflare.spec.speech_model)
-        self.assertTrue(dialog._local.isHidden())
-        dialog._speech.setCurrentIndex(dialog._speech.findData(groq.id))
-        dialog._orders.append(luna.id)
+            page = library_ai_settings.ProfilesPage(mock.Mock())
+        self.addCleanup(page.deleteLater)
+        order = page._speech
+        self.assertEqual(page.values(), (settings, {}))
+        self.assertTrue(order._local.isHidden())
+        self.assertEqual([action.data() for action in order._menu.actions()], [groq.id])  # FreeModel has no Whisper.
+        order._menu.actions()[0].trigger()
+        self.assertEqual(page._feedback.text(), "Unsaved changes")
+        order._up.click()
+        page._orders.append(luna.id)
         app.processEvents()
-        selected, keys = dialog.values()
-        self.assertEqual((selected.chain()[0], selected.speech, keys), (luna, groq, {}))
-        self.assertEqual(dialog._speech_model.text(), groq.spec.speech_model)
-        self.assertIn(luna.spec.text_model, dialog._orders._list.item(0).text())
-        dialog._speech.setCurrentIndex(0)
-        local, _ = dialog.values()
-        self.assertIsNone(local.speech)
-        self.assertTrue(dialog._speech_model.isHidden())
-        self.assertFalse(dialog._local.isHidden())
-        self.assertEqual((local.local_model, local.local_device), ("small", "cpu"))
+        selected, keys = page.values()
+        self.assertEqual((selected.chain(), selected.speech_chain(), keys), ((luna,), (groq, cloudflare), {}))
+        self.assertIn(groq.spec.speech_model, order._list.item(0).text())
+        self.assertIn(luna.spec.text_model, page._orders._list.item(0).text())
+        page._select_profile(groq.id)
+        page._remove_profile()
+        self.assertEqual(page.values()[0].speech_ids, (cloudflare.id,))
+        order._remove.click()
+        self.assertEqual(page.values()[0].speech_chain(), ())
+        self.assertFalse(order._local.isHidden())
+        self.assertTrue(order._note.isHidden())
+        self.assertIn("Local Whisper transcribes on this computer.", order._empty.text())
+        order._model.setCurrentText("medium")
+        local, _ = page.values()
+        self.assertEqual((local.local_model, local.local_device), ("medium", "cpu"))
 
     def test_compare_providers_opens_help_without_editing_profile(self):
         """Browse all available plans while preserving a name and a draft key."""

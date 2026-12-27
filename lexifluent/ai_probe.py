@@ -33,7 +33,7 @@ class Target(NamedTuple):
         if self.role == resource_usage.Kind.TEXT:
             settings = settings._replace(text_ids=(self.profile.id,))
         elif self.role == resource_usage.Kind.TRANSCRIPTION:
-            settings = settings._replace(speech_id=self.profile.id)
+            settings = settings._replace(speech_ids=(self.profile.id,))
         with ai_profiles.snapshot(settings, draft_keys=keys):
             try:
                 if env:
@@ -123,4 +123,4 @@ class Target(NamedTuple):
             stream.setparams((1, 2, 16_000, 0, "NONE", "not compressed"))
             stream.writeframes(bytes(32_000))
         work = ai_http.Work(self.role, self.profile.spec.speech_model, audio_ms=1000)
-        whisper_cloud.transcribe_clip(self.profile, "en", audio.getvalue(), work, timeout=30, retries=0)
+        whisper_cloud.transcribe_clip(self.profile, "en", audio.getvalue(), work, whisper_cloud.Effort(30, 0))

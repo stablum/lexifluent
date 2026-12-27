@@ -1,10 +1,10 @@
-"""Apply quota and retry boundaries around adaptive text selection."""
+"""Apply quota and retry boundaries around adaptive provider selection, for text and transcription."""
 
 import contextlib
 import logging
 import time
 
-from lexifluent import ai_health, ai_http, ai_performance, ai_profiles, task_cancel
+from lexifluent import ai_health, ai_http, ai_performance, ai_profiles, resource_usage, task_cancel
 
 
 _LOG = logging.getLogger(__name__)
@@ -29,21 +29,50 @@ def recovery(error: Exception) -> float | None:
         return None
     if error.status not in {402, 429}:
         return 0 if error.outage else None
-    chain = ai_profiles.text_chain(ai_profiles.for_purpose(None, ai_profiles.Purpose.PRACTICE))
+    return _wait(ai_profiles.text_chain(ai_profiles.for_purpose(None, ai_profiles.Purpose.PRACTICE)), error)
+
+
+def _wait(chain, error) -> float:
+    """Count the seconds until a limited order accepts work again, e.g. 40 for the first of two accounts to recover."""
     if len(chain) > 1:
         return ai_health.current.cooldown(chain)
     # A single profile has no recorded cooldown, so read its own reply.
     return _deadline(chain[0] if chain else ai_profiles.ENV, error) - time.time()
 
 
+def outlast(chain, send, patience: float, report=None):
+    """Repeat a job while every profile is limited, e.g. until Groq accepts another audio clip.
+
+    It gives up at once if no profile recovers within `patience` seconds, e.g. after a daily allowance ran out.
+    """
+    end = time.monotonic() + patience
+    while True:
+        try:
+            return send()
+        except ai_http.RequestError as exc:
+            if exc.status not in {402, 429}:
+                raise
+            # Another worker's request can end at any moment, so check a busy profile every second.
+            pause = max(1, _wait(chain, exc))
+            if time.monotonic() + pause > end:
+                raise
+        if report:
+            report(pause)
+        if control := task_cancel.current():
+            control.delay(pause)
+        else:
+            time.sleep(pause)
+
+
 def route(chain, send, *, task=ai_profiles.Purpose.TRANSLATION, usable=None, size=0):
     """Try each selected profile at most once, e.g. switch free hosts after an outage.
 
-    The input size in characters lets the router compare small and large batches fairly.
+    The input size, in characters or milliseconds of audio, lets the router compare small and large batches fairly.
     """
     pinned = len(chain) == 1
-    # One malformed exercise response can move to a free peer within the same time budget.
-    retry_format = task == ai_profiles.Purpose.PRACTICE and ai_http.remaining() < float("inf")
+    # One malformed exercise response can move to a free peer within the same time budget. So can one audio clip.
+    practising = task == ai_profiles.Purpose.PRACTICE and ai_http.remaining() < float("inf")
+    retry_format = practising or task == resource_usage.Kind.TRANSCRIPTION
     task = ai_performance.task(task)
     router = ai_health.current
     pending = list(chain)
@@ -74,7 +103,7 @@ def route(chain, send, *, task=ai_profiles.Purpose.TRANSLATION, usable=None, siz
                 result = send(profile)
             invalid = usable is not None and not usable(profile, result)
             if invalid and retry_format and backup:
-                raise ai_http.InvalidOutput("Invalid practice response")
+                raise ai_http.InvalidOutput("Invalid provider response")
         except ai_http.InvalidOutput as exc:
             status = 0
             invalid = True
@@ -83,7 +112,7 @@ def route(chain, send, *, task=ai_profiles.Purpose.TRANSLATION, usable=None, siz
             retry_format = False
             pending = list(choice.peers)
             last = exc
-            _LOG.info("Switching practice provider after malformed output from %s", profile.spec.label)
+            _LOG.info("Switching provider after malformed output from %s", profile.spec.label)
         except ai_http.RequestError as exc:
             status = exc.status or 0
             if pinned:
@@ -97,7 +126,7 @@ def route(chain, send, *, task=ai_profiles.Purpose.TRANSLATION, usable=None, siz
                     raise
                 # Once a non-quota error occurs, even a later 429 cannot trigger paid spillover.
                 pending = list(choice.peers)
-                _LOG.info("Switching text provider after %s failed (%s)",
+                _LOG.info("Switching provider after %s failed (%s)",
                           profile.spec.label, status or type(exc).__name__)
             last = exc
         except RuntimeError:
@@ -116,7 +145,7 @@ def route(chain, send, *, task=ai_profiles.Purpose.TRANSLATION, usable=None, siz
                 ai_performance.record(profile, task, elapsed, status, invalid=invalid)
     if last:
         raise last
-    raise ai_http.RequestError("All selected text providers are waiting for quota or rate limits to reset.", status=429)
+    raise ai_http.RequestError("All selected AI providers are waiting for quota or rate limits to reset.", status=429)
 
 
 def _transient(error, timed):
