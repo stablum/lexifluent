@@ -195,12 +195,13 @@ class RequestTests(unittest.TestCase):
         second = srt.SubtitleCue(477_500, 483_080, "make a big difference and then we get that milder Atlantic")
         following = srt.SubtitleCue(483_080, 488_220, "flow coming in")
         expected = srt.SubtitleCue(477_380, 483_080, "does make a big difference and then we get that milder Atlantic")
-        self.assertEqual(whisper_cloud._join_clips([[first], [second, following]]), [expected, following])
+        # The third clip starts at minute 8, so the first one stays empty here.
+        self.assertEqual(whisper_cloud._join_clips([[], [first], [second, following]]), [expected, following])
         self.assertEqual(whisper_cloud._join_clips([[first, second]]), [first, second])
         separate = second._replace(start_ms=483_000, end_ms=488_000)
-        self.assertEqual(whisper_cloud._join_clips([[first], [separate]]), [first, separate])
+        self.assertEqual(whisper_cloud._join_clips([[], [first], [separate]]), [first, separate])
         different = second._replace(text="Different words with overlapping timing.")
-        self.assertEqual(whisper_cloud._join_clips([[first], [different]]), [first, different])
+        self.assertEqual(whisper_cloud._join_clips([[], [first], [different]]), [first, different])
 
     def test_misheard_edges_do_not_repeat_a_sentence(self):
         """Replay a live Groq run, where the first clip ended inside the word "starts"."""
@@ -210,7 +211,8 @@ class RequestTests(unittest.TestCase):
         left = srt.SubtitleCue(6_060, 12_500, f"{ticket} {museum} start")
         right = srt.SubtitleCue(8_100, 13_540, f"{museum} starts half an hour later.")
         expected = srt.SubtitleCue(6_060, 13_540, f"{ticket} {museum} starts half an hour later.")
-        self.assertEqual(whisper_cloud._join_clips([[left], [right]]), [expected])
+        with mock.patch.object(whisper_cloud, "_CHUNK_MS", 10_000):
+            self.assertEqual(whisper_cloud._join_clips([[left], [right]]), [expected])
         # The second clip can mishear its start as well, and the shared words can be a small part of a long sentence.
         intro = "After lunch we walk through the old harbour, where people from the whole region"
         left = srt.SubtitleCue(228_000, 242_500, f"{intro} come to buy fresh bread every sing")
@@ -218,6 +220,11 @@ class RequestTests(unittest.TestCase):
         joined, = whisper_cloud._join_clips([[left], [right]])
         ending = "come to buy fresh bread every single week, and most of them stay for coffee."
         self.assertEqual(joined, srt.SubtitleCue(228_000, 251_000, f"{intro} {ending}"))
+        # The rest of a cut word can equal a later word, e.g. "an" from "and" before "an hour".
+        left = srt.SubtitleCue(236_000, 242_500, "The museum opens an")
+        right = srt.SubtitleCue(237_500, 246_000, "The museum opens and after an hour it closes.")
+        joined, = whisper_cloud._join_clips([[left], [right]])
+        self.assertEqual(joined.text, right.text)
 
     def test_clips_may_divide_the_shared_audio_differently(self):
         """Join one cue with several in either direction, and keep the cues around them."""
@@ -232,6 +239,37 @@ class RequestTests(unittest.TestCase):
         whole = srt.SubtitleCue(237_500, 245_000, "Please wait here. Thank you. The next one leaves at nine.")
         expected = [parts[0], srt.SubtitleCue(239_000, 245_000, "Thank you. The next one leaves at nine.")]
         self.assertEqual(whisper_cloud._join_clips([[before, *parts], [whole, after]]), [before, *expected, after])
+
+    def test_sentence_divided_differently_is_not_lost(self):
+        """Replay a live Groq run in which both clips once left the ticket sentence to each other."""
+
+        museum = "On Tuesday the museum opens at 10 o'clock"
+        tour = "and the first tour starts half an hour later."
+        replies = ([{"start": 0, "end": 5.06, "text": "Good morning."},
+                    {"start": 6.08, "end": 10.5, "text": f"Please keep your ticket ready. {museum}."}],
+                   [{"start": 0, "end": 2, "text": "Please keep your ticket ready."},
+                    {"start": 2, "end": 8, "text": f"{museum}, {tour}"}])
+        with mock.patch.object(whisper_cloud, "_CHUNK_MS", 8_000):
+            clips = [whisper_cloud._Window.at(idx, 27_090).cues(reply) for idx, reply in enumerate(replies)]
+            joined = whisper_cloud._join_clips(clips)
+        self.assertEqual(joined, [srt.SubtitleCue(0, 5_060, "Good morning."), srt.SubtitleCue(
+            6_080, 13_500, f"Please keep your ticket ready. {museum}, {tour}")])
+
+    def test_sentence_heard_by_one_clip_is_kept(self):
+        """Use the other clip when Whisper skips a sentence on either side of the cut, or hears different words."""
+
+        opening = srt.SubtitleCue(230_000, 238_600, "We walk along the harbour to the station.")
+        closing = srt.SubtitleCue(241_400, 246_000, "The next train leaves at nine.")
+        heard_right = [srt.SubtitleCue(237_500, 238_600, "to the station."), closing]
+        heard_left = [opening, srt.SubtitleCue(241_400, 242_500, "The next train")]
+        for middle in (srt.SubtitleCue(238_900, 239_900, "Mind the step."), srt.SubtitleCue(240_100, 241_100, "Mind the step.")):
+            for left, right in ((sorted([*heard_left, middle]), heard_right), (heard_left, sorted([*heard_right, middle]))):
+                with self.subTest(start=middle.start_ms, first_clip=middle in left):
+                    text = " ".join(cue.text for cue in whisper_cloud._join_clips([left, right]))
+                    self.assertEqual(text, f"{opening.text} {middle.text} {closing.text}")
+        # Neither version lies on its own side of the cut and no word matches, so one of them has to stand.
+        left, right = srt.SubtitleCue(239_500, 241_500, "Watch out!"), srt.SubtitleCue(238_500, 241_300, "Look there.")
+        self.assertEqual(whisper_cloud._join_clips([[left], [right]]), [left])
 
     def test_spoken_echo_is_kept(self):
         """Two speakers can really say the same words, so the shared audio must be long enough to contain them."""
@@ -313,5 +351,7 @@ class RequestTests(unittest.TestCase):
         self.assertEqual(base64.b64decode(payload["audio"]), b"sample audio")
         self.assertEqual(payload["language"], "nl")
         entries = whisper_cloud._segments(document, profile.provider)
-        window = whisper_cloud._Window(2_000, 5_000, 2_000, 3_000)
+        window = whisper_cloud._Window(2_000, 3_000)
         self.assertEqual(window.cues(entries), [srt.SubtitleCue(2_400, 3_200, "Hallo.")])
+        late = [{"start": 2.5, "end": 12, "text": "Dag."}, {"start": 3.2, "end": 4, "text": "Later."}]
+        self.assertEqual(window.cues(late), [srt.SubtitleCue(4_500, 5_000, "Dag.")])  # The clip ends after 3 s.

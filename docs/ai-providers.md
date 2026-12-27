@@ -359,8 +359,9 @@ from corrections that require audio confirmation.
 
 Neighboring clips sent to hosted Whisper share about five seconds, so that both
 hear the speech around a cut. Lexifluent compares their words there and keeps
-the shared speech once, even if a clip misheard a word at its edge. If the words
-differ too much, both versions stay. Long hosted segments are split
+the shared speech once, even if a clip misheard a word at its edge. A sentence
+that only one of them caught stays as well. If the words differ too much to
+compare, each clip decides about its own side of the cut. Long hosted segments are split
 at phrase boundaries into up to two lines before review and translation.
 Internal split times are estimated within the original segment. Cue
 compaction also keeps merged cues within two lines. Provider limits and billing
