@@ -151,8 +151,10 @@ The question list in sentence translation, dictation, verb practice and reading
 and listening comprehension adjusts to the rendered numbers and status symbols,
 including bold unseen feedback, and reserves space for the scrollbar.
 The narrow rail shows unanswered, queued, checking, failed, correct/wrong and
-unseen-correction states. Revisit earlier questions without changing submitted
-answers. After the last submission, unseen corrections are offered first; clicking
+unseen-correction states. Unseen corrections
+[blink until you open them](practice.md#whole-sentence-translation-practice). Revisit
+earlier questions without changing submitted answers. After the last submission,
+unseen corrections are offered first; clicking
 through an old correction walks the next question rather than skipping to the end.
 Unsubmitted drafts and review positions survive closing the window.
 

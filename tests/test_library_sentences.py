@@ -44,13 +44,77 @@ from lexifluent import sentence_stats
 class MarkerTests(unittest.TestCase):
     """Check the shared history list with real Qt layout, e.g. a compact laptop."""
 
+    @staticmethod
+    def _rows(count: int) -> list[dict]:
+        """Build visited questions without answers, e.g. for a round of fifty."""
+
+        return [dict(id=i, ordinal=i, answer_text=None, outcome=None, state=None,
+                     viewed_at=None, shown_at=1, session_status="active", error=None, retry_at=None)
+                for i in range(1, count + 1)]
+
+    def test_unread_corrections_blink_until_opened(self):
+        """Alternate solid and plain rows only for new feedback, e.g. never for an answer already read."""
+
+        app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+        self.addCleanup(app.setCursorFlashTime, app.cursorFlashTime())
+        app.setCursorFlashTime(200)
+        rows = self._rows(4)
+        rows[0].update(answer_text="ok", outcome="correct", viewed_at=1)
+        rows[1].update(answer_text="ok", state="checking")
+        rows[2].update(answer_text="ok", state="failed")
+        rail = library_sentence_review.QuestionRail()
+        self.addCleanup(rail.close)
+        rail.resize(82, 320)
+
+        def solid() -> list[int]:
+            """List the questions whose row is filled with its own marker colour."""
+
+            image = rail.viewport().grab().toImage()
+            ratio = image.devicePixelRatio()
+            found = []
+            for idx in range(rail.count()):
+                # Sample above the text, inside the row's margin.
+                point = rail.visualItemRect(rail.item(idx)).topLeft() + QtCore.QPoint(20, 5)
+                if image.pixelColor(point * ratio) == rail.item(idx).foreground().color():
+                    found.append(idx + 1)
+            return found
+
+        def wait(expected: list[int]) -> None:
+            """Let the real timer reach one half of the blink."""
+
+            deadline = time.monotonic() + 5
+            while solid() != expected and time.monotonic() < deadline:
+                QtTest.QTest.qWait(10)
+            self.assertEqual(solid(), expected)
+
+        rail.refresh(rows, 4)
+        rail.show()
+        self.assertEqual(solid(), [])
+        self.assertFalse(rail._blink.isActive())
+        rows[1].update(outcome="wrong", state=None)
+        rail.refresh(rows, 4)
+        for expected in ([2], [], [2]):
+            wait(expected)
+        rail.hide()
+        self.assertFalse(rail._blink.isActive())
+        rail.show()
+        self.assertEqual(solid(), [2])
+        rows[1]["viewed_at"] = 2
+        rail.refresh(rows, 2)
+        self.assertEqual(solid(), [])
+        self.assertFalse(rail._blink.isActive())
+        # A learner who turned off the blinking text cursor gets a steady highlight.
+        app.setCursorFlashTime(0)
+        rows[1]["viewed_at"] = None
+        rail.refresh(rows, 4)
+        self.assertEqual(solid(), [2])
+        self.assertFalse(rail._blink.isActive())
+
     def test_scrolling_markers_fit(self):
         """Keep two digits and feedback visible, e.g. after enlarging exercise text."""
 
         app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
-        rows = [dict(id=i, ordinal=i, answer_text=None, outcome=None, state=None,
-                     viewed_at=None, shown_at=1, session_status="active", error=None, retry_at=None)
-                for i in range(1, 51)]
+        rows = self._rows(50)
         rows[-1].update(answer_text="ok", outcome="correct")
         for comprehension in (False, True):
             rail = library_sentence_review.QuestionRail(comprehension=comprehension)

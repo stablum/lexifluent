@@ -253,6 +253,32 @@ class ReviewEdit(written.SentenceEdit):
         show_tip(matching, global_pos, self.viewport())
 
 
+class _FlashDelegate(QtWidgets.QStyledItemDelegate):
+    """Swap text and background colours of unread rows; e.g. a new ✕ turns into a solid red row without changing width."""
+
+    UNSEEN = QtCore.Qt.ItemDataRole.UserRole + 1  # Marks a row whose correction has not been opened.
+    lit = False  # Whether the current half of the blink shows the solid colour.
+
+    def paint(self, painter: QtGui.QPainter, option: QtWidgets.QStyleOptionViewItem, index: QtCore.QModelIndex) -> None:
+        """Fill the row first, because Qt ignores item backgrounds under the rail's padded item style."""
+
+        if self.lit and index.data(self.UNSEEN):
+            painter.save()
+            painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+            painter.setPen(QtCore.Qt.PenStyle.NoPen)
+            painter.setBrush(index.data(QtCore.Qt.ItemDataRole.ForegroundRole))
+            painter.drawRoundedRect(option.rect.adjusted(2, 2, -2, -2), 5, 5)
+            painter.restore()
+        super().paint(painter, option, index)
+
+    def initStyleOption(self, option: QtWidgets.QStyleOptionViewItem, index: QtCore.QModelIndex) -> None:
+        """Write in the rail's own background colour over the fill, e.g. dark text on green."""
+
+        super().initStyleOption(option, index)
+        if self.lit and index.data(self.UNSEEN):
+            option.palette.setColor(QtGui.QPalette.ColorRole.Text, library_theme.color("#171e29"))
+
+
 class QuestionRail(QtWidgets.QListWidget):
     """Provide a narrow clickable question history; e.g. symbols distinguish queued, checking and corrected answers without a large legend."""
 
@@ -270,6 +296,40 @@ class QuestionRail(QtWidgets.QListWidget):
                           "QListWidget::item {padding:9px 4px;border-radius:5px;} "
                           "QListWidget::item:selected {background:#33465e;border:1px solid #93b4db;}")
         self.itemClicked.connect(lambda item: self.chosen.emit(item.data(QtCore.Qt.ItemDataRole.UserRole)))
+        self._flash = _FlashDelegate(self)
+        self.setItemDelegate(self._flash)
+        self._blink = QtCore.QTimer(self)
+        self._blink.timeout.connect(self._toggle)
+
+    def _toggle(self) -> None:
+        """Show the other half of the blink on all unread rows together."""
+
+        self._flash.lit = not self._flash.lit
+        self.viewport().update()
+
+    def _sync_blink(self) -> None:
+        """Blink while unread corrections are on screen, without restarting when another answer changes."""
+
+        unseen = any(self.item(idx).data(_FlashDelegate.UNSEEN) for idx in range(self.count()))
+        if not (unseen and self.isVisible()):
+            self._blink.stop()
+        elif not self._blink.isActive():
+            self._flash.lit = True
+            # Follow the system's text cursor; where its blinking is turned off, the rows stay solid instead.
+            if (period := QtGui.QGuiApplication.styleHints().cursorFlashTime()) > 0:
+                self._blink.start(period // 2)
+
+    def showEvent(self, event: QtGui.QShowEvent) -> None:
+        """Start with solid rows, e.g. when returning to a page whose corrections arrived meanwhile."""
+
+        super().showEvent(event)
+        self._sync_blink()
+
+    def hideEvent(self, event: QtGui.QHideEvent) -> None:
+        """Rest on other pages, e.g. while the app waits in the tray."""
+
+        super().hideEvent(event)
+        self._sync_blink()
 
     def _fit_markers(self) -> None:
         """Reserve scrollbar space even before layout, e.g. when opening a long round."""
@@ -309,6 +369,7 @@ class QuestionRail(QtWidgets.QListWidget):
             unseen = bool(row["outcome"] in {"correct", "wrong"} or row.get('feedback_ready')) and row["viewed_at"] is None
             item = QtWidgets.QListWidgetItem(f"{pointer} {row['ordinal']:02} {symbol}{'•' if unseen else ''}")
             item.setData(QtCore.Qt.ItemDataRole.UserRole, row["id"])
+            item.setData(_FlashDelegate.UNSEEN, unseen)
             library_theme.item_color(self, item, color)
             consulted = i18n.tr(' · Not viewed yet') if unseen else (i18n.tr(' · Viewed') if row["viewed_at"] is not None else "")
             hint = i18n.tr('Question {ordinal} · {title}{consulted}', ordinal=row['ordinal'], title=title, consulted=consulted)
@@ -325,3 +386,4 @@ class QuestionRail(QtWidgets.QListWidget):
                 self.setCurrentItem(item)
         self._fit_markers()
         self.verticalScrollBar().setValue(scroll)
+        self._sync_blink()
