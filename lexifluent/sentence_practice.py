@@ -5,6 +5,7 @@ Example: a wrong superlative can fail form recall while preserving credit for th
 
 from __future__ import annotations
 
+import difflib
 import enum
 import re
 from typing import Literal
@@ -224,6 +225,13 @@ class WordResult(practice.Content):
 
         return self.meaning_correct and self.form_correct is not False
 
+    def excuse(self) -> None:
+        """Drop a failure that no mistake supports, without inventing credit for its form, e.g. of an accepted synonym."""
+
+        self.meaning_correct, self.form_correct = True, None
+        for form in self.forms:
+            form.correct = form.correct or None
+
 
 class Error(practice.Content):
     """Attach a concrete correction only to affected targets; e.g. a supporting-word mistake can have no saved word IDs."""
@@ -240,6 +248,10 @@ class WrongLanguage(ValueError):
     """Mark a grade that corrects into the prompt's language, e.g. German feedback on a requested Italian answer."""
 
 
+class UnlistedChange(ValueError):
+    """Mark a correction that silently alters the answer, e.g. 'auf der' for 'auf die' without a finding."""
+
+
 class Grade(practice.Content):
     """Persist whole-sentence correctness plus diagnostic word/form evidence; e.g. uncertain judgments stay pending."""
 
@@ -251,18 +263,6 @@ class Grade(practice.Content):
     words: list[WordResult] = pd.Field(min_length=1, max_length=3)
     errors: list[Error] = pd.Field(max_length=15)
     vocabulary: list[learning.Correction] = pd.Field(max_length=10)
-
-    @classmethod
-    def for_targets(cls, targets: list[dict]) -> type[Grade]:
-        """Constrain the wire format to saved targets, e.g. one noun cannot acquire extra tense results."""
-        ids = tuple(word["word_id"] for word in targets)
-        features = tuple(dict.fromkeys(f for word in targets for f in word["features"]))
-        counts = [len(word["features"]) for word in targets]
-        form = pd.create_model("FormResult", __base__=FormResult, feature=(Literal[features], ...))
-        bounds = pd.Field(min_length=min(counts), max_length=max(counts))
-        word = pd.create_model("WordResult", __base__=WordResult, word_id=(Literal[ids], ...), forms=(list[form], bounds))
-        size = pd.Field(min_length=len(ids), max_length=len(ids))
-        return pd.create_model("Grade", __base__=cls, words=(list[word], size))
 
     def orient(self, source: str, target: str) -> None:
         """Recover unambiguous wrong-language feedback from the audited pair, e.g. a wholly unrelated answer."""
@@ -304,6 +304,25 @@ class Grade(practice.Content):
         complete = cited == {source} or all(w[forms] and set(w[forms]) <= cited for w in exercise["words"])
         if self.corrected == target and complete:
             error.word_ids = [w.word_id for w in self.words]
+
+    def reconcile_targets(self, document: dict) -> None:
+        """Settle a failed word that no error cites, e.g. a right 'überstehen' in a sentence that fails for 'in Büro'."""
+
+        key = "learning_forms" if document["direction"] == "to_learning" else "reference_forms"
+        saved = {word["word_id"]: [verb_practice.normalized(form) for form in word[key]] for word in document["exercise"]["words"]}
+        cited = {word_id for error in self.errors for word_id in error.word_ids}
+        texts = [verb_practice.normalized(text) for text in (document["learner_answer"], self.corrected)]
+        for word in self.words:
+            forms = saved.get(word.word_id)
+            if word.correct or word.word_id in cited or not forms:
+                continue
+            naming = (error for error in self.errors if any(
+                f" {form} " in f" {verb_practice.normalized(text)} " for form in forms for text in (error.evidence, error.correction)))
+            if error := next(naming, None):
+                error.word_ids.append(word.word_id)
+            elif all(f" {form} " in f" {text} " for form in forms for text in texts):
+                word.excuse()
+        self.correct = not self.errors and all(word.correct for word in self.words)
 
     def check(self, answer: str, content: dict, direction: str) -> None:
         """Reject fabricated or inconsistent diagnostics; e.g. a whole-sentence failure cannot blindly punish unrelated words."""
@@ -352,3 +371,86 @@ class Grade(practice.Content):
                 raise ValueError("An inflection result contradicts its word grade")
             if not word.correct and word.word_id not in affected:
                 raise ValueError("Each failed target needs a specific correction")
+
+
+def small_differences(answer: str, approved: str) -> list[dict[str, str]]:
+    """Single out at most two changed words without showing the approved sentence, e.g. 'auf die' where it has 'auf der'."""
+
+    own, other = answer.split(), approved.split()
+    keys = [[verb_practice.normalized(word) for word in text] for text in (own, other)]
+    ops = [op[1:] for op in difflib.SequenceMatcher(None, *keys, autojunk=False).get_opcodes() if op[0] != "equal"]
+    if sum(max(b - a, d - c) for a, b, c, d in ops) > 2:
+        return []
+    return [dict(learner=" ".join(own[a:b]), approved=" ".join(other[c:d])) for a, b, c, d in ops]
+
+
+class Finding(Error):
+    """Weigh a difference before calling it a mistake, e.g. 'in' is also right where the example has 'con'."""
+
+    learner_wording: Literal["wrong", "also_right"]
+
+
+class Assessment(practice.Content):
+    """Ask for findings and no verdict, since a grader that starts with "wrong" invents reasons, e.g. to replace a synonym."""
+
+    errors: list[Finding] = pd.Field(max_length=15)
+    words: list[WordResult] = pd.Field(min_length=1, max_length=3)
+    corrected: str = pd.Field(min_length=3, max_length=1000)
+    corrected_meaning: str = pd.Field(min_length=3, max_length=1000)
+    explanation: str = pd.Field(min_length=3, max_length=1500)
+    vocabulary: list[learning.Correction] = pd.Field(max_length=10)
+    confident: bool
+
+    @classmethod
+    def for_targets(cls, targets: list[dict]) -> type[Assessment]:
+        """Constrain the wire format to saved targets, e.g. one noun cannot acquire extra tense results."""
+        ids = tuple(word["word_id"] for word in targets)
+        features = tuple(dict.fromkeys(f for word in targets for f in word["features"]))
+        counts = [len(word["features"]) for word in targets]
+        form = pd.create_model("FormResult", __base__=FormResult, feature=(Literal[features], ...))
+        bounds = pd.Field(min_length=min(counts), max_length=max(counts))
+        word = pd.create_model("WordResult", __base__=WordResult, word_id=(Literal[ids], ...), forms=(list[form], bounds))
+        size = pd.Field(min_length=len(ids), max_length=len(ids))
+        return pd.create_model("Assessment", __base__=cls, words=(list[word], size))
+
+    def _mistake(self, item: Finding, answer: str) -> Finding | None:
+        """Reduce a rewritten sentence to its one change, e.g. a missing 'duro', or refuse it for naming no mistake."""
+
+        texts = (answer, self.corrected, item.evidence, item.correction)
+        old, new, evidence, correction = (verb_practice.normalized(text) for text in texts)
+        if correction != new or evidence not in {"", old}:
+            return item if evidence != correction else None
+        changes = small_differences(answer, self.corrected)
+        if len(changes) == 1 and changes[0]["approved"]:
+            return item.model_copy(update=dict(evidence=changes[0]["learner"], correction=changes[0]["approved"]))
+        # Only an unrelated answer is wrong as a whole.
+        words = set(old.split())
+        return item if evidence == old and 2 * len(words & set(new.split())) < len(words) else None
+
+    def grade(self, answer: str) -> Grade:
+        """Count only real mistakes, e.g. an equally good preposition returns to the corrected sentence."""
+
+        wrong = [item for item in self.errors if item.learner_wording == "wrong"]
+        named = [mistake for item in wrong if (mistake := self._mistake(item, answer))]
+        mistakes = list({(item.evidence, item.correction): item for item in named}.values())
+        if self.confident and wrong and not mistakes:
+            raise ValueError("An error repeats the whole corrected sentence without naming a mistake. As evidence copy only the "
+                             "learner's wrong words, or as correction give only the missing words. If nothing is wrong, list no error.")
+        failed = {word_id for item in wrong for word_id in item.word_ids}
+        excused, corrected, rewrite = set(), self.corrected, verb_practice.normalized(self.corrected)
+        for item in self.errors:
+            if item.learner_wording == "also_right":
+                excused.update(set(item.word_ids) - failed)
+                own = answer if verb_practice.normalized(item.correction) == rewrite else item.evidence
+                if own and own in answer:
+                    corrected = re.sub(rf"(?<!\w){re.escape(item.correction)}(?!\w)", lambda _, own=own: own, corrected, count=1)
+        if self.confident and not mistakes and verb_practice.normalized(corrected) != verb_practice.normalized(answer):
+            raise UnlistedChange(f"corrected changes the learner's sentence to {corrected!r}, but errors lists no wrong wording. "
+                                 "Add each changed, added or removed wording to errors and judge it as wrong or also_right.")
+        words = [word.model_copy(deep=True) for word in self.words]
+        for word in words:
+            if word.word_id in excused and not word.correct:
+                word.excuse()
+        fields = self.model_dump(exclude={"errors", "words"}) | dict(corrected=corrected, words=[word.model_dump() for word in words])
+        errors = [item.model_dump(exclude={"learner_wording"}) for item in mistakes]
+        return Grade(correct=not errors and all(word.correct for word in words), errors=errors, **fields)

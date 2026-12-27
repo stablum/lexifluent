@@ -323,14 +323,14 @@ class SharedLearningTests(unittest.TestCase):
         bad = self._fix().model_copy(update={"reference_text":["not in the source"]})
         grade.vocabulary = [bad]
         repaired = learning.Corrections(vocabulary=[self._fix()])
-        request.side_effect = [{"output_text":grade.model_dump_json()}, {"output_text":repaired.model_dump_json()}]
+        request.side_effect = [sentence_fixtures.response(grade), {"output_text":repaired.model_dump_json()}]
         document = {"direction":row["direction"],"exercise":row["content"],"learner_answer":row["answer_text"]}
         result = sentence_generate.SentenceGenerator(pair=language_pairs.DEFAULT).grade(document)
         self.assertEqual(result.errors,grade.errors)
         self.assertEqual(result.words,grade.words)
         self.assertEqual(result.vocabulary,repaired.vocabulary)
         names = [call.args[1]["text"]["format"]["name"] for call in request.call_args_list]
-        self.assertEqual(names,["grade","corrections"])
+        self.assertEqual(names,["assessment","corrections"])
 
     def test_due_failed_word_is_not_hidden_by_cached_new_questions(self) -> None:
         """Keep caching subordinate to spaced review; e.g. newly discovered veilig cannot be starved by a stock of easy unseen words."""

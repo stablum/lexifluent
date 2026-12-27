@@ -5,6 +5,8 @@ Example: tests can miss a superlative without failing bicycle or conditional-ver
 
 from __future__ import annotations
 
+import json
+
 from tests import verb_fixtures
 from lexifluent import practice
 from lexifluent import sentence_practice as sentences
@@ -35,6 +37,19 @@ def options(**changes) -> sentences.Options:
     """Use every fixture word in one natural sentence; e.g. a specific-error test never depends on random companion selection."""
 
     return sentences.Options(count=1, words=3, scene="shopping", **changes)
+
+
+def assessment(grade: sentences.Grade) -> dict:
+    """Turn a grade back into the provider's findings; e.g. every stored error was wrong wording."""
+
+    errors = [error.model_dump() | {"learner_wording": "wrong"} for error in grade.errors]
+    return grade.model_dump(exclude={"correct"}) | {"errors": errors}
+
+
+def response(grade: sentences.Grade) -> dict:
+    """Encode the real strict-schema response boundary; e.g. tests validate both JSON and semantic diagnostics."""
+
+    return {"output_text": json.dumps(assessment(grade))}
 
 
 class FakeSentenceProvider:

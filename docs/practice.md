@@ -1021,7 +1021,20 @@ When a Dutch translation correction identifies a definite article, adjective
 ending, or fixed preposition mistake, choose **Practise this grammar…** beside
 the feedback to open the corresponding topic in [Grammar practice](#dutch-grammar-practice).
 
-Valid synonyms and natural alternative phrasing are accepted. In English → Dutch,
+Valid synonyms and natural alternative phrasing are accepted. The grader
+compares your sentence with the source and does not see the stored translation,
+because models tend to correct towards it. They get it only if their own
+correction fails the review described below. If your answer differs from the
+stored translation by only one or two words, the grader is pointed to those
+words, for example to a wrong case ending. The grader explains each difference
+first and then marks it as wrong or also right. Lexifluent derives the verdict
+from that list. A synonym, another natural preposition or a different
+construction costs nothing and stays in the corrected sentence. The grader has
+to try again if its corrected sentence contains a change that it did not list,
+or if an error only repeats the whole sentence without naming a mistake. A
+saved word fails only if one of the listed mistakes concerns it.
+
+In English → Dutch,
 using a different valid Dutch synonym earns sentence credit but does not certify
 recall of the saved lexeme; that word stays eligible for vocabulary review.
 English synonyms in Dutch → English can demonstrate comprehension normally.
@@ -1058,7 +1071,7 @@ sentence cannot serve as the translation when the audited texts differ.
 Persistent disagreement, uncertainty and unresolved provider failures leave
 the saved attempt pending for **Retry correction**. They do not lower your
 score. [Adaptive text routing](ai-providers.md#adaptive-text-routing) picks the
-provider for the retry. New translation corrections record grading policy version 11.
+provider for the retry. New translation corrections record grading policy version 12.
 
 The first typed attempt and its queue entry commit **together before correction
 starts**. One application-owned worker corrects queued sentences in submission

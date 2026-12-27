@@ -346,7 +346,7 @@ class SentenceFlowTests(unittest.TestCase):
         def generate(_args, profile, _payload):
             """Reply instantly from both accounts, e.g. so response speed cannot favor the new one."""
             calls.append(profile)
-            return {"output_text": (good if profile == new else bad).model_dump_json()}
+            return fixtures.response(good if profile == new else bad)
 
         self.panel._engine = sentence_service.SentenceService(self.db, sentence_generate.SentenceGenerator(pair=self.db.pair))
         with (mock.patch.object(ai_profiles, "_library_settings", ai_profiles.Settings((old,), (old.id,))),

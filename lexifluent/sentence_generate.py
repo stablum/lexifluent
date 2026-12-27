@@ -18,7 +18,7 @@ from lexifluent import vocabulary_learning as learning
 
 ROLE_PROMPT_VERSION = 3  # First bilingual policy with explicit language roles in the provider request.
 PROMPT_VERSION = ROLE_PROMPT_VERSION
-GRADE_VERSION = 11
+GRADE_VERSION = 12
 _MEANING = (
     "Preserve every detail in both directions, including supporting details outside the saved vocabulary: "
     "who did what to whom, where, when, how, why, and any condition, qualifier, negation, or quantity. "
@@ -79,17 +79,21 @@ _GRADE_RULES = _RULES + learning.CONFIDENCE + learning.RULES + (
     "A sentence-level construction or idiom can be wrong while the target's meaning and tested features "
     "are correct; keep that error with word_ids=[] instead of inventing a target failure. Errors affecting only other "
     "words or global syntax use word_ids=[]. Every nonempty evidence must be an EXACT substring of the "
-    "submitted text; use empty evidence for an omission. correct=true requires all target words correct "
-    "and no other sentence errors. Each error also needs source_forms: a list of EXACT substrings in the "
+    "submitted text; use empty evidence for an omission. Each error also needs source_forms: a list of EXACT substrings in the "
     "ORIGINAL source sentence (exercise.reference_text for to_learning, exercise.learning_text for to_reference) identifying the meaning "
     "or grammatical forms mistranslated. Include supporting-word and grammar errors, not just saved targets. "
     "Split separated source pieces into separate substrings. Use [] only for a genuinely global or added-text "
     "error with no specific source wording. Never invent source spans or copy spans from the learner answer. "
-    "When correct=true, corrected must be the learner answer unchanged. Otherwise explain "
-    "every correction. confident=false for an ambiguous exercise or uncertain judgment; never invent certainty. "
+    "Compare the learner's sentence with the SOURCE. Check that each adjective, adverb, number and negation of the SOURCE is still "
+    "expressed, since a missing one is a wrong omission. In each explanation first say what is wrong with the learner's own wording, then set "
+    "learner_wording: 'wrong' if a native speaker would call it a mistake, or if it changes, adds or loses meaning; "
+    "'also_right' if it is a synonym, another natural preposition, construction, word order or point of view. For example, "
+    "'He begged so that he had money' is also right for 'He begged to have money'. "
+    "Keep every also_right wording in corrected. Without a wrong wording, corrected must be the learner answer unchanged. "
+    "confident=false for an ambiguous exercise or uncertain judgment; never invent certainty. "
     "If previous_rejection is present, repair the previous_proposal against the ORIGINAL exercise and answer. "
     "Reconcile its diagnostics; do not drop real errors, change the learner answer, or fail a correct target "
-    "just to satisfy validation. Return a complete consistent grade."
+    "just to satisfy validation. Return a complete consistent assessment."
 )
 
 
@@ -254,11 +258,11 @@ class SentenceGenerator(learning.GradingGenerator):
     def _checked_grade(self, document: dict) -> sentences.Grade:
         """Repair invalid diagnostics once before lexical enrichment; e.g. a grammar link must not contradict a correct word score."""
 
-        # Older cached questions can contain unverified paraphrases that bias the grader.
-        exercise = {key: value for key, value in document["exercise"].items() if key != "alternatives"}
-        writing_learning = document["direction"] == "to_learning"
-        source = exercise["reference_text" if writing_learning else "learning_text"]
-        target = exercise["learning_text" if writing_learning else "reference_text"]
+        exercise, writing_learning = document["exercise"], document["direction"] == "to_learning"
+        keys = ("reference_text", "learning_text") if writing_learning else ("learning_text", "reference_text")
+        source, target = (exercise[key] for key in keys)
+        # A grader that sees the approved translation corrects towards it, e.g. a right "in" becomes the example's "con".
+        shown = {key: value for key, value in exercise.items() if key not in {keys[1], "alternatives", "explanation"}}
         languages = ('<learning>', '<reference>') if writing_learning else ('<reference>', '<learning>')
         # Models otherwise assume that every answer belongs in the language being learned.
         roles = (f"The exercise shows a {languages[1]} sentence and asks for its {languages[0]} translation. "
@@ -266,28 +270,34 @@ class SentenceGenerator(learning.GradingGenerator):
                  f"Never object that the answer is in {languages[0]}, and never ask for {languages[1]} instead. "
                  f"Write corrected and every error correction in {languages[0]}. "
                  f"Write corrected_meaning and copy source_forms in {languages[1]}. "
-                 "If the answer is unrelated, use the approved target sentence as corrected and the original source "
+                 "If the answer is unrelated, translate the source yourself as corrected and use the original source "
                  "as corrected_meaning. Never translate an unrelated learner reply as its own correction. ")
         prompt = roles + _GRADE_RULES + self._dutch_rules() + _MEANING
-        data = dict(document, exercise=exercise, original_source_for_source_forms=source)
-        schema = sentences.Grade.for_targets(exercise["words"])
-        disagreement = None
+        data = dict(document, exercise=shown, original_source_for_source_forms=source)
+        if differences := sentences.small_differences(document["learner_answer"], target):
+            data["differences"] = differences
+            prompt += ("differences lists the few words that set learner_answer apart from an approved translation. Judge each one: a wrong "
+                       "ending, case, article or preposition and a changed meaning are wrong, an equally natural wording is also_right. ")
+        schema = sentences.Assessment.for_targets(exercise["words"])
+        disagreement, unlisted = None, False
         for attempt in range(2):
-            grade = None
+            proposal = None
             try:
-                # Keep per-question schema subclasses out of the stored grading contract.
-                reply = self._request(schema, prompt, data)
-                grade = sentences.Grade.model_validate(reply.model_dump())
+                proposal = self._request(schema, prompt, data)
+                grade = proposal.grade(document["learner_answer"])
+                if unlisted and not proposal.errors:
+                    raise ValueError("A change to the learner's sentence was withdrawn without judging it")
                 grade.orient(source, target)
-                grade.reconcile_omissions(data)
+                grade.reconcile_omissions(document)
+                grade.reconcile_targets(document)
                 grade.check(document["learner_answer"], exercise, document["direction"])
             except (ValueError, openai_client.StructuredOutputError) as exc:
                 # Genuine uncertainty must remain pending, rather than asking the model to invent confidence.
-                if grade is not None and not grade.confident:
+                if proposal is not None and not proposal.confident:
                     raise
-                reason = str(exc)
+                reason, unlisted = str(exc), isinstance(exc, sentences.UnlistedChange)
                 if isinstance(exc, sentences.WrongLanguage):
-                    grade = None  # Repairing this proposal would repeat its mistake about the languages.
+                    proposal = None  # Repairing it would repeat its mistake about the languages.
             else:
                 if not grade.correct:
                     if verb_practice.normalized(grade.corrected) == verb_practice.normalized(target):
@@ -295,7 +305,8 @@ class SentenceGenerator(learning.GradingGenerator):
                     issue = self._check_translation(document, grade.corrected)
                     if not issue:
                         return grade
-                    reason = f"The proposed correction fails translation review: {issue} Use the approved target."
+                    data["approved_translation"] = target
+                    reason = f"The proposed correction fails translation review: {issue} Use approved_translation as corrected."
                 else:
                     disagreement = disagreement or self._check_translation(document, document["learner_answer"])
                     if not disagreement:
@@ -304,8 +315,8 @@ class SentenceGenerator(learning.GradingGenerator):
             if attempt:
                 raise ValueError(f"The correction remained inconsistent after repair: {reason}. Your answer is saved.")
             data["previous_rejection"] = reason[:1600]
-            if grade is not None:
-                data["previous_proposal"] = grade.model_dump()
+            if proposal is not None:
+                data["previous_proposal"] = proposal.model_dump()
         raise AssertionError("Correction repair did not return or raise")
 
     def _check_translation(self, document: dict, translation: str) -> str | None:
@@ -337,4 +348,5 @@ class SentenceGenerator(learning.GradingGenerator):
                 # A missing link is a reviewer error. It supplies no reason to reverse a learner's grade.
                 if attempt:
                     raise ValueError("The translation review was incomplete. Your answer is saved.") from exc
-                data["response_error"] = str(exc)[:1200]
+                # Reviewers otherwise report their own copying slip as a fault of the translation.
+                data["response_error"] = f"Only your links need repair, which says nothing about the translation: {str(exc)[:1000]}"

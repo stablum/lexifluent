@@ -332,7 +332,7 @@ class SentenceTests(unittest.TestCase):
         decision = {"valid": True, "reason": item["verdict"]["reason"], "links": fixtures.MEANING_LINKS}
         request.side_effect = [{"output_text": json.dumps({"questions": [item["draft"]]})},
                                {"output_text": json.dumps({f"q_{item['draft']['anchor_word_id']}": decision})},
-                               {"output_text": grade.model_dump_json()}]
+                               fixtures.response(grade)]
         provider = sentence_generate.SentenceGenerator(pair=language_pairs.DEFAULT)
         self.assertEqual(provider.generate([document], opts.direction, []), [item])
         result = provider.grade(grade_doc)
