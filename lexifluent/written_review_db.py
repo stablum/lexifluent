@@ -6,6 +6,7 @@ Example: closing Verb Transformations keeps queued answers and resumes unread co
 import time
 
 from lexifluent import catalog
+from lexifluent import correction_queue
 
 
 _KINDS = ("sentence", "verb")
@@ -49,7 +50,7 @@ class WrittenReviewDb(catalog.Repo):
         with self._connect() as conn:
             rows = conn.execute(
                 f"SELECT p.id,p.ordinal,p.shown_at,p.answer_text,p.outcome,c.state,c.error,"
-                f"s.status AS session_status,{viewed} AS viewed_at "
+                f"s.status AS session_status,{viewed} AS viewed_at,{correction_queue.RETRY_AT} "
                 f"FROM {kind}_presentations p JOIN {kind}_sessions s ON s.id=p.session_id "
                 f"LEFT JOIN {kind}_checks c ON c.presentation_id=p.id "
                 f"LEFT JOIN {kind}_feedback_views v ON v.presentation_id=p.id "

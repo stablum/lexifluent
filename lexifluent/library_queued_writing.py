@@ -11,6 +11,7 @@ from PySide6 import QtCore
 
 from lexifluent import i18n
 from lexifluent import library_checks
+from lexifluent import library_practice_labels as labels
 from lexifluent import library_sentence_review
 from lexifluent import library_written
 from lexifluent import practice_tracks
@@ -213,8 +214,9 @@ class QueuedWriting(library_written.WrittenPanel):
         self._rail.show()
         if current and current["answer_text"] is not None and current["outcome"] is None:
             status = next(row for row in rows if row["id"] == current["id"])
-            labels = {"checking": i18n.tr('Correction in progress…'), "failed": i18n.tr('Correction unavailable · your answer is saved.'), "queued": i18n.tr('Correction queued…')}
-            self._view.card.message(labels.get(status["state"], labels["queued"]))
+            queued = labels.retry_note(status["retry_at"]) if status["retry_at"] else i18n.tr('Correction queued…')
+            messages = {"checking": i18n.tr('Correction in progress…'), "failed": i18n.tr('Correction unavailable · your answer is saved.')}
+            self._view.card.message(messages.get(status["state"], queued))
             self._view.action.setText(i18n.tr('Retry correction') if status["state"] == "failed" else i18n.tr('Next question →'))
         summary = self._mode.ops.summary(self._run.session)
         pending = sum(row["answer_text"] is not None and row["outcome"] is None for row in rows)
@@ -307,6 +309,8 @@ class QueuedWriting(library_written.WrittenPanel):
             title = i18n.tr('Some corrections need a retry') if failed else i18n.tr('Waiting for corrections')
             action = i18n.tr('Review pending corrections') if failed else i18n.tr('Waiting…')
             result += i18n.tr('\n{pending} awaiting correction. New feedback will open here when it arrives.', pending=pending)
+            if retries := [row["retry_at"] for row in rows if row["retry_at"]]:
+                result += "\n" + labels.retry_note(min(retries))
         else:
             title = i18n.tr('Round reviewed') if complete else i18n.tr('Round saved')
             action = i18n.tr('New verb round') if self._track == practice_tracks.Track.VERBS else i18n.tr('Another sentence round')

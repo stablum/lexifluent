@@ -22,10 +22,12 @@ import shiboken6
 from tests import listening_fixtures
 from tests import practice_fixtures
 from tests import sentence_fixtures as fixtures
-from lexifluent import ai_health, ai_profiles, openai_client
+from lexifluent import ai_health, ai_http, ai_profiles, openai_client
+from lexifluent import correction_queue
 from lexifluent import library_db
 from lexifluent import library_listening
 from lexifluent import library_practice
+from lexifluent import library_practice_labels as labels
 from lexifluent import library_pronunciation
 from lexifluent import library_sentence_review
 from lexifluent import library_theme
@@ -47,7 +49,7 @@ class MarkerTests(unittest.TestCase):
 
         app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
         rows = [dict(id=i, ordinal=i, answer_text=None, outcome=None, state=None,
-                     viewed_at=None, shown_at=1, session_status="active", error=None)
+                     viewed_at=None, shown_at=1, session_status="active", error=None, retry_at=None)
                 for i in range(1, 51)]
         rows[-1].update(answer_text="ok", outcome="correct")
         for comprehension in (False, True):
@@ -327,6 +329,41 @@ class SentenceFlowTests(unittest.TestCase):
         self.panel._view.action.click()
         self._wait(lambda: self.panel._run.row["outcome"] == "wrong")
         self.assertEqual(practice_activity.read(self.db).answers, 1)
+
+    def _outage(self) -> int:
+        """Submit an answer while the provider returns HTTP 503 and wait until its retry is scheduled."""
+
+        self._wait(lambda: self.panel._run.row is not None)
+        first = self.panel._run.row["id"]
+        with mock.patch.object(self.provider, "grade", side_effect=ai_http.RequestError("HTTP 503", status=503)):
+            self._answer(fixtures.DUTCH.replace("slimste", "slimmere"))
+            self._wait(lambda: self.db.written.history("sentence", self.panel._run.session)[0]["retry_at"])
+            self._wait(lambda: self.panel._checks._task is None)
+        return first
+
+    def test_outage_is_announced_and_corrected_without_a_click(self) -> None:
+        """Show the next try instead of an error, then deliver the feedback, e.g. after a short provider outage."""
+
+        with mock.patch.object(correction_queue, "_PAUSES", (3,)):
+            self._open()
+            first = self._outage()
+            self.panel._jump(first)
+            row = self.db.written.history("sentence", self.panel._run.session)[0]
+            self.assertIn(labels.retry_note(row["retry_at"]), self.panel._view.card._verdict.text())
+            self.assertIn(labels.retry_note(row["retry_at"]), self.panel._rail.item(0).toolTip())
+            self.assertIn("HTTP 503", self.panel._rail.item(0).toolTip())
+            self.assertEqual(self.panel._view.action.text(), "Next question →")
+            self._wait(lambda: self.panel._run.row["outcome"] == "wrong")
+        self.assertEqual(practice_activity.read(self.db).answers, 1)
+
+    def test_new_provider_selection_ends_a_wait(self) -> None:
+        """Leave a long wait at once, e.g. after adding a profile that still has quota."""
+
+        self._open()
+        first = self._outage()
+        self.assertIsNone(self.db.sentence.get(first)["outcome"])
+        self.panel._checks.provider_changed()
+        self._wait(lambda: self.db.sentence.get(first)["outcome"] == "wrong")
 
     def test_retry_reaches_a_provider_added_after_a_rejected_correction(self) -> None:
         """Reproduce the Chromebook report: Workers AI alone fails validation, then Z.ai joins the order."""

@@ -106,6 +106,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Daily practice reminders | enabled once eligible Dutch vocabulary exists or a verb or grammar round has been started; quiet for at least 24 hours after any submitted answer and throughout its local calendar day |
 | Practice reminder snooze | `12` hours; configurable from `1` to `72` hours; persisted across restarts |
 | Practice activity amount | submitted vocabulary, verb, translation, grammar, dictation and comprehension answers, including mistakes and pending corrections; seven-day bars and monthly calendar |
+| Exercise correction retries | [automatic after provider faults](ai-providers.md#when-a-correction-fails), at most four |
 | Library column layout | resizable, reorderable, and remembered across launches |
 | Library inspector layout | automatic on first use, then remembers visibility and divider position |
 | Library execution queue | visible FIFO for video pipelines; one heavy-work lane |

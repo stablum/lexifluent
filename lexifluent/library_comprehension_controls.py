@@ -9,6 +9,7 @@ from PySide6 import QtWidgets
 from lexifluent import i18n
 from lexifluent import comprehension as comp
 from lexifluent import library_practice_controls
+from lexifluent import library_practice_labels as labels
 from lexifluent import library_sentence_review
 from lexifluent import library_written_controls as written
 
@@ -188,6 +189,7 @@ class Card(written.WritingCard):
         message = (i18n.tr('Answer saved. Explanations appear after all answers are submitted.') if withheld else
                    i18n.tr('Preparing correction…') if state == 'checking' else
                    i18n.tr('Correction failed. Your answer is saved; retry the correction.') if state == 'failed' else
+                   labels.retry_note(row['retry_at']) if row['retry_at'] else
                    i18n.tr('Answer saved · correction queued.'))
         self.message(message)
         self.choices.shortcuts(False)

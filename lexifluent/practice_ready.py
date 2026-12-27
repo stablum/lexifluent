@@ -324,9 +324,7 @@ def preparing(db, track: str, report):
         elif isinstance(exc, practice_round.NothingToPractice):
             reason = exc.reason
             delay = 60 if reason in {'not_due', 'no_words', 'not_enough'} else 0
-        elif isinstance(exc, (ai_http.NetworkError, openai_client.StructuredOutputError)) or (
-            isinstance(exc, ai_http.RequestError) and exc.status in {408, 500, 502, 503, 504}
-        ):
+        elif isinstance(exc, openai_client.StructuredOutputError) or (isinstance(exc, ai_http.RequestError) and exc.outage):
             reason = "transient"
         elif isinstance(exc, ai_http.RequestError) and exc.status:
             reason = str(exc.status)  # Lets a page name the cause later, e.g. a rate limit or a refused key.

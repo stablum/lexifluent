@@ -3,6 +3,9 @@
 Example: a false friend in an open answer retains its source without manufacturing a subtitle click.
 """
 
+from lexifluent import correction_queue
+
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS comprehension_passages (
     id INTEGER PRIMARY KEY, content_key TEXT NOT NULL, body_json TEXT NOT NULL,
@@ -106,9 +109,9 @@ WHERE p.outcome IN ('correct','wrong') AND t.flagged_at IS NULL
 """
 
 
-PRESENTATION = """
+PRESENTATION = f"""
 SELECT p.*,q.body_json,q.kind,s.direction,s.passage_id,s.options_json,s.scheduler_json,s.status,
-       t.flagged_at,c.state AS check_state,c.error AS check_error
+       t.flagged_at,c.state AS check_state,c.error AS check_error,{correction_queue.RETRY_AT}
 FROM comprehension_presentations p JOIN comprehension_questions q ON q.id=p.question_id
 JOIN comprehension_sessions s ON s.id=p.session_id JOIN comprehension_passages t ON t.id=s.passage_id
 LEFT JOIN comprehension_checks c ON c.presentation_id=p.id

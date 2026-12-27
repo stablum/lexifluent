@@ -13,6 +13,7 @@ from PySide6 import QtWidgets
 
 from lexifluent import library_theme
 from lexifluent import i18n
+from lexifluent import library_practice_labels as labels
 from lexifluent import library_written_controls as written
 
 
@@ -301,6 +302,8 @@ class QuestionRail(QtWidgets.QListWidget):
         for row in rows:
             state = row["outcome"] or row["state"] or ("queued" if row["answer_text"] is not None else "")
             symbol, color, title = states.get(state, ("○", "#9aa7b7", i18n.tr('Not answered')))
+            if row["retry_at"]:
+                title = labels.retry_note(row["retry_at"])
             # A pointer keeps current-question feedback visible without replacing its outcome colour with selection blue.
             pointer = "›" if row["id"] == current else " "
             unseen = bool(row["outcome"] in {"correct", "wrong"} or row.get('feedback_ready')) and row["viewed_at"] is None

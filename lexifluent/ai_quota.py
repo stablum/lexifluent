@@ -20,6 +20,22 @@ def _deadline(profile, error) -> float:
     return now + (900 if error.status in {402, 403} else 60)
 
 
+def recovery(error: Exception) -> float | None:
+    """Give the seconds that practice providers need after a failure, e.g. 40 until a minute limit ends.
+
+    None means that waiting cannot help, e.g. after a refused key or a reply that failed validation.
+    """
+    if not isinstance(error, ai_http.RequestError):
+        return None
+    if error.status not in {402, 429}:
+        return 0 if error.outage else None
+    chain = ai_profiles.text_chain(ai_profiles.for_purpose(None, ai_profiles.Purpose.PRACTICE))
+    if len(chain) > 1:
+        return ai_health.current.cooldown(chain)
+    # A single profile has no recorded cooldown, so read its own reply.
+    return _deadline(chain[0] if chain else ai_profiles.ENV, error) - time.time()
+
+
 def route(chain, send, *, task=ai_profiles.Purpose.TRANSLATION, usable=None, size=0):
     """Try each selected profile at most once, e.g. switch free hosts after an outage.
 
@@ -107,4 +123,4 @@ def _transient(error, timed):
     """Distinguish a local time slice or temporary outage from an exhausted job budget."""
     if isinstance(error, ai_http.DeadlineExceeded):
         return timed
-    return isinstance(error, ai_http.NetworkError) or error.status in {408, 500, 502, 503, 504}
+    return error.outage

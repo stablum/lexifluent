@@ -43,7 +43,8 @@ def remaining() -> float:
     end = _deadline.get()
     return float("inf") if end is None else end - time.monotonic()
 
-_RETRYABLE = {408, 409, 425, 429, 500, 502, 503, 504}
+_OUTAGES = {408, 500, 502, 503, 504}
+_RETRYABLE = _OUTAGES | {409, 425, 429}
 _NETWORK_ERRORS = (error.URLError, http.client.HTTPException, OSError)
 
 
@@ -58,6 +59,12 @@ class RequestError(RuntimeError):
         self.status = status
         self.retry_after = retry_after
         self.code = code
+
+    @property
+    def outage(self) -> bool:
+        """Tell a fault that may pass by itself, e.g. a timeout or HTTP 503, from a refusal or a limit."""
+
+        return isinstance(self, NetworkError) or self.status in _OUTAGES
 
     @staticmethod
     def provider_code(body: str) -> str | None:

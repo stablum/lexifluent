@@ -3,6 +3,8 @@
 Example: `term("word_order")` labels an error in the selected interface language.
 """
 
+from datetime import date, datetime
+
 from lexifluent import i18n
 
 
@@ -32,6 +34,14 @@ def term(key: str) -> str:
     """Translate known codes while preserving unexpected diagnostics; e.g. old raw errors remain readable."""
 
     return i18n.tr(_TERMS.get(key, key))
+
+
+def retry_note(retry_at: float) -> str:
+    """Say when a waiting correction is tried again, with the date if a daily limit ends tomorrow."""
+
+    when = datetime.fromtimestamp(retry_at)
+    clock = i18n.date_text(when, "%H:%M" if when.date() == date.today() else "%d %b, %H:%M")
+    return i18n.tr('AI provider unavailable · next try: {time}. Your answer is saved.', time=clock)
 
 
 def graded_accuracy(correct: int, graded: int) -> str:

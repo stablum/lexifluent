@@ -3,6 +3,7 @@
 Example: remote translations queue behind one worker, while local dictation runs independently.
 """
 
+import math
 import os
 import uuid
 
@@ -10,7 +11,7 @@ import psutil
 from PySide6 import QtCore
 from PySide6 import QtWidgets
 
-from lexifluent import ai_health, ai_http
+from lexifluent import ai_health, ai_http, ai_quota
 from lexifluent import library_requests, library_workers
 from lexifluent import practice_tracks
 from lexifluent import sentence_service
@@ -80,11 +81,17 @@ class Checks(QtCore.QObject):
             self._wake.start(0)
 
     def retry(self, presentation_id: int, engine) -> None:
-        """Retry only on an explicit gesture; e.g. network failure never changes the immutable answer."""
+        """Retry a failed answer on an explicit gesture; e.g. a refused correction never repeats by itself."""
 
         self._queue.retry(presentation_id)
         self.changed.emit(presentation_id)
         self.resume(engine)
+
+    def provider_changed(self) -> None:
+        """Try waiting answers with the new selection at once, e.g. instead of sitting out the old one's daily limit."""
+
+        self._queue.reconsider()
+        self.resume()
 
     def _pump(self) -> None:
         """Take one oldest pending answer at a time; e.g. several quick submissions queue instead of issuing a burst of requests."""
@@ -96,6 +103,9 @@ class Checks(QtCore.QObject):
             return
         self._job = self._queue.claim(self._owner)
         if self._job is None:
+            if (pause := self._queue.pause()) is not None:
+                # Look again within ten minutes even for a daily limit, as sleep mode can delay a long timer.
+                self._wake.start(math.ceil(1000 * min(pause, 600)))
             return
         presentation_id, engine = self._job["id"], self._engine
 
@@ -119,7 +129,9 @@ class Checks(QtCore.QObject):
                 self._queue.done(presentation_id, self._owner, cancelled=True)
                 raise
             except Exception as exc:
-                self._queue.done(presentation_id, self._owner, error=str(exc))
+                # An error without a message must still count as a failure, e.g. a bare TimeoutError.
+                error = str(exc) or type(exc).__name__
+                self._queue.done(presentation_id, self._owner, error=error, recovery=ai_quota.recovery(exc))
                 raise
             else:
                 self._queue.done(presentation_id, self._owner)

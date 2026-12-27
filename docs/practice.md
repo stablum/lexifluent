@@ -820,8 +820,9 @@ If a confident grade contains inconsistent diagnostics, the app can make one
 repair request within the existing time budget. When the grader omits all
 error details, it must substantiate each failed skill against the original
 submission. Unsupported or uncertain results remain pending.
-Pending submissions survive restart and count toward daily effort. A failed or
-uncertain check offers **Retry correction** for the same saved sentence.
+Pending submissions survive restart and count toward daily effort. A refused or
+uncertain check offers **Retry correction** for the same saved sentence, and
+provider faults are [retried automatically](ai-providers.md#when-a-correction-fails).
 **Report exercise /
 correction** works before or after answering: it quarantines all uses of that
 question, removes their grading influence, and rebuilds the exact target's
@@ -915,9 +916,10 @@ The most recently used exercise direction opens when you first visit Practice
 after restarting the app.
 
 A narrow question overview stays on the left: **○** unanswered, amber **…**
-queued, blue **↻** checking, green **✓** correct, red **✕** to revisit, orange
-**!** needing a retry, and **−** reported. Hover a marker for its full status;
-click a previously visited question to restore its exact answer and correction.
+queued or waiting for an automatic retry, blue **↻** checking, green **✓**
+correct, red **✕** to revisit, orange **!** needing a retry, and **−** reported.
+Hover a marker for its full status; click a previously visited question to
+restore its exact answer and correction.
 A bold result with **•** means its correction has not been viewed; the dot clears
 when feedback is displayed on the active Sentences page in the focused window.
 Opening a pending answer, viewing statistics, or receiving a correction on a
@@ -1083,17 +1085,18 @@ the approved pair when every target meaning failed, both feedback fields
 repeat the same text, a correction quotes the entire prompt and there are
 no vocabulary additions. A copied source
 sentence cannot serve as the translation when the audited texts differ.
-Persistent disagreement, uncertainty and unresolved provider failures leave
-the saved attempt pending for **Retry correction**. They do not lower your
-score. [Adaptive text routing](ai-providers.md#adaptive-text-routing) picks the
-provider for the retry. New translation corrections record grading policy version 13.
+Persistent disagreement and uncertainty leave the saved attempt pending for
+**Retry correction**, while provider faults are
+[retried automatically](ai-providers.md#when-a-correction-fails). Neither lowers
+your score. [Adaptive text routing](ai-providers.md#adaptive-text-routing) picks
+the provider for the retry. New translation corrections record grading policy version 13.
 
 The first typed attempt and its queue entry commit **together before correction
 starts**. One application-owned worker corrects queued sentences in submission
 order, avoiding a burst of simultaneous requests. SQLite ownership leases prevent
-duplicate in-flight checks and recover crashed workers on restart. Failed checks
-retain an explicit **Retry correction** action; there is no automatic paid retry
-loop, invented failure, or second submitted attempt. Application startup resumes
+duplicate in-flight checks and recover crashed workers on restart. Automatic
+retries are limited in number, and a failed check adds no invented failure or
+second submitted attempt. Application startup resumes
 queued work even before practice is opened. Closing the app preserves unfinished
 jobs; opening a new round or explicitly ending a round leaves submitted corrections
 eligible to finish. Learning caches replay original submission order if an older

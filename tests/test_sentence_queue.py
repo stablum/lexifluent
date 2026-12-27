@@ -65,17 +65,84 @@ class SentenceQueueTests(unittest.TestCase):
         with self.db._connect() as conn:
             self.assertEqual(conn.execute("SELECT attempts FROM sentence_checks").fetchone()[0], 2)
 
-    def test_failures_wait_for_explicit_retry_without_false_failures(self):
-        """Avoid automatic paid retry loops; e.g. a network outage retains the first answer but adds no wrong learning result."""
+    def test_refused_corrections_wait_for_explicit_retry_without_false_failures(self):
+        """Avoid automatic paid retry loops; e.g. a contradictory grade retains the first answer but adds no wrong learning result."""
 
         self.db.sentence.submit(self.row["id"], fixtures.DUTCH, 1000)
         correction_queue.Queue(self.db).claim(self.owner)
-        correction_queue.Queue(self.db).done(self.row["id"], self.owner, error="Provider unavailable")
+        correction_queue.Queue(self.db).done(self.row["id"], self.owner, error="The correction remained inconsistent")
         self.assertIsNone(correction_queue.Queue(self.db).claim(self.owner))
+        self.assertIsNone(correction_queue.Queue(self.db).pause())
         self.assertIsNone(self.db.sentence.get(self.row["id"])["outcome"])
         correction_queue.Queue(self.db).retry(self.row["id"])
         self.assertEqual(correction_queue.Queue(self.db).claim(self.owner)["id"], self.row["id"])
         self.assertEqual(practice_activity.read(self.db).answers, 1)
+
+    def _fail(self, now: float, recovery: float = 0) -> dict:
+        """Let the provider fail once at a chosen time and read the saved schedule, e.g. an outage during the first try."""
+
+        with mock.patch("lexifluent.correction_queue.time.time", return_value=now):
+            # A new queue each time stands for a restarted app.
+            queue = correction_queue.Queue(self.db)
+            self.assertEqual(queue.claim(self.owner)["id"], self.row["id"])
+            queue.done(self.row["id"], self.owner, error="HTTP 503", recovery=recovery)
+            self.assertIsNone(queue.claim(self.owner))
+        return self.db.written.history("sentence", self.session)[0]
+
+    def test_outages_retry_later_and_then_leave_the_choice_to_the_learner(self):
+        """Survive restarts with growing pauses and a fixed number of tries, e.g. a provider that stays down all day."""
+
+        self.db.sentence.submit(self.row["id"], fixtures.DUTCH, 1000)
+        now = start = time.time()
+        for pause in correction_queue._PAUSES:
+            saved = self._fail(now)
+            self.assertEqual((saved["state"], saved["error"]), ("queued", "HTTP 503"))
+            self.assertAlmostEqual(saved["retry_at"] - now, pause, places=3)
+            with mock.patch("lexifluent.correction_queue.time.time", return_value=now + 10):
+                self.assertAlmostEqual(correction_queue.Queue(self.db).pause(), pause - 10, places=3)
+            now = saved["retry_at"]
+        saved = self._fail(now)
+        self.assertEqual((saved["state"], saved["retry_at"]), ("failed", None))
+        # The button grants the full schedule again.
+        correction_queue.Queue(self.db).retry(self.row["id"])
+        self.assertAlmostEqual(self._fail(start)["retry_at"] - start, correction_queue._PAUSES[0], places=3)
+        self.assertIsNone(self.db.sentence.get(self.row["id"])["outcome"])
+        self.assertEqual(practice_activity.read(self.db).answers, 1)
+
+    def test_limits_wait_for_the_provider_unless_the_selection_changes(self):
+        """Respect a reset time beyond the usual pause, e.g. a daily limit, but not after adding another provider."""
+
+        self.db.sentence.submit(self.row["id"], fixtures.DUTCH, 1000)
+        now = time.time()
+        self.assertAlmostEqual(self._fail(now, recovery=36000)["retry_at"] - now, 36000, places=3)
+        correction_queue.Queue(self.db).reconsider()
+        saved = self._fail(now)
+        self.assertAlmostEqual(saved["retry_at"] - now, correction_queue._PAUSES[0], places=3)
+
+    def test_waiting_answer_blocks_neither_later_answers_nor_a_report(self):
+        """Correct new answers during a wait and drop a reported one, e.g. no retry for a quarantined sentence."""
+
+        self.db.sentence.submit(self.row["id"], fixtures.DUTCH, 1000)
+        self._fail(time.time())
+        following = self.db.sentence.create(self.opts, [{"id": self.row["question_id"]}], practice.ReviewPolicy().document())
+        second = self.db.sentence.current(following)
+        self.db.sentence.submit(second["id"], fixtures.DUTCH, 1000)
+        queue = correction_queue.Queue(self.db)
+        self.assertEqual(queue.claim(self.owner)["id"], second["id"])
+        self.db.sentence.flag(self.row["id"])
+        self.assertIsNone(self.db.written.history("sentence", self.session)[0]["retry_at"])
+        self.assertIsNone(queue.pause())
+
+    def test_closing_the_app_uses_up_no_automatic_retry(self):
+        """Count only provider faults, e.g. five quick restarts during a correction are not five failures."""
+
+        self.db.sentence.submit(self.row["id"], fixtures.DUTCH, 1000)
+        queue = correction_queue.Queue(self.db)
+        for _ in range(5):
+            self.assertIsNotNone(queue.claim(self.owner))
+            queue.done(self.row["id"], self.owner, cancelled=True)
+        now = time.time()
+        self.assertAlmostEqual(self._fail(now)["retry_at"] - now, correction_queue._PAUSES[0], places=3)
 
     def test_stopped_round_still_accepts_submitted_correction(self):
         """Finish typing independently of queued work; e.g. a previous round contributes its correction after a new one starts."""

@@ -24,6 +24,7 @@ from lexifluent import ai_http
 from lexifluent import library_workers
 from lexifluent import comprehension as comp
 from lexifluent import comprehension_service
+from lexifluent import correction_queue
 from lexifluent import library_checks
 from lexifluent import library_comprehension
 from lexifluent import library_db
@@ -283,6 +284,24 @@ class ComprehensionFlowTests(unittest.TestCase):
         panel.show()
         self.app.processEvents()
         self.assertEqual(self.db.comprehension.draft(second)['text'], 'Mijn onafgemaakte tweede antwoord')
+
+    def test_outage_retries_by_itself_while_a_refusal_keeps_the_button(self):
+        """Offer a click only where it is needed, e.g. for a contradictory grade but not during a provider outage."""
+
+        panel = self._panel(mc=0, open=1)
+        card, retry = panel._view.card, panel._view.retry
+        failures = [ai_http.RequestError('HTTP 503', status=503), ValueError('inconsistent')]
+        with (mock.patch.object(correction_queue, '_PAUSES', (2,)),
+              mock.patch.object(self.provider, 'grade', side_effect=failures)):
+            answer = self._answer(panel)
+            self._wait(lambda: self.db.comprehension.get(answer)['retry_at'])
+            self._wait(lambda: 'next try' in card._verdict.text())
+            self.assertFalse(retry.isVisible())
+            self._wait(lambda: self.db.comprehension.get(answer)['check_state'] == 'failed')
+            self._wait(retry.isVisible)
+        retry.click()
+        self._wait(lambda: self.db.comprehension.get(answer)['grade'] is not None)
+        self.assertEqual(practice_activity.read(self.db).answers, 1)
 
     def test_listening_withholds_source_and_feedback_until_all_submissions(self):
         """Prevent question feedback from answering later questions; e.g. even a correct choice reveals no evidence early."""

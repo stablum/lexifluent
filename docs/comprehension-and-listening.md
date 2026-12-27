@@ -132,7 +132,8 @@ optional dictionary proposals with unsupported text spans or duplicate
 lemmas without repeating the content assessment. Remaining proposals
 still need independent verification.
 An incomplete or malformed assessment gets one repair attempt. An explicitly
-uncertain assessment stays pending for the learner to retry.
+uncertain assessment stays pending for the learner to retry. Provider faults are
+[retried automatically](ai-providers.md#when-a-correction-fails).
 Pending or failed corrections have no fabricated zero score. If the grader
 repeats an incomplete answer unchanged, feedback shows the reviewed example
 instead. To count against writing accuracy, a language failure needs a

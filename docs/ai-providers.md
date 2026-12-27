@@ -133,7 +133,7 @@ or 403. When every eligible profile is blocked, exercise preparation waits
 for the first one to recover, for up to three minutes per request. It fails
 at once if no profile recovers in that time, for example after a daily
 allowance ran out. This needs at least two profiles in the order. Corrections
-and other tasks fail without waiting.
+[try again later](#when-a-correction-fails). Other tasks fail without waiting.
 The desktop app and CLI share recent results and cooldowns across restarts in
 `library/ai-routing.sqlite3` under the output root. It stores a profile
 fingerprint, task, input length, timing, outcome, cooldown and recheck flag. Prompts,
@@ -141,6 +141,23 @@ replies and keys stay out of this journal. Scores are rebuilt from those
 observations on demand. The journal keeps up to 12 results per task and
 profile for seven days, pruning on writes and retaining longer active cooldowns.
 Usage tracking records the provider and model that handled each attempt.
+
+### When a correction fails
+
+If an outage, a timeout or a usage limit stops the correction of an exercise,
+your answer stays saved and Lexifluent tries again by itself: after 1 minute,
+5 minutes, 30 minutes and 2 hours. If the provider asks for a longer wait, for
+example until a daily limit resets, the next try waits for that. The question
+and its marker in the question list show when the next try is due. The schedule
+survives a restart, and other answers are corrected in the meantime. Saving a
+different text provider order starts the waiting corrections at once.
+
+**Retry correction** appears when waiting cannot help: after the last automatic
+try, if a provider refuses your key or account, or if Lexifluent's own checks
+refuse the correction. A refused correction never repeats by itself, because
+each new request can use quota.
+
+### Testing a profile
 
 Select a profile and click the **Test** button bearing its name. For accounts
 that support multiple jobs, choose text generation or transcription beside

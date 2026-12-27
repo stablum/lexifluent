@@ -235,7 +235,7 @@ High-level groups:
 | `lexifluent.comprehension_schema`, `comprehension_db`, `comprehension_review_db`, `comprehension_stats` | Relational passage stock, immutable answers, partial content credit, lexical evidence and Polars trends. |
 | `lexifluent.comprehension_audio`, `library_comprehension_audio` | Cached bounded narration, sequential playback, paragraph navigation and asynchronous speech repair. |
 | `lexifluent.library_comprehension`, `library_comprehension_view`, `library_comprehension_controls`, `library_comprehension_progress` | Native reading/listening destinations, concealed transcripts, mixed questions, review rail, options and analytics. |
-| `lexifluent.correction_queue`, `library_checks` | Shared durable leases and independent correction lanes for verb transformations, remote translation, local dictation and open comprehension. |
+| `lexifluent.correction_queue`, `library_checks` | Shared durable leases, bounded automatic retries after provider faults and independent correction lanes for verb transformations, remote translation, local dictation and open comprehension. |
 | `lexifluent.library_queued_writing`, `written_review_db` | Shared submit-and-advance flow, correction sidebar, saved drafts and unread review for verb transformations, translations and dictation. |
 | `lexifluent.vocabulary_worker` | Independent durable-save and translation lanes with restart recovery. |
 | `lexifluent.vocabulary_playback` | Launch-bound word selection validation and Lua/SQLite acknowledgements. |

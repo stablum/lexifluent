@@ -437,6 +437,35 @@ class RoutingTests(unittest.TestCase):
                     raise failure
                 self.assertEqual(ai_quota.route((old, new), lambda p: p), old)
 
+    def test_recovery_separates_provider_faults_from_refusals(self):
+        """Wait only if time can help, e.g. after HTTP 503 but not after a refused key or a contradictory grade."""
+        request = ai_http.RequestError
+        for failure in (ai_http.DeadlineExceeded(), ai_http.NetworkError("offline"), request("busy", status=503)):
+            with self.subTest(failure=failure):
+                self.assertEqual(ai_quota.recovery(failure), 0)
+        for failure in (request("key", status=401), request("denied", status=403), request("no CLI"),
+                        openai_client.StructuredOutputError("invalid"), ValueError("inconsistent"), OSError("disk")):
+            with self.subTest(failure=failure):
+                self.assertIsNone(ai_quota.recovery(failure))
+
+    def test_recovery_follows_the_first_limit_to_end(self):
+        """Read one profile's own hint, but use the earliest reset of several, e.g. 40 seconds beside a daily limit."""
+        first, second = self.chain[:2]
+        limit = lambda seconds: ai_http.RequestError("limit", status=429, retry_after=seconds)
+        with mock.patch.object(ai_profiles, "_library_settings", ai_profiles.Settings((first,), (first.id,))):
+            self.assertEqual(ai_quota.recovery(limit("90")), 90)
+            self.assertEqual(ai_quota.recovery(limit(None)), 60)
+        both = ai_profiles.Settings((first, second), (first.id, second.id))
+        with mock.patch.object(ai_profiles, "_library_settings", both):
+            with self.assertRaises(ai_http.RequestError) as failure:
+                ai_quota.route((first, second), mock.Mock(side_effect=[limit("40"), limit("36000")]))
+            self.assertEqual(ai_quota.recovery(failure.exception), 40)
+            self.now += 10
+            # Nothing is sent while both are blocked, and the wait shrinks accordingly.
+            with self.assertRaises(ai_http.RequestError) as failure:
+                ai_quota.route((first, second), mock.Mock(side_effect=AssertionError))
+            self.assertEqual(ai_quota.recovery(failure.exception), 30)
+
     def test_only_profile_leaves_evidence_for_a_later_backup(self):
         """A rejected key tried alone must not go first once another profile is listed."""
         old, new = self.chain[:2]
