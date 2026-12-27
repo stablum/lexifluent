@@ -13,7 +13,7 @@ practice from them, all in one window.
 - **Clickable subtitles** – watch in mpv with both subtitle tracks and click
   any word to save it with its meaning in context.
 - **Practice** – word and sound quizzes, dictation, verb forms and
-  transformations, sentence translation, word and phrase order, Dutch grammar,
+  transformations, sentence translation, word and phrase order, grammar,
   and reading and listening comprehension, with adaptive spaced review.
 - **Language pairs and learner profiles** – switch languages or learners
   without restarting. People studying the same pair can keep separate progress.
@@ -145,7 +145,7 @@ choose a date in the activity calendar.
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <strong>Dutch grammar</strong><br>
+      <strong>Grammar practice</strong><br>
       <a href="docs/screenshots/dutch-grammar.png"><img src="docs/screenshots/dutch-grammar.png" alt="A Dutch article gap with a completed sentence, explanation, and next review time"></a>
     </td>
     <td width="50%" valign="top">

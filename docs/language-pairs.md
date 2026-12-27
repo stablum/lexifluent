@@ -62,8 +62,9 @@ explains how to get started. If the page cannot open, the tab shows the error an
 The activity log includes technical details for troubleshooting.
 
 Additional pairs support subtitles, bilingual chapters, clickable vocabulary,
-word quizzes, sentence translation, word and phrase ordering, reading
-comprehension, and practice history. Sound quizzes, dictation, narrated
+word quizzes, sentence translation, word and phrase ordering, grammar, reading
+comprehension, and practice history. [Grammar topics](practice.md#grammar-practice)
+depend on the learning language. Sound quizzes, dictation, narrated
 comprehension, and read-aloud use the learning language with a compatible voice.
 For **English · Italian**, Italian → English translation presents Italian and
 expects English. Dictation reads English and reveals its Italian translation

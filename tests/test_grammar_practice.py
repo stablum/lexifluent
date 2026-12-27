@@ -39,7 +39,7 @@ class GrammarPracticeTests(unittest.TestCase):
             self.assertEqual(saved, self.db.grammar.submit(row["id"], "later answer", 9000))
             self.assertEqual(saved["outcome"], "correct" if idx else "wrong")
             self.assertGreater(saved["due_at"], saved["answered_at"])
-        self.assertEqual(topics, set(grammar.LABELS))
+        self.assertEqual(topics, set(grammar.topics("nl")))
         self.assertIsNone(self.db.grammar.active())
         self.assertEqual(self.db.practice.day_states(0, time.time()), {"grammar": 1})
         day = practice_activity.read(self.db).days[0]
@@ -55,7 +55,7 @@ class GrammarPracticeTests(unittest.TestCase):
 
         grade = {"errors": [{"kind": "preposition", "evidence": "voor", "correction": "op"}],
                  "corrected": "Ik wacht op mijn broer.", "words": []}
-        target, = grammar.targets(grade)
+        target, = grammar.targets(grade, "nl")
         self.assertEqual(target, grammar.Target("preposition", "wachten op"))
         opts = grammar.Options(topic=target.topic, count=1)
         first = self.db.grammar.current(self.db.grammar.start(opts, focus=target))

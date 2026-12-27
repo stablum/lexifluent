@@ -273,7 +273,8 @@ High-level groups:
 | `lexifluent.library_practice_controls` | Round-options popover, answer targets, guarded mouse/keyboard continuation, and `AnswerField`, which gives every written answer box the keys typed elsewhere in its window. |
 | `lexifluent.library_practice`, `library_word_quiz` | Top-level direction pages and independent, resumable word-quiz controllers. |
 | `lexifluent.word_reviews` | Word review evidence shared by quizzes, sentences, verbs and comprehension, and the schedules rebuilt from it. |
-| `lexifluent.grammar_practice`, `grammar_db`, `library_grammar` | Dutch gap selection, independent review cards, and native rounds and topic progress. |
+| `lexifluent.grammar_practice`, `grammar_db`, `library_grammar` | Grammar topics per language, the built-in Dutch gaps, gap selection, independent review cards, and native rounds and topic progress. |
+| `lexifluent.grammar_generate`, `grammar_service` | AI-written gaps with a blind solver, and the stock of approved gaps for languages without a built-in set. |
 | `lexifluent.practice_tracks`, `practice_stock` | Shared destination identity and ordered relational standby plans without exposure or answer-history side effects. |
 | `lexifluent.practice_sequence`, `library_practice_sequence` | Shared Full practice position, pending modes and guided navigation. |
 | `lexifluent.library_practice_ready`, `practice_ready` | Four background workers, per-direction leases, live progress, atomic standby consumption and bounded failure backoff. |

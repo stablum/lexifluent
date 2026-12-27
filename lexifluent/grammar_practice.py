@@ -1,4 +1,7 @@
-"""Plan Dutch grammar rounds from the syllabus, due reviews and translation evidence."""
+"""Plan grammar rounds from each language's topics, due reviews and translation evidence.
+
+Example: Dutch starts from the built-in gaps below, German asks the AI provider to write gaps on its cases.
+"""
 
 import re
 from collections import Counter
@@ -7,6 +10,7 @@ from typing import NamedTuple
 import pydantic as pd
 
 from lexifluent import i18n
+from lexifluent import language_pairs
 from lexifluent import practice
 
 
@@ -17,6 +21,17 @@ class Gap(NamedTuple):
     answer: str
     explanation: str
     pattern: str = ""
+    translation: str = ""
+
+
+class Topic(NamedTuple):
+    """Say what to practise, where it exists and what a writer must supply, e.g. case forms need the dictionary form."""
+
+    label: str
+    instruction: str
+    langs: frozenset[str] = frozenset()  # Languages whose gaps are written by AI.
+    brief: str = ""
+    clue: bool = False
 
 
 class Options(practice.Content):
@@ -31,7 +46,7 @@ class Options(practice.Content):
     def _known_topic(cls, topic: str) -> str:
         """Validate saved preferences against the topics actually available."""
 
-        if topic and topic not in LABELS:
+        if topic and topic not in TOPICS:
             raise ValueError(f"Unknown grammar topic: {topic}")
         return topic
 
@@ -43,12 +58,56 @@ class Target(NamedTuple):
     pattern: str = ""
 
 
-LABELS = {
-    "article": i18n.mark("Definite articles"),
-    "adjective_ending": i18n.mark("Adjective endings"),
-    "preposition": i18n.mark("Fixed prepositions"),
+def _langs(codes: str) -> frozenset[str]:
+    """Reject codes that cannot be learned, e.g. a typo would silently hide a topic."""
+
+    found = frozenset(codes.split())
+    if unknown := found - language_pairs.SPEECH_CODES:
+        raise ValueError(f"Unknown languages: {unknown}")
+    return found
+
+
+# Broad typology rather than a full grammar. When in doubt a language is left out of a topic, because a missing
+# topic is harmless and an invented one is not. Pronouns exist everywhere.
+TOPICS = {
+    "article": Topic(i18n.mark("Definite articles"), i18n.mark("Fill in the definite article.")),
+    "article_choice": Topic(
+        i18n.mark("Articles"), i18n.mark("Fill in the article."),
+        _langs("br ca cy da de el en es fo fr gl ht haw hu it lb mi nn no oc pt ro sv yi"),
+        "a definite, indefinite or partitive article. The sentence and its translation must show which one is meant."),
+    "adjective_ending": Topic(
+        i18n.mark("Adjective endings"), i18n.mark("Type the correct form of the adjective in parentheses."),
+        _langs("ar be bg bs ca cs da de el es fo fr gl gu he hi hr is it la lb ln lt lv mk mr mt nn no oc pa pl pt ro "
+               "ru sa sd sk sl sn sq sr sv sw uk ur yi"),
+        "an adjective that agrees with its noun.", clue=True),
+    "case": Topic(
+        i18n.mark("Case forms"), i18n.mark("Type the word in parentheses in the correct case."),
+        _langs("az ba be bs cs de el et eu fi fo hr hu hy is ka kk kn la lt lv ml mn pl ru sa sk sl sq sr ta te tk tr tt uk uz"),
+        "a noun, pronoun or noun phrase in the case that a verb, preposition or role in the sentence requires.", clue=True),
+    "verb_form": Topic(
+        i18n.mark("Verb forms"), i18n.mark("Type the correct form of the verb in parentheses."),
+        language_pairs.SPEECH_CODES - _langs("af bo haw ht km lo mi my nl th vi yo yue zh"),
+        "a finite verb form. The sentence and its translation must fix the subject, tense and mood.", clue=True),
+    "preposition": Topic(
+        i18n.mark("Fixed prepositions"), i18n.mark("Complete the fixed expression with a preposition."),
+        _langs("af am ar be bg br bs ca cs cy da de el en es fa fo fr gl ha haw he hr ht id is it jw km la lb lo lt lv mg mi "
+               "mk ms mt nn no oc pl pt ro ru sk sl sq sr su sv sw tg th uk vi yi"),
+        "a preposition that a particular verb, noun, adjective or fixed expression requires."),
+    "particle": Topic(
+        i18n.mark("Particles and postpositions"), i18n.mark("Fill in the missing particle or postposition."),
+        _langs("as bn bo gu haw hi ht ja km ko lo mi mr my ne pa sd si th tl ur vi yo yue zh"),
+        "a grammatical particle, postposition or marker, for example of topic, object, place, aspect or a question."),
+    "counter": Topic(
+        i18n.mark("Counters and measure words"), i18n.mark("Fill in the counter or measure word."),
+        _langs("as bn ja km ko lo my th vi yue zh"),
+        "the counter, classifier or measure word that belongs to a noun."),
+    "pronoun": Topic(
+        i18n.mark("Pronouns"), i18n.mark("Fill in the missing pronoun."),
+        language_pairs.SPEECH_CODES - {"nl"},
+        "an object, reflexive, possessive or relative pronoun. The sentence itself must fix person, number and politeness, "
+        "so never leave open who a 'you' or 'they' of the translation is."),
 }
-GAPS = {
+_DUTCH = {
     "article": (
         Gap("Ik zet de kopjes op ____ tafel.", "de", "Tafel is een de-woord. Je zegt de tafel."),
         Gap("We blijven vandaag in ____ huis.", "het", "Huis is een het-woord. Je zegt het huis."),
@@ -87,11 +146,12 @@ GAPS = {
         Gap("We houden rekening ____ de drukte onderweg.", "met", "De vaste combinatie is rekening houden met iets.", "rekening houden met"),
     ),
 }
-_INSTRUCTIONS = {
-    "article": i18n.mark("Fill in the definite article."),
-    "adjective_ending": i18n.mark("Type the correct form of the adjective in parentheses."),
-    "preposition": i18n.mark("Complete the fixed expression with a preposition."),
-}
+BUILT_IN = {"nl": _DUTCH}
+GAP = "____"
+_GAP_CLUE = re.compile(GAP + r"(?: \([^()]*\))?")
+# Kinds of translation mistakes, with the topics that can practise them in order of preference.
+_KINDS = {"article": ("article_choice",), "preposition": ("preposition", "particle"),
+          "agreement": ("adjective_ending", "verb_form"), "verb_form": ("verb_form",)}
 _WORDS = re.compile(r"[^\W\d_]+")
 _EXPRESSIONS = {
     "wachten op": r"\b(?:wacht(?:en|te|ten|end)?|gewacht)\b",
@@ -104,8 +164,44 @@ _EXPRESSIONS = {
 }
 
 
-def targets(grade: dict) -> set[Target]:
+def topics(language: str) -> tuple[str, ...]:
+    """List what a language offers, e.g. case forms for Polish and measure words for Chinese."""
+
+    if gaps := BUILT_IN.get(language):
+        return tuple(gaps)
+    return tuple(key for key, topic in TOPICS.items() if language in topic.langs)
+
+
+def _practises(kind: str, language: str) -> str | None:
+    """Match a mistake to a topic of its language, e.g. a wrong Japanese preposition is really a particle."""
+
+    offered = topics(language)
+    return next((topic for topic in _KINDS.get(kind, ()) if topic in offered), None)
+
+
+def targets(grade: dict, language: str) -> set[Target]:
     """Use concrete diagnostics, e.g. de/het or a failed adjective-ending assessment."""
+
+    if language in BUILT_IN:
+        found = _dutch_targets(grade)
+    else:
+        found = {Target(topic) for error in grade["errors"] if (topic := _practises(error["kind"], language))}
+    if "adjective_ending" in topics(language) and any(
+            form["feature"] == "adjective_ending" and form["correct"] is False
+            for word in grade["words"] for form in word["forms"]):
+        found.add(Target("adjective_ending"))
+    return found
+
+
+def corrections(grade: dict, language: str) -> list[dict]:
+    """Show a writer what went wrong, e.g. 'für' corrected to 'auf' calls for more gaps on warten auf."""
+
+    return [{"topic": topic, "wrong": error["evidence"], "right": error["correction"]}
+            for error in grade["errors"] if (topic := _practises(error["kind"], language))]
+
+
+def _dutch_targets(grade: dict) -> set[Target]:
+    """Recognize the articles, endings and expressions of the built-in gaps, e.g. wachten op."""
 
     found = set()
     for error in grade["errors"]:
@@ -127,16 +223,24 @@ def targets(grade: dict) -> set[Target]:
             changed = before - after
             if any(word + "e" in after or (word.endswith("e") and word[:-1] in after) for word in changed):
                 found.add(Target("adjective_ending"))
-    if any(form["feature"] == "adjective_ending" and form["correct"] is False
-           for word in grade["words"] for form in word["forms"]):
-        found.add(Target("adjective_ending"))
     return found
+
+
+def spread(pool: tuple[str, ...], count: int, *, made: Counter, missed: Counter) -> list[str]:
+    """Choose topics for new gaps, e.g. repeated article mistakes earn articles up to three times their share."""
+
+    made, chosen = made.copy(), []
+    for _ in range(count):
+        topic = min(pool, key=lambda key: (made[key] + 1) / (1 + min(missed[key], 2)))
+        made[topic] += 1
+        chosen.append(topic)
+    return chosen
 
 
 def plan(rows: list[dict], opts: Options, mistakes: list[dict], *, now: float, focus: Target | None) -> list[int]:
     """Select due and fresh gaps, prioritizing patterns missed across distinct translations."""
 
-    diagnoses = {(row["question_id"], target) for row in mistakes for target in targets(row["grade"])}
+    diagnoses = {(row["question_id"], target) for row in mistakes for target in row["targets"]}
     topic_counts = Counter(topic for _, topic in {(ident, target.topic) for ident, target in diagnoses})
     pattern_counts = Counter(target for _, target in diagnoses if target.pattern)
     picked_topics = Counter()
@@ -170,10 +274,16 @@ def plan(rows: list[dict], opts: Options, mistakes: list[dict], *, now: float, f
 def label(topic: str) -> str:
     """Localize the topic used by both the round and its progress table."""
 
-    return i18n.tr(LABELS[topic])
+    return i18n.tr(TOPICS[topic].label)
 
 
 def instruction(topic: str) -> str:
     """Give the objective with the topic name, e.g. ask for the inflected adjective."""
 
-    return i18n.tr(_INSTRUCTIONS[topic])
+    return i18n.tr(TOPICS[topic].instruction)
+
+
+def completed(prompt: str, answer: str) -> str:
+    """Fill the gap and drop its clue, e.g. 'een ____ (groot) huis' becomes 'een groot huis'."""
+
+    return _GAP_CLUE.sub(lambda _: answer, prompt)

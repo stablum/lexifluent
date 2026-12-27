@@ -111,10 +111,9 @@ class PracticeView(QtWidgets.QWidget):
                         Page.WORD_ORDER: self._orders[word_order.Variant.WORDS],
                         Page.PHRASE_ORDER: self._orders[word_order.Variant.PHRASES],
                         Page.READ_COMPREHENSION: self._comprehension[read]}
-        if practice_tracks.Track.GRAMMAR in tracks:
-            self._grammar = library_grammar.GrammarPanel(self._db)
-            self._panels[Page.GRAMMAR] = self._grammar
-            self._sentences[practice.Direction.TO_LEARNING].grammar_requested.connect(self._open_grammar)
+        self._grammar = library_grammar.GrammarPanel(self._db)
+        self._panels[Page.GRAMMAR] = self._grammar
+        self._sentences[practice.Direction.TO_LEARNING].grammar_requested.connect(self._open_grammar)
         if practice_tracks.Track.VERBS in tracks:
             self._verbs = library_verbs.VerbPanel(self._db)
             self._panels.update({Page.VERBS: self._verbs, Page.VERB_FORMS: library_verb_forms.FormPanel(self._db)})
@@ -153,7 +152,7 @@ class PracticeView(QtWidgets.QWidget):
             panel.round_prepared.connect(partial(self._sequence.bind, track))
             panel.round_reviewed.connect(partial(self._sequence.reviewed, track))
             panel.round_reviewed.connect(self._schedule_nav_refresh)
-            if preparation and track != practice_tracks.Track.GRAMMAR:
+            if preparation:
                 panel.load_round = partial(preparation.load_round, track)
             if page in self._spoken:
                 panel.before_question = partial(self._pronunciation.before_question, track)
@@ -220,9 +219,8 @@ class PracticeView(QtWidgets.QWidget):
             panels.append((self._verb_progress, i18n.tr('Verbs')))
         self._listening_progress = library_sentence_progress.SentenceProgress(self._db, listening=True)
         panels.append((self._sentence_progress, i18n.tr('Sentences')))
-        if Page.GRAMMAR in self._panels:
-            self._grammar_progress = library_grammar.Progress(self._db)
-            panels.append((self._grammar_progress, practice_tracks.Track.GRAMMAR.label_for(self._db.pair)))
+        self._grammar_progress = library_grammar.Progress(self._db)
+        panels.append((self._grammar_progress, practice_tracks.Track.GRAMMAR.label_for(self._db.pair)))
         panels.append((self._listening_progress, i18n.tr('Listening')))
         panels.extend((panel, direction.label) for direction, panel in self._comprehension_progress.items())
         panels.extend((panel, variant.label) for variant, panel in self._order_progress.items())

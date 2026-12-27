@@ -8,7 +8,8 @@ The live battery generates small, independently checked rounds with synthetic
 vocabulary. It covers both word quiz directions, typed recall, Sound alike,
 verb transformations and forms, both sentence translation directions,
 dictation, word and phrase ordering, and reading and listening comprehension.
-It also tests mixed and focused Dutch grammar rounds locally. The battery uses
+It also writes German grammar gaps, and tests mixed and focused Dutch grammar
+rounds locally. The battery uses
 temporary catalogs and silent audio fixtures for the listening exercises. It
 prints the actual number of checked exercises for rounds that can open with
 fewer items, and checks the built-in Sound alike recovery without a text request.
@@ -26,7 +27,7 @@ Set `LEXIFLUENT_LIVE_CLOUDFLARE_DB` to the main `library/catalog.sqlite3` under
 your [output root](data-and-backups.md#output-root) if it differs. On Windows, set the same variable
 with `$env:LEXIFLUENT_LIVE_CLOUDFLARE_DB` and run the test with
 `.venv\Scripts\python.exe`. Without this variable, the test suite runs only
-the local grammar cases from this battery.
+the local Dutch grammar cases from this battery.
 
 ## Windows cannot find uv after installation
 

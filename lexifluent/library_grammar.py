@@ -1,4 +1,4 @@
-"""Use the native written-practice flow for locally checked Dutch grammar gaps."""
+"""Use the native written-practice flow for grammar gaps, which are built in or written ahead by AI."""
 
 import sqlite3
 from datetime import datetime
@@ -7,6 +7,7 @@ from PySide6 import QtCore
 from PySide6 import QtWidgets
 
 from lexifluent import grammar_practice as grammar
+from lexifluent import grammar_service
 from lexifluent import i18n
 from lexifluent import library_practice_tables as tables
 from lexifluent import library_written
@@ -23,8 +24,8 @@ class RoundOptions(QtWidgets.QWidget):
     finish_requested = QtCore.Signal()
     editing = QtCore.Signal(bool)
 
-    def __init__(self, saved: str) -> None:
-        """Restore the selected topic, exercise limit and early-review preference."""
+    def __init__(self, saved: str, language: str) -> None:
+        """Restore the selected topic, exercise limit and early-review preference, e.g. cases only where they exist."""
 
         super().__init__()
         try:
@@ -33,7 +34,7 @@ class RoundOptions(QtWidgets.QWidget):
             opts = grammar.Options()
         self._topics = QtWidgets.QComboBox()
         self._topics.addItem(i18n.tr('Mixed'), "")
-        for topic in grammar.LABELS:
+        for topic in grammar.topics(language):
             self._topics.addItem(grammar.label(topic), topic)
         self.select(opts.topic)
         self._count = QtWidgets.QSpinBox()
@@ -68,7 +69,7 @@ class RoundOptions(QtWidgets.QWidget):
     def select(self, topic: str) -> None:
         """Select the topic requested by a sentence correction or the round menu."""
 
-        self._topics.setCurrentIndex(self._topics.findData(topic))
+        self._topics.setCurrentIndex(max(0, self._topics.findData(topic)))
 
     def options(self) -> grammar.Options:
         """Read the configured round scope without changing an active round."""
@@ -82,7 +83,7 @@ class RoundOptions(QtWidgets.QWidget):
 
 
 class GrammarCard(written.WritingCard):
-    """Display a short Dutch gap and immediate feedback with its next review."""
+    """Display a short gap and immediate feedback with its next review."""
 
     def __init__(self) -> None:
         """Keep the editor sized for a word or short phrase."""
@@ -95,15 +96,16 @@ class GrammarCard(written.WritingCard):
     def present(self, row: dict) -> None:
         """Restore draft text while keeping the answer hidden."""
 
+        # A generated gap needs its translation, e.g. to tell 'the' from 'a'.
+        hint = "\n".join(filter(None, (row["translation"], grammar.label(row["topic"]))))
         with QtCore.QSignalBlocker(self.editor):
-            self.show_question(written.Question(source=row["prompt"], hint=grammar.label(row["topic"]),
-                                                instruction=grammar.instruction(row["topic"])))
+            self.show_question(written.Question(source=row["prompt"], hint=hint, instruction=grammar.instruction(row["topic"])))
             self.editor.setPlainText(row["draft_text"])
 
     def feedback(self, row: dict) -> None:
-        """Show the completed Dutch sentence, explanation and scheduled review."""
+        """Show the completed sentence, explanation and scheduled review."""
 
-        corrected = row["prompt"].replace("____", row["answer"])
+        corrected = grammar.completed(row["prompt"], row["answer"])
         due = i18n.date_text(datetime.fromtimestamp(row["due_at"]), '%d %b, %H:%M')
         explanation = i18n.tr('{explanation}\nNext review: {due}', explanation=row["explanation"], due=due)
         self.show_feedback(written.Feedback(correct=row["outcome"] == "correct", corrected=corrected,
@@ -111,21 +113,21 @@ class GrammarCard(written.WritingCard):
 
 
 class GrammarPanel(library_written.WrittenPanel):
-    """Provide persistent mixed and focused grammar rounds without a generation worker."""
+    """Provide persistent mixed and focused grammar rounds, opened at once whenever enough gaps are stored."""
 
-    def __init__(self, db) -> None:
+    def __init__(self, db, *, engine: grammar_service.Service | None = None) -> None:
         """Bind grammar to the usual written-practice actions and save drafts by presentation."""
 
         track = practice_tracks.Track.GRAMMAR
         self._focus = None
-        options = RoundOptions(db.setting(track.settings_key, ""))
+        options = RoundOptions(db.setting(track.settings_key, ""), db.pair.learning)
         ops = library_written.SessionOps.for_db(db, track.kind).model_copy(
             update={"active": lambda: db.grammar.active(options.options().topic)})
         label = track.label_for(db.pair)
         mode = library_written.Mode(key=i18n.tr('grammar'), settings_key=track.settings_key, label=label,
-                                    tab_name=label, intro=i18n.tr('Fill gaps in Dutch sentences and review recurring grammar mistakes.'),
+                                    tab_name=label, intro=i18n.tr('Fill gaps in sentences and review recurring grammar mistakes.'),
                                     view=written.WritingView(options, GrammarCard()), check_label=i18n.tr('Check answer'), ops=ops)
-        super().__init__(db, mode, engine=None)
+        super().__init__(db, mode, engine=engine or grammar_service.Service.for_db(db))
         options.resume_requested.connect(self._resume)
 
     def focus(self, target: grammar.Target) -> None:
@@ -151,13 +153,17 @@ class GrammarPanel(library_written.WrittenPanel):
 
     def _prepare(self, *, cached_first: bool = False, early: bool = False, fresh: bool = False,
                  automatic: bool = False) -> None:
-        """Build a bounded local round when opened, e.g. start grammar without a background AI job."""
+        """Build the round from stored gaps when opened, or wait for new ones, e.g. on the first visit in German."""
 
-        if not self._active:
+        if not self._active or self._task:
             return
-        self._run.fresh = self._run.fresh or fresh
         self._view.options.menu.close()
         opts = self._view.options.options()
+        if self._engine and self._engine.needs(opts):
+            self._focus = None  # The topic itself stays selected.
+            super()._prepare(cached_first=cached_first, early=early, fresh=fresh, automatic=automatic)
+            return
+        self._run.fresh = self._run.fresh or fresh
         self._db.set_setting(self._mode.settings_key, opts.model_dump_json())
         if early:
             opts = opts.model_copy(update={"include_early": True})

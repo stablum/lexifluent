@@ -57,7 +57,7 @@ class Repo:
 
     @property
     def pair(self) -> language_pairs.LanguagePair:
-        """Read the course this catalog belongs to, e.g. grammar requires Dutch."""
+        """Read the course this catalog belongs to, e.g. grammar topics depend on the learning language."""
 
         return self.catalog.profile.pair
 

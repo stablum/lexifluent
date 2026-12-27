@@ -71,6 +71,8 @@ class PracticeReady(QtCore.QObject):
 
         tracks = practice_tracks.for_pair(self._db.pair)
         if self._modes is None:
+            from lexifluent import grammar_practice
+            from lexifluent import grammar_service
             from lexifluent import practice
             from lexifluent import practice_service
             from lexifluent import sentence_practice
@@ -89,6 +91,8 @@ class PracticeReady(QtCore.QObject):
                 from lexifluent import verb_service
 
                 self._modes['verb'] = (verb_practice.Options(), verb_service.VerbService(self._db))
+            if grammar := grammar_service.Service.for_db(self._db):
+                self._modes["grammar"] = (grammar_practice.Options(), grammar)
         requests = []
         can_speak = self._custom or listening_voices.available(self._db)
         for track in tracks:
@@ -133,6 +137,8 @@ class PracticeReady(QtCore.QObject):
         """Check actual cache coverage independently of scheduling delays; e.g. a leased job may still be writing a round."""
         if track.kind == 'comprehension':
             return engine.needs(opts, fresh=fresh)
+        if track.kind == "grammar":
+            return engine.needs(opts)
         if fresh and track.kind == "practice" and (refill := engine.refill_needed(track, opts)) is not None:
             return refill
         if not fresh and track == practice_tracks.Track.LISTENING and engine.pending_dictation_audio():
@@ -204,7 +210,7 @@ class PracticeReady(QtCore.QObject):
     @staticmethod
     def _needs_vocab(track, opts) -> bool:
         """Identify the modes built from personal vocabulary, e.g. passages can use an empty word list."""
-        return track.kind != "comprehension" and (track.kind != "verb" or opts.source == "vocabulary")
+        return track.kind not in {"comprehension", "grammar"} and (track.kind != "verb" or opts.source == "vocabulary")
 
     def _active_round(self, track) -> str | None:
         """Check whether a mode has work to resume, e.g. a translation in the selected direction."""

@@ -158,6 +158,7 @@ class SchemaDbMixin:
             _upgrade_manual_videos,
             _upgrade_roles,
             word_order_db.add_pending,
+            grammar_db.add_generated,
         )
         with self._connect() as conn:
             version = _version(conn, len(migrations))
@@ -266,8 +267,7 @@ class SchemaDbMixin:
                 conn.execute("UPDATE practice_preparation SET next_at=0 WHERE track='practice:sound_alike' "
                              "AND owner IS NULL AND failures>0")
         self.sentence.retire_old_rounds(conn)
-        if self.pair.learning == "nl":
-            grammar_db.seed(conn)
+        grammar_db.seed(conn, self.pair.learning)
 
 
 def _enable_wal(conn: sqlite3.Connection) -> None:

@@ -21,8 +21,8 @@ ten requested questions have passed review. This includes reusable approvals
 and unanswered questions carried into Full Practice. Counts advance by checked
 batch. Rejected drafts and retries add no credit. Reading and listening
 comprehension validate the entire passage together, so all multiple-choice and
-open questions count at once. Grammar selects prechecked gaps locally and shows
-the count against the requested size alongside the first question.
+open questions count at once. Dutch grammar selects built-in gaps
+locally and shows the count against the requested size alongside the first question.
 
 Sound alike, dictation and listening comprehension keep the question count
 visible while showing a separate audio count and percentage per voice, including
@@ -52,7 +52,8 @@ AI when configured. Saving a different text profile retries failed preparation
 without waiting for the earlier provider's cooldown.
 Starting or restarting Full practice wakes these workers immediately and gives
 unopened modes of that run priority in sequence order. Grammar assembles its
-rounds locally when opened.
+rounds locally when opened, and the workers keep enough gaps in stock for
+languages other than Dutch.
 
 An untouched ready round is consumed before anything else is prepared for that
 destination. Once you submit the first answer, background preparation can build
@@ -1037,9 +1038,10 @@ whole-word occurrence. Missing text remains explained in the feedback rather tha
 falsely marking a valid word; genuinely global errors need no fabricated source
 span. Source highlights and hover translations remain hidden on fresh questions.
 
-When a Dutch translation correction identifies a definite article, adjective
-ending, or fixed preposition mistake, choose **Practise this grammar…** beside
-the feedback to open the corresponding topic in [Grammar practice](#dutch-grammar-practice).
+When the correction of a translation into the learning language identifies a
+mistake that has a grammar topic, such as an article, an ending, a verb form or a
+preposition, choose **Practise this grammar…** beside the feedback to open that
+topic in [Grammar practice](#grammar-practice).
 
 Valid synonyms and natural alternative phrasing are accepted. The grader
 compares your sentence with the source and does not see the stored translation,
@@ -1237,23 +1239,54 @@ Windows named-pipe access must be available
 to both test processes. The transport uses overlapped reads/writes so replies
 and seeks remain responsive even while a paused player emits no events.
 
-## Dutch Grammar Practice
+## Grammar Practice
 
-Open **Practice → Sentences → Grammar practice** in a Dutch learning catalog.
-You can start with the built-in exercises before saving vocabulary or submitting
-a translation. **Round options** lets you mix topics or focus on definite
-articles, adjective endings, or fixed prepositions. Set a maximum of 1–20 gaps.
-The round can be shorter when fewer gaps are eligible. Choose **Resume round**
-after selecting a topic to return to its saved prompt and draft, or **New round**
-to replace that topic's round. Mixed and focused rounds can be paused separately.
+Open **Practice → Sentences → Grammar practice** in any language pair. You can
+start before saving vocabulary or submitting a translation. **Round options**
+lets you mix topics or focus on one, and sets 1–20 gaps. The topics depend on
+the learning language:
 
-Type the missing form and press Enter. Feedback shows the completed Dutch
-sentence, a brief explanation and the gap's next FSRS review date. The selector
-rotates examples, favors due reviews and uses recurring mistakes from recent
-Dutch translation corrections to prioritize topics and known expressions such
-as *wachten op*. The shortcut in sentence feedback opens that topic and starts
-with the matching expression when preparing a new round. Use **Practice early**
-when caught up, or opt into early reviews in the round settings.
+| Topic | Offered for |
+| --- | --- |
+| Definite articles | Dutch |
+| Articles | languages with articles, such as German, French and English |
+| Adjective endings | languages whose adjectives agree with the noun |
+| Case forms | languages with cases, such as German, Polish and Finnish |
+| Verb forms | languages that inflect their verbs |
+| Fixed prepositions | languages with prepositions |
+| Particles and postpositions | for example Japanese, Korean, Hindi and Chinese |
+| Counters and measure words | for example Japanese, Chinese, Thai and Vietnamese |
+| Pronouns | every language except Dutch |
+
+Choose **Resume round** after selecting a topic to return to its saved prompt
+and draft, or **New round** to replace that topic's round. Mixed and focused
+rounds can be paused separately.
+
+Type the missing form and press Enter. Feedback shows the completed sentence, a
+brief explanation and the gap's next FSRS review date. The selector rotates
+examples, favors due reviews and uses recurring mistakes from recent corrections
+of translations into the learning language to prioritize topics. The shortcut in
+sentence feedback opens the topic of that mistake. Use **Practice early** when
+caught up, or opt into early reviews in the round settings.
+
+**Dutch** uses a built-in set of gaps, so it needs no AI provider. A round can be
+shorter when fewer gaps are eligible. The set also recognizes known expressions
+such as *wachten op*, and the shortcut starts with the one you missed.
+
+**Every other language** gets its gaps from the AI provider for practice. One
+request writes short sentences with a gap and a translation, which you see above
+the gap. It also receives recent grammar mistakes from your own translations, so
+that new gaps can practise the same rules. A second request solves the gaps
+without seeing the intended answers and writes the explanations. Lexifluent keeps
+a gap only when this second request finds exactly the intended answer and reports
+no problem with the sentence. It also rejects a translation that contains notes,
+because those could give the answer away.
+
+Approved gaps stay in the catalog and return for review like the Dutch ones. New
+ones are written only when fewer new or due gaps are left than a round needs,
+usually in the background after you finish a round. The first visit in a new
+profile can therefore take a while. If too few gaps pass, the page says how many
+did, and the next attempt continues from those.
 
 **Tracking → Progress → Grammar practice** shows answers, accuracy, new
 exercises and reviews due by topic. The mode also appears in **Full practice**,

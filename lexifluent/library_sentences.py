@@ -170,7 +170,7 @@ class SentenceCard(written.WritingCard):
                                             vocabulary=grade.get("vocabulary", []), summary=i18n.tr('Partial score: {score:.0%}', score=score)))
         self._annotate(row)
         if self._grammar:
-            self._grammar.setVisible(bool(grammar_practice.targets(grade)))
+            self._grammar.setVisible(bool(grammar_practice.targets(grade, self._pair.learning)))
 
     def _annotate(self, row: dict) -> None:
         """Mark both sides of a translation, e.g. slimmere in the answer and cleverest in the source."""
@@ -192,7 +192,7 @@ class SentencePanel(library_queued_writing.QueuedWriting):
         direction = sentences.Direction(direction)
         track = practice_tracks.Track.for_options("sentence", sentences.Options(direction=direction))
         saved = db.setting(track.settings_key, db.setting("sentence_options", ""))
-        grammar = direction == sentences.Direction.TO_LEARNING and db.pair.learning == "nl"
+        grammar = direction == sentences.Direction.TO_LEARNING
         if direction == sentences.Direction.DICTATION:
             from lexifluent import library_listening
 
@@ -214,7 +214,7 @@ class SentencePanel(library_queued_writing.QueuedWriting):
         """Open the grammar mode on the strongest diagnostic from this correction."""
 
         if self._run.row and self._run.row["grade"]:
-            targets = grammar_practice.targets(self._run.row["grade"])
+            targets = grammar_practice.targets(self._run.row["grade"], self._db.pair.learning)
             if targets:
                 focus = min(targets, key=lambda target: (not target.pattern, target.topic, target.pattern))
                 self.grammar_requested.emit(focus)

@@ -58,8 +58,9 @@ The desktop app supports this workflow:
 23. Practise **Leesbegrip** and **Luisterbegrip** with Dutch stories,
     fictional news or reflective texts, independently checked nuanced choices,
     and open answers with partial comprehension credit and Dutch corrections.
-24. Practise **Dutch grammar** with locally checked gaps and spaced review for
-    definite articles, adjective endings, and fixed prepositions.
+24. Practise **grammar** in every learning language, with gaps in sentences, spaced
+    review and [topics that suit the language](practice.md#grammar-practice), such as
+    articles, case forms or particles.
 
 ## Native YouTube Library
 

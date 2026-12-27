@@ -18,6 +18,7 @@ from tests import comprehension_fixtures, practice_fixtures
 from lexifluent import library_workers
 from lexifluent import ai_http
 from lexifluent import ai_profiles
+from lexifluent import grammar_practice
 from lexifluent import library_ai_settings
 from lexifluent import library_app
 from lexifluent import library_locale
@@ -507,6 +508,9 @@ class LanguagePairTests(unittest.TestCase):
             db = window._service.db
             track = practice_tracks.Track.READ_COMPREHENSION
             db.set_setting(track.settings_key, opts.model_dump_json())
+            # With a full grammar stock, only the passage needs requests.
+            db.grammar.add([("pronoun", grammar_practice.Gap(f"Sentence {idx} is ____.", "mine", "Regola"))
+                            for idx in range(grammar_practice.Options().count)], model="fixture", version=1)
             preparation = window._practice_preparation
             window.setAttribute(QtCore.Qt.WidgetAttribute.WA_DontShowOnScreen)
             window.show()

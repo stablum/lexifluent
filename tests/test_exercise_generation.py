@@ -10,7 +10,8 @@ import time
 import unittest
 from unittest import mock
 
-from lexifluent import ai_http, ai_profiles, comprehension, comprehension_service, grammar_practice, library_db
+from lexifluent import ai_http, ai_profiles, comprehension, comprehension_service, grammar_practice, grammar_service
+from lexifluent import language_pairs, library_db
 from lexifluent import openai_client, practice, practice_ready, practice_round, practice_service, practice_tracks, pronunciation, resource_usage
 from lexifluent import sentence_practice, sentence_service, verb_forms, verb_practice, verb_service
 from lexifluent import word_order, word_order_service
@@ -29,7 +30,7 @@ class GrammarGenerationTests(unittest.TestCase):
 
     def test_all_grammar_topics(self):
         """Publish full rounds for articles, adjective endings and prepositions."""
-        for topic in ("", *grammar_practice.LABELS):
+        for topic in ("", *grammar_practice.topics("nl")):
             with self.subTest(topic=topic or "mixed"), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
                 db = library_db.LibraryDb(root / "library" / "catalog.sqlite3")
@@ -197,6 +198,10 @@ class WorkersAIExerciseTests(unittest.TestCase):
             with self.subTest(track=track.value):
                 self._generate(track, word_order.Options(variant=track.variant, count=2))
 
+    def test_grammar_beyond_dutch(self):
+        """Write and blindly solve German gaps, since only Dutch has a built-in set."""
+        self._generate(Track.GRAMMAR, grammar_practice.Options(count=2), pair=language_pairs.LanguagePair("de", "it"))
+
     def test_passages(self):
         """Generate reading and listening passages with multiple-choice and open questions."""
         for track in (Track.READ_COMPREHENSION, Track.LISTEN_COMPREHENSION):
@@ -205,7 +210,7 @@ class WorkersAIExerciseTests(unittest.TestCase):
                                              paragraphs=2, mc=2, open=1, words=2)
                 self._generate(track, opts)
 
-    def _generate(self, track, opts, *, label=None):
+    def _generate(self, track, opts, *, label=None, pair=language_pairs.DEFAULT):
         """Require live text inference and an exact-size round, using silent WAVs for audio tracks."""
         name = label or track.value
         started = time.monotonic()
@@ -217,15 +222,16 @@ class WorkersAIExerciseTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            db = library_db.LibraryDb(root / "library" / "catalog.sqlite3")
+            db = library_db.LibraryDb.at_root(pair.root(root))
             db.initialize()
-            terms = SOUND_TERMS if track == Track.SOUND else practice_fixtures.TERMS
-            practice_fixtures.seed(db, terms)
+            if pair == language_pairs.DEFAULT:
+                practice_fixtures.seed(db, SOUND_TERMS if track == Track.SOUND else practice_fixtures.TERMS)
             speech = listening_fixtures.Speech()
             factories = {
                 "practice": lambda: practice_service.PracticeService(db, audio=pronunciation.Audio(db, speech=speech)),
                 "sentence": lambda: sentence_service.SentenceService(db, speech=speech),
                 "verb": lambda: verb_service.VerbService(db),
+                "grammar": lambda: grammar_service.Service(db),
                 "word_order": lambda: word_order_service.Service(db),
                 "comprehension": lambda: comprehension_service.ComprehensionService(db, speech=speech),
             }

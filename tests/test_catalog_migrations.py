@@ -13,6 +13,7 @@ from unittest import mock
 from lexifluent import ai_health
 from lexifluent import catalog_backup
 from lexifluent import legacy_roles
+from lexifluent import grammar_practice
 from lexifluent import library_db
 from lexifluent import library_schema
 from lexifluent import resource_usage
@@ -94,7 +95,7 @@ class CatalogMigrations(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT value FROM settings WHERE key='language'").fetchone()[0], "nl")
         self.assertEqual(self.db.setting("language", ""), "nl")
         with self.db._connect() as conn:
-            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 6)
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 7)
             self.assertFalse(conn.execute("PRAGMA foreign_key_check").fetchall())
 
     def test_v5_adds_unpublished_order_storage_once(self) -> None:
@@ -111,6 +112,24 @@ class CatalogMigrations(unittest.TestCase):
         self.assertEqual(self.db.setting("language", ""), "nl")
         with self.db._connect() as conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM word_order_pending").fetchone()[0], 0)
+
+    def test_v6_keeps_grammar_history_when_adding_generated_gaps(self) -> None:
+        """Add the translation and its origin to built-in gaps, e.g. an answered Dutch article keeps its review."""
+
+        self.db.initialize()
+        session = self.db.grammar.start(grammar_practice.Options(count=1))
+        row = self.db.grammar.current(session)
+        self.db.grammar.submit(row["id"], row["answer"], 900)
+        with self.db._connect() as conn:
+            for column in ("translation", "model", "prompt_version"):
+                conn.execute(f"ALTER TABLE grammar_questions DROP COLUMN {column}")
+            conn.execute("PRAGMA user_version=6")
+        self.db.initialize()
+        self.assertEqual(self.db.grammar.summary(session)["correct"], 1)
+        self.assertEqual(sum(topic["answers"] for topic in self.db.grammar.progress()), 1)
+        with self.db._connect() as conn:
+            kinds = conn.execute("SELECT DISTINCT translation,model,prompt_version FROM grammar_questions").fetchall()
+        self.assertEqual([tuple(kind) for kind in kinds], [("", "", 0)])
 
     def test_shipped_catalogs_converge_with_fresh_schema(self) -> None:
         """Upgrade shipped schemas, e.g. a v3 catalog with no individual video list."""

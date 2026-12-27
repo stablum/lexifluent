@@ -123,9 +123,5 @@ QUESTION_KINDS = ('practice', 'verb', 'sentence', 'word_order')
 def for_pair(pair: language_pairs.LanguagePair) -> tuple[Track, ...]:
     """Share practice availability across navigation, the guided sequence and standby work."""
 
-    if pair == language_pairs.DEFAULT:
-        return tuple(Track)
-    specialized = {Track.VERBS, Track.VERB_FORMS}
-    if pair.learning != "nl":
-        specialized.add(Track.GRAMMAR)
-    return tuple(track for track in Track if track not in specialized)
+    # The verb curricula exist only in Dutch with English translations.
+    return tuple(track for track in Track if track.kind != "verb" or pair == language_pairs.DEFAULT)

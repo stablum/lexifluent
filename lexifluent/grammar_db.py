@@ -1,8 +1,10 @@
-"""Persist Dutch grammar rounds and independent review cards in the catalog."""
+"""Persist grammar gaps, rounds and independent review cards in the catalog."""
 
 import json
 import time
 import uuid
+from collections import Counter
+from typing import NamedTuple
 
 from lexifluent import catalog
 from lexifluent import grammar_practice as grammar
@@ -60,22 +62,41 @@ CREATE TABLE IF NOT EXISTS grammar_retries (
 """
 
 _PRESENTATION = """
-SELECT p.*,q.topic,q.pattern,q.prompt,q.answer,q.explanation,s.status,s.scheduler_json
+SELECT p.*,q.topic,q.pattern,q.prompt,q.answer,q.explanation,q.translation,s.status,s.scheduler_json
 FROM grammar_presentations p JOIN grammar_questions q ON q.id=p.question_id
 JOIN grammar_sessions s ON s.id=p.session_id
 """
 
 
-def seed(conn) -> None:
+def add_generated(conn) -> None:
+    """Hold gaps written by AI beside the built-in ones, e.g. with the translation that settles their meaning."""
+
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(grammar_questions)")}
+    if "translation" not in columns:
+        for column in ("translation TEXT NOT NULL DEFAULT ''", "model TEXT NOT NULL DEFAULT ''",
+                       "prompt_version INTEGER NOT NULL DEFAULT 0"):
+            conn.execute(f"ALTER TABLE grammar_questions ADD COLUMN {column}")
+
+
+def seed(conn, language: str) -> None:
     """Keep local prompts and solutions stable across catalog restarts."""
 
     conn.executemany("INSERT OR IGNORE INTO grammar_questions(topic,pattern,prompt,answer,explanation) VALUES(?,?,?,?,?)",
                      [(topic, gap.pattern, gap.text, gap.answer, gap.explanation)
-                      for topic, gaps in grammar.GAPS.items() for gap in gaps])
+                      for topic, gaps in grammar.BUILT_IN.get(language, {}).items() for gap in gaps])
+
+
+class Material(NamedTuple):
+    """Tell a writer what exists and what goes wrong, e.g. eight article gaps and a missed 'auf'."""
+
+    made: Counter
+    missed: Counter
+    recent: list[str]
+    corrections: list[dict]
 
 
 class GrammarDb(catalog.Repo):
-    """Manage round scope, answer transactions and topic-level progress."""
+    """Manage stored gaps, round scope, answer transactions and topic-level progress."""
 
     def active(self, topic: str = "") -> str | None:
         """Resume a scope independently, for example a focused round beside a mixed draft."""
@@ -90,36 +111,69 @@ class GrammarDb(catalog.Repo):
         with self._connect() as conn:
             return bool(conn.execute("SELECT EXISTS(SELECT 1 FROM grammar_sessions)").fetchone()[0])
 
-    @staticmethod
-    def _mistakes(conn) -> list[dict]:
-        """Rank topics from recent valid Dutch translations without changing their grades."""
+    def _mistakes(self, conn) -> list[dict]:
+        """Rank topics from recent valid translations without changing their grades."""
 
         rows = conn.execute(
             "SELECT p.question_id,p.grade_json FROM sentence_presentations p "
             "JOIN sentence_questions q ON q.id=p.question_id WHERE p.outcome='wrong' "
             "AND p.grade_json IS NOT NULL AND q.direction='to_learning' AND q.flagged_at IS NULL "
             "ORDER BY p.answered_at DESC,p.id DESC LIMIT 60")
-        return [{"question_id": row["question_id"], "grade": json.loads(row["grade_json"])} for row in rows]
+        grades = [(row["question_id"], json.loads(row["grade_json"])) for row in rows]
+        return [{"question_id": ident, "targets": grammar.targets(grade, self.pair.learning),
+                 "corrections": grammar.corrections(grade, self.pair.learning)} for ident, grade in grades]
+
+    def _plan(self, conn, opts: grammar.Options, focus: grammar.Target | None, now: float) -> tuple[list[int], int]:
+        """Choose a round and count its gaps that no other open round holds, e.g. to decide if more must be written."""
+
+        rows = [dict(row) for row in conn.execute("""
+            SELECT q.id,q.topic,q.pattern,s.due_at,
+                   EXISTS(SELECT 1 FROM grammar_presentations p2 JOIN grammar_sessions s2 ON s2.id=p2.session_id
+                          WHERE p2.question_id=q.id AND p2.outcome IS NULL AND s2.status='active' AND s2.topic<>?) AS reserved,
+                   MAX(COALESCE(r.last_at,0),COALESCE(MAX(COALESCE(p.answered_at,p.shown_at)),0)) AS last_seen
+            FROM grammar_questions q LEFT JOIN grammar_states s ON s.question_id=q.id
+            LEFT JOIN grammar_presentations p ON p.question_id=q.id
+            LEFT JOIN grammar_retries r ON r.prompt=q.prompt
+            WHERE q.flagged_at IS NULL GROUP BY q.id
+        """, (opts.topic,))]
+        chosen = grammar.plan(rows, opts, self._mistakes(conn), now=now, focus=focus)
+        reserved = {row["id"] for row in rows if row["reserved"]}
+        return chosen, len(set(chosen) - reserved)
+
+    def ready(self, opts: grammar.Options) -> int:
+        """Count the gaps a new round could use now, e.g. three of five after a day of practice."""
+
+        with self._connect() as conn:
+            return self._plan(conn, opts, None, time.time())[1]
+
+    def material(self) -> Material:
+        """Summarize stored gaps and recent mistakes for the next batch."""
+
+        with self._connect() as conn:
+            rows = conn.execute("SELECT topic,prompt FROM grammar_questions ORDER BY id DESC").fetchall()
+            mistakes = self._mistakes(conn)
+        missed = Counter(target.topic for row in mistakes for target in row["targets"])
+        return Material(made=Counter(row["topic"] for row in rows), missed=missed, recent=[row["prompt"] for row in rows],
+                        corrections=[item for row in mistakes for item in row["corrections"]])
+
+    def add(self, gaps: list[tuple[str, grammar.Gap]], *, model: str, version: int) -> int:
+        """Store checked gaps by topic and report how many are new, e.g. a repeated sentence adds nothing."""
+
+        with self._connect() as conn:
+            before = conn.total_changes
+            conn.executemany(
+                "INSERT OR IGNORE INTO grammar_questions(topic,pattern,prompt,answer,explanation,translation,model,prompt_version) "
+                "VALUES(?,?,?,?,?,?,?,?)",
+                [(topic, gap.pattern, gap.text, gap.answer, gap.explanation, gap.translation, model, version) for topic, gap in gaps])
+            return conn.total_changes - before
 
     def start(self, opts: grammar.Options, *, focus: grammar.Target | None = None, require_full: bool = False) -> str | None:
         """Publish a complete plan before replacing the old round in the same scope."""
 
-        if self.pair.learning != "nl":
-            raise ValueError("Dutch grammar requires a Dutch learning catalog")
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             now = time.time()
-            rows = conn.execute("""
-                SELECT q.id,q.topic,q.pattern,s.due_at,
-                       EXISTS(SELECT 1 FROM grammar_presentations p2 JOIN grammar_sessions s2 ON s2.id=p2.session_id
-                              WHERE p2.question_id=q.id AND p2.outcome IS NULL AND s2.status='active' AND s2.topic<>?) AS reserved,
-                       MAX(COALESCE(r.last_at,0),COALESCE(MAX(COALESCE(p.answered_at,p.shown_at)),0)) AS last_seen
-                FROM grammar_questions q LEFT JOIN grammar_states s ON s.question_id=q.id
-                LEFT JOIN grammar_presentations p ON p.question_id=q.id
-                LEFT JOIN grammar_retries r ON r.prompt=q.prompt
-                WHERE q.flagged_at IS NULL GROUP BY q.id
-            """, (opts.topic,))
-            questions = grammar.plan([dict(row) for row in rows], opts, self._mistakes(conn), now=now, focus=focus)
+            questions, _ = self._plan(conn, opts, focus, now)
             if not questions:
                 return None
             if require_full and len(questions) < opts.count:
