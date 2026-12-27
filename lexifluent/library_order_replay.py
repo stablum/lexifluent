@@ -181,12 +181,8 @@ class _Canvas(QtWidgets.QWidget):
         if len(self._after) < len(self._end):
             painter.drawText(9, bin_caption, i18n.tr('Leave out'))
         if 0 < self._t < 1:
-            painter.setOpacity(.34)
-            painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
             for idx in self._after:
-                painter.setPen(QtGui.QPen(library_theme.color(self._colors[idx]), 1, QtCore.Qt.PenStyle.DashLine))
-                painter.drawRoundedRect(self._end[idx], 7, 7)
-            painter.setOpacity(1)
+                blocks.paint_slot(painter, self._end[idx], self._colors[idx])
         remove_first = .24 if len(self._after) < len(self._end) else 0.0
         add_last = .76 if len(self._before) < len(self._start) else 1.0
         for pos, (idx, start) in enumerate(self._start.items()):

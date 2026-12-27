@@ -1264,8 +1264,11 @@ blocks independently before saving. From 0.8.33, new rounds in both modes
 skip questions prepared under the older review rules. Rounds already in
 progress and recorded scores keep their original answers and grading.
 
-Read the reference-language prompt, then click the learning-language blocks in order. Drag a block
-before or after another, or click to return it to the bank. With the keyboard,
+Read the reference-language prompt, then click the learning-language blocks in order. To correct
+your sentence, drag a block to another place. It follows the pointer, and the
+other blocks move aside to show a dashed gap where it will land. You can also
+drag an available block straight into the sentence, or drag or click a block to return
+it to the bank. Press Esc during a drag to put the block back. With the keyboard,
 press Space on a block to move it between lists and Ctrl+Left or Ctrl+Right to
 reorder a selected block. Blocks stay lowercase while you solve, and the
 correction shows the original capitalization. Each mode has its own **Round

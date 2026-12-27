@@ -5,7 +5,6 @@ from pathlib import Path
 import tempfile
 import threading
 import time
-from types import SimpleNamespace
 import unittest
 from unittest import mock
 
@@ -413,8 +412,98 @@ class OrderTests(unittest.TestCase):
         panel._next.click()
         self.assertEqual(panel._counter.text(), "0 / 2 answered")
 
+    def _drag(self, source, row, target, end, *, drop=True):
+        """Pull a block's center to a point in a list with real mouse events, e.g. the second one to the first."""
+
+        left, start = QtCore.Qt.MouseButton.LeftButton, source.visualItemRect(source.item(row)).center()
+        end = source.viewport().mapFrom(target.viewport().window(), target.viewport().mapTo(target.window(), end))
+        QtTest.QTest.mousePress(source.viewport(), left, pos=start)
+        for step in range(1, 11):
+            point = QtCore.QPointF(start + (end - start) * step / 10)
+            event = QtGui.QMouseEvent(QtCore.QEvent.Type.MouseMove, point, source.viewport().mapToGlobal(point),
+                                      QtCore.Qt.MouseButton.NoButton, left, QtCore.Qt.KeyboardModifier.NoModifier)
+            QtWidgets.QApplication.sendEvent(source.viewport(), event)
+        if drop:
+            QtTest.QTest.mouseRelease(source.viewport(), left, pos=end)
+
+    def _open_board(self, selected, *, width=800):
+        """Show a board of six words without a round, e.g. with *de kat zit* already in the sentence."""
+
+        app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+        app.setQuitOnLastWindowClosed(False)
+        board = library_order_blocks.Board(library_order_replay.Correction())
+        self.addCleanup(board.close)
+        board.setAttribute(QtCore.Qt.WidgetAttribute.WA_DontShowOnScreen)
+        board.resize(width, 330)
+        board.show()
+        board.open(["de", "kat", "zit", "vandaag", "op", "de oude stoel"], [2, 0, 5, 4, 1, 3], selected)
+        app.processEvents()
+        saved = []
+        board.changed.connect(saved.append)
+        return board, saved
+
+    def test_drag_opens_a_gap_and_saves_only_the_drop(self):
+        """Move blocks within the sentence and between the lists, with one saved draft per drop."""
+
+        board, saved = self._open_board([0, 1, 2, 3])
+        bank, answer = board._bank, board._answer
+        first = answer.visualItemRect(answer.item(0)).center()
+        self._drag(answer, 3, answer, first, drop=False)
+        gaps = [answer.item(row).data(library_order_blocks._ROLE + 2) for row in range(answer.count())]
+        self.assertEqual((gaps, answer.item(0).text()), ([True, False, False, False], "vandaag"))
+        self.assertEqual((board._carrier.isVisible(), board.selected, saved), (True, [0, 1, 2, 3], []))
+        QtTest.QTest.mouseRelease(answer.viewport(), QtCore.Qt.MouseButton.LeftButton, pos=first)
+        self.assertEqual((board._carrier.isVisible(), board.selected, saved), (False, [3, 0, 1, 2], [[3, 0, 1, 2]]))
+        self.assertFalse(any(answer.item(row).data(library_order_blocks._ROLE + 2) for row in range(answer.count())))
+
+        self._drag(answer, 0, answer, QtCore.QPoint(answer.viewport().width() - 5, first.y()))
+        self.assertEqual(board.selected, [0, 1, 2, 3])
+        self._drag(bank, 1, answer, answer.visualItemRect(answer.item(2)).center())  # *op* takes the place of *zit*.
+        self.assertEqual(board.selected, [0, 1, 4, 2, 3])
+        self._drag(answer, 0, bank, QtCore.QPoint(300, 20))
+        self.assertEqual(board.selected, [1, 4, 2, 3])
+        self.assertEqual([bank.item(row).text() for row in range(bank.count())], ["de", "de oude stoel"])
+        self.assertEqual(len(saved), 4)
+
+    def test_drag_lands_on_the_nearest_wrapped_line(self):
+        """Keep every gap reachable when the sentence wraps, and never move a block that was only lifted."""
+
+        board, _ = self._open_board([0, 1, 2, 3, 4, 5], width=330)
+        answer = board._answer
+        rects = [answer.visualItemRect(answer.item(row)) for row in range(answer.count())]
+        self.assertGreater(rects[-1].top(), rects[0].bottom())
+        for row, rect in enumerate(rects):
+            with self.subTest(row=row):
+                nudge = QtCore.QPoint(QtWidgets.QApplication.startDragDistance() + 2, 0)
+                self._drag(answer, row, answer, rect.center() + nudge)
+                self.assertEqual(board.selected, [0, 1, 2, 3, 4, 5])
+        self._drag(answer, 0, answer, QtCore.QPoint(answer.viewport().width() - 5, rects[-1].center().y()))
+        self.assertEqual(board.selected, [1, 2, 3, 4, 5, 0])
+        self._drag(answer, 4, answer, rects[0].topLeft())
+        self.assertEqual(board.selected, [5, 1, 2, 3, 4, 0])
+
+    def test_interrupted_or_locked_drag_changes_nothing(self):
+        """Put the block back on Esc, a lost window or a closed page, and keep a checked answer still."""
+
+        board, saved = self._open_board([0, 1, 2, 3])
+        answer, left = board._answer, QtCore.Qt.MouseButton.LeftButton
+        end = answer.visualItemRect(answer.item(0)).center()
+        stops = (lambda: QtTest.QTest.keyClick(answer, QtCore.Qt.Key.Key_Escape),
+                 lambda: QtWidgets.QApplication.sendEvent(answer.viewport(), QtCore.QEvent(QtCore.QEvent.Type.WindowDeactivate)),
+                 lambda: (board.hide(), board.show()))
+        for stop in stops:
+            self._drag(answer, 3, answer, end, drop=False)
+            self.assertTrue(board._carrier.isVisible())
+            stop()
+            QtTest.QTest.mouseRelease(answer.viewport(), left, pos=end)
+            self.assertEqual((board._carrier.isVisible(), board.selected, saved), (False, [0, 1, 2, 3], []))
+            self.assertEqual([answer.item(row).text() for row in range(4)], ["de", "kat", "zit", "vandaag"])
+        board.reveal(None)  # A correct answer stays visible but can no longer be changed.
+        self._drag(answer, 3, answer, end)
+        self.assertEqual((board.selected, saved), ([0, 1, 2, 3], []))
+
     def test_click_drop_and_animated_feedback(self):
-        """Click blocks, reorder through the drop handler, then verify native correction and saved draft."""
+        """Click blocks, drag one to the front, then verify native correction and saved draft."""
 
         app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
         app.setQuitOnLastWindowClosed(False)
@@ -433,23 +522,7 @@ class OrderTests(unittest.TestCase):
             QtTest.QTest.mouseClick(bank.viewport(), QtCore.Qt.MouseButton.LeftButton, pos=bank.visualItemRect(item).center())
             app.processEvents()
         self.assertEqual(panel._board.selected, [0, 1, 5])
-        point = answer.visualItemRect(answer.item(1)).center()
-        mouse = QtCore.Qt.MouseButton.LeftButton
-        modifiers = QtCore.Qt.KeyboardModifier.NoModifier
-        with mock.patch.object(answer, "startDrag") as started:
-            QtTest.QTest.mousePress(answer.viewport(), mouse, pos=point)
-            destination = point + QtCore.QPoint(QtWidgets.QApplication.startDragDistance() + 12, 0)
-            event = QtGui.QMouseEvent(QtCore.QEvent.Type.MouseMove, QtCore.QPointF(destination),
-                                      QtCore.QPointF(answer.viewport().mapToGlobal(destination)),
-                                      QtCore.Qt.MouseButton.NoButton, mouse, modifiers)
-            app.sendEvent(answer.viewport(), event)
-            started.assert_called_once()
-        mime = QtCore.QMimeData()
-        mime.setData(library_order_blocks._MIME, b"1")
-        left = answer.visualItemRect(answer.item(0)).topLeft() + QtCore.QPoint(2, 6)
-        event = SimpleNamespace(source=lambda: answer, mimeData=lambda: mime, position=lambda: QtCore.QPointF(left),
-                                acceptProposedAction=lambda: None, isAccepted=lambda: True)
-        answer.dropEvent(event)
+        self._drag(answer, 1, answer, answer.visualItemRect(answer.item(0)).center())
         self.assertEqual(panel._board.selected, [1, 0, 5])
         self.assertEqual(json.loads(self.db.word_order.current(panel.round_id)["draft_json"]), [1, 0, 5])
         panel._check.click()
