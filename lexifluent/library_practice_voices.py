@@ -4,6 +4,7 @@ from PySide6 import QtCore
 from PySide6 import QtWidgets
 
 from lexifluent import i18n
+from lexifluent import library_practice_controls
 from lexifluent import library_voice_config
 from lexifluent import listening_voices
 
@@ -23,11 +24,11 @@ class VoiceBar(QtWidgets.QWidget):
         self._pick.setMinimumContentsLength(9)
         self._pick.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self._pick.activated.connect(self._select)
+        self._pick.setFocusPolicy(QtCore.Qt.FocusPolicy.TabFocus)
         label = QtWidgets.QLabel(i18n.tr('Voice'))
         label.setBuddy(self._pick)
         self._pick.setAccessibleName(label.text())
-        self._configure = QtWidgets.QPushButton(i18n.tr('Configure voices…'))
-        self._configure.setAutoDefault(False)
+        self._configure = library_practice_controls.HelperButton(i18n.tr('Configure voices…'))
         self._configure.clicked.connect(self._edit)
         layout = QtWidgets.QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)

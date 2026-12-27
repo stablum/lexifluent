@@ -270,7 +270,7 @@ High-level groups:
 | `lexifluent.library_practice_reminders` | Daily eligibility, persisted snooze deadlines, reminder settings, and the inline practice section. |
 | `lexifluent.practice_activity` | Shared submitted-answer/day accounting, zero-filled rolling week, and habit streaks. |
 | `lexifluent.library_practice_activity` | Shared weekly bar chart and a native calendar with selected-day details. |
-| `lexifluent.library_practice_controls` | Round-options popover, answer targets, and guarded mouse/keyboard continuation. |
+| `lexifluent.library_practice_controls` | Round-options popover, answer targets, guarded mouse/keyboard continuation, and `AnswerField`, which gives every written answer box the keys typed elsewhere in its window. |
 | `lexifluent.library_practice`, `library_word_quiz` | Top-level direction pages and independent, resumable word-quiz controllers. |
 | `lexifluent.word_reviews` | Word review evidence shared by quizzes, sentences, verbs and comprehension, and the schedules rebuilt from it. |
 | `lexifluent.grammar_practice`, `grammar_db`, `library_grammar` | Dutch gap selection, independent review cards, and native rounds and topic progress. |

@@ -43,7 +43,7 @@ class Feedback(pd.BaseModel):
     summary: str = ""
 
 
-class SentenceEdit(QtWidgets.QPlainTextEdit):
+class SentenceEdit(controls.AnswerField, QtWidgets.QPlainTextEdit):
     """Fit the typed answer and submit it on a fresh Enter; e.g. a one-line reply leaves room for its correction."""
 
     submitted = QtCore.Signal()
@@ -56,6 +56,13 @@ class SentenceEdit(QtWidgets.QPlainTextEdit):
         self._lines = lines
         # Document signals also arrive while a card blocks the editor's own signals to restore a draft.
         self.document().contentsChanged.connect(self._fit)
+
+    def setPlainText(self, text: str) -> None:
+        """Continue a restored draft at its end, while a submitted answer stays scrolled to its start."""
+
+        super().setPlainText(text)
+        if not self.isReadOnly():
+            self.moveCursor(QtGui.QTextCursor.MoveOperation.End)
 
     def _fit(self) -> None:
         """Follow the wrapped text up to the limit, e.g. grow for a third line and drop spare lines after submission."""
@@ -256,8 +263,8 @@ class WritingCard(controls.ContinueSurface):
         self.meaning.setVisible(content.allow_meaning)
         self._target.setText(content.hint)
         self._instruction.setText(content.instruction)
-        self.editor.setPlainText(content.draft or "")
         self.editor.setReadOnly(content.draft is not None)
+        self.editor.setPlainText(content.draft or "")
         self.editor.show()
         self._audio_heading.hide()
         for label in (self._verdict, self._correction, self._personal_correction, self._translation,
@@ -329,9 +336,7 @@ class WritingView(QtWidgets.QWidget):
         self.question_layout.setContentsMargins(0, 0, 0, 0)
         self.question_layout.setSpacing(12)
         self.question_layout.addWidget(self.card, 1)
-        scroll = QtWidgets.QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setWidget(questions)
+        scroll = controls.ExerciseScroll(questions)
         self.action = controls.ContinueButton(i18n.tr('Check sentence'))
         self.action.setObjectName("primaryButton")
         self.action.setMinimumSize(220, 44)

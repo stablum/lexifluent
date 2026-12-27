@@ -67,6 +67,8 @@ double-click and held-key guards, card/answer/keyboard continuation, explanation
 and reports, settings-entry isolation, round completion, healthy empty states,
 one-round early review, cached opening without variant replenishment, safe
 replacement failure, cancellation on close, and no hidden exposures on analytics.
+Answer-box tests send keys to the native window while other controls have the
+focus, including replaying a dictation in the middle of a sentence.
 The progress tests additionally cover protocol round trips, opt-in CLI behavior,
 phase weighting, tool percentage recognition, GUI-child scoping, and terminal
 failure reporting.

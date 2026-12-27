@@ -13,6 +13,7 @@ import shiboken6
 from lexifluent import library_theme
 from lexifluent import i18n
 from lexifluent import language_pairs
+from lexifluent import library_practice_controls
 from lexifluent import library_sentences
 from lexifluent import library_workers
 from lexifluent import library_written_controls as written
@@ -115,12 +116,12 @@ class ListeningCard(SpeechRenderMixin, library_sentences.SentenceCard):
         self._preset = listening_voices.read(db).selected
         self._speed = "normal"
         self._requested = None
-        self._replay = QtWidgets.QPushButton(i18n.tr('Listen again · Alt+P'))
+        self._replay = library_practice_controls.HelperButton(i18n.tr('Listen again · Alt+P'))
         self._replay.setShortcut("Alt+P")
-        self._slow = QtWidgets.QPushButton(i18n.tr('Listen slowly · Alt+L'))
+        self._slow = library_practice_controls.HelperButton(i18n.tr('Listen slowly · Alt+L'))
         self._slow.setShortcut("Alt+L")
         self._playable = self._replay, self._slow
-        self._stop = QtWidgets.QPushButton(i18n.tr('Stop'))
+        self._stop = library_practice_controls.HelperButton(i18n.tr('Stop'))
         self._audio_note = QtWidgets.QLabel()
         self._audio_note.setWordWrap(True)
         self._audio_note.setTextFormat(QtCore.Qt.TextFormat.PlainText)
@@ -129,7 +130,6 @@ class ListeningCard(SpeechRenderMixin, library_sentences.SentenceCard):
         layout = QtWidgets.QHBoxLayout(self._controls)
         layout.setContentsMargins(0, 0, 0, 0)
         for button in (self._replay, self._slow, self._stop):
-            button.setAutoDefault(False)
             library_theme.style_widget(button, "font-size:12pt;padding:6px 12px;")
             layout.addWidget(button)
         layout.addStretch()

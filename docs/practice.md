@@ -355,6 +355,20 @@ sidebar points to the mode that Full practice will resume. The marker
 advances with the sequence and disappears when the sequence ends. Submissions
 go through their usual grading, vocabulary review, activity and reminder rules.
 
+## Typing Answers
+
+In every exercise with a written answer, you can just start typing: you do not
+have to click the answer box first. Clicking the replay and voice controls or
+the question text leaves the cursor where it was, so you can replay a sentence
+halfway through writing it and carry on. After a click on anything else, such as
+the question list, a reading passage or the sidebar, the next letter or
+**Backspace** returns to the answer. **Space** does too once you have written
+something. A saved draft continues at its end.
+
+Controls you reach with **Tab** keep their own keys, so **Space** still presses
+a button. Number boxes, open menus and shortcuts such as **Ctrl+C** in a passage
+also work as usual, and submitted answers never change.
+
 ## Optional Pronunciation
 
 Choose **Read aloud** beside the practice menu to hear the current text in the

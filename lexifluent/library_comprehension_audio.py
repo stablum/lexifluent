@@ -11,6 +11,7 @@ import shiboken6
 
 from lexifluent import i18n
 from lexifluent import library_listening
+from lexifluent import library_practice_controls
 from lexifluent import library_workers
 from lexifluent import listening_voices
 
@@ -37,14 +38,14 @@ class Narration(library_listening.SpeechRenderMixin, QtWidgets.QWidget):
         self._paragraph = QtWidgets.QComboBox()
         self._paragraph.setAccessibleName(i18n.tr('Start at a paragraph'))
         self._paragraph.activated.connect(self._jump)
+        self._paragraph.setFocusPolicy(QtCore.Qt.FocusPolicy.TabFocus)
         self._paragraph.setToolTip(i18n.tr('Choose a paragraph without revealing the transcript.'))
         controls = QtWidgets.QGridLayout()
         actions = ((i18n.tr('▶ Listen'), lambda: self.play('normal')), (i18n.tr('▶ Slower'), lambda: self.play('slow')),
                    (i18n.tr('From the beginning'), self.restart), (i18n.tr('Stop'), self.stop))
         buttons = []
         for idx, (label, fn) in enumerate(actions):
-            button = QtWidgets.QPushButton(label)
-            button.setAutoDefault(False)
+            button = library_practice_controls.HelperButton(label)
             button.clicked.connect(fn)
             controls.addWidget(button, idx // 2, idx % 2)
             buttons.append(button)

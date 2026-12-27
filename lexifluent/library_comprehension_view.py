@@ -42,11 +42,9 @@ class PassagePane(QtWidgets.QWidget):
         self.reveal = QtWidgets.QPushButton(i18n.tr('View transcript'))
         self.reveal.setAutoDefault(False)
         self.reveal.clicked.connect(self._reveal)
-        self._read = QtWidgets.QPushButton(i18n.tr('Read passage aloud'))
-        self._read.setAutoDefault(False)
+        self._read = library_practice_controls.HelperButton(i18n.tr('Read passage aloud'))
         self._read.clicked.connect(self._read_passage)
-        self._slow = QtWidgets.QPushButton(i18n.tr('▶ Slower'))
-        self._slow.setAutoDefault(False)
+        self._slow = library_practice_controls.HelperButton(i18n.tr('▶ Slower'))
         self.read_buttons = self._read, self._slow
         self._slow.clicked.connect(lambda: self._read_passage(slow=True))
         self.note = QtWidgets.QLabel(i18n.tr('The text stays hidden until all answers are submitted.'))
@@ -137,16 +135,14 @@ class PassagePane(QtWidgets.QWidget):
             self.title.setText(self._content['title'])
 
 
-class _SourceScroll(QtWidgets.QScrollArea):
+class _SourceScroll(library_practice_controls.ExerciseScroll):
     """Scroll a tall source pane instead of squashing it, e.g. audio buttons at 200% in a small window."""
 
     def __init__(self, pane: PassagePane) -> None:
         """Let the pane fill the splitter whenever it fits, e.g. a long article in a large window."""
 
-        super().__init__()
+        super().__init__(pane)
         self.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
-        self.setWidgetResizable(True)
-        self.setWidget(pane)
 
     def minimumSizeHint(self) -> QtCore.QSize:
         """Keep the splitter from cutting off the pane's widest row, e.g. two playback buttons."""
@@ -182,9 +178,7 @@ class View(QtWidgets.QWidget):
         self.source = PassagePane(db, direction, audio)
         self.card = library_comprehension_controls.Card()
         self.rail = library_sentence_review.QuestionRail(comprehension=True)
-        scroll = QtWidgets.QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setWidget(self.card)
+        scroll = library_practice_controls.ExerciseScroll(self.card)
         question = QtWidgets.QWidget()
         question_layout = QtWidgets.QHBoxLayout(question)
         question_layout.setContentsMargins(0, 0, 0, 0)

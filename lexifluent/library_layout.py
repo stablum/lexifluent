@@ -158,6 +158,8 @@ class LayoutMixin:
             return
         scroll = QtWidgets.QScrollArea()
         scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        # A click on an empty area must not take the caret out of an answer.
+        scroll.setFocusPolicy(QtCore.Qt.FocusPolicy.TabFocus)
         scroll.setWidgetResizable(True)
         scroll.setWidget(self.takeCentralWidget())
         self.setCentralWidget(scroll)

@@ -8,6 +8,7 @@ import shiboken6
 
 from lexifluent import i18n
 from lexifluent import library_listening
+from lexifluent import library_practice_controls
 from lexifluent import library_workers
 from lexifluent import pronunciation
 from lexifluent import pronunciation_stock
@@ -211,12 +212,13 @@ class Controls(QtWidgets.QWidget):
         self._auto = QtWidgets.QCheckBox(label)
         self._auto.setChecked(db.setting(SETTING, '0') == '1')
         self._auto.toggled.connect(self._toggle)
-        self._listen = QtWidgets.QPushButton(i18n.tr('Read aloud'))
+        self._auto.setFocusPolicy(QtCore.Qt.FocusPolicy.TabFocus)
+        self._listen = library_practice_controls.HelperButton(i18n.tr('Read aloud'))
         self._listen.clicked.connect(self._repeat)
-        self._slow = QtWidgets.QPushButton(i18n.tr('Listen slowly · Alt+L'))
+        self._slow = library_practice_controls.HelperButton(i18n.tr('Listen slowly · Alt+L'))
         self._slow.setShortcut("Alt+L")
         self._slow.clicked.connect(lambda: self._repeat(slow=True))
-        self._stop = QtWidgets.QPushButton(i18n.tr('Stop'))
+        self._stop = library_practice_controls.HelperButton(i18n.tr('Stop'))
         self._stop.setEnabled(False)
         self._stop.clicked.connect(self.stop)
         self._status = _SpeechStatus()
@@ -232,7 +234,6 @@ class Controls(QtWidgets.QWidget):
         actions = QtWidgets.QHBoxLayout()
         actions.addWidget(self._auto)
         for button in (self._listen, self._slow, self._stop):
-            button.setAutoDefault(False)
             actions.addWidget(button)
         layout = QtWidgets.QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)

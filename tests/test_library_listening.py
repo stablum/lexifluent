@@ -119,6 +119,32 @@ class ListeningFlowTests(unittest.TestCase):
             self.assertEqual(synth.call_args.args[1], preset.config)
             self.assertTrue(any(text == "Goedemorgen" for text, _ in second.calls))
 
+    def test_replaying_mid_sentence_keeps_the_caret(self) -> None:
+        """Click Listen slowly while typing and carry on, e.g. with a Space or Enter."""
+
+        card, win = self.panel._view.card, self.dialog.windowHandle()
+        self._wait(lambda: bool(card._player.calls))
+        card.editor.setFocus()
+
+        def click(widget) -> None:
+            """Use the mouse at window level so the real focus policy applies."""
+
+            point = widget.mapTo(self.dialog, widget.rect().center())
+            QtTest.QTest.mouseClick(win, QtCore.Qt.MouseButton.LeftButton, QtCore.Qt.KeyboardModifier.NoModifier, point)
+
+        for text, target in (("De slimste", card._slow), (" buurman", card._replay), (" loopt", card._source)):
+            for char in text:
+                QtTest.QTest.keyClick(win, char)
+            click(target)
+            self.assertIs(self.dialog.focusWidget(), card.editor)
+        self.assertEqual(len(card._player.calls), 3)
+        QtTest.QTest.keyClick(win, " ")
+        self.assertEqual(len(card._player.calls), 3)
+        self.assertEqual(card.editor.toPlainText(), "De slimste buurman loopt ")
+        first = self.panel._run.row["id"]
+        QtTest.QTest.keyClick(win, QtCore.Qt.Key.Key_Return)
+        self.assertEqual(self.db.sentence.get(first)["answer_text"].strip(), "De slimste buurman loopt")
+
     def test_script_is_concealed_then_feedback_reveals_dutch_and_english(self) -> None:
         """Verify real labels, assistance, correction and separate analytics; e.g. source text cannot leak through a hidden help control."""
 

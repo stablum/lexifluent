@@ -10,6 +10,7 @@ from contextlib import contextmanager
 from PySide6 import QtCore
 from PySide6 import QtGui
 from PySide6 import QtWidgets
+import shiboken6
 
 from lexifluent import i18n
 from lexifluent import practice
@@ -57,7 +58,83 @@ class ContinueButton(PracticeButton):
             super().keyReleaseEvent(event)
 
 
-class RecallEdit(QtWidgets.QLineEdit):
+class HelperButton(QtWidgets.QPushButton):
+    """Assist an answer without taking its caret, e.g. Listen slowly in the middle of a sentence."""
+
+    def __init__(self, text: str) -> None:
+        """Stay reachable with Tab, while a click leaves the focus where it was."""
+
+        super().__init__(text)
+        self.setAutoDefault(False)
+        self.setFocusPolicy(QtCore.Qt.FocusPolicy.TabFocus)
+
+
+class ExerciseScroll(QtWidgets.QScrollArea):
+    """Scroll an exercise without taking the caret, e.g. when the question text is clicked."""
+
+    def __init__(self, content: QtWidgets.QWidget) -> None:
+        """Decline click focus, which Qt also offers for the labels and helper buttons inside."""
+
+        super().__init__()
+        self.setFocusPolicy(QtCore.Qt.FocusPolicy.TabFocus)
+        self.setWidgetResizable(True)
+        self.setWidget(content)
+
+
+class AnswerField:
+    """Let a text field receive typing from its whole window, e.g. after a click on the passage."""
+
+    _clicked = True  # Whether the mouse, rather than Tab, chose the focused control.
+
+    def showEvent(self, event: QtGui.QShowEvent) -> None:
+        """Watch the native window, which sees each key before the focused widget can use it."""
+
+        super().showEvent(event)
+        self._clicked = True
+        self.window().windowHandle().installEventFilter(self)
+
+    def hideEvent(self, event: QtGui.QHideEvent) -> None:
+        """Stop watching when another exercise or tab opens; at exit the native window may already be gone."""
+
+        host = self.window().windowHandle()
+        if host and shiboken6.isValid(host):
+            host.removeEventFilter(self)
+        super().hideEvent(event)
+
+    def eventFilter(self, watched: QtCore.QObject, event: QtCore.QEvent) -> bool:
+        """Take focus just before Qt delivers a key, so the first letter lands here too."""
+
+        if event.type() == QtCore.QEvent.Type.MouseButtonPress:
+            self._clicked = True
+        elif event.type() == QtCore.QEvent.Type.KeyPress:
+            if event.key() in (QtCore.Qt.Key.Key_Tab, QtCore.Qt.Key.Key_Backtab):
+                self._clicked = False
+            elif self._wants(event):
+                self.setFocus()
+        return super().eventFilter(watched, event)
+
+    def _wants(self, event: QtGui.QKeyEvent) -> bool:
+        """Accept writing but leave controls their own keys, e.g. digits in a number box or Ctrl+C in a passage."""
+
+        # A held key may still belong to the previous question.
+        if self.isReadOnly() or event.isAutoRepeat() or QtWidgets.QApplication.activePopupWidget():
+            return False
+        focus = self.window().focusWidget()
+        # Only editable widgets accept input methods; buttons, lists and read-only text do not.
+        if focus and focus.testAttribute(QtCore.Qt.WidgetAttribute.WA_InputMethodEnabled):
+            return False
+        keys = QtCore.Qt.KeyboardModifier
+        ctrl_alt = keys.ControlModifier | keys.AltModifier  # Windows reports AltGr this way, e.g. for €.
+        if event.modifiers() & (ctrl_alt | keys.MetaModifier) not in (keys.NoModifier, ctrl_alt):
+            return False
+        if event.key() == QtCore.Qt.Key.Key_Space:
+            # Space presses a button reached with Tab, but after a click it separates the next word.
+            return self._clicked and bool(self.inputMethodQuery(QtCore.Qt.InputMethodQuery.ImTextBeforeCursor))
+        text = event.text()
+        return event.key() == QtCore.Qt.Key.Key_Backspace or bool(text) and text.isprintable()
+
+
+class RecallEdit(AnswerField, QtWidgets.QLineEdit):
     """Submit a word with a fresh Enter, e.g. a held key cannot skip feedback."""
 
     submitted = QtCore.Signal()
