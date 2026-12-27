@@ -190,10 +190,13 @@ def _merge_overlap(left: list[srt.SubtitleCue], right: list[srt.SubtitleCue]) ->
 
 
 def _heard(cue: srt.SubtitleCue, cues: list[srt.SubtitleCue]) -> bool:
-    """Tell whether other cues cover at least half of this one, e.g. the same sentence from the neighboring clip."""
+    """Tell whether other cues cover at least half of this one, e.g. the same sentence from the neighboring clip.
+
+    Whisper can stretch the rest of a cut word over the silence after it, so time for all its words is enough as well.
+    """
 
     shared = sum(max(0, min(cue.end_ms, other.end_ms) - max(cue.start_ms, other.start_ms)) for other in cues)
-    return 2 * shared >= cue.end_ms - cue.start_ms
+    return shared >= min((cue.end_ms - cue.start_ms) / 2, len(cue.text.split()) * _WORD_MS)
 
 
 def _join_seam(left: list[srt.SubtitleCue], right: list[srt.SubtitleCue], seam: int) -> list[srt.SubtitleCue]:

@@ -271,6 +271,14 @@ class RequestTests(unittest.TestCase):
         left, right = srt.SubtitleCue(239_500, 241_500, "Watch out!"), srt.SubtitleCue(238_500, 241_300, "Look there.")
         self.assertEqual(whisper_cloud._join_clips([[left], [right]]), [left])
 
+    def test_rest_of_a_cut_word_is_dropped(self):
+        """Replay the end of a real video, where the last clip began inside "zover" and heard a new word."""
+
+        whole, rest = srt.SubtitleCue(236_230, 237_770, "En tot zover!"), srt.SubtitleCue(237_500, 239_500, "Fee!")
+        self.assertEqual(whisper_cloud._join_clips([[whole], [rest]]), [whole])
+        sentence = rest._replace(text="Tot de volgende keer.")
+        self.assertEqual(whisper_cloud._join_clips([[whole], [sentence]]), [whole, sentence])
+
     def test_spoken_echo_is_kept(self):
         """Two speakers can really say the same words, so the shared audio must be long enough to contain them."""
 
