@@ -16,10 +16,10 @@ the settings to a new round. Each mode has its own settings:
 
 - Text type: varied, story, explicitly fictional news article, or reflective essay.
 - Language level: A1, A2, B1, B2 (default), or C1.
-- Paragraphs: 2–10, with 5 by default. A1 aims for 15–30 words per paragraph,
+- Paragraphs: 2–10, with 2 by default. A1 aims for 15–30 words per paragraph,
   A2 for 25–45, and B1 through C1 for 45–85.
 - Choose 0–20 multiple-choice questions (default 2), each with four answer choices.
-- Choose 0–15 open questions (default 1), answered in the learning language. The combined total must be 1–30.
+- Choose 0–15 open questions (default 2), answered in the learning language. The combined total must be 1–30.
 - Maximum words from your vocabulary: 0–20 (default 8). With a maximum of 5,
   the writer receives up to 25 eligible candidates and can use any 0–5 that fit.
 - Optional early review. Luisterbegrip's **Stem** selector and **Stemmen instellen…** sit beside its playback controls and apply to the current passage.
@@ -31,7 +31,7 @@ text** in **Round options** to start a passage at the new level.
 
 The requested counts are exact. Each question has a required slot for its
 type, including during repairs. The writer first creates one passage, then
-writes up to three questions per request. A default round takes two writing
+writes up to three questions per request. A default round takes three writing
 requests before review. Five multiple-choice and three open questions take
 four. A timeout or rate limit during writing preserves the passage and
 saved questions. Short provider limits are

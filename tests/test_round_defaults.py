@@ -32,7 +32,7 @@ class RoundDefaultsTests(unittest.TestCase):
         self.addCleanup(self.ready.stop)
 
     def test_fresh_rounds_match_preparation(self):
-        """Verify both question totals and the mix, e.g. one open answer per passage."""
+        """Verify question totals and the passage shape, e.g. two paragraphs with two open answers."""
         view = library_practice.PracticeView(SimpleNamespace(db=self.db))
         self.addCleanup(view.close)
         requests = {track: opts for track, opts, _ in self.ready._requests()}
@@ -48,11 +48,12 @@ class RoundDefaultsTests(unittest.TestCase):
                     count = panel._count.value()
                 else:
                     count = panel._view.options.options().count
-                self.assertEqual(count, 5 if track in five else 3)
+                self.assertEqual(count, 5 if track in five else 4 if track.kind == "comprehension" else 3)
                 if track in requests:
                     self.assertEqual(requests[track].count, count)
                 if track.kind == "comprehension":
-                    self.assertEqual((requests[track].mc, requests[track].open), (2, 1))
+                    for opts in (requests[track], panel._view.options.options()):
+                        self.assertEqual((opts.paragraphs, opts.mc, opts.open), (2, 2, 2))
 
     def test_saved_word_order_size_stays_local(self):
         """Keep an existing ten-question preference without applying it to phrase order."""
