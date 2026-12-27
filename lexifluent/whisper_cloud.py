@@ -28,6 +28,7 @@ _CHUNK_MS = 240_000
 _OVERLAP_MS = 2_500
 # Seconds one clip may wait while every account is limited. Groq's hourly allowance frees four minutes of audio in about eight.
 _PATIENCE = 600
+_WORD_MS = 200  # Five words per second is fast speech.
 
 
 class Effort(NamedTuple):
@@ -133,24 +134,61 @@ class _Window(NamedTuple):
         return cues
 
 
-def _merge_clip_overlap(left: srt.SubtitleCue, right: srt.SubtitleCue) -> srt.SubtitleCue | None:
-    """Merge a strong suffix/prefix match at an overlapping Whisper clip boundary."""
+class _Match(NamedTuple):
+    """Rank word alignments by their balance, e.g. a score of 11 for twelve equal words and one misheard word."""
 
-    overlap_ms = left.end_ms - right.start_ms
-    if right.start_ms < left.start_ms or overlap_ms <= 0:
+    score: int = 0  # Equal words minus misheard, missing and added ones.
+    count: int = 0
+    left: int = 0  # Position after the last equal word on each side.
+    right: int = 0
+
+    @classmethod
+    def overlap(cls, left: list[str], right: list[str]) -> _Match:
+        """Align the end of one clip with the start of the next, e.g. "the first tour star" with "first tour starts".
+
+        This is a semi-global sequence alignment: words before the overlap on the left and after it on the right
+        cost nothing.
+        """
+
+        row = [cls(-j) for j in range(len(right) + 1)]  # row[j]: best alignment that ends with right[:j].
+        for i, word in enumerate(left, 1):
+            diag, row[0] = row[0], cls()
+            for j, other in enumerate(right, 1):
+                above = row[j]
+                same = word and word == other
+                pair = cls(diag.score + 1, diag.count + 1, i, j) if same else diag._charged()
+                row[j], diag = max(pair, max(above, row[j - 1])._charged()), above
+        return max(row)
+
+    def _charged(self) -> _Match:
+        """Subtract one error, e.g. for a word that only one of the clips heard."""
+
+        return self._replace(score=self.score - 1)
+
+    def plausible(self, shortest: int, shared_ms: int) -> bool:
+        """Accept clear repeats that also fit in the shared audio, e.g. never an echoed "you know" 100 ms apart."""
+
+        errors = self.count - self.score
+        return self.count >= min(2, shortest) and 2 * errors <= self.count and shared_ms >= self.count * _WORD_MS
+
+
+def _merge_overlap(left: list[srt.SubtitleCue], right: list[srt.SubtitleCue]) -> list[srt.SubtitleCue] | None:
+    """Join the cues of two clips that cover the same audio, or give up if their words differ.
+
+    Each clip hears its own edge badly, so the left text leads up to the last common word and the right text continues.
+    """
+
+    before, after = ([(cue, word) for cue in cues for word in cue.text.split()] for cues in (left, right))
+    plain = ([re.sub(r"^\W+|\W+$", "", word.casefold()) for _, word in words] for words in (before, after))
+    match = _Match.overlap(*plain)
+    shared_ms = max(cue.end_ms for cue in left) - right[0].start_ms
+    if not match.plausible(min(len(before), len(after)), shared_ms):
         return None
-    left_ms, right_ms = left.end_ms - left.start_ms, right.end_ms - right.start_ms
-    if overlap_ms < 0.5 * min(left_ms, right_ms):
-        return None
-    before, after = left.text.split(), right.text.split()
-    left_words = [re.sub(r"^\W+|\W+$", "", word.casefold()) for word in before]
-    right_words = [re.sub(r"^\W+|\W+$", "", word.casefold()) for word in after]
-    shortest = min(len(before), len(after))
-    for count in range(shortest, max(4, math.ceil(0.6 * shortest)) - 1, -1):
-        if all(right_words[:count]) and left_words[-count:] == right_words[:count]:
-            text = " ".join(before[:-count] + after)
-            return srt.SubtitleCue(left.start_ms, max(left.end_ms, right.end_ms), text)
-    return None
+    (first, _), (last, _) = before[match.left - 1], after[match.right - 1]
+    words = [word for cue, word in before[:match.left - 1] if cue is first]
+    words += [word for cue, word in after[match.right - 1:] if cue is last]
+    seam = srt.SubtitleCue(first.start_ms, last.end_ms, " ".join(words))
+    return [*left[:left.index(first)], seam, *right[right.index(last) + 1:]]
 
 
 def _join_clips(chunks: list[list[srt.SubtitleCue]]) -> list[srt.SubtitleCue]:
@@ -159,9 +197,13 @@ def _join_clips(chunks: list[list[srt.SubtitleCue]]) -> list[srt.SubtitleCue]:
     joined: list[srt.SubtitleCue] = []
     for chunk in chunks:
         cues = sorted(chunk)
-        if joined and cues and (merged := _merge_clip_overlap(joined[-1], cues[0])):
-            joined[-1] = merged
-            cues = cues[1:]
+        if joined and cues:
+            # Whisper may divide the shared seconds differently in each clip, e.g. into one cue and into three.
+            start = next((idx for idx, cue in enumerate(joined) if cue.end_ms > cues[0].start_ms), len(joined))
+            left = joined[start:]
+            right = [cue for cue in cues if left and cue.start_ms < max(cue.end_ms for cue in left)]
+            if right and (merged := _merge_overlap(left, right)):
+                joined, cues = joined[:start], [*merged, *cues[len(right):]]
         joined.extend(cues)
     return sorted(joined)
 

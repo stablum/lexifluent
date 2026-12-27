@@ -357,8 +357,10 @@ Whisper's local audio verification is available with local transcription.
 With hosted Whisper, transcript review still checks the text and abstains
 from corrections that require audio confirmation.
 
-The clips sent to hosted Whisper overlap slightly. Strong matches at the
-boundaries join duplicated speech once. Long hosted segments are split
+Neighboring clips sent to hosted Whisper share about five seconds, so that both
+hear the speech around a cut. Lexifluent compares their words there and keeps
+the shared speech once, even if a clip misheard a word at its edge. If the words
+differ too much, both versions stay. Long hosted segments are split
 at phrase boundaries into up to two lines before review and translation.
 Internal split times are estimated within the original segment. Cue
 compaction also keeps merged cues within two lines. Provider limits and billing
