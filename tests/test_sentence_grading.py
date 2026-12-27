@@ -230,7 +230,8 @@ class SentenceGradingTests(unittest.TestCase):
         first, blind, retry = [json.loads(call.args[1]["input"]) for call in self.request.call_args_list]
         self.assertNotIn("alternatives", first["exercise"])
         self.assertEqual(blind, {"learning_text": self.answer, "reference_text": fixtures.ENGLISH})
-        self.assertEqual(retry["previous_rejection"], disputed["reason"])
+        self.assertIn(disputed["reason"], retry["previous_rejection"])
+        self.assertNotIn("previous_proposal", retry)
         self.assertEqual(exercise["alternatives"], [self.answer])
 
     def test_independent_paraphrase_requires_both_sides(self):
@@ -334,7 +335,7 @@ class SentenceGradingTests(unittest.TestCase):
         self.assertFalse(unrelated.correct)
 
     def test_grader_is_pointed_at_the_few_words_that_differ(self):
-        """Single out a wrong case, as in the HP trial, but reveal nothing about a free translation."""
+        """Single out a wrong case, as in the HP trial, but never reveal the wording that the example has instead."""
         approved = "Er musste auf der Straße betteln, um genug Geld zu haben."
         changes = sentence_practice.small_differences("er musste auf die Straße betteln um genug Geld zu haben", approved)
         self.assertEqual(changes, [dict(learner="die", approved="der")])
@@ -342,8 +343,21 @@ class SentenceGradingTests(unittest.TestCase):
         self.request.return_value = fixtures.response(self.grade)
         self.engine.check(self.row["id"], lambda _: None)
         payload = self.request.call_args.args[1]
-        self.assertTrue(json.loads(payload["input"])["differences"])
-        self.assertIn("differences lists the few words", payload["instructions"])
+        self.assertIn("closer_look lists the learner's words", payload["instructions"])
+        self.assertTrue(json.loads(payload["input"])["closer_look"])
+
+        right = "Allora i ricchi viaggiavano spesso in splendide carrozze per la città."
+        example = "All'epoca, le persone facoltose viaggiavano spesso con splendide carrozze attraverso la città."
+        self.assertTrue(self._judged(right, right).correct)
+        self.assertNotIn("closer_look", json.loads(self.request.call_args_list[-2].args[1]["input"]))
+        for near, hints in (
+            (example.replace("con splendide", "in splendide"), dict(closer_look=[dict(word="in")])),
+            (example.replace("viaggiavano", "viaggiava"), dict(closer_look=[dict(word="viaggiava", approved_form="viaggiavano")])),
+            (example.replace("spesso ", ""), dict(maybe_missing=["spesso"])),
+            (example.replace("splendide carrozze", "carrozze magnifiche"), dict(closer_look=[dict(word="magnifiche")])),
+        ):
+            with self.subTest(near=near):
+                self.assertEqual(sentence_practice.near_copy_hints(near, example), hints)
 
     def test_grader_gives_findings_before_any_verdict(self):
         """Leave the verdict to the app; a grader that starts with it invents reasons for a synonym."""
@@ -364,7 +378,7 @@ class SentenceGradingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "review was incomplete"):
             generator.grade(doc)
         names = [call.args[1]["text"]["format"]["name"] for call in self.request.call_args_list]
-        self.assertEqual(names, ["assessment", "auditdecision", "auditdecision"])
+        self.assertEqual(names, ["assessment", "review", "review"])
 
     def test_rejection_with_invented_alignment_retries_only_review(self):
         """A fabricated Italian fragment must not overrule a valid German reordering."""
@@ -379,6 +393,108 @@ class SentenceGradingTests(unittest.TestCase):
         self.assertIsNone(generator._check_translation(doc, learning))
         self.assertIn("absent", json.loads(self.request.call_args.args[1]["input"])["response_error"])
 
+    def _reviewed(self, answer, *replies):
+        """Review an Italian answer from the HP trial with prepared replies, e.g. links first and open words second."""
+        source = "Damals reisten die wohlhabenden Leute oft mit prächtigen Kutschen durch die Stadt."
+        doc = dict(direction="to_reference", exercise=dict(learning_text=source, reference_text="unused"))
+        self.request.reset_mock()
+        self.request.side_effect = [{"output_text": json.dumps(reply)} for reply in replies]
+        generator = sentence_generate.SentenceGenerator(pair=language_pairs.LanguagePair.parse("de-it"))
+        return generator._check_translation(doc, answer)
+
+    def _links(self, *extra):
+        """Match all but 'oft' and what expresses it, e.g. extra=[(["oft"], [])] admits a gap."""
+        rows = [(["Damals"], ["Allora"]), (["die wohlhabenden Leute"], ["i ricchi"]), (["reisten"], ["viaggiavano"]),
+                (["mit prächtigen Kutschen"], ["in splendide carrozze"]), (["durch die Stadt"], ["per la città"]), *extra]
+        return dict(valid=True, reason="Complete.", links=[dict(learning_text=a, reference_text=b) for a, b in rows])
+
+    def test_admitted_gap_is_a_finding_and_no_malformed_reply(self):
+        """Replay the HP reviewer whose 'oft' without a match was refused twice, which lost a real omission."""
+        answer = "Allora i ricchi viaggiavano in splendide carrozze per la città."
+        gap = dict(word_1=dict(reason="How often is missing.", counterpart="", fits=False))
+        self.assertIn("How often is missing", self._reviewed(answer, self._links((["oft"], [])), gap))
+        names, asked = zip(*[(call.args[1]["text"]["format"]["name"], json.loads(call.args[1]["input"]))
+                             for call in self.request.call_args_list])
+        self.assertEqual(names, ("review", "openwords"))
+        self.assertEqual(asked[1]["open_words"], dict(word_1=dict(sentence="source", word="oft")))
+
+    def test_misquoted_word_is_settled_without_another_review(self):
+        """Replay the HP reviewer who approved the sentence but mistyped a word; e.g. its slip is no fault of the learner."""
+        answer = "Allora i ricchi viaggiavano spesso in splendide carrozze per la città."
+        slip = self._links((["oft"], ["spessso"]))
+        fits = [dict(reason="Expressed.", counterpart=other, fits=True) for other in ("spesso", "oft")]
+        settled = dict(zip(("word_1", "word_2"), fits))
+        self.assertIsNone(self._reviewed(answer, slip, settled))
+        self.assertEqual(self.request.call_count, 2)
+
+        invented = dict(settled, word_1=dict(fits[0], counterpart="frequentemente"))
+        with self.assertRaisesRegex(ValueError, "review was incomplete"):
+            self._reviewed(answer, slip, invented, slip, invented)
+        wrong = dict(settled, word_2=dict(reason="Misspelled.", counterpart="", fits=False))
+        self.assertIn("'spesso' in translation: Misspelled.", self._reviewed(answer, slip, wrong))
+
+    def test_misquoted_evidence_is_read_from_the_answer(self):
+        """Replay the HP grader that corrected 'viaggiava' rightly but quoted another ending as the learner's."""
+        right = "Allora i ricchi viaggiavano spesso in splendide carrozze per la città."
+        typo = right.replace("viaggiavano", "viaggiava")
+        grade = self._judged(typo, right, ("viaggiavi spesso", "viaggiavano spesso", "wrong"))
+        self.assertEqual([(error.evidence, error.correction) for error in grade.errors], [("viaggiava spesso", "viaggiavano spesso")])
+        self.assertEqual(sentence_practice.counterpart(right.replace("spesso ", ""), right, "spesso"), "")
+        self.assertIsNone(sentence_practice.counterpart(typo, right, "sempre"))
+        # An answer that already has the correction contains no such mistake.
+        with self.assertRaisesRegex(ValueError, "without naming a mistake"):
+            self._judged(right, right, ("viaggiavi", "viaggiavano", "wrong"))
+
+    def test_corrected_ending_counts_even_without_a_usable_note(self):
+        """Replay HP graders that wrote 'seines Lebens' into the sentence but noted nothing, or the same words twice."""
+        right = "Allora i ricchi viaggiavano spesso in splendide carrozze per la città."
+        typo = right.replace("viaggiavano", "viaggiava")
+        for notes in ((), (("viaggiavamo", "viaggiavamo", "wrong"),), (("viaggiava", "hanno viaggiato", "wrong"),)):
+            with self.subTest(notes=notes):
+                grade = self._judged(typo, right, *notes)
+                self.assertEqual([(error.evidence, error.correction) for error in grade.errors], [("viaggiava", "viaggiavano")])
+                self.assertFalse(grade.correct)
+        plural = right.replace("carrozze", "carrozza")
+        self.assertTrue(self._judged(plural, right, ("carrozza", "carrozze", "also_right")).correct)
+
+    def test_note_that_deviates_from_the_corrected_sentence_is_aligned_with_it(self):
+        """Replay the HP grader that corrected the sentence rightly but explained it with another wrong ending."""
+        right = "Allora i ricchi viaggiavano spesso in splendide carrozze per la città."
+        typo = right.replace("splendide", "splendido")
+        notes = ("in splendido carrozze", "in splendidi carrozze", "wrong"), ("ricchi", "ricche", "wrong")
+        grade = self._judged(typo, right, *notes)
+        self.assertEqual([(error.evidence, error.correction) for error in grade.errors], [("in splendido carrozze", "in splendide carrozze")])
+
+    def test_omission_hidden_in_a_phrase_is_asked_about_directly(self):
+        """Replay the HP reviewer that matched 'einen warmen Mantel' with 'un cappotto' and so approved the lost detail."""
+        source, example = "Sie trägt einen warmen Mantel.", "Indossa un cappotto caldo."
+        doc = dict(direction="to_reference", exercise=dict(learning_text=source, reference_text=example))
+        links = [dict(learning_text=["Sie trägt"], reference_text=["Indossa"]),
+                 dict(learning_text=["einen warmen Mantel"], reference_text=["un cappotto"])]
+        generator = sentence_generate.SentenceGenerator(pair=language_pairs.LanguagePair.parse("de-it"))
+        lost = dict(word_1=dict(reason="The warmth is lost.", counterpart="", fits=False))
+        self.request.side_effect = [{"output_text": json.dumps(reply)} for reply in (dict(valid=True, reason="", links=links), lost)]
+        self.assertIn("The warmth is lost.", generator._check_translation(doc, "Indossa un cappotto."))
+        asked = json.loads(self.request.call_args.args[1]["input"])
+        self.assertEqual((asked["example"], asked["open_words"]), (example, dict(word_1=dict(sentence="example", word="caldo"))))
+        # Naming the source word proves nothing about the translation.
+        claimed = dict(word_1=dict(reason="Expressed.", counterpart="warmen", fits=True))
+        self.request.side_effect = [{"output_text": json.dumps(reply)} for reply in (dict(valid=True, reason="", links=links), claimed)]
+        self.assertIn("express 'caldo'", generator._check_translation(doc, "Indossa un cappotto."))
+
+    def test_source_highlight_is_restored_or_dropped_but_never_costs_the_verdict(self):
+        """Accept the correction when only its highlight is wrong twice, e.g. an Italian 'stile' quoted as German."""
+        doc = dict(direction="to_learning", exercise=self.row["content"], learner_answer=self.answer)
+        generator = sentence_generate.SentenceGenerator(pair=language_pairs.DEFAULT)
+        for quoted, calls, expected in ((["possibli"], 1, ["possibly"]), (["zou eventueel"], 2, [])):
+            with self.subTest(quoted=quoted):
+                self.request.reset_mock()
+                bad = self.grade.model_copy(deep=True)
+                bad.errors[0].source_forms = quoted
+                self.request.return_value = fixtures.response(bad)
+                self.assertEqual(generator.grade(doc).errors[0].source_forms, expected)
+                self.assertEqual(self.request.call_count, calls)
+
     def test_separated_evidence_still_needs_coverage(self):
         """Interpret ellipses as two fragments, e.g. 'bere ... acqua' cannot cover missing 'solo'."""
         link = dict(learning_text=["Wasser trinken"], reference_text=["bere ... acqua"])
@@ -386,6 +502,11 @@ class SentenceGradingTests(unittest.TestCase):
         review.check_pair(learning_text="Wasser trinken", reference_text="bere acqua")
         with self.assertRaisesRegex(ValueError, "solo"):
             review.check_pair(learning_text="Wasser trinken", reference_text="bere solo acqua")
+        review.links[0].reference_text = ["bere acqua"]
+        with self.assertRaisesRegex(ValueError, "solo"):
+            review.check_pair(learning_text="Wasser trinken", reference_text="bere solo acqua")
+        with self.assertRaisesRegex(ValueError, "absent"):
+            review.check_pair(learning_text="Wasser trinken", reference_text="bere vino")
 
     def test_tokenized_article_and_punctuation_need_real_words(self):
         """Accept L' before uomo, while a comma alone cannot cover any piece of the translation."""

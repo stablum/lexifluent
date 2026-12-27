@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import difflib
 import enum
+import itertools
+import os
 import re
 from typing import Literal
 
@@ -29,6 +31,7 @@ FORMS = {"base": i18n.mark('Base form'), "person": i18n.mark('Subject and person
          "diminutive": i18n.mark('Diminutives')}
 Form = Literal["base", "person", "present", "past", "perfect", "future", "conditional", "subjunctive",
                "imperative", "singular", "plural", "comparative", "superlative", "adjective_ending", "possessive", "diminutive"]
+_MARKS = " .,;:!?"  # Punctuation that a quoted word leaves behind, e.g. in "caldo.".
 ErrorKind = Literal["meaning", "omission", "extra_content", "word_order", "verb_form", "agreement", "article",
                     "preposition", "spelling", "degree", "number", "idiom", "transcription", "other"]
 
@@ -150,11 +153,11 @@ class Decision(practice.Content):
     reason: str
 
 
-class MeaningLink(practice.Content):
-    """Align exact fragments of one idea; e.g. 'would walk' can match 'zou' and 'lopen'."""
+class Alignment(practice.Content):
+    """Align exact fragments of one idea, or admit a gap; e.g. 'oft' has no match in an answer without 'spesso'."""
 
-    learning_text: list[str] = pd.Field(min_length=1)
-    reference_text: list[str] = pd.Field(min_length=1)
+    learning_text: list[str]
+    reference_text: list[str]
 
     @pd.field_validator("learning_text", "reference_text")
     @classmethod
@@ -162,36 +165,89 @@ class MeaningLink(practice.Content):
         """Parse separated evidence such as 'bere ... acqua' before checking every span and intervening word."""
         return [part.strip() for piece in pieces for part in re.split(r"\s+(?:\.{3}|…)\s+", piece)]
 
+    def locate(self, field: str, text: str) -> set[int]:
+        """Find the characters of one side; e.g. a fabricated or mistyped 'mussste' raises instead of matching 'musste'."""
+
+        def matches(fragment: str) -> list[re.Match]:
+            """Find whole words only, though elided articles like Italian L' can be immediately followed by a noun."""
+            left = r"(?<!\w)" if re.match(r"\w", fragment) else ""
+            right = r"(?!\w)" if re.search(r"\w$", fragment) else ""
+            return list(re.finditer(left + re.escape(fragment) + right, text, re.IGNORECASE))
+
+        role, found = field.removesuffix("_text"), set()
+        # Tokenized alignments may include commas alongside words, e.g. ["Mann", ",", "der"].
+        fragments = [piece.strip() for piece in getattr(self, field) if re.search(r"\w", piece)]
+        if getattr(self, field) and not fragments:
+            raise ValueError(f"A {role} language audit fragment contains no words.")
+        for fragment in fragments:
+            # Reviewers join separated words, e.g. 'vivere da vicino' from 'vivere questo momento da vicino'.
+            groups = [matches(fragment)]
+            if not groups[0]:
+                groups = [matches(word) for word in re.findall(r"\w+", fragment)]
+            if not all(groups):
+                raise ValueError(f"The {role} language audit fragment {fragment!r} is absent from its sentence.")
+            for match in itertools.chain.from_iterable(groups):
+                found.update(range(match.start(), match.end()))
+        return found
+
+
+class MeaningLink(Alignment):
+    """Demand both sides of an idea in new exercises; e.g. 'would walk' can match 'zou' and 'lopen'."""
+
+    learning_text: list[str] = pd.Field(min_length=1)
+    reference_text: list[str] = pd.Field(min_length=1)
+
 
 class AuditDecision(Decision):
     """Require evidence beyond the saved words; e.g. 'from the menu' needs a Dutch counterpart."""
 
     links: list[MeaningLink]
 
+    def check_quotes(self, **pair: str) -> None:
+        """Refuse evidence that neither text contains, e.g. a rejection because of an invented verb."""
+
+        for field, text in pair.items():
+            for link in self.links:
+                link.locate(field, text)
+
+    def open_words(self, **pair: str) -> dict[str, list[str]]:
+        """List the words that no sound link settles, e.g. 'oft' matched with nothing or with an absent 'spesso'."""
+
+        covered = {field: set() for field in pair}
+        for link in self.links:
+            try:
+                sides = {field: link.locate(field, text) for field, text in pair.items()}
+            except ValueError:
+                continue
+            if all(sides.values()):
+                for field, found in sides.items():
+                    covered[field] |= found
+        return {field: [word.group() for word in re.finditer(r"\w+", text) if word.start() not in covered[field]]
+                for field, text in pair.items()}
+
     def check_pair(self, *, learning_text: str, reference_text: str) -> None:
         """Check that accepted links exist and cover both texts; e.g. a fabricated counterpart cannot pass."""
 
-        for field, role, text in (("learning_text", "learning", learning_text), ("reference_text", "reference", reference_text)):
-            covered = set()
-            for link in self.links:
-                # Tokenized alignments may include commas alongside words, e.g. ["Mann", ",", "der"].
-                fragments = [piece for piece in getattr(link, field) if re.search(r"\w", piece)]
-                if not fragments:
-                    raise ValueError(f"A {role} language audit fragment contains no words.")
-                for fragment in fragments:
-                    fragment = fragment.strip()
-                    # Elided articles like Italian L' can be immediately followed by a noun.
-                    left = r"(?<!\w)" if re.match(r"\w", fragment) else ""
-                    right = r"(?!\w)" if re.search(r"\w$", fragment) else ""
-                    pattern = left + re.escape(fragment) + right
-                    matches = list(re.finditer(pattern, text, re.IGNORECASE))
-                    if not matches:
-                        raise ValueError(f"The {role} language audit fragment {fragment!r} is absent from its sentence.")
-                    for match in matches:
-                        covered.update(range(match.start(), match.end()))
-            missing = [word.group() for word in re.finditer(r"\w+", text) if word.start() not in covered]
-            if missing:
-                raise ValueError(f"{role.capitalize()} language details without a matched counterpart: {' '.join(missing)}.")
+        pair = dict(learning_text=learning_text, reference_text=reference_text)
+        self.check_quotes(**pair)
+        for field, words in self.open_words(**pair).items():
+            if words:
+                role = field.removesuffix("_text").capitalize()
+                raise ValueError(f"{role} language details without a matched counterpart: {' '.join(words)}.")
+
+
+class Review(AuditDecision):
+    """Judge a learner's sentence, where a gap is a finding and no malformed reply, e.g. 'oft' without a match."""
+
+    links: list[Alignment]
+
+
+class OpenWord(practice.Content):
+    """Settle one unmatched word by itself, e.g. 'Ich' is expressed by the verb ending in 'ho'."""
+
+    reason: str
+    counterpart: str
+    fits: bool
 
 
 class Verdict(AuditDecision):
@@ -279,6 +335,20 @@ class Grade(practice.Content):
         for error in self.errors:
             if error.correction == source:
                 error.correction = target
+
+    def reconcile_sources(self, source: str, *, drop: bool) -> None:
+        """Restore misquoted source words, e.g. 'meinen' for 'meinem'; after a failed repair drop a highlight that matches nothing."""
+
+        words = {word.casefold(): word for word in re.findall(r"\w+", source)}
+        for error in self.errors:
+            quotes = []
+            for form in error.source_forms:
+                near = difflib.get_close_matches(form.strip().casefold(), words, n=1, cutoff=0.75)
+                if form.strip() and form in source:
+                    quotes.append(form)
+                elif near or not drop:
+                    quotes.append(words[near[0]] if near else form)
+            error.source_forms = list(dict.fromkeys(quotes))
 
     def reconcile_omissions(self, document: dict) -> None:
         """Ground omission feedback, e.g. an absent noun cannot demonstrate a singular ending."""
@@ -373,15 +443,52 @@ class Grade(practice.Content):
                 raise ValueError("Each failed target needs a specific correction")
 
 
-def small_differences(answer: str, approved: str) -> list[dict[str, str]]:
+def _word_ops(answer: str, other: str) -> list[tuple[str, int, int, int, int]]:
+    """Compare two sentences word by word, e.g. ("replace", 2, 3, 2, 3) for a different third word."""
+
+    keys = [[verb_practice.normalized(word) for word in text.split()] for text in (answer, other)]
+    return difflib.SequenceMatcher(None, *keys, autojunk=False).get_opcodes()
+
+
+def small_differences(learner: str, approved: str) -> list[dict[str, str]]:
     """Single out at most two changed words without showing the approved sentence, e.g. 'auf die' where it has 'auf der'."""
 
-    own, other = answer.split(), approved.split()
-    keys = [[verb_practice.normalized(word) for word in text] for text in (own, other)]
-    ops = [op[1:] for op in difflib.SequenceMatcher(None, *keys, autojunk=False).get_opcodes() if op[0] != "equal"]
+    own, other = learner.split(), approved.split()
+    ops = [op[1:] for op in _word_ops(learner, approved) if op[0] != "equal"]
     if sum(max(b - a, d - c) for a, b, c, d in ops) > 2:
         return []
-    return [dict(learner=" ".join(own[a:b]), approved=" ".join(other[c:d])) for a, b, c, d in ops]
+    return [dict(learner=" ".join(own[a:b]).strip(_MARKS), approved=" ".join(other[c:d]).strip(_MARKS)) for a, b, c, d in ops]
+
+
+def _same_word(learner: str, approved: str) -> bool:
+    """Recognize another form of a word by its short ending, e.g. 'die' and 'der' or 'Leben' and 'Lebens', unlike 'in' and 'con'."""
+
+    pairs = itertools.product(*(verb_practice.normalized(text).split() for text in (learner, approved)))
+    return any((stem := len(os.path.commonprefix(pair))) and max(map(len, pair)) - stem <= 2 for pair in pairs)
+
+
+def near_copy_hints(answer: str, approved: str) -> dict[str, list]:
+    """Point at the few words that differ, e.g. 'die' with its approved form 'der', but 'in' without the example's 'con'."""
+
+    rows = small_differences(answer, approved)
+    changed = [dict(word=row["learner"]) | (dict(approved_form=row["approved"]) if _same_word(**row) else {})
+               for row in rows if row["learner"]]
+    # A word of the learner's own can stand in for the absent one, e.g. 'regalo stupendo' for 'bellissimo regalo'.
+    missing = [] if changed else [row["approved"] for row in rows]
+    return {key: hints for key, hints in (("closer_look", changed), ("maybe_missing", missing)) if hints}
+
+
+def counterpart(text: str, other: str, part: str) -> str | None:
+    """Look up what a sentence has where the other one has this part, e.g. 'seines Leben' for 'seines Lebens'."""
+
+    words, wanted = ([verb_practice.normalized(word) for word in row.split()] for row in (other, part))
+    start = next((n for n in range(len(words) - len(wanted) + 1) if words[n:n + len(wanted)] == wanted), None)
+    if start is None or not wanted:
+        return None
+    stop = start + len(wanted)
+    spans = [(a + max(start - c, 0), b - max(d - stop, 0)) if tag == "equal" else (a, b)
+             for tag, a, b, c, d in _word_ops(text, other) if c < stop and d > start]
+    return " ".join(text.split()[spans[0][0]:spans[-1][1]]).strip(_MARKS)
 
 
 class Finding(Error):
@@ -416,6 +523,16 @@ class Assessment(practice.Content):
     def _mistake(self, item: Finding, answer: str) -> Finding | None:
         """Reduce a rewritten sentence to its one change, e.g. a missing 'duro', or refuse it for naming no mistake."""
 
+        if item.evidence.casefold() not in answer.casefold():
+            # Graders misquote the very word they correct, e.g. 'seinem Leben' where the answer has 'seines Leben'.
+            own = counterpart(answer, self.corrected, item.correction)
+            item = item if own is None else item.model_copy(update=dict(evidence=own))
+        elif verb_practice.normalized(item.correction) not in verb_practice.normalized(self.corrected):
+            # The corrected sentence gets reviewed, so it outranks a deviating note, e.g. 'moderner Stil' for 'modernen Stil'.
+            # Anything less similar can be a reply in the wrong language, which has its own recovery.
+            fixed = counterpart(self.corrected, answer, item.evidence)
+            if fixed and (_same_word(fixed, item.evidence) or difflib.SequenceMatcher(None, fixed, item.correction).ratio() > 0.7):
+                item = item.model_copy(update=dict(correction=fixed))
         texts = (answer, self.corrected, item.evidence, item.correction)
         old, new, evidence, correction = (verb_practice.normalized(text) for text in texts)
         if correction != new or evidence not in {"", old}:
@@ -427,15 +544,19 @@ class Assessment(practice.Content):
         words = set(old.split())
         return item if evidence == old and 2 * len(words & set(new.split())) < len(words) else None
 
+    def _silent_mistakes(self, answer: str, corrected: str) -> list[Finding]:
+        """Note a corrected ending that the grader changed without a usable note, e.g. 'seines Leben' to 'seines Lebens'."""
+
+        changes = small_differences(answer, corrected)
+        if not all(row["learner"] and row["approved"] and _same_word(**row) for row in changes):
+            return []
+        return [Finding(kind="other", word_ids=[], evidence=row["learner"], correction=row["approved"], source_forms=[],
+                        explanation=self.explanation[:900], learner_wording="wrong") for row in changes]
+
     def grade(self, answer: str) -> Grade:
         """Count only real mistakes, e.g. an equally good preposition returns to the corrected sentence."""
 
         wrong = [item for item in self.errors if item.learner_wording == "wrong"]
-        named = [mistake for item in wrong if (mistake := self._mistake(item, answer))]
-        mistakes = list({(item.evidence, item.correction): item for item in named}.values())
-        if self.confident and wrong and not mistakes:
-            raise ValueError("An error repeats the whole corrected sentence without naming a mistake. As evidence copy only the "
-                             "learner's wrong words, or as correction give only the missing words. If nothing is wrong, list no error.")
         failed = {word_id for item in wrong for word_id in item.word_ids}
         excused, corrected, rewrite = set(), self.corrected, verb_practice.normalized(self.corrected)
         for item in self.errors:
@@ -444,6 +565,11 @@ class Assessment(practice.Content):
                 own = answer if verb_practice.normalized(item.correction) == rewrite else item.evidence
                 if own and own in answer:
                     corrected = re.sub(rf"(?<!\w){re.escape(item.correction)}(?!\w)", lambda _, own=own: own, corrected, count=1)
+        named = [mistake for item in wrong if (mistake := self._mistake(item, answer))] or self._silent_mistakes(answer, corrected)
+        mistakes = list({(item.evidence, item.correction): item for item in named}.values())
+        if self.confident and wrong and not mistakes:
+            raise ValueError("An error repeats the whole corrected sentence without naming a mistake. As evidence copy only the "
+                             "learner's wrong words, or as correction give only the missing words. If nothing is wrong, list no error.")
         if self.confident and not mistakes and verb_practice.normalized(corrected) != verb_practice.normalized(answer):
             raise UnlistedChange(f"corrected changes the learner's sentence to {corrected!r}, but errors lists no wrong wording. "
                                  "Add each changed, added or removed wording to errors and judge it as wrong or also_right.")

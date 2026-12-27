@@ -1025,13 +1025,18 @@ Valid synonyms and natural alternative phrasing are accepted. The grader
 compares your sentence with the source and does not see the stored translation,
 because models tend to correct towards it. They get it only if their own
 correction fails the review described below. If your answer differs from the
-stored translation by only one or two words, the grader is pointed to those
-words, for example to a wrong case ending. The grader explains each difference
+stored translation by only one or two words, the grader is pointed to your
+words, for example to a wrong case ending. It sees the stored wording only if
+that is another form of the same word, such as "der" for your "die", or if a
+word is missing altogether. For a different word, such as "con" for your "in",
+it is not told what the stored translation has. The grader explains each difference
 first and then marks it as wrong or also right. Lexifluent derives the verdict
 from that list. A synonym, another natural preposition or a different
 construction costs nothing and stays in the corrected sentence. The grader has
 to try again if its corrected sentence contains a change that it did not list,
-or if an error only repeats the whole sentence without naming a mistake. A
+or if an error only repeats the whole sentence without naming a mistake. If the
+corrected sentence merely has another form of your word, such as "Lebens" for
+"Leben", Lexifluent adds the missing note itself. A
 saved word fails only if one of the listed mistakes concerns it.
 
 In English → Dutch,
@@ -1045,17 +1050,27 @@ the submitted translation with the source, without seeing the example answer
 or the first verdict. It must account for both whole sentences, including
 details such as time and place. This uses additional provider quota and can
 use the same model. The same check applies when the grader proposes a
-correction that differs from the approved translation. An incomplete
-alignment gets one review-only retry, including when a rejection cites
-words absent from the source. The review assesses the submitted translation
-with the exercise prompt held fixed.
+correction that differs from the approved translation. The reviewer matches
+the words of both sentences and may say that a word has no counterpart. If a
+word stays unmatched or was misquoted, Lexifluent keeps the review and asks
+only about the open words, for example whether "oft" is expressed at all. It
+also asks directly about a word that only the stored translation has, because a
+reviewer can match "einen warmen Mantel" with "un cappotto" and overlook the
+lost detail. A word that does not fit rejects the translation. An unreadable reply, or one
+that leaves most words unmatched, gets one review-only retry, and so does a
+rejection that cites words absent from the source. The review assesses the
+submitted translation with the exercise prompt held fixed.
 
 The grader validates the complete response **before** enriching vocabulary or
 committing feedback. A malformed or contradictory response receives at most one
 repair request with the rejected proposal and the specific validation reason.
 For example, an error cannot simultaneously fail a target whose meaning and
 tested forms were assessed as correct. The grader must account for every
-saved word and its features. If every target meaning was missed and the
+saved word and its features. If it misquotes the wording that it corrects,
+Lexifluent reads that wording from your answer. If its note has a slightly
+different ending than its corrected sentence, the sentence counts. A source word quoted with
+another ending is restored, and one that is still invented after the repair
+loses its highlight without costing the verdict. If every target meaning was missed and the
 grader replaces the entire reply with the approved answer, Lexifluent can
 reconnect missing word IDs when the error cites the entire source sentence
 or every target's exact source forms. When a word was entirely omitted and the grader cannot assess its
@@ -1071,7 +1086,7 @@ sentence cannot serve as the translation when the audited texts differ.
 Persistent disagreement, uncertainty and unresolved provider failures leave
 the saved attempt pending for **Retry correction**. They do not lower your
 score. [Adaptive text routing](ai-providers.md#adaptive-text-routing) picks the
-provider for the retry. New translation corrections record grading policy version 12.
+provider for the retry. New translation corrections record grading policy version 13.
 
 The first typed attempt and its queue entry commit **together before correction
 starts**. One application-owned worker corrects queued sentences in submission
