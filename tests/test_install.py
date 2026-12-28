@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -301,6 +302,26 @@ class InstallationTests(unittest.TestCase):
         """
         subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
                        cwd=cfg.PROJECT_DIR, check=True)
+
+    @unittest.skipUnless(sys.platform == "win32" and shutil.which("uv"), "Windows installer with uv")
+    def test_windows_installer_takes_the_first_of_two_uv_copies(self) -> None:
+        """Run the real uv check, e.g. with both the WinGet package folder and its Links on PATH."""
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            first, second = root / "Packages", root / "Links"
+            first.mkdir()
+            second.mkdir()
+            shutil.copyfile(shutil.which("uv"), first / "uv.exe")
+            (second / "uv.exe").touch()  # Running this empty copy would fail.
+            path = os.pathsep.join([str(first), str(second), os.environ["PATH"]])
+            env = os.environ | {"PATH": path, "LOCALAPPDATA": tmp}
+            cmd = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+                   str(cfg.PROJECT_DIR / "install.ps1"), "--uv-only"]
+            result = subprocess.run(cmd, cwd=tmp, env=env, capture_output=True, text=True, timeout=60)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            log = (root / "lexifluent/logs/install.log").read_text(encoding="utf-8-sig")
+            self.assertIn(f"({first / 'uv.exe'})", log)
 
     @unittest.skipUnless(sys.platform == "win32", "Windows desktop launcher")
     def test_launch_without_uv_on_path(self) -> None:

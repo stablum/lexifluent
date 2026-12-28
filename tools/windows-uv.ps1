@@ -1,3 +1,10 @@
+# Take the first uv on PATH, as Windows does. Get-Command returns every match, e.g. when
+# WinGet lists both its package folder and its Links folder.
+function Get-LexifluentUv {
+    [CmdletBinding()] param()
+    Get-Command uv.exe -CommandType Application -TotalCount 1
+}
+
 # Avoid a second bootstrap copy when a package manager's PATH entry is missing.
 function Find-LexifluentUv {
     $folders = @(

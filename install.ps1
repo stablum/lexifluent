@@ -36,13 +36,14 @@ try {
     }
 
     $stage = 'Find or install uv'
+    . (Join-Path $PSScriptRoot 'tools\windows-uv.ps1')
     $uvBin = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.local\bin'
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     $machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
     $env:PATH = "$env:PATH;$userPath;$machinePath;$uvBin"
     $uvVersion = '0.13.13'
     $receipt = Join-Path $env:LOCALAPPDATA 'lexifluent\uv.sha256'
-    $existing = Get-Command uv.exe -CommandType Application -ErrorAction SilentlyContinue
+    $existing = Get-LexifluentUv -ErrorAction SilentlyContinue
     $other = $null
     $refreshLocal = $false
     # Never replace an unrelated standalone uv merely because it uses the same folder.
@@ -53,11 +54,10 @@ try {
         $refreshLocal = $current -match '^uv ([0-9.]+)' -and [version]$Matches[1] -lt [version]$uvVersion
     }
     if (-not $existing) {
-        . (Join-Path $PSScriptRoot 'tools\windows-uv.ps1')
         $other = Find-LexifluentUv
         if ($other) {
             $env:PATH += ';' + (Split-Path -Parent $other)
-            $existing = Get-Command uv.exe -CommandType Application
+            $existing = Get-LexifluentUv
         }
     }
     if (-not $existing -or $refreshLocal) {
@@ -80,7 +80,7 @@ try {
             Remove-Item -LiteralPath $uvSetup -ErrorAction SilentlyContinue
         }
     }
-    $uv = (Get-Command uv.exe -CommandType Application).Source
+    $uv = (Get-LexifluentUv).Source
     $stage = 'Verify uv'
     $version = & $uv --version
     if ($LASTEXITCODE -ne 0) { throw "Cannot run $uv. Exit code $LASTEXITCODE." }

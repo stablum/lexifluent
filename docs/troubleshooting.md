@@ -41,6 +41,11 @@ uv folder (`%USERPROFILE%\.local\bin`) to the current user's PATH when using
 that copy of uv. They preserve existing entries and do not change the system
 PATH. If uv is already provided elsewhere, such as by WinGet, they reuse it.
 
+If an install or update stops at **Verify uv** with two `uv.exe` paths in the
+message, WinGet has listed uv twice on your PATH. Version 0.9.20 and later use
+the first copy. An older Git checkout gets the fix with the next
+**update.cmd**, which pulls before it installs.
+
 ## Windows installation or startup fails
 
 Open `%LOCALAPPDATA%\lexifluent\logs` in File Explorer. `install.log` records
