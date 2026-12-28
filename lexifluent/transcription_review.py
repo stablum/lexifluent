@@ -72,6 +72,15 @@ def _distance(left: str, right: str) -> int:
     return row[-1]
 
 
+def _rare_words(words: list[str]) -> list[str]:
+    """Point the reviewer at Dutch forms it could read past, e.g. depriehouding; names are never editable."""
+
+    import wordfreq
+
+    # Zipf 1.5 is about three uses per 100 million words, which flags 1-2% of ordinary speech.
+    return [word for word in words if word.islower() and wordfreq.zipf_frequency(word, "nl") < 1.5]
+
+
 def _retains_ending(parts: list[str], replacement: str) -> bool:
     """Recognize a retained Dutch split ending, e.g. zijn represented by cijns."""
 
@@ -309,7 +318,7 @@ class TranscriptionReview:
         """Fingerprint settings that affect cached decisions; e.g. switching models restarts the audit."""
 
         batch_cues = min(BATCH_CUES, _CLOUDFLARE_REVIEW_CUES) if self._cloudflare else BATCH_CUES
-        return {"version": 7, "batch_cues": batch_cues,
+        return {"version": 8, "batch_cues": batch_cues,
                 "model": self._model,
                 "reasoning": getattr(self._args, "openai_reasoning_effort", cfg.DEFAULT_OPENAI_TRANSLATION_REASONING),
                 "language": self._args.language,
@@ -484,7 +493,8 @@ class TranscriptionReview:
         for idx in context:
             text = cues[idx - 1].text
             words = _WORD.findall(text)  # Word indexes are one-based positions in this list.
-            entries.append({"cue": idx, "text": text, "words": words, "editable": idx in targets})
+            rare = _rare_words(words) if self._requests.dutch else []
+            entries.append({"cue": idx, "text": text, "words": words, "rare_words": rare, "editable": idx in targets})
         document = {"language": self._args.language, "cues": entries, "editable_cues": list(targets)}
         return self._requests.propose(document, targets)
 

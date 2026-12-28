@@ -294,6 +294,33 @@ class TranscriptionReviewTests(unittest.TestCase):
         self.assertEqual(self._pair.sidecar.read_text(), source.replace("middelig\ngebruik", "middelengebruik"))
         self.assertEqual(self._pair.archive.read_text(), self._pair.sidecar.read_text())
 
+    def test_misspelled_informal_compound_is_pointed_out_and_fixed(self) -> None:
+        """Cover the AT5 screenshot: depriehouding was heard correctly, so only its spelling is wrong."""
+
+        source = ("1\n00:00:48,980 --> 00:00:53,600\nEn toen dacht Geurtse, holy shit, ik zit al zo in de\n"
+                  "depriehouding.\n\n")
+        self._pair.sidecar.write_text(source, encoding="utf-8")
+        self._pair.sync_archive()
+        self._review.begin()
+        proposal = edit(word=13, original="depriehouding", replacement="deprihouding",
+                        context_reason="Depriehouding is not an existing form; the clipped word is depri.",
+                        sound_reason="Both spellings have the same pronunciation.")
+        api = self._run({"edits": [proposal]}, verdict())
+        cue = json.loads(api.call_args_list[0].args[1]["input"])["cues"][0]
+        self.assertEqual(cue["rare_words"], ["depriehouding"])  # Not the name, nor ordinary words.
+        self.assertEqual(self._pair.sidecar.read_text(), source.replace("depriehouding", "deprihouding"))
+        self.assertEqual(self._pair.archive.read_text(), self._pair.sidecar.read_text())
+
+    def test_rare_words_are_only_listed_for_dutch_word_review(self) -> None:
+        """Skip the Dutch frequency list elsewhere, e.g. every English word would look rare in it."""
+
+        self._args.language = "en"
+        self._pair.sidecar.write_text(self._source.replace("leiden", "throughoutly"), encoding="utf-8")
+        self._pair.sync_archive()
+        self._review.begin()
+        api = self._run({"edits": []})
+        self.assertEqual(json.loads(api.call_args.args[1]["input"])["cues"][0]["rare_words"], [])
+
     def test_hyphenated_sound_alike_reaches_verifier(self) -> None:
         """Allow three letter changes inside the reported compound; e.g. ex-fro → ex-vrouw."""
 

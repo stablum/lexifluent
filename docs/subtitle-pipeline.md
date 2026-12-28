@@ -528,6 +528,14 @@ with local validation of the permitted edits:
   of the longer form. The second check still judges pronunciation and context.
   For example, `ex-fro` can become `ex-vrouw`, and `middelig gebruik` can become
   `middelengebruik` when the surrounding context makes the error clear.
+  A written form that does not exist in Dutch counts as an error even when its
+  sound and meaning are clear, because a speaker does not spell: `depriehouding`
+  becomes `deprihouding`. The speaker's informal, regional or invented word stays,
+  so `depri` never becomes `depressief`. To keep the reviewer from reading past
+  such forms, each Dutch cue lists its lowercase words that the offline wordfreq
+  dictionary hardly knows (Zipf frequency below 1.5, about 1–2% of the words).
+  The list only directs attention. Unlisted words are checked too, and most listed
+  words are correct compounds.
   Each span stays within one cue and covers at most two neighboring words.
   A single internal space or hyphen can be repaired in a compound. Each word
   must have at least three letters in total. General phrase replacements and
@@ -606,6 +614,8 @@ Version `0.6.47` completes eligible split-word proposals and uses uncompacted cu
 timings for a tightly focused audio check.
 Version `0.6.54` checks regional sound-alikes and can repair repeated instances of
 the same word error within a cue.
+Version `0.9.27` corrects misspelled forms of words that were heard correctly and
+points the reviewer at rare words.
 Unfinished reviews from an older policy restart their audit using the stored
 original text. Completed older reviews remain cached until explicitly requested
 again. Logs give specific reasons for locally rejected word edits and record
