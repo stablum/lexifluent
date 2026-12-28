@@ -243,6 +243,12 @@ the patch number for everything else. The version lives in
 `lexifluent/__init__.py`, `pyproject.toml` and the `lexifluent` entry of
 `uv.lock`. Each release commit starts with the version number and is tagged
 with it; the in-app update check looks for those tags on GitHub.
+
+The [one-command install](install.md#install-with-one-command) downloads
+`install.cmd`, `install.ps1` and `install.sh` straight from `main`, so a push to
+`main` publishes them at once. `StandaloneInstallTests` in `tests/test_install.py`
+runs them without a checkout against a local Git origin.
+
 ## Possible Future Improvements
 
 These are intentionally not implemented yet:

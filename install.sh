@@ -1,16 +1,55 @@
 #!/bin/sh
-# Bootstrap the Linux installer and keep a transcript, including failures before Python starts.
-if [ -z "${BASH_VERSION:-}" ]; then
-    exec bash "$0" "$@"
-fi
-set -euo pipefail
-cd -- "$(dirname -- "$0")"
-. ./tools/linux-env.sh
+# Install Lexifluent on Linux and keep a transcript, including failures before Python starts.
+set -eu
+root=$(dirname -- "$0")
 
-if [[ $(id -u) == 0 ]]; then
+if [ "$(id -u)" = 0 ]; then
     printf '%s\n' 'Run Lexifluent setup as your desktop user. The package manager will request sudo if needed.' >&2
     exit 1
 fi
+
+# Clone the project when this script has no checkout around it, e.g. `curl <url> | sh`.
+# Lexifluent updates itself through Git, so the clone stays as the installation folder.
+# Keep this in plain sh, because a piped script cannot restart itself in bash.
+install_clone() {
+    dir=${LEXIFLUENT_DIR:-$HOME/lexifluent}
+    if ! command -v git >/dev/null 2>&1; then
+        printf '%s\n' 'Installing Git. Your password may be needed for sudo...'
+        if command -v apt-get >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y git
+        elif command -v dnf >/dev/null 2>&1; then
+            sudo dnf install -y git
+        elif command -v pacman >/dev/null 2>&1; then
+            sudo pacman -S --needed --noconfirm git
+        else
+            printf '%s\n' 'Git is missing. Install it with your package manager and run this again.' >&2
+            exit 1
+        fi
+    fi
+    if [ -e "$dir/.git" ]; then
+        printf 'Updating Lexifluent in %s\n' "$dir"
+        git -C "$dir" pull --ff-only || printf '%s\n' 'Could not update it. Continuing with the version already there.' >&2
+    elif [ ! -f "$dir/install.sh" ]; then
+        printf 'Downloading Lexifluent to %s\n' "$dir"
+        git clone https://github.com/stablum/lexifluent.git "$dir"
+    fi
+    # The pipe took the place of the keyboard, which the component menu needs.
+    if [ ! -f "$0" ] && [ -t 1 ]; then
+        exec </dev/tty
+    fi
+    exec bash "$dir/install.sh" "$@"
+}
+
+if [ ! -f "$root/tools/linux-env.sh" ]; then
+    install_clone "$@"
+fi
+if [ -z "${BASH_VERSION:-}" ]; then
+    exec bash "$root/install.sh" "$@"
+fi
+set -o pipefail
+cd -- "$root"
+. ./tools/linux-env.sh
 
 # Check the locked Qt wheels before fetching uv or installing system packages.
 check_linux() {

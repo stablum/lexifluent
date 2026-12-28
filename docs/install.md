@@ -2,20 +2,68 @@
 
 How to install Lexifluent on Windows, Linux, Chromebook and WSL, choose optional engines, and keep it up to date. Back to the [README](../README.md).
 
-Keep a checkout or extracted release archive in a permanent location and run
-the installer from that directory. Both installers use [uv](https://docs.astral.sh/uv/getting-started/installation/)
+Both installers use [uv](https://docs.astral.sh/uv/getting-started/installation/)
 to install Python and the locked base app. They can install uv into your
 user directory when it is missing.
 
 The base app includes the [Polars compatibility runtime](https://docs.pola.rs/user-guide/installation/#legacy-cpu)
 so the desktop app can start on x86-64 CPUs without AVX2, including AMD FX processors.
 
+## Install with one command
+
+You need neither Git nor a copy of the project. On Windows, paste this line in
+**PowerShell**, or save
+[install.cmd](https://raw.githubusercontent.com/stablum/lexifluent/main/install.cmd)
+with your browser's **Save link as** and double-click it. Windows may ask you to
+confirm that you trust the downloaded file. If Windows or an antivirus blocks or
+removes it, use the PowerShell line, which needs no downloaded file.
+
+```powershell
+irm https://raw.githubusercontent.com/stablum/lexifluent/main/install.ps1 | iex
+```
+
+On Linux, paste this line in a terminal, or download
+[install.sh](https://raw.githubusercontent.com/stablum/lexifluent/main/install.sh)
+and run `sh install.sh`. A [Chromebook](#chromebook) needs one step before it.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/stablum/lexifluent/main/install.sh | sh
+```
+
+An installer that has no project files beside it:
+
+1. Installs Git if it is missing, with WinGet on Windows and with `apt-get`,
+   `dnf` or `pacman` on Linux. On Windows, choose **Yes** in the permission
+   dialog. If it stays hidden, click the flashing icon in the taskbar. Git is the
+   only part of a new Windows installation that asks for administrator rights, so
+   start the installer normally and not as administrator.
+2. Clones the repository into `lexifluent` in your home folder. Keep this
+   folder, because Lexifluent runs from it and updates it. To choose another
+   place, set the `LEXIFLUENT_DIR` environment variable first.
+3. Runs the installer in that folder, which opens the component menu for
+   [Windows](#windows) or [Linux](#linux-and-wsl).
+
+Run the same command again to repair an installation. It first updates the
+existing folder with `git pull --ff-only`, and continues with the version already
+there if that fails. Options skip the menu:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/stablum/lexifluent/main/install.ps1))) --install-tools
+```
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/stablum/lexifluent/main/install.sh | sh -s -- --install-tools
+```
+
+You can also clone the repository yourself, or extract the whole
+[source archive](https://github.com/stablum/lexifluent/tags), into a folder you
+want to keep and run the installer there. A source archive cannot update itself.
+
 ## Windows
 
 Lexifluent requires 64-bit Windows 10 version 1809 (build 17763) or later.
-Extract the whole archive first. In File Explorer, double-click **launch.cmd**
-to open Lexifluent. If the Python environment is missing, choose **Y** to
-install and launch it. No terminal commands are required.
+In the project folder, double-click **launch.cmd** to open Lexifluent. If the
+Python environment is missing, choose **Y** to install and launch it.
 
 | Double-click | Purpose |
 | --- | --- |
@@ -121,16 +169,14 @@ If Linux is too old, use a Linux upgrade offered by ChromeOS after
 [backing up Linux files](https://support.google.com/chromebook/answer/9592813?hl=en).
 If no suitable upgrade is available, this version cannot run in that environment.
 
-For a first install, paste these commands into Terminal. Keep the checkout and
-library in **Linux files**. Setup checks the environment before downloading
-Lexifluent's dependencies and explains how to move a copy out of a ChromeOS
-shared folder.
+For a first install, paste these commands into Terminal. They install Lexifluent
+in **Linux files**, where the library belongs too. Setup checks the environment
+before downloading Lexifluent's dependencies and explains how to move a copy
+out of a ChromeOS shared folder.
 
 ```sh
-cd ~
-sudo apt-get update && sudo apt-get install -y git curl
-git clone https://github.com/stablum/lexifluent.git
-cd ~/lexifluent && sh ./install.sh
+sudo apt-get update && sudo apt-get install -y curl
+curl -fsSL https://raw.githubusercontent.com/stablum/lexifluent/main/install.sh | sh
 ```
 
 Press **Enter** to accept the [Linux defaults](#linux-and-wsl). On a Chromebook
@@ -157,9 +203,9 @@ see [Linux troubleshooting](troubleshooting.md#linux-installation-or-startup-fai
 
 ## Linux and WSL
 
-Extract the whole [source archive](https://github.com/stablum/lexifluent/tags)
-or clone the repository into a folder you want to keep. Open a terminal in
-that folder and run setup as your desktop user.
+The [one-command install](#install-with-one-command) starts this setup by itself.
+To run it again, or in a clone or extracted archive of your own, open a terminal
+in the project folder and run it as your desktop user.
 
 ```sh
 sh ./install.sh

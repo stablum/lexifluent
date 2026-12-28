@@ -477,3 +477,117 @@ class InstallationTests(unittest.TestCase):
         self.assertTrue(questions[0]["verdict"]["valid"])
         self.assertEqual(request.call_count, 2)
         native.assert_not_called()
+
+
+class StandaloneInstallTests(unittest.TestCase):
+    """Run an installer without its checkout, e.g. a single file from the browser or one piped from curl."""
+
+    def setUp(self) -> None:
+        """Serve the GitHub address from a local origin whose installers only report how they were called."""
+
+        tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(tmp.cleanup)
+        self._root = Path(tmp.name).resolve()
+        self._origin = self._root / "origin"
+        self._origin.mkdir()
+        self._git("init", "-b", "main")
+        self._publish("first")
+        downloads = self._root / "Downloads"
+        downloads.mkdir()
+        self._script = downloads / ("install.ps1" if os.name == "nt" else "install.sh")
+        shutil.copyfile(cfg.PROJECT_DIR / self._script.name, self._script)
+        self._env = os.environ | {
+            "LEXIFLUENT_DIR": str(self._root / "my clone"),
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": f"url.{self._origin.as_uri()}.insteadOf",
+            "GIT_CONFIG_VALUE_0": "https://github.com/stablum/lexifluent.git",
+        }
+
+    def _git(self, *args: str) -> None:
+        """Commit without the developer's identity or signing key, e.g. on a build server."""
+
+        config = ["-c", "user.name=Test", "-c", "user.email=test@example.org", "-c", "commit.gpgsign=false"]
+        subprocess.run(["git", *config, *args], cwd=self._origin, check=True, capture_output=True)
+
+    def _publish(self, version: str) -> None:
+        """Commit stub installers, which exit with code 3 so that callers can check it."""
+
+        (self._origin / "install.ps1").write_text(f'Write-Host "{version}:$args"\nexit 3\n')
+        stub = f'[ -t 0 ] && echo keyboard\necho "{version}:$*"\nexit 3\n'
+        (self._origin / "install.sh").write_text(stub, newline="\n")
+        self._git("add", ".")
+        self._git("commit", "-m", version)
+
+    def _run(self, *cmd: str, code: int = 3, **env: str) -> str:
+        """Return the output of an installation, which reaches the stub unless another code is expected."""
+
+        result = subprocess.run(cmd, cwd=self._script.parent, env=self._env | env, stdin=subprocess.DEVNULL,
+                                capture_output=True, text=True, timeout=60)
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, code, output)
+        return output
+
+    @unittest.skipUnless(sys.platform == "win32" and shutil.which("git"), "Windows PowerShell with Git")
+    def test_windows_clones_then_updates(self) -> None:
+        """Install from the file, then from a terminal that has to stay open afterwards."""
+
+        shell = ("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass")
+        self.assertIn("first:--piper --whisper cpu",
+                      self._run(*shell, "-File", str(self._script), "--piper", "--whisper", "cpu"))
+        self._publish("second")
+        piped = "Get-Content -Raw install.ps1 | Invoke-Expression; Write-Host 'still open'; exit $LASTEXITCODE"
+        self.assertRegex(self._run(*shell, "-Command", piped), r"second:\s+still open")
+        self._origin.rename(self._root / "offline")
+        output = self._run(*shell, "-Command", piped)
+        self.assertIn("Continuing with the version already there", output)
+        self.assertIn("second:", output)
+        (self._root / "my clone/install.ps1").unlink()
+        self.assertIn("antivirus", self._run(*shell, "-File", str(self._script), code=1))
+
+    @unittest.skipUnless(sys.platform == "win32" and shutil.which("git"), "Windows PowerShell with Git")
+    def test_windows_installs_missing_git(self) -> None:
+        """Explain a missing WinGet and a refused permission dialog, then install once it is accepted."""
+
+        script = r"""
+        function Get-Command([string]$Name) { if ($Name -eq 'git.exe') { $global:hasGit } else { $hasWinget } }
+        function winget { Write-Host "winget $args"; $global:hasGit = $accepted }
+        foreach ($case in @($false, $false), @($true, $false), @($true, $true)) {
+            $hasWinget, $accepted = $case
+            Get-Content -Raw install.ps1 | Invoke-Expression
+            if ($accepted) { exit $LASTEXITCODE }
+            if ($LASTEXITCODE -ne 1 -or (Test-Path -LiteralPath $env:LEXIFLUENT_DIR)) { throw 'Continued without Git' }
+        }
+        """
+        output = self._run("powershell.exe", "-NoProfile", "-Command", script)
+        steps = ("Git and WinGet are missing", "winget install --source winget --exact --id Git.Git",
+                 "Git was not installed. Run this again and choose Yes", "first:")
+        self.assertEqual(sorted(steps, key=output.index), list(steps), output)
+
+    @unittest.skipUnless(sys.platform == "linux" and os.getuid() != 0, "Linux user installer")
+    def test_linux_clones_then_updates(self) -> None:
+        """Install from the file, then through a pipe that must give the keyboard back to the menu."""
+
+        self.assertIn("first:--piper --whisper cpu", self._run("sh", "install.sh", "--piper", "--whisper", "cpu"))
+        self._publish("second")
+        output = self._run("script", "-qec", "cat install.sh | sh", "/dev/null")
+        self.assertRegex(output, r"keyboard\s+second:")
+        self._origin.rename(self._root / "offline")
+        output = self._run("sh", "-c", "cat install.sh | bash")
+        self.assertIn("Continuing with the version already there", output)
+        self.assertIn("second:", output)
+
+    @unittest.skipUnless(sys.platform == "linux" and os.getuid() != 0, "Linux user installer")
+    def test_linux_installs_missing_git(self) -> None:
+        """Ask the package manager for Git, e.g. in a new Chromebook container."""
+
+        tools = self._root / "bin"
+        tools.mkdir()
+        for name in ("bash", "cat", "dirname", "id", "ln", "sh"):
+            (tools / name).symlink_to(shutil.which(name))
+        (tools / "apt-get").touch(0o700)
+        sudo = tools / "sudo"
+        sudo.write_text(f'#!/bin/sh\necho "sudo $*"\n[ "$2" = update ] || ln -s {shutil.which("git")} {tools}/git\n')
+        sudo.chmod(0o700)
+        output = self._run("sh", "-c", "cat install.sh | sh", PATH=str(tools))
+        self.assertIn("sudo apt-get update\nsudo apt-get install -y git\n", output)
+        self.assertIn("first:", output)

@@ -1,4 +1,58 @@
-# Install from a Windows checkout, keeping diagnostics even if uv cannot run.
+# Install Lexifluent on Windows, keeping diagnostics even if uv cannot run.
+
+# Clone the project when this script has no checkout around it, e.g. `irm <url> | iex`.
+# Lexifluent updates itself through Git, so the clone stays as the installation folder.
+function Install-LexifluentClone {
+    $ErrorActionPreference = 'Stop'
+    $dir = $env:LEXIFLUENT_DIR
+    if (-not $dir) { $dir = Join-Path ([Environment]::GetFolderPath('UserProfile')) 'lexifluent' }
+    $setup = Join-Path $dir 'install.ps1'
+    $options = $args
+    # Offer the components at once, since the new user has no checkout with install-tools.cmd yet.
+    if (-not $options -and -not [Console]::IsInputRedirected) { $options = @('--component-menu') }
+    $previousPath = $env:PATH
+    try {
+        foreach ($attempt in 1, 2) {
+            # A new Git is only on the saved PATH, not on the one this terminal started with.
+            $saved = 'Machine', 'User' | ForEach-Object { [Environment]::GetEnvironmentVariable('Path', $_) }
+            $env:PATH = (@($previousPath) + $saved) -join ';'
+            if (Get-Command git.exe -CommandType Application -ErrorAction SilentlyContinue) { break }
+            $manual = 'install Git from https://git-scm.com/downloads/win and run this again.'
+            if ($attempt -eq 2) { throw "Git was not installed. Run this again and choose Yes when Windows asks for permission, or $manual" }
+            if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { throw "Git and WinGet are missing. Please $manual" }
+            # Git's own installer requests administrator rights. Nothing else here needs them.
+            Write-Host 'Installing Git with WinGet. Choose Yes when Windows asks for permission.' -ForegroundColor Cyan
+            Write-Host 'If you see no question, click the flashing icon in the taskbar.'
+            winget install --source winget --exact --id Git.Git
+        }
+        if (Test-Path -LiteralPath (Join-Path $dir '.git')) {
+            Write-Host "Updating Lexifluent in $dir"
+            git -C $dir pull --ff-only
+            if ($LASTEXITCODE -ne 0) { Write-Host 'Could not update it. Continuing with the version already there.' }
+        } elseif (-not (Test-Path -LiteralPath $setup)) {
+            Write-Host "Downloading Lexifluent to $dir"
+            git clone https://github.com/stablum/lexifluent.git $dir
+        }
+        if (-not (Test-Path -LiteralPath $setup)) {
+            if (-not (Test-Path -LiteralPath (Join-Path $dir '.git'))) { throw "Could not download Lexifluent to $dir. See the Git message above." }
+            throw "$setup is missing. If your antivirus removed it, restore it from the antivirus history and run this again."
+        }
+        # A new process works under any script execution policy and leaves this terminal open.
+        & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File $setup @options
+    } catch {
+        Write-Host $_.Exception.Message -ForegroundColor Red
+        $global:LASTEXITCODE = 1
+    } finally {
+        $env:PATH = $previousPath
+    }
+}
+
+if (-not $PSScriptRoot -or -not (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'tools\windows-setup.ps1'))) {
+    Install-LexifluentClone @args
+    if ($PSCommandPath) { exit $LASTEXITCODE }
+    return  # Without a script file, exit would close the user's terminal.
+}
+
 $ErrorActionPreference = 'Stop'
 $previousPath = $env:PATH
 $previousProtocol = [Net.ServicePointManager]::SecurityProtocol
@@ -139,8 +193,9 @@ try {
         $stage = 'Save selected Windows components'
         Save-LexifluentWindowsSelection $paths $selection.windows
         Write-Host ''
-        Write-Host 'Selected components are ready. Open launch.cmd to start Lexifluent.' -ForegroundColor Cyan
-        Write-Host 'Press any key to close this window.'
+        $start = if ($windows.shortcut) { 'lexifluent from the desktop or Start menu' } else { Join-Path $PSScriptRoot 'launch.cmd' }
+        Write-Host "Selected components are ready. Open $start." -ForegroundColor Cyan
+        Write-Host 'Press any key to finish.'
         $null = Read-LexifluentSetupKey
     }
 } catch {

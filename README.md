@@ -220,21 +220,27 @@ a language pair and an optional learner name.
 
 ## Quick Start
 
-Keep the extracted [source archive](https://github.com/stablum/lexifluent/tags)
-or Git clone in a folder you want to keep, and install from there.
+One command installs Lexifluent. It installs Git if it is missing, clones this
+repository into a `lexifluent` folder in your home folder, and lets you pick
+optional engines and tools such as local Whisper, Piper voices, FFmpeg and mpv.
 
-**Windows** (64-bit Windows 10 version 1809 or later): double-click
-**launch.cmd** and choose **Y** to install. Afterwards, open **lexifluent**
-from the desktop or the Start menu. To pick optional engines and tools such
-as local Whisper, Piper voices, FFmpeg and mpv, double-click
-**install-tools.cmd**.
+**Windows** (64-bit Windows 10 version 1809 or later): open **PowerShell** from
+the Start menu and paste this line. Afterwards, open **lexifluent** from the
+desktop or the Start menu.
 
-**Linux and WSL**: open a terminal in the project folder and run the
-interactive setup, then open **lexifluent** from the application menu or run
-`sh ./launch.sh`.
+```powershell
+irm https://raw.githubusercontent.com/stablum/lexifluent/main/install.ps1 | iex
+```
+
+Without a terminal: right-click
+[install.cmd](https://raw.githubusercontent.com/stablum/lexifluent/main/install.cmd),
+save the link as a file and double-click it.
+
+**Linux and WSL**: paste this line in a terminal as your normal user.
+Afterwards, open **lexifluent** from the application menu.
 
 ```sh
-sh ./install.sh
+curl -fsSL https://raw.githubusercontent.com/stablum/lexifluent/main/install.sh | sh
 ```
 
 **Chromebook** — Enable the Linux development environment, then follow the
@@ -242,6 +248,10 @@ sh ./install.sh
 
 From a terminal, `uv run --no-sync python -m lexifluent` opens the desktop app
 (`lexifluent.pyw` on Windows).
+
+If you already have a clone or an extracted
+[source archive](https://github.com/stablum/lexifluent/tags), run **launch.cmd**
+or `sh ./install.sh` in that folder instead.
 
 **Updates**: Lexifluent checks for new versions and shows **Update available**
 in the status bar. In a Git checkout, click it to update and reopen the app.
