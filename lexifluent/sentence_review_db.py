@@ -9,6 +9,53 @@ import json
 import time
 
 
+def _word_review(policy, state, row: dict, correct: bool) -> dict | None:
+    """Avoid inflating known words during an early grammar retry; e.g. only a real failure overrides a future word due date."""
+
+    from lexifluent import practice
+
+    early = json.loads(row["options_json"])["include_early"]
+    if state and state["due_at"] > row["answered_at"] and correct and not early:
+        return None
+    card_id = row["word_id"] * 2 + (row["direction"] == "to_learning")
+    card = state["card_json"] if state else practice.ReviewPolicy.new_card(card_id, row["answered_at"])
+    return policy.answer(card, correct=correct, unsure=False, now=row["answered_at"], elapsed_ms=row["elapsed_ms"])
+
+
+def _word_state(conn, row: dict, result: dict) -> None:
+    """Store only derived word scheduling state; e.g. error analytics continue to use immutable assessments."""
+
+    conn.execute("INSERT INTO sentence_states VALUES(?,?,?,?) ON CONFLICT(word_id,direction) DO UPDATE "
+                 "SET card_json=excluded.card_json,due_at=excluded.due_at",
+                 (row["word_id"], row["direction"], result["after_json"], result["due_at"]))
+
+
+def replay(conn, word_id: int, direction: str, *, before: tuple | None = None) -> dict | None:
+    """Replay submission order, optionally only its prefix; e.g. retrying an older failed correction cannot move learning backwards."""
+
+    from lexifluent import practice
+
+    rows = conn.execute("SELECT p.*,s.direction,s.options_json,s.scheduler_json,l.word_id,a.meaning_correct,a.form_correct,a.target_used "
+                        "FROM sentence_assessments a JOIN sentence_presentations p ON p.id=a.presentation_id "
+                        "JOIN sentence_sessions s ON s.id=p.session_id JOIN vocab_lookups l ON l.id=a.lookup_id "
+                        "WHERE l.word_id=? AND s.direction=? AND p.outcome IN ('correct','wrong') "
+                        "ORDER BY p.answered_at,p.id", (word_id, direction)).fetchall()
+    conn.execute("DELETE FROM sentence_states WHERE word_id=? AND direction=?", (word_id, direction))
+    state = None
+    for raw in rows:
+        row = dict(raw)
+        if before is not None and (row["answered_at"], row["id"]) >= before:
+            break
+        correct = bool(row["meaning_correct"]) and row["form_correct"] != 0
+        if correct and not row["target_used"]:
+            continue
+        result = _word_review(practice.ReviewPolicy(row["scheduler_json"]), state, row, correct)
+        if result:
+            _word_state(conn, row, result)
+            state = {"card_json": result["after_json"], "due_at": result["due_at"]}
+    return state
+
+
 class SentenceReviewDbMixin:
     """Commit learning with its diagnostic evidence; e.g. a partial grade cannot change vocabulary due dates."""
 
@@ -19,27 +66,6 @@ class SentenceReviewDbMixin:
         conn.execute("UPDATE sentence_sessions SET status='completed',finished_at=? WHERE status='active' "
                      "AND NOT EXISTS(SELECT 1 FROM sentence_presentations p WHERE p.session_id=sentence_sessions.id "
                      "AND p.outcome IS NULL)", (time.time(),))
-
-    @staticmethod
-    def _word_review(policy, state, row: dict, correct: bool) -> dict | None:
-        """Avoid inflating known words during an early grammar retry; e.g. only a real failure overrides a future word due date."""
-
-        from lexifluent import practice
-
-        early = json.loads(row["options_json"])["include_early"]
-        if state and state["due_at"] > row["answered_at"] and correct and not early:
-            return None
-        card_id = row["word_id"] * 2 + (row["direction"] == "to_learning")
-        card = state["card_json"] if state else practice.ReviewPolicy.new_card(card_id, row["answered_at"])
-        return policy.answer(card, correct=correct, unsure=False, now=row["answered_at"], elapsed_ms=row["elapsed_ms"])
-
-    @staticmethod
-    def _word_state(conn, row: dict, result: dict) -> None:
-        """Store only derived word scheduling state; e.g. error analytics continue to use immutable assessments."""
-
-        conn.execute("INSERT INTO sentence_states VALUES(?,?,?,?) ON CONFLICT(word_id,direction) DO UPDATE "
-                     "SET card_json=excluded.card_json,due_at=excluded.due_at",
-                     (row["word_id"], row["direction"], result["after_json"], result["due_at"]))
 
     def grade(self, presentation_id: int, grade, provenance: dict) -> dict:
         """Commit whole-answer correction and each target's independent review together; e.g. retries are idempotent."""
@@ -61,7 +87,8 @@ class SentenceReviewDbMixin:
             content = json.loads(row["body_json"])
             grade.check(row["answer_text"], content, row["direction"])
             policy = practice.ReviewPolicy(row["scheduler_json"])
-            self._assess(conn, row, grade, policy)
+            targets = self._targets(conn, row["question_id"], content)
+            self._assess(conn, row, grade, targets)
             previous = self._question_reviews(conn, row["question_id"], before=(row["answered_at"], row["id"]))
             card = previous["after_json"] if previous else policy.new_card(-row["question_id"], row["answered_at"])
             result = policy.answer(card, correct=grade.correct, unsure=False, now=row["answered_at"], elapsed_ms=row["elapsed_ms"])
@@ -77,44 +104,50 @@ class SentenceReviewDbMixin:
             self.vocab.save_corrections(conn, "sentence", completed, vocabulary_learning.Corrections(vocabulary=grade.vocabulary), provenance)
             if row["direction"] == "dictation":
                 self.vocab.audit_mistake(conn, "listening", {**completed, "outcome": "correct" if grade.correct else "wrong"})
-            lookups = {item["word_id"]: item["lookup_id"] for item in conn.execute(
-                "SELECT l.word_id,w.lookup_id FROM sentence_question_words w JOIN vocab_lookups l ON l.id=w.lookup_id "
-                "WHERE w.question_id=?", (row["question_id"],))}
             for word in grade.words:
+                target = targets[word.word_id]
                 if row["direction"] != "dictation" and (word.target_used or not word.meaning_correct):
-                    self.reviews.observe(conn, "sentence", row, lookups[word.word_id], word.meaning_correct)
-                self._replay(conn, word.word_id, row["direction"])
+                    self.reviews.observe(conn, "sentence", row, target["lookup_id"], word.meaning_correct)
+                replay(conn, target["word_id"], row["direction"])
             latest = self._question_reviews(conn, row["question_id"])
             conn.execute("UPDATE sentence_question_states SET card_json=?,due_at=? WHERE question_id=?",
                          (latest["after_json"], latest["due_at"], row["question_id"]))
             self.complete_rounds(conn)
             return sentence_db.decode(conn.execute(sentence_db.PRESENTATION + " WHERE p.id=?", (presentation_id,)).fetchone())
 
-    def _assess(self, conn, row: dict, grade, policy) -> None:
+    @staticmethod
+    def _targets(conn, question_id: int, content: dict) -> dict[int, dict]:
+        """Match the word ids frozen in an exercise to today's entries; e.g. voorop has since moved to vooropstellen."""
+
+        rows = conn.execute("SELECT w.lookup_id,l.word_id FROM sentence_question_words w JOIN vocab_lookups l ON l.id=w.lookup_id "
+                            "WHERE w.question_id=? ORDER BY w.ordinal", (question_id,)).fetchall()
+        return {word["word_id"]: dict(row) for word, row in zip(content["words"], rows, strict=True)}
+
+    def _assess(self, conn, row: dict, grade, targets: dict[int, dict]) -> None:
         """Persist lexical meaning, inflection and localized errors; e.g. a wrong supporting article does not fail unrelated vocabulary."""
 
-        lookups = {item["word_id"]: item["lookup_id"] for item in conn.execute(
-            "SELECT l.word_id,w.lookup_id FROM sentence_question_words w JOIN vocab_lookups l ON l.id=w.lookup_id "
-            "WHERE w.question_id=?", (row["question_id"],))}
+        from lexifluent import practice
+
+        policy = practice.ReviewPolicy(row["scheduler_json"])
         keys = ("rating", "recall", "due_at", "before_json", "after_json", "log_json")
         for word in grade.words:
-            state = self._replay(conn, word.word_id, row["direction"], before=(row["answered_at"], row["id"]))
-            target = {**row, "word_id": word.word_id}
-            result = self._word_review(policy, state, target, word.correct) if word.target_used or not word.correct else None
+            target = {**row, **targets[word.word_id]}
+            state = replay(conn, target["word_id"], row["direction"], before=(row["answered_at"], row["id"]))
+            result = _word_review(policy, state, target, word.correct) if word.target_used or not word.correct else None
             values = [result[key] if result else None for key in keys]
-            lookup_id = lookups[word.word_id]
+            lookup_id = target["lookup_id"]
             conn.execute("INSERT INTO sentence_assessments VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
                          (row["id"], lookup_id, int(word.meaning_correct), int(word.target_used), word.form_correct,
                           word.explanation, int(result is not None), *values))
             if result:
-                self._word_state(conn, target, result)
+                _word_state(conn, target, result)
             conn.executemany("INSERT INTO sentence_forms VALUES(?,?,?,?,?)",
                              [(row["id"], lookup_id, item.feature, item.correct, item.explanation) for item in word.forms])
         for idx, error in enumerate(grade.errors):
             cursor = conn.execute("INSERT INTO sentence_errors(presentation_id,ordinal,kind,evidence,correction,explanation) "
                                   "VALUES(?,?,?,?,?,?)", (row["id"], idx, error.kind, error.evidence, error.correction, error.explanation))
             conn.executemany("INSERT INTO sentence_error_words VALUES(?,?)",
-                             [(cursor.lastrowid, lookups[word_id]) for word_id in error.word_ids])
+                             [(cursor.lastrowid, targets[word_id]["lookup_id"]) for word_id in error.word_ids])
 
     def flag(self, presentation_id: int) -> None:
         """Quarantine every use of an exercise and replay remaining word observations; e.g. disputed AI grading cannot bias later selection."""
@@ -134,33 +167,8 @@ class SentenceReviewDbMixin:
             words = conn.execute("SELECT l.word_id FROM sentence_question_words w JOIN vocab_lookups l ON l.id=w.lookup_id "
                                  "WHERE w.question_id=?", (row["question_id"],)).fetchall()
             for word in words:
-                self._replay(conn, word[0], row["direction"])
+                replay(conn, word[0], row["direction"])
             self.complete_rounds(conn)
-
-    def _replay(self, conn, word_id: int, direction: str, *, before: tuple | None = None) -> dict | None:
-        """Replay submission order, optionally only its prefix; e.g. retrying an older failed correction cannot move learning backwards."""
-
-        from lexifluent import practice
-
-        rows = conn.execute("SELECT p.*,s.direction,s.options_json,s.scheduler_json,l.word_id,a.meaning_correct,a.form_correct,a.target_used "
-                            "FROM sentence_assessments a JOIN sentence_presentations p ON p.id=a.presentation_id "
-                            "JOIN sentence_sessions s ON s.id=p.session_id JOIN vocab_lookups l ON l.id=a.lookup_id "
-                            "WHERE l.word_id=? AND s.direction=? AND p.outcome IN ('correct','wrong') "
-                            "ORDER BY p.answered_at,p.id", (word_id, direction)).fetchall()
-        conn.execute("DELETE FROM sentence_states WHERE word_id=? AND direction=?", (word_id, direction))
-        state = None
-        for raw in rows:
-            row = dict(raw)
-            if before is not None and (row["answered_at"], row["id"]) >= before:
-                break
-            correct = bool(row["meaning_correct"]) and row["form_correct"] != 0
-            if correct and not row["target_used"]:
-                continue
-            result = self._word_review(practice.ReviewPolicy(row["scheduler_json"]), state, row, correct)
-            if result:
-                self._word_state(conn, row, result)
-                state = {"card_json": result["after_json"], "due_at": result["due_at"]}
-        return state
 
     @staticmethod
     def _question_reviews(conn, question_id: int, *, before: tuple | None = None) -> dict | None:

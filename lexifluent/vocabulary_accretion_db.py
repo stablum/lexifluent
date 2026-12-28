@@ -215,13 +215,14 @@ class AccretionDbMixin:
         added = self._import_words(conn, capture, result)
         # Mistake proposals seed the morphology cache below; their root lookup owns component evidence.
         components = result.components() if document["kind"] == "compound" else []
-        # Separate the verified diminutive before identity matching can merge its base back into it.
+        # A translator may have reduced a diminutive to its base, e.g. hamertje to hamer.
         if components:
             root = document["lexemes"][0]
             if any(split.diminutive and split.lemma == root["lemma"] for split in result.splits):
                 conn.execute("UPDATE vocab_lookups SET lemma=?,lemma_norm=?,lemma_meaning=? "
                              "WHERE id=? AND lemma_norm<>?",
                              (root["lemma"], root["lemma"], root["meaning"], source["lookup_id"], root["lemma"]))
+                self.file_term(conn, source["lookup_id"])
         for parent, word in components:
             if not self.allowed(conn, "nl", word.lemma):
                 continue

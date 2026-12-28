@@ -39,10 +39,12 @@ class FakeTranslator(vocabulary_translate.WordTranslator):
 
         if not self._gate.wait(5):
             raise TimeoutError("mpv did not release the test translation")
-        gloss, links = {"geïnteresseerd": ("interested", (2, 3)), "in": ("in", (4,)), "ben": ("am", (2,)),
-                        "liep": ("walked", (2,)), "walked": ("walked", ())}[document["word"]]
+        word = document["word"]
+        if word in {"sta", "op"}:
+            return words.Meaning("get up", "opstaan", "to get up", "verb", "", "", False, (2, 3), term_tokens=(2, 4))
+        gloss, links = {"geïnteresseerd": ("interested", (2, 3)), "in": ("in", (4,)), "ben": ("am", (2,)), "get": ("get", ())}[word]
         note = "Adjective describing interest." if gloss == "interested" else ""
-        return words.Meaning(gloss, document["word"], "test gloss", "test", note, "", False, links)
+        return words.Meaning(gloss, word, "test gloss", "test", note, "", False, links)
 
 
 class ProbeClient:
@@ -96,10 +98,10 @@ class MpvVocabularyTests(unittest.TestCase):
                             "-preset", "ultrafast", str(video)], check=True, creationflags=flags, timeout=15)
             nl, en = root / "sample.srt", root / "sample.en.srt"
             nl.write_text("1\n00:00:01,006 --> 00:00:06,009\n<i>Ik ben geïnteresseerd</i> in de Nederlandse taal.\n\n"
-                          "2\n00:00:07,000 --> 00:00:11,000\nIk liep naar huis.\n", encoding="utf-8")
+                          "2\n00:00:07,000 --> 00:00:11,000\nIk sta vroeg op.\n", encoding="utf-8")
             en.write_text("1\n00:00:01,000 --> 00:00:06,000\nI am interested in the Dutch language "
                           "and want to learn how to speak it with my friends and family.\n\n"
-                          "2\n00:00:07,000 --> 00:00:11,000\nI walked home.\n", encoding="utf-8")
+                          "2\n00:00:07,000 --> 00:00:11,000\nI get up early.\n", encoding="utf-8")
             prefs = playback.PlaybackPrefs.defaults()
             loaded = playback.dual_subtitle_playback_paths([en, nl], prefs, root)
             db = library_db.LibraryDb(root / "catalog.sqlite3")
@@ -127,12 +129,13 @@ class MpvVocabularyTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, f"{client.results}\nclicks={client.clicks}\n{debug[-7000:]}")
                 self.assertTrue(client.results[-1]["passed"])
                 self.assertEqual(len(client.clicks), 7)
-                self.assertEqual(len(db.vocab.history("en", "walked")), 1)
+                self.assertEqual(len(db.vocab.history("en", "get")), 1)
                 service.close()
                 rows = {row["surface"]: row for row in db.vocab.summary()}
                 self.assertEqual(rows["geïnteresseerd"]["clicks"], 2)
                 self.assertEqual(rows["geïnteresseerd"]["videos"], 1)
-                history = db.vocab.history("nl", "liep")
+                history = db.vocab.history("nl", "opstaan")
+                self.assertEqual([event["surface"] for event in history], ["op", "sta"])
                 self.assertEqual(len(history), 2)
                 # The fullscreen transition may advance frames. Persist the click, not the seek target.
                 self.assertAlmostEqual(client.clicks[4]["position"], 8, delta=0.25)

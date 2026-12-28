@@ -24,7 +24,7 @@ DIMINUTIVES = {"je", "tje", "etje", "pje", "kje"}
 def morphology(row) -> dict:
     """Recover a diminutive folded into a base by lookup, e.g. analyse hamertje even if labelled hamer."""
 
-    lemma = vocabulary.normalized(row["lemma"].strip())
+    lemma = vocabulary.normalized(row["lemma"])
     meaning = row["lemma_meaning"] or row["meaning"]
     surface = vocabulary.normalized(json.loads(row["context_json"]).get("word", ""))
     if surface.endswith(("je", "jes")) and not lemma.endswith("je") and surface != lemma:
@@ -66,7 +66,7 @@ class Split(practice.Content):
     def dictionary_form(cls, value: str) -> str:
         """Keep parent identities consistent with imported lexemes; e.g. Kinderwagen and kinderwagen share a split."""
 
-        return vocabulary.normalized(value.strip())
+        return vocabulary.normalized(value)
 
     @property
     def diminutive(self) -> bool:

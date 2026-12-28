@@ -69,7 +69,7 @@ def choice_labels(texts: list[str]) -> list[str]:
     """Require the options that actually appear to be distinct, e.g. 'shop; store' and 'shop' collide."""
 
     labels = [choice_label(text) for text in texts]
-    normalized = [vocabulary.normalized(" ".join(text.split())).strip(" .!?") for text in labels]
+    normalized = [vocabulary.normalized(text).strip(" .!?") for text in labels]
     if len(labels) != 3 or len(set(normalized)) != 3 or not all(normalized) or any("\n" in text or "\r" in text for text in texts):
         raise ValueError("Practice choices must be three distinct, single-line answers")
     return labels
@@ -207,7 +207,7 @@ class RoundOptions(Content):
 def recall_key(text: str) -> str:
     """Allow case and spacing variations in typed recall, e.g. ' Liep ' matches 'liep'."""
 
-    return vocabulary.normalized(" ".join(text.split()))
+    return vocabulary.normalized(text)
 
 
 class ReviewPolicy:

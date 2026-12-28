@@ -432,19 +432,24 @@ mp.register_script_message('vocab-result', function(document)
     end
     local row = request.row
     if result.saved then marks[row.key] = true end
+    -- Color the whole term; e.g. a click on "voorop" also marks "stellen".
+    for _, part in ipairs(result.parts or {}) do
+        local key = mark_key(part.track, part.cue, part.token)
+        marks[key] = true
+        selected_tints[key] = selected_tints[key] or row.tint
+    end
     for _, link in ipairs(result.links or {}) do
         local key = mark_key(link.track, link.cue, link.token)
         if not links[key] then links[key] = {} end
         links[key][row.tint] = true
     end
-    -- Completion messages omit counts; retain the durable save's snapshot for this click.
-    request.clicks, request.videos = result.clicks or request.clicks, result.videos or request.videos
-    local counts = string.format('%s/%s', request.clicks or '?', request.videos or '?')
+    local counts = string.format('%s/%s', result.clicks or '?', result.videos or '?')
     if result.request == row.request then
         if not result.saved then
             if not marks[row.key] then selected_tints[row.key] = nil end
             show_feedback(row, 'Could not save word: ' .. (result.error or 'storage error'))
-        elseif result.state == 'ready' then show_feedback(row, counts, result)
+        elseif result.state == 'ready' then
+            show_feedback(row, result.term and (counts .. ' · ' .. result.term) or counts, result)
         elseif result.state == 'failed' then show_feedback(row, counts .. ' · retry in Vocabulary')
         else show_feedback(row, counts .. ' · ...')
         end

@@ -66,7 +66,7 @@ class VocabularyTests(unittest.TestCase):
         """Use the production context cache key; e.g. different videos can share one lookup."""
 
         selection = self._selection(event_id, source)
-        return self._db.vocab.save(selection, self._translator.cache_identity(selection.context))
+        return self._db.vocab.save(selection, self._translator.cache_identity(selection.context.document()))
 
     def test_history_retains_repeats_and_distinct_video_counts(self) -> None:
         """Count intentional repeats independently of shared translations and transport replays."""
@@ -96,8 +96,8 @@ class VocabularyTests(unittest.TestCase):
         self.assertEqual(ctx.token.start, 9)
         self.assertEqual(self._transcript.context(1, 2, target_language="en").surface, "geïnteresseerd")
         self.assertEqual(words.normalized("HÉÉL"), words.normalized("héél"))
-        first = self._translator.cache_identity(self._transcript.context(0, 1, target_language="en"))
-        self.assertNotEqual(first, self._translator.cache_identity(ctx))
+        first = self._translator.cache_identity(self._transcript.context(0, 1, target_language="en").document())
+        self.assertNotEqual(first, self._translator.cache_identity(ctx.document()))
 
     def test_failed_translation_preserves_click_and_can_be_retried(self) -> None:
         """Keep storage independent of network state; e.g. fix a missing API key later."""
@@ -111,7 +111,7 @@ class VocabularyTests(unittest.TestCase):
         self._db.vocab.finish_lookup(claimed["id"], "next", MEANING)
         result = self._db.vocab.summary()[0]
         self.assertEqual((result["clicks"], result["meaning"], result["lemma"]), (1, "walked", "lopen"))
-        self.assertEqual(self._db.vocab.summary(by_lemma=True)[0]["word_key"], "lopen")
+        self.assertEqual((result["normalized"], result["forms"]), ("lopen", ["liep"]))
 
     def test_lease_excludes_concurrent_workers_and_late_completions(self) -> None:
         """Recover expired jobs without allowing old requests to overwrite current results."""
@@ -131,10 +131,10 @@ class VocabularyTests(unittest.TestCase):
         """Include context in cache identity; e.g. `bank` can have different meanings."""
 
         selection = self._selection("a")
-        first = self._translator.cache_identity(selection.context)
+        first = self._translator.cache_identity(selection.context.document())
         cue = selection.context.cue._replace(text="Ik liep naar de bank.")
         changed = selection.context._replace(cue=cue)
-        self.assertNotEqual(first, self._translator.cache_identity(changed))
+        self.assertNotEqual(first, self._translator.cache_identity(changed.document()))
 
     def test_save_lane_is_independent_of_blocked_http(self) -> None:
         """Acknowledge all committed clicks before translation; e.g. a slow API request."""
@@ -210,16 +210,17 @@ class VocabularyTests(unittest.TestCase):
         ctx = self._transcript.context(0, 2, target_language='it')._replace(reference_hint='Andai a casa.')
         result = self._translator.translate(ctx.document())
         payload = request.call_args.args[1]
-        self.assertEqual(result, aligned)
+        self.assertEqual(result, aligned._replace(term_tokens=(3,)))
         self.assertTrue(payload["text"]["format"]["strict"])
         self.assertFalse(payload["store"])
         sent = json.loads(payload["input"])
-        self.assertEqual(sent["span"], [9, 13])
+        self.assertEqual(sent["selected_token"], 3)
+        self.assertEqual(sent["sentence"], {"1": "Ik", "2": "liep,", "3": "liep", "4": "naar", "5": "huis."})
         self.assertEqual(sent['reference_text'], {"1": "Andai", "2": "a", "3": "casa."})
-        self.assertIn('lemma_meaning and note in Italian', payload['instructions'])
+        self.assertIn('expression_meaning and note in Italian', payload['instructions'])
         self.assertNotIn("video.mkv", json.dumps(payload))
         request.return_value = {"output_text": json.dumps(aligned._replace(reference_tokens=(1, 4))._asdict())}
-        self.assertEqual(self._translator.translate(ctx.document()), MEANING)
+        self.assertEqual(self._translator.translate(ctx.document()), MEANING._replace(term_tokens=(3,)))
         request.return_value = {"output_text": '{"meaning":"walked"}'}
         with self.assertRaises(ValueError):
             self._translator.translate(ctx.document())

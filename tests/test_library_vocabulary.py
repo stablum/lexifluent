@@ -1,4 +1,4 @@
-"""Exercise native vocabulary counts, grouping, and occurrence replay without network.
+"""Exercise native vocabulary counts, complete terms, and occurrence replay without network.
 
 Example: `python -m unittest tests.test_library_vocabulary` uses Qt offscreen.
 """
@@ -51,7 +51,7 @@ class VocabularyViewTests(unittest.TestCase):
             ctx = words.Context("nl", cue, token, "", "", "I walked home.", "en")
             source = words.Source(title, title, title, "https://youtu.be/example", str(root / "sample.mkv"))
             selection = words.Selection(source, ctx, 2, time.time() + idx, str(idx))
-            self._service.db.vocab.save(selection, self._translator.cache_identity(ctx))
+            self._service.db.vocab.save(selection, self._translator.cache_identity(ctx.document()))
         while row := self._service.db.vocab.claim_lookup("test"):
             meaning = words.Meaning("walked", "lopen", "to walk", "verb", "Past tense", "", False)
             self._service.db.vocab.finish_lookup(row["id"], "test", meaning)
@@ -74,13 +74,12 @@ class VocabularyViewTests(unittest.TestCase):
         self._view.show()
         self.assertEqual(self._view._words.columnWidth(1), 60)
 
-    def test_counts_grouping_and_immutable_occurrence_replay(self) -> None:
-        """Show both click and video counts, then group inflections without losing history."""
+    def test_counts_and_immutable_occurrence_replay(self) -> None:
+        """Show one term with its clicked forms and both counts, without losing any occurrence."""
 
         dialog = self._view
-        self.assertEqual(dialog._words.rowCount(), 2)
-        dialog._group.setChecked(True)
         self.assertEqual(dialog._words.rowCount(), 1)
+        self.assertEqual([dialog._words.item(0, col).text() for col in range(4)], ["lopen", "nl", "liep", "to walk"])
         self.assertEqual(dialog._words.item(0, 4).data(QtCore.Qt.ItemDataRole.DisplayRole), 3)
         self.assertEqual(dialog._words.item(0, 6).data(QtCore.Qt.ItemDataRole.DisplayRole), 2)
         dialog._words.selectRow(0)
@@ -103,8 +102,10 @@ class VocabularyViewTests(unittest.TestCase):
         dialog._search.setText("nothing matches")
         self.assertEqual(dialog._words.rowCount(), 0)
         self.assertEqual(dialog._history.rowCount(), 0)
+        dialog._search.setText("liep")
+        self.assertEqual(dialog._words.rowCount(), 1)
         dialog._search.clear()
-        self.assertEqual(dialog._words.rowCount(), 2)
+        self.assertEqual(dialog._words.rowCount(), 1)
         dialog._retry()
         self._service.vocabulary.retry.assert_called_once_with()
         self.assertEqual(sum(row["clicks"] for row in self._service.db.vocab.summary()), 3)
@@ -117,7 +118,7 @@ class VocabularyViewTests(unittest.TestCase):
         cue = words.Cue(1000, 4000, "Een fiets.", [token])
         ctx = words.Context("nl", cue, token, "", "", "A bicycle.", "en")
         source = words.Source("third", "Dutch news", "Dutch news", "https://youtu.be/example", "sample.mkv")
-        vocab.save(words.Selection(source, ctx, 2, time.time(), "third"), self._translator.cache_identity(ctx))
+        vocab.save(words.Selection(source, ctx, 2, time.time(), "third"), self._translator.cache_identity(ctx.document()))
         vocab.finish_lookup(vocab.claim_lookup("test")["id"], "test", "OpenAI request failed with HTTP 401: Incorrect API key")
         dialog.refresh()
         items = {dialog._words.item(row, 0).text(): row for row in range(dialog._words.rowCount())}
@@ -129,14 +130,14 @@ class VocabularyViewTests(unittest.TestCase):
         self.assertEqual(dialog._problem.title.text(), "AI service refused access")
         self.assertFalse(dialog._problem.fix.isHidden())
         self.assertNotIn("HTTP", dialog._problem.advice.text() + dialog._detail.toPlainText())
-        dialog._words.selectRow(items["liep"])
+        dialog._words.selectRow(items["lopen"])
         self.assertFalse(dialog._problem.isVisible())
 
     @mock.patch("lexifluent.playback.play_video")
     def test_replay_finds_an_active_source_outside_catalog(self, play) -> None:
         """Reuse an already opened CLI-only source; e.g. avoid duplicate replay windows."""
 
-        event = self._service.db.vocab.history("nl", "liep")[0]
+        event = self._service.db.vocab.history("nl", "lopen")[0]
         event.update(video_id="second", source_key="youtube:second")
         self._service._playback = mock.Mock()
         self._service._playback.seek.side_effect = (False, True)
@@ -149,7 +150,6 @@ class VocabularyViewTests(unittest.TestCase):
         """Optionally capture the actual widget for visual QA; e.g. a review artifact."""
 
         if path := os.environ.get("LEXIFLUENT_VOCAB_PREVIEW"):
-            self._view._group.setChecked(True)
             self._view._words.selectRow(0)
             self._app.processEvents()
             self.assertTrue(self._view.grab().save(path))

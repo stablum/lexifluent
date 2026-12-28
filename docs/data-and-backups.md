@@ -92,7 +92,11 @@ ledgers rename their recorded tasks the first time the new version opens them.
 Schema 6 adds a separate table for unfinished [sentence builds](practice.md#word-order-and-phrase-and-clause-order)
 without changing approved questions, active rounds or grades. Schema 7 adds the
 translation, model and prompt version of AI-written gaps to the
-[grammar](practice.md#grammar-practice) questions.
+[grammar](practice.md#grammar-practice) questions. Schema 8 files each saved lookup, with its
+clicks, answers and review dates, under its [complete term](library.md#complete-terms)
+instead of the clicked spelling. If forms with separate schedules come together, their answers
+are replayed in time order into one schedule. Unopened Sound alike questions about another
+form of the word are retired.
 
 The app tracks the schema independently in each SQLite catalog. On first
 opening an older schema, it takes a verified snapshot of committed data,

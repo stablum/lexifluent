@@ -3,7 +3,7 @@ local mp = require 'mp'
 local utils = require 'mp.utils'
 local state, deadline = 0, mp.get_time() + 23
 local pending_click, after_minimum = false, nil
-local first_tint, walked_tint
+local first_tint, term_tint
 
 -- Read the renderer's real properties on both current mpv and Debian 12.
 local function inspect(key)
@@ -136,12 +136,16 @@ mp.add_periodic_timer(0.1, function()
         click(2, 2)
         state = 7
     elseif state == 7 and saved.request == 5 and saved.state == 'ready' then
-        walked_tint = feedback[1].tint
+        term_tint = feedback[1].tint
+        if feedback[1].text ~= '1/1 · opstaan' or box(2, 4).draw_tint ~= term_tint or not box(2, 4).saved
+            or box(2, 3).saved then
+            return fail('a separable verb must be named and marked on both of its parts')
+        end
         mp.commandv('seek', 2, 'absolute+exact')
         after_minimum = mp.get_time() + 6.25
         state = 7.5
     elseif state == 7.5 and box(1, 3) then
-        if #feedback ~= 1 or feedback[1].meaning ~= 'walked' then
+        if #feedback ~= 1 or feedback[1].meaning ~= 'get up' then
             return fail('a cue change must preserve a fresh translation through its minimum')
         end
         state = 8
@@ -160,12 +164,12 @@ mp.add_periodic_timer(0.1, function()
             mp.set_property_bool('window-minimized', true)
             state = 10
         end
-    elseif state == 10 and mp.get_property_bool('fullscreen') and box(2, 2) then
-        click(2, 2)
+    elseif state == 10 and mp.get_property_bool('fullscreen') and box(2, 4) then
+        click(2, 4)
         state = 11
     elseif state == 11 and saved.request == 6 and saved.saved then
-        if #feedback ~= 1 or feedback[1].tint ~= walked_tint or box(2, 2, 1).draw_tint ~= walked_tint then
-            return fail('revisiting a clicked cue must reuse the same color for the word and its match')
+        if #feedback ~= 1 or feedback[1].tint ~= term_tint or box(2, 2, 1).draw_tint ~= term_tint then
+            return fail('the other half of a clicked verb must reuse the same color for the term and its match')
         end
         -- Reproduce X11 delivering a button with valid coordinates but no pointer entry.
         local ref = box(2, 2, 1)

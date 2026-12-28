@@ -100,7 +100,7 @@ class PracticeService:
         policy = practice.ReviewPolicy()
         candidates = self._db.reviews.candidates(opts.direction.value)
         if opts.direction == practice.Direction.SOUND:
-            candidates = [row for row in candidates if sound_pairs.single_word(row["surface"])]
+            candidates = [row for row in candidates if sound_pairs.single_word(practice.lexeme(row)["lemma"])]
         if spare:
             candidates = self._db.stock.spare_candidates("practice", opts, candidates)
         if not candidates:
@@ -114,7 +114,7 @@ class PracticeService:
         unused = self._db.prep.unused("practice", generation, reserved=reserved)
         local = sound_pairs.available(self._db.pair) if opts.direction == practice.Direction.SOUND else {}
         for row in candidates:
-            first_local = not row["attempts"] and row["surface"].strip().lower() in local
+            first_local = not row["attempts"] and practice.lexeme(row)["lemma"].strip().lower() in local
             row["unused"] = row["lookup_id"] in unused or first_local
         selector = word_select.Selector(policy)
 
@@ -212,7 +212,7 @@ class PracticeService:
             if variants:
                 cached[row["lookup_id"]] = variants[0]
             if not variants and direction == practice.Direction.SOUND and not pool:
-                if reviewed := sound_pairs.reviewed(row["lookup_id"], row["surface"], self._db.pair):
+                if reviewed := sound_pairs.reviewed(row["lookup_id"], practice.lexeme(row)["lemma"], self._db.pair):
                     cached.update(self._cache([row], [reviewed], direction, policy))
                     continue
             # Automatic rounds otherwise keep reusing the headword forever. Give a due review

@@ -47,7 +47,7 @@ class CleanupDbMixin:
     def allowed(conn, language: str, lemma: str) -> bool:
         """Prevent automatic reimport of a reviewed error; e.g. a cached compound cannot resurrect a removed nonword."""
 
-        norm = vocabulary.normalized(lemma.strip())
+        norm = vocabulary.normalized(lemma)
         return conn.execute("SELECT 1 FROM vocab_exclusions WHERE language=? AND lemma_norm=?", (language, norm)).fetchone() is None
 
     def exclude(self, conn, decisions: list[dict]) -> list[tuple[str, list[int]]]:
@@ -114,6 +114,10 @@ class CleanupDbMixin:
                 conn.execute("DELETE FROM vocab_exclusions WHERE language=? AND lemma_norm=?", (language, old))
                 for row in rows:
                     self._repair_lookup(conn, row, repair)
+                # File them after all share the new spelling, so the word itself can be renamed.
+                for row in rows:
+                    self.file_term(conn, row["id"])
+                    self.audit_compound(conn, row["id"])
                 conn.execute("INSERT INTO vocab_repairs VALUES(?,?,?,?,?,?)",
                              (language, old, new, repair["reason"], json.dumps(dict(lookups=rows, quarantine=archive[0] if archive else None),
                                                                            ensure_ascii=False), time.time()))
@@ -137,9 +141,5 @@ class CleanupDbMixin:
                       repair.get("context_meaning", row["meaning"]), json.dumps(context, ensure_ascii=False), note, time.time(), row["id"]))
         for old, new in surfaces.items():
             conn.execute("UPDATE vocab_clicks SET surface=? WHERE lookup_id=? AND surface=?", (new, row["id"], old))
-            norm = vocabulary.normalized(new)
-            if not conn.execute("SELECT 1 FROM vocab_words WHERE language=? AND normalized=? AND id<>?", (repair["language"], norm, row["word_id"])).fetchone():
-                conn.execute("UPDATE vocab_words SET normalized=? WHERE id=? AND normalized=?", (norm, row["word_id"], vocabulary.normalized(old)))
         conn.execute("DELETE FROM vocab_additions WHERE source_id IN (SELECT id FROM vocab_audit_sources WHERE lookup_id=?)", (row["id"],))
         conn.execute("DELETE FROM vocab_audit_sources WHERE lookup_id=?", (row["id"],))
-        self.audit_compound(conn, row["id"])

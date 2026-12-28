@@ -222,8 +222,9 @@ High-level groups:
 | `lexifluent.mpv_ipc` | Launch-scoped duplex IPC, queued seeks, script messages, paced progress, and EOF handling. |
 | `lexifluent.mpv_pipe` | Cancellable overlapped Windows pipe reads/writes without reader/writer stalls. |
 | `lexifluent.vocabulary` | Source snapshots, Unicode token spans, occurrence context, and structured word meanings. |
-| `lexifluent.vocabulary_db` | Relational click history, context caches, leased requests, and derived word/video counts. |
-| `lexifluent.vocabulary_translate` | Strict contextual English glosses through the existing OpenAI client. |
+| `lexifluent.vocabulary_db` | Relational click history, context caches, leased requests, and derived term/video counts. |
+| `lexifluent.vocabulary_terms_db` | What counts as one entry: filing lookups with their reviews under the [complete term](library.md#complete-terms), expressions, and refreshing older entries. |
+| `lexifluent.vocabulary_translate` | Complete dictionary terms and strict contextual glosses through the existing OpenAI client. |
 | `lexifluent.vocabulary_accretion`, `vocabulary_accretion_worker` | Batched lexical discovery, exact compound structure checks, independent positive-proposal verification and resumable background execution. |
 | `lexifluent.vocabulary_accretion_db`, `vocabulary_accretion_schema` | Cached audit stages, source validity, derived-word provenance, transferred quiz failures and unassessed dictation discoveries. |
 | `lexifluent.vocabulary_cleanup` | Reviewed spelling repairs, reversible exclusions and independently retained constituents. |
@@ -242,7 +243,7 @@ High-level groups:
 | `lexifluent.library_queued_writing`, `written_review_db` | Shared submit-and-advance flow, correction sidebar, saved drafts and unread review for verb transformations, translations and dictation. |
 | `lexifluent.vocabulary_worker` | Independent durable-save and translation lanes with restart recovery. |
 | `lexifluent.vocabulary_playback` | Launch-bound word selection validation and Lua/SQLite acknowledgements. |
-| `lexifluent.library_vocabulary` | Native searchable vocabulary, grouping, complete occurrence history, and replay. |
+| `lexifluent.library_vocabulary` | Native searchable terms, complete occurrence history, and replay. |
 | `lexifluent.playback_progress` | Typed playback updates, configurable watched policy, worker-signal encoding that preserves completion, and observed-position fraction math. |
 | `lexifluent.pipeline` | `PipelineRunner`, yield directory/path objects, skip logic, generation routing, and playback handoff. |
 | `lexifluent.pipeline_progress` | Opt-in structured phase protocol, stage weights, overall progress math, and yt-dlp/Whisper percentage recognition. |

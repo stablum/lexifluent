@@ -1104,7 +1104,10 @@ version is advisable when investigating layout problems.
 The mpv feedback shows `x/y · ...` after the local save, where `x` is the number
 of clicks on that word and `y` is the number of distinct videos. When ready,
 `...` becomes the contextual translation in bold, in the same color as the
-clicked word. A brief context or grammar explanation appears on a muted line
+clicked word, and the counts cover the [complete term](#complete-terms). If the
+term is more than the clicked word, the feedback names it and all its parts take
+the color: a click on **voorop** in *laten we dat voorop stellen* shows
+`1/1 · vooropstellen · make clear` and also marks **stellen**. A brief context or grammar explanation appears on a muted line
 underneath. Each translation stays visible for at least six seconds after it is
 ready and until the next subtitle
 cue appears. A gap between cues keeps the feedback visible. Click several
@@ -1117,16 +1120,49 @@ share a reference word, a segmented underline shows both colors.
 Translation uses the existing `.env` OpenAI key
 and the configured subtitle translation model/reasoning defaults. CLI
 `--openai-translation-model`, `--openai-reasoning-effort`, and `--openai-env-file`
-also apply to word lookups. A lookup sends only the selected word and exact
-source span, its subtitle sentence, up to two neighboring cues on either side,
-and numbered tokens from the overlapping reference subtitles. The lookup
-returns the token numbers to highlight when the reference has a clear match.
+also apply to word lookups. A lookup sends only the selected word and its
+position, the numbered words of its subtitle sentence, up to two neighboring cues
+on either side, and numbered tokens from the overlapping reference subtitles. The
+lookup returns the numbers of the words that form the term, and of those to
+highlight when the reference has a clear match.
 The source language is authoritative. Reference-language selections receive a
 plain-language gloss in that language.
-Results include the meaning here, source dictionary form, dictionary meaning,
-part of speech, a short grammatical note, an applicable expression or separable
-verb, and an ambiguity flag. Requests use strict structured output and
+Results include the meaning here, the dictionary form and its meaning, a fixed
+expression with its own meaning if there is one, part of speech, a short
+grammatical note, and an ambiguity flag. Requests use strict structured output and
 `store=false`. Word lookups require internet access and incur normal API costs.
+
+#### Complete Terms
+
+Vocabulary is saved as complete dictionary terms, not as the pieces that happen
+to be separated by spaces in a subtitle. The clicked word stays in the history of
+its term.
+
+| Clicked | Saved term |
+| --- | --- |
+| **voorop** or **stellen** in *laten we dat voorop stellen* | **vooropstellen**, whichever half you click |
+| **me** in *ik schaam me* | **zich schamen**, with its reflexive pronoun |
+| **up** in *she gave it up* | **give up**, with its particle |
+| **op** in *we wachten op de trein* | **wachten op**, with its fixed preposition |
+| **dusver** in *tot dusver* | **dusver** and **tot dusver** |
+| **deden** in *mijn schouders deden pijn* | **doen** and **pijn doen** |
+| **liep** in *ik liep naar huis* | **lopen** |
+
+A piece that only completes a larger unit, such as a particle, always becomes
+that unit. A word with its own meaning is saved by itself. If it is also part of
+an idiom or another fixed expression, that expression becomes a second entry with
+its own meaning and [practice schedule](practice.md#adaptive-vocabulary-practice).
+Such a click counts for both terms, but once in the total above the table.
+Until its translation is ready, and if it fails, a click is listed under its spelling.
+
+Entries saved before version 0.9.23 are regrouped when the library first opens.
+Those that belong to a larger term had no meaning for it, or only one for the clicked
+piece, so the background lane asks for them once more, one at a time while no new lookup is waiting. This sends
+the same subtitle context to your vocabulary provider and has its normal cost.
+The earlier entry stays in use until a clear answer arrives. After a failure the
+lane pauses for 30 minutes and leaves that entry for the next day.
+
+#### Saving And Translation
 
 Saving and translation use separate background lanes, independent of the heavy
 video pipeline. Every selection is committed before mpv acknowledges it;
@@ -1138,10 +1174,12 @@ lease prevents GUI and CLI processes from translating the same context concurren
 results include sentence/span/context, language, model, reasoning, and prompt
 version in their identity; a spelling alone is never a translation-cache key.
 
-Choose the **Vocabulary** tab (`Ctrl+Shift+W`) to search captured words,
-inspect **Clicks**, practice **Mistakes** and **Videos** separately, optionally group inflections by
-their dictionary form, and see every occurrence with its local click date,
-source video, original sentence, and contextual translation. Double-click an
+Choose the **Vocabulary** tab (`Ctrl+Shift+W`) to search your terms by dictionary
+form, clicked form or meaning, inspect **Clicks**, practice **Mistakes** and **Videos**
+separately, and see every occurrence with its local click date,
+source video, original sentence, and contextual translation. Each
+[complete term](#complete-terms) has one row, and **Clicked as** lists the other
+forms you clicked, such as **liep** for **lopen**. Double-click an
 occurrence or choose **Play occurrence** to seek/open its video at the cue start.
 **Open source** opens the original video URL or local input file. Use
 **Retry failed lookups / enrichment** after restoring internet access or credentials.
@@ -1152,7 +1190,7 @@ the width for the rest of the session.
 
 Vocabulary lives in `<output root>/library/catalog.sqlite3`, including CLI
 captures. Four related tables separate durable source references (`vocab_sources`),
-case/Unicode-normalized word identities (`vocab_words`), contextual requests and
+complete terms normalized for case, spacing and Unicode (`vocab_words`), contextual requests and
 translations (`vocab_lookups`), and independently timestamped click events
 (`vocab_clicks`). Foreign keys, unique transport event IDs, transactions, and
 indexes protect consistency. Counts are derived from events rather than stored

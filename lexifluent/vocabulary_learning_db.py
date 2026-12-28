@@ -36,12 +36,18 @@ CREATE TABLE IF NOT EXISTS vocab_error_words (
 CREATE INDEX IF NOT EXISTS idx_vocab_error_lookup ON vocab_error_words(lookup_id);
 """
 
-# Both sources expose real provenance; practice events never pretend to be video clicks.
-OCCURRENCES = f"""
-SELECT 'click:'||c.id AS event_key,'click' AS origin,c.lookup_id,c.surface,c.clicked_at AS occurred_at,
+# One click can teach a word and the fixed expression around it, e.g. doen and pijn doen.
+CLICKS = """
+SELECT CASE WHEN t.id=l.id THEN 'click:' ELSE 'phrase:' END||c.id AS event_key,'click' AS origin,t.id AS lookup_id,
+       c.surface,c.clicked_at AS occurred_at,
        c.source_id,s.source_key,s.video_id,s.title,s.url,s.path,c.position_seconds,c.cue_start_ms,c.cue_end_ms,
        c.token_start,c.token_end,'' AS typed,'' AS correction,'' AS role
 FROM vocab_clicks c JOIN vocab_sources s ON s.id=c.source_id
+JOIN vocab_lookups l ON l.id=c.lookup_id JOIN vocab_lookups t ON t.id IN (l.id,l.phrase_id)
+"""
+# Both sources expose real provenance; practice events never pretend to be video clicks.
+OCCURRENCES = f"""
+{CLICKS}
 UNION ALL
 SELECT 'error:'||e.id||':'||w.role,CASE WHEN x.sentence_id IS NULL THEN 'verb' ELSE 'sentence' END,
        w.lookup_id,l.lemma,COALESCE(p.answered_at,v.answered_at),NULL,NULL,NULL,
@@ -98,18 +104,7 @@ class LearningDbMixin:
 
         row, document, provenance = capture.row, capture.context, capture.provenance
         lexeme = getattr(fix, role)
-        norm = vocabulary.normalized(lexeme.lemma)
-        # Other clicks on the parent may still have the base as lemma, e.g. two hamertje lookups.
-        parent = row.get("lookup_id") if document["origin"] == "component" else None
-        existing = conn.execute("SELECT w.id FROM vocab_words w LEFT JOIN vocab_lookups l ON l.word_id=w.id "
-                                "WHERE w.language=? AND (w.normalized=? OR l.lemma_norm=?) "
-                                "AND w.id IS NOT (SELECT word_id FROM vocab_lookups WHERE id=?) "
-                                "ORDER BY w.normalized=? DESC,w.id LIMIT 1", (self.pair.learning, norm, norm, parent, norm)).fetchone()
-        if existing:
-            word_id = existing[0]
-        else:
-            word_id = conn.execute("INSERT INTO vocab_words(language,normalized) VALUES(?,?)",
-                                   (self.pair.learning, norm)).lastrowid
+        word_id = self.word_id(conn, self.pair.learning, lexeme.lemma)
         sentence = document["learning_text"]
         form = fix.learning_text[0]
         if role == "confused" and document["direction"] in {"to_learning", "dictation"}:
@@ -129,6 +124,6 @@ class LearningDbMixin:
                               "meaning,lemma,lemma_norm,lemma_meaning,part_of_speech,note,expression,ambiguous,updated_at) "
                               "VALUES(?,?,?,?,?,1,'ready',?,?,?,?,?,?,?,0,?)",
                               (key, word_id, json.dumps(context, ensure_ascii=False), provenance["model"], provenance["reasoning"],
-                               lexeme.meaning, lexeme.lemma, norm, lexeme.meaning, lexeme.part_of_speech,
+                               lexeme.meaning, lexeme.lemma, vocabulary.normalized(lexeme.lemma), lexeme.meaning, lexeme.part_of_speech,
                                note, "", row["answered_at"]))
         return conn.execute("SELECT id FROM vocab_lookups WHERE cache_key=?", (key,)).fetchone()[0]

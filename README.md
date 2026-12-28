@@ -46,7 +46,8 @@ bilingual chapters in the selected video.
 
 ### Clickable subtitles in mpv
 
-Click a word in either subtitle track to save it to Vocabulary. The saved
+Click a word in either subtitle track to save it to Vocabulary as a complete
+term: *voorop* in *laten we dat voorop stellen* becomes *vooropstellen*. The saved
 word *liep* is green and underlined. mpv shows the meaning *walked* and
 the count of one click in one video. When you click several words, each color
 links a selected word, its meaning, and the matching reference subtitle text.
@@ -62,7 +63,7 @@ choose a date in the activity calendar.
   <tr>
     <td width="50%" valign="top">
       <strong>Saved vocabulary</strong><br>
-      <a href="docs/screenshots/saved-vocabulary.png"><img src="docs/screenshots/saved-vocabulary.png" alt="Vocabulary tab grouped by dictionary form, with saved occurrences of liep and the selected subtitle sentence"></a>
+      <a href="docs/screenshots/saved-vocabulary.png"><img src="docs/screenshots/saved-vocabulary.png" alt="Vocabulary tab with complete terms such as vooropstellen, the forms clicked for each, and the subtitle sentence of a selected click"></a>
     </td>
     <td width="50%" valign="top">
       <strong>Practice activity</strong><br>

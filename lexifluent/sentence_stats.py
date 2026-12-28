@@ -53,7 +53,8 @@ def snapshot(db, *, listening: bool = False) -> dict:
         conn.execute("BEGIN")
         rows = [dict(row) for row in conn.execute(_ANSWERS + " WHERE p.shown_at IS NOT NULL ORDER BY p.id")]
         exposures = [dict(row) for row in conn.execute(
-            "SELECT p.id,l.word_id,q.direction,json_extract(l.context_json,'$.word') AS word,l.meaning "
+            "SELECT p.id,l.word_id,q.direction,COALESCE(NULLIF(l.lemma,''),json_extract(l.context_json,'$.word')) AS word,"
+            "COALESCE(NULLIF(l.lemma_meaning,''),l.meaning) AS meaning "
             "FROM sentence_presentations p JOIN sentence_questions q ON q.id=p.question_id "
             "JOIN sentence_question_words w ON w.question_id=q.id JOIN vocab_lookups l ON l.id=w.lookup_id WHERE p.shown_at IS NOT NULL")]
         assessments = [dict(row) for row in conn.execute(

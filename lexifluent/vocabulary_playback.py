@@ -103,19 +103,26 @@ class WordCapture:
             if type(position) not in {float, int} or not math.isfinite(position) or position < 0:
                 raise ValueError("invalid playback position")
             selection = words.Selection(self._source, ctx, position, time.time(), f"{self._nonce}:{request}")
-            self._service.submit(selection, lambda result: self._reply(request, result, reference, ctx.cue))
+            self._service.submit(selection, lambda result: self._reply(request, result, data, reference))
         except (ValueError, KeyError, IndexError, TypeError, RuntimeError) as exc:
             self._reply(request, {"saved": False, "error": str(exc)})
 
-    def _reply(self, request: int | None, result: dict, reference: tuple[int, words.Transcript] | None = None,
-               cue: words.Cue | None = None) -> None:
+    def _reply(self, request: int | None, result: dict, click: dict | None = None,
+               reference: tuple[int, words.Transcript] | None = None) -> None:
         """Send only display-safe fields; e.g. never send an API response body into ASS tags."""
 
         sender = self._send
         if sender:
             fields = {key: result.get(key) for key in ("saved", "state", "meaning", "note", "error", "clicks", "videos")}
-            if reference and cue and (indices := result.get("reference_tokens")):
+            term = result.get("expression") or result.get("lemma") or ""
+            parts = result.get("term_tokens") or ()
+            if click and (len(parts) > 1 or " " in term):
+                # Name a term that is more than the clicked word, e.g. vooropstellen for voorop.
+                fields["term"] = term
+                fields["parts"] = [{"track": click["track"], "cue": click["cue"], "token": idx} for idx in parts]
+            if reference and (indices := result.get("reference_tokens")):
                 track_idx, transcript = reference
+                cue = self._tracks[click["track"] - 1].cues[click["cue"] - 1]
                 tokens = [(cue_idx, token_idx, token)
                           for cue_idx, item in transcript.overlapping(cue)
                           for token_idx, token in enumerate(item.tokens, start=1)]

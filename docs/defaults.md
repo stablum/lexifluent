@@ -94,7 +94,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | mpv word capture | saved selections are underlined, and colors link each clicked word to its reference text and translation |
 | mpv word translation display | centered stack with each translation visible for at least 6 seconds and until the next subtitle cue appears |
 | Vocabulary review | Vocabulary tab or `Ctrl+Shift+W` |
-| Word translation | on-demand contextual OpenAI lookup; English meaning and source dictionary form |
+| Word translation | on-demand contextual OpenAI lookup; English meaning and [complete dictionary term](library.md#complete-terms) |
 | Vocabulary persistence | every intentional click, including repeats; same catalog SQLite file |
 | Library watched rule | configurable threshold, default more than `95%`; confirmed mpv end-of-file or manual marking also completes |
 | Library smart view | counted Pipeline filter plus remembered browsing views; search and channel remain independent |

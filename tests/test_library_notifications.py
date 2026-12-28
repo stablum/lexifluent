@@ -589,7 +589,6 @@ class TrayNotificationTests(unittest.TestCase):
         QtTest.QTest.mouseClick(tabs, QtCore.Qt.MouseButton.LeftButton, pos=tabs.tabRect(1).center())
         view = window._vocabulary
         self.assertIs(view.window(), window)
-        view._group.setChecked(True)
         view._search.setText('liep')
         view._words.selectRow(0)
         selected = view._selected_event()['id']
@@ -607,7 +606,6 @@ class TrayNotificationTests(unittest.TestCase):
         self.assertIs(window._workspaces.currentWidget(), view)
         self.assertEqual(tabs.tabText(tabs.currentIndex()), 'Vocabulary')
         self.assertTrue(view._timer.isActive())
-        self.assertTrue(view._group.isChecked())
         self.assertEqual(view._search.text(), 'liep')
         self.assertEqual(view._selected_event()['id'], selected)
         QtTest.QTest.keyClick(view, QtCore.Qt.Key.Key_F, QtCore.Qt.KeyboardModifier.ControlModifier)

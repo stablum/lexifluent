@@ -55,12 +55,11 @@ _AUDIT = _FORMAT + (
 def term(row: dict, direction: practice.Direction) -> dict:
     """Prefer a complete dictionary pair, e.g. opbellen instead of a captured particle op."""
 
-    word, meaning = row["surface"], row["meaning"]
+    entry = practice.lexeme(row)
+    word, meaning = entry["lemma"], entry["meaning"]
     if direction == practice.Direction.SOUND:
         return dict(lookup_id=row["lookup_id"], learning_text=word, reference_text=meaning, answer=word,
                     previous_rejection=row.get("previous_rejection", ""))
-    entry = practice.lexeme(row)
-    word, meaning = entry["lemma"], entry["meaning"]
     prompt, answer = (meaning, word) if direction == practice.Direction.TO_LEARNING else (word, meaning)
     return dict(lookup_id=row["lookup_id"], learning_text=word, reference_text=meaning, part_of_speech=entry["part_of_speech"],
                 prompt=prompt, answer=practice.choice_label(answer), prior_forms=row.get("prior_forms", []),

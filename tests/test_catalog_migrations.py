@@ -95,7 +95,7 @@ class CatalogMigrations(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT value FROM settings WHERE key='language'").fetchone()[0], "nl")
         self.assertEqual(self.db.setting("language", ""), "nl")
         with self.db._connect() as conn:
-            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 7)
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 8)
             self.assertFalse(conn.execute("PRAGMA foreign_key_check").fetchall())
 
     def test_v5_adds_unpublished_order_storage_once(self) -> None:
@@ -130,6 +130,29 @@ class CatalogMigrations(unittest.TestCase):
         with self.db._connect() as conn:
             kinds = conn.execute("SELECT DISTINCT translation,model,prompt_version FROM grammar_questions").fetchall()
         self.assertEqual([tuple(kind) for kind in kinds], [("", "", 0)])
+
+    def test_v7_files_earlier_clicks_under_their_complete_term(self) -> None:
+        """Regroup saved spellings, e.g. clicks on voorop and vooropstellen become one entry with both histories."""
+
+        self.db.initialize()
+        with self.db._connect() as conn:
+            conn.execute("INSERT INTO vocab_sources VALUES(1,'youtube:a','a','Video','https://youtu.be/a','a.mkv')")
+            for idx, (surface, lemma) in enumerate((("voorop", "vooropstellen"), ("vooropstellen", "vooropstellen"), ("liep", "lopen")), 1):
+                conn.execute("INSERT INTO vocab_words VALUES(?,'nl',?)", (idx, surface))
+                conn.execute("INSERT INTO vocab_lookups(id,cache_key,word_id,context_json,model,reasoning,prompt_version,state,meaning,"
+                             "lemma,lemma_norm,lemma_meaning,expression,ambiguous,updated_at) "
+                             "VALUES(?,?,?,'{}','fixture','',3,'ready','x',?,?,'x','',0,1)", (idx, f"key{idx}", idx, lemma, lemma))
+                conn.execute("INSERT INTO vocab_clicks VALUES(?,?,1,?,?,1,1,0,1000,0,1)", (idx, f"event{idx}", idx, surface))
+            conn.execute("INSERT INTO practice_questions(id,lookup_id,direction,body_json,validation_json,model,reasoning,prompt_version,created_at) "
+                         "VALUES(1,1,'sound_alike','{\"surface\":\"voorop\"}','{}','fixture','',1,1)")
+            conn.execute("PRAGMA user_version=7")
+        self.db.initialize()
+        rows = {row["normalized"]: row for row in self.db.vocab.summary()}
+        self.assertEqual({term: (row["clicks"], row["forms"]) for term, row in rows.items()},
+                         {"vooropstellen": (2, ["voorop"]), "lopen": (1, ["liep"])})
+        with self.db._connect() as conn:
+            self.assertEqual(conn.execute("SELECT word_id FROM vocab_lookups WHERE lemma='lopen'").fetchone()[0], 3)
+            self.assertIsNotNone(conn.execute("SELECT flagged_at FROM practice_questions").fetchone()[0])
 
     def test_shipped_catalogs_converge_with_fresh_schema(self) -> None:
         """Upgrade shipped schemas, e.g. a v3 catalog with no individual video list."""

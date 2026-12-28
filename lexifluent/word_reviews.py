@@ -137,6 +137,28 @@ class WordReviewDb(catalog.Repo):
         if historical:
             self.replay(conn, word_id, direction)
 
+    def move(self, conn, lookup_id: int, word_id: int) -> None:
+        """Take a lookup's evidence along to another word and reschedule both; e.g. answers about geeft count for aangeven."""
+
+        from lexifluent import sentence_review_db
+
+        old = conn.execute("SELECT word_id FROM vocab_lookups WHERE id=?", (lookup_id,)).fetchone()[0]
+        conn.execute("UPDATE vocab_lookups SET word_id=? WHERE id=?", (word_id, lookup_id))
+        for table in ("word_transfers", "comprehension_assessments"):
+            # One answer counts once per word. When both its forms were assessed, keep the failure.
+            conn.execute(f"UPDATE OR REPLACE {table} SET word_id=? WHERE lookup_id=? AND correct=0", (word_id, lookup_id))
+            conn.execute(f"UPDATE OR IGNORE {table} SET word_id=? WHERE lookup_id=?", (word_id, lookup_id))
+            conn.execute(f"DELETE FROM {table} WHERE lookup_id=? AND word_id<>?", (lookup_id, word_id))
+        conn.execute("UPDATE sentence_questions SET anchor_word_id=? WHERE anchor_word_id=? AND id IN "
+                     "(SELECT question_id FROM sentence_question_words WHERE lookup_id=?)", (word_id, old, lookup_id))
+        for row in conn.execute(f"SELECT DISTINCT direction FROM ({REVIEWS}) WHERE lookup_id=?", (lookup_id,)).fetchall():
+            for word in (old, word_id):
+                self.replay(conn, word, row["direction"])
+        for row in conn.execute("SELECT DISTINCT s.direction FROM sentence_assessments a JOIN sentence_presentations p ON p.id=a.presentation_id "
+                                "JOIN sentence_sessions s ON s.id=p.session_id WHERE a.lookup_id=?", (lookup_id,)).fetchall():
+            for word in (old, word_id):
+                sentence_review_db.replay(conn, word, row["direction"])
+
     @staticmethod
     def repair_skills(conn) -> set[tuple[int, str]]:
         """Drop misclassified derived reviews, e.g. keep a dictation answer without its translation rating."""

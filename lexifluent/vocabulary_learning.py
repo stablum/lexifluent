@@ -51,7 +51,7 @@ class Lexeme(practice.Content):
     def dictionary_form(cls, value: str) -> str:
         """Normalize identities without guessing morphology; e.g. full reflexive infinitives keep zich."""
 
-        result = vocabulary.normalized(" ".join(value.split()))
+        result = vocabulary.normalized(value)
         if not any(char.isalpha() for char in result) or any(char in result for char in "\n\r<>/"):
             raise ValueError("A vocabulary correction needs a dictionary form")
         return result

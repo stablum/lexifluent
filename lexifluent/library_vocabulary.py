@@ -1,6 +1,6 @@
 """Native vocabulary browsing with occurrence history and contextual translations.
 
-Example: the Vocabulary tab shows clicks grouped by spelling or dictionary form.
+Example: the Vocabulary tab lists vooropstellen once, with the clicks on voorop and stellen behind it.
 """
 
 from __future__ import annotations
@@ -51,11 +51,10 @@ class VocabularyView(QtWidgets.QWidget):
         self._search = QtWidgets.QLineEdit()
         self._search.setPlaceholderText(i18n.tr('Search words, meanings, or dictionary forms…'))
         self._search.setClearButtonEnabled(True)
-        self._group = QtWidgets.QCheckBox(i18n.tr('Group by dictionary form'))
         self._status = QtWidgets.QLabel()
-        self._words = self._table([i18n.tr('Word'), i18n.tr('Language'), i18n.tr('Dictionary form'), i18n.tr('Meaning'), i18n.tr('Clicks'), i18n.tr('Mistakes'), i18n.tr('Videos'), i18n.tr('Compounds'), i18n.tr('Last seen'), i18n.tr('Translation')])
+        self._words = self._table([i18n.tr('Term'), i18n.tr('Language'), i18n.tr('Clicked as'), i18n.tr('Meaning'), i18n.tr('Clicks'), i18n.tr('Mistakes'), i18n.tr('Videos'), i18n.tr('Compounds'), i18n.tr('Last seen'), i18n.tr('Translation')])
         self._history = self._table([i18n.tr('Recorded at'), i18n.tr('Source'), i18n.tr('Cue time'), i18n.tr('Click position'), i18n.tr('Meaning'), i18n.tr('Translation')])
-        for col, width in enumerate((125, 75, 135, 180, 60, 70, 65, 95, 160, 105)):
+        for col, width in enumerate((150, 75, 110, 180, 60, 70, 65, 95, 160, 105)):
             self._words.setColumnWidth(col, width)
         for col, width in enumerate((160, 245, 90, 105, 200, 105)):
             self._history.setColumnWidth(col, width)
@@ -78,7 +77,6 @@ class VocabularyView(QtWidgets.QWidget):
         self._play, self._source = play, source
         top = QtWidgets.QHBoxLayout()
         top.addWidget(self._search, 1)
-        top.addWidget(self._group)
         actions = QtWidgets.QHBoxLayout()
         actions.addWidget(play)
         actions.addWidget(source)
@@ -96,7 +94,6 @@ class VocabularyView(QtWidgets.QWidget):
         layout.addWidget(self._problem)
         layout.addLayout(actions)
         self._search.textChanged.connect(self.refresh)
-        self._group.toggled.connect(self.refresh)
         self._words.itemSelectionChanged.connect(self._show_history)
         self._history.itemSelectionChanged.connect(self._show_detail)
         self._history.itemDoubleClicked.connect(self._play_occurrence)
@@ -151,10 +148,10 @@ class VocabularyView(QtWidgets.QWidget):
     def refresh(self, *_args: object) -> None:
         """Refresh completed translations without losing selection; e.g. an API reply arrives."""
 
-        rows = self._service.db.vocab.summary(by_lemma=self._group.isChecked())
+        rows = self._service.db.vocab.summary()
         query = self._search.text().casefold().strip()
         enrichment = self._service.db.vocab.audit_status()
-        snapshot = (rows, query, self._group.isChecked(), enrichment)
+        snapshot = (rows, query, enrichment)
         if snapshot == self._snapshot:
             return
         self._snapshot = snapshot
@@ -164,17 +161,17 @@ class VocabularyView(QtWidgets.QWidget):
         self._words.setSortingEnabled(False)
         self._words.setRowCount(0)
         for row in rows:
-            searchable = " ".join(str(row.get(field) or "") for field in ("surface", "lemma", "meaning", "lemma_meaning"))
+            forms = ", ".join(row["forms"])
+            searchable = " ".join([forms, *(row[field] or "" for field in ("surface", "lemma", "meaning", "lemma_meaning"))])
             if query and query not in searchable.casefold():
                 continue
-            word = row["lemma"] if self._group.isChecked() and row["lemma"] else row["surface"]
             counts = ((i18n.tr('Failed'), row["failed"]), (i18n.tr('Translation pending'), row["pending"]))
             status = next((f"{label} · {count}" for label, count in counts if count), i18n.tr('Ready'))
-            values = [word, row["language"], row["lemma"] or "", row["meaning"] or "",
-                      row["clicks"], row["mistakes"], row["videos"], row["components"], _when(row["occurred_at"]), status]
+            values = [row["lemma"] or row["surface"], row["language"], forms, row["lemma_meaning"] or row["meaning"] or "",
+                      row["clicks"], row["mistakes"], row["videos"], row["components"], _when(row["last_seen"]), status]
             idx = self._words.rowCount()
             self._words.insertRow(idx)
-            identity = (row["language"], row["word_key"])
+            identity = (row["language"], row["normalized"])
             for col, value in enumerate(values):
                 item = QtWidgets.QTableWidgetItem()
                 item.setData(QtCore.Qt.ItemDataRole.DisplayRole, value)
@@ -190,7 +187,7 @@ class VocabularyView(QtWidgets.QWidget):
             '{len:,} words · {sum:,} clicks · {sum3:,} word confusions · enrichment: {pending} '
             'pending, {failed} failed',
             len=len(rows),
-            sum=sum((row['clicks'] for row in rows)),
+            sum=self._service.db.vocab.click_count(),
             sum3=sum((row['mistakes'] for row in rows)),
             pending=pending,
             failed=failed,
@@ -203,7 +200,7 @@ class VocabularyView(QtWidgets.QWidget):
         item = self._words.currentItem()
         identity = item.data(QtCore.Qt.ItemDataRole.UserRole) if item else None
         old = self._selected_event()
-        self._events = self._service.db.vocab.history(*identity, by_lemma=self._group.isChecked()) if identity else []
+        self._events = self._service.db.vocab.history(*identity) if identity else []
         self._history.blockSignals(True)
         self._history.setRowCount(len(self._events))
         selected = 0
@@ -241,10 +238,11 @@ class VocabularyView(QtWidgets.QWidget):
             return
         ctx = json.loads(row["context_json"])
         reference = language_pairs.language_name(self._service.db.pair.reference, i18n.language())
+        expression = " · ".join(filter(None, (row["expression"], row["expression_meaning"])))
         lines = [f"{row['surface']} → {row['meaning'] or i18n.tr(_STATES[row['state']])}",
                  i18n.tr('Dictionary form: {value} · {value2}', value=row['lemma'] or '—', value2=row['lemma_meaning'] or '—'),
                  f"{row['part_of_speech'] or ''} · {row['note'] or ''}",
-                 i18n.tr('Expression: {value}', value=row['expression'] or '—'), "", ctx["sentence"]]
+                 i18n.tr('Expression: {value}', value=expression or '—'), "", ctx["sentence"]]
         for split in self._service.db.vocab.compounds(row["lookup_id"]):
             if split.diminutive:
                 base = split.parts[0].word

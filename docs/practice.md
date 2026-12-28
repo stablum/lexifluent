@@ -240,7 +240,7 @@ Version `0.6.5` covers every vocabulary entry point:
 
 | Source | Vocabulary added |
 | --- | --- |
-| Subtitle clicks in library- or CLI-launched mpv | The captured word plus verified constituents of its resolved Dutch dictionary form. |
+| Subtitle clicks in library- or CLI-launched mpv | The [complete term](library.md#complete-terms) behind the clicked word, a fixed expression around it, and verified constituents of the resolved Dutch dictionary form. |
 | Sentence translation, either direction | The intended and genuinely confused dictionary concepts from lexical mistakes, plus their compound constituents. |
 | Verb transformations | The same lexical import, including supporting words, followed by compound expansion. |
 | Word quiz, either direction | The intended concept and the genuine Dutch dictionary word represented by the **selected wrong choice**, with its own correct meaning. Unselected distractors are not imported. |
@@ -302,8 +302,8 @@ retrying does not regenerate already completed items. Maintenance workers can
 scope claims and retries to compounds without processing unrelated answer jobs.
 
 Reviewed cleanup uses `db.vocab.repair` for established spelling or dictionary-form
-corrections, preserving word IDs, review state and original evidence in a repair
-journal. Only entries with no trustworthy single-word correction use
+corrections, preserving review state, and original evidence in a repair journal.
+If the corrected term already exists, both histories and schedules are combined. Only entries with no trustworthy single-word correction use
 `db.remove_vocabulary`: their source links are archived in `vocab_exclusions`, they
 disappear from active vocabulary, and cached exercises using them are retired.
 Answered exercises and their timestamps are preserved. Automatic imports respect
@@ -440,7 +440,7 @@ supplies dictation and listening comprehension.
 
 ## Sound alike
 
-Under **Words → Sound alike**, listen to a word from your saved vocabulary and
+Under **Words → Sound alike**, listen to the dictionary form of a saved word and
 choose among three words in the learning language. In Dutch, you might hear *kaart* and choose
 from *kaars*, *vaart* and *kaart*. **Replay word** repeats it in your selected
 practice voice. **Listen slowly** (`Alt+L`) plays a separately recorded slower
@@ -795,6 +795,7 @@ New rounds incorporate verbs from **saved Dutch vocabulary**, retaining the
 **36 curated starter verbs**. Ready, unambiguous word translations supply their
 dictionary infinitive and part of speech: clicked **liep** and **gelopen** both
 map to **lopen**, while complete separable/reflexive infinitives are retained.
+Longer terms such as **wachten op** stay in the other exercises.
 Nouns, adjective-only readings, ambiguous translations and other source languages
 are excluded. New or mixed-tag verb occurrences receive structured extraction and
 an independent contextual audit of infinitive, conjugation family and passive

@@ -55,9 +55,11 @@ class VocabularySync:
         catalog.update(self._db.lexicon.lexemes())
         local_rows, local, pending = [], [], []
         for row in rows:
-            lemma = vocabulary.normalized(" ".join(row["lemma"].split()))
+            lemma = vocabulary.normalized(row["lemma"])
             known = catalog.get(lemma)
-            is_verb = bool(_VERB_POS.search(row["part_of_speech"] or ""))
+            # Verb exercises conjugate one verb. Saved terms such as wachten op stay in the other modes.
+            single = " " not in lemma.removeprefix("zich ")
+            is_verb = single and bool(_VERB_POS.search(row["part_of_speech"] or ""))
             if is_verb and (known is None or _MIXED_POS.search(row["part_of_speech"] or "")):
                 pending.append(row)
                 continue

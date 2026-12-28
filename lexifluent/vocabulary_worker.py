@@ -9,6 +9,7 @@ import json
 import os
 import queue
 import threading
+import time
 import uuid
 from collections.abc import Callable
 from typing import NamedTuple
@@ -24,6 +25,7 @@ from lexifluent import vocabulary_accretion_worker
 
 Notify = Callable[[dict], None]
 _ACCRETION_RETRY_SECONDS = 30  # Long enough to avoid flooding the trace if a catalog error persists.
+_REFRESH_PAUSE_SECONDS = 1800  # Older entries still work, so an outage must not cost a request each.
 
 
 class Capture(NamedTuple):
@@ -47,6 +49,7 @@ class VocabularyService:
         self._lock = threading.Lock()
         self._listeners: dict[int, list[Notify]] = {}
         self._threads: tuple[threading.Thread, ...] = ()
+        self._refresh_at = 0.0
         self._owner = f"{os.getpid()}:{psutil.Process().create_time()}:{uuid.uuid4().hex}"
         self._auditor = vocabulary_accretion_worker.Worker(db, self._owner, auditor)
 
@@ -153,10 +156,11 @@ class VocabularyService:
                     with ai_profiles.snapshot():
                         self._resolve(row)
                 self._publish_finished()
+                busy = row is not None or self._refresh()
             except Exception as exc:
                 print(f"Vocabulary background lookup: {exc}")
-                row = None
-            if row is None:
+                busy = False
+            if not busy:
                 self._wake.wait(2)
                 self._wake.clear()
 
@@ -174,6 +178,26 @@ class VocabularyService:
         except Exception as exc:
             result = str(exc)[:2000]
         self._db.vocab.finish_lookup(row["id"], self._owner, result)
+
+    def _refresh(self) -> bool:
+        """Complete one older entry in idle time; e.g. a click on deden from last month finally teaches pijn doen."""
+
+        if time.monotonic() < self._refresh_at:
+            return False
+        row = self._db.vocab.claim_outdated(self._owner, vocabulary_translate.PROMPT_VERSION)
+        if row:
+            document = json.loads(row["context_json"])
+            try:
+                with ai_profiles.snapshot():
+                    identity = self._translator.cache_identity(document)
+                    result = self._translator.translate(document)
+                self._db.vocab.refresh_lookup(row["id"], self._owner, result, identity)
+                return True
+            except Exception as exc:
+                print(f"Vocabulary refresh: {exc}")
+                self._db.vocab.postpone_outdated(row["id"], self._owner)
+        self._refresh_at = time.monotonic() + _REFRESH_PAUSE_SECONDS
+        return False
 
     def _publish_finished(self) -> None:
         """Notify even when another process translated the word; e.g. simultaneous players."""

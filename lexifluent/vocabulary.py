@@ -19,9 +19,9 @@ from lexifluent import srt
 
 
 def normalized(text: str) -> str:
-    """Fold case while retaining accents; e.g. `Héél` and `héél` share counts."""
+    """Fold case and spacing while retaining accents; e.g. `Zich  voorstellen` and `zich voorstellen` are one term."""
 
-    return unicodedata.normalize("NFC", text).casefold()
+    return " ".join(unicodedata.normalize("NFC", text).casefold().split())
 
 
 class Source(NamedTuple):
@@ -48,6 +48,18 @@ class Token(NamedTuple):
     display: str
     start: int
     end: int
+
+
+def tokenize(text: str) -> list[Token]:
+    """Split a subtitle into numbered pieces shared by the player, prompt and saved marks; e.g. `voorop,` keeps its comma."""
+
+    tokens = []
+    for part in re.finditer(r"\S+", text):
+        matches = list(re.finditer(r"\w+(?:['’\-]\w+)*", part.group()))
+        start = part.start() + matches[0].start() if matches else part.start()
+        end = part.start() + matches[-1].end() if matches else start
+        tokens.append(Token(part.group(), start, end))
+    return tokens
 
 
 class Cue(NamedTuple):
@@ -105,8 +117,12 @@ class LookupIdentity(NamedTuple):
     reasoning: str
 
 
+TEXT_FIELDS = ("meaning", "lemma", "lemma_meaning", "part_of_speech", "note", "expression", "expression_meaning")
+TOKEN_FIELDS = ("reference_tokens", "term_tokens")
+
+
 class Meaning(NamedTuple):
-    """Describe the meaning at one occurrence; e.g. `liep` means `walked` here."""
+    """Describe the complete term behind one click; e.g. `voorop` belongs to vooropstellen and means `make clear` here."""
 
     meaning: str
     lemma: str
@@ -116,6 +132,8 @@ class Meaning(NamedTuple):
     expression: str
     ambiguous: bool
     reference_tokens: tuple[int, ...] = ()
+    expression_meaning: str = ""
+    term_tokens: tuple[int, ...] = ()
 
     @classmethod
     def parse(cls, text: str) -> Meaning:
@@ -124,17 +142,30 @@ class Meaning(NamedTuple):
         data = json.loads(text)
         if not isinstance(data, dict) or set(data) != set(cls._fields):
             raise ValueError("word translation has unexpected fields")
-        for field in cls._fields[:-2]:
+        for field in TEXT_FIELDS:
             if not isinstance(data[field], str) or len(data[field]) > 2000:
                 raise ValueError(f"invalid word translation field: {field}")
             data[field] = data[field].strip()
         if type(data["ambiguous"]) is not bool or not data["meaning"] or not data["lemma"]:
             raise ValueError("word translation needs a meaning, lemma, and ambiguity flag")
-        tokens = data["reference_tokens"]
-        if not isinstance(tokens, list) or any(type(idx) is not int or idx < 1 for idx in tokens):
-            raise ValueError("invalid reference subtitle token numbers")
-        data["reference_tokens"] = tuple(sorted(set(tokens)))
+        for field in TOKEN_FIELDS:
+            tokens = data[field]
+            if not isinstance(tokens, list) or any(type(idx) is not int or idx < 1 for idx in tokens):
+                raise ValueError(f"invalid subtitle token numbers: {field}")
+            data[field] = tuple(sorted(set(tokens)))
         return cls(**data)
+
+    def completed(self) -> Meaning:
+        """Keep an expression only when it says more than the lemma; e.g. plat with `platliggen` becomes that verb."""
+
+        term = normalized(self.expression)
+        gloss = self.expression_meaning or self.meaning
+        if " " in term and term != normalized(self.lemma):
+            return self._replace(expression_meaning=gloss)
+        whole = self._replace(expression="", expression_meaning="")
+        if not term or term == normalized(self.lemma):
+            return whole
+        return whole._replace(lemma=self.expression, lemma_meaning=gloss)
 
 
 class Transcript:
@@ -153,13 +184,7 @@ class Transcript:
         cues = []
         for cue in srt.parse_srt(path.read_text(encoding="utf-8-sig")):
             text = html.unescape(re.sub(r"<[^>]*>", "", cue.text))
-            tokens = []
-            for part in re.finditer(r"\S+", text):
-                matches = list(re.finditer(r"\w+(?:['’\-]\w+)*", part.group()))
-                start = part.start() + matches[0].start() if matches else part.start()
-                end = part.start() + matches[-1].end() if matches else start
-                tokens.append(Token(part.group(), start, end))
-            cues.append(Cue(cue.start_ms, cue.end_ms, text, tokens))
+            cues.append(Cue(cue.start_ms, cue.end_ms, text, tokenize(text)))
         return cls(language, cues)
 
     def context(self, cue_idx: int, token_idx: int, reference: Transcript | None = None, *, target_language: str) -> Context:
