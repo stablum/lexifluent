@@ -395,7 +395,9 @@ class WindowActionsMixin:
         self._ui.header.download.setText(process_text)
         self._ui.header.download.setEnabled(can_process)
         self._ui.header.play.setEnabled(can_play)
-        self._ui.header.check.setEnabled(not self._busy)
+        check = self._check_task
+        self._ui.header.check.setText(i18n.tr('■  Stop check') if check else i18n.tr('↻  Check now'))
+        self._ui.header.check.setEnabled(not (check and check.cancel_requested))
         pipeline_active = bool(self._busy and self._active_progress and self._active_task)
         paused = bool(self._active_task and self._active_task.paused)
         self._ui.header.pause.setVisible(pipeline_active)

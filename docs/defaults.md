@@ -109,8 +109,9 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Exercise correction retries | [automatic after provider faults](ai-providers.md#when-a-correction-fails), at most four |
 | Library column layout | resizable, reorderable, and remembered across launches |
 | Library inspector layout | automatic on first use, then remembers visibility and divider position |
-| Library execution queue | visible FIFO for video pipelines; one heavy-work lane |
-| Library cancellation | visible Cancel button during active work; `Ctrl+Shift+X` |
+| Library execution queue | visible FIFO for video pipelines; one video at a time |
+| Channel checks and added links | at most `2` lookups at a time, [beside video work](library.md#channel-subscription-checks) |
+| Library cancellation | **Cancel** or `Ctrl+Shift+X` for the active video; **Stop check** for a channel check |
 | Library pause/resume | process-tree suspension; `Ctrl+Shift+P` |
 | Library pipeline recovery | durable queue and progress checkpoints; automatic resume on launch and retry backoff from one minute to one hour |
 | Library yield removal | selected video or captured filter matches; available while other videos are processed; confirmed exact manifests; individual non-recursive unlinks; durable Removed state |

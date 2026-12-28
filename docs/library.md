@@ -14,7 +14,8 @@ The desktop app supports this workflow:
    from one form. A tracked channel brings a bounded recent history of its
    long-form videos and streams.
 4. Pin the most relevant subscriptions into a dedicated quick-access shelf.
-5. Check channels every twelve hours while the app is open or in the system tray.
+5. Check channels every twelve hours while the app is open or in the system tray,
+   [alongside downloads and transcriptions](#channel-subscription-checks).
 6. Optionally run the unchanged one-video subtitle pipeline for videos first
    discovered after a channel's initial baseline check.
 7. Double-click downloaded videos to open the same English-first dual-subtitle
@@ -26,7 +27,7 @@ The desktop app supports this workflow:
 10. Generate bilingual chapters for new downloads, show them in the selected-video
    inspector, and double-click any chapter to open or seek mpv at that moment.
 11. Cancel the active download/transcription/translation pipeline without stopping
-   playback or discarding channel work already waiting in the serial queue.
+   playback, a channel check, or work that is still waiting.
 12. Preserve download, watch, and deliberate-removal history after deleting a
     video's files; use the Removed filter to find those entries again.
 13. Pause and resume the active pipeline process tree without discarding its
@@ -266,7 +267,8 @@ playlist. A link to a playlist itself isn't accepted.
 
 For a single video, leave **Download and generate subtitles now** unchecked to
 save it for later. Check it to queue the usual subtitle pipeline as soon as the video
-is added. Lookups wait behind active work. The app reuses existing catalog
+is added. Looking up the address [doesn't wait for other
+videos](#channel-subscription-checks). The app reuses existing catalog
 entries or saved metadata when available. Adding the same video again keeps
 one entry, its watch history and any existing download or queued job.
 
@@ -505,11 +507,13 @@ optional activity trace. This gives the normal view a calm answer to “what is
 it doing now?” and the trace a precise answer to “what exactly happened?”.
 
 Download, Repair, Resume, and manual chapter-generation requests are admitted
-while another library operation is active. Waiting rows say **Queued · next**,
+while another video is being processed. Waiting rows say **Queued · next**,
 **Queued · #2**, and so on; the status-bar footer shows the active and waiting
 counts. Duplicate requests for the same video are ignored. The FIFO advances
-after success, failure, or cancellation, while the single worker still prevents
-yt-dlp, Whisper, ffmpeg, and OpenAI stages from competing with one another.
+after success, failure, or cancellation. One video at a time keeps the
+download, Whisper, ffmpeg, and AI stages of two videos from competing with one
+another. A [channel check](#channel-subscription-checks) doesn't hold up this
+queue.
 Select another row and click its process action, or simply double-click another
 remote video, to add it. SQLite records each request before dispatch, including
 eligible automatic downloads discovered during a channel check. Ready jobs run
@@ -713,12 +717,22 @@ column.
 
 **Check now** and scheduled checks update the video list, filter counts, and
 channel warnings after each individual channel finishes. Newly discovered
-videos appear while the remaining channels are still scanning, before any
-automatic downloads begin. Search, channel scope, sorting, the selected video,
-and the browsing position are preserved; if you are at the top, new uploads
-appear there normally. Cancelling a check keeps every result already saved.
+videos appear while the remaining channels are still scanning. Search, channel
+scope, sorting, the selected video, and the browsing position are preserved; if
+you are at the top, new uploads appear there normally.
 
-The channel currently being checked has a rotating blue indicator, a blue
+Checks run beside video work, so neither waits for the other. A download that
+you request during a check starts at once if no other video is being processed,
+and an automatic download starts as soon as its own channel has been saved.
+Scheduled checks also run during a long transcription. The status bar then keeps
+showing the video's progress, while the activity trace names each channel.
+
+During a check, **Check now** changes to **Stop check**. Stopping keeps every
+result already saved and leaves downloads alone, just as **Cancel** stops only
+the active video. After a stopped or failed scheduled check, the next one
+follows a full check interval later.
+
+A channel that is being checked has a rotating blue indicator, a blue
 title, and a **Checking…** label beneath its title. This also covers the
 first lookup after tracking a channel. The indicator starts when that channel's
 lookup actually begins, stays visible while browsing other channels or changing
@@ -751,12 +765,12 @@ Tracking is visible immediately: the app first persists and selects a compact
 handle-based placeholder in the sidebar, then queues resolution of the official
 channel title and initial history. You can therefore enter several channels
 while a download, Whisper transcription, translation, or earlier channel lookup
-is running; every placeholder appears at once. The actual work uses one shared
-single-worker queue and starts later in entry order, so expensive operations do
-not compete for CPU, GPU, disk, or network resources. The activity trace marks
-waiting entries as **Channel queued** and records when each really starts.
-Metadata hydration is low priority, schedules only one item at a time, and does
-not add its entire backlog to the queue.
+is running; every placeholder appears at once. At most two lookups run at the
+same time, such as a check of all channels and one added link, which avoids large
+bursts of requests to YouTube. Further links wait in entry order. The activity
+trace marks them as **Channel queued** or **Video queued** and records when each
+really starts. Metadata hydration is low priority, schedules only one item at a
+time, and does not add its entire backlog to the queue.
 
 Configure both controls in **Settings**. **Recent history** is a
 per-section count, so the default retains at most roughly 100 deduplicated
@@ -854,8 +868,8 @@ the same row again while it is queued, processing, or paused to request playback
 as soon as its pipeline succeeds. The status bar confirms **Will play when
 processing finishes**. Further double-clicks keep that one request; changing
 selection or filters does not change the playback target. Failure, cancellation,
-or quitting clears the request, and requests do not survive an app restart. During
-active heavy work the header exposes **Cancel**; **Video → Cancel current operation**
+or quitting clears the request, and requests do not survive an app restart. While
+a video is processed the header exposes **Cancel**; **Video → Cancel current operation**
 and **Ctrl+Shift+X** are equivalent. Cancellation terminates the isolated child
 process tree, so yt-dlp, ffmpeg, Whisper, or an in-flight API-stage parent cannot
 be orphaned. It is rendered as an amber **Cancelled** state rather than a red

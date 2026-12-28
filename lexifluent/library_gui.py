@@ -18,6 +18,7 @@ from lexifluent import releases
 from lexifluent import library_chapter_actions
 from lexifluent import library_channels
 from lexifluent import library_layout
+from lexifluent import library_lookups
 from lexifluent import library_metadata_db
 from lexifluent import library_model
 from lexifluent import library_notifications
@@ -117,6 +118,7 @@ class LibraryWindow(
     library_chapter_actions.ChapterActionsMixin,
     library_layout.LayoutMixin,
     library_video_queue.VideoQueueMixin,
+    library_lookups.LookupsMixin,
     library_window_support.WindowRuntimeMixin,
     QtWidgets.QMainWindow,
 ):
@@ -136,8 +138,10 @@ class LibraryWindow(
         self._practice_preparation = None
         self._app_db, self._app_root = app_settings or (service.db, service.out_dir)
         self._profiles = None
-        self._pool = QtCore.QThreadPool(self)
+        self._pool = QtCore.QThreadPool(self)  # One video at a time.
         self._pool.setMaxThreadCount(1)
+        self._lookup_pool = QtCore.QThreadPool(self)
+        self._lookup_pool.setMaxThreadCount(library_lookups.WORKERS)
         self._playback_pool = QtCore.QThreadPool(self)
         playback_threads = max(2, QtCore.QThread.idealThreadCount())
         self._playback_pool.setMaxThreadCount(playback_threads)
@@ -171,7 +175,8 @@ class LibraryWindow(
         self._play_after_pipeline: set[str] = set()
         self._paused_progress: progress.Update | None = None
         self._metadata_task: library_workers.BackgroundTask | None = None
-        self._addition_tasks: dict[int, library_workers.BackgroundTask] = {}
+        self._lookup_tasks: dict[int, library_workers.BackgroundTask] = {}
+        self._check_task: library_workers.ChannelCheckTask | None = None
         self._playback_tasks: dict[int, library_workers.BackgroundTask] = {}
         self._quitting = False
         self._new_release: releases.Release | None = None
@@ -476,7 +481,7 @@ class LibraryWindow(
         self._ui.catalog.filters.reset_requested.connect(self._clear_filters)
         self._ui.catalog.proxy.criteria_changed.connect(self._refresh_smart_filters)
         self._ui.catalog.model.facets_changed.connect(self._refresh_smart_filters)
-        self._ui.header.check.clicked.connect(self.check_now)
+        self._ui.header.check.clicked.connect(self._toggle_check)
         self._ui.header.download.clicked.connect(self._download_selected)
         self._ui.header.pause.clicked.connect(self._pause_active_task)
         self._ui.header.cancel.clicked.connect(self._cancel_active_task)

@@ -34,7 +34,8 @@ handling, pending stream releases,
 external-file reconciliation, and stale error/progress cleanup;
 native table-header resizing, reordering, persistence, and reset behavior;
 resizable inspector geometry, long-description containment, and split persistence;
-channel additions queued during active video work; per-channel activity feedback and refreshes before
+channel checks, added links and downloads beside each other, with separate stop controls and a
+schedule that survives an unfinished check; per-channel activity feedback and refreshes before
 batch completion, GUI-thread delivery, browsing-state preservation, and partial
 results after cancellation; empty and stream-only channel
 identity recovery, with failed lookups preserving history; the crucial future-only
@@ -48,8 +49,8 @@ scope, stale/foreign manifests, writer ownership, protected playback and jobs,
 removal beside another video's pipeline, leftovers of cancelled downloads,
 one-pass directory inventory, junction rejection, and partial-batch cancellation
 and file-error reconciliation; and active process-tree cancellation.
-Notification tests cover grouped worker delivery on the GUI thread before
-auto-downloads, baseline/archive/repeat suppression, cancellation after commit,
+Notification tests cover grouped worker delivery on the GUI thread,
+baseline/archive/repeat suppression, cancellation after commit,
 fixed-delay ID deduplication, current pin membership, immediate deactivation,
 hidden-only delivery, dismissal and hover timers, exact title navigation,
 persisted settings, large scrollable batches, and multi-monitor tray positioning.

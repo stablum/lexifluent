@@ -100,16 +100,10 @@ class TrayNotificationTests(unittest.TestCase):
         """
 
         self._release.set()
-        if self._window._active_task:
-            self._window._active_task.cancel()
-        self._window._pool.waitForDone(5000)
+        self._window._prepare_to_quit()
+        for pool in (self._window._pool, self._window._lookup_pool):
+            pool.waitForDone(5000)
         self._app.processEvents()
-        self._notifier.stop()
-        self._window._quitting = True
-        self._window._timer.stop()
-        self._window._metadata_timer.stop()
-        self._window._media_timer.stop()
-        self._window._tray.hide()
         self._window.close()
         self._window.deleteLater()
         self._app.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
@@ -141,10 +135,10 @@ class TrayNotificationTests(unittest.TestCase):
             videos.append(meta)
         return videos
 
-    def test_worker_groups_all_channels_before_download_and_on_gui_thread(self) -> None:
+    def test_worker_groups_all_channels_on_gui_thread(self) -> None:
         """Keep a slow channel in the same balloon as earlier pinned discoveries.
 
-        Example: auto-download starts only after the combined discovery signal.
+        Example: one check of three channels opens one balloon, after its last channel.
         """
 
         self._discover()
@@ -184,7 +178,7 @@ class TrayNotificationTests(unittest.TestCase):
             self.assertFalse(self._notifier._pending)
             self._release.set()
             self._wait_for(balloon.isVisible)
-            self._wait_for(lambda: not self._window._busy)
+            self._wait_for(lambda: self._window._check_task is None)
             self.assertEqual(shown.call_count, 1)
         self.assertEqual(threads, [self._app.thread()])
         text = balloon._videos.toPlainText()

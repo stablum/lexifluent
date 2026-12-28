@@ -24,6 +24,7 @@ import lexifluent  # noqa: E402
 from lexifluent import i18n  # noqa: E402
 from lexifluent import library_feed  # noqa: E402
 from lexifluent import library_gui  # noqa: E402
+from lexifluent import library_lookups  # noqa: E402
 from lexifluent import library_model  # noqa: E402
 from lexifluent import library_service  # noqa: E402
 from lexifluent import library_types as types  # noqa: E402
@@ -45,10 +46,10 @@ def _meta(video_id: str, published_at: int) -> types.VideoMeta:
     return types.VideoMeta(ident, origin, details)
 
 
-class ChannelRefreshTests(unittest.TestCase):
-    """Exercise actual SQLite commits, workers, widgets, and cancellation.
+class ChannelWindowCase(unittest.TestCase):
+    """Open a real window over two subscriptions whose lookups a test can hold.
 
-    Example: pause Beta's lookup and inspect Alpha's already visible results.
+    Example: `test_library_lookups` downloads a video of Alpha while Beta is being checked.
     """
 
     @classmethod
@@ -101,23 +102,81 @@ class ChannelRefreshTests(unittest.TestCase):
     def tearDown(self) -> None:
         """Release gated workers before destroying their window and catalog.
 
-        Example: even a failed assertion cannot leave Beta blocking the Qt pool.
+        Example: even a failed assertion cannot leave Beta blocking a Qt pool.
         """
 
         self._release.set()
-        if self._window._active_task:
-            self._window._active_task.cancel()
-        self._window._pool.waitForDone(5000)
+        self._window._prepare_to_quit()
+        for pool in (self._window._pool, self._window._lookup_pool):
+            pool.waitForDone(5000)
         self._app.processEvents()
-        self._window._quitting = True
-        self._window._timer.stop()
-        self._window._metadata_timer.stop()
-        self._window._media_timer.stop()
-        self._window._tray.hide()
         self._window.close()
         self._window.deleteLater()
         self._app.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
         self._tmp.cleanup()
+
+    def _gate_beta(self) -> threading.Event:
+        """Hold Beta's lookup until `_release` is set; the returned event tells that it has begun.
+
+        Example: Alpha's results are saved while the same check still waits for Beta.
+        """
+
+        entered = threading.Event()
+
+        def fetch(url: str, _policy: object, _known: set[str]) -> types.ChannelSnapshot:
+            """Notice a requested stop like the real feed does, e.g. after pressing Stop check."""
+
+            if url == self._beta.url:
+                entered.set()
+                self._release.wait(5)
+                task_cancel.current().checkpoint()
+            return self._snapshots[url]
+
+        self._feed.channel.side_effect = fetch
+        return entered
+
+    def _wait_for(self, predicate: Callable[[], bool]) -> None:
+        """Process real GUI events until a bounded worker observation succeeds.
+
+        Example: wait for a visible new row while another lookup is gated.
+        """
+
+        deadline = time.monotonic() + 5
+        while not predicate() and time.monotonic() < deadline:
+            self._app.processEvents()
+            time.sleep(0.01)
+        self.assertTrue(predicate())
+
+    def _visible_ids(self) -> set[str]:
+        """Read displayed records through the production proxy model.
+
+        Example: a scoped refresh must not leak Beta's videos into Alpha.
+        """
+
+        proxy = self._window._ui.catalog.proxy
+        return {
+            proxy.index(row, 0).data(QtCore.Qt.ItemDataRole.UserRole).meta.identity.video_id
+            for row in range(proxy.rowCount())
+        }
+
+    def _channel_item(self, channel_id: int) -> QtWidgets.QListWidgetItem:
+        """Find the current sidebar row after a catalog or pin-state rebuild.
+
+        Example: a channel's activity stays attached to its ID rather than title.
+        """
+
+        channels = self._window._ui.catalog.channels
+        return next(
+            channels.item(row) for row in range(channels.count())
+            if channels.item(row).data(QtCore.Qt.ItemDataRole.UserRole) == ("channel", channel_id)
+        )
+
+
+class ChannelRefreshTests(ChannelWindowCase):
+    """Exercise actual SQLite commits, workers, widgets, and cancellation.
+
+    Example: pause Beta's lookup and inspect Alpha's already visible results.
+    """
 
     def test_upgrade_refreshes_cached_titles_before_next_scheduled_check(self) -> None:
         """Replace an English title on startup even when the previous scan just ran."""
@@ -162,7 +221,7 @@ class ChannelRefreshTests(unittest.TestCase):
         QtCore.QTimer.singleShot(0, paste)
         self._add_button().click()
         self.assertEqual(observations, [True])
-        self._wait_for(lambda: not window._addition_tasks)
+        self._wait_for(lambda: not window._lookup_tasks)
         self.assertEqual(self._visible_ids(), {"aaaaaaaaaaa"})
         self.assertEqual(window._selected_record().meta.identity.video_id, "aaaaaaaaaaa")
         self.assertEqual(window._ui.catalog.proxy.facet_counts()[views.VideoView.AVAILABLE], 1)
@@ -188,7 +247,7 @@ class ChannelRefreshTests(unittest.TestCase):
 
         QtCore.QTimer.singleShot(0, paste)
         self._add_button().click()
-        self._wait_for(lambda: not window._addition_tasks)
+        self._wait_for(lambda: not window._lookup_tasks)
         channel = next(c for c in self._service.db.channels() if c.url == url)
         self.assertEqual((channel.title, channel.auto_download), ("Gamma", True))
         self.assertEqual(window._filter_key, ("channel", channel.channel_id))
@@ -260,7 +319,7 @@ class ChannelRefreshTests(unittest.TestCase):
         with mock.patch.object(self._service._downloader, "_run") as run:
             QtCore.QTimer.singleShot(0, submit)
             add.trigger()
-            self._wait_for(lambda: not window._addition_tasks and not window._busy)
+            self._wait_for(lambda: not window._lookup_tasks and not window._busy)
         self._feed.video_info.assert_called_once_with(url)
         run.assert_called_once()
         record, cmd, *_ = run.call_args.args
@@ -279,47 +338,11 @@ class ChannelRefreshTests(unittest.TestCase):
         self.assertEqual(window._tray_menu.actions()[0].text(), "Open lexifluent")
         self.assertEqual(window._workspace_tabs.tabText(0), "YouTube Library")
 
-    def _wait_for(self, predicate: Callable[[], bool]) -> None:
-        """Process real GUI events until a bounded worker observation succeeds.
-
-        Example: wait for a visible new row while another lookup is gated.
-        """
-
-        deadline = time.monotonic() + 5
-        while not predicate() and time.monotonic() < deadline:
-            self._app.processEvents()
-            time.sleep(0.01)
-        self.assertTrue(predicate())
-
     def _add_button(self) -> QtWidgets.QPushButton:
         """Find the sidebar's only way to grow the library, e.g. to click it like a user."""
 
         buttons = self._window.findChildren(QtWidgets.QPushButton)
         return next(button for button in buttons if button.text() == "+  Add")
-
-    def _visible_ids(self) -> set[str]:
-        """Read displayed records through the production proxy model.
-
-        Example: a scoped refresh must not leak Beta's videos into Alpha.
-        """
-
-        proxy = self._window._ui.catalog.proxy
-        return {
-            proxy.index(row, 0).data(QtCore.Qt.ItemDataRole.UserRole).meta.identity.video_id
-            for row in range(proxy.rowCount())
-        }
-
-    def _channel_item(self, channel_id: int) -> QtWidgets.QListWidgetItem:
-        """Find the current sidebar row after a catalog or pin-state rebuild.
-
-        Example: a channel's activity stays attached to its ID rather than title.
-        """
-
-        channels = self._window._ui.catalog.channels
-        return next(
-            channels.item(row) for row in range(channels.count())
-            if channels.item(row).data(QtCore.Qt.ItemDataRole.UserRole) == ("channel", channel_id)
-        )
 
     def test_startup_scan_runs_after_window_construction_on_worker(self) -> None:
         """Keep the window responsive while the initial local reconciliation waits.
@@ -381,21 +404,7 @@ class ChannelRefreshTests(unittest.TestCase):
         Example: a scrolled Alpha news view stays anchored after a newer upload arrives.
         """
 
-        entered = threading.Event()
-
-        def fetch(url: str, _policy: object, _known: set[str]) -> types.ChannelSnapshot:
-            """Pause the second feed to separate channel completion from batch completion.
-
-            Example: Beta remains blocked until the GUI has verified Alpha's refresh.
-            """
-
-            if url == self._beta.url:
-                entered.set()
-                if not self._release.wait(5):
-                    raise TimeoutError("Test did not release Beta")
-            return self._snapshots[url]
-
-        self._feed.channel.side_effect = fetch
+        entered = self._gate_beta()
         ui = self._window._ui.catalog
         self._window._filter_key = ("channel", self._alpha.channel_id)
         self._window._refresh_channels()
@@ -415,7 +424,7 @@ class ChannelRefreshTests(unittest.TestCase):
         self._window._ui.header.check.click()
         self._wait_for(lambda: entered.is_set() and "aaaaaaaaaaa" in self._visible_ids())
 
-        self.assertTrue(self._window._busy)
+        self.assertFalse(self._window._busy)
         self.assertNotIn("bbbbbbbbbbb", self._visible_ids())
         self.assertEqual(self._window._filter_key, ("channel", self._alpha.channel_id))
         self.assertEqual(self._window._ui.header.search.text(), "News")
@@ -429,8 +438,9 @@ class ChannelRefreshTests(unittest.TestCase):
         self.assertEqual(ui.table.horizontalScrollBar().value(), scroll_x)
         self.assertTrue(threads)
         self.assertTrue(all(thread == self._app.thread() for thread in threads))
-        self.assertFalse(self._window._ui.header.check.isEnabled())
-        self.assertTrue(self._window._ui.header.cancel.isEnabled())
+        self.assertEqual(self._window._ui.header.check.text(), "■  Stop check")
+        self.assertTrue(self._window._ui.header.check.isEnabled())
+        self.assertTrue(self._window._ui.header.cancel.isHidden())
         channels = ui.channels
         active_item = self._channel_item(self._beta.channel_id)
         self.assertIn("Checking…", active_item.text())
@@ -443,7 +453,8 @@ class ChannelRefreshTests(unittest.TestCase):
         self.assertIn("Checking…", self._channel_item(self._beta.channel_id).text())
         self.assertEqual(self._window._filter_key, ("channel", self._alpha.channel_id))
         self._release.set()
-        self._wait_for(lambda: not self._window._busy)
+        self._wait_for(lambda: self._window._check_task is None)
+        self.assertEqual(self._window._ui.header.check.text(), "↻  Check now")
         self.assertIsNotNone(self._service.db.video("bbbbbbbbbbb"))
         self.assertNotIn("Checking…", self._channel_item(self._beta.channel_id).text())
         self.assertTrue(self._channel_item(self._beta.channel_id).icon().isNull())
@@ -475,31 +486,16 @@ class ChannelRefreshTests(unittest.TestCase):
     def test_cancelled_check_keeps_visible_results_from_completed_channels(self) -> None:
         """Stop a later lookup without rolling back an earlier channel's visible rows.
 
-        Example: cancelling Beta keeps Alpha's newly discovered upload in the table.
+        Example: stopping at Beta keeps Alpha's newly discovered upload in the table.
         """
 
-        entered = threading.Event()
-
-        def fetch(url: str, _policy: object, _known: set[str]) -> types.ChannelSnapshot:
-            """Model a cooperative cancelled lookup after one successful channel.
-
-            Example: release Beta only after pressing the real Cancel control.
-            """
-
-            if url == self._beta.url:
-                entered.set()
-                self._release.wait(5)
-                control = task_cancel.current()
-                assert control is not None
-                control.checkpoint()
-            return self._snapshots[url]
-
-        self._feed.channel.side_effect = fetch
+        entered = self._gate_beta()
         self._window._ui.header.check.click()
         self._wait_for(lambda: entered.is_set() and "aaaaaaaaaaa" in self._visible_ids())
-        self._window._ui.header.cancel.click()
+        self._window._ui.header.check.click()
+        self.assertFalse(self._window._ui.header.check.isEnabled())
         self._release.set()
-        self._wait_for(lambda: not self._window._busy)
+        self._wait_for(lambda: self._window._check_task is None)
         self.assertIn("aaaaaaaaaaa", self._visible_ids())
         self.assertNotIn("bbbbbbbbbbb", self._visible_ids())
         self.assertIsNone(self._service.db.channel(self._beta.channel_id).last_error)
@@ -511,21 +507,21 @@ class ChannelRefreshTests(unittest.TestCase):
     def test_first_lookup_waits_for_worker_slot_and_clears_failed_activity(self) -> None:
         """Show activity only while a queued subscription is actually being checked.
 
-        Example: a new channel waits behind video work and returns to its warning on failure.
+        Example: a third new channel waits behind two others and returns to its warning on failure.
         """
 
-        occupied = threading.Event()
+        occupied = threading.Barrier(library_lookups.WORKERS + 1)
         entered = threading.Event()
         finish_lookup = threading.Event()
         task = library_workers.ChannelCheckTask(self._service, self._beta.channel_id)
 
         def occupy(_report: object) -> None:
-            """Hold the serial lane before the new subscription lookup begins.
+            """Hold one lookup worker before the new subscription lookup begins.
 
-            Example: model an existing video download.
+            Example: model a check of all channels.
             """
 
-            occupied.set()
+            occupied.wait(5)
             self._release.wait(5)
 
         def fail(_url: str, _policy: object, _known: set[str]) -> None:
@@ -539,8 +535,9 @@ class ChannelRefreshTests(unittest.TestCase):
             raise RuntimeError("Offline")
 
         self._feed.channel.side_effect = fail
-        self._window._pool.start(library_workers.BackgroundTask(occupy))
-        self._wait_for(occupied.is_set)
+        for _ in range(library_lookups.WORKERS):
+            self._window._lookup_pool.start(library_workers.BackgroundTask(occupy))
+        occupied.wait(5)
         self._window._queue_addition("Adding Beta…", task)
         self.assertNotIn("Checking…", self._channel_item(self._beta.channel_id).text())
         self._release.set()
@@ -550,7 +547,7 @@ class ChannelRefreshTests(unittest.TestCase):
             )
         finally:
             finish_lookup.set()
-        self._wait_for(lambda: not self._window._addition_tasks)
+        self._wait_for(lambda: not self._window._lookup_tasks)
         item = self._channel_item(self._beta.channel_id)
         self.assertNotIn("Checking…", item.text())
         self.assertIn("!", item.text())

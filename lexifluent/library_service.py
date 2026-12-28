@@ -219,9 +219,13 @@ class LibraryService(
                     stable_sidecars[video_id] = meta._replace(details=meta.details._replace(live_status=None))
             scanned: list[types.ScannedMedia] = []
             for path, video_id in local_ids.items():
+                try:
+                    stat = path.stat()
+                except FileNotFoundError:
+                    # A pipeline beside this scan renamed or replaced the file. It scans again when it ends.
+                    continue
                 metadata_complete = video_id in stable_sidecars
                 meta = stable_sidecars.get(video_id) or self._placeholder_meta(path, video_id)
-                stat = path.stat()
                 downloaded_at = int(getattr(stat, "st_birthtime", stat.st_ctime))
                 local = types.LocalMedia(path.resolve(), downloaded_at, stat.st_size)
                 scanned.append(types.ScannedMedia(meta, local, metadata_complete))
@@ -329,7 +333,7 @@ class LibraryService(
     ) -> types.Channel:
         """Fetch one new subscription's title and safe initial history baseline.
 
-        Example: `initialize_channel(channel.channel_id, report)` runs in the shared serial lane.
+        Example: `initialize_channel(channel.channel_id, report)` runs on a lookup worker.
         """
 
         channel = self.db.channel(channel_id)

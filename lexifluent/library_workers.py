@@ -1,4 +1,4 @@
-"""One-at-a-time Qt worker primitives for slow network and pipeline work.
+"""Qt worker primitives for slow network and pipeline work.
 
 Example: `BackgroundTask(fn).signals.finished.connect(handler)`.
 """
@@ -47,7 +47,7 @@ class TaskSignals(QtCore.QObject):
     started = QtCore.Signal()
     progress = QtCore.Signal(str)
     catalog_changed = QtCore.Signal()
-    channel_checking = QtCore.Signal(object)
+    channel_checking = QtCore.Signal(int, bool)
     videos_discovered = QtCore.Signal(object)
     finished = QtCore.Signal(object)
     failed = QtCore.Signal(str, str)
@@ -153,6 +153,7 @@ class ChannelCheckTask(BackgroundTask):
 
         self._service = service
         self._channel_id = channel_id
+        self._marked: int | None = None
         super().__init__(self._check)
 
     def _check(self, report: Callable[[str], None]) -> object:
@@ -163,16 +164,25 @@ class ChannelCheckTask(BackgroundTask):
 
         try:
             if self._channel_id is not None:
-                self.signals.channel_checking.emit(self._channel_id)
+                self._mark(self._channel_id)
                 return self._service.initialize_channel(self._channel_id, report)
             return self._service.check_all(
                 report,
                 channel_checked=self._channel_checked,
-                channel_started=self.signals.channel_checking.emit,
+                channel_started=self._mark,
                 videos_discovered=self.signals.videos_discovered.emit,
             )
         finally:
-            self.signals.channel_checking.emit(None)
+            self._mark(None)
+
+    def _mark(self, channel_id: int | None) -> None:
+        """Move only this worker's sidebar marker, e.g. another worker may be adding a channel meanwhile."""
+
+        if self._marked is not None:
+            self.signals.channel_checking.emit(self._marked, False)
+        self._marked = channel_id
+        if channel_id is not None:
+            self.signals.channel_checking.emit(channel_id, True)
 
     def _channel_checked(self) -> None:
         """Clear activity before publishing the newly saved catalog snapshot.
@@ -180,5 +190,5 @@ class ChannelCheckTask(BackgroundTask):
         Example: automatic downloads begin with no channel still marked Checking.
         """
 
-        self.signals.channel_checking.emit(None)
+        self._mark(None)
         self.signals.catalog_changed.emit()

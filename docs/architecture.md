@@ -310,8 +310,9 @@ High-level groups:
 | `lexifluent.library_yields` | Single-pass exact yield inventory, name-only leftover detection, validated manifests, and non-recursive individual-file removal. |
 | `lexifluent.task_cancel` | Qt-independent task controls for cooperative pause/resume, cancellation, and active process hooks. |
 | `lexifluent.library_workers` | Background Qt task signalling with pause/resume, per-channel catalog updates, and distinct completion, failure, and cancellation outcomes. |
-| `lexifluent.library_video_queue` | Visible duplicate-safe FIFO admission for selected video pipelines above the single worker lane. |
-| `lexifluent.library_window_support` | Serialized controllable heavy-work scheduling, recovery UI, independent playback, metadata pacing, tray, and shutdown. |
+| `lexifluent.library_video_queue` | Visible duplicate-safe FIFO admission for selected video pipelines above the single video lane. |
+| `lexifluent.library_lookups` | Channel checks and their schedule, added videos and channels, metadata pacing, and folder scans on two workers beside the video lane. |
+| `lexifluent.library_window_support` | Serialized controllable video work, recovery UI, independent playback, tray, and shutdown. |
 | `lexifluent.library_theme` | Application palette, Fusion style, shared stylesheet, and font scaling. |
 | `lexifluent.library_gui` | Main native window, catalog layout, and widget wiring. |
 | `lexifluent.library_workspaces` | Tab routing, lazy loading, and Practice opening feedback and retry. |
@@ -458,8 +459,9 @@ Start by preserving these invariants:
     configuration.
 21. Keep smart-view predicates single-sourced with their facet counts; channel,
     search, and view scopes must remain independently composable.
-22. Persist new channel placeholders before network discovery, allow multiple
-    additions while busy, and serialize their lookups with video work.
+22. Persist new channel placeholders before network discovery and allow multiple
+    additions while busy. Run YouTube lookups on their own two workers, so that
+    checks and the single video lane never wait for each other.
 23. Keep chapter requests stateless and separate from translation requests;
     model output selects transcript-window indexes, never authoritative times.
 24. Keep chapter JSON authoritative and FFmetadata derived; never rewrite the
@@ -481,7 +483,8 @@ Start by preserving these invariants:
 32. A completed stage must correspond to usable durable yields; missing, empty,
     corrupt, and cue-less SRT files remain repairable Issues.
 33. Cancel only the active heavy task and its isolated child process tree; do
-    not stop independent playback or discard already queued channel work.
+    not stop independent playback, a channel check, or queued work. Stopping a
+    check likewise leaves the active video alone.
 34. Remove selected or filtered videos' yields only through exact inspected
     manifests, one non-recursive unlink at a time. Attribute each filename, ID-only
     or title-based, to at most one video. Freeze filter matches before
@@ -496,7 +499,7 @@ Start by preserving these invariants:
     bypass lookup cooldowns. Keep sidecars for durable metadata rather than
     current stream state.
 36. Reconcile external file edits from debounced directory notifications while
-    heavy work is idle, without periodic filesystem scans.
+    video work and lookups are idle, without periodic filesystem scans.
 37. Persist dependent-yield invalidation before upstream regeneration; keep
     old files unavailable until validated replacements complete.
 38. Never overwrite a usable subtitle archive from a damaged sidecar, and

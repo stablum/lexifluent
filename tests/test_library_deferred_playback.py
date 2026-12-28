@@ -72,6 +72,7 @@ class DeferredPlaybackTests(unittest.TestCase):
         self._window._metadata_timer.stop()
         patches = (
             mock.patch.object(self._window._pool, "start", side_effect=self._tasks.append),
+            mock.patch.object(self._window._lookup_pool, "start", side_effect=self._tasks.append),
             mock.patch.object(self._window._playback_pool, "start", side_effect=self._players.append),
             mock.patch.object(self._service, "play"),
         )

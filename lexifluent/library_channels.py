@@ -1,6 +1,6 @@
 """Render channel subscriptions with transient, animated check feedback.
 
-Example: `channels.set_checking(channel_id)` marks a worker's current lookup.
+Example: `channels.set_checking(channel_id, True)` marks a worker's current lookup.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ class ChannelList(QtWidgets.QListWidget):
         """
 
         super().__init__()
-        self._checking: int | None = None
+        self._checking: set[int] = set()
         self._items: dict[int, tuple[QtWidgets.QListWidgetItem, types.Channel]] = {}
         self._angle = 0
         self._timer = QtCore.QTimer(self)
@@ -37,7 +37,7 @@ class ChannelList(QtWidgets.QListWidget):
         self.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
 
     def clear(self) -> None:
-        """Discard row references while retaining the current worker identity.
+        """Discard row references while retaining which channels are being checked.
 
         Example: a pin change rebuilds rows without losing Checking feedback.
         """
@@ -57,21 +57,21 @@ class ChannelList(QtWidgets.QListWidget):
         self.addItem(item)
         self._render(channel.channel_id)
 
-    @QtCore.Slot(object)
-    def set_checking(self, channel_id: int | None) -> None:
-        """Move the activity marker without changing selection or channel scope.
+    @QtCore.Slot(int, bool)
+    def set_checking(self, channel_id: int, active: bool) -> None:
+        """Mark or restore one row without changing selection or channel scope.
 
-        Example: `set_checking(None)` restores the row after cancellation.
+        Example: a new subscription is looked up while a check of all channels marks another row.
         """
 
-        prev = self._checking
-        self._checking = channel_id
-        if channel_id is None:
-            self._timer.stop()
-        else:
+        if active:
+            self._checking.add(channel_id)
             self._timer.start()
-        for changed in {prev, channel_id} - {None}:
-            self._render(changed)
+        else:
+            self._checking.discard(channel_id)
+            if not self._checking:
+                self._timer.stop()
+        self._render(channel_id)
 
     def _render(self, channel_id: int) -> None:
         """Restore durable row styling or add a clearly worded activity state.
@@ -82,7 +82,7 @@ class ChannelList(QtWidgets.QListWidget):
         if not (entry := self._items.get(channel_id)):
             return
         item, channel = entry
-        checking = channel_id == self._checking
+        checking = channel_id in self._checking
         auto = "⚡ " if channel.auto_download else ""
         error = "  !" if channel.last_error else ""
         title = f"{auto}{channel.title}{error}"
@@ -117,11 +117,12 @@ class ChannelList(QtWidgets.QListWidget):
         return QtGui.QIcon(pixmap)
 
     def _animate(self) -> None:
-        """Repaint just the current channel's icon on each animation tick.
+        """Repaint just the icons of channels being checked on each animation tick.
 
         Example: the table and its scroll position remain untouched.
         """
 
         self._angle = (self._angle + 30) % 360
-        if entry := self._items.get(self._checking):
-            entry[0].setIcon(self._spinner())
+        icon = self._spinner()
+        for channel_id in self._checking & self._items.keys():
+            self._items[channel_id][0].setIcon(icon)

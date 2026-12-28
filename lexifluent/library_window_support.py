@@ -1,13 +1,11 @@
-"""Runtime mixin for library scheduling, tasks, tray lifetime, and shutdown.
+"""Runtime mixin for the video lane, playback, tray lifetime, and shutdown.
 
 Example: `LibraryWindow(WindowRuntimeMixin, QMainWindow)` reuses this policy.
 """
 
 from __future__ import annotations
 
-import time
 from collections.abc import Callable
-from datetime import datetime
 from typing import Any
 
 from PySide6 import QtCore
@@ -24,263 +22,10 @@ from lexifluent import pipeline_progress as progress
 
 
 class WindowRuntimeMixin(library_window_menus.MenusMixin):
-    """Separate periodic and asynchronous runtime behavior from GUI layout.
+    """Separate asynchronous runtime behavior from GUI layout; `library_lookups` owns the light YouTube work.
 
     Example: `LibraryWindow` mixes this concern into the native main window.
     """
-
-    def check_now(self) -> None:
-        """Start a manual all-channel discovery check.
-
-        Example: the toolbar and tray both invoke `check_now()`.
-        """
-
-        task = library_workers.ChannelCheckTask(self._service)
-        task.signals.channel_checking.connect(self._ui.catalog.channels.set_checking)
-        task.signals.videos_discovered.connect(self._notifications.add, QtCore.Qt.ConnectionType.QueuedConnection)
-        self._run_task(i18n.tr('Checking channels…'), task, self._check_finished)
-
-    def _check_finished(self, new_count: object) -> None:
-        """Refresh and reschedule after discovery commits the pending downloads.
-
-        Example: background completion invokes `_check_finished(result)`.
-        """
-
-        self.refresh()
-        self._schedule_next()
-        count = int(new_count or 0)
-        self.statusBar().showMessage(i18n.tr('Check complete · {count} download(s) queued', count=count), 8000)
-
-    def _scheduled_check(self) -> None:
-        """Run an overdue check or defer briefly when another task is active.
-
-        Example: the single-shot scheduler calls `_scheduled_check()`.
-        """
-
-        if self._busy:
-            self._timer.start(5 * 60 * 1000)
-            return
-        self.check_now()
-
-    def _schedule_next(self, *, initial: bool = False) -> None:
-        """Schedule and summarize the last completed channel check in local time.
-
-        Example: `_schedule_next(initial=True)` catches up after app launch.
-        """
-
-        hours = float(self._service.db.setting("check_hours", str(cfg.DEFAULT_LIBRARY_CHECK_HOURS)))
-        interval = max(900, round(hours * 3600))
-        last_check = int(float(self._service.db.setting("last_check_at", "0")))
-        now = int(time.time())
-        due = last_check + interval if last_check else now + (1 if initial else interval)
-        if initial and last_check and self._service.needs_title_refresh():
-            due = now + 1
-        delay = max(1, due - now)
-        self._timer.start(delay * 1000)
-        when = i18n.date_text(datetime.fromtimestamp(now + delay).astimezone(), '%a %H:%M')
-        checked_at = datetime.fromtimestamp(last_check).astimezone() if last_check else None
-        checked = i18n.date_text(checked_at, '%d %b %H:%M') if checked_at else i18n.tr("never")
-        self._ui.check_status.setText(i18n.tr('Last check: {checked} · Next check: {when}', checked=checked, when=when))
-        detail = (
-            i18n.tr('Last completed channel check: {checked_at:%Y-%m-%d %H:%M:%S %Z}.', checked_at=checked_at)
-            if checked_at else i18n.tr('No channel check has completed yet.')
-        )
-        self._ui.check_status.setToolTip(i18n.tr('{detail}\nTimes are shown in your local timezone.', detail=detail))
-
-    def _schedule_metadata_backfill(
-        self,
-        *,
-        idle: bool = False,
-        immediate: bool = False,
-    ) -> None:
-        """Pace ready work or sleep until the exact next retry timestamp.
-
-        Example: a sole deferred item sleeps until its 24-hour cooldown ends.
-        """
-
-        state = self._service.metadata_queue_state()
-        if state.ready:
-            seconds = cfg.DEFAULT_LIBRARY_METADATA_PACE_SECONDS
-            if idle:
-                seconds = cfg.DEFAULT_LIBRARY_METADATA_IDLE_SECONDS
-            elif immediate:
-                seconds = 1
-        elif state.retry_at is not None:
-            seconds = max(1, state.retry_at - int(time.time()))
-        else:
-            self._metadata_timer.stop()
-            return
-        self._metadata_timer.start(seconds * 1000)
-
-    def _metadata_tick(self) -> None:
-        """Run one quiet metadata lookup only while foreground work is idle.
-
-        Example: `_metadata_timer` invokes this at the configured safe pace.
-        """
-
-        if self._busy or self._addition_tasks or self._metadata_active or self._media_active:
-            self._schedule_metadata_backfill()
-            return
-        self._metadata_active = True
-        task = library_workers.BackgroundTask(self._service.backfill_metadata)
-        task.signals.progress.connect(self._report_metadata)
-
-        def done(result: object) -> None:
-            """Refresh the queue after one attempted or empty maintenance tick.
-
-            Example: a successful metadata worker invokes `done(result)`.
-            """
-
-            self._metadata_active = False
-            self._metadata_task = None
-            self.refresh()
-            attempted = bool(getattr(result, "attempted", False))
-            completed = bool(getattr(result, "completed", False))
-            idle = not attempted or not completed
-            if attempted and not completed:
-                minutes = cfg.DEFAULT_LIBRARY_METADATA_IDLE_SECONDS // 60
-                self._ui.trace.append_message(
-                    i18n.tr('Metadata · Queue paused for {minutes} minutes after a failed lookup', minutes=minutes)
-                )
-            wait = getattr(result, "retry_after_seconds", None)
-            if wait:
-                self._metadata_timer.start(max(1, int(wait)) * 1000)
-            else:
-                self._schedule_metadata_backfill(idle=idle)
-
-        def failed(message: str, trace: str) -> None:
-            """Keep maintenance failures non-modal and retry them gently.
-
-            Example: an unexpected database error invokes `failed(message, trace)`.
-            """
-
-            self._metadata_active = False
-            self._metadata_task = None
-            self._ui.trace.append_message(i18n.tr('✗ Metadata maintenance · {message}', message=message))
-            self._ui.trace.append_message(trace)
-            self._schedule_metadata_backfill(idle=True)
-
-        task.signals.finished.connect(done)
-        task.signals.failed.connect(failed)
-        self._metadata_task = task
-        self._pool.start(task, -1)
-
-    def _scan_changed_media(self) -> None:
-        """Coalesce directory notifications into one idle, low-priority scan.
-
-        Example: deleting a video externally corrects its row without polling.
-        """
-
-        if self._busy or self._addition_tasks or self._metadata_active or self._media_active:
-            self._media_timer.start(5000)
-            return
-        if not self._local_scan_needed:
-            self.refresh()
-            return
-        self._local_scan_needed = False
-        self._media_active = True
-        task = library_workers.BackgroundTask(self._service.scan_local)
-        self._media_task = task
-
-        def done(_result: object) -> None:
-            """Reload the catalog only after the single directory scan completes.
-
-            Example: a removed media path disappears from On device.
-            """
-
-            self._media_active = False
-            self._media_task = None
-            if not self._quitting:
-                self.refresh()
-
-        def failed(message: str, _trace: str) -> None:
-            """Keep a filesystem scan failure visible without repeated reads.
-
-            Example: an unavailable output drive records one trace message.
-            """
-
-            self._media_active = False
-            self._media_task = None
-            self._ui.trace.append_message(i18n.tr('Local media scan failed · {message}', message=message))
-
-        task.signals.finished.connect(done)
-        task.signals.failed.connect(failed)
-        self._pool.start(task, -1)
-
-    def _report_metadata(self, message: str) -> None:
-        """Send low-priority maintenance detail to the optional trace only.
-
-        Example: a deferred lookup is visible without disturbing playback status.
-        """
-
-        self._ui.trace.append_message(i18n.tr('Metadata · {message}', message=message))
-
-    def _queue_addition(self, label: str, task: library_workers.BackgroundTask) -> None:
-        """Serialize library additions with other work, e.g. two links pasted during Whisper."""
-
-        self._metadata_timer.stop()
-        channel = isinstance(task, library_workers.ChannelCheckTask)
-        queued = self._busy or bool(self._addition_tasks)
-        task_id = id(task)
-        self._addition_tasks[task_id] = task
-        if channel:
-            task.signals.progress.connect(self._report_channel)
-            task.signals.channel_checking.connect(self._ui.catalog.channels.set_checking)
-        notice = label
-        if queued:
-            template = i18n.mark('○ Channel queued · {label}') if channel else i18n.mark("○ Video queued · {label}")
-            notice = i18n.tr(template, label=label)
-            self._ui.trace.append_message(notice)
-        if not channel:
-            self.statusBar().showMessage(notice, 5_000)
-
-        def started() -> None:
-            """Trace actual execution, e.g. after a previous lookup finishes."""
-
-            self._ui.trace.append_message(f"▶ {label}")
-
-        def done(result: object) -> None:
-            """Refresh the saved entry, e.g. reveal a new video unless the user navigated away."""
-
-            self._addition_tasks.pop(task_id, None)
-            if self._quitting:
-                return
-            self._ui.trace.append_message(f"✓ {label}")
-            self.refresh()
-            if isinstance(result, str):
-                if self._filter_key == ("added", None):
-                    self._restore_video_selection(result)
-                message = i18n.tr("Video added · {title}", title=self._ui.catalog.model.title_for(result))
-                self._continue_video_queue()
-            else:
-                message = i18n.tr('Channel added')
-                self._schedule_metadata_backfill()
-            if not self._busy:
-                self.statusBar().showMessage(message, 3_000)
-
-        def failed(message: str, trace: str) -> None:
-            """Report a failed lookup, e.g. a private video, without stopping another job."""
-
-            self._addition_tasks.pop(task_id, None)
-            if self._quitting:
-                return
-            self.refresh()
-            heading = i18n.tr('Could not initialize channel') if channel else i18n.tr("Could not add video")
-            self._report_failure(label, message, trace, heading=heading)
-            self._schedule_metadata_backfill(idle=True)
-
-        task.signals.started.connect(started)
-        task.signals.finished.connect(done)
-        task.signals.failed.connect(failed)
-        self._pool.start(task)
-
-    def _report_channel(self, message: str) -> None:
-        """Trace channel discovery without overwriting video progress wording.
-
-        Example: yt-dlp channel output appears as `Channel · ...` in the trace.
-        """
-
-        self._ui.trace.append_message(i18n.tr('Channel · {message}', message=message))
 
     def _run_task(
         self,
@@ -290,9 +35,9 @@ class WindowRuntimeMixin(library_window_menus.MenusMixin):
         *,
         retry_pipeline: bool = False,
     ) -> None:
-        """Serialize background work and centralize progress/error UX.
+        """Serialize video pipelines and cleanups, and centralize their progress/error UX.
 
-        Example: `_run_task("Checking…", ChannelCheckTask(service), handler)`.
+        Example: `_run_task("Starting download…", BackgroundTask(run), handler)`.
         """
 
         if self._busy:
@@ -307,7 +52,6 @@ class WindowRuntimeMixin(library_window_menus.MenusMixin):
         self.statusBar().showMessage(label)
         self._ui.trace.append_message(f"▶ {label}")
         task.signals.progress.connect(self._report_progress)
-        task.signals.catalog_changed.connect(self.refresh, QtCore.Qt.ConnectionType.QueuedConnection)
 
         def release(*, succeeded: bool = False) -> None:
             """Free the shared lane before refreshing, e.g. after a failed attempt."""
@@ -614,12 +358,12 @@ class WindowRuntimeMixin(library_window_menus.MenusMixin):
         """
 
         tasks = [self._active_task, self._cleanup_task, self._metadata_task, self._media_task]
-        tasks.extend(self._addition_tasks.values())
+        tasks.extend(self._lookup_tasks.values())
         for task in tasks:
             if task:
                 task.cancel(preserve_work=True)
-        self._pool.clear()
-        self._playback_pool.clear()
+        for pool in (self._pool, self._lookup_pool, self._playback_pool):
+            pool.clear()
         self._service.close()
 
     def closeEvent(self, event: QtGui.QCloseEvent) -> None:

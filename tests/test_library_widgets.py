@@ -32,6 +32,7 @@ from lexifluent import library_metadata_db  # noqa: E402
 from lexifluent import library_model  # noqa: E402
 from lexifluent import library_service  # noqa: E402
 from lexifluent import library_types as types  # noqa: E402
+from lexifluent import library_lookups  # noqa: E402
 from lexifluent import library_window_support  # noqa: E402
 from lexifluent import library_settings  # noqa: E402
 from lexifluent import library_widgets  # noqa: E402
@@ -354,8 +355,8 @@ class DetailPanelTests(unittest.TestCase):
             library_metadata_db.MetadataQueueState(1, 0, 8_200)
         )
 
-        with mock.patch("lexifluent.library_window_support.time.time", return_value=1_000):
-            library_window_support.WindowRuntimeMixin._schedule_metadata_backfill(window)
+        with mock.patch("lexifluent.library_lookups.time.time", return_value=1_000):
+            library_lookups.LookupsMixin._schedule_metadata_backfill(window)
 
         window._metadata_timer.start.assert_called_once_with(7_200_000)
 
@@ -447,6 +448,7 @@ class DetailPanelTests(unittest.TestCase):
             _active_progress=mock.Mock(),
             _watched_action=mock.Mock(),
             _active_task=task,
+            _check_task=None,
             _cancel_action=mock.Mock(),
             _pause_action=mock.Mock(),
             _remove_action=mock.Mock(),
@@ -461,7 +463,7 @@ class DetailPanelTests(unittest.TestCase):
         self.assertFalse(detail.set_job.call_args.args[0])
         header.download.setEnabled.assert_called_once_with(True)
         header.play.setEnabled.assert_called_once_with(True)
-        header.check.setEnabled.assert_called_once_with(False)
+        header.check.setEnabled.assert_called_once_with(True)
         header.pause.setVisible.assert_called_once_with(True)
         header.cancel.setVisible.assert_called_once_with(True)
         window._remove_action.setEnabled.assert_called_once_with(True)
@@ -906,85 +908,6 @@ class ChannelQueueTests(unittest.TestCase):
         self.assertLess(labels.index("Important"), labels.index("  OTHER CHANNELS · 1"))
         self.assertIn("⚡ Regular", labels)
 
-    def test_channel_lookups_share_the_single_worker_queue(self) -> None:
-        """Queue multiple lookups on the same one-thread pool as video jobs.
-
-        Example: two new channels wait behind an active download in entry order.
-        """
-
-        window = SimpleNamespace(
-            _busy=True,
-            _addition_tasks={},
-            _metadata_timer=mock.Mock(),
-            _pool=mock.Mock(),
-            _ui=SimpleNamespace(trace=mock.Mock(), catalog=SimpleNamespace(channels=mock.Mock())),
-            _report_channel=mock.Mock(),
-        )
-        service = mock.Mock()
-
-        library_window_support.WindowRuntimeMixin._queue_addition(
-            window,
-            "Adding first…",
-            library_workers.ChannelCheckTask(service, 1),
-        )
-        library_window_support.WindowRuntimeMixin._queue_addition(
-            window,
-            "Adding second…",
-            library_workers.ChannelCheckTask(service, 2),
-        )
-
-        self.assertEqual(window._pool.start.call_count, 2)
-        self.assertEqual(len(window._addition_tasks), 2)
-        queued = [call.args[0] for call in window._ui.trace.append_message.call_args_list]
-        self.assertIn("○ Channel queued · Adding first…", queued)
-        self.assertIn("○ Channel queued · Adding second…", queued)
-
-    def test_single_worker_executes_waiting_channels_in_order(self) -> None:
-        """Verify queued work cannot overlap and retains submission order.
-
-        Example: first and second channel lookups follow the active download.
-        """
-
-        pool = QtCore.QThreadPool()
-        pool.setMaxThreadCount(1)
-        entered = threading.Event()
-        release = threading.Event()
-        order: list[str] = []
-
-        def active(_report: object) -> None:
-            """Occupy the sole execution slot until both lookups are waiting.
-
-            Example: this represents a long-running subtitle pipeline.
-            """
-
-            entered.set()
-            release.wait(2)
-
-        def first(_report: object) -> None:
-            """Record the first queued channel lookup.
-
-            Example: the first submitted handle resolves first.
-            """
-
-            order.append("first")
-
-        def second(_report: object) -> None:
-            """Record the second queued channel lookup.
-
-            Example: the second submitted handle resolves second.
-            """
-
-            order.append("second")
-
-        pool.start(library_workers.BackgroundTask(active))
-        self.assertTrue(entered.wait(2))
-        pool.start(library_workers.BackgroundTask(first))
-        pool.start(library_workers.BackgroundTask(second))
-        release.set()
-
-        self.assertTrue(pool.waitForDone(5_000))
-        self.assertEqual(order, ["first", "second"])
-
 
 class VideoQueueTests(unittest.TestCase):
     """Verify user video requests enter one visible deterministic FIFO.
@@ -1323,9 +1246,10 @@ class TrayLifetimeTests(unittest.TestCase):
             _active_task=tasks[0],
             _metadata_task=tasks[1],
             _media_task=tasks[2],
-            _addition_tasks={1: tasks[3]},
+            _lookup_tasks={1: tasks[3]},
             _cleanup_task=tasks[4],
             _pool=mock.Mock(),
+            _lookup_pool=mock.Mock(),
             _playback_pool=mock.Mock(),
             _service=mock.Mock(),
         )
@@ -1335,6 +1259,7 @@ class TrayLifetimeTests(unittest.TestCase):
         for task in tasks:
             task.cancel.assert_called_once_with(preserve_work=True)
         window._pool.clear.assert_called_once_with()
+        window._lookup_pool.clear.assert_called_once_with()
         window._playback_pool.clear.assert_called_once_with()
         window._service.close.assert_called_once_with()
 
