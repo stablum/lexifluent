@@ -20,11 +20,11 @@ from lexifluent import practice_tracks
 class QueuedWriting(library_written.WrittenPanel):
     """Keep writing and review independent, e.g. a delayed verb correction cannot block the next exercise."""
 
-    def __init__(self, db, mode, *, track: practice_tracks.Track, engine) -> None:
+    def __init__(self, db, mode, *, engine) -> None:
         """Keep navigation independent of the correction worker; e.g. opening statistics cannot start sentence generation."""
 
         super().__init__(db, mode, engine=engine)
-        self._track = track
+        self._track = track = mode.track
         self._checks = library_checks.Checks.shared(db, kind=track.kind, local=track == practice_tracks.Track.LISTENING)
         self._checks.changed.connect(self._changed)
         name = i18n.tr('Questions and corrections') if track == practice_tracks.Track.VERBS else None
@@ -71,7 +71,7 @@ class QueuedWriting(library_written.WrittenPanel):
             self._prepare(cached_first=True, automatic=True)
             return
         try:
-            cursor = json.loads(self._db.setting(self._mode.settings_key.removesuffix("_options") + "_cursor", "{}"))
+            cursor = json.loads(self._db.setting(self._track.value + "_cursor", "{}"))
         except ValueError:
             cursor = {}
         history = self._db.written.history(self._track.kind, self._run.session)
@@ -126,7 +126,7 @@ class QueuedWriting(library_written.WrittenPanel):
         self._save_draft()
         self._db.written.open(self._track.kind, presentation_id)
         row = self._db.practice_op(self._track.kind, "get")(presentation_id)
-        self._db.set_setting(self._mode.settings_key.removesuffix("_options") + "_cursor", json.dumps({"session": self._run.session, "id": presentation_id}))
+        self._db.set_setting(self._track.value + "_cursor", json.dumps({"session": self._run.session, "id": presentation_id}))
         self._present(row, guard=guard)
         self._refresh()
 

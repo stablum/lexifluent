@@ -13,7 +13,6 @@ from PySide6 import QtWidgets
 import shiboken6
 
 from lexifluent import i18n
-from lexifluent import practice
 
 
 class PracticeButton(QtWidgets.QPushButton):
@@ -157,91 +156,6 @@ class RecallEdit(AnswerField, QtWidgets.QLineEdit):
             event.accept()
         else:
             super().keyPressEvent(event)
-
-
-class RoundControls(QtWidgets.QWidget):
-    """Keep occasional setup outside the question path; e.g. adjust the next round in a native popover."""
-
-    restart_requested = QtCore.Signal()
-    finish_requested = QtCore.Signal()
-    editing = QtCore.Signal(bool)
-
-    def __init__(self, direction: practice.Direction) -> None:
-        """Offer settings and explicit restart together; e.g. count entry never triggers answer shortcuts."""
-
-        super().__init__()
-        self._direction = direction
-        self.count = QtWidgets.QSpinBox()
-        self.count.setRange(1, 50)
-        self.count.setValue(practice.RoundOptions(direction=direction).count)
-        self.count.setSuffix("")
-        self.early = QtWidgets.QCheckBox(i18n.tr('Include words not due yet'))
-        self.typed = None
-        apply = QtWidgets.QPushButton(i18n.tr('New round'))
-        apply.setAutoDefault(False)
-        apply.setObjectName("primaryButton")
-        apply.clicked.connect(self._restart)
-        note = QtWidgets.QLabel(i18n.tr('Use these settings for a new round. Your answers so far stay saved.'))
-        note.setObjectName("settingsNote")
-        note.setWordWrap(True)
-        panel = QtWidgets.QWidget()
-        panel.setMinimumWidth(330)
-        form = QtWidgets.QFormLayout(panel)
-        form.addRow(i18n.tr('Round length'), self.count)
-        form.addRow(self.early)
-        if direction == practice.Direction.TO_LEARNING:
-            self.typed = QtWidgets.QCheckBox(i18n.tr('Type answers instead of choosing'))
-            form.addRow(self.typed)
-        form.addRow(note)
-        form.addRow(apply)
-        self.menu = QtWidgets.QMenu(self)
-        fields = QtWidgets.QWidgetAction(self.menu)
-        fields.setDefaultWidget(panel)
-        self.menu.addAction(fields)
-        self.menu.addSeparator()
-        self._finish = self.menu.addAction(i18n.tr('End this round'), self.finish_requested)
-        self._finish.setEnabled(False)
-        self.menu.aboutToShow.connect(lambda: self.editing.emit(True))
-        self.menu.aboutToHide.connect(lambda: self.editing.emit(False))
-        button = QtWidgets.QToolButton()
-        button.setObjectName("practiceOptions")
-        button.setText(i18n.tr('Round options'))
-        button.setMinimumHeight(32)
-        button.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
-        button.setMenu(self.menu)
-        layout = QtWidgets.QHBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(button)
-
-    def _restart(self) -> None:
-        """Close the editor before changing rounds; e.g. preserve focus and avoid a popup over the next question."""
-
-        self.menu.close()
-        self.restart_requested.emit()
-
-    def set_active(self, active: bool) -> None:
-        """Enable explicit ending only for a live round; e.g. no meaningless End action on a summary."""
-
-        self._finish.setEnabled(active)
-
-    def options(self) -> practice.RoundOptions:
-        """Validate the native controls as one value; e.g. a twelve-term reverse round."""
-
-        typed = self.typed is not None and self.typed.isChecked()
-        return practice.RoundOptions(direction=self._direction, count=self.count.value(),
-                                     include_early=self.early.isChecked(), typed=typed)
-
-    def restore(self, document: str) -> None:
-        """Restore saved defaults independently of a resumable round; e.g. retain its original direction and choices."""
-
-        try:
-            opts = practice.RoundOptions.model_validate_json(document)
-        except ValueError:
-            return
-        self.count.setValue(opts.count)
-        self.early.setChecked(opts.include_early)
-        if self.typed is not None:
-            self.typed.setChecked(opts.typed)
 
 
 class _ChoiceButton(PracticeButton):

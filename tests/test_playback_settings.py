@@ -19,6 +19,7 @@ from PySide6 import QtWidgets  # noqa: E402
 
 from lexifluent import cfg  # noqa: E402
 from lexifluent import cli  # noqa: E402
+from lexifluent import library_exercise_settings  # noqa: E402
 from lexifluent import library_service  # noqa: E402
 from lexifluent import library_settings  # noqa: E402
 from lexifluent import library_window_actions  # noqa: E402
@@ -107,20 +108,19 @@ class PlaybackSettingsTests(unittest.TestCase):
     def test_slowdown_is_saved_and_wakes_speech_preparation_only_when_changed(self) -> None:
         """Save the real control and record new slow clips early, e.g. before the next dictation."""
 
-        current = library_settings.SettingsValues(4, "", True, False, 50, "")
-        page = library_settings.SettingsPage(current)
+        db = self._service.db
+        page = library_exercise_settings.ExerciseSettingsPage(db, db)
         self.addCleanup(page.close)
+        voice_changed = mock.Mock()
+        page.voice_changed.connect(voice_changed)
         control = page.findChild(QtWidgets.QDoubleSpinBox, "listenSlowdown")
         self.assertEqual((control.value(), control.minimum(), control.maximum()), (1.6, 1.1, 2.5))
-        window = mock.Mock(_service=self._service)
-        window._app_db, window._app_root = self._service.db, self._root
-        save = library_window_actions.WindowActionsMixin._save_settings
-        save(window, page.values(), current)
-        window.voice_changed.emit.assert_not_called()
+        page.save()
+        voice_changed.assert_not_called()
         control.stepBy(3)
-        save(window, page.values(), current)
-        window.voice_changed.emit.assert_called_once_with()
-        self.assertEqual(listening_voices.slowdown(self._service.db), 1.9)
+        page.save()
+        voice_changed.assert_called_once_with()
+        self.assertEqual(listening_voices.slowdown(db), 1.9)
 
     def test_missing_or_invalid_speed_keeps_normal_playback(self) -> None:
         """Protect fresh installs and preserve other settings, e.g. a custom seek step."""

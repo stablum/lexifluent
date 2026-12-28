@@ -8,96 +8,29 @@ from PySide6 import QtWidgets
 
 from lexifluent import i18n
 from lexifluent import comprehension as comp
+from lexifluent import library_exercise_options
 from lexifluent import library_practice_controls
 from lexifluent import library_practice_labels as labels
 from lexifluent import library_sentence_review
 from lexifluent import library_written_controls as written
 
 
-class Options(QtWidgets.QWidget):
-    """Keep content settings together, e.g. reading and listening can have different question counts."""
+class RoundMenu(library_exercise_options.RoundMenu):
+    """Contrast the open passage with the settings for the next one, e.g. eight questions now and four later."""
 
-    restart_requested = QtCore.Signal()
-    finish_requested = QtCore.Signal()
-    editing = QtCore.Signal(bool)
+    def __init__(self, db, track) -> None:
+        """Head the shared form with the question mix of the displayed round."""
 
-    def __init__(self, db, direction) -> None:
-        """Restore one modality's preferences without generating text; e.g. inspecting tracking remains free of API calls."""
-
-        super().__init__()
-        self.direction = comp.Direction(direction)
-        self.key = 'comprehension:' + self.direction.value + '_options'
-        try:
-            opts = comp.Options.model_validate_json(db.setting(self.key, '{}'))
-        except ValueError:
-            opts = comp.Options()
-        self._genre = QtWidgets.QComboBox()
-        for key, label in comp.GENRES.items():
-            self._genre.addItem(i18n.tr(label), key)
-        self._genre.setCurrentIndex(self._genre.findData(opts.genre))
-        self._level = QtWidgets.QComboBox()
-        self._level.addItems(list(comp.Level))
-        self._level.setCurrentText(opts.level)
-        self._numbers = {}
-        panel = QtWidgets.QWidget()
-        form = QtWidgets.QFormLayout(panel)
+        super().__init__(db, track)
         self._current = QtWidgets.QLabel()
         self._current.setWordWrap(True)
         self._current.hide()
-        form.addRow(self._current)
         heading = QtWidgets.QLabel(i18n.tr('Settings for new text'))
         font = heading.font()
         font.setBold(True)
         heading.setFont(font)
-        form.addRow(heading)
-        form.addRow(i18n.tr('Text type'), self._genre)
-        form.addRow(i18n.tr('Language level'), self._level)
-        for key, label, low, high in (('paragraphs', i18n.tr('Paragraphs'), 2, 10), ('mc', i18n.tr('Multiple-choice questions'), 0, 20),
-                                      ('open', i18n.tr('Open questions'), 0, 15), ('words', i18n.tr('Maximum words from your vocabulary'), 0, 20)):
-            spin = QtWidgets.QSpinBox()
-            spin.setRange(low, high)
-            spin.setValue(getattr(opts, key))
-            self._numbers[key] = spin
-            form.addRow(label, spin)
-        self._early = QtWidgets.QCheckBox(i18n.tr('Include words not due yet'))
-        self._early.setChecked(opts.include_early)
-        form.addRow(self._early)
-        note = QtWidgets.QLabel(i18n.tr('1–30 questions in total. Each multiple-choice question has one correct answer.\nOpen answers also receive partial comprehension credit.'))
-        note.setWordWrap(True)
-        form.addRow(note)
-        start = QtWidgets.QPushButton(i18n.tr('Prepare new text'))
-        start.setAutoDefault(False)
-        start.clicked.connect(self._restart)
-        form.addRow(start)
-        self.menu = QtWidgets.QMenu(self)
-        fields = QtWidgets.QWidgetAction(self.menu)
-        fields.setDefaultWidget(panel)
-        self.menu.addAction(fields)
-        self.menu.addSeparator()
-        self._finish = self.menu.addAction(i18n.tr('End this round'), self.finish_requested)
-        self.menu.aboutToShow.connect(lambda: self.editing.emit(True))
-        self.menu.aboutToHide.connect(lambda: self.editing.emit(False))
-        button = QtWidgets.QToolButton()
-        button.setObjectName('practiceOptions')
-        button.setText(i18n.tr('Round options'))
-        button.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
-        button.setMenu(self.menu)
-        layout = QtWidgets.QHBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(button)
-
-    def options(self) -> comp.Options:
-        """Validate the complete next-round request; e.g. zero choices and eight open questions is a supported exercise."""
-
-        values = {key: spin.value() for key, spin in self._numbers.items()}
-        return comp.Options(direction=self.direction, genre=self._genre.currentData(), level=self._level.currentText(),
-                            include_early=self._early.isChecked(), **values)
-
-    def _restart(self) -> None:
-        """Close the popover before exposing content; e.g. Enter in a count field cannot accidentally submit a question."""
-
-        self.menu.close()
-        self.restart_requested.emit()
+        for idx, label in enumerate((self._current, heading)):
+            self._panel.insertWidget(idx, label)
 
     def set_round_counts(self, counts: tuple[int, int] | None) -> None:
         """Show the displayed question mix independently of editable settings, e.g. when resuming an older round."""
@@ -106,11 +39,6 @@ class Options(QtWidgets.QWidget):
             mc, open_count = counts  # Multiple-choice and open questions.
             self._current.setText(i18n.tr('This round · {mc} multiple-choice · {open} open', mc=mc, open=open_count))
         self._current.setVisible(counts is not None)
-
-    def set_active(self, active: bool) -> None:
-        """Offer ending only for an actual active round; e.g. a prepared spare does not count as started practice."""
-
-        self._finish.setEnabled(active)
 
 
 class Card(written.WritingCard):

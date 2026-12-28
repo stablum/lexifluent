@@ -12,7 +12,8 @@ from lexifluent import library_theme
 from lexifluent import library_vocabulary
 
 
-_LIBRARY_TAB, VOCABULARY_TAB, _PRACTICE_TAB, _SETTINGS_TAB, _AI_PROVIDERS_TAB, _RESOURCES_TAB, _TRACE_TAB = range(7)
+(_LIBRARY_TAB, VOCABULARY_TAB, _PRACTICE_TAB, _EXERCISES_TAB, _SETTINGS_TAB, _AI_PROVIDERS_TAB, _RESOURCES_TAB,
+ _TRACE_TAB) = range(8)
 
 
 class WorkspaceOpening(QtWidgets.QWidget):
@@ -101,6 +102,26 @@ class WorkspacesMixin:
             self._vocabulary.play_requested.connect(self._play_word)
             self._workspaces.addWidget(self._vocabulary)
         self._select_workspace(VOCABULARY_TAB, self._vocabulary)
+
+    def _show_exercise_settings(self) -> None:
+        """Open the settings of all exercises, building their page on the first visit."""
+
+        if self._exercise_settings is None:
+            from lexifluent import library_exercise_settings
+
+            page = library_exercise_settings.ExerciseSettingsPage(self._service.db, self._app_db, self._workspaces)
+            page.options_changed.connect(self._exercise_changed)
+            page.voice_changed.connect(self.voice_changed)
+            self._exercise_settings = page
+            self._workspaces.addWidget(page)
+        self._select_workspace(_EXERCISES_TAB, self._exercise_settings)
+
+    def _exercise_changed(self, track) -> None:
+        """Update the open Practice page and prepare matching questions, e.g. for a longer round."""
+
+        if self._practice is not None:
+            self._practice.reload_options(track)
+        self.practice_changed.emit()
 
     def _show_settings(self) -> None:
         """Open the catalog preferences from the tab, menu, or notification balloon."""
@@ -211,6 +232,7 @@ class WorkspacesMixin:
             _LIBRARY_TAB: self._show_library,
             VOCABULARY_TAB: self._show_vocabulary,
             _PRACTICE_TAB: self._show_practice,
+            _EXERCISES_TAB: self._show_exercise_settings,
             _SETTINGS_TAB: self._show_settings,
             _AI_PROVIDERS_TAB: self._show_ai_providers,
             _RESOURCES_TAB: self._show_resources,

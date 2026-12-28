@@ -199,6 +199,14 @@ class PrepDb(catalog.Repo):
             row = conn.execute(f"SELECT 1 FROM {track.kind}_sessions WHERE id=? AND status<>'stopped'{where}", params).fetchone()
         return row is not None
 
+    def round_open(self, kind: str, round_id: str) -> bool:
+        """Check for questions still to answer, e.g. a round that only waits for corrections has none."""
+
+        query = (f"SELECT 1 FROM {kind}_sessions s JOIN {kind}_presentations p ON p.session_id=s.id "
+                 "WHERE s.id=? AND s.status='active' AND p.answered_at IS NULL AND p.outcome IS NULL LIMIT 1")
+        with self._connect() as conn:
+            return conn.execute(query, (round_id,)).fetchone() is not None
+
     def session_matches(self, kind: str, session_id: str, opts) -> bool:
         """Check whether an active round covers the request, e.g. a saved ten-question round does not cover six."""
 

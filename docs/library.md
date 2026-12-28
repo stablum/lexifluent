@@ -189,7 +189,7 @@ or **Ctrl+-** to decrease it. The same actions are in the **View** menu, and
 each shortcut saves the new size immediately. The setting is shared across
 language pairs and survives a restart. Choose **10 pt** for the default size.
 
-In **Settings → Exercise scale**, choose **25% to 200%** and select **Save**.
+In **[Exercise settings](practice.md#exercise-settings) → Exercise scale**, choose **25% to 200%**.
 Choose a higher percentage for larger, easier-to-read exercises, or a lower one
 to fit more of each question, its answer choices, and feedback on a smaller
 screen. The setting scales exercise text relative to

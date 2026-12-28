@@ -401,7 +401,7 @@ class OrderTests(unittest.TestCase):
         panel.activate()
         app.processEvents()
         self.assertEqual(panel._counter.text(), "0 / 2 answered")
-        panel._count.setValue(3)
+        panel._options.fields["count"].setValue(3)
         with mock.patch.object(self.engine, "start", side_effect=ValueError("Round unavailable")):
             panel._new()
             self.assertTrue(QtCore.QThreadPool.globalInstance().waitForDone(5000))
@@ -411,6 +411,22 @@ class OrderTests(unittest.TestCase):
         self.assertEqual(self.db.word_order.active(opts.variant), previous)
         panel._next.click()
         self.assertEqual(panel._counter.text(), "0 / 2 answered")
+
+    def test_changed_settings_keep_an_unopened_round_at_hand(self):
+        """Offer the saved round after a restart when a new one with the changed settings is unavailable."""
+
+        app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+        app.setQuitOnLastWindowClosed(False)
+        previous = self.engine.start(word_order.Options(count=2), lambda _: None)
+        panel = library_word_order.Panel(self.db, engine=self.engine)
+        self.addCleanup(panel.close)
+        panel.load_round = mock.Mock(side_effect=ValueError("Round unavailable"))
+        panel.renew()
+        self.assertTrue(QtCore.QThreadPool.globalInstance().waitForDone(5000))
+        app.processEvents()
+        self.assertEqual(panel._next.text(), "Resume previous round")
+        self.assertFalse(panel._next.isHidden())
+        self.assertEqual(panel.round_id, previous)
 
     def _drag(self, source, row, target, end, *, drop=True):
         """Pull a block's center to a point in a list with real mouse events, e.g. the second one to the first."""

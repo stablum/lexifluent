@@ -22,6 +22,7 @@ from lexifluent import comprehension
 from lexifluent import i18n
 from lexifluent import language_pairs
 from lexifluent import library_db
+from lexifluent import library_exercise_settings
 from lexifluent import library_gui
 from lexifluent import library_locale
 from lexifluent import library_practice
@@ -154,7 +155,7 @@ class WidgetTests(unittest.TestCase):
                 self.assertEqual(dialog._tabs.tabText(library_practice.Page.READ_COMPREHENSION).splitlines()[0], comprehension_label)
                 self.assertEqual(comprehension.Direction.READ.value, "read")
                 self.assertEqual(practice_tracks.Track.READ_COMPREHENSION.settings_key, "comprehension:read_options")
-                genre = dialog._comprehension[comprehension.Direction.READ]._view.options._genre
+                genre = dialog._comprehension[comprehension.Direction.READ]._view.options.fields["genre"]
                 self.assertEqual(genre.currentData(), "mixed")
                 for progress in dialog._comprehension_progress.values():
                     progress.refresh()  # Stable English table identities must still find their localized views.
@@ -205,10 +206,10 @@ class WidgetTests(unittest.TestCase):
         self.assertEqual(field.font().pointSize(), 20)
         self.assertEqual(library_theme.saved_size(library_db.LibraryDb(self.db.path)), 20)
         page.load(page.values())
-        page.refresh_shared("en", False, 14, 100)
+        page.refresh_shared("en", False, 14)
         self.assertEqual(field.value(), 14)
         field.setValue(17)
-        page.refresh_shared("en", False, 16, 100)
+        page.refresh_shared("en", False, 16)
         self.assertEqual(field.value(), 17)
         page.load(page.saved_values)
         self.assertEqual(field.value(), 16)
@@ -237,8 +238,8 @@ class WidgetTests(unittest.TestCase):
         window.activateWindow()
         page = window._settings
         font = page.findChild(QtWidgets.QSpinBox, "uiFontSize")
-        exercise = page.findChild(QtWidgets.QSpinBox, "exerciseScale")
-        exercise.setValue(95)
+        speed = page.findChild(QtWidgets.QSpinBox, "mpvSpeedPercent")
+        speed.setValue(95)
         font.setFocus()
         self.app.processEvents()
 
@@ -250,7 +251,7 @@ class WidgetTests(unittest.TestCase):
         font.setValue(12)
         QtTest.QTest.keyClick(font, keys.Key_Plus, ctrl)
         self.assertEqual((font.value(), font.font().pointSize()), (12, 8))
-        self.assertEqual((page.saved_values.ui_font_size, exercise.value()), (8, 95))
+        self.assertEqual((page.saved_values.ui_font_size, speed.value()), (8, 95))
         self.assertEqual(library_theme.saved_size(library_db.LibraryDb(self.db.path)), 8)
         self.assertEqual(library_theme.saved_exercise_scale(self.db), 80)
         self.assertEqual(self.app.property("exerciseScale"), 80)
@@ -259,8 +260,7 @@ class WidgetTests(unittest.TestCase):
         """Shrink and double actual answer controls without changing navigation or discarding a typed draft."""
 
         self.addCleanup(library_theme.apply_size, 10, exercise_scale=100)
-        current = library_settings.SettingsValues(4, "", True, False, 50, "")
-        settings = library_settings.SettingsPage(current)
+        settings = library_exercise_settings.ExerciseSettingsPage(self.db, self.db)
         engine = practice_service.PracticeService(self.db, practice_fixtures.FakeGenerator())
         practice = library_practice.PracticeView(SimpleNamespace(db=self.db), engine=engine)
         self.addCleanup(practice.deleteLater)
@@ -278,11 +278,7 @@ class WidgetTests(unittest.TestCase):
         editor.setPlainText("Een conceptantwoord.")
         initial = choice.minimumHeight(), editor.minimumHeight()
         field.setValue(25)
-        window = mock.Mock()
-        window._service.db = self.db
-        window._app_db = self.db
-        window._service.apply_retention.return_value = 0
-        library_gui.LibraryWindow._save_settings(window, settings.values(), current)
+        settings.save()
         self.assertEqual(library_theme.saved_exercise_scale(library_db.LibraryDb(self.db.path)), 25)
         self.assertEqual((choice.font().pointSize(), editor.font().pointSize(), passage.font().pointSize()), (8, 8, 8))
         self.assertLess(choice.minimumHeight(), initial[0])
@@ -290,22 +286,16 @@ class WidgetTests(unittest.TestCase):
         self.assertEqual((nav.font().pointSize(), field.font().pointSize()), (10, 10))
         self.assertEqual(editor.toPlainText(), "Een conceptantwoord.")
 
-        settings.load(settings.values())
         field.setValue(200)
-        library_gui.LibraryWindow._save_settings(window, settings.values(), settings.saved_values)
+        settings.save()
         self.assertEqual(library_theme.saved_exercise_scale(library_db.LibraryDb(self.db.path)), 200)
         self.assertEqual((choice.font().pointSize(), editor.font().pointSize(), passage.font().pointSize()), (24, 24, 24))
         self.assertGreater(choice.minimumHeight(), initial[0])
         self.assertEqual((nav.font().pointSize(), field.font().pointSize()), (10, 10))
 
-        settings.load(settings.values())
-        settings.refresh_shared("en", False, 10, 85)
-        self.assertEqual(field.value(), 85)
-        field.setValue(90)
-        settings.refresh_shared("en", False, 10, 100)
-        self.assertEqual(field.value(), 90)
-        settings.load(settings.saved_values)
-        self.assertEqual(field.value(), 100)
+        other = library_exercise_settings.ExerciseSettingsPage(self.db, self.db)
+        self.addCleanup(other.deleteLater)
+        self.assertEqual(other.findChild(QtWidgets.QSpinBox, "exerciseScale").value(), 200)
         library_theme.apply_size(10, exercise_scale=100)
         self.assertEqual((choice.minimumHeight(), editor.minimumHeight()), initial)
         self.assertEqual(choice.font().pointSize(), 12)

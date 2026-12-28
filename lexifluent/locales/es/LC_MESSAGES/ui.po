@@ -83,7 +83,7 @@ msgstr " Vídeos activos o pendientes omitidos: {skipped}."
 msgid " This uses the filter matches captured when you clicked, including rows outside the viewport."
 msgstr " Se usan las coincidencias que había al hacer clic, incluidas las filas fuera de la vista."
 
-#: lexifluent/library_settings.py:157
+#: lexifluent/library_settings.py:136
 msgid " per section"
 msgstr " por sección"
 
@@ -92,11 +92,11 @@ msgstr " por sección"
 msgid " · Last removed {format_timestamp}"
 msgstr " · Última eliminación: {format_timestamp}"
 
-#: lexifluent/library_sentence_review.py:374
+#: lexifluent/library_sentence_review.py:382
 msgid " · Not viewed yet"
 msgstr " · Sin ver"
 
-#: lexifluent/library_sentence_review.py:374
+#: lexifluent/library_sentence_review.py:382
 msgid " · Viewed"
 msgstr " · Visto"
 
@@ -113,20 +113,20 @@ msgstr " · fragmento "
 msgid " · copy"
 msgstr " · copia"
 
-#: lexifluent/library_comprehension_controls.py:168
+#: lexifluent/library_comprehension_controls.py:96
 msgid " · language correct"
 msgstr " · sin errores de lengua"
 
-#: lexifluent/library_comprehension_controls.py:168
+#: lexifluent/library_comprehension_controls.py:96
 msgid " · language errors corrected"
 msgstr " · errores de lengua corregidos"
 
-#: lexifluent/library_gui.py:57
+#: lexifluent/library_gui.py:58
 #, python-brace-format
 msgid " · {deferred:,} deferred"
 msgstr " · {deferred:,} aplazadas"
 
-#: lexifluent/library_word_quiz.py:552
+#: lexifluent/library_word_quiz.py:556
 #, python-brace-format
 msgid " · {invalid} reported"
 msgstr " · {invalid} reportadas"
@@ -144,11 +144,11 @@ msgstr "0 $ · puede requerir saldo"
 msgid "0 videos"
 msgstr "0 vídeos"
 
-#: lexifluent/library_word_quiz.py:398
+#: lexifluent/library_word_quiz.py:402
 msgid "1 / 2 / 3 to answer · Close anytime to pause"
 msgstr "1 / 2 / 3 para responder · Cierra en cualquier momento para pausar"
 
-#: lexifluent/library_comprehension_controls.py:65
+#: lexifluent/library_exercise_options.py:67
 msgid ""
 "1–30 questions in total. Each multiple-choice question has one correct answer.\n"
 "Open answers also receive partial comprehension credit."
@@ -156,7 +156,7 @@ msgstr ""
 "Entre 1 y 30 preguntas en total. Cada pregunta de opción múltiple tiene una respuesta correcta.\n"
 "Las respuestas abiertas también pueden recibir puntuación parcial por comprensión."
 
-#: lexifluent/library_word_quiz.py:121
+#: lexifluent/library_word_quiz.py:126
 msgid "A correct guess gets a shorter review interval. Response speed does not affect grading."
 msgstr ""
 "Si aciertas por intuición, la respuesta se repasa antes. El tiempo de respuesta no afecta a la "
@@ -166,7 +166,7 @@ msgstr ""
 msgid "A profile with this name already exists."
 msgstr "Ya existe un perfil con este nombre."
 
-#: lexifluent/library_word_order.py:336
+#: lexifluent/library_word_order.py:310
 msgid ""
 "AI could not check your order now. It may be valid too, because only the prepared solutions were "
 "compared."
@@ -179,7 +179,7 @@ msgstr ""
 msgid "AI provider unavailable · next try: {time}. Your answer is saved."
 msgstr "Proveedor de IA no disponible · próximo intento: {time}. Tu respuesta está guardada."
 
-#: lexifluent/ai_profiles.py:58 lexifluent/library_gui.py:281 lexifluent/library_pipeline_text.py:22
+#: lexifluent/ai_profiles.py:58 lexifluent/library_gui.py:284 lexifluent/library_pipeline_text.py:22
 msgid "AI providers"
 msgstr "Proveedores de IA"
 
@@ -207,11 +207,11 @@ msgstr "Clave de API"
 msgid "API profile"
 msgstr "Perfil de API"
 
-#: lexifluent/ai_probe.py:92 lexifluent/library_comprehension.py:25
+#: lexifluent/ai_probe.py:92 lexifluent/library_comprehension.py:26
 msgid "Access denied. Check the API key, account and permissions."
 msgstr "Acceso denegado. Comprueba la clave API, la cuenta y los permisos."
 
-#: lexifluent/library_grammar.py:218 lexifluent/library_practice_progress.py:184
+#: lexifluent/library_grammar.py:175 lexifluent/library_practice_progress.py:184
 #: lexifluent/library_practice_progress.py:190
 msgid "Accuracy"
 msgstr "Tasa de aciertos"
@@ -226,7 +226,7 @@ msgstr "Porcentaje de aciertos"
 msgid "Actions for all videos matching the current filters"
 msgstr "Acciones para todos los vídeos que coinciden con los filtros actuales"
 
-#: lexifluent/library_practice.py:232 lexifluent/library_resources.py:330
+#: lexifluent/library_practice.py:227 lexifluent/library_resources.py:330
 msgid "Activity"
 msgstr "Actividad"
 
@@ -244,16 +244,16 @@ msgstr ""
 "reportadas después. Abrir una ronda o reportar una pregunta antes de responder no suma actividad."
 " Las preguntas reportadas se excluyen de la tasa de aciertos. Se usa la fecha local."
 
-#: lexifluent/library_gui.py:283 lexifluent/library_widgets.py:409
-#: lexifluent/library_window_menus.py:111
+#: lexifluent/library_gui.py:286 lexifluent/library_widgets.py:409
+#: lexifluent/library_window_menus.py:112
 msgid "Activity trace"
 msgstr "Registro de actividad"
 
-#: lexifluent/library_gui.py:383
+#: lexifluent/library_gui.py:386
 msgid "Add"
 msgstr "Añadir"
 
-#: lexifluent/library_gui.py:385 lexifluent/library_widgets.py:520
+#: lexifluent/library_gui.py:388 lexifluent/library_widgets.py:520
 msgid "Add a YouTube video or channel"
 msgstr "Añadir un vídeo o un canal de YouTube"
 
@@ -281,7 +281,7 @@ msgstr "Añadir a la lista"
 msgid "Add to sentence"
 msgstr "Añadir a la frase"
 
-#: lexifluent/library_window_menus.py:60
+#: lexifluent/library_window_menus.py:61
 msgid "Add video…"
 msgstr "Añadir vídeo…"
 
@@ -293,7 +293,7 @@ msgstr "Añadir una voz"
 msgid "Added as an unassessed constituent; no independent mistake was recorded."
 msgstr "Se añadió como componente sin evaluar. No se registró un error independiente."
 
-#: lexifluent/library_gui.py:645 lexifluent/library_window_actions.py:50
+#: lexifluent/library_gui.py:648 lexifluent/library_window_actions.py:49
 #, python-brace-format
 msgid "Adding {title}…"
 msgstr "Añadiendo {title}…"
@@ -302,11 +302,11 @@ msgstr "Añadiendo {title}…"
 msgid "Adjective endings"
 msgstr "Terminaciones de adjetivos"
 
-#: lexifluent/library_settings.py:97
+#: lexifluent/library_exercise_settings.py:62
 msgid "Adjust the size of questions, answers, and feedback in Practice."
 msgstr "Ajusta el tamaño de las preguntas, las respuestas y las correcciones en los ejercicios."
 
-#: lexifluent/library_written.py:235
+#: lexifluent/library_written.py:241
 msgid "Adjust your round"
 msgstr "Ajustar la ronda"
 
@@ -340,9 +340,13 @@ msgstr "Capa de alineación {layer}/{total}"
 msgid "All"
 msgstr "Todos"
 
-#: lexifluent/library_written.py:235
+#: lexifluent/library_written.py:241
 msgid "All caught up"
 msgstr "Estás al día"
+
+#: lexifluent/library_exercise_settings.py:55
+msgid "All exercises"
+msgstr "Todos los ejercicios"
 
 #: lexifluent/verb_practice.py:65
 msgid "All forms · adaptive"
@@ -356,11 +360,11 @@ msgstr "Todas las carpetas de salida"
 msgid "All recorded usage"
 msgstr "Todo el uso registrado"
 
-#: lexifluent/library_verb_controls.py:38
+#: lexifluent/library_exercise_options.py:45
 msgid "All · adaptive"
 msgstr "Todo · adaptativo"
 
-#: lexifluent/library_settings.py:144
+#: lexifluent/library_settings.py:123
 msgid "Allow higher resolution when preferred is unavailable"
 msgstr "Permitir una resolución mayor si la preferida no está disponible"
 
@@ -373,7 +377,7 @@ msgstr "Ya en cola o en proceso · {title}"
 msgid "Another library task is already running"
 msgstr "Ya hay otra tarea de la biblioteca en curso"
 
-#: lexifluent/library_word_quiz.py:553
+#: lexifluent/library_word_quiz.py:557
 msgid "Another round"
 msgstr "Otra ronda"
 
@@ -381,20 +385,20 @@ msgstr "Otra ronda"
 msgid "Another sentence round"
 msgstr "Otra ronda de frases"
 
-#: lexifluent/library_written.py:435
+#: lexifluent/library_written.py:441
 #, python-brace-format
 msgid "Another {key} round"
 msgstr "Otra ronda de {key}"
 
-#: lexifluent/library_comprehension_controls.py:143
+#: lexifluent/library_comprehension_controls.py:71
 msgid "Answer in the language of the passage. You may use your own wording."
 msgstr "Responde en el idioma del texto. Puedes usar tus propias palabras."
 
-#: lexifluent/library_comprehension_controls.py:193
+#: lexifluent/library_comprehension_controls.py:121
 msgid "Answer saved · correction queued."
 msgstr "Respuesta guardada · Corrección en cola."
 
-#: lexifluent/library_comprehension_controls.py:189
+#: lexifluent/library_comprehension_controls.py:117
 msgid "Answer saved. Explanations appear after all answers are submitted."
 msgstr "Respuesta guardada. Las explicaciones aparecen después de enviar todas las respuestas."
 
@@ -402,7 +406,7 @@ msgstr "Respuesta guardada. Las explicaciones aparecen después de enviar todas 
 msgid "Answer time"
 msgstr "Tiempo de respuesta"
 
-#: lexifluent/library_comprehension_progress.py:40 lexifluent/library_grammar.py:218
+#: lexifluent/library_comprehension_progress.py:40 lexifluent/library_grammar.py:175
 #: lexifluent/library_order_progress.py:24 lexifluent/library_sentence_progress.py:40
 msgid "Answers"
 msgstr "Respuestas"
@@ -464,7 +468,7 @@ msgstr "Audio listo"
 msgid "Audio submitted for transcription"
 msgstr "Audio enviado para transcripción"
 
-#: lexifluent/library_pronunciation.py:211
+#: lexifluent/library_exercise_settings.py:73 lexifluent/library_pronunciation.py:211
 msgid "Auto-read"
 msgstr "Lectura automática"
 
@@ -476,7 +480,7 @@ msgstr "Automático"
 msgid "Automatic channel checks continue in the tray."
 msgstr "La comprobación automática de canales sigue activa en la bandeja del sistema."
 
-#: lexifluent/library_gui.py:676
+#: lexifluent/library_gui.py:679
 msgid "Automatic download"
 msgstr "Descarga automática"
 
@@ -508,7 +512,7 @@ msgstr "Bloques disponibles"
 msgid "Average time"
 msgstr "Tiempo medio"
 
-#: lexifluent/library_preparation.py:18 lexifluent/library_settings.py:177
+#: lexifluent/library_preparation.py:18 lexifluent/library_settings.py:156
 msgid "Background"
 msgstr "Segundo plano"
 
@@ -530,7 +534,7 @@ msgstr "Forma base"
 msgid "Before: {before}"
 msgstr "Antes: {before}"
 
-#: lexifluent/library_settings.py:142
+#: lexifluent/library_settings.py:121
 msgid "Best available"
 msgstr "La mejor disponible"
 
@@ -574,16 +578,16 @@ msgstr "Calmada"
 msgid "Cancel"
 msgstr "Cancelar"
 
-#: lexifluent/library_window_menus.py:73
+#: lexifluent/library_window_menus.py:74
 msgid "Cancel current operation"
 msgstr "Cancelar la operación actual"
 
-#: lexifluent/library_comprehension_view.py:199 lexifluent/library_word_order.py:61
-#: lexifluent/library_word_quiz.py:166
+#: lexifluent/library_comprehension_view.py:199 lexifluent/library_word_order.py:63
+#: lexifluent/library_word_quiz.py:171
 msgid "Cancel preparation"
 msgstr "Cancelar la preparación"
 
-#: lexifluent/library_window_menus.py:76
+#: lexifluent/library_window_menus.py:77
 msgid "Cancel selected queued pipeline"
 msgstr "Cancelar el proceso seleccionado en cola"
 
@@ -591,7 +595,7 @@ msgstr "Cancelar el proceso seleccionado en cola"
 msgid "Cancelled"
 msgstr "Cancelado"
 
-#: lexifluent/library_word_quiz.py:539 lexifluent/library_written.py:416
+#: lexifluent/library_word_quiz.py:543 lexifluent/library_written.py:422
 msgid "Cancelling after the current request…"
 msgstr "Cancelando al terminar la solicitud actual…"
 
@@ -624,7 +628,15 @@ msgstr "Copias de seguridad del catálogo"
 msgid "Cause and effect"
 msgstr "Causa y efecto"
 
-#: lexifluent/library_model.py:224 lexifluent/library_window_menus.py:53
+#: lexifluent/library_exercise_settings.py:110
+msgid ""
+"Changes are saved immediately. If a round is still open, that exercise starts a new one with the "
+"new settings the next time you open it. Your answers so far stay saved."
+msgstr ""
+"Los cambios se guardan de inmediato. Si todavía hay una ronda abierta, el ejercicio empieza otra "
+"con los nuevos ajustes la próxima vez que lo abras. Se conservan tus respuestas anteriores."
+
+#: lexifluent/library_model.py:224 lexifluent/library_window_menus.py:54
 msgid "Channel"
 msgstr "Canal"
 
@@ -653,8 +665,8 @@ msgstr "Caracteres enviados para síntesis de voz"
 msgid "Check access to the voice catalog without generating speech."
 msgstr "Comprueba el acceso al catálogo de voces sin generar audio."
 
-#: lexifluent/library_grammar.py:129 lexifluent/library_word_order.py:55
-#: lexifluent/library_word_quiz.py:390
+#: lexifluent/library_grammar.py:85 lexifluent/library_word_order.py:57
+#: lexifluent/library_word_quiz.py:394
 msgid "Check answer"
 msgstr "Comprobar respuesta"
 
@@ -663,7 +675,7 @@ msgstr "Comprobar respuesta"
 msgid "Check complete · {count} download(s) queued"
 msgstr "Comprobación terminada · Descargas en cola: {count}"
 
-#: lexifluent/library_settings.py:168
+#: lexifluent/library_settings.py:147
 msgid "Check every"
 msgstr "Intervalo de comprobación"
 
@@ -679,11 +691,11 @@ msgstr ""
 msgid "Check for updates"
 msgstr "Buscar actualizaciones"
 
-#: lexifluent/library_window_menus.py:132
+#: lexifluent/library_window_menus.py:133
 msgid "Check now"
 msgstr "Comprobar ahora"
 
-#: lexifluent/library_written.py:55 lexifluent/library_written_controls.py:340
+#: lexifluent/library_written.py:56 lexifluent/library_written_controls.py:340
 msgid "Check sentence"
 msgstr "Comprobar frase"
 
@@ -695,7 +707,7 @@ msgstr "Comprueba el inicio de sesión local y la suscripción."
 msgid "Check the provider’s quota, rate limits and billing."
 msgstr "Comprueba la cuota, los límites de solicitudes y la facturación del proveedor."
 
-#: lexifluent/library_verb_forms.py:59
+#: lexifluent/library_verb_forms.py:58
 msgid "Check verb form"
 msgstr "Comprobar forma verbal"
 
@@ -712,7 +724,7 @@ msgstr "Verificando archivos del modelo y las voces de Zonos · {idx}/{total}"
 msgid "Checking audio gaps"
 msgstr "Comprobando pausas en el audio"
 
-#: lexifluent/library_written.py:390
+#: lexifluent/library_written.py:396
 msgid "Checking cancelled."
 msgstr "Comprobación cancelada."
 
@@ -738,7 +750,7 @@ msgstr "Verificando el estado de la emisión · {video_id}"
 msgid "Checking for updates…"
 msgstr "Buscando actualizaciones…"
 
-#: lexifluent/library_word_quiz.py:249
+#: lexifluent/library_word_quiz.py:253
 msgid "Checking saved exercises and vocabulary…"
 msgstr "Comprobando los ejercicios guardados y el vocabulario…"
 
@@ -770,7 +782,7 @@ msgstr "Verificación de palabras {slots}/{total}"
 msgid "Checking your answer and the meanings of words used…"
 msgstr "Revisando tu respuesta y el significado de las palabras que usaste…"
 
-#: lexifluent/library_word_order.py:280 lexifluent/verb_service.py:192
+#: lexifluent/library_word_order.py:254 lexifluent/verb_service.py:192
 msgid "Checking your sentence…"
 msgstr "Revisando tu frase…"
 
@@ -792,7 +804,7 @@ msgstr "Revisando {len} verbos guardados…"
 msgid "Checking {url}"
 msgstr "Verificando {url}"
 
-#: lexifluent/library_written.py:316
+#: lexifluent/library_written.py:322
 msgid "Checking…"
 msgstr "Comprobando…"
 
@@ -808,7 +820,7 @@ msgstr "Elige un idioma"
 msgid "Choose a paragraph without revealing the transcript."
 msgstr "Elige un párrafo sin mostrar la transcripción."
 
-#: lexifluent/library_word_quiz.py:292
+#: lexifluent/library_word_quiz.py:296
 msgid "Choose a smaller round"
 msgstr "Elegir una ronda más corta"
 
@@ -824,15 +836,15 @@ msgstr "Elige un perfil de API"
 msgid "Choose an API profile and enter a voice ID."
 msgstr "Elige un perfil de API e introduce un ID de voz."
 
-#: lexifluent/library_word_quiz.py:396
+#: lexifluent/library_word_quiz.py:400
 msgid "Choose an answer"
 msgstr "Elige una respuesta"
 
-#: lexifluent/library_practice_ready.py:174
+#: lexifluent/library_practice_ready.py:156
 msgid "Choose an available voice in Configure voices."
 msgstr "Elige una voz disponible en Configurar voces."
 
-#: lexifluent/library_comprehension_controls.py:143
+#: lexifluent/library_comprehension_controls.py:71
 msgid "Choose one answer."
 msgstr "Elige una respuesta."
 
@@ -853,15 +865,15 @@ msgctxt "voice style"
 msgid "Clear"
 msgstr "Clara"
 
-#: lexifluent/library_window_menus.py:97
+#: lexifluent/library_window_menus.py:98
 msgid "Clear filters"
 msgstr "Quitar filtros"
 
-#: lexifluent/library_word_order.py:57
+#: lexifluent/library_word_order.py:59
 msgid "Clear sentence"
 msgstr "Borrar frase"
 
-#: lexifluent/library_word_order.py:251
+#: lexifluent/library_word_order.py:225
 msgid "Click blocks to build the translation. Drag to rearrange or click to return a block."
 msgstr ""
 "Haz clic en los bloques para formar la traducción. Arrastra un bloque para moverlo o haz clic "
@@ -871,11 +883,11 @@ msgstr ""
 msgid "Click position"
 msgstr "Posición del clic"
 
-#: lexifluent/library_word_quiz.py:480
+#: lexifluent/library_word_quiz.py:484
 msgid "Click the card"
 msgstr "Haz clic en la tarjeta"
 
-#: lexifluent/library_word_quiz.py:480
+#: lexifluent/library_word_quiz.py:484
 msgid "Click the card or an answer again"
 msgstr "Vuelve a hacer clic en la tarjeta o en una respuesta"
 
@@ -957,7 +969,7 @@ msgstr "Completado"
 msgid "Completed at least two rounds today"
 msgstr "Hoy se han completado al menos dos rondas"
 
-#: lexifluent/library_comprehension.py:237 lexifluent/library_word_order.py:218
+#: lexifluent/library_comprehension.py:247 lexifluent/library_word_order.py:192
 msgid "Completed parts remain available."
 msgstr "Las partes completadas siguen disponibles."
 
@@ -979,7 +991,7 @@ msgstr "Palabras compuestas"
 msgid "Comprehension"
 msgstr "Comprensión"
 
-#: lexifluent/library_comprehension.py:448
+#: lexifluent/library_comprehension.py:461
 #, python-brace-format
 msgid ""
 "Comprehension {score} · {correct} fully correct. Choose an earlier question on the left or start "
@@ -988,7 +1000,7 @@ msgstr ""
 "Comprensión {score} · {correct} totalmente correctas. Elige una pregunta anterior a la izquierda "
 "o empieza un texto nuevo."
 
-#: lexifluent/library_comprehension.py:331
+#: lexifluent/library_comprehension.py:344
 #, python-brace-format
 msgid "Comprehension {score} · {correct}/{graded} fully correct · {unseen} unseen corrections"
 msgstr "Comprensión {score} · {correct}/{graded} totalmente correctas · {unseen} correcciones sin ver"
@@ -1013,7 +1025,7 @@ msgstr "Formas del condicional"
 msgid "Conditionals · present and perfect"
 msgstr "Condicional · simple y compuesto"
 
-#: lexifluent/library_widgets.py:182 lexifluent/library_window_menus.py:49
+#: lexifluent/library_widgets.py:182 lexifluent/library_window_menus.py:50
 msgid "Configure AI providers…"
 msgstr "Configurar proveedores de IA…"
 
@@ -1021,7 +1033,7 @@ msgstr "Configurar proveedores de IA…"
 msgid "Configure voices…"
 msgstr "Configurar voces…"
 
-#: lexifluent/library_verb_forms.py:58
+#: lexifluent/library_verb_forms.py:57
 msgid "Conjugate a Dutch verb for a given subject and tense."
 msgstr "Conjuga un verbo neerlandés para el sujeto y el tiempo indicados."
 
@@ -1038,16 +1050,16 @@ msgstr "Conexiones y referencias"
 msgid "Context"
 msgstr "Contexto"
 
-#: lexifluent/library_views.py:69 lexifluent/library_word_quiz.py:51 lexifluent/library_written.py:104
+#: lexifluent/library_views.py:69 lexifluent/library_word_quiz.py:51 lexifluent/library_written.py:105
 msgid "Continue"
 msgstr "Continuar"
 
-#: lexifluent/library_word_quiz.py:300 lexifluent/library_written.py:241
+#: lexifluent/library_word_quiz.py:304 lexifluent/library_written.py:247
 msgid "Continue round"
 msgstr "Continuar la ronda"
 
-#: lexifluent/library_word_quiz.py:482 lexifluent/library_written.py:338
-#: lexifluent/library_written.py:403
+#: lexifluent/library_word_quiz.py:486 lexifluent/library_written.py:344
+#: lexifluent/library_written.py:409
 msgid "Continue →"
 msgstr "Continuar →"
 
@@ -1060,7 +1072,7 @@ msgstr "Conversacional"
 msgid "Conversations and plans"
 msgstr "Conversaciones y planes"
 
-#: lexifluent/library_settings.py:172
+#: lexifluent/library_settings.py:151
 msgid "Cookies from browser"
 msgstr "Cookies del navegador"
 
@@ -1078,12 +1090,12 @@ msgstr "Copiar todo"
 #: lexifluent/library_sentence_progress.py:39 lexifluent/library_sentence_progress.py:40
 #: lexifluent/library_sentence_progress.py:42 lexifluent/library_verb_progress.py:35
 #: lexifluent/library_verb_progress.py:36 lexifluent/library_verb_progress.py:39
-#: lexifluent/library_word_quiz.py:453 lexifluent/library_written_controls.py:282
+#: lexifluent/library_word_quiz.py:457 lexifluent/library_written_controls.py:282
 msgid "Correct"
 msgstr "Correcto"
 
 #: lexifluent/library_order_blocks.py:474 lexifluent/library_order_replay.py:173
-#: lexifluent/library_word_order.py:324
+#: lexifluent/library_word_order.py:298
 msgid "Correct order"
 msgstr "Orden correcto"
 
@@ -1093,7 +1105,7 @@ msgstr "Orden correcto"
 msgid "Correction"
 msgstr "Corrección"
 
-#: lexifluent/library_comprehension_controls.py:191
+#: lexifluent/library_comprehension_controls.py:119
 msgid "Correction failed. Your answer is saved; retry the correction."
 msgstr "No se pudo corregir. Tu respuesta está guardada. Vuelve a intentar la corrección."
 
@@ -1106,7 +1118,7 @@ msgstr ""
 "Corrección de tu respuesta\n"
 "{sentence}"
 
-#: lexifluent/library_sentence_review.py:355 lexifluent/library_sentence_review.py:359
+#: lexifluent/library_sentence_review.py:363 lexifluent/library_sentence_review.py:367
 msgid "Correction in progress"
 msgstr "Corrección en curso"
 
@@ -1114,11 +1126,11 @@ msgstr "Corrección en curso"
 msgid "Correction in progress…"
 msgstr "Corrigiendo…"
 
-#: lexifluent/library_sentence_review.py:356
+#: lexifluent/library_sentence_review.py:364
 msgid "Correction needs retry"
 msgstr "Hay que volver a intentar la corrección"
 
-#: lexifluent/library_sentence_review.py:356 lexifluent/library_sentence_review.py:359
+#: lexifluent/library_sentence_review.py:364 lexifluent/library_sentence_review.py:367
 msgid "Correction queued"
 msgstr "Corrección en cola"
 
@@ -1126,19 +1138,19 @@ msgstr "Corrección en cola"
 msgid "Correction queued…"
 msgstr "Corrección en cola…"
 
-#: lexifluent/library_sentence_review.py:361
+#: lexifluent/library_sentence_review.py:369
 msgid "Correction ready"
 msgstr "Corrección disponible"
 
-#: lexifluent/library_sentence_review.py:354
+#: lexifluent/library_sentence_review.py:362
 msgid "Correction ready · Correct"
 msgstr "Corrección disponible · Correcto"
 
-#: lexifluent/library_sentence_review.py:354
+#: lexifluent/library_sentence_review.py:362
 msgid "Correction ready · To revisit"
 msgstr "Corrección disponible · Para repasar"
 
-#: lexifluent/library_written.py:337
+#: lexifluent/library_written.py:343
 msgid "Correction saved · read it, then click Continue or press Enter"
 msgstr "Corrección guardada · Léela y pulsa Continuar o Intro"
 
@@ -1167,7 +1179,7 @@ msgstr "No se pudo añadir el vídeo"
 msgid "Could not check for updates"
 msgstr "No se pudo buscar actualizaciones"
 
-#: lexifluent/library_written.py:375
+#: lexifluent/library_written.py:381
 #, python-brace-format
 msgid ""
 "Could not check your answer. Your first attempt is saved.\n"
@@ -1189,11 +1201,11 @@ msgstr "No se pudo configurar el canal"
 msgid "Could not measure resources"
 msgstr "No se pudieron medir los recursos"
 
-#: lexifluent/library_ai_settings.py:242 lexifluent/library_workspaces.py:145
+#: lexifluent/library_ai_settings.py:242 lexifluent/library_workspaces.py:166
 msgid "Could not open AI providers."
 msgstr "No se pudo abrir la pestaña de proveedores de IA."
 
-#: lexifluent/library_workspaces.py:248
+#: lexifluent/library_workspaces.py:270
 msgid "Could not open Practice."
 msgstr "No se pudieron abrir los ejercicios."
 
@@ -1218,8 +1230,8 @@ msgstr "No se pudo reproducir: "
 msgid "Could not prepare audio. Click Listen again to retry. "
 msgstr "No se pudo preparar el audio. Vuelve a pulsar Escuchar. "
 
-#: lexifluent/library_word_order.py:212 lexifluent/library_word_quiz.py:292
-#: lexifluent/library_written.py:385
+#: lexifluent/library_word_order.py:186 lexifluent/library_word_quiz.py:296
+#: lexifluent/library_written.py:391
 msgid "Could not prepare this round"
 msgstr "No se pudo preparar esta ronda"
 
@@ -1251,8 +1263,8 @@ msgstr "No se pudieron guardar los perfiles de IA"
 msgid "Could not save the theme"
 msgstr "No se pudo guardar el tema"
 
-#: lexifluent/library_grammar.py:205 lexifluent/library_word_quiz.py:410
-#: lexifluent/library_word_quiz.py:435
+#: lexifluent/library_grammar.py:162 lexifluent/library_word_quiz.py:414
+#: lexifluent/library_word_quiz.py:439
 #, python-brace-format
 msgid "Could not save your answer: {exc}"
 msgstr "No se pudo guardar tu respuesta: {exc}"
@@ -1266,11 +1278,11 @@ msgstr "No se pudo iniciar la actualización"
 msgid "Could not translate: {message}"
 msgstr "No se pudo traducir: {message}"
 
-#: lexifluent/library_window_actions.py:143
+#: lexifluent/library_window_actions.py:140
 msgid "Could not update automatic startup"
 msgstr "No se pudo actualizar el inicio automático"
 
-#: lexifluent/library_word_quiz.py:309
+#: lexifluent/library_word_quiz.py:313
 msgid "Couldn't prepare this round"
 msgstr "No se pudo preparar esta ronda"
 
@@ -1339,7 +1351,7 @@ msgstr "Fecha"
 msgid "Decode step {step}"
 msgstr "Decodificación, paso {step}"
 
-#: lexifluent/library_window_menus.py:103
+#: lexifluent/library_window_menus.py:104
 msgid "Decrease interface font size"
 msgstr "Reducir el tamaño de letra de la interfaz"
 
@@ -1347,7 +1359,7 @@ msgstr "Reducir el tamaño de letra de la interfaz"
 msgid "Default for text"
 msgstr "Predeterminado para texto"
 
-#: lexifluent/library_settings.py:170
+#: lexifluent/library_settings.py:149
 msgid "Default mpv speed"
 msgstr "Velocidad predeterminada de mpv"
 
@@ -1392,7 +1404,7 @@ msgstr "Orden directa"
 msgid "Direction"
 msgstr "Dirección"
 
-#: lexifluent/library_window_actions.py:458
+#: lexifluent/library_window_actions.py:449
 msgid "Disable automatic download"
 msgstr "Desactivar la descarga automática"
 
@@ -1420,7 +1432,7 @@ msgstr "Haz doble clic en un capítulo para saltar a ese punto"
 msgid "Download and generate subtitles now"
 msgstr "Descargar y generar subtítulos ahora"
 
-#: lexifluent/library_window_menus.py:62
+#: lexifluent/library_window_menus.py:63
 msgid "Download or repair selected"
 msgstr "Descargar o reparar la selección"
 
@@ -1428,7 +1440,7 @@ msgstr "Descargar o reparar la selección"
 msgid "Download this video to create chapters"
 msgstr "Descarga este vídeo para crear capítulos"
 
-#: lexifluent/library_gui.py:401
+#: lexifluent/library_gui.py:404
 msgid "Download, repair, or queue the selected video"
 msgstr "Descargar, reparar o poner en cola el vídeo seleccionado"
 
@@ -1457,7 +1469,7 @@ msgstr "Descargando"
 msgid "Downloading verified Piper voice (first use only)…"
 msgstr "Descargando la voz verificada de Piper (solo la primera vez)…"
 
-#: lexifluent/library_grammar.py:218
+#: lexifluent/library_grammar.py:175
 msgid "Due now"
 msgstr "Pendientes ahora"
 
@@ -1500,7 +1512,7 @@ msgstr "Editar perfil…"
 msgid "Embedded and relative clauses"
 msgstr "Oraciones incrustadas y relativas"
 
-#: lexifluent/library_window_actions.py:458
+#: lexifluent/library_window_actions.py:449
 msgid "Enable automatic download"
 msgstr "Activar la descarga automática"
 
@@ -1509,20 +1521,19 @@ msgstr "Activar la descarga automática"
 msgid "Encoding {layer}/{total}"
 msgstr "Codificación {layer}/{total}"
 
-#: lexifluent/library_sentences.py:73
+#: lexifluent/library_exercise_options.py:192
 msgid "End this listening round"
 msgstr "Terminar esta ronda de escucha"
 
-#: lexifluent/library_comprehension_controls.py:77 lexifluent/library_grammar.py:57
-#: lexifluent/library_practice_controls.py:202
+#: lexifluent/library_exercise_options.py:200
 msgid "End this round"
 msgstr "Terminar esta ronda"
 
-#: lexifluent/library_sentences.py:73
+#: lexifluent/library_exercise_options.py:194
 msgid "End this sentence round"
 msgstr "Terminar esta ronda de frases"
 
-#: lexifluent/library_verb_controls.py:77
+#: lexifluent/library_exercise_options.py:196
 msgid "End this verb round"
 msgstr "Terminar esta ronda de verbos"
 
@@ -1536,7 +1547,7 @@ msgstr ""
 msgid "Enter a sentence in the learning language…"
 msgstr "Escribe una frase en el idioma de aprendizaje…"
 
-#: lexifluent/library_word_quiz.py:392
+#: lexifluent/library_word_quiz.py:396
 msgid "Enter to check · Close anytime to pause"
 msgstr "Intro para comprobar · Cierra en cualquier momento para pausar"
 
@@ -1557,8 +1568,8 @@ msgstr "Error"
 msgid "Error types"
 msgstr "Tipos de error"
 
-#: lexifluent/library_window_support.py:276 lexifluent/library_window_support.py:364
-#: lexifluent/library_workspaces.py:131
+#: lexifluent/library_exercise_settings.py:209 lexifluent/library_window_support.py:276
+#: lexifluent/library_window_support.py:364 lexifluent/library_workspaces.py:152
 #, python-brace-format
 msgid "Error: {message}"
 msgstr "Error: {message}"
@@ -1571,11 +1582,11 @@ msgstr "Todos los vídeos de la biblioteca o del canal actual"
 msgid "Everyday tenses"
 msgstr "Tiempos de uso habitual"
 
-#: lexifluent/library_written.py:332
+#: lexifluent/library_written.py:338
 msgid "Excluded from grading and adaptive review."
 msgstr "Se excluye de la evaluación y del repaso adaptativo."
 
-#: lexifluent/library_written.py:400
+#: lexifluent/library_written.py:406
 msgid "Excluded from grading and adaptive review. Your submitted effort stays recorded."
 msgstr "Se excluye de la evaluación y del repaso adaptativo. Tu intento queda registrado."
 
@@ -1583,7 +1594,7 @@ msgstr "Se excluye de la evaluación y del repaso adaptativo. Tu intento queda r
 msgid "Exercise preparation timed out. Approved questions are saved."
 msgstr "Se agotó el tiempo de preparación del ejercicio. Se han guardado las preguntas aprobadas."
 
-#: lexifluent/library_written.py:332 lexifluent/library_written.py:400
+#: lexifluent/library_written.py:338 lexifluent/library_written.py:406
 msgid "Exercise reported"
 msgstr "Ejercicio reportado"
 
@@ -1591,11 +1602,19 @@ msgstr "Ejercicio reportado"
 msgid "Exercise reported · excluded from learning statistics"
 msgstr "Ejercicio reportado · excluido de las estadísticas de aprendizaje"
 
-#: lexifluent/library_settings.py:98
+#: lexifluent/library_exercise_settings.py:78
 msgid "Exercise scale"
 msgstr "Escala de los ejercicios"
 
-#: lexifluent/library_grammar.py:48 lexifluent/library_verb_controls.py:61
+#: lexifluent/library_gui.py:282
+msgid "Exercise settings"
+msgstr "Ajustes de los ejercicios"
+
+#: lexifluent/library_window_menus.py:48
+msgid "Exercise settings…"
+msgstr "Ajustes de los ejercicios…"
+
+#: lexifluent/library_exercise_options.py:48 lexifluent/library_exercise_options.py:59
 msgid "Exercises"
 msgstr "Ejercicios"
 
@@ -1613,7 +1632,7 @@ msgstr "Explicación"
 msgid "Expression: {value}"
 msgstr "Expresión: {value}"
 
-#: lexifluent/library_word_order.py:103
+#: lexifluent/library_exercise_options.py:55
 msgid "Extra blocks per sentence"
 msgstr "Bloques adicionales por frase"
 
@@ -1665,7 +1684,7 @@ msgstr "Archivos"
 msgid "Files finalized"
 msgstr "Archivos finalizados"
 
-#: lexifluent/library_grammar.py:128
+#: lexifluent/library_grammar.py:84
 msgid "Fill gaps in sentences and review recurring grammar mistakes."
 msgstr "Completa frases y repasa los errores gramaticales recurrentes."
 
@@ -1705,12 +1724,12 @@ msgstr "Finalizando archivos"
 msgid "Fixed prepositions"
 msgstr "Preposiciones fijas"
 
-#: lexifluent/library_grammar.py:47 lexifluent/library_grammar.py:218
-#: lexifluent/library_verb_controls.py:55
+#: lexifluent/library_exercise_options.py:46 lexifluent/library_exercise_options.py:59
+#: lexifluent/library_grammar.py:175
 msgid "Focus"
 msgstr "Enfoque"
 
-#: lexifluent/library_window_menus.py:94
+#: lexifluent/library_window_menus.py:95
 msgid "Focus search"
 msgstr "Ir al campo de búsqueda"
 
@@ -1838,7 +1857,7 @@ msgstr "Futuro compuesto · zullen + infinitivo compuesto"
 msgid "Future · zullen + infinitive"
 msgstr "Futuro · zullen + infinitivo"
 
-#: lexifluent/library_window_menus.py:64
+#: lexifluent/library_window_menus.py:65
 msgid "Generate chapters"
 msgstr "Crear capítulos"
 
@@ -1856,7 +1875,7 @@ msgid "Graded"
 msgstr "Evaluado"
 
 #: lexifluent/library_practice_activity.py:33 lexifluent/library_practice_activity.py:113
-#: lexifluent/practice_tracks.py:84
+#: lexifluent/practice_tracks.py:86
 msgid "Grammar practice"
 msgstr "Práctica de gramática"
 
@@ -1872,7 +1891,7 @@ msgstr "Agrupar por forma de diccionario"
 msgid "Hide translation · Alt+E"
 msgstr "Ocultar traducción · Alt+E"
 
-#: lexifluent/library_settings.py:153
+#: lexifluent/library_settings.py:132
 msgid ""
 "Higher resolutions are tried only after the preferred resolution and next lower option. Turn off "
 "to keep the preferred resolution as a ceiling."
@@ -1918,7 +1937,7 @@ msgstr "Transcripción en la nube"
 msgid "Hypothetical ‘als’ clause + result"
 msgstr "Oración hipotética con «als» + consecuencia"
 
-#: lexifluent/library_word_quiz.py:117
+#: lexifluent/library_word_quiz.py:122
 msgid "I'm unsure / guessing"
 msgstr "No lo tengo claro / respondo al azar"
 
@@ -1947,7 +1966,7 @@ msgstr "En curso"
 msgid "In {tab}, add or select a profile for {role} and save."
 msgstr "En {tab}, añade o selecciona un perfil para «{role}» y guarda los cambios."
 
-#: lexifluent/library_grammar.py:43 lexifluent/library_verb_controls.py:43
+#: lexifluent/library_exercise_options.py:33
 msgid "Include forms not due yet"
 msgstr "Incluir formas aún no pendientes de repaso"
 
@@ -1955,8 +1974,7 @@ msgstr "Incluir formas aún no pendientes de repaso"
 msgid "Include paid models"
 msgstr "Incluir modelos de pago"
 
-#: lexifluent/library_comprehension_controls.py:62 lexifluent/library_practice_controls.py:178
-#: lexifluent/library_sentences.py:50 lexifluent/library_word_order.py:93
+#: lexifluent/library_exercise_options.py:32
 msgid "Include words not due yet"
 msgstr "Incluir palabras aún no pendientes de repaso"
 
@@ -1969,7 +1987,7 @@ msgstr "Incompleto"
 msgid "Incomplete · {resolved}"
 msgstr "Incompleto · {resolved}"
 
-#: lexifluent/library_window_menus.py:101
+#: lexifluent/library_window_menus.py:102
 msgid "Increase interface font size"
 msgstr "Aumentar el tamaño de letra de la interfaz"
 
@@ -2015,16 +2033,16 @@ msgstr ""
 "Instala Claude Code y ejecuta claude auth login con tu plan de pago de Claude. Haiku consume "
 "parte del límite de uso del plan."
 
-#: lexifluent/library_settings.py:91
+#: lexifluent/library_settings.py:88
 msgid "Interface font size"
 msgstr "Tamaño de letra de la interfaz"
 
-#: lexifluent/library_window_actions.py:201
+#: lexifluent/library_window_actions.py:192
 #, python-brace-format
 msgid "Interface font size · {size} pt"
 msgstr "Tamaño de letra de la interfaz · {size} pt"
 
-#: lexifluent/library_settings.py:86
+#: lexifluent/library_settings.py:83
 msgid "Interface language"
 msgstr "Idioma de la interfaz"
 
@@ -2058,7 +2076,7 @@ msgstr "Han pasado {gap} días desde la última vez que practicaste."
 msgid "Jump to {timestamp}"
 msgstr "Saltar a {timestamp}"
 
-#: lexifluent/library_settings.py:164
+#: lexifluent/library_settings.py:143
 msgid "Keep checking when the window is closed"
 msgstr "Seguir buscando vídeos con la ventana cerrada"
 
@@ -2075,11 +2093,11 @@ msgstr "Idioma"
 msgid "Language correct"
 msgstr "Sin errores de lengua"
 
-#: lexifluent/library_comprehension_controls.py:54
+#: lexifluent/library_exercise_options.py:63
 msgid "Language level"
 msgstr "Nivel de idioma"
 
-#: lexifluent/library_gui.py:296
+#: lexifluent/library_gui.py:299
 msgid "Language pair"
 msgstr "Par de idiomas"
 
@@ -2087,7 +2105,7 @@ msgstr "Par de idiomas"
 msgid "Language to learn"
 msgstr "Idioma que quieres aprender"
 
-#: lexifluent/library_workspaces.py:92
+#: lexifluent/library_workspaces.py:93
 msgid "Language to learn · reference language"
 msgstr "Idioma de aprendizaje · idioma de referencia"
 
@@ -2149,7 +2167,7 @@ msgstr "Déjalo vacío para conservar la clave guardada"
 msgid "Leave out"
 msgstr "Omitir"
 
-#: lexifluent/library_word_order.py:340
+#: lexifluent/library_word_order.py:314
 #, python-brace-format
 msgid "Leave out “{block}”. {reason}"
 msgstr "Omite «{block}». {reason}"
@@ -2167,7 +2185,7 @@ msgstr "Lexifluent está actualizado"
 msgid "Lexifluent update failed (exit {code})."
 msgstr "No se pudo actualizar Lexifluent (código de salida {code})."
 
-#: lexifluent/library_gui.py:192
+#: lexifluent/library_gui.py:194
 #, python-brace-format
 msgid "Library started · output root: {out_dir}"
 msgstr "Biblioteca iniciada · Carpeta de salida: {out_dir}"
@@ -2176,7 +2194,7 @@ msgstr "Biblioteca iniciada · Carpeta de salida: {out_dir}"
 msgid "Library task failed"
 msgstr "Error en una tarea de la biblioteca"
 
-#: lexifluent/library_sentences.py:54
+#: lexifluent/library_exercise_options.py:41
 msgid "Life context"
 msgstr "Situación cotidiana"
 
@@ -2228,9 +2246,9 @@ msgstr "Escuchar el texto"
 msgid "Listen to the text and answer the questions."
 msgstr "Escucha el texto y responde a las preguntas."
 
-#: lexifluent/library_practice.py:224 lexifluent/library_practice_activity.py:47
-#: lexifluent/library_practice_activity.py:112 lexifluent/library_sentences.py:205
-#: lexifluent/practice_tracks.py:91 lexifluent/practice_tracks.py:98
+#: lexifluent/library_practice.py:219 lexifluent/library_practice_activity.py:47
+#: lexifluent/library_practice_activity.py:112 lexifluent/library_sentences.py:123
+#: lexifluent/practice_tracks.py:93 lexifluent/practice_tracks.py:100
 msgid "Listening"
 msgstr "Escucha"
 
@@ -2238,7 +2256,7 @@ msgstr "Escucha"
 msgid "Listening comprehension"
 msgstr "Comprensión auditiva"
 
-#: lexifluent/library_sentences.py:81
+#: lexifluent/library_exercise_options.py:192
 msgid "Listening round options"
 msgstr "Opciones de la ronda de escucha"
 
@@ -2277,7 +2295,7 @@ msgstr "Cargando Whisper"
 msgid "Loading models…"
 msgstr "Cargando modelos…"
 
-#: lexifluent/practice_ready.py:359 lexifluent/practice_ready.py:367
+#: lexifluent/practice_ready.py:367 lexifluent/practice_ready.py:375
 msgid "Loading your prepared round…"
 msgstr "Cargando la ronda ya preparada…"
 
@@ -2314,15 +2332,15 @@ msgstr "Orden en oraciones principales y subordinadas"
 msgid "Manage Whisper models"
 msgstr "Administrar modelos de Whisper"
 
-#: lexifluent/library_window_menus.py:66
+#: lexifluent/library_window_menus.py:67
 msgid "Mark as watched"
 msgstr "Marcar como visto"
 
-#: lexifluent/library_window_menus.py:68
+#: lexifluent/library_window_menus.py:69
 msgid "Mark the selected video watched without changing its playback percentage"
 msgstr "Marcar el vídeo seleccionado como visto sin cambiar su porcentaje de reproducción"
 
-#: lexifluent/library_settings.py:120
+#: lexifluent/library_settings.py:99
 msgid ""
 "Mark watched after more than this percentage is reached, or at the end of the video. Already "
 "watched entries keep their status."
@@ -2335,16 +2353,16 @@ msgstr ""
 msgid "Marked watched {format_timestamp}"
 msgstr "Marcado como visto: {format_timestamp}"
 
-#: lexifluent/library_window_actions.py:238
+#: lexifluent/library_window_actions.py:229
 #, python-brace-format
 msgid "Marked watched · {title}"
 msgstr "Marcado como visto · {title}"
 
-#: lexifluent/library_sentences.py:55
+#: lexifluent/library_exercise_options.py:42
 msgid "Maximum saved words per sentence"
 msgstr "Máximo de palabras guardadas por frase"
 
-#: lexifluent/library_comprehension_controls.py:56
+#: lexifluent/library_exercise_options.py:65
 msgid "Maximum words from your vocabulary"
 msgstr "Máximo de palabras de tu vocabulario"
 
@@ -2383,7 +2401,7 @@ msgstr "Metadatos aplazados {hours:g} h · {video_id} · {error}"
 msgid "Metadata expired by retention · {video_id} · {removed:,} removed"
 msgstr "Metadatos caducados · {video_id} · {removed:,} eliminados"
 
-#: lexifluent/library_gui.py:55
+#: lexifluent/library_gui.py:56
 msgid "Metadata lookup queue: empty"
 msgstr "Cola de metadatos: vacía"
 
@@ -2397,7 +2415,7 @@ msgstr "Metadatos guardados · {title} · {remaining:,} en cola"
 msgid "Metadata · Queue paused for {minutes} minutes after a failed lookup"
 msgstr "Metadatos · Cola en pausa durante {minutes} minutos tras una consulta fallida"
 
-#: lexifluent/library_window_actions.py:181
+#: lexifluent/library_window_actions.py:172
 #, python-brace-format
 msgid "Metadata · Retrying {released:,} deferred item(s) with updated browser cookies"
 msgstr "Metadatos · Reintentando {released:,} elementos aplazados con las cookies actualizadas"
@@ -2407,17 +2425,17 @@ msgstr "Metadatos · Reintentando {released:,} elementos aplazados con las cooki
 msgid "Metadata · {message}"
 msgstr "Metadatos · {message}"
 
-#: lexifluent/library_gui.py:61
+#: lexifluent/library_gui.py:62
 #, python-brace-format
 msgid "Metadata: {deferred:,} deferred · retry {retry}"
 msgstr "Metadatos: {deferred:,} aplazados · nuevo intento: {retry}"
 
-#: lexifluent/library_gui.py:58
+#: lexifluent/library_gui.py:59
 #, python-brace-format
 msgid "Metadata: {ready:,} queued{deferred} · ≤1/min"
 msgstr "Metadatos: {ready:,} en cola{deferred} · ≤1/min"
 
-#: lexifluent/library_comprehension_controls.py:176
+#: lexifluent/library_comprehension_controls.py:104
 msgid "Missing"
 msgstr "Falta"
 
@@ -2425,7 +2443,7 @@ msgstr "Falta"
 msgid "Missing API profile"
 msgstr "Falta el perfil de API"
 
-#: lexifluent/library_word_order.py:338
+#: lexifluent/library_word_order.py:312
 #, python-brace-format
 msgid "Missing blocks: {blocks}"
 msgstr "Bloques que faltan: {blocks}"
@@ -2437,7 +2455,7 @@ msgstr "Bloques que faltan: {blocks}"
 msgid "Mistakes"
 msgstr "Errores"
 
-#: lexifluent/comprehension.py:70 lexifluent/library_grammar.py:36
+#: lexifluent/comprehension.py:70 lexifluent/library_exercise_options.py:59
 msgid "Mixed"
 msgstr "Variado"
 
@@ -2491,7 +2509,7 @@ msgstr "Mover hacia arriba"
 msgid "Multiple choice"
 msgstr "Opción múltiple"
 
-#: lexifluent/library_comprehension_controls.py:55
+#: lexifluent/library_exercise_options.py:64
 msgid "Multiple-choice questions"
 msgstr "Preguntas de opción múltiple"
 
@@ -2528,24 +2546,23 @@ msgstr "Neutra"
 msgid "Neutral  →  stronger"
 msgstr "Neutra  →  más intensa"
 
-#: lexifluent/library_grammar.py:219
+#: lexifluent/library_grammar.py:176
 msgid "New exercises"
 msgstr "Ejercicios nuevos"
 
-#: lexifluent/library_sentences.py:64
+#: lexifluent/library_exercise_options.py:192
 msgid "New listening round"
 msgstr "Nueva ronda de escucha"
 
-#: lexifluent/library_grammar.py:56 lexifluent/library_practice_controls.py:180
-#: lexifluent/library_word_order.py:60
+#: lexifluent/library_exercise_options.py:199 lexifluent/library_word_order.py:62
 msgid "New round"
 msgstr "Nueva ronda"
 
-#: lexifluent/library_sentences.py:61
+#: lexifluent/library_exercise_options.py:194
 msgid "New sentence round"
 msgstr "Nueva ronda de frases"
 
-#: lexifluent/library_comprehension.py:454
+#: lexifluent/library_comprehension.py:467
 msgid "New text"
 msgstr "Nuevo texto"
 
@@ -2553,7 +2570,7 @@ msgstr "Nuevo texto"
 msgid "New variation"
 msgstr "Nueva variante"
 
-#: lexifluent/library_queued_writing.py:316 lexifluent/library_verb_controls.py:67
+#: lexifluent/library_exercise_options.py:196 lexifluent/library_queued_writing.py:316
 msgid "New verb round"
 msgstr "Nueva ronda de verbos"
 
@@ -2565,7 +2582,7 @@ msgstr "Vídeos nuevos de los canales fijados"
 msgid "News and public life"
 msgstr "Noticias y vida pública"
 
-#: lexifluent/library_comprehension.py:291
+#: lexifluent/library_comprehension.py:304
 msgid "Next"
 msgstr "Siguiente"
 
@@ -2573,7 +2590,7 @@ msgstr "Siguiente"
 msgid "Next correction →"
 msgstr "Siguiente corrección →"
 
-#: lexifluent/library_word_order.py:56 lexifluent/library_word_order.py:343
+#: lexifluent/library_word_order.py:58 lexifluent/library_word_order.py:317
 msgid "Next question"
 msgstr "Siguiente pregunta"
 
@@ -2582,7 +2599,7 @@ msgstr "Siguiente pregunta"
 msgid "Next question →"
 msgstr "Siguiente pregunta →"
 
-#: lexifluent/library_comprehension_progress.py:42 lexifluent/library_grammar.py:219
+#: lexifluent/library_comprehension_progress.py:42 lexifluent/library_grammar.py:176
 #: lexifluent/library_practice_progress.py:184 lexifluent/library_sentence_progress.py:38
 msgid "Next review"
 msgstr "Próximo repaso"
@@ -2630,7 +2647,7 @@ msgstr ""
 "Workers Free no requiere tarjeta. El texto y la transcripción comparten 10.000 neuronas al día. "
 "La cuota se renueva a las 00:00 UTC. Usa tu ID de cuenta y un token de API de Workers AI."
 
-#: lexifluent/library_ai_settings.py:267 lexifluent/library_workspaces.py:123
+#: lexifluent/library_ai_settings.py:267 lexifluent/library_workspaces.py:144
 msgid "No changes to save."
 msgstr "No hay cambios que guardar."
 
@@ -2648,7 +2665,7 @@ msgstr ""
 "Ningún verbo revisado de tu vocabulario coincide con los filtros. Guarda verbos en neerlandés o "
 "incluye los verbos iniciales."
 
-#: lexifluent/library_settings.py:163
+#: lexifluent/library_settings.py:142
 msgid "No cutoff"
 msgstr "Sin fecha límite"
 
@@ -2660,7 +2677,7 @@ msgstr "No hay datos para esta vista"
 msgid "No graded answers"
 msgstr "No hay respuestas evaluadas"
 
-#: lexifluent/library_grammar.py:189
+#: lexifluent/library_grammar.py:146
 msgid "No grammar exercises are due for this topic."
 msgstr "No hay ejercicios de gramática pendientes para este tema."
 
@@ -2683,11 +2700,11 @@ msgstr "{seconds} s sin actualizar"
 msgid "No usable response. Check that the selected model is available for this account."
 msgstr "Respuesta no válida. Comprueba que el modelo seleccionado esté disponible para esta cuenta."
 
-#: lexifluent/library_word_quiz.py:291
+#: lexifluent/library_word_quiz.py:295
 msgid "No words ready yet"
 msgstr "Aún no hay palabras listas"
 
-#: lexifluent/library_sentence_review.py:364
+#: lexifluent/library_sentence_review.py:372
 msgid "Not answered"
 msgstr "Sin responder"
 
@@ -2699,7 +2716,7 @@ msgstr "Sin descargar"
 msgid "Not graded"
 msgstr "Sin evaluar"
 
-#: lexifluent/library_word_quiz.py:453
+#: lexifluent/library_word_quiz.py:457
 msgid "Not quite"
 msgstr "Casi"
 
@@ -2723,7 +2740,7 @@ msgstr "Avisarme de los vídeos nuevos"
 msgid "Number"
 msgstr "Número"
 
-#: lexifluent/library_gui.py:607
+#: lexifluent/library_gui.py:610
 msgid "OTHER CHANNELS"
 msgstr "OTROS CANALES"
 
@@ -2774,7 +2791,7 @@ msgstr ""
 msgid "Open"
 msgstr "Abierta"
 
-#: lexifluent/library_window_menus.py:129
+#: lexifluent/library_window_menus.py:130
 msgid "Open lexifluent"
 msgstr "Abrir lexifluent"
 
@@ -2782,11 +2799,11 @@ msgstr "Abrir lexifluent"
 msgid "Open library"
 msgstr "Abrir biblioteca"
 
-#: lexifluent/library_window_menus.py:65
+#: lexifluent/library_window_menus.py:66
 msgid "Open on YouTube"
 msgstr "Abrir en YouTube"
 
-#: lexifluent/library_comprehension_controls.py:56 lexifluent/library_comprehension_progress.py:76
+#: lexifluent/library_comprehension_progress.py:76 lexifluent/library_exercise_options.py:65
 msgid "Open questions"
 msgstr "Preguntas abiertas"
 
@@ -2798,11 +2815,11 @@ msgstr "Abrir carpeta compartida de modelos"
 msgid "Open source"
 msgstr "Abrir fuente"
 
-#: lexifluent/library_workspaces.py:145
+#: lexifluent/library_workspaces.py:166
 msgid "Opening AI providers…"
 msgstr "Abriendo proveedores de IA…"
 
-#: lexifluent/library_workspaces.py:248
+#: lexifluent/library_workspaces.py:270
 msgid "Opening Practice…"
 msgstr "Abriendo los ejercicios…"
 
@@ -2814,7 +2831,7 @@ msgstr "Abriendo el capítulo en mpv…"
 msgid "Opening mpv…"
 msgstr "Abriendo mpv…"
 
-#: lexifluent/library_gui.py:506
+#: lexifluent/library_gui.py:509
 msgid "Opening saved word in mpv…"
 msgstr "Abriendo la palabra guardada en mpv…"
 
@@ -2831,7 +2848,7 @@ msgstr "Grabación de voz local opcional"
 msgid "Or select a hosted transcription service in {providers}."
 msgstr "También puedes elegir un servicio de transcripción en línea en {providers}."
 
-#: lexifluent/library_word_order.py:324
+#: lexifluent/library_word_order.py:298
 #, python-brace-format
 msgid "Order score: {score:.0%}"
 msgstr "Puntuación del orden: {score:.0%}"
@@ -2860,7 +2877,7 @@ msgstr "Archivos en disco"
 msgid "Output tokens"
 msgstr "Tokens de salida"
 
-#: lexifluent/library_practice.py:216 lexifluent/library_practice_progress.py:167
+#: lexifluent/library_practice.py:211 lexifluent/library_practice_progress.py:167
 msgid "Overall"
 msgstr "Total"
 
@@ -2877,12 +2894,12 @@ msgstr "De pago"
 msgid "Paragraph {paragraph}"
 msgstr "Párrafo {paragraph}"
 
-#: lexifluent/library_comprehension_controls.py:177
+#: lexifluent/library_comprehension_controls.py:105
 #, python-brace-format
 msgid "Paragraph {paragraph}: ‘{quote}’"
 msgstr "Párrafo {paragraph}: «{quote}»"
 
-#: lexifluent/library_comprehension_controls.py:55
+#: lexifluent/library_exercise_options.py:64
 msgid "Paragraphs"
 msgstr "Párrafos"
 
@@ -2909,7 +2926,7 @@ msgstr ""
 "aciertos cuenta las frases totalmente correctas. Se excluyen las respuestas pendientes y las "
 "reportadas. El significado y la forma de las palabras guardadas se evalúan por separado."
 
-#: lexifluent/library_sentences.py:170
+#: lexifluent/library_sentences.py:90
 #, python-brace-format
 msgid "Partial score: {score:.0%}"
 msgstr "Puntuación parcial: {score:.0%}"
@@ -2926,11 +2943,11 @@ msgstr "Participio"
 msgid "Particles and postpositions"
 msgstr "Partículas y posposiciones"
 
-#: lexifluent/library_comprehension_controls.py:167
+#: lexifluent/library_comprehension_controls.py:95
 msgid "Partly understood"
 msgstr "Comprensión parcial"
 
-#: lexifluent/library_practice.py:169
+#: lexifluent/practice_tracks.py:155
 msgid "Passages"
 msgstr "Textos"
 
@@ -2958,7 +2975,7 @@ msgstr "Pega el enlace de un vídeo, el enlace de un canal o un @usuario."
 msgid "Pattern"
 msgstr "Patrón"
 
-#: lexifluent/library_window_actions.py:414 lexifluent/library_window_menus.py:71
+#: lexifluent/library_window_actions.py:405 lexifluent/library_window_menus.py:72
 msgid "Pause current pipeline"
 msgstr "Pausar el proceso actual"
 
@@ -2987,15 +3004,15 @@ msgstr "Tiempos compuestos"
 msgid "Phrase and clause order"
 msgstr "Orden de grupos de palabras y oraciones"
 
-#: lexifluent/library_window_actions.py:422 lexifluent/library_window_menus.py:55
+#: lexifluent/library_window_actions.py:413 lexifluent/library_window_menus.py:56
 msgid "Pin selected channel"
 msgstr "Fijar el canal seleccionado"
 
-#: lexifluent/library_window_actions.py:455
+#: lexifluent/library_window_actions.py:446
 msgid "Pin to quick access"
 msgstr "Fijar en el acceso rápido"
 
-#: lexifluent/library_window_actions.py:434
+#: lexifluent/library_window_actions.py:425
 msgid "Pinned channels"
 msgstr "Canales fijados"
 
@@ -3054,7 +3071,7 @@ msgstr "Programado"
 msgid "Play occurrence"
 msgstr "Reproducir la aparición"
 
-#: lexifluent/library_window_menus.py:63
+#: lexifluent/library_window_menus.py:64
 msgid "Play selected"
 msgstr "Reproducir la selección"
 
@@ -3105,7 +3122,7 @@ msgstr "Plural"
 msgid "Possessives"
 msgstr "Posesivos"
 
-#: lexifluent/ai_profiles.py:225 lexifluent/library_gui.py:275
+#: lexifluent/ai_profiles.py:225 lexifluent/library_gui.py:277
 msgid "Practice"
 msgstr "Práctica"
 
@@ -3117,11 +3134,11 @@ msgstr "Calendario de práctica: un turquesa más intenso indica más respuestas
 msgid "Practice activity over the last seven days, in questions answered"
 msgstr "Actividad de los últimos siete días, medida en preguntas respondidas"
 
-#: lexifluent/library_window_menus.py:131
+#: lexifluent/library_window_menus.py:132
 msgid "Practice activity…"
 msgstr "Actividad de práctica…"
 
-#: lexifluent/library_word_quiz.py:293 lexifluent/library_written.py:234
+#: lexifluent/library_word_quiz.py:297 lexifluent/library_written.py:240
 msgid "Practice early"
 msgstr "Practicar antes del repaso programado"
 
@@ -3129,7 +3146,7 @@ msgstr "Practicar antes del repaso programado"
 msgid "Practice now"
 msgstr "Practicar ahora"
 
-#: lexifluent/library_word_quiz.py:317
+#: lexifluent/library_word_quiz.py:321
 msgid "Practice paused"
 msgstr "Práctica en pausa"
 
@@ -3137,40 +3154,40 @@ msgstr "Práctica en pausa"
 msgid "Practice voices"
 msgstr "Voces para practicar"
 
-#: lexifluent/library_window_menus.py:130
+#: lexifluent/library_window_menus.py:131
 msgid "Practice…"
 msgstr "Práctica…"
 
-#: lexifluent/library_sentences.py:120
+#: lexifluent/library_sentences.py:40
 msgid "Practise this grammar…"
 msgstr "Practicar este punto de gramática…"
 
-#: lexifluent/library_sentences.py:169
+#: lexifluent/library_sentences.py:89
 msgid "Practised: "
 msgstr "Practicado: "
 
-#: lexifluent/library_settings.py:173
+#: lexifluent/library_settings.py:152
 msgid "Preferred video resolution"
 msgstr "Resolución de vídeo preferida"
 
-#: lexifluent/library_written.py:390
+#: lexifluent/library_written.py:396
 msgid "Preparation cancelled."
 msgstr "Preparación cancelada."
 
-#: lexifluent/library_comprehension.py:207 lexifluent/library_comprehension.py:211
-#: lexifluent/library_comprehension.py:215 lexifluent/library_comprehension.py:230
+#: lexifluent/library_comprehension.py:217 lexifluent/library_comprehension.py:221
+#: lexifluent/library_comprehension.py:225 lexifluent/library_comprehension.py:240
 msgid "Preparation failed"
 msgstr "Error durante la preparación"
 
-#: lexifluent/library_comprehension.py:237
+#: lexifluent/library_comprehension.py:247
 msgid "Preparation paused"
 msgstr "Preparación en pausa"
 
-#: lexifluent/library_word_order.py:105
+#: lexifluent/library_exercise_options.py:198
 msgid "Prepare new round"
 msgstr "Preparar una ronda nueva"
 
-#: lexifluent/library_comprehension_controls.py:68
+#: lexifluent/library_exercise_options.py:199
 msgid "Prepare new text"
 msgstr "Preparar un texto nuevo"
 
@@ -3190,7 +3207,7 @@ msgstr "Preparando un texto con las preguntas solicitadas…"
 msgid "Preparing and checking speech clips…"
 msgstr "Preparando y comprobando los fragmentos de audio…"
 
-#: lexifluent/library_written.py:185
+#: lexifluent/library_written.py:190
 msgid "Preparing and checking your exercises."
 msgstr "Estamos preparando y revisando tus ejercicios."
 
@@ -3209,7 +3226,7 @@ msgstr "Preparando y revisando {len} pares de frases…"
 msgid "Preparing and checking {len} verb exercises…"
 msgstr "Preparando y revisando {len} ejercicios de verbos…"
 
-#: lexifluent/library_word_order.py:237
+#: lexifluent/library_comprehension.py:275 lexifluent/library_word_order.py:211
 msgid "Preparing audio…"
 msgstr "Preparando el audio…"
 
@@ -3217,7 +3234,7 @@ msgstr "Preparando el audio…"
 msgid "Preparing checked replacement questions…"
 msgstr "Preparando preguntas de reemplazo verificadas…"
 
-#: lexifluent/library_comprehension_controls.py:190
+#: lexifluent/library_comprehension_controls.py:118
 msgid "Preparing correction…"
 msgstr "Preparando la corrección…"
 
@@ -3231,7 +3248,7 @@ msgstr "Preparando el audio…"
 msgid "Preparing pipeline"
 msgstr "Preparando el proceso"
 
-#: lexifluent/library_word_order.py:171 lexifluent/word_order_service.py:125
+#: lexifluent/library_word_order.py:145 lexifluent/word_order_service.py:125
 msgid "Preparing sentence builds…"
 msgstr "Preparando los ejercicios de construcción de frases…"
 
@@ -3239,7 +3256,7 @@ msgstr "Preparando los ejercicios de construcción de frases…"
 msgid "Preparing speech translation"
 msgstr "Preparando la traducción del habla"
 
-#: lexifluent/library_comprehension.py:164
+#: lexifluent/library_comprehension.py:173
 msgid "Preparing text…"
 msgstr "Preparando el texto…"
 
@@ -3265,7 +3282,7 @@ msgstr "Preparando la voz: {value}{progress}"
 msgid "Preparing voice: {value}…"
 msgstr "Preparando la voz: {value}…"
 
-#: lexifluent/library_word_quiz.py:248
+#: lexifluent/library_word_quiz.py:252
 msgid "Preparing your round…"
 msgstr "Preparando tu ronda…"
 
@@ -3274,7 +3291,7 @@ msgstr "Preparando tu ronda…"
 msgid "Preparing {name} for this sentence…"
 msgstr "Preparando {name} para esta frase…"
 
-#: lexifluent/library_practice_ready.py:227 lexifluent/library_written.py:184
+#: lexifluent/library_practice_ready.py:205 lexifluent/library_written.py:189
 #, python-brace-format
 msgid "Preparing {value}…"
 msgstr "Preparando {value}…"
@@ -3288,8 +3305,8 @@ msgstr "Preparando {voice} · {idx}/{total} · {speed}"
 msgid "Preparing · Download · Audio · Speech-to-text · Translation · Final files"
 msgstr "Preparación · Descarga · Audio · Transcripción · Traducción · Archivos finales"
 
-#: lexifluent/library_preparation.py:22 lexifluent/library_word_quiz.py:248
-#: lexifluent/library_written.py:185 lexifluent/practice_ready.py:373
+#: lexifluent/library_preparation.py:22 lexifluent/library_word_quiz.py:252
+#: lexifluent/library_written.py:190 lexifluent/practice_ready.py:381
 msgid "Preparing…"
 msgstr "Preparando…"
 
@@ -3341,7 +3358,7 @@ msgstr "Nombre del perfil"
 msgid "Profile name (optional)"
 msgstr "Nombre del perfil (opcional)"
 
-#: lexifluent/library_practice.py:232
+#: lexifluent/library_practice.py:227
 msgid "Progress"
 msgstr "Progreso"
 
@@ -3374,7 +3391,7 @@ msgstr "Proveedor temporalmente no disponible. Inténtalo más tarde."
 msgid "Published"
 msgstr "Publicado"
 
-#: lexifluent/library_settings.py:176
+#: lexifluent/library_settings.py:155
 msgid "Published since"
 msgstr "Publicado desde"
 
@@ -3391,11 +3408,11 @@ msgstr "Entorno de Python"
 msgid "Question"
 msgstr "Pregunta"
 
-#: lexifluent/library_word_quiz.py:520
+#: lexifluent/library_word_quiz.py:524
 msgid "Question reported · excluded from grading"
 msgstr "Pregunta reportada · excluida de la evaluación"
 
-#: lexifluent/library_sentence_review.py:375
+#: lexifluent/library_sentence_review.py:383
 #, python-brace-format
 msgid "Question {ordinal} · {title}{consulted}"
 msgstr "Pregunta {ordinal} · {title}{consulted}"
@@ -3404,7 +3421,7 @@ msgstr "Pregunta {ordinal} · {title}{consulted}"
 msgid "Questions"
 msgstr "Preguntas"
 
-#: lexifluent/library_queued_writing.py:30 lexifluent/library_sentence_review.py:292
+#: lexifluent/library_queued_writing.py:30 lexifluent/library_sentence_review.py:300
 msgid "Questions and corrections"
 msgstr "Preguntas y correcciones"
 
@@ -3412,7 +3429,7 @@ msgstr "Preguntas y correcciones"
 msgid "Questions graded per day"
 msgstr "Preguntas evaluadas por día"
 
-#: lexifluent/library_word_order.py:102
+#: lexifluent/library_exercise_options.py:55
 msgid "Questions per round"
 msgstr "Preguntas por ronda"
 
@@ -3441,7 +3458,7 @@ msgstr "¿Cerrar Lexifluent e iniciar la actualización ahora?"
 msgid "Read aloud"
 msgstr "Leer en voz alta"
 
-#: lexifluent/library_comprehension.py:85
+#: lexifluent/library_comprehension.py:88
 msgid "Read or listen to a passage and answer the questions."
 msgstr "Lee o escucha un texto y responde a las preguntas."
 
@@ -3449,7 +3466,11 @@ msgstr "Lee o escucha un texto y responde a las preguntas."
 msgid "Read passage aloud"
 msgstr "Leer el texto en voz alta"
 
-#: lexifluent/practice_tracks.py:91
+#: lexifluent/library_exercise_settings.py:75
+msgid "Read questions and answers aloud automatically."
+msgstr "Leer automáticamente en voz alta las preguntas y las respuestas."
+
+#: lexifluent/practice_tracks.py:93
 msgid "Reading"
 msgstr "Lectura"
 
@@ -3483,7 +3504,7 @@ msgstr "El tiempo de lectura se detiene mientras el puntero está sobre la notif
 msgid "Reading timestamped transcript"
 msgstr "Leyendo la transcripción con marcas de tiempo"
 
-#: lexifluent/library_gui.py:329 lexifluent/library_practice_labels.py:13
+#: lexifluent/library_gui.py:332 lexifluent/library_practice_labels.py:13
 #: lexifluent/library_requests.py:90 lexifluent/library_vocabulary.py:163
 #: lexifluent/library_window_support.py:335 lexifluent/library_window_support.py:491
 msgid "Ready"
@@ -3520,7 +3541,7 @@ msgstr "Recibidos"
 msgid "Received {size} bytes"
 msgstr "{size} bytes recibidos"
 
-#: lexifluent/library_settings.py:175
+#: lexifluent/library_settings.py:154
 msgid "Recent history"
 msgstr "Historial reciente"
 
@@ -3599,11 +3620,11 @@ msgstr "Quitar"
 msgid "Remove download and yields?"
 msgstr "¿Eliminar la descarga y los archivos generados?"
 
-#: lexifluent/library_window_menus.py:78
+#: lexifluent/library_window_menus.py:79
 msgid "Remove download and yields…"
 msgstr "Eliminar la descarga y los archivos generados…"
 
-#: lexifluent/library_window_menus.py:90
+#: lexifluent/library_window_menus.py:91
 msgid ""
 "Remove downloads and generated files for all current filter matches. Choose Watched to reclaim "
 "space while keeping watch history."
@@ -3628,11 +3649,11 @@ msgstr "Eliminar las descargas filtradas"
 msgid "Remove filtered downloads?"
 msgstr "¿Eliminar las descargas filtradas?"
 
-#: lexifluent/library_window_menus.py:87
+#: lexifluent/library_window_menus.py:88
 msgid "Remove filtered downloads…"
 msgstr "Eliminar las descargas filtradas…"
 
-#: lexifluent/library_window_actions.py:259
+#: lexifluent/library_window_actions.py:250
 msgid "Remove from Added videos"
 msgstr "Quitar de Vídeos añadidos"
 
@@ -3640,7 +3661,7 @@ msgstr "Quitar de Vídeos añadidos"
 msgid "Remove profile"
 msgstr "Eliminar perfil"
 
-#: lexifluent/library_window_menus.py:82
+#: lexifluent/library_window_menus.py:83
 msgid ""
 "Remove the selected download and all generated files (Shift+Delete). Download and watch history "
 "stay in the catalog."
@@ -3666,7 +3687,7 @@ msgstr "Eliminados"
 msgid "Removed {videos} download(s) and {files} file(s)."
 msgstr "Descargas eliminadas: {videos}. Archivos eliminados: {files}."
 
-#: lexifluent/library_window_menus.py:80
+#: lexifluent/library_window_menus.py:81
 msgid "Remove…"
 msgstr "Eliminar…"
 
@@ -3712,7 +3733,7 @@ msgstr "Usa estos valores iniciales para los ajustes de expresión. Se conserva 
 msgid "Replay is processing · checking downloaded duration before transcription"
 msgstr "Procesando la repetición · verificando la duración descargada antes de transcribir"
 
-#: lexifluent/library_word_order.py:58
+#: lexifluent/library_word_order.py:60
 msgid "Replay moves"
 msgstr "Reproducir los movimientos"
 
@@ -3728,7 +3749,7 @@ msgstr "Volver a ejecutar el proceso"
 msgid "Replay word"
 msgstr "Volver a escuchar la palabra"
 
-#: lexifluent/library_word_order.py:59
+#: lexifluent/library_word_order.py:61
 msgid "Report exercise"
 msgstr "Reportar el ejercicio"
 
@@ -3736,20 +3757,20 @@ msgstr "Reportar el ejercicio"
 msgid "Report exercise / correction"
 msgstr "Reportar el ejercicio o la corrección"
 
-#: lexifluent/library_word_quiz.py:164
+#: lexifluent/library_word_quiz.py:169
 msgid "Report question"
 msgstr "Reportar la pregunta"
 
-#: lexifluent/library_comprehension.py:493 lexifluent/library_comprehension_view.py:198
+#: lexifluent/library_comprehension.py:506 lexifluent/library_comprehension_view.py:198
 msgid "Report text or question"
 msgstr "Reportar el texto o la pregunta"
 
 #: lexifluent/library_comprehension_progress.py:92 lexifluent/library_practice_labels.py:15
-#: lexifluent/library_sentence_review.py:355 lexifluent/library_sentence_review.py:358
+#: lexifluent/library_sentence_review.py:363 lexifluent/library_sentence_review.py:366
 msgid "Reported"
 msgstr "Reportado"
 
-#: lexifluent/library_window_menus.py:107
+#: lexifluent/library_window_menus.py:108
 msgid "Reset column layout"
 msgstr "Restablecer el diseño de las columnas"
 
@@ -3761,15 +3782,15 @@ msgstr "Restablecer este control a su valor neutro"
 msgid "Reset this group"
 msgstr "Restablecer este grupo"
 
-#: lexifluent/library_window_menus.py:108
+#: lexifluent/library_window_menus.py:109
 msgid "Reset video inspector size"
 msgstr "Restablecer el tamaño del panel de detalles de vídeo"
 
-#: lexifluent/library_settings.py:174
+#: lexifluent/library_settings.py:153
 msgid "Resolution fallback"
 msgstr "Resoluciones alternativas"
 
-#: lexifluent/library_gui.py:282
+#: lexifluent/library_gui.py:285
 msgid "Resources"
 msgstr "Recursos"
 
@@ -3781,7 +3802,7 @@ msgstr "Reiniciar"
 msgid "Restart full practice"
 msgstr "Reiniciar la práctica completa"
 
-#: lexifluent/library_window_actions.py:414
+#: lexifluent/library_window_actions.py:405
 msgid "Resume current pipeline"
 msgstr "Reanudar el proceso actual"
 
@@ -3789,13 +3810,13 @@ msgstr "Reanudar el proceso actual"
 msgid "Resume full practice"
 msgstr "Reanudar la práctica completa"
 
-#: lexifluent/library_comprehension_view.py:197 lexifluent/library_word_order.py:230
+#: lexifluent/library_comprehension_view.py:197 lexifluent/library_word_order.py:204
 msgid "Resume previous round"
 msgstr "Reanudar la ronda anterior"
 
-#: lexifluent/library_grammar.py:55 lexifluent/library_word_quiz.py:294
-#: lexifluent/library_word_quiz.py:309 lexifluent/library_word_quiz.py:317
-#: lexifluent/library_written.py:234 lexifluent/library_written.py:385
+#: lexifluent/library_grammar.py:30 lexifluent/library_word_quiz.py:298
+#: lexifluent/library_word_quiz.py:313 lexifluent/library_word_quiz.py:321
+#: lexifluent/library_written.py:240 lexifluent/library_written.py:391
 msgid "Resume round"
 msgstr "Reanudar la ronda"
 
@@ -3808,7 +3829,7 @@ msgstr "Reanudando el proceso interrumpido…"
 msgid "Resuming · {value}"
 msgstr "Reanudando · {value}"
 
-#: lexifluent/library_window_actions.py:186
+#: lexifluent/library_window_actions.py:177
 #, python-brace-format
 msgid "Retention · Removed {pruned:,} dated remote-only video(s)"
 msgstr "Conservación · Se eliminaron {pruned:,} vídeos antiguos sin archivos locales"
@@ -3818,12 +3839,12 @@ msgstr "Conservación · Se eliminaron {pruned:,} vídeos antiguos sin archivos 
 msgid "Retry at {when}"
 msgstr "Reintento a las {when}"
 
-#: lexifluent/library_written.py:282 lexifluent/library_written.py:376
+#: lexifluent/library_written.py:288 lexifluent/library_written.py:382
 msgid "Retry checking"
 msgstr "Volver a intentar la comprobación"
 
 #: lexifluent/library_comprehension_view.py:196 lexifluent/library_queued_writing.py:220
-#: lexifluent/library_sentence_review.py:359
+#: lexifluent/library_sentence_review.py:367
 msgid "Retry correction"
 msgstr "Volver a intentar la corrección"
 
@@ -3835,15 +3856,15 @@ msgstr "Reintentar las consultas o ampliaciones fallidas"
 msgid "Retry translation · Alt+E"
 msgstr "Reintentar traducción · Alt+E"
 
-#: lexifluent/library_word_quiz.py:300
+#: lexifluent/library_word_quiz.py:304
 msgid "Return to Word quiz to continue."
 msgstr "Vuelve al cuestionario de vocabulario para continuar."
 
-#: lexifluent/library_comprehension.py:223
+#: lexifluent/library_comprehension.py:233
 msgid "Return to begin."
 msgstr "Pulsa Intro para empezar."
 
-#: lexifluent/library_written.py:241
+#: lexifluent/library_written.py:247
 #, python-brace-format
 msgid "Return to {tab_name} to continue."
 msgstr "Vuelve a {tab_name} para continuar."
@@ -3864,7 +3885,7 @@ msgstr "Ver correcciones"
 msgid "Review pending corrections"
 msgstr "Ver correcciones pendientes"
 
-#: lexifluent/library_comprehension_controls.py:167
+#: lexifluent/library_comprehension_controls.py:95
 msgid "Review the explanation"
 msgstr "Ver la explicación"
 
@@ -3876,17 +3897,16 @@ msgstr "Revisando las preguntas señaladas por la verificación independiente…
 msgid "Rewrite a Dutch sentence for a new subject, tense or situation."
 msgstr "Reescribe una frase en neerlandés para otro sujeto, tiempo o situación."
 
-#: lexifluent/library_comprehension.py:447 lexifluent/library_word_order.py:245
-#: lexifluent/library_word_quiz.py:553
+#: lexifluent/library_comprehension.py:460 lexifluent/library_word_order.py:219
+#: lexifluent/library_word_quiz.py:557
 msgid "Round complete"
 msgstr "Ronda completada"
 
-#: lexifluent/library_practice_controls.py:190
+#: lexifluent/library_exercise_options.py:37
 msgid "Round length"
 msgstr "Duración de la ronda"
 
-#: lexifluent/library_comprehension_controls.py:82 lexifluent/library_grammar.py:62
-#: lexifluent/library_practice_controls.py:208 lexifluent/library_word_order.py:97
+#: lexifluent/library_exercise_options.py:198 lexifluent/library_exercise_options.py:200
 msgid "Round options"
 msgstr "Opciones de la ronda"
 
@@ -3894,7 +3914,7 @@ msgstr "Opciones de la ronda"
 msgid "Round reviewed"
 msgstr "Ronda revisada"
 
-#: lexifluent/library_queued_writing.py:315 lexifluent/library_word_quiz.py:553
+#: lexifluent/library_queued_writing.py:315 lexifluent/library_word_quiz.py:557
 msgid "Round saved"
 msgstr "Ronda guardada"
 
@@ -3927,7 +3947,7 @@ msgstr "Guarda y traduce algunas palabras antes de practicar con frases."
 msgid "Save cancelled. Changes are still unsaved."
 msgstr "Se canceló el guardado. Los cambios siguen sin guardarse."
 
-#: lexifluent/library_practice_ready.py:172 lexifluent/word_order_service.py:42
+#: lexifluent/library_practice_ready.py:154 lexifluent/word_order_service.py:42
 msgid "Save some words with translations first."
 msgstr "Guarda primero algunas palabras con su traducción."
 
@@ -3939,7 +3959,7 @@ msgstr "Clics guardados"
 msgid "Saved meaning"
 msgstr "Significado guardado"
 
-#: lexifluent/library_sentences.py:58
+#: lexifluent/library_exercise_options.py:43
 msgid ""
 "Saved words appear in new forms and situations.\n"
 "Other words are included naturally."
@@ -3980,7 +4000,7 @@ msgstr ""
 msgid "Scanned at {time}"
 msgstr "Escaneo a las {time}"
 
-#: lexifluent/library_settings.py:184
+#: lexifluent/library_settings.py:163
 msgid ""
 "Scheduled checks run while the app is open or living in the system tray. Automatic startup is "
 "per-user and needs no administrator rights. Recent history applies independently to Videos and "
@@ -3993,7 +4013,7 @@ msgstr ""
 "omiten los Shorts. Las entradas antiguas en línea sin actividad se eliminan. Se conservan los "
 "historiales de descargas, reproducción y eliminaciones."
 
-#: lexifluent/library_gui.py:396
+#: lexifluent/library_gui.py:399
 msgid "Search title, channel, or YouTube ID…"
 msgstr "Buscar por título, canal o ID de YouTube…"
 
@@ -4001,7 +4021,7 @@ msgstr "Buscar por título, canal o ID de YouTube…"
 msgid "Search words, meanings, or dictionary forms…"
 msgstr "Buscar palabras, significados o formas de diccionario…"
 
-#: lexifluent/library_settings.py:134
+#: lexifluent/library_settings.py:113
 msgid "Seconds to seek backward/forward with mpv's Left/Right arrows. Applies to newly opened players."
 msgstr ""
 "Segundos que retroceden o avanzan las flechas izquierda y derecha en mpv. Se aplica a los "
@@ -4030,7 +4050,7 @@ msgstr ""
 "Selecciona el nombre de un proveedor para consultar los detalles actuales del plan. Cada perfil "
 "necesita una clave de su proveedor."
 
-#: lexifluent/library_gui.py:655 lexifluent/library_gui.py:676 lexifluent/library_window_actions.py:434
+#: lexifluent/library_gui.py:658 lexifluent/library_gui.py:679 lexifluent/library_window_actions.py:425
 msgid "Select a tracked channel first."
 msgstr "Selecciona primero un canal que sigas."
 
@@ -4073,21 +4093,21 @@ msgstr ""
 msgid "Sent"
 msgstr "Enviados"
 
-#: lexifluent/library_sentence_review.py:292
+#: lexifluent/library_sentence_review.py:300
 msgid "Sentence question history"
 msgstr "Historial de preguntas de frases"
 
-#: lexifluent/library_sentences.py:79
+#: lexifluent/library_exercise_options.py:194
 msgid "Sentence round options"
 msgstr "Opciones de la ronda de frases"
 
-#: lexifluent/library_sentences.py:205
+#: lexifluent/library_sentences.py:123
 msgid "Sentence translations"
 msgstr "Traducción de frases"
 
-#: lexifluent/library_practice.py:167 lexifluent/library_practice.py:221
+#: lexifluent/library_exercise_options.py:41 lexifluent/library_practice.py:216
 #: lexifluent/library_practice_activity.py:112 lexifluent/library_sentence_progress.py:36
-#: lexifluent/library_sentences.py:55 lexifluent/practice_tracks.py:96
+#: lexifluent/practice_tracks.py:98 lexifluent/practice_tracks.py:153
 msgid "Sentences"
 msgstr "Frases"
 
@@ -4108,7 +4128,7 @@ msgstr "Prefijo separable"
 msgid "Separable verbs"
 msgstr "Verbos separables"
 
-#: lexifluent/library_gui.py:280
+#: lexifluent/library_gui.py:283
 msgid "Settings"
 msgstr "Ajustes"
 
@@ -4116,15 +4136,16 @@ msgstr "Ajustes"
 msgid "Settings changed. Preview again to hear the new version."
 msgstr "Ajustes modificados. Vuelve a reproducir la muestra para oír la nueva versión."
 
-#: lexifluent/library_comprehension_controls.py:48
+#: lexifluent/library_comprehension_controls.py:28
 msgid "Settings for new text"
 msgstr "Ajustes para un texto nuevo"
 
-#: lexifluent/library_workspaces.py:134 lexifluent/library_workspaces.py:192
+#: lexifluent/library_exercise_settings.py:211 lexifluent/library_workspaces.py:155
+#: lexifluent/library_workspaces.py:213
 msgid "Settings saved"
 msgstr "Ajustes guardados"
 
-#: lexifluent/library_balloon.py:83 lexifluent/library_window_menus.py:48
+#: lexifluent/library_balloon.py:83 lexifluent/library_window_menus.py:49
 msgid "Settings…"
 msgstr "Ajustes…"
 
@@ -4145,11 +4166,11 @@ msgstr "Mostrar u ocultar los detalles y capítulos del vídeo"
 msgid "Show translation · Alt+E"
 msgstr "Mostrar traducción · Alt+E"
 
-#: lexifluent/library_gui.py:614
+#: lexifluent/library_gui.py:617
 msgid "Show videos from other channels"
 msgstr "Mostrar vídeos de otros canales"
 
-#: lexifluent/library_gui.py:613
+#: lexifluent/library_gui.py:616
 msgid "Show videos from pinned channels"
 msgstr "Mostrar vídeos de los canales fijados"
 
@@ -4166,7 +4187,7 @@ msgstr "Pretérito simple · onvoltooid verleden tijd"
 msgid "Singular"
 msgstr "Singular"
 
-#: lexifluent/library_verb_controls.py:58
+#: lexifluent/library_exercise_options.py:51
 msgid "Situation"
 msgstr "Situación"
 
@@ -4202,7 +4223,7 @@ msgstr "Vídeos activos o pendientes omitidos:\n"
 msgid "Skipping active or pending video · {video_id}"
 msgstr "Omitiendo vídeo activo o pendiente · {video_id}"
 
-#: lexifluent/library_settings.py:109
+#: lexifluent/library_exercise_settings.py:79
 msgid "Slowdown factor for Listen slowly"
 msgstr "Factor de ralentización para Escuchar despacio"
 
@@ -4234,11 +4255,11 @@ msgstr "Hay que volver a intentar algunas correcciones"
 msgid "Some files or folders were unavailable ({count})."
 msgstr "Algunos archivos o carpetas no estaban disponibles ({count})."
 
-#: lexifluent/practice.py:35 lexifluent/practice_tracks.py:82
+#: lexifluent/practice.py:35 lexifluent/practice_tracks.py:84
 msgid "Sound alike"
 msgstr "Palabras de sonido parecido"
 
-#: lexifluent/practice_tracks.py:82
+#: lexifluent/practice_tracks.py:84
 msgid ""
 "Sound alike\n"
 "Listen and choose"
@@ -4305,7 +4326,7 @@ msgstr "Ejecuciones independientes de la CLI"
 msgid "Start at a paragraph"
 msgstr "Empezar en un párrafo"
 
-#: lexifluent/library_settings.py:165
+#: lexifluent/library_settings.py:144
 msgid "Start quietly in the system tray when I sign in"
 msgstr "Iniciar en la bandeja del sistema al iniciar sesión"
 
@@ -4339,7 +4360,7 @@ msgstr "Iniciando la descarga…"
 msgid "Starting style"
 msgstr "Estilo inicial"
 
-#: lexifluent/library_settings.py:178
+#: lexifluent/library_settings.py:157
 msgid "Startup"
 msgstr "Inicio"
 
@@ -4358,16 +4379,16 @@ msgstr "Estado"
 msgid "Stop"
 msgstr "Detener"
 
-#: lexifluent/library_gui.py:655 lexifluent/library_window_actions.py:462
-#: lexifluent/library_window_menus.py:58
+#: lexifluent/library_gui.py:658 lexifluent/library_window_actions.py:453
+#: lexifluent/library_window_menus.py:59
 msgid "Stop tracking"
 msgstr "Dejar de seguir"
 
-#: lexifluent/library_gui.py:659
+#: lexifluent/library_gui.py:662
 msgid "Stop tracking channel?"
 msgstr "¿Dejar de seguir el canal?"
 
-#: lexifluent/library_gui.py:660
+#: lexifluent/library_gui.py:663
 #, python-brace-format
 msgid "Stop tracking {title}? Downloaded videos remain in the library."
 msgstr "¿Dejar de seguir {title}? Los vídeos descargados permanecen en la biblioteca."
@@ -4411,7 +4432,7 @@ msgstr ""
 "intensidad expresiva si la voz pierde claridad o se corta. Las grabaciones de referencia "
 "permanecen en este equipo."
 
-#: lexifluent/library_practice_labels.py:17 lexifluent/library_verb_controls.py:55
+#: lexifluent/library_exercise_options.py:47 lexifluent/library_practice_labels.py:17
 #: lexifluent/library_verb_progress.py:38
 msgid "Subject"
 msgstr "Sujeto"
@@ -4424,7 +4445,7 @@ msgstr "Sujeto y persona"
 msgid "Subjunctive"
 msgstr "Subjuntivo"
 
-#: lexifluent/library_verb_controls.py:64
+#: lexifluent/library_exercise_options.py:52
 msgid ""
 "Subjunctives use established formal expressions.\n"
 "Only grammatically valid combinations are offered."
@@ -4444,7 +4465,7 @@ msgstr "Enviar y continuar →"
 msgid "Submit answer"
 msgstr "Enviar respuesta"
 
-#: lexifluent/library_comprehension.py:291
+#: lexifluent/library_comprehension.py:304
 msgid "Submit answer and continue"
 msgstr "Enviar la respuesta y continuar"
 
@@ -4523,7 +4544,7 @@ msgstr "Probar {name}"
 msgid "Testing provider…"
 msgstr "Probando el proveedor…"
 
-#: lexifluent/practice_tracks.py:92
+#: lexifluent/practice_tracks.py:94
 msgid "Text and questions"
 msgstr "Texto y preguntas"
 
@@ -4545,7 +4566,7 @@ msgstr "Uso de modelos de texto"
 msgid "Text provider order"
 msgstr "Orden de proveedores de texto"
 
-#: lexifluent/library_comprehension.py:499
+#: lexifluent/library_comprehension.py:512
 msgid "Text reported"
 msgstr "Texto reportado"
 
@@ -4554,11 +4575,11 @@ msgstr "Texto reportado"
 msgid "Text to speech"
 msgstr "Síntesis de voz"
 
-#: lexifluent/library_comprehension_controls.py:53
+#: lexifluent/library_exercise_options.py:63
 msgid "Text type"
 msgstr "Tipo de texto"
 
-#: lexifluent/library_comprehension.py:23
+#: lexifluent/library_comprehension.py:24
 msgid ""
 "The AI providers are busy or have reached their limits. Completed parts are saved. Try again "
 "later or add another provider."
@@ -4584,11 +4605,11 @@ msgstr ""
 "El servidor del modelo está saturado temporalmente. Inténtalo más tarde o selecciona "
 "openrouter/free."
 
-#: lexifluent/library_word_order.py:334
+#: lexifluent/library_word_order.py:308
 msgid "The replay uses the valid order closest to your submission."
 msgstr "La reproducción muestra el orden válido más parecido al que enviaste."
 
-#: lexifluent/library_comprehension.py:208
+#: lexifluent/library_comprehension.py:218
 msgid "The review was incomplete. Try again to recheck the saved draft."
 msgstr "La revisión quedó incompleta. Vuelve a intentarlo para revisar el borrador guardado."
 
@@ -4608,11 +4629,11 @@ msgstr "El modelo seleccionado ya no aparece en la lista. Elige otro."
 msgid "The sentence you heard"
 msgstr "La frase que has oído"
 
-#: lexifluent/comprehension_service.py:199 lexifluent/library_comprehension.py:164
+#: lexifluent/comprehension_service.py:199 lexifluent/library_comprehension.py:173
 msgid "The text and all questions are independently checked."
 msgstr "El texto y todas las preguntas se comprueban de forma independiente."
 
-#: lexifluent/library_comprehension.py:212
+#: lexifluent/library_comprehension.py:222
 msgid "The text and questions did not pass the independent review. Try again for a new draft."
 msgstr ""
 "El texto y las preguntas no pasaron la revisión independiente. Vuelve a intentarlo para obtener "
@@ -4675,7 +4696,7 @@ msgstr ""
 msgid "This model may require credits. Tests and automatic fallback can incur charges."
 msgstr "Este modelo puede requerir créditos. Las pruebas y el cambio automático pueden generar cargos."
 
-#: lexifluent/library_word_order.py:333
+#: lexifluent/library_word_order.py:307
 msgid "This order also works."
 msgstr "Este orden también es válido."
 
@@ -4693,7 +4714,7 @@ msgstr ""
 msgid "This round is still being prepared."
 msgstr "Esta ronda todavía se está preparando."
 
-#: lexifluent/library_comprehension_controls.py:107
+#: lexifluent/library_comprehension_controls.py:40
 #, python-brace-format
 msgid "This round · {mc} multiple-choice · {open} open"
 msgstr "Esta ronda · {mc} de opción múltiple · {open} abiertas"
@@ -4707,7 +4728,7 @@ msgid "Title"
 msgstr "Título"
 
 #: lexifluent/library_practice_labels.py:14 lexifluent/library_sentence_progress.py:42
-#: lexifluent/library_sentence_review.py:358 lexifluent/library_verb_progress.py:39
+#: lexifluent/library_sentence_review.py:366 lexifluent/library_verb_progress.py:39
 msgid "To revisit"
 msgstr "Para repasar"
 
@@ -4715,7 +4736,7 @@ msgstr "Para repasar"
 msgid "Today"
 msgstr "Hoy"
 
-#: lexifluent/library_window_menus.py:57
+#: lexifluent/library_window_menus.py:58
 msgid "Toggle automatic download"
 msgstr "Activar o desactivar la descarga automática"
 
@@ -4748,11 +4769,11 @@ msgstr "Tono e intención"
 msgid "Total tokens"
 msgstr "Total de tokens"
 
-#: lexifluent/library_window_menus.py:54
+#: lexifluent/library_window_menus.py:55
 msgid "Track channel…"
 msgstr "Seguir canal…"
 
-#: lexifluent/library_practice.py:170
+#: lexifluent/library_practice.py:168
 msgid "Tracking"
 msgstr "Seguimiento"
 
@@ -4798,7 +4819,7 @@ msgstr "Detalles de transferencias"
 msgid "Transfer history"
 msgstr "Historial de transferencias"
 
-#: lexifluent/library_sentences.py:147
+#: lexifluent/library_sentences.py:67
 #, python-brace-format
 msgid "Translate the whole sentence into {target}."
 msgstr "Traduce la frase completa. Idioma de destino: {target}."
@@ -4859,14 +4880,14 @@ msgstr "Traducción, revisión y ejercicios"
 msgid "Travel and directions"
 msgstr "Viajes e indicaciones"
 
-#: lexifluent/library_comprehension.py:254 lexifluent/library_word_quiz.py:293
-#: lexifluent/library_word_quiz.py:309 lexifluent/library_word_quiz.py:317
-#: lexifluent/library_workspaces.py:35 lexifluent/library_written.py:234
-#: lexifluent/library_written.py:385
+#: lexifluent/library_comprehension.py:264 lexifluent/library_word_quiz.py:297
+#: lexifluent/library_word_quiz.py:313 lexifluent/library_word_quiz.py:321
+#: lexifluent/library_workspaces.py:36 lexifluent/library_written.py:240
+#: lexifluent/library_written.py:391
 msgid "Try again"
 msgstr "Volver a intentar"
 
-#: lexifluent/library_settings.py:150
+#: lexifluent/library_settings.py:129
 msgid ""
 "Try this resolution, the next lower option, higher resolutions, then remaining lower ones. "
 "Applies to future downloads; existing videos are reused."
@@ -4878,15 +4899,15 @@ msgstr ""
 msgid "Type"
 msgstr "Tipo"
 
-#: lexifluent/library_practice_controls.py:193
+#: lexifluent/library_exercise_options.py:36
 msgid "Type answers instead of choosing"
 msgstr "Escribir las respuestas en vez de elegirlas"
 
-#: lexifluent/library_verb_forms.py:20
+#: lexifluent/library_verb_forms.py:19
 msgid "Type the Dutch verb form…"
 msgstr "Escribe la forma verbal en neerlandés…"
 
-#: lexifluent/library_sentences.py:143
+#: lexifluent/library_sentences.py:63
 #, python-brace-format
 msgid "Type the complete {target} translation…"
 msgstr "Escribe la traducción completa ({target})…"
@@ -4899,7 +4920,7 @@ msgstr "Escribe la forma correcta del adjetivo entre paréntesis."
 msgid "Type the correct form of the verb in parentheses."
 msgstr "Escribe la forma correcta del verbo entre paréntesis."
 
-#: lexifluent/library_grammar.py:92
+#: lexifluent/library_grammar.py:48
 msgid "Type the missing word or phrase"
 msgstr "Escribe la palabra o expresión que falta"
 
@@ -4907,7 +4928,7 @@ msgstr "Escribe la palabra o expresión que falta"
 msgid "Type the sentence you hear…"
 msgstr "Escribe la frase que oigas…"
 
-#: lexifluent/library_verb_controls.py:115
+#: lexifluent/library_verb_controls.py:24
 msgid "Type the transformed Dutch sentence…"
 msgstr "Escribe la frase reformulada en neerlandés…"
 
@@ -4923,16 +4944,16 @@ msgstr "Escribe para buscar. Los modelos gratuitos tienen límites de uso."
 msgid "Typed"
 msgstr "Escrito"
 
-#: lexifluent/library_window_actions.py:455
+#: lexifluent/library_window_actions.py:446
 msgid "Unpin from quick access"
 msgstr "Quitar del acceso rápido"
 
-#: lexifluent/library_window_actions.py:422
+#: lexifluent/library_window_actions.py:413
 msgid "Unpin selected channel"
 msgstr "Desfijar el canal seleccionado"
 
-#: lexifluent/library_ai_settings.py:257 lexifluent/library_settings.py:228
-#: lexifluent/library_workspaces.py:127
+#: lexifluent/library_ai_settings.py:257 lexifluent/library_settings.py:207
+#: lexifluent/library_workspaces.py:148
 msgid "Unsaved changes"
 msgstr "Cambios sin guardar"
 
@@ -4948,7 +4969,7 @@ msgstr "Sin ver"
 msgid "Upcoming"
 msgstr "A continuación"
 
-#: lexifluent/library_gui.py:337 lexifluent/library_updates.py:29 lexifluent/library_updates.py:175
+#: lexifluent/library_gui.py:340 lexifluent/library_updates.py:29 lexifluent/library_updates.py:175
 #, python-brace-format
 msgid "Update {version} available"
 msgstr "Actualización {version} disponible"
@@ -4990,7 +5011,7 @@ msgstr "Usa los perfiles de síntesis de voz en Práctica → Configurar voces."
 msgid "Use the open window or the system tray icon."
 msgstr "Usa la ventana abierta o el icono del área de notificación."
 
-#: lexifluent/library_verb_forms.py:28
+#: lexifluent/library_verb_forms.py:27
 msgid ""
 "Use the verb form from a statement that starts with the given subject. Leave out the subject and "
 "include any auxiliary, separable particle or reflexive pronoun."
@@ -4998,11 +5019,11 @@ msgstr ""
 "Usa la forma verbal de una frase enunciativa que empiece por el sujeto indicado. Omite el sujeto "
 "e incluye, cuando corresponda, el auxiliar, la partícula separable o el pronombre reflexivo."
 
-#: lexifluent/library_practice_controls.py:184
+#: lexifluent/library_exercise_options.py:221
 msgid "Use these settings for a new round. Your answers so far stay saved."
 msgstr "Usa estos ajustes para una nueva ronda. Se conservan tus respuestas anteriores."
 
-#: lexifluent/library_sentences.py:207
+#: lexifluent/library_sentences.py:125
 msgid "Use your saved vocabulary to understand and write natural sentences in everyday situations."
 msgstr ""
 "Usa el vocabulario que has guardado para entender y escribir frases naturales de la vida "
@@ -5045,7 +5066,7 @@ msgstr "Preguntas validadas"
 msgid "Variation number"
 msgstr "Número de variante"
 
-#: lexifluent/library_sentences.py:42
+#: lexifluent/library_exercise_options.py:40
 msgid "Varied everyday situations"
 msgstr "Diversas situaciones cotidianas"
 
@@ -5071,11 +5092,11 @@ msgid "Verb form"
 msgstr "Forma verbal"
 
 #: lexifluent/grammar_practice.py:88 lexifluent/library_practice_activity.py:30
-#: lexifluent/library_verb_progress.py:112 lexifluent/practice_tracks.py:88
+#: lexifluent/library_verb_progress.py:112 lexifluent/practice_tracks.py:90
 msgid "Verb forms"
 msgstr "Formas verbales"
 
-#: lexifluent/library_verb_controls.py:82
+#: lexifluent/library_exercise_options.py:196
 msgid "Verb round options"
 msgstr "Opciones de la ronda de verbos"
 
@@ -5084,17 +5105,17 @@ msgid "Verb spelling"
 msgstr "Ortografía verbal"
 
 #: lexifluent/library_practice_activity.py:54 lexifluent/library_verbs.py:25
-#: lexifluent/practice_tracks.py:86
+#: lexifluent/practice_tracks.py:88
 msgid "Verb transformations"
 msgstr "Transformación de verbos"
 
-#: lexifluent/library_practice.py:166 lexifluent/library_practice.py:219
-#: lexifluent/library_practice_activity.py:111 lexifluent/library_verb_controls.py:55
-#: lexifluent/library_verb_progress.py:36 lexifluent/library_verbs.py:25
+#: lexifluent/library_exercise_options.py:46 lexifluent/library_practice.py:214
+#: lexifluent/library_practice_activity.py:111 lexifluent/library_verb_progress.py:36
+#: lexifluent/library_verbs.py:25 lexifluent/practice_tracks.py:152
 msgid "Verbs"
 msgstr "Verbos"
 
-#: lexifluent/practice_tracks.py:86
+#: lexifluent/practice_tracks.py:88
 msgid ""
 "Verbs\n"
 "Dutch transformations"
@@ -5102,7 +5123,7 @@ msgstr ""
 "Verbos\n"
 "Transformaciones en neerlandés"
 
-#: lexifluent/library_window_menus.py:59
+#: lexifluent/library_window_menus.py:60
 msgid "Video"
 msgstr "Vídeo"
 
@@ -5156,7 +5177,7 @@ msgstr "Vídeos cuya copia local y archivos generados se eliminaron deliberadame
 msgid "Videos without a local download, including removed videos"
 msgstr "Vídeos sin descarga local, incluidos los eliminados"
 
-#: lexifluent/library_window_menus.py:93
+#: lexifluent/library_window_menus.py:94
 msgid "View"
 msgstr "Vista"
 
@@ -5168,7 +5189,7 @@ msgstr "Ver la transcripción"
 msgid "Views"
 msgstr "Visualizaciones"
 
-#: lexifluent/ai_profiles.py:224 lexifluent/library_gui.py:274 lexifluent/library_practice.py:216
+#: lexifluent/ai_profiles.py:224 lexifluent/library_gui.py:276 lexifluent/library_practice.py:211
 msgid "Vocabulary"
 msgstr "Vocabulario"
 
@@ -5213,7 +5234,7 @@ msgstr "Voces disponibles durante la práctica"
 msgid "Waiting for Lexifluent to close…"
 msgstr "Esperando a que se cierre Lexifluent…"
 
-#: lexifluent/practice_ready.py:292
+#: lexifluent/practice_ready.py:300
 msgid "Waiting for background preparation to finish…"
 msgstr "Esperando a que termine la preparación en segundo plano…"
 
@@ -5230,7 +5251,7 @@ msgstr "Esperando…"
 msgid "Watched"
 msgstr "Vistos"
 
-#: lexifluent/library_settings.py:169
+#: lexifluent/library_settings.py:148
 msgid "Watched threshold"
 msgstr "Umbral para marcar como visto"
 
@@ -5254,15 +5275,15 @@ msgstr "Visto: se superó el {percent:g}% o mpv indicó el final"
 msgid "Watching · {fraction:.0%}"
 msgstr "Reproduciendo · {fraction:.0%}"
 
-#: lexifluent/library_comprehension_controls.py:167 lexifluent/library_sentence_review.py:358
+#: lexifluent/library_comprehension_controls.py:95 lexifluent/library_sentence_review.py:366
 msgid "Well understood"
 msgstr "Bien comprendido"
 
-#: lexifluent/library_comprehension.py:493
+#: lexifluent/library_comprehension.py:506
 msgid "What is wrong?"
 msgstr "¿Qué está mal?"
 
-#: lexifluent/library_word_quiz.py:338
+#: lexifluent/library_word_quiz.py:342
 msgid "Which word did you hear?"
 msgstr "¿Qué palabra has oído?"
 
@@ -5297,16 +5318,16 @@ msgstr "Frase completa correcta"
 msgid "Whole-sentence accuracy"
 msgstr "Tasa de aciertos de frases completas"
 
-#: lexifluent/library_word_quiz.py:136
+#: lexifluent/library_word_quiz.py:141
 msgid "Why this answer?"
 msgstr "¿Por qué esta respuesta?"
 
-#: lexifluent/library_window_actions.py:86
+#: lexifluent/library_window_actions.py:85
 #, python-brace-format
 msgid "Will play when processing finishes · {title}"
 msgstr "Se reproducirá al terminar el proceso · {title}"
 
-#: lexifluent/library_settings.py:105
+#: lexifluent/library_exercise_settings.py:69
 msgid ""
 "With 1.6, slow speech lasts 1.6 times as long as normal speech. Changing this records the slow "
 "clips again, which can use cloud speech quota."
@@ -5331,7 +5352,7 @@ msgstr "Palabra correcta"
 msgid "Word order"
 msgstr "Orden de palabras"
 
-#: lexifluent/practice_tracks.py:96
+#: lexifluent/practice_tracks.py:98
 msgid "Word quiz"
 msgstr "Cuestionario de vocabulario"
 
@@ -5353,8 +5374,8 @@ msgstr ""
 msgid "Word-order patterns"
 msgstr "Patrones de orden de palabras"
 
-#: lexifluent/library_comprehension_progress.py:42 lexifluent/library_practice.py:165
-#: lexifluent/library_practice_progress.py:196 lexifluent/library_sentence_progress.py:37
+#: lexifluent/library_comprehension_progress.py:42 lexifluent/library_practice_progress.py:196
+#: lexifluent/library_sentence_progress.py:37 lexifluent/practice_tracks.py:151
 msgid "Words"
 msgstr "Palabras"
 
@@ -5383,7 +5404,7 @@ msgstr "Escribe la frase completa. Puedes escucharla de nuevo o más despacio."
 msgid "Write the words you heard. Capitalization and sentence punctuation do not affect your score."
 msgstr "Escribe las palabras que oíste. Las mayúsculas y la puntuación no afectan a tu resultado."
 
-#: lexifluent/library_comprehension_controls.py:128 lexifluent/library_practice_controls.py:146
+#: lexifluent/library_comprehension_controls.py:56 lexifluent/library_practice_controls.py:145
 msgid "Write your answer…"
 msgstr "Escribe tu respuesta…"
 
@@ -5412,7 +5433,7 @@ msgstr "Tipo de archivo"
 msgid "You selected or typed: {value}"
 msgstr "Has seleccionado o escrito: {value}"
 
-#: lexifluent/library_word_quiz.py:291
+#: lexifluent/library_word_quiz.py:295
 msgid "You're all caught up"
 msgstr "Estás al día"
 
@@ -5421,7 +5442,7 @@ msgstr "Estás al día"
 msgid "YouTube ID {video_id}"
 msgstr "ID de YouTube {video_id}"
 
-#: lexifluent/library_gui.py:272
+#: lexifluent/library_gui.py:274
 msgid "YouTube Library"
 msgstr "Biblioteca de YouTube"
 
@@ -5434,7 +5455,7 @@ msgstr "La biblioteca de YouTube sigue abierta"
 msgid "YouTube locale requested: {locale_name} · saved titles changed: {changed}"
 msgstr "Idioma solicitado a YouTube: {locale_name} · títulos guardados modificados: {changed}"
 
-#: lexifluent/library_verb_forms.py:21
+#: lexifluent/library_verb_forms.py:20
 msgid "Your Dutch verb form"
 msgstr "Tu forma verbal en neerlandés"
 
@@ -5442,24 +5463,24 @@ msgstr "Tu forma verbal en neerlandés"
 msgid "Your answer"
 msgstr "Tu respuesta"
 
-#: lexifluent/library_comprehension.py:447
+#: lexifluent/library_comprehension.py:460
 msgid "Your answers are saved"
 msgstr "Tus respuestas están guardadas"
 
-#: lexifluent/library_word_quiz.py:203
+#: lexifluent/library_word_quiz.py:208
 msgid "Your answers are saved as you go."
 msgstr "Tus respuestas se guardan sobre la marcha."
 
-#: lexifluent/library_sentences.py:144
+#: lexifluent/library_sentences.py:64
 #, python-brace-format
 msgid "Your complete {target} translation"
 msgstr "Tu traducción completa ({target})"
 
-#: lexifluent/library_written.py:287
+#: lexifluent/library_written.py:293
 msgid "Your first attempt is saved. Retry checking it to get the correction."
 msgstr "Tu primer intento está guardado. Vuelve a comprobarlo para obtener la corrección."
 
-#: lexifluent/library_comprehension_controls.py:129
+#: lexifluent/library_comprehension_controls.py:57
 msgid "Your open answer"
 msgstr "Tu respuesta abierta"
 
@@ -5468,15 +5489,15 @@ msgstr "Tu respuesta abierta"
 msgid "Your practice history will appear here"
 msgstr "Aquí se mostrará tu historial de práctica"
 
-#: lexifluent/library_comprehension.py:230
+#: lexifluent/library_comprehension.py:240
 msgid "Your previous answers and prepared text are saved. Try again."
 msgstr "Se han guardado tus respuestas anteriores y el texto preparado. Vuelve a intentarlo."
 
-#: lexifluent/library_word_quiz.py:317
+#: lexifluent/library_word_quiz.py:321
 msgid "Your progress is saved."
 msgstr "Tu progreso está guardado."
 
-#: lexifluent/library_word_quiz.py:300 lexifluent/library_written.py:241
+#: lexifluent/library_word_quiz.py:304 lexifluent/library_written.py:247
 msgid "Your round is ready"
 msgstr "Tu ronda está lista"
 
@@ -5495,7 +5516,7 @@ msgstr ""
 "Todavía no toca repasar los objetivos de frases ni la escritura. Puedes practicar antes si "
 "quieres."
 
-#: lexifluent/library_comprehension.py:499
+#: lexifluent/library_comprehension.py:512
 msgid "Your submitted answers remain in your activity but no longer count toward scores."
 msgstr "Las respuestas enviadas se conservan en tu actividad, pero dejan de contar para la puntuación."
 
@@ -5503,7 +5524,7 @@ msgstr "Las respuestas enviadas se conservan en tu actividad, pero dejan de cont
 msgid "Your text"
 msgstr "Tu texto"
 
-#: lexifluent/library_comprehension.py:223
+#: lexifluent/library_comprehension.py:233
 msgid "Your text is ready"
 msgstr "Tu texto está listo"
 
@@ -5511,7 +5532,7 @@ msgstr "Tu texto está listo"
 msgid "Your transcription"
 msgstr "Tu transcripción"
 
-#: lexifluent/library_verb_controls.py:116
+#: lexifluent/library_verb_controls.py:25
 msgid "Your transformed Dutch sentence"
 msgstr "Tu frase reformulada en neerlandés"
 
@@ -5552,7 +5573,7 @@ msgstr "de koning (tercera persona del singular)"
 msgid "default"
 msgstr "predeterminado"
 
-#: lexifluent/library_grammar.py:127
+#: lexifluent/library_grammar.py:83
 msgid "grammar"
 msgstr "gramática"
 
@@ -5564,7 +5585,7 @@ msgstr "lexifluent ya se está ejecutando"
 msgid "missing text"
 msgstr "falta texto"
 
-#: lexifluent/library_settings.py:171
+#: lexifluent/library_settings.py:150
 msgid "mpv seek step"
 msgstr "Intervalo de salto en mpv"
 
@@ -5608,7 +5629,7 @@ msgstr "zij (ella)"
 msgid "zij (they)"
 msgstr "zij (ellos o ellas)"
 
-#: lexifluent/library_word_order.py:242
+#: lexifluent/library_word_order.py:216
 #, python-brace-format
 msgid "{answered} / {total} answered"
 msgstr "{answered} / {total} respondidas"
@@ -5623,12 +5644,12 @@ msgstr "{answers} respuestas · {words} palabras"
 msgid "{answers} answers · {words} words · {verb_lemmas} verbs"
 msgstr "{answers} respuestas · {words} palabras · {verb_lemmas} verbos"
 
-#: lexifluent/library_word_order.py:245
+#: lexifluent/library_word_order.py:219
 #, python-brace-format
 msgid "{correct} correct out of {total}"
 msgstr "{correct} de {total} correctas"
 
-#: lexifluent/library_word_quiz.py:550
+#: lexifluent/library_word_quiz.py:554
 #, python-brace-format
 msgid "{correct} correct · {wrong} to revisit"
 msgstr "{correct} correctas · {wrong} para repasar"
@@ -5638,7 +5659,7 @@ msgstr "{correct} correctas · {wrong} para repasar"
 msgid "{correct} correct · {wrong} to revisit · {submitted} answers"
 msgstr "{correct} correctas · {wrong} para repasar · {submitted} respuestas"
 
-#: lexifluent/library_written.py:428
+#: lexifluent/library_written.py:434
 #, python-brace-format
 msgid "{correct} correct · {wrong} to revisit · {submitted} submitted"
 msgstr "{correct} correctas · {wrong} para repasar · {submitted} enviadas"
@@ -5722,7 +5743,7 @@ msgstr ""
 "{detail}\n"
 "Las horas se muestran en tu zona horaria."
 
-#: lexifluent/library_grammar.py:110 lexifluent/library_word_quiz.py:468
+#: lexifluent/library_grammar.py:66 lexifluent/library_word_quiz.py:472
 #, python-brace-format
 msgid ""
 "{explanation}\n"
@@ -5741,12 +5762,12 @@ msgstr "{free} libres de {total} en la unidad de salida"
 msgid "{graded} · comprehension {score:.1%}"
 msgstr "{graded} · comprensión {score:.1%}"
 
-#: lexifluent/library_word_quiz.py:370 lexifluent/library_written.py:267
+#: lexifluent/library_word_quiz.py:374 lexifluent/library_written.py:273
 #, python-brace-format
 msgid "{label}    ·    {ordinal} / {planned}    ·    {correct} correct"
 msgstr "{label}    ·    {ordinal} / {planned}    ·    {correct} correctas"
 
-#: lexifluent/library_written.py:158
+#: lexifluent/library_written.py:164
 #, python-brace-format
 msgid "{label} · close anytime to pause"
 msgstr "{label} · cierra en cualquier momento para pausar"
@@ -5879,12 +5900,12 @@ msgstr ""
 "{submitted} enviadas · {correct} correctas · {wrong} para repasar · {accuracy} de aciertos · "
 "{due} formas pendientes de repaso · {pending} pendientes de corrección"
 
-#: lexifluent/library_comprehension.py:339
+#: lexifluent/library_comprehension.py:352
 #, python-brace-format
 msgid "{submitted}/{planned} submitted · {value} pending · {unseen} unseen corrections"
 msgstr "{submitted}/{planned} enviadas · {value} pendientes · {unseen} correcciones sin ver"
 
-#: lexifluent/library_word_quiz.py:481
+#: lexifluent/library_word_quiz.py:485
 #, python-brace-format
 msgid "{target} · Space / Enter to continue"
 msgstr "{target} · Pulsa Espacio o Intro para continuar"
@@ -5903,7 +5924,7 @@ msgstr ""
 "{title}\n"
 "Comprobando…"
 
-#: lexifluent/library_comprehension_controls.py:169
+#: lexifluent/library_comprehension_controls.py:97
 #, python-brace-format
 msgid "{title} · comprehension {score:.0%}{language}"
 msgstr "{title} · comprensión {score:.0%}{language}"
@@ -5933,12 +5954,12 @@ msgstr "{value:.1%} correctas ({correct}/{graded} evaluadas)"
 msgid "{value} not graded (pending or reported)"
 msgstr "{value} sin evaluar (pendientes o reportadas)"
 
-#: lexifluent/library_written.py:429
+#: lexifluent/library_written.py:435
 #, python-brace-format
 msgid "{value} round complete"
 msgstr "Ronda completada · {value}"
 
-#: lexifluent/library_written.py:432
+#: lexifluent/library_written.py:438
 #, python-brace-format
 msgid "{value} round saved"
 msgstr "Ronda guardada · {value}"
@@ -5967,7 +5988,7 @@ msgstr[1] "{visible:,} de {count:,} vídeos"
 msgid "{words} distinct words"
 msgstr "{words} palabras distintas"
 
-#: lexifluent/library_gui.py:409 lexifluent/library_window_actions.py:408
+#: lexifluent/library_gui.py:412 lexifluent/library_window_actions.py:399
 msgid "Ⅱ  Pause"
 msgstr "Ⅱ  Pausar"
 
@@ -5975,11 +5996,11 @@ msgstr "Ⅱ  Pausar"
 msgid "Ⅱ Pipeline paused"
 msgstr "Ⅱ Proceso en pausa"
 
-#: lexifluent/library_gui.py:400 lexifluent/library_window_actions.py:400
+#: lexifluent/library_gui.py:403 lexifluent/library_window_actions.py:391
 msgid "↓  Download"
 msgstr "↓  Descargar"
 
-#: lexifluent/library_gui.py:399
+#: lexifluent/library_gui.py:402
 msgid "↻  Check now"
 msgstr "↻  Comprobar ahora"
 
@@ -5987,7 +6008,7 @@ msgstr "↻  Comprobar ahora"
 msgid "↻  Regenerate"
 msgstr "↻  Volver a generar"
 
-#: lexifluent/library_window_actions.py:400
+#: lexifluent/library_window_actions.py:391
 msgid "↻  Repair"
 msgstr "↻  Reparar"
 
@@ -5996,7 +6017,7 @@ msgstr "↻  Reparar"
 msgid "≈ {minutes} min left"
 msgstr "≈ {minutes} min restantes"
 
-#: lexifluent/library_gui.py:411
+#: lexifluent/library_gui.py:414
 msgid "■  Cancel"
 msgstr "■  Cancelar"
 
@@ -6009,15 +6030,15 @@ msgstr "■ Cancelación solicitada"
 msgid "■ Cancelled · {label}"
 msgstr "■ Cancelado · {label}"
 
-#: lexifluent/library_gui.py:596
+#: lexifluent/library_gui.py:599
 msgid "▦  All videos"
 msgstr "▦  Todos los vídeos"
 
-#: lexifluent/library_gui.py:402
+#: lexifluent/library_gui.py:405
 msgid "▶  Play"
 msgstr "▶  Reproducir"
 
-#: lexifluent/library_window_actions.py:400 lexifluent/library_window_actions.py:408
+#: lexifluent/library_window_actions.py:391 lexifluent/library_window_actions.py:399
 msgid "▶  Resume"
 msgstr "▶  Reanudar"
 
@@ -6041,7 +6062,7 @@ msgstr "▶ Escuchar muestra despacio"
 msgid "▶ Slower"
 msgstr "▶ Más despacio"
 
-#: lexifluent/library_gui.py:597
+#: lexifluent/library_gui.py:600
 msgid "▷  Added videos"
 msgstr "▷  Vídeos añadidos"
 
@@ -6050,7 +6071,7 @@ msgstr "▷  Vídeos añadidos"
 msgid "◆ {title} · Marked watched"
 msgstr "◆ {title} · Marcado como visto"
 
-#: lexifluent/library_window_actions.py:398
+#: lexifluent/library_window_actions.py:389
 msgid "○  Queued"
 msgstr "○  En cola"
 
@@ -6064,11 +6085,11 @@ msgstr "○ Canal en cola · {label}"
 msgid "○ Video queued · {label}"
 msgstr "○ Vídeo en cola · {label}"
 
-#: lexifluent/library_window_actions.py:396
+#: lexifluent/library_window_actions.py:387
 msgid "●  Processing"
 msgstr "●  En proceso"
 
-#: lexifluent/library_gui.py:607
+#: lexifluent/library_gui.py:610
 msgid "★  PINNED"
 msgstr "★  FIJADOS"
 

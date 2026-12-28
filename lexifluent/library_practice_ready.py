@@ -13,6 +13,7 @@ import time
 from PySide6 import QtCore
 
 from lexifluent import ai_http
+from lexifluent import exercise_options
 from lexifluent import i18n
 from lexifluent import language_pairs
 from lexifluent import library_requests
@@ -24,7 +25,6 @@ from lexifluent import practice_sequence
 from lexifluent import practice_tracks
 from lexifluent import pronunciation_stock
 from lexifluent import task_cancel
-from lexifluent import verb_forms
 
 
 _AUDIO_TRACKS = {practice_tracks.Track.SOUND, practice_tracks.Track.LISTENING,
@@ -71,28 +71,23 @@ class PracticeReady(QtCore.QObject):
 
         tracks = practice_tracks.for_pair(self._db.pair)
         if self._modes is None:
-            from lexifluent import grammar_practice
             from lexifluent import grammar_service
-            from lexifluent import practice
             from lexifluent import practice_service
-            from lexifluent import sentence_practice
             from lexifluent import sentence_service
-            from lexifluent import comprehension
             from lexifluent import comprehension_service
-            from lexifluent import word_order
             from lexifluent import word_order_service
 
-            self._modes = {"practice": (practice.RoundOptions(direction=practice.Direction.TO_REFERENCE), practice_service.PracticeService(self._db)),
-                           "sentence": (sentence_practice.Options(), sentence_service.SentenceService(self._db)),
-                           "word_order": (word_order.Options(), word_order_service.Service(self._db)),
-                           'comprehension': (comprehension.Options(), comprehension_service.ComprehensionService(self._db))}
+            # Without options of its own, a mode starts from the defaults of each track.
+            self._modes = {"practice": (None, practice_service.PracticeService(self._db)),
+                           "sentence": (None, sentence_service.SentenceService(self._db)),
+                           "word_order": (None, word_order_service.Service(self._db)),
+                           "comprehension": (None, comprehension_service.ComprehensionService(self._db))}
             if practice_tracks.Track.VERBS in tracks:
-                from lexifluent import verb_practice
                 from lexifluent import verb_service
 
-                self._modes['verb'] = (verb_practice.Options(), verb_service.VerbService(self._db))
+                self._modes["verb"] = (None, verb_service.VerbService(self._db))
             if grammar := grammar_service.Service.for_db(self._db):
-                self._modes["grammar"] = (grammar_practice.Options(), grammar)
+                self._modes["grammar"] = (None, grammar)
         requests = []
         can_speak = self._custom or listening_voices.available(self._db)
         for track in tracks:
@@ -105,20 +100,7 @@ class PracticeReady(QtCore.QObject):
                 continue
             if track.kind == "verb" and self._custom and defaults.variant != track.stock_key:
                 continue
-            if track == practice_tracks.Track.VERB_FORMS:
-                defaults = defaults if isinstance(defaults, verb_forms.Options) else verb_forms.Options()
-            # Only word and sentence directions inherit legacy shared settings, as in their editors.
-            fallback = self._db.setting(track.kind + "_options", "") if track.kind in {"practice", "sentence"} else ""
-            saved = self._db.setting(track.settings_key, fallback)
-            try:
-                opts = type(defaults).model_validate_json(saved) if saved else defaults
-            except ValueError:
-                opts = defaults
-            if track.direction:
-                opts = opts.model_copy(update={"direction": type(defaults.direction)(track.direction.value)})
-            elif track.variant:
-                opts = opts.model_copy(update={"variant": track.variant})
-            requests.append((track, opts, engine))
+            requests.append((track, exercise_options.Store(self._db, track).load(defaults), engine))
         preferred = self._db.setting("practice_last_track", "")
         return sorted(requests, key=lambda request: request[0].value != preferred)
 
@@ -159,7 +141,7 @@ class PracticeReady(QtCore.QObject):
             return False
         if fresh:
             return True
-        if session := self._active_round(track):
+        if session := exercise_options.Store(self._db, track).active():
             summary = self._db.practice_op(track.kind, "summary")(session)
             answered = summary.get("submitted", summary["correct"] + summary["wrong"])
             if not answered and self._db.prep.session_matches(track.kind, session, opts):
@@ -174,7 +156,9 @@ class PracticeReady(QtCore.QObject):
             raise RuntimeError(i18n.tr('Choose an available voice in Configure voices.'))
         provider_revision = self._provider_revision
         previous = None
-        while self._missing(track, opts, engine, fresh=fresh):
+        prefs = exercise_options.Store(self._db, track)
+        # Settings can change while the learner waits, and then only the new ones are being prepared.
+        while self._missing(track, opts := prefs.load(opts), engine, fresh=fresh):
             if self._stopped or not self._active:
                 raise task_cancel.CancelledError()
             if provider_revision != self._provider_revision:
@@ -204,19 +188,13 @@ class PracticeReady(QtCore.QObject):
                 previous = message
             time.sleep(.25)
         if fresh and track.kind == "practice":
-            return engine.refill(opts, report, cached_only=True)
-        return engine.start(opts, report, cached_first=True, fresh=fresh, cached_only=True)
+            return prefs.started(engine.refill(opts, report, cached_only=True), opts)
+        return prefs.started(engine.start(opts, report, cached_first=True, fresh=fresh, cached_only=True), opts)
 
     @staticmethod
     def _needs_vocab(track, opts) -> bool:
         """Identify the modes built from personal vocabulary, e.g. passages can use an empty word list."""
         return track.kind not in {"comprehension", "grammar"} and (track.kind != "verb" or opts.source == "vocabulary")
-
-    def _active_round(self, track) -> str | None:
-        """Check whether a mode has work to resume, e.g. a translation in the selected direction."""
-        active = self._db.practice_op(track.kind, "active")
-        scope = track.session_filter
-        return active(scope[1]) if scope else active()
 
     def _prepare_track(self, track, opts, engine, fresh: bool, report) -> None:
         """Fill the run's pending round or a regular spare, keeping each track's preparation lease."""
@@ -254,7 +232,7 @@ class PracticeReady(QtCore.QObject):
             track = request[0]
             if track in pending:
                 return 0, pending[track]
-            return 1, bool(self._active_round(track))
+            return 1, bool(exercise_options.Store(self._db, track).active())
 
         requests.sort(key=priority)
         for track, opts, engine in requests:

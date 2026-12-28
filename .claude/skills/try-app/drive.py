@@ -199,7 +199,7 @@ def enter(text: str, widget=None) -> str:
 
 
 def tab(idx: int) -> None:
-    """Open a main tab: 0 library, 1 vocabulary, 2 practice, 3 settings, 4 AI, 5 resources, 6 activity trace."""
+    """Open a main tab: 0 library, 1 vocabulary, 2 practice, 3 exercise settings, 4 settings, 5 AI, 6 resources, 7 trace."""
 
     bar = win()._workspace_tabs
     QtTest.QTest.mouseClick(bar, _LEFT, pos=bar.tabRect(idx).center())

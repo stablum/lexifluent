@@ -15,7 +15,6 @@ from lexifluent import download_prefs
 from lexifluent import i18n
 from lexifluent import library_notifications
 from lexifluent import library_practice_reminders
-from lexifluent import listening_voices
 from lexifluent import playback
 from lexifluent import playback_progress
 if os.name == "nt":
@@ -43,8 +42,6 @@ class SettingsValues(NamedTuple):
     practice_reminders: library_practice_reminders.ReminderPrefs = library_practice_reminders.ReminderPrefs()
     ui_language: str = "en"
     ui_font_size: int = library_theme.BASE_SIZE
-    exercise_scale: int = library_theme.EXERCISE_SCALE_DEFAULT
-    slowdown: float = listening_voices.SLOWDOWN
 
 
 def page_layout(page: QtWidgets.QWidget) -> QtWidgets.QVBoxLayout:
@@ -89,24 +86,6 @@ class SettingsPage(QtWidgets.QWidget):
         self._font_size.setRange(library_theme.MIN_SIZE, library_theme.MAX_SIZE)
         self._font_size.setSuffix(" pt")
         form.addRow(i18n.tr("Interface font size"), self._font_size)
-        self._exercise_scale = QtWidgets.QSpinBox()
-        self._exercise_scale.setObjectName("exerciseScale")
-        self._exercise_scale.setRange(*library_theme.EXERCISE_SCALE_RANGE)
-        self._exercise_scale.setSingleStep(5)
-        self._exercise_scale.setSuffix(" %")
-        self._exercise_scale.setToolTip(i18n.tr("Adjust the size of questions, answers, and feedback in Practice."))
-        form.addRow(i18n.tr("Exercise scale"), self._exercise_scale)
-        self._slowdown = QtWidgets.QDoubleSpinBox()
-        self._slowdown.setObjectName("listenSlowdown")
-        self._slowdown.setRange(*listening_voices.SLOWDOWN_RANGE)
-        self._slowdown.setDecimals(1)
-        self._slowdown.setSingleStep(0.1)
-        self._slowdown.setSuffix(" ×")
-        self._slowdown.setToolTip(i18n.tr(
-            "With 1.6, slow speech lasts 1.6 times as long as normal speech. Changing this records the slow clips again, "
-            "which can use cloud speech quota."
-        ))
-        form.addRow(i18n.tr("Slowdown factor for Listen slowly"), self._slowdown)
         self._hours = QtWidgets.QDoubleSpinBox()
         self._hours.setRange(0.25, 168)
         self._hours.setDecimals(2)
@@ -232,8 +211,6 @@ class SettingsPage(QtWidgets.QWidget):
 
         self._playback = values.playback
         self._font_size.setValue(values.ui_font_size)
-        self._exercise_scale.setValue(values.exercise_scale)
-        self._slowdown.setValue(values.slowdown)
         self._language.setCurrentIndex(self._language.findData(i18n.normalize(values.ui_language)))
         self._hours.setValue(values.check_hours)
         self._watched.setValue(values.watch.percent)
@@ -253,7 +230,7 @@ class SettingsPage(QtWidgets.QWidget):
         self.saved_values = self.values()
         self.feedback.clear()
 
-    def refresh_shared(self, language: str, startup: bool, font_size: int, exercise_scale: int) -> None:
+    def refresh_shared(self, language: str, startup: bool, font_size: int) -> None:
         """Reflect changes made in another pair while retaining any edits in this tab."""
 
         saved = self.saved_values
@@ -262,11 +239,7 @@ class SettingsPage(QtWidgets.QWidget):
             self._language.setCurrentIndex(self._language.findData(language))
         if self._startup.isChecked() == saved.start_at_login:
             self._startup.setChecked(startup)
-        if self._exercise_scale.value() == saved.exercise_scale:
-            self._exercise_scale.setValue(exercise_scale)
-        self.saved_values = saved._replace(
-            ui_language=language, start_at_login=startup, exercise_scale=exercise_scale,
-        )
+        self.saved_values = saved._replace(ui_language=language, start_at_login=startup)
         self.refresh_font_size(font_size)
 
     def refresh_font_size(self, size: int) -> None:
@@ -302,6 +275,4 @@ class SettingsPage(QtWidgets.QWidget):
             practice_reminders=self._practice_reminders.values(),
             ui_language=self._language.currentData(),
             ui_font_size=self._font_size.value(),
-            exercise_scale=self._exercise_scale.value(),
-            slowdown=self._slowdown.value(),
         )

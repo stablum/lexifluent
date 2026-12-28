@@ -26,6 +26,7 @@ from tests import practice_fixtures
 from tests import sentence_fixtures
 from tests import verb_fixtures
 from lexifluent import library_workers
+from lexifluent import exercise_options
 from lexifluent import ai_http
 from lexifluent import practice_round
 from lexifluent import library_db
@@ -488,6 +489,25 @@ class ReadyTests(unittest.TestCase):
                         self.assertEqual(generate.call_count, 2)
                     finally:
                         ready.stop()
+
+    def test_waiting_learner_gets_settings_changed_meanwhile(self) -> None:
+        """Follow the newest length, because background work no longer prepares the one asked for first."""
+
+        db, _, engine, opts, ready = self._case("sentence")
+        ready._timer.stop()
+        track = practice_tracks.Track.for_options("sentence", opts)
+        prefs = exercise_options.Store(db, track)
+        waiting = threading.Event()
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+            result = pool.submit(ready.load_round, track, opts, engine, lambda _: waiting.set(), fresh=False)
+            try:
+                self.assertTrue(waiting.wait(5))
+                prefs.change(opts.model_copy(update={"count": 1}))
+                ready.prepare(lambda _: None)
+                self.assertEqual(db.sentence.summary(result.result(10))["planned"], 1)
+                self.assertIsNone(prefs.outdated)
+            finally:
+                ready.stop()
 
     def test_stale_lease_recovery_never_unlocks_the_new_owner(self) -> None:
         """Recover abandoned preparations safely; e.g. a late worker cannot release a replacement worker's lease."""

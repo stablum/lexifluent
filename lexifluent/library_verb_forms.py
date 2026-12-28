@@ -1,11 +1,10 @@
 """Native conjugation practice for one infinitive and a short typed answer."""
 
 from lexifluent import i18n
-from lexifluent import library_verb_controls
+from lexifluent import library_exercise_options
 from lexifluent import library_written
 from lexifluent import library_written_controls as written
 from lexifluent import practice_tracks
-from lexifluent import verb_forms
 from lexifluent import verb_practice as verbs
 from lexifluent import verb_service
 
@@ -52,9 +51,9 @@ class FormPanel(library_written.WrittenPanel):
         """Bind the form card to the same durable typed-practice lifecycle as sentences."""
 
         track = practice_tracks.Track.VERB_FORMS
-        options = library_verb_controls.VerbOptions(db.setting(track.settings_key, ""), verb_forms.Options)
+        options = library_exercise_options.RoundMenu(db, track)
         label = track.label_for(db.pair)
-        mode = library_written.Mode(key="verb", settings_key=track.settings_key, label=label,
+        mode = library_written.Mode(key="verb", track=track, label=label,
                                     tab_name=label, intro=i18n.tr('Conjugate a Dutch verb for a given subject and tense.'),
                                     view=written.WritingView(options, FormCard()), check_label=i18n.tr('Check verb form'),
                                     ops=library_written.SessionOps.for_db(db, track.kind, track.stock_key))

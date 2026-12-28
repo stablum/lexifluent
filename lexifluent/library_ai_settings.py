@@ -161,7 +161,7 @@ class ProfilesPage(QtWidgets.QWidget):
         buttons.accepted.connect(self._save)
         buttons.rejected.connect(self._reload)
         saved = QtWidgets.QGroupBox(i18n.tr("Provider profiles"))
-        saved.setProperty("providerSection", True)
+        saved.setProperty("settingsSection", True)
         saved_layout = QtWidgets.QVBoxLayout(saved)
         saved_layout.addWidget(self._list)
         saved_layout.addLayout(actions)

@@ -14,7 +14,8 @@ practice from them, all in one window.
   any word to save it with its meaning in context.
 - **Practice** – word and sound quizzes, dictation, verb forms and
   transformations, sentence translation, word and phrase order, grammar,
-  and reading and listening comprehension, with adaptive spaced review.
+  and reading and listening comprehension, with adaptive spaced review. One
+  page holds the [settings of every exercise](docs/practice.md#exercise-settings).
 - **Language pairs and learner profiles** – switch languages or learners
   without restarting. People studying the same pair can keep separate progress.
 - **Your choice of AI providers and voices** – OpenAI, a Claude subscription,
@@ -155,6 +156,10 @@ choose a date in the activity calendar.
   </tr>
 </table>
 
+Set the number of questions, topics and levels of every exercise on one page.
+
+[![The Exercise settings tab with the shared settings above a block of options for each exercise](docs/screenshots/exercise-settings.png)](docs/screenshots/exercise-settings.png)
+
 ### Tray notifications
 
 <table>
@@ -183,7 +188,7 @@ a language pair and an optional learner name.
   <tr>
     <td width="50%" valign="top">
       <strong>Settings</strong><br>
-      <a href="docs/screenshots/settings.png"><img src="docs/screenshots/settings.png" alt="Interface and exercise sizing, playback, download, background, and reminder preferences in the Settings tab"></a>
+      <a href="docs/screenshots/settings.png"><img src="docs/screenshots/settings.png" alt="Interface font size, playback, download, background, and reminder preferences in the Settings tab"></a>
     </td>
     <td width="50%" valign="top">
       <strong>AI providers</strong><br>

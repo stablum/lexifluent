@@ -12,7 +12,8 @@ follow the library language. Both modes use the **Practice** provider order.
 **Round options** (**Ronde-opties** in Dutch) shows the question mix for the
 displayed round above the settings for the next text. A resumed round keeps its
 original questions and submitted answers. Select **Prepare new text** to apply
-the settings to a new round. Each mode has its own settings:
+the settings to a new round, or change them on the
+[Exercise settings](practice.md#exercise-settings) tab. Each mode has its own settings:
 
 - Text type: varied, story, explicitly fictional news article, or reflective essay.
 - Language level: A1, A2, B1, B2 (default), or C1.
@@ -280,7 +281,7 @@ practice API whenever approved unused stock is insufficient.
 
 ### Slow listening
 
-**Settings → Slowdown factor for Listen slowly** sets how long slow speech lasts
+**Exercise settings → Slowdown factor for Listen slowly** sets how long slow speech lasts
 compared with normal speech, from 1.1 to 2.5. The default is 1.6. It applies to
 every voice engine and is saved for each language pair.
 

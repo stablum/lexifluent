@@ -7,6 +7,7 @@ from PySide6 import QtCore, QtWidgets
 
 from lexifluent import library_theme
 from lexifluent import i18n
+from lexifluent import library_exercise_options
 from lexifluent import library_order_blocks as blocks
 from lexifluent import library_order_replay
 from lexifluent import library_preparation
@@ -37,7 +38,8 @@ class Panel(QtWidgets.QWidget):
         self.before_question = None
         self.load_round = None
         self._counter = QtWidgets.QLabel()
-        self._options = self._round_options()
+        self._options = library_exercise_options.RoundMenu(db, self._track)
+        self._options.restart_requested.connect(self._new)
         self._prompt = QtWidgets.QLabel()
         self._prompt.setObjectName("practicePrompt")
         self._hint = QtWidgets.QLabel()
@@ -77,39 +79,6 @@ class Panel(QtWidgets.QWidget):
             button.setObjectName("primaryButton")
         button.clicked.connect(handler)
         return button
-
-    def _round_options(self):
-        """Apply extra-block counts and length only to a new round."""
-
-        try:
-            opts = word_order.Options.model_validate_json(self._db.setting(self._track.settings_key, '{}'))
-        except ValueError:
-            opts = word_order.Options()
-        self._count, self._extras = QtWidgets.QSpinBox(), QtWidgets.QSpinBox()
-        self._count.setRange(1, 30)
-        self._extras.setRange(0, 4)
-        self._count.setValue(opts.count)
-        self._extras.setValue(opts.extras)
-        self._early = QtWidgets.QCheckBox(i18n.tr('Include words not due yet'))
-        self._early.setChecked(opts.include_early)
-        options = QtWidgets.QToolButton()
-        options.setObjectName("practiceOptions")
-        options.setText(i18n.tr('Round options'))
-        options.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
-        menu = QtWidgets.QMenu(options)
-        panel = QtWidgets.QWidget()
-        form = QtWidgets.QFormLayout(panel)
-        form.addRow(i18n.tr('Questions per round'), self._count)
-        form.addRow(i18n.tr('Extra blocks per sentence'), self._extras)
-        form.addRow(self._early)
-        start = self._button(i18n.tr('Prepare new round'), self._new)
-        start.clicked.connect(menu.close)
-        form.addRow(start)
-        fields = QtWidgets.QWidgetAction(menu)
-        fields.setDefaultWidget(panel)
-        menu.addAction(fields)
-        options.setMenu(menu)
-        return options
 
     def _lay_out(self) -> None:
         """Keep the action visible while a long correction can scroll independently."""
@@ -158,15 +127,20 @@ class Panel(QtWidgets.QWidget):
             self._round, self._finished = round_id, False
             self.activate()
 
+    def renew(self) -> None:
+        """Replace the open round after its settings changed, e.g. three extra blocks per sentence."""
+
+        # Keep the open round at hand in case the new one cannot be prepared.
+        self._round = self._round or self._db.word_order.resume(self._variant)
+        self._new(automatic=True)
+
     def _new(self, *, fresh: bool = False, automatic: bool = False) -> None:
         """Load a matching spare through the normal worker without replacing a saved round on failure."""
 
         if self._closed or self._task:
             return
         self._fresh = self._fresh or fresh
-        opts = word_order.Options(count=self._count.value(), extras=self._extras.value(),
-                                 include_early=self._early.isChecked(), variant=self._variant)
-        self._db.set_setting(self._track.settings_key, opts.model_dump_json())
+        opts = self._options.save()
         self._counter.clear()
         self._idle(i18n.tr('Preparing sentence builds…'), '')
         self._again.hide()
@@ -178,7 +152,7 @@ class Panel(QtWidgets.QWidget):
             """Load the checked blocks once the scheduled round is available."""
             if automatic and self.load_round:
                 return self.load_round(opts, self._engine, report, fresh=fresh)
-            return self._engine.start(opts, report)
+            return self._options.prefs.started(self._engine.start(opts, report), opts)
 
         task = library_workers.BackgroundTask(prepare)
         self._task = task

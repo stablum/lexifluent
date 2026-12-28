@@ -18,6 +18,7 @@ from lexifluent import library_checks
 from lexifluent import library_comprehension_view
 from lexifluent import library_preparation
 from lexifluent import library_workers
+from lexifluent import practice_tracks
 
 
 _LIMITED = i18n.mark('The AI providers are busy or have reached their limits. Completed parts are saved. '
@@ -58,7 +59,9 @@ class Panel(QtWidgets.QWidget):
         self._run, self._task = Run(), None
         self.before_question = None
         self.load_round = None
-        self._view = library_comprehension_view.View(db, self._direction, self._engine.audio)
+        track = practice_tracks.Track.for_options('comprehension', comp.Options(direction=self._direction))
+        self._cursor_key = track.settings_key + '_cursor'
+        self._view = library_comprehension_view.View(db, track, self._engine.audio)
         self._view.source.read_requested.connect(self.passage_requested)
         self._checks = library_checks.Checks.shared(db, kind='comprehension')
         self._checks.changed.connect(self._changed)
@@ -105,6 +108,13 @@ class Panel(QtWidgets.QWidget):
                 self._run.session, self._run.row, self._run.phase = round_id, None, 'ready'
             self.activate()
 
+    def renew(self) -> None:
+        """Replace the open round after its settings changed, e.g. a text at level A2 instead of B2."""
+
+        # Keep the open round at hand in case the new one cannot be prepared.
+        self._run.session = self._run.session or self._db.comprehension.resume(self._direction.value)
+        self._new(cached=True, automatic=True)
+
     def activate(self) -> None:
         """Open the first question automatically and restore the last review position; e.g. no Start round click is needed."""
 
@@ -132,7 +142,7 @@ class Panel(QtWidgets.QWidget):
         self._view.resume.hide()
         rows = self._db.comprehension.history(self._run.session)
         try:
-            cursor = json.loads(self._db.setting(self._view.options.key + '_cursor', '{}'))
+            cursor = json.loads(self._db.setting(self._cursor_key, '{}'))
         except ValueError:
             cursor = {}
         saved = next((r for r in rows if r['id'] == cursor.get('id') and r['shown_at'] is not None), None)
@@ -151,11 +161,10 @@ class Panel(QtWidgets.QWidget):
         self._run.fresh = self._run.fresh or fresh
         self._save_draft()
         try:
-            opts = self._view.options.options()
-        except ValueError as exc:
-            self._view.status.setText(str(exc).split('\n')[0])
+            opts = self._view.options.save()
+        except ValueError:
+            self._view.status.setText(self._view.options.fields.problem)
             return
-        self._db.set_setting(self._view.options.key, opts.model_dump_json())
         self._run.phase = 'preparing'
         self._run.row = None
         self._view.status.clear()
@@ -179,7 +188,8 @@ class Panel(QtWidgets.QWidget):
             try:
                 if automatic and self.load_round:
                     return self.load_round(opts, self._engine, report, fresh=fresh)
-                return self._engine.start(opts, report, cached_first=cached and not fresh, fresh=fresh)
+                session = self._engine.start(opts, report, cached_first=cached and not fresh, fresh=fresh)
+                return self._view.options.prefs.started(session, opts)
             except (comp.DraftRejected, comp.AuditIncomplete) as err:
                 return err
             except ai_http.RequestError as err:
@@ -261,12 +271,15 @@ class Panel(QtWidgets.QWidget):
         if self._task or self._run.closed:
             return
         if self.before_question and not self.before_question(self._run.session, lambda: self._jump(presentation_id)):
+            if not self._run.row:  # Replace an earlier message, e.g. a failed preparation before this round was resumed.
+                self._view.card.idle(i18n.tr('Preparing audio…'), '')
+                self._view.action.hide()
             return
         self._save_draft()
         row = self._db.comprehension.open(presentation_id)
         draft = self._db.comprehension.draft(presentation_id)
         self._run.elapsed, self._run.started = draft['elapsed_ms'], time.monotonic()
-        self._db.set_setting(self._view.options.key + '_cursor', json.dumps(dict(id=presentation_id)))
+        self._db.set_setting(self._cursor_key, json.dumps(dict(id=presentation_id)))
         self._render(row, draft=draft['text'])
 
     def _render(self, row, *, draft=None) -> None:

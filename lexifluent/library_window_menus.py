@@ -45,6 +45,7 @@ class MenusMixin:
         """
 
         app_menu = self.menuBar().addMenu(lexifluent.APP_NAME)
+        app_menu.addAction(i18n.tr('Exercise settings…'), self._show_exercise_settings)
         app_menu.addAction(i18n.tr('Settings…'), self._show_settings)
         app_menu.addAction(i18n.tr("Configure AI providers…"), self._show_ai_providers)
         app_menu.addSeparator()

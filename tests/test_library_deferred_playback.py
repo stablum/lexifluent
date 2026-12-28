@@ -22,6 +22,7 @@ from lexifluent import ai_profiles, cfg, i18n  # noqa: E402
 from lexifluent import library_gui  # noqa: E402
 from lexifluent import library_service  # noqa: E402
 from lexifluent import library_types as types  # noqa: E402
+from lexifluent import library_workspaces  # noqa: E402
 from lexifluent import output_lock  # noqa: E402
 from lexifluent import pipeline_progress as progress  # noqa: E402
 from lexifluent import playback_progress  # noqa: E402
@@ -378,7 +379,7 @@ class DeferredPlaybackTests(unittest.TestCase):
         self._app.processEvents()
         self.assertIsNone(window._ai_providers)
         with mock.patch.object(ai_profiles, "load", side_effect=RuntimeError("test database locked")):
-            window._workspace_tabs.setCurrentIndex(4)
+            window._workspace_tabs.setCurrentIndex(library_workspaces._AI_PROVIDERS_TAB)
             self._app.processEvents()
         self.assertIn("test database locked", opening._message.text())
         self.assertFalse(opening._retry.isHidden())

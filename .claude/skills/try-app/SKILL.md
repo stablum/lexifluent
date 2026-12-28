@@ -52,7 +52,7 @@ removing the copy. A normal quit leaves `[driver] exit 0` near the end.
 
 | Command | Use |
 |---|---|
-| `tab(i)` | Main tab: 0 library, 1 vocabulary, 2 practice, 3 settings, 4 AI, 5 resources, 6 activity trace |
+| `tab(i)` | Main tab: 0 library, 1 vocabulary, 2 practice, 3 exercise settings, 4 settings, 5 AI, 6 resources, 7 activity trace |
 | `click(modes()[i])` | Open a practice mode, Progress or Activity from the sidebar |
 | `reuse_rounds()` | Open the saved unfinished rounds instead of asking AI for newer ones |
 | `page()`, `texts(root)`, `buttons(root)` | Read what is on screen |

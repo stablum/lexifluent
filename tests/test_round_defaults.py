@@ -43,16 +43,16 @@ class RoundDefaultsTests(unittest.TestCase):
             with self.subTest(track=track):
                 panel = view._panels[library_practice.Page.for_track(track)]
                 if track.kind == "practice":
-                    count = panel._controls.options().count
+                    count = panel._controls.fields.options().count
                 elif track.kind == "word_order":
-                    count = panel._count.value()
+                    count = panel._options.fields.options().count
                 else:
-                    count = panel._view.options.options().count
+                    count = panel._view.options.fields.options().count
                 self.assertEqual(count, 5 if track in five else 4 if track.kind == "comprehension" else 3)
                 if track in requests:
                     self.assertEqual(requests[track].count, count)
                 if track.kind == "comprehension":
-                    for opts in (requests[track], panel._view.options.options()):
+                    for opts in (requests[track], panel._view.options.fields.options()):
                         self.assertEqual((opts.paragraphs, opts.mc, opts.open), (2, 2, 2))
 
     def test_saved_word_order_size_stays_local(self):

@@ -161,11 +161,11 @@ class _SourceScroll(library_practice_controls.ExerciseScroll):
 class View(QtWidgets.QWidget):
     """Keep primary actions outside independent source and feedback scroll areas; e.g. a long essay never pushes Submit below the window."""
 
-    def __init__(self, db, direction, audio) -> None:
+    def __init__(self, db, track, audio) -> None:
         """Compose existing native controls around one passage; e.g. resizing the split keeps question history immediately accessible."""
 
         super().__init__()
-        self.options = library_comprehension_controls.Options(db, direction)
+        self.options = library_comprehension_controls.RoundMenu(db, track)
         self.status = QtWidgets.QLabel()
         self.status.setWordWrap(True)
         self.status.setTextFormat(QtCore.Qt.TextFormat.PlainText)
@@ -175,7 +175,7 @@ class View(QtWidgets.QWidget):
         self.bar = QtWidgets.QProgressBar()
         self.bar.setFixedHeight(6)
         self.bar.setTextVisible(False)
-        self.source = PassagePane(db, direction, audio)
+        self.source = PassagePane(db, track.direction, audio)
         self.card = library_comprehension_controls.Card()
         self.rail = library_sentence_review.QuestionRail(comprehension=True)
         scroll = library_practice_controls.ExerciseScroll(self.card)

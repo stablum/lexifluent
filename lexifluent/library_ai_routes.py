@@ -15,7 +15,7 @@ class _Order(QtWidgets.QGroupBox):
     def __init__(self, title, note):
         """Show only included accounts and keep removing a step separate from deleting a profile."""
         super().__init__(title)
-        self.setProperty("providerSection", True)
+        self.setProperty("settingsSection", True)
         self._profiles = {}
         self._list = QtWidgets.QListWidget()
         self._list.setAccessibleName(title)

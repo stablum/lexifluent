@@ -11,6 +11,7 @@ from PySide6 import QtWidgets
 from lexifluent import grammar_practice
 from lexifluent import i18n
 from lexifluent import language_pairs
+from lexifluent import library_exercise_options
 from lexifluent import library_written
 from lexifluent import library_written_controls as written
 from lexifluent import library_sentence_review
@@ -20,87 +21,6 @@ from lexifluent import practice_tracks
 from lexifluent import sentence_practice as sentences
 from lexifluent import sentence_service
 from lexifluent import sentence_score
-
-
-class SentenceOptions(QtWidgets.QWidget):
-    """Keep direction, context and target count in a native popover; e.g. settings entry never submits a draft."""
-
-    restart_requested = QtCore.Signal()
-    finish_requested = QtCore.Signal()
-    editing = QtCore.Signal(bool)
-
-    def __init__(self, saved: str, direction: sentences.Direction) -> None:
-        """Restore next-round preferences; e.g. English-to-Dutch writing is the default direction."""
-
-        super().__init__()
-        try:
-            opts = sentences.Options.model_validate_json(saved) if saved else sentences.Options()
-        except ValueError:
-            opts = sentences.Options()
-        self._direction = sentences.Direction(direction)
-        self._scene = QtWidgets.QComboBox()
-        for key, label in {"mixed": i18n.tr('Varied everyday situations'), **sentences.SCENES}.items():
-            self._scene.addItem(i18n.tr(label), key)
-        self._scene.setCurrentIndex(self._scene.findData(opts.scene))
-        self._count, self._words = QtWidgets.QSpinBox(), QtWidgets.QSpinBox()
-        self._count.setRange(1, 50)
-        self._count.setValue(opts.count)
-        self._words.setRange(1, 3)
-        self._words.setValue(opts.words)
-        self._early = QtWidgets.QCheckBox(i18n.tr('Include words not due yet'))
-        self._early.setChecked(opts.include_early)
-        panel = QtWidgets.QWidget()
-        form = QtWidgets.QFormLayout(panel)
-        for label, widget in ((i18n.tr('Life context'), self._scene),
-                              (i18n.tr('Sentences'), self._count), (i18n.tr('Maximum saved words per sentence'), self._words)):
-            form.addRow(label, widget)
-        form.addRow(self._early)
-        note = QtWidgets.QLabel(i18n.tr('Saved words appear in new forms and situations.\nOther words are included naturally.'))
-        note.setObjectName("settingsNote")
-        form.addRow(note)
-        restart = QtWidgets.QPushButton(i18n.tr('New sentence round'))
-        restart.setAutoDefault(False)
-        if self._direction == sentences.Direction.DICTATION:
-            restart.setText(i18n.tr('New listening round'))
-        restart.setObjectName("primaryButton")
-        restart.clicked.connect(self._restart)
-        form.addRow(restart)
-        self.menu = QtWidgets.QMenu(self)
-        fields = QtWidgets.QWidgetAction(self.menu)
-        fields.setDefaultWidget(panel)
-        self.menu.addAction(fields)
-        self.menu.addSeparator()
-        ending = i18n.tr('End this listening round') if self._direction == sentences.Direction.DICTATION else i18n.tr('End this sentence round')
-        self._finish = self.menu.addAction(ending, self.finish_requested)
-        self.menu.aboutToShow.connect(lambda: self.editing.emit(True))
-        self.menu.aboutToHide.connect(lambda: self.editing.emit(False))
-        button = QtWidgets.QToolButton()
-        button.setObjectName("practiceOptions")
-        button.setText(i18n.tr('Sentence round options'))
-        if self._direction == sentences.Direction.DICTATION:
-            button.setText(i18n.tr('Listening round options'))
-        button.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
-        button.setMenu(self.menu)
-        layout = QtWidgets.QHBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(button)
-
-    def _restart(self) -> None:
-        """Close setup before preparing; e.g. the question is never displayed beneath a stale menu."""
-
-        self.menu.close()
-        self.restart_requested.emit()
-
-    def options(self) -> sentences.Options:
-        """Return a validated learning request; e.g. the companion-word count stays separate from the sentence count."""
-
-        return sentences.Options(direction=self._direction, scene=self._scene.currentData(),
-                                  count=self._count.value(), words=self._words.value(), include_early=self._early.isChecked())
-
-    def set_active(self, active: bool) -> None:
-        """Offer End round only for a live session; e.g. statistics access cannot invent practice history."""
-
-        self._finish.setEnabled(active)
 
 
 class SentenceCard(written.WritingCard):
@@ -191,7 +111,6 @@ class SentencePanel(library_queued_writing.QueuedWriting):
 
         direction = sentences.Direction(direction)
         track = practice_tracks.Track.for_options("sentence", sentences.Options(direction=direction))
-        saved = db.setting(track.settings_key, db.setting("sentence_options", ""))
         grammar = direction == sentences.Direction.TO_LEARNING
         if direction == sentences.Direction.DICTATION:
             from lexifluent import library_listening
@@ -199,14 +118,13 @@ class SentencePanel(library_queued_writing.QueuedWriting):
             card = library_listening.ListeningCard(db, audio_cache=lambda: self._engine.audio)
         else:
             card = SentenceCard(db.pair, grammar=grammar)
-        options = SentenceOptions(saved, direction)
-        view = written.WritingView(options, card)
-        mode = library_written.Mode(key="sentence", settings_key=track.settings_key,
+        view = written.WritingView(library_exercise_options.RoundMenu(db, track), card)
+        mode = library_written.Mode(key="sentence", track=track,
                                     label=i18n.tr('Listening') if direction == sentences.Direction.DICTATION else i18n.tr('Sentence translations'),
                                     tab_name=track.label_for(db.pair).replace("\n", " · "),
                                     intro=i18n.tr('Use your saved vocabulary to understand and write natural sentences in everyday situations.'),
                                     view=view, ops=library_written.SessionOps.for_db(db, "sentence", direction.value))
-        super().__init__(db, mode, track=track, engine=engine or sentence_service.SentenceService(db))
+        super().__init__(db, mode, engine=engine or sentence_service.SentenceService(db))
         if grammar:
             card.grammar_requested.connect(self._retry_correction)
 

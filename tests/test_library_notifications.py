@@ -520,7 +520,7 @@ class TrayNotificationTests(unittest.TestCase):
         page = library_practice.Page.WORD_TO_REFERENCE
         quiz = view._panels[page]
         quiz._engine = engine
-        quiz._controls.count.setValue(3)
+        quiz._controls.fields["count"].setValue(3)
         self.assertEqual(view._tabs.currentIndex(), library_practice.Page.ACTIVITY)
         self.assertIsNone(self._service.db.practice.active())
         self.assertTrue(window.isVisible())

@@ -426,8 +426,9 @@ class Controls(QtWidgets.QWidget):
         super().hideEvent(event)
 
     def showEvent(self, event) -> None:
-        """Start a visible prompt after reopening the window, e.g. when Practice was opened from the tray."""
+        """Follow Auto-read as last saved on any page, then start a visible prompt, e.g. after opening Practice from the tray."""
 
         super().showEvent(event)
+        self._auto.setChecked(self._db.setting(SETTING, '0') == '1')
         if self._prompt and self._autoplay:
             self._wake.start(0)

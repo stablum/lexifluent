@@ -333,8 +333,8 @@ QToolButton#dismissNotification:hover { background: #49292d; border-radius: 5px;
 QScrollArea#settingsScroll, QWidget#settingsFields { background: #171a21; border: 0; }
 QGroupBox#notificationSettings, QGroupBox#practiceReminderSettings { border: 1px solid #343b47; border-radius: 7px; margin-top: 12px; padding: 12px 8px 8px; }
 QGroupBox#notificationSettings::title, QGroupBox#practiceReminderSettings::title { subcontrol-origin: margin; left: 10px; color: #f1c75b; }
-QGroupBox[providerSection="true"] { border: 1px solid #343b47; border-radius: 7px; margin-top: 12px; padding: 8px; }
-QGroupBox[providerSection="true"]::title { subcontrol-origin: margin; left: 10px; padding: 0 3px; font-weight: 600; }
+QGroupBox[settingsSection="true"] { border: 1px solid #343b47; border-radius: 7px; margin-top: 12px; padding: 8px; }
+QGroupBox[settingsSection="true"]::title { subcontrol-origin: margin; left: 10px; padding: 0 3px; font-weight: 600; }
 QLabel#practiceDay { font-size: 15pt; font-weight: 600; color: #ffffff; }
 QLabel#practiceStats { font-size: 12pt; color: #c4d5e9; padding: 12px 0; }
 QWidget { font-family: "Segoe UI"; font-size: 10pt; }

@@ -16,6 +16,7 @@ from PySide6 import QtWidgets
 
 from lexifluent import i18n
 from lexifluent import practice_round
+from lexifluent import practice_tracks
 from lexifluent import library_preparation
 from lexifluent import library_workers
 
@@ -46,7 +47,7 @@ class Mode(pd.BaseModel):
 
     model_config = pd.ConfigDict(arbitrary_types_allowed=True)
     key: str
-    settings_key: str
+    track: practice_tracks.Track
     label: str
     tab_name: str
     intro: str
@@ -130,6 +131,11 @@ class WrittenPanel(QtWidgets.QWidget):
                 self._run.session, self._run.row, self._run.pending = round_id, None, True
             self.activate()
 
+    def renew(self) -> None:
+        """Replace the open round after its settings changed, e.g. another life context for sentences."""
+
+        self._prepare(cached_first=True, automatic=True)
+
     def activate(self) -> None:
         """Automatically open the first visible question once; e.g. switching tabs needs no Start round click."""
 
@@ -174,8 +180,7 @@ class WrittenPanel(QtWidgets.QWidget):
             return
         self._run.fresh = self._run.fresh or fresh
         cached_first = cached_first or self._run.fresh
-        opts = self._view.options.options()
-        self._db.set_setting(self._mode.settings_key, opts.model_dump_json())
+        saved = opts = self._view.options.save()
         if early:
             opts = opts.model_copy(update={"include_early": True})
         fresh = self._run.fresh
@@ -190,7 +195,8 @@ class WrittenPanel(QtWidgets.QWidget):
             try:
                 if automatic and self.load_round:
                     return self.load_round(opts, self._engine, report, fresh=fresh)
-                return self._engine.start(opts, report, cached_first=cached_first)
+                session = self._engine.start(opts, report, cached_first=cached_first)
+                return self._view.options.prefs.started(session, saved)
             except practice_round.NothingToPractice as empty:
                 return empty
 
@@ -211,7 +217,7 @@ class WrittenPanel(QtWidgets.QWidget):
         task = library_workers.BackgroundTask(fn)
         self._task = task
         if operation == "prepare":
-            library_preparation.Preparation(task, self._view.status, self._db, self._mode.settings_key.removesuffix("_options"))
+            library_preparation.Preparation(task, self._view.status, self._db, self._mode.track.value)
         else:
             task.signals.progress.connect(self._view.status.setText)
         task.signals.finished.connect(finished)

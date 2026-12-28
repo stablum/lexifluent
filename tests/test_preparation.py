@@ -129,10 +129,12 @@ class PreparationTests(unittest.TestCase):
         db = mock.Mock(pair=language_pairs.DEFAULT)
         status = dict(next_at=0)
         db.prep.status.return_value = status
+        db.setting.return_value = ''
         db.prep.claim.side_effect = lambda track, owner: status.update(owner=owner) or True
         ready = library_practice_ready.PracticeReady(db, modes={})
         self.addCleanup(ready.stop)
         track = practice_tracks.Track.SOUND
+        opts = track.defaults
         engine = mock.Mock()
         messages = []
 
@@ -142,12 +144,13 @@ class PreparationTests(unittest.TestCase):
                 with practice_ready.preparing(db, track.value, report) as progress:
                     progress('Audio · 4/10 · 40%')
                     ready.load_round(track, opts, engine, messages.append, fresh=False)
+            return 'session'
 
         engine.start.side_effect = start
         with (
             mock.patch.object(ready, '_missing', side_effect=[True, False]),
             mock.patch('lexifluent.listening_voices.available', return_value=True),
         ):
-            ready._prepare_track(track, object(), engine, False, lambda message: None)
+            ready._prepare_track(track, opts, engine, False, lambda message: None)
         self.assertEqual(messages, ['Audio · 4/10 · 40%'])
         self.assertNotIn('40%', practice_ready.waiting(status))

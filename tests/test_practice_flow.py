@@ -144,8 +144,8 @@ class PracticeFlowTests(unittest.TestCase):
         self.dialog._tabs.setCurrentIndex(library_practice.Page.WORD_TO_LEARNING)
         self._ready()
         self.assertTrue(self.quiz._answers.isVisible())
-        self.quiz._controls.count.setValue(2)
-        self.quiz._controls.typed.setChecked(True)
+        self.quiz._controls.fields["count"].setValue(2)
+        self.quiz._controls.fields["typed"].setChecked(True)
         self.quiz._controls._restart()
         self._wait(lambda: self.quiz._current is not None and self.quiz._current["typed"])
         first = self.quiz._current
@@ -326,7 +326,7 @@ class PracticeFlowTests(unittest.TestCase):
         self.assertEqual(self.quiz._next.text(), "Practice early")
         self.quiz._next.click()
         self._ready()
-        self.assertFalse(self.quiz._controls.early.isChecked())
+        self.assertFalse(self.quiz._controls.fields["include_early"].isChecked())
         saved = practice.RoundOptions.model_validate_json(self.db.setting("practice_options", ""))
         self.assertFalse(saved.include_early)
 
@@ -337,7 +337,7 @@ class PracticeFlowTests(unittest.TestCase):
         self._ready()
         first = self.quiz._current
         self.generator.available = False
-        self.quiz._controls.count.setValue(4)
+        self.quiz._controls.fields["count"].setValue(4)
         self.quiz._controls.restart_requested.emit()
         self._wait(lambda: self.quiz._task is None)
         self.assertIn("Couldn't prepare", self.quiz._prompt.text())
@@ -393,12 +393,12 @@ class PracticeFlowTests(unittest.TestCase):
         row = self.quiz._current
         menu = self.quiz._controls.menu
         menu.popup(QtCore.QPoint(30, 30))
-        editor = self.quiz._controls.count.lineEdit()
+        editor = self.quiz._controls.fields["count"].lineEdit()
         editor.setFocus()
         editor.selectAll()
         QtTest.QTest.keyClicks(editor, "12")
         QtTest.QTest.keyClick(editor, QtCore.Qt.Key.Key_Return)
-        self.assertEqual(self.quiz._controls.count.value(), 12)
+        self.assertEqual(self.quiz._controls.fields["count"].value(), 12)
         self.assertEqual(self.quiz._current["id"], row["id"])
         self.assertIsNone(self.quiz._current["outcome"])
         menu.hide()

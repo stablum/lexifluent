@@ -10,7 +10,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Area | Default |
 | --- | --- |
 | Interface font size | 10 pt by default, adjustable from 5 to 20 pt in Settings |
-| Exercise scale | 100% by default, adjustable from 25% to 200% in Settings |
+| Exercise scale | 100% by default, adjustable from 25% to 200% in [Exercise settings](practice.md#exercise-settings) |
 | Library/practice interface language | English by default. Dutch, French, Italian, German and Spanish are also available in Settings. Changes apply when you save. |
 | Output root | `~/Videos/lexifluent`, or an [existing older folder](data-and-backups.md#output-root) |
 | Pipeline scratch directory | `.tmp` under the configured output root |
@@ -39,7 +39,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Listening | Dictation in the learning language, 3 questions, configurable 1–50. The transcript and reference translation stay hidden until feedback. |
 | Practice voice | one saved preset per language pair for dictation, listening comprehension, and read-aloud. Choose local Piper or ZONOS3-Mini, or cloud-based Speechify or Cartesia. |
 | Optional pronunciation | **Read aloud** and **Listen slowly** in text-based exercises. **Auto-read** is off initially and remembered across practice modes. |
-| Slowdown factor for Listen slowly | 1.6 by default, adjustable from 1.1 to 2.5 in Settings for each language pair. See [slow listening](comprehension-and-listening.md#slow-listening). |
+| Slowdown factor for Listen slowly | 1.6 by default, adjustable from 1.1 to 2.5 in Exercise settings for each language pair. See [slow listening](comprehension-and-listening.md#slow-listening). |
 | Comprehension | Reading and listening in the learning language at A1, A2, B1, B2 (default), or C1. Each passage defaults to 2 paragraphs, 2 multiple-choice questions and 2 open questions. |
 | Comprehension narration | normal and slow clips for the selected local or cloud voice. Switch voices on the same passage and see the transcript and feedback after submitting all answers. |
 | Shared vocabulary learning | word quizzes, translation, verb word-choice corrections and evidenced open comprehension answers share meaning reviews; dictation has its own review schedule and can discover unassessed vocabulary |

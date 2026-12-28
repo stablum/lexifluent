@@ -142,7 +142,7 @@ class PracticeViewTests(unittest.TestCase):
     def test_answer_report_and_next_use_real_saved_history(self) -> None:
         """A wrong answer highlights feedback, reporting removes it, and Next presents a different word."""
 
-        self.quiz._controls.count.setValue(3)
+        self.quiz._controls.fields["count"].setValue(3)
         self.dialog.show_page(False)
         self._wait_ready()
         row = self.quiz._current
@@ -170,7 +170,7 @@ class PracticeViewTests(unittest.TestCase):
     def test_insufficient_targets_offer_options_without_a_partial_round(self) -> None:
         """Keep unavailable sizes recoverable in the native flow; e.g. four saved terms cannot silently turn a 35-question request into four."""
 
-        self.quiz._controls.count.setValue(35)
+        self.quiz._controls.fields["count"].setValue(35)
         self.dialog.show_page(False)
         deadline = time.monotonic() + 5
         while self.quiz._task is not None:
@@ -232,7 +232,7 @@ class PracticeViewTests(unittest.TestCase):
     def test_sidebar_tracks_today_independently_of_the_selected_exercise(self) -> None:
         """Distinguish previews, partial rounds and repeat completions across local midnight."""
 
-        self.quiz._controls.count.setValue(2)
+        self.quiz._controls.fields["count"].setValue(2)
         self.dialog.show_page()
         self._wait_ready()
         page = library_practice.Page.WORD_TO_REFERENCE
@@ -247,7 +247,7 @@ class PracticeViewTests(unittest.TestCase):
         self.app.processEvents()
         self.assertEqual(mode.accessibleDescription(), 'Completed today')
         self.quiz._advance()
-        self.quiz._controls.early.setChecked(True)
+        self.quiz._controls.fields["include_early"].setChecked(True)
         self.quiz._controls.restart_requested.emit()
         self._wait_ready()
         self.quiz._answer(self.quiz._current['correct_idx'])
@@ -283,10 +283,10 @@ class PracticeViewTests(unittest.TestCase):
     def test_answer_shortcuts_do_not_intercept_round_length_entry(self) -> None:
         """Numeric answer access must respect native editing; e.g. type a twelve-term round before starting."""
 
-        editor = self.quiz._controls.count.lineEdit()
+        editor = self.quiz._controls.fields["count"].lineEdit()
         editor.selectAll()
         QtTest.QTest.keyClicks(editor, "12")
-        self.assertEqual(self.quiz._controls.count.value(), 12)
+        self.assertEqual(self.quiz._controls.fields["count"].value(), 12)
 
     def test_top_level_direction_buttons_preserve_both_rounds_and_feedback(self) -> None:
         """Switch actual destinations directly; e.g. returning to Dutch-to-English preserves its answer and shuffled choices."""
@@ -322,8 +322,8 @@ class PracticeViewTests(unittest.TestCase):
         first = self.quiz
         reverse = practice_tracks.Track.WORD_TO_LEARNING
         second = self.dialog._panels[library_practice.Page.for_track(reverse)]
-        first._controls.count.setValue(1)
-        second._controls.count.setValue(1)
+        first._controls.fields["count"].setValue(1)
+        second._controls.fields["count"].setValue(1)
 
         def respond(_args, payload):
             """Return language-specific options and a separate approval for the fixed answer."""
@@ -527,7 +527,7 @@ class PracticeViewTests(unittest.TestCase):
         self.assertEqual(len(speech.calls), 1)
         speech.available = self.engine._provider.available = False
         self.quiz = self.dialog._quizzes[practice.Direction.SOUND]
-        self.quiz._controls.count.setValue(1)
+        self.quiz._controls.fields["count"].setValue(1)
         with mock.patch.object(controls._player, 'play') as play:
             self.dialog._nav._buttons.button(library_practice.Page.SOUND).click()
             self._wait_ready()
@@ -569,7 +569,7 @@ class PracticeViewTests(unittest.TestCase):
         """Use real single-question rounds to exercise the first two modes and a close at the handoff."""
 
         for quiz in self.dialog._quizzes.values():
-            quiz._controls.count.setValue(1)
+            quiz._controls.fields["count"].setValue(1)
         self.dialog._sequence._start.click()
         self.assertEqual(self.dialog._tabs.currentIndex(), library_practice.Page.WORD_TO_REFERENCE)
         self._wait_ready()
@@ -637,7 +637,7 @@ class PracticeViewTests(unittest.TestCase):
     def test_full_practice_starts_full_round_and_reuses_unanswered_questions(self) -> None:
         """Replace a partial quiz, e.g. two unused prompts and one new prompt make a blank three-question round."""
 
-        self.quiz._controls.count.setValue(3)
+        self.quiz._controls.fields["count"].setValue(3)
         self.dialog.show_page(False)
         self._wait_ready()
         previous = self.quiz.round_id
@@ -695,8 +695,8 @@ class PracticeViewTests(unittest.TestCase):
         direction = practice.Direction.TO_LEARNING
         page = library_practice.Page.WORD_TO_LEARNING
         self.quiz = self.dialog._quizzes[direction]
-        self.quiz._controls.count.setValue(15)
-        self.quiz._controls.early.setChecked(True)
+        self.quiz._controls.fields["count"].setValue(15)
+        self.quiz._controls.fields["include_early"].setChecked(True)
         self.dialog._nav._buttons.button(page).click()
         self._wait_ready()
         previous = self.quiz.round_id
@@ -787,7 +787,7 @@ class PracticeViewTests(unittest.TestCase):
         self.assertEqual(data["coverage"][-1]["words"], 4)
         self.assertEqual(data["totals"]["attempts"], 48)
         self.quiz = self.dialog._quizzes[practice.Direction.TO_LEARNING]
-        self.quiz._controls.early.setChecked(True)
+        self.quiz._controls.fields["include_early"].setChecked(True)
         self.dialog._tabs.setCurrentIndex(library_practice.Page.WORD_TO_LEARNING)
         self._wait_ready()
         self.assertNotIn(self.quiz._current["content"]["surface"], self.quiz._context.text())

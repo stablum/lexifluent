@@ -237,7 +237,7 @@ High-level groups:
 | `lexifluent.comprehension`, `comprehension_generate`, `comprehension_service` | Grounded long-form Dutch passage contracts, blind independent question audits, shared adaptive vocabulary and checkpointed open grading. |
 | `lexifluent.comprehension_schema`, `comprehension_db`, `comprehension_review_db`, `comprehension_stats` | Relational passage stock, immutable answers, partial content credit, lexical evidence and Polars trends. |
 | `lexifluent.comprehension_audio`, `library_comprehension_audio` | Cached bounded narration, sequential playback, paragraph navigation and asynchronous speech repair. |
-| `lexifluent.library_comprehension`, `library_comprehension_view`, `library_comprehension_controls`, `library_comprehension_progress` | Native reading/listening destinations, concealed transcripts, mixed questions, review rail, options and analytics. |
+| `lexifluent.library_comprehension`, `library_comprehension_view`, `library_comprehension_controls`, `library_comprehension_progress` | Native reading/listening destinations, concealed transcripts, mixed questions, review rail, round menu and analytics. |
 | `lexifluent.correction_queue`, `library_checks` | Shared durable leases, bounded automatic retries after provider faults and independent correction lanes for verb transformations, remote translation, local dictation and open comprehension. |
 | `lexifluent.library_queued_writing`, `written_review_db` | Shared submit-and-advance flow, correction sidebar, saved drafts and unread review for verb transformations, translations and dictation. |
 | `lexifluent.vocabulary_worker` | Independent durable-save and translation lanes with restart recovery. |
@@ -273,7 +273,9 @@ High-level groups:
 | `lexifluent.library_practice_reminders` | Daily eligibility, persisted snooze deadlines, reminder settings, and the inline practice section. |
 | `lexifluent.practice_activity` | Shared submitted-answer/day accounting, zero-filled rolling week, and habit streaks. |
 | `lexifluent.library_practice_activity` | Shared weekly bar chart and a native calendar with selected-day details. |
-| `lexifluent.library_practice_controls` | Round-options popover, answer targets, guarded mouse/keyboard continuation, and `AnswerField`, which gives every written answer box the keys typed elsewhere in its window. |
+| `lexifluent.library_practice_controls` | Answer targets, guarded mouse/keyboard continuation, and `AnswerField`, which gives every written answer box the keys typed elsewhere in its window. |
+| `lexifluent.exercise_options` | Saved options of each exercise, and which options its open round began with, so that a later change replaces the round. |
+| `lexifluent.library_exercise_options`, `library_exercise_settings` | One set of option fields, shown in each exercise's round menu and on the Exercise settings tab. |
 | `lexifluent.library_practice`, `library_word_quiz` | Top-level direction pages and independent, resumable word-quiz controllers. |
 | `lexifluent.word_reviews` | Word review evidence shared by quizzes, sentences, verbs and comprehension, and the schedules rebuilt from it. |
 | `lexifluent.grammar_practice`, `grammar_db`, `library_grammar` | Grammar topics per language, the built-in Dutch gaps, gap selection, independent review cards, and native rounds and topic progress. |
@@ -287,7 +289,7 @@ High-level groups:
 | `lexifluent.verb_schema`, `verb_db`, `verb_stats` | Relational typed history, first-attempt transactions, schedule replay and Polars diagnostics. |
 | `lexifluent.sentence_score` | Shared local word-edit partial credit from immutable answer/correction text, including historical answers. |
 | `lexifluent.verb_catalog_db`, `verb_vocabulary` | Deduplicated vocabulary-to-verb links, contextual lexical audits and incremental import policy. |
-| `lexifluent.library_verbs`, `library_verb_controls`, `library_verb_progress` | Native sentence input/correction, verb options and inspectable learning trends. |
+| `lexifluent.library_verbs`, `library_verb_controls`, `library_verb_progress` | Native sentence input/correction and inspectable learning trends. |
 | `lexifluent.library_model` | Indexed sortable Qt table, in-memory channel/search/smart-view proxy, single-pass facets, and completion-aware watched presentation. |
 | `lexifluent.library_progress` | Native pipeline and watched progress-bar rendering. |
 | `lexifluent.library_layout` | Default, persisted, and resettable table-column and video-inspector geometry. |

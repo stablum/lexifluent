@@ -1,6 +1,38 @@
 # Practice exercises
 
-Word and sound quizzes, verbs, sentence translation, grammar, word order, Full practice and how practice rounds are prepared. Back to the [README](../README.md).
+Word and sound quizzes, verbs, sentence translation, grammar, word order, Full practice, the settings of every exercise and how practice rounds are prepared. Back to the [README](../README.md).
+
+## Exercise Settings
+
+The **Exercise settings** tab beside **Practice** shows the settings of every
+exercise on one page, such as the number of questions, topics, language level
+and early review. You can also open it with **Exercise settings…** in the
+**lexifluent** menu. Each exercise has the same settings here as in the
+**Round options** menu beside its questions, and a change in one place shows in
+the other.
+
+There is no Save button. A change is saved after a short pause in your clicks,
+or at once when you leave the tab, and applies the next time you open the exercise:
+
+- If the open round still has unanswered questions, a new round with the new
+  settings replaces it. Your answers stay saved, and corrections that are still
+  running can finish.
+- If you have answered every question, the round stays open so you can read its
+  corrections. The next round uses the new settings.
+- If the new round cannot be prepared, for example without an internet
+  connection, you can resume the earlier one.
+- If you restore the previous settings before you open the exercise, the open
+  round stays.
+
+Approved questions that still fit are [used again](#ready-rounds-and-background-preparation).
+The app may need the AI provider for the rest.
+
+**All exercises** at the top holds the settings that several exercises share:
+[Exercise scale](library.md#interface-font-size), the
+[slowdown factor for Listen slowly](comprehension-and-listening.md#slow-listening)
+and [Auto-read](#optional-pronunciation). Exercise scale applies to every
+language pair. Each language pair and learner profile has its own copy of all
+other settings.
 
 ## Ready Rounds and Background Preparation
 
@@ -376,13 +408,12 @@ Choose **Read aloud** beside the practice menu to hear the current text in the
 learning language. **Listen slowly** (`Alt+L`) plays the same prompt or feedback
 at a slower speed. Neither button is available while an answer is hidden.
 Preparing both speeds can use additional cloud speech quota.
-Turn on **Auto-read** (**Auto-read Dutch** for Dutch) to hear
-it as you work through an exercise.
+Turn on **Auto-read** to hear it as you work through an exercise.
 The preference is shared across word quizzes, verb exercises, sentence
-translation, and reading comprehension. When translating into your reference
+translation, and reading comprehension, and is also on the
+[Exercise settings](#exercise-settings) tab. When translating into your reference
 language, it reads the prompt. When translating into your learning language, it
-waits until the
-answer is shown in the feedback. Verb transformations read both the original
+waits until the answer is shown in the feedback. Verb transformations read both the original
 sentence and the checked model answer. Verb forms reads the displayed answer
 after submission. Sentence translation into the learning language reads the
 checked model answer. The green feedback sentence shows the
@@ -471,8 +502,9 @@ It opens directly on your saved question, or automatically prepares the
 first question using your saved settings. No **Start round** or **Resume round**
 click is required. **Word quiz** is a learning exercise with feedback, rather
 than a timed exam or a proficiency score. Choose direction with its top-level
-button. Use **Round options** to choose a length of **1–50 distinct terms**
-(default 5), and optional early review. **New round** applies those settings;
+button. Use **Round options** or the [Exercise settings](#exercise-settings) tab
+to choose a length of **1–50 distinct terms** (default 5), and optional early
+review. **New round** applies the popover's settings;
 it replaces an unfinished round while retaining its answer history. Occasional
 setup and **End this round** live in that popover instead of the question path.
 In **English → Dutch**, turn on **Type answers instead of choosing** in **Round
@@ -923,7 +955,7 @@ arrived and the body is pending. The timer measures waiting time and cannot
 confirm that the model is generating tokens. Direction comes from the selected
 top-level page; **Sentence round options** selects 1–50 sentences (default 3), a
 maximum of 1–3 saved words per sentence (default 2), a life context and optional early review.
-Preferences apply to the next round; **New sentence round** prepares and checks
+The popover's settings apply to the next round; **New sentence round** prepares and checks
 replacement content before ending an unfinished round. Switching back to the
 library or pressing **Escape** keeps the current round and draft available.
 Submitted corrections continue while you browse the catalog or another exercise.

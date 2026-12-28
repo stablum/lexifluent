@@ -41,6 +41,7 @@ from lexifluent import pipeline_progress as progress
 
 if TYPE_CHECKING:
     from lexifluent import library_ai_settings
+    from lexifluent import library_exercise_settings
     from lexifluent import library_practice
     from lexifluent import library_resources
 
@@ -175,6 +176,7 @@ class LibraryWindow(
         self._opening: library_workspaces.WorkspaceOpening | None = None
         self._provider_opening: library_workspaces.WorkspaceOpening | None = None
         self._practice: library_practice.PracticeView | None = None
+        self._exercise_settings: library_exercise_settings.ExerciseSettingsPage | None = None
         self._settings: library_settings.SettingsPage | None = None
         self._ai_providers: library_ai_settings.ProfilesPage | None = None
         self._resources: library_resources.ResourcesPage | None = None
@@ -277,6 +279,7 @@ class LibraryWindow(
             idx = self._workspace_tabs.addTab(title)
             self._workspace_tabs.setTabToolTip(idx, shortcut)
             QtGui.QShortcut(QtGui.QKeySequence(shortcut), self, show)
+        self._workspace_tabs.addTab(i18n.tr("Exercise settings"))
         self._workspace_tabs.addTab(i18n.tr("Settings"))
         self._workspace_tabs.addTab(i18n.tr("AI providers"))
         self._workspace_tabs.addTab(i18n.tr("Resources"))
@@ -366,7 +369,7 @@ class LibraryWindow(
         if active and self._settings is not None:
             self._settings.refresh_shared(
                 self._app_db.setting("ui_language", "en"), library_settings.startup.is_enabled(self._app_root),
-                library_theme.saved_size(self._app_db), library_theme.saved_exercise_scale(self._app_db),
+                library_theme.saved_size(self._app_db),
             )
 
     def _build_sidebar(self) -> tuple[QtWidgets.QFrame, QtWidgets.QListWidget]:

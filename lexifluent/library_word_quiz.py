@@ -13,6 +13,7 @@ from PySide6 import QtCore
 from PySide6 import QtWidgets
 
 from lexifluent import i18n
+from lexifluent import library_exercise_options
 from lexifluent import library_theme
 from lexifluent import library_practice_controls as controls
 from lexifluent import library_preparation
@@ -47,7 +48,6 @@ class WordQuiz(QtWidgets.QWidget):
         self._fresh = False
         self._closed = False
         self._arrange()
-        self._controls.restore(db.setting(self._track.settings_key, db.setting("practice_options", "")))
         self._idle(i18n.tr('Getting your next word ready…'), "", i18n.tr('Continue'))
         self._next.hide()
 
@@ -68,6 +68,11 @@ class WordQuiz(QtWidgets.QWidget):
             if self._session != round_id:
                 self._session, self._current, self._autostart_pending = round_id, None, True
             self.activate()
+
+    def renew(self) -> None:
+        """Replace the open round after its settings changed, e.g. ten words instead of five."""
+
+        self._prepare(cached_first=True, automatic=True)
 
     def activate(self) -> None:
         """Restore keys only for the visible direction; e.g. number shortcuts on a hidden quiz cannot answer its question."""
@@ -96,7 +101,7 @@ class WordQuiz(QtWidgets.QWidget):
     def _arrange(self) -> None:
         """Keep the question and continuation in stable positions; e.g. occasional setup lives in the options popover."""
 
-        self._controls = controls.RoundControls(self._direction)
+        self._controls = library_exercise_options.RoundMenu(self._db, self._track)
         self._status = QtWidgets.QLabel()
         self._status.setWordWrap(True)
         heading = QtWidgets.QHBoxLayout()
@@ -239,8 +244,7 @@ class WordQuiz(QtWidgets.QWidget):
             return
         self._fresh = self._fresh or fresh
         refill = self._fresh
-        opts = self._controls.options()
-        self._db.set_setting(self._track.settings_key, opts.model_dump_json())
+        saved = opts = self._controls.save()
         if early:
             opts = opts.model_copy(update={"include_early": True})
         self._autostart_pending = False
@@ -261,9 +265,9 @@ class WordQuiz(QtWidgets.QWidget):
             try:
                 if automatic and self.load_round:
                     return self.load_round(opts, self._engine, report, fresh=refill)
-                if refill:
-                    return self._engine.refill(opts, report)
-                return self._engine.start(opts, report, cached_first=cached_first)
+                session = (self._engine.refill(opts, report) if refill else
+                           self._engine.start(opts, report, cached_first=cached_first))
+                return self._controls.prefs.started(session, saved)
             except practice_round.NothingToPractice as empty:
                 return empty
 

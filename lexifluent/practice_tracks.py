@@ -10,7 +10,9 @@ from lexifluent import language_pairs
 from lexifluent import practice
 from lexifluent import sentence_practice
 from lexifluent import comprehension
+from lexifluent import grammar_practice
 from lexifluent import verb_forms
+from lexifluent import verb_practice
 from lexifluent import word_order
 
 
@@ -104,6 +106,24 @@ class Track(str, enum.Enum):
 
         return self.value + "_options"
 
+    @property
+    def defaults(self):
+        """Start with the exercise's own round shape, e.g. five verb forms but three transformations."""
+
+        if self.kind == "verb":
+            return verb_forms.Options() if self == self.VERB_FORMS else verb_practice.Options()
+        if self.kind == "practice":
+            return practice.RoundOptions(direction=self.direction)
+        models = {"sentence": sentence_practice, "word_order": word_order, "grammar": grammar_practice,
+                  "comprehension": comprehension}
+        return self.bound(models[self.kind].Options())
+
+    def bound(self, opts):
+        """Fix the direction or variant that this exercise stands for, e.g. in options once shared by two directions."""
+
+        scope = {"direction": self.direction, "variant": self.variant}
+        return opts.model_copy(update={name: value for name, value in scope.items() if value})
+
     @classmethod
     def for_options(cls, kind: str, opts) -> Track:
         """Derive preparation ownership from the actual request; e.g. opposite directions cannot share a generation lease."""
@@ -125,3 +145,20 @@ def for_pair(pair: language_pairs.LanguagePair) -> tuple[Track, ...]:
 
     # The verb curricula exist only in Dutch with English translations.
     return tuple(track for track in Track if track.kind != "verb" or pair == language_pairs.DEFAULT)
+
+
+_GROUPS = (
+    (i18n.mark('Words'), (Track.WORD_TO_REFERENCE, Track.WORD_TO_LEARNING, Track.SOUND)),
+    (i18n.mark('Verbs'), (Track.VERBS, Track.VERB_FORMS)),
+    (i18n.mark('Sentences'), (Track.SENTENCE_TO_REFERENCE, Track.SENTENCE_TO_LEARNING, Track.WORD_ORDER,
+                             Track.PHRASE_ORDER, Track.GRAMMAR, Track.LISTENING)),
+    (i18n.mark('Passages'), (Track.READ_COMPREHENSION, Track.LISTEN_COMPREHENSION)),
+)
+
+
+def groups_for(pair: language_pairs.LanguagePair) -> list[tuple[str, tuple[Track, ...]]]:
+    """Arrange the course alike in the Practice sidebar and the settings, e.g. no Verbs group in German."""
+
+    available = for_pair(pair)
+    groups = [(title, tuple(track for track in tracks if track in available)) for title, tracks in _GROUPS]
+    return [group for group in groups if group[1]]

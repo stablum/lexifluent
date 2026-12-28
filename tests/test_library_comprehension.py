@@ -33,6 +33,7 @@ from lexifluent import library_practice_voices
 from lexifluent import library_theme
 from lexifluent import listening_voices
 from lexifluent import practice_activity
+from lexifluent import practice_tracks
 
 
 class ComprehensionFlowTests(unittest.TestCase):
@@ -130,17 +131,17 @@ class ComprehensionFlowTests(unittest.TestCase):
             with self.subTest(direction=direction):
                 panel = self._panel(direction=direction)
                 control = panel._view.options
-                self.assertEqual([control._level.itemText(i) for i in range(control._level.count())], list(comp.Level))
-                self.assertEqual(control.options().level, comp.Level.B2)
-                control._level.setCurrentText(level)
+                field = control.fields["level"]
+                self.assertEqual([field.itemText(i) for i in range(field.count())], list(comp.Level))
+                self.assertEqual(control.fields.options().level, comp.Level.B2)
+                field.setCurrentText(level)
                 old_session = panel._run.session
                 control.restart_requested.emit()
                 self._wait(lambda: panel._run.row is not None and panel._run.session != old_session)
                 self.assertEqual(self.provider.generated[-1]['options']['level'], level)
-                saved = comp.Options.model_validate_json(self.db.setting(control.key, '{}'))
-                self.assertEqual(saved.level, level)
-                reopened = type(control)(self.db, direction)
-                self.assertEqual(reopened.options().level, level)
+                track = practice_tracks.Track.for_options('comprehension', comp.Options(direction=direction))
+                reopened = type(control)(self.db, track)
+                self.assertEqual(reopened.fields.options().level, level)
 
     def test_provider_refusal_names_the_cause_without_its_message(self):
         """Tell limits from a refused key, e.g. a raw reply that quotes the passage stays off the page."""
@@ -179,7 +180,8 @@ class ComprehensionFlowTests(unittest.TestCase):
         visible = [label.text() for label in labels if label.isVisible()]
         self.assertIn('This round · 5 multiple-choice · 3 open', visible)
         self.assertIn('Settings for new text', visible)
-        self.assertEqual((control.options().mc, control.options().open), (2, 2))
+        opts = control.fields.options()
+        self.assertEqual((opts.mc, opts.open), (2, 2))
 
         prepare = next(button for button in control.menu.findChildren(QtWidgets.QPushButton)
                        if button.text() == 'Prepare new text')
@@ -255,6 +257,26 @@ class ComprehensionFlowTests(unittest.TestCase):
         self._wait(lambda: panel.round_id != previous and panel._run.row is not None)
         self.assertEqual(len(self.provider.generated), generated)
         self.assertFalse(panel._view.resume.isVisible())
+
+    def test_changed_settings_keep_an_unopened_round_at_hand(self):
+        """Offer the saved text after a restart when a new one with the changed settings is unavailable."""
+
+        opts = fixtures.options(direction=comp.Direction.READ, mc=2, open=1)
+        previous = self.engine.start(opts, lambda _: None)
+        panel = library_comprehension.Panel(self.db, comp.Direction.READ, engine=self.engine)
+        self.panels.append(panel)
+        panel.load_round = mock.Mock(side_effect=RuntimeError('offline'))
+        panel.renew()
+        self._wait(lambda: panel._run.phase == 'error')
+        self.assertFalse(panel._view.resume.isHidden())
+        self.assertEqual(panel.round_id, previous)
+        panel.before_question = mock.Mock(return_value=False)
+        panel._view.resume.click()
+        self.assertEqual(panel._view.card._source.text(), 'Preparing audio…')
+        panel.before_question = None
+        panel._resume()
+        self.assertEqual(panel._run.phase, 'question')
+        self.assertFalse(panel._view.action.isHidden())
 
     def test_pending_open_answer_does_not_block_or_replace_next_draft(self):
         """Let the learner keep writing during grading; e.g. a late answer-one correction leaves answer two untouched."""

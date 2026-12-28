@@ -13,8 +13,10 @@ from PySide6 import QtCore
 from PySide6 import QtWidgets
 
 from lexifluent import library_theme
+from lexifluent import exercise_options
 from lexifluent import i18n
 from lexifluent import library_checks
+from lexifluent import library_exercise_options
 from lexifluent import library_practice_activity
 from lexifluent import library_practice_nav
 from lexifluent import library_practice_progress
@@ -96,6 +98,7 @@ class PracticeView(QtWidgets.QWidget):
 
         super().__init__(parent)
         self._db = service.db
+        self._renewed = {}  # The last settings change applied to each exercise's open round.
         tracks = practice_tracks.for_pair(self._db.pair)
         quiz_directions = [track.direction for track in tracks if track.kind == "practice"]
         self._quizzes = {direction: library_word_quiz.WordQuiz(self._db, direction, engine=engine) for direction in quiz_directions}
@@ -161,17 +164,9 @@ class PracticeView(QtWidgets.QWidget):
             library_theme.style_exercise(panel, _STYLE)
         self._arrange_tracking()
         short_labels = {Page.for_track(track): track.label_for(self._db.pair, compact=True) for track in tracks}
-        groups = (
-            (i18n.mark('Words'), (Page.WORD_TO_REFERENCE, Page.WORD_TO_LEARNING, Page.SOUND)),
-            (i18n.mark('Verbs'), (Page.VERBS, Page.VERB_FORMS)),
-            (i18n.mark('Sentences'), (Page.SENTENCE_TO_REFERENCE, Page.SENTENCE_TO_LEARNING,
-                                    Page.WORD_ORDER, Page.PHRASE_ORDER, Page.GRAMMAR, Page.LISTENING)),
-            (i18n.mark('Passages'), (Page.READ_COMPREHENSION, Page.LISTEN_COMPREHENSION)),
-            (i18n.mark('Tracking'), (Page.PROGRESS, Page.ACTIVITY)),
-        )
-        available = set(self._panels) | {Page.PROGRESS, Page.ACTIVITY}
-        visible_groups = [(title, tuple(page for page in pages if page in available)) for title, pages in groups]
-        self._nav = library_practice_nav.PracticeNav(self._tabs, [group for group in visible_groups if group[1]], short_labels)
+        groups = [(title, tuple(map(Page.for_track, members))) for title, members in practice_tracks.groups_for(self._db.pair)]
+        groups.append((i18n.mark('Tracking'), (Page.PROGRESS, Page.ACTIVITY)))
+        self._nav = library_practice_nav.PracticeNav(self._tabs, groups, short_labels)
         self._nav_timer = QtCore.QTimer(self)
         self._nav_timer.setSingleShot(True)
         self._nav_timer.setTimerType(QtCore.Qt.TimerType.PreciseTimer)
@@ -254,7 +249,8 @@ class PracticeView(QtWidgets.QWidget):
             self.preparation_requested.emit()
             if idx in self._spoken:
                 self._pronunciation.bind_round(track, self._panels[idx].round_id)
-            if not self._enter_sequence_track(track):
+            self._enter_track(track)
+            if not self._sequence.pending(track):
                 self._panels[idx].activate()
         elif idx == Page.PROGRESS:
             self._open_progress()
@@ -363,18 +359,35 @@ class PracticeView(QtWidgets.QWidget):
 
         page = Page.for_track(track)
         if self._tabs.currentIndex() == page:
-            self._enter_sequence_track(track)
+            self._enter_track(track)
         else:
             self._tabs.setCurrentIndex(page)
 
-    def _enter_sequence_track(self, track: practice_tracks.Track) -> bool:
-        """Apply the current run's reset to any pending mode the learner opens."""
+    def _enter_track(self, track: practice_tracks.Track) -> None:
+        """Apply the current run's reset, or settings changed since the open round began, to the mode being opened."""
 
-        if not self._sequence.pending(track):
-            return False
-        if self.isVisible():
-            self._panels[Page.for_track(track)].enter_sequence(self._sequence.round_for(track))
-        return True
+        if not self.isVisible():
+            return
+        panel = self._panels[Page.for_track(track)]
+        guided = self._sequence.pending(track)
+        current = self._sequence.round_for(track) if guided else panel.round_id
+        if guided and current is None:
+            panel.enter_sequence(None)
+            return
+        prefs = exercise_options.Store(self._db, track)
+        outdated = prefs.outdated
+        change = outdated, prefs.load()
+        # Try once per change, e.g. a learner who resumes the old round offline keeps it.
+        if outdated and current in {None, outdated} and self._renewed.get(track) != change:
+            self._renewed[track] = change
+            panel.renew()
+        elif guided:
+            panel.enter_sequence(current)
+
+    def reload_options(self, track: practice_tracks.Track) -> None:
+        """Show settings saved elsewhere in the exercise's own menu, e.g. ten questions from the Exercise settings tab."""
+
+        self._panels[Page.for_track(track)].findChild(library_exercise_options.RoundMenu).reload()
 
     def showEvent(self, event) -> None:
         """Refresh the returned page; e.g. Activity includes answers saved while browsing the Library."""
@@ -391,7 +404,7 @@ class PracticeView(QtWidgets.QWidget):
             track = list(practice_tracks.Track)[idx]
             self._pronunciation.bind_round(track, self._panels[idx].round_id)
         if idx in self._panels:
-            self._enter_sequence_track(list(practice_tracks.Track)[idx])
+            self._enter_track(list(practice_tracks.Track)[idx])
 
     def hideEvent(self, event) -> None:
         """Stop playback when leaving Practice or minimizing the main window."""
