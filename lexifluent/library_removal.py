@@ -112,7 +112,7 @@ class RemovalServiceMixin:
         # Yields are named by video ID, so our own pipeline for another video never writes these.
         # Its child may still be starting: taking the writer lock here would make that child fail.
         beside = bool(running) and not contested
-        writer = contextlib.nullcontext() if beside else output_lock.OutputLock(self.out_dir, "pipeline")
+        writer = contextlib.nullcontext() if beside else output_lock.all_writers(self.out_dir)
         with writer, self._inventory_lock:
             for manifest in manifests:
                 if manifest.root != self.out_dir or not self.db.video(manifest.video_id):

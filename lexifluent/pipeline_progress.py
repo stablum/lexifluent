@@ -222,6 +222,12 @@ def active(update: Update | None) -> bool:
     return bool(update and update.stage in {Stage.QUEUED, *_WORK_SPECS})
 
 
+def unfinished(update: Update | None) -> bool:
+    """Include paused work, e.g. so a video without subtitles is no problem while they are being made."""
+
+    return active(update) or bool(update and update.stage is Stage.PAUSED)
+
+
 def derive_download_update(message: str, current: Update) -> Update | None:
     """Recover yt-dlp percentages while the download stage is active.
 

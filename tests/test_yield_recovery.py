@@ -203,7 +203,7 @@ class YieldRecoveryTests(YieldRecoveryFixture, unittest.TestCase):
             with output_lock.OutputLock(self.root, "pipeline"):
                 pass
             self.assertEqual(chapter_path, self.yields.chapters.mpv)
-        with mock.patch.object(self.runner, "_ensure_requested_tools"), mock.patch.object(self.runner, "_play", side_effect=play) as player:
+        with mock.patch("lexifluent.mpv_process.require"), mock.patch.object(self.runner, "_play", side_effect=play) as player:
             self.assertEqual(self.runner.run(), 0)
         player.assert_called_once()
         self.whisper.assert_not_called()

@@ -25,6 +25,7 @@ _EXTRA_COLUMNS = {
     "retry_at": "INTEGER",
     "failures": "INTEGER NOT NULL DEFAULT 0",
 }
+_FETCHED = "fetched INTEGER NOT NULL DEFAULT 0"  # The video file is here; only the processing step is left.
 SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS pipeline_jobs (
     video_id TEXT PRIMARY KEY REFERENCES videos(video_id) ON DELETE CASCADE,
@@ -35,7 +36,8 @@ CREATE TABLE IF NOT EXISTS pipeline_jobs (
     label TEXT NOT NULL,
     started_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
-    {", ".join(f"{name} {spec}" for name, spec in _EXTRA_COLUMNS.items())}
+    {", ".join(f"{name} {spec}" for name, spec in _EXTRA_COLUMNS.items())},
+    {_FETCHED}
 );
 """
 _WAITING = (types.PipelineJobState.QUEUED, types.PipelineJobState.INTERRUPTED)
@@ -48,6 +50,14 @@ def upgrade(conn: sqlite3.Connection) -> None:
     for name, spec in _EXTRA_COLUMNS.items():
         if name not in columns:
             conn.execute(f"ALTER TABLE pipeline_jobs ADD COLUMN {name} {spec}")
+
+
+def add_fetched(conn: sqlite3.Connection) -> None:
+    """Separate downloading from processing, e.g. a waiting chapter refresh still runs only once."""
+
+    if "fetched" not in {row["name"] for row in conn.execute("PRAGMA table_info(pipeline_jobs)")}:
+        conn.execute(f"ALTER TABLE pipeline_jobs ADD COLUMN {_FETCHED}")
+        conn.execute("UPDATE pipeline_jobs SET fetched=1 WHERE kind=?", (types.PipelineKind.CHAPTERS,))
 
 
 def _owner_is_alive(row: sqlite3.Row) -> bool:
@@ -151,22 +161,34 @@ class PipelineJobDb(catalog.Repo):
         requested_ns = time.time_ns()
         queued = []
         for video_id in video_ids:
+            fetched = kind is types.PipelineKind.CHAPTERS or (
+                not force_live_check and self._has_media(conn, video_id)
+            )
             cursor = conn.execute(
                 """
                 INSERT INTO pipeline_jobs(
                     video_id, kind, state, stage, label, started_at, updated_at,
-                    requested_ns, force_live_check
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    requested_ns, force_live_check, fetched
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(video_id) DO NOTHING
                 """,
                 (video_id, kind, types.PipelineJobState.QUEUED, progress.Stage.QUEUED,
-                 progress.stage_label(progress.Stage.QUEUED), now, now, requested_ns, force_live_check),
+                 progress.stage_label(progress.Stage.QUEUED), now, now, requested_ns, force_live_check, fetched),
             )
             if cursor.rowcount:
                 queued.append(video_id)
             if automatic:
                 conn.execute("UPDATE videos SET auto_pending=0 WHERE video_id=?", (video_id,))
         return queued
+
+    @staticmethod
+    def _has_media(conn: sqlite3.Connection, video_id: str) -> bool:
+        """Let a repair skip the download step, unless its broadcast still needs a fresh check."""
+
+        row = conn.execute(
+            "SELECT live_status FROM videos JOIN media USING(video_id) WHERE video_id=?", (video_id,),
+        ).fetchone()
+        return row is not None and row["live_status"] not in types.LIVE_BLOCKED
 
     def claim(self, job: types.PipelineJob) -> types.PipelineJob | None:
         """Acquire the exact ready request once, e.g. skip work cancelled after dispatch."""
@@ -228,6 +250,21 @@ class PipelineJobDb(catalog.Repo):
             conn.execute(
                 "UPDATE pipeline_jobs SET state=?, updated_at=? WHERE video_id=?",
                 (state.value, int(time.time()), video_id),
+            )
+
+    def mark_fetched(self, video_id: str) -> None:
+        """Return a downloaded video to its place in the queue, e.g. behind a running transcription."""
+
+        done = progress.make(video_id, progress.Stage.DOWNLOADING, 1.0)
+        with self._connect() as conn:
+            conn.execute(
+                """
+                UPDATE pipeline_jobs SET state=?, stage=?, fraction=?, label=?, updated_at=?,
+                    owner_pid=NULL, owner_started_at=NULL, failures=0, fetched=1
+                WHERE video_id=?
+                """,
+                (types.PipelineJobState.QUEUED, done.stage, progress.overall_fraction(done), done.label,
+                 int(time.time()), video_id),
             )
 
     def finish(self, video_id: str) -> None:
@@ -345,4 +382,5 @@ class PipelineJobDb(catalog.Repo):
             row["requested_ns"],
             bool(row["force_live_check"]),
             row["retry_at"],
+            bool(row["fetched"]),
         )

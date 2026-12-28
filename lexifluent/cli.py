@@ -223,6 +223,11 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--no-play", action="store_true", help="Only create subtitles; do not open mpv.")
     parser.add_argument(
+        "--download-only",
+        action="store_true",
+        help="Stop once the video of --url is downloaded. A later run without this option reuses the file.",
+    )
+    parser.add_argument(
         "--mpv-seek-seconds",
         type=float,
         default=cfg.DEFAULT_MPV_SEEK_SECONDS,
@@ -426,6 +431,8 @@ def parse_args() -> argparse.Namespace:
     explicit_sources = [value for value in (args.source, args.url, args.video_file) if value]
     if len(explicit_sources) != 1 and not (args.install_tools and not explicit_sources):
         parser.error("provide exactly one source: positional SOURCE, --url, or --video-file")
+    if args.download_only and not args.url:
+        parser.error("--download-only requires a video URL")
     if args.openai_max_retries < 0:
         parser.error("--openai-max-retries must be 0 or greater")
     if args.force_transcription_review and (not args.transcription_review or args.task != "transcribe"):

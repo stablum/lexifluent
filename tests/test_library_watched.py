@@ -19,10 +19,12 @@ from PySide6 import QtWidgets  # noqa: E402
 
 from lexifluent import library_db  # noqa: E402
 from lexifluent import library_gui  # noqa: E402
+from lexifluent import library_lanes  # noqa: E402
 from lexifluent import library_model  # noqa: E402
 from lexifluent import library_service  # noqa: E402
 from lexifluent import library_types as types  # noqa: E402
 from lexifluent import library_views as views  # noqa: E402
+from lexifluent import library_workers  # noqa: E402
 from lexifluent import mpv_ipc  # noqa: E402
 from lexifluent import playback_progress as playback  # noqa: E402
 
@@ -205,7 +207,8 @@ class WatchedTests(unittest.TestCase):
         self._db.record_playback(playback.Update("aaaaaaaaaaa", 20, 100, False))
         self._window.refresh()
         self._select("aaaaaaaaaaa")
-        self._window._busy = True
+        run = library_lanes.Run("Working…", library_workers.BackgroundTask(mock.Mock()))
+        self._window._runs[library_lanes.Lane.PROCESS] = run
         self._window._update_actions()
         self.assertTrue(self._window._ui.header.watched.isEnabled())
         self._window._ui.header.watched.click()
@@ -218,7 +221,7 @@ class WatchedTests(unittest.TestCase):
         self.assertEqual(ui.proxy.facet_counts()[views.VideoView.CONTINUE], 0)
         self.assertFalse(self._window._ui.header.watched.isEnabled())
         self.assertFalse(self._service.video_dir.exists())
-        self._window._busy = False
+        self._window._runs.clear()
         effective = self._db.record_playback(playback.Update("aaaaaaaaaaa", 5, 100, False))
         self.assertTrue(effective.completed)
         self.assertEqual(effective.position_seconds, 20)

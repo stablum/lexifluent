@@ -321,11 +321,12 @@ class ChannelRefreshTests(ChannelWindowCase):
             add.trigger()
             self._wait_for(lambda: not window._lookup_tasks and not window._busy)
         self._feed.video_info.assert_called_once_with(url)
-        run.assert_called_once()
-        record, cmd, *_ = run.call_args.args
-        self.assertEqual(record.meta.identity.video_id, video_id)
-        self.assertEqual(cmd[cmd.index("--url") + 1], url)
-        self.assertIn("--no-play", cmd)
+        for call in run.call_args_list:
+            record, cmd, *_ = call.args
+            self.assertEqual(record.meta.identity.video_id, video_id)
+            self.assertEqual(cmd[cmd.index("--url") + 1], url)
+            self.assertIn("--no-play", cmd)
+        self.assertEqual(["--download-only" in call.args[1] for call in run.call_args_list], [True, False])
         self.assertEqual(self._service.db.jobs.all(), [])
 
     def test_desktop_window_and_tray_use_the_app_name(self) -> None:

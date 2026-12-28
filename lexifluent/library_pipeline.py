@@ -27,12 +27,13 @@ from lexifluent import task_cancel
 
 
 ReportFn = Callable[[str], None]
+_BEFORE_PROCESSING = {progress.Stage.QUEUED, progress.Stage.PREPARING, progress.Stage.DOWNLOADING}
 
 
 class PipelineDownloader:
-    """Run the existing CLI pipeline as the library's download strategy.
+    """Run the existing CLI pipeline in two steps, so the next download need not wait for a transcription.
 
-    Example: `downloader.download(record, report)` preserves CLI behavior.
+    Example: `downloader.download(record, report)`, and later `downloader.process(record, report)`.
     """
 
     def __init__(
@@ -54,10 +55,21 @@ class PipelineDownloader:
         return type(self)(self._python_exe, self._out_dir, cookies or None, prefs=prefs)
 
     def download(self, record: types.VideoRecord, report: ReportFn) -> None:
+        """Fetch only the video file, e.g. while another video is transcribed."""
+
+        cmd = [*self._command(record), "--download-only"]
+        self._run(record, cmd, "Download", report, last=progress.Stage.DOWNLOADING)
+
+    def process(self, record: types.VideoRecord, report: ReportFn) -> None:
         """Generate all normal durable yields without opening mpv afterward.
 
-        Example: `download(record, status.emit)` runs the shared CLI.
+        Example: `process(record, status.emit)` reuses the downloaded file, or fetches a missing one.
         """
+
+        self._run(record, self._command(record), "Processing", report)
+
+    def _command(self, record: types.VideoRecord) -> list[str]:
+        """Build the options shared by both steps, e.g. the same resolution and duration check."""
 
         cmd = [
             str(self._python_exe),
@@ -78,7 +90,7 @@ class PipelineDownloader:
             raise RuntimeError("Replay duration is unavailable; cannot verify a complete download")
         if valid_duration and (record.meta.details.live_status == "post_live" or record.download_error):
             cmd += ["--min-video-duration", f"{duration * 0.98:g}"]
-        self._run(record, cmd, "Download", report)
+        return cmd
 
     def generate_chapters(
         self, record: types.VideoRecord, report: ReportFn, *, job: types.PipelineJob,
@@ -121,10 +133,12 @@ class PipelineDownloader:
         cmd: list[str],
         operation: str,
         report: ReportFn,
+        *,
+        last: progress.Stage = progress.Stage.READY,
     ) -> None:
         """Stream one hidden CLI operation into trace and structured progress.
 
-        Example: `_run(record, cmd, "Download", report)` keeps one protocol.
+        Example: `_run(record, cmd, "Processing", report)` ends with the `last` stage, Ready.
         """
 
         cmd += ["--library-ai", "--language", self._pair.learning, "--reference-language", self._pair.reference]
@@ -195,13 +209,12 @@ class PipelineDownloader:
                 )
                 report(progress.encode(current))
             raise RuntimeError(f"{operation} failed for {record.meta.identity.title}: {detail}")
-        if current.stage is not progress.Stage.READY:
-            ready = progress.make(record.meta.identity.video_id, progress.Stage.READY, 1.0)
-            report(progress.encode(ready))
+        if current.stage is not last:
+            report(progress.encode(progress.make(record.meta.identity.video_id, last, 1.0)))
 
 
 class PipelineJobTracker:
-    """Checkpoint one GUI pipeline and persist its final disposition.
+    """Checkpoint one step of a GUI pipeline and persist its final disposition.
 
     Example: `with PipelineJobTracker(db, job, report) as tracked: ...`.
     """
@@ -237,7 +250,7 @@ class PipelineJobTracker:
         _exc: BaseException | None,
         _traceback: TracebackType | None,
     ) -> bool:
-        """Retire success or explicit Cancel, and leave other work retryable.
+        """Hand a download over to processing, retire finished or cancelled work, and keep the rest retryable.
 
         Example: a network error arms backoff while orderly Quit resumes immediately.
         """
@@ -245,7 +258,10 @@ class PipelineJobTracker:
         control = task_cancel.current()
         video_id = self.job.video_id
         if exc_type is None:
-            self._db.jobs.finish(video_id)
+            if self.job.fetched:
+                self._db.jobs.finish(video_id)
+            else:
+                self._db.jobs.mark_fetched(video_id)
         elif issubclass(exc_type, Exception):
             if control and control.cancelled:
                 if control.preserve_work:
@@ -267,6 +283,10 @@ class PipelineJobTracker:
         """
 
         update = progress.parse(message)
+        if update and self.job.fetched and update.stage in _BEFORE_PROCESSING:
+            # The finished download stays counted while a new child starts up and finds the file.
+            update = update._replace(stage=progress.Stage.DOWNLOADING, fraction=1.0)
+            message = progress.encode(update)
         if update and update.stage not in {progress.Stage.QUEUED, progress.Stage.FAILED}:
             overall_percent = round(progress.overall_fraction(update) * 100)
             checkpoint = (update.stage, overall_percent)

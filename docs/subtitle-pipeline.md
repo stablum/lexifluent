@@ -44,6 +44,7 @@ Inside it:
 ```text
 lexifluent\
   .tmp\
+    download.lock
     library.lock
     pipeline.lock
   videos\

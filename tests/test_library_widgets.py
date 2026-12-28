@@ -27,6 +27,7 @@ from lexifluent import library_chapter_actions  # noqa: E402
 from lexifluent import library_channels  # noqa: E402
 from lexifluent import library_db  # noqa: E402
 from lexifluent import library_gui  # noqa: E402
+from lexifluent import library_lanes  # noqa: E402
 from lexifluent import library_layout  # noqa: E402
 from lexifluent import library_metadata_db  # noqa: E402
 from lexifluent import library_model  # noqa: E402
@@ -37,6 +38,7 @@ from lexifluent import library_window_support  # noqa: E402
 from lexifluent import library_settings  # noqa: E402
 from lexifluent import library_widgets  # noqa: E402
 from lexifluent import library_workers  # noqa: E402
+from lexifluent import pipeline_progress as progress  # noqa: E402
 from lexifluent import playback_progress  # noqa: E402
 
 
@@ -438,16 +440,14 @@ class DetailPanelTests(unittest.TestCase):
         detail = mock.Mock()
         task = mock.Mock(cancel_requested=False, paused=False)
         window = SimpleNamespace(
-            _busy=True,
+            _controlled_run=library_lanes.Run("Working…", task, None, mock.Mock()),
             _selected_record=lambda: record,
             _service=SimpleNamespace(db=mock.Mock()),
             _ui=SimpleNamespace(
                 header=header,
                 catalog=SimpleNamespace(detail=detail),
             ),
-            _active_progress=mock.Mock(),
             _watched_action=mock.Mock(),
-            _active_task=task,
             _check_task=None,
             _cancel_action=mock.Mock(),
             _pause_action=mock.Mock(),
@@ -477,21 +477,16 @@ class DetailPanelTests(unittest.TestCase):
 
         task = mock.Mock(paused=False)
         task.pause.return_value = True
-        update = library_window_support.progress.make(
-            "aaaaaaaaaaa",
-            library_window_support.progress.Stage.TRANSCRIBING,
-            0.25,
-        )
+        update = progress.make("aaaaaaaaaaa", progress.Stage.TRANSCRIBING, 0.25)
         window = mock.Mock()
-        window._active_task = task
-        window._active_progress = update
+        window._controlled_run = library_lanes.Run("Creating subtitles…", task, "aaaaaaaaaaa", update)
 
-        library_window_support.WindowRuntimeMixin._pause_active_task(window)
+        library_lanes.LanesMixin._pause_active_task(window)
 
         task.pause.assert_called_once_with()
         window._service.set_pipeline_paused.assert_called_once_with("aaaaaaaaaaa", True)
         paused = window._ui.catalog.model.set_progress.call_args.args[0]
-        self.assertEqual(paused.stage, library_window_support.progress.Stage.PAUSED)
+        self.assertEqual(paused.stage, progress.Stage.PAUSED)
         self.assertAlmostEqual(paused.fraction, 0.03 + 0.32 + 0.07 + 0.30 * 0.25)
 
     def test_remote_double_click_starts_without_confirmation(self) -> None:
@@ -589,16 +584,11 @@ class DetailPanelTests(unittest.TestCase):
 
         task = mock.Mock()
         task.cancel.return_value = True
-        update = library_window_support.progress.make(
-            "aaaaaaaaaaa",
-            library_window_support.progress.Stage.TRANSCRIBING,
-            0.25,
-        )
+        update = progress.make("aaaaaaaaaaa", progress.Stage.TRANSCRIBING, 0.25)
         window = mock.Mock()
-        window._active_task = task
-        window._active_progress = update
+        window._controlled_run = library_lanes.Run("Creating subtitles…", task, "aaaaaaaaaaa", update)
 
-        library_window_support.WindowRuntimeMixin._cancel_active_task(window)
+        library_lanes.LanesMixin._cancel_active_task(window)
 
         task.cancel.assert_called_once_with()
         window.statusBar().showMessage.assert_called_once_with("Cancelling current operation…")
@@ -946,55 +936,6 @@ class VideoQueueTests(unittest.TestCase):
         )
         window._run_task.assert_not_called()
 
-    def test_finished_worker_releases_and_advances_video_queue(self) -> None:
-        """Advance the waiting FIFO when the active worker emits completion.
-
-        Example: finishing video A immediately hands the lane to video B.
-        """
-
-        signals = SimpleNamespace(
-            progress=mock.Mock(),
-            catalog_changed=mock.Mock(),
-            finished=mock.Mock(),
-            failed=mock.Mock(),
-            cancelled=mock.Mock(),
-        )
-        task = mock.Mock()
-        task.signals = signals
-        finished = mock.Mock()
-        window = SimpleNamespace(
-            _busy=False,
-            _quitting=False,
-            _metadata_timer=mock.Mock(),
-            _active_progress=None,
-            _paused_progress=None,
-            _pipeline_status_active=False,
-            _reported_stage_key=None,
-            _active_task=None,
-            _pool=mock.Mock(),
-            _ui=SimpleNamespace(trace=mock.Mock()),
-            statusBar=mock.Mock(),
-            _report_progress=mock.Mock(),
-            _update_actions=mock.Mock(),
-            _release_video_slot=mock.Mock(),
-            _continue_video_queue=mock.Mock(),
-            refresh=mock.Mock(),
-        )
-
-        library_window_support.WindowRuntimeMixin._run_task(
-            window,
-            "Download A",
-            task,
-            finished,
-        )
-        done = signals.finished.connect.call_args.args[0]
-        done("result")
-
-        finished.assert_called_once_with("result")
-        window._release_video_slot.assert_called_once_with(succeeded=True)
-        window._continue_video_queue.assert_called_once_with()
-        self.assertFalse(window._busy)
-
 
 class PlaybackLaneTests(unittest.TestCase):
     """Verify playback can run beside the serialized heavy-operation queue.
@@ -1241,9 +1182,9 @@ class TrayLifetimeTests(unittest.TestCase):
         Example: explicit Quit does not wait indefinitely for a thread pool.
         """
 
-        tasks = [mock.Mock() for _ in range(5)]
+        tasks = [mock.Mock() for _ in range(6)]
         window = SimpleNamespace(
-            _active_task=tasks[0],
+            _runs={lane: library_lanes.Run("", task) for lane, task in zip(library_lanes.Lane, (tasks[0], tasks[5]))},
             _metadata_task=tasks[1],
             _media_task=tasks[2],
             _lookup_tasks={1: tasks[3]},

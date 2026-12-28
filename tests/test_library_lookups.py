@@ -33,10 +33,11 @@ class LookupLaneTests(channel_refresh.ChannelWindowCase):
         self._downloading = threading.Event()
         self._finish = threading.Event()
 
-        def run(record: types.VideoRecord, *_args: object, **_kwargs: object) -> None:
-            """Stay in the video lane until the test lets go, e.g. like a long transcription."""
+        def run(record: types.VideoRecord, cmd: list[str], *_args: object, **_kwargs: object) -> None:
+            """Stay in a video lane until the test lets go, e.g. like a long download."""
 
-            self._downloads.append(record.meta.identity.video_id)
+            if "--download-only" in cmd:
+                self._downloads.append(record.meta.identity.video_id)
             self._downloading.set()
             self._finish.wait(5)
             task_cancel.current().checkpoint()
@@ -132,7 +133,7 @@ class LookupLaneTests(channel_refresh.ChannelWindowCase):
         self.assertEqual(self._header.check.text(), "↻  Check now")
         self.assertTrue(self._header.check.isEnabled())
         self.assertTrue(self._window._busy)
-        self.assertFalse(self._window._active_task.cancel_requested)
+        self.assertFalse(self._window._current_run.task.cancel_requested)
         self.assertEqual(self._service.db.setting("last_check_at", "0"), "0")
 
         self._start_check()

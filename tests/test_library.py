@@ -152,6 +152,7 @@ class FakeDownloader:
     def __init__(self, out_dir: Path) -> None:
         self._out_dir = out_dir
         self.calls: list[str] = []
+        self.processed: list[str] = []
 
     def with_settings(self, cookies: str | None, prefs: download_prefs.VideoPrefs) -> FakeDownloader:
         """Keep the same fake strategy when settings change.
@@ -174,6 +175,12 @@ class FakeDownloader:
         video_dir.mkdir(parents=True, exist_ok=True)
         (video_dir / f"{video_id}.mkv").write_bytes(b"video")
         report(f"Created {video_id}")
+
+    def process(self, record: types.VideoRecord, report) -> None:
+        """Record the later step, e.g. subtitles for a video that `download` created."""
+
+        self.processed.append(record.meta.identity.video_id)
+        report("Created subtitles")
 
 
 class PipelineDownloaderTests(unittest.TestCase):
@@ -216,10 +223,12 @@ class PipelineDownloaderTests(unittest.TestCase):
         meta = with_live_status(make_meta("aaaaaaaaaaa", "Replay"), "post_live")
         record = types.VideoRecord(meta, None, 0, None, None, None)
         downloader = library_pipeline.PipelineDownloader(Path("python"), Path("output"))
-        with mock.patch.object(downloader, "_run") as run:
-            downloader.download(record, mock.Mock())
-        cmd = run.call_args.args[1]
-        self.assertEqual(cmd[cmd.index("--min-video-duration") + 1], "88.2")
+        for step, only in ((downloader.download, True), (downloader.process, False)):
+            with self.subTest(step=step.__name__), mock.patch.object(downloader, "_run") as run:
+                step(record, mock.Mock())
+                cmd = run.call_args.args[1]
+                self.assertEqual(cmd[cmd.index("--min-video-duration") + 1], "88.2")
+                self.assertEqual("--download-only" in cmd, only)
 
     def test_failed_local_replay_keeps_duration_check_after_status_changes(self) -> None:
         """Do not reuse a short replay after YouTube switches to `was_live`.
@@ -232,9 +241,24 @@ class PipelineDownloaderTests(unittest.TestCase):
         record = types.VideoRecord(meta, None, 0, local, "shorter than expected", None)
         downloader = library_pipeline.PipelineDownloader(Path("python"), Path("output"))
         with mock.patch.object(downloader, "_run") as run:
-            downloader.download(record, mock.Mock())
+            downloader.process(record, mock.Mock())
         cmd = run.call_args.args[1]
         self.assertEqual(cmd[cmd.index("--min-video-duration") + 1], "88.2")
+
+    @mock.patch("lexifluent.library_pipeline.subprocess.Popen")
+    def test_only_the_last_step_ends_as_ready(self, popen: mock.Mock) -> None:
+        """Keep a downloaded video out of Ready while its subtitles are still to come."""
+
+        popen.return_value.wait.return_value = 0
+        record = types.VideoRecord(make_meta("aaaaaaaaaaa", "Example"), None, 0, None, None, None)
+        with tempfile.TemporaryDirectory() as tmp:
+            downloader = library_pipeline.PipelineDownloader(Path("python"), Path(tmp))
+            for step, stage in ((downloader.download, progress.Stage.DOWNLOADING),
+                                (downloader.process, progress.Stage.READY)):
+                popen.return_value.stdout = io.StringIO("some output\n")
+                reports: list[str] = []
+                step(record, reports.append)
+                self.assertEqual(progress.parse(reports[-1])[1:3], (stage, 1.0))
 
     @mock.patch("lexifluent.library_pipeline.subprocess.Popen")
     def test_download_reports_root_error(self, popen: mock.Mock) -> None:

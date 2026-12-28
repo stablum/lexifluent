@@ -169,6 +169,7 @@ validated before sending a request.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
+| `--download-only` | off | Download the video of a URL and stop before audio and subtitles. Can run while another command processes a video; waits for another download to finish. A later run without it reuses the file. |
 | `--video-resolution HEIGHT` | `720` | Try this height, next lower preset, higher, then remaining lower; choices: `0` (best available), `360`, `480`, `720`, `1080`, `1440`, `2160`, `4320`. |
 | `--allow-higher-resolution` / `--no-allow-higher-resolution` | allowed | Allow the higher stage after both preferred heights are missing; disabling sets a strict resolution ceiling. |
 | `--video-format FORMAT` | derived from resolution preferences | Explicit yt-dlp format selector; overrides both resolution preferences. |

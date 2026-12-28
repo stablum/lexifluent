@@ -169,6 +169,11 @@ class PipelineRunner:
         Example: `runner.run()`.
         """
 
+        if self._args.download_only:
+            # Another video may be transcribed meanwhile, so this step leaves the pipeline lock alone.
+            self._prepare()
+            print(f"Video: {self._resolve_video()[1]}")
+            return 0
         with output_lock.OutputLock(self._dirs.video.parent, "pipeline"):
             run_yields = self._run_locked()
             chapter_path = run_yields.chapters.ensure_mpv() if not self._args.no_play else None
@@ -185,11 +190,7 @@ class PipelineRunner:
         Example: CLI and GUI children cannot extract into the same cache concurrently.
         """
 
-        progress.emit(progress.Stage.PREPARING, 0.0, i18n.tr("Preparing pipeline"))
-        self._ensure_requested_tools()
-        self._dirs.create()
-        progress.emit(progress.Stage.PREPARING, 1.0, i18n.tr("Pipeline ready"))
-
+        self._prepare()
         source_video_id, video_path = self._resolve_video()
         run_yields = self._build_yields(video_path, source_video_id)
         self._prepare_existing_subtitles(run_yields)
@@ -258,19 +259,21 @@ class PipelineRunner:
         progress.emit(progress.Stage.READY, 1.0)
         return run_yields
 
-    def _ensure_requested_tools(self) -> None:
-        """Install optional tools and fail early if requested playback cannot run.
+    def _prepare(self) -> None:
+        """Install optional tools, create folders and fail early if requested playback cannot run.
 
         Example: called once at runner startup.
         """
 
+        progress.emit(progress.Stage.PREPARING, 0.0, i18n.tr("Preparing pipeline"))
         if self._args.install_tools:
             from lexifluent import windows_tools
 
             windows_tools.install()
-
-        if not self._args.no_play:
+        if not (self._args.no_play or self._args.download_only):
             mpv_process.require()
+        self._dirs.create()
+        progress.emit(progress.Stage.PREPARING, 1.0, i18n.tr("Pipeline ready"))
 
     def _resolve_video(self) -> tuple[str | None, Path]:
         """Resolve, reuse, or download the source video for this run.
@@ -299,17 +302,18 @@ class PipelineRunner:
             progress.emit(progress.Stage.DOWNLOADING, 1.0, i18n.tr("Using downloaded video"))
         else:
             proc.require_command("ffmpeg")
-            print()
-            print("Downloading compressed lossy video stream...")
             # A prior short final file must not make yt-dlp skip this explicit retry.
             download_args = argparse.Namespace(**(vars(self._args) | {"force": True})) if retry_short else self._args
-            video_path = youtube.download_video(
-                self._args.url,
-                self._dirs.video,
-                self._dirs.metadata,
-                self._paths,
-                download_args,
-            )
+            with output_lock.OutputLock(self._dirs.video.parent, "download", wait=True):
+                # Another run may have finished this same video while this one waited for its turn.
+                if not download_args.force:
+                    video_path = youtube.latest_downloaded_video(self._dirs.video, self._args.url)
+                if not video_path:
+                    print()
+                    print("Downloading compressed lossy video stream...")
+                    video_path = youtube.download_video(
+                        self._args.url, self._dirs.video, self._dirs.metadata, self._paths, download_args,
+                    )
             progress.emit(progress.Stage.DOWNLOADING, 1.0, i18n.tr("Video downloaded"))
 
         if min_duration:

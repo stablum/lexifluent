@@ -109,10 +109,10 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Exercise correction retries | [automatic after provider faults](ai-providers.md#when-a-correction-fails), at most four |
 | Library column layout | resizable, reorderable, and remembered across launches |
 | Library inspector layout | automatic on first use, then remembers visibility and divider position |
-| Library execution queue | visible FIFO for video pipelines; one video at a time |
+| Library execution queue | visible FIFO; one download and one processed video at a time, [side by side](library.md#pipeline-progress-and-diagnostics) |
 | Channel checks and added links | at most `2` lookups at a time, [beside video work](library.md#channel-subscription-checks) |
-| Library cancellation | **Cancel** or `Ctrl+Shift+X` for the active video; **Stop check** for a channel check |
-| Library pause/resume | process-tree suspension; `Ctrl+Shift+P` |
+| Library cancellation | **Cancel** or `Ctrl+Shift+X` for the selected running video, otherwise the processed one; **Stop check** for a channel check |
+| Library pause/resume | process-tree suspension; `Ctrl+Shift+P`, for the same video as Cancel |
 | Library pipeline recovery | durable queue and progress checkpoints; automatic resume on launch and retry backoff from one minute to one hour |
 | Library yield removal | selected video or captured filter matches; available while other videos are processed; confirmed exact manifests; individual non-recursive unlinks; durable Removed state |
 | Library personal history | download/removal dates and watch progress survive retention and channel removal |

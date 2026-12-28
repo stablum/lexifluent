@@ -59,8 +59,8 @@ The split is intentionally responsibility-oriented:
 - `subtitle_files.py` owns sidecar/archive repair, compaction backups, timing
   alignment, and pair finalization through `SubtitlePair`.
 - `yield_files.py` owns shared atomic yield writes/copies and stale-marker paths.
-- `output_lock.py` owns OS-enforced output-root ownership for library instances
-  and pipeline writers.
+- `output_lock.py` owns OS-enforced output-root ownership for library instances,
+  pipeline writers and downloads.
 - `playback.py` owns ASS generation and mpv launch details.
 - `pipeline.py` owns end-to-end orchestration, concrete yield paths, and cheap
   reuse through `PipelineRunner`, `YieldDirs`, and `RunYields`.
@@ -261,12 +261,13 @@ High-level groups:
 | `lexifluent.library_backup` | Verified online catalog snapshots, ten-file rotation, partial cleanup, and an independent cancellable startup worker. |
 | `lexifluent.library_media_db` | Individual video additions, batched local-file reconciliation and durable sidecar metadata updates. |
 | `lexifluent.library_metadata_db` | Paced metadata lookups with a cooldown after each attempt. |
-| `lexifluent.library_job_db` | SQLite queue, ownership, progress checkpoints, and retry deadlines for library pipelines. |
+| `lexifluent.library_job_db` | SQLite queue, ownership, next step, progress checkpoints, and retry deadlines for library pipelines. |
 | `lexifluent.yield_files` | Atomic staged yield replacement and durable dependency-marker paths. |
-| `lexifluent.output_lock` | Nonblocking OS locks for a single library instance and shared CLI/GUI pipeline writes. |
+| `lexifluent.output_lock` | OS locks for a single library instance, shared CLI/GUI pipeline writes, and downloads, which wait for each other. |
 | `lexifluent.library_artifacts` | On-demand metadata sidecars and file-stamped SRT-health/parsed-chapter caches for I/O-free Qt painting. |
 | `lexifluent.library_feed` | Bounded adaptive yt-dlp Videos/Streams discovery, Atom timestamps, and full metadata lookup. |
 | `lexifluent.library_service` | Local scanning, retention policy, bounded metadata hydration, channel checks, safe auto-download, and playback orchestration. |
+| `lexifluent.library_job_service` | One step of a queued video at a time: download, then processing; live checks, recovery after a crash, and recorded failures. |
 | `lexifluent.library_channel_service` | Bounded channel-snapshot merging, live transitions, and automatic-download eligibility. |
 | `lexifluent.library_channels` | Sidebar subscription presentation and transient per-channel check animation. |
 | `lexifluent.library_notifications` | Pinned-discovery aggregation, reminder scheduling, and tray balloon actions. |
@@ -305,14 +306,15 @@ High-level groups:
 | `lexifluent.resource_storage` / `lexifluent.resource_usage` | Live file inventory and shared daily counters for measured transfers and provider-reported usage. |
 | `lexifluent.library_chapter_actions` | GUI chapter generation, live-player seeking, and timestamp-aware playback fallback. |
 | `lexifluent.library_window_actions`, `library_window_menus` | Selection, settings, download/repair actions, and translated menu/tray construction. |
-| `lexifluent.library_removal_actions` | Per-video removal availability, selected/filtered scope capture, shared exact-file confirmation, and cleanup dispatch in the shared lane or beside another video's pipeline. |
+| `lexifluent.library_removal_actions` | Per-video removal availability, selected/filtered scope capture, shared exact-file confirmation, and cleanup dispatch in the processing lane or beside other videos' pipelines. |
 | `lexifluent.library_removal` | Write ownership of removal batches, pending/playback protection, durable history, and cancellation-safe reconciliation. |
 | `lexifluent.library_yields` | Single-pass exact yield inventory, name-only leftover detection, validated manifests, and non-recursive individual-file removal. |
 | `lexifluent.task_cancel` | Qt-independent task controls for cooperative pause/resume, cancellation, and active process hooks. |
 | `lexifluent.library_workers` | Background Qt task signalling with pause/resume, per-channel catalog updates, and distinct completion, failure, and cancellation outcomes. |
-| `lexifluent.library_video_queue` | Visible duplicate-safe FIFO admission for selected video pipelines above the single video lane. |
-| `lexifluent.library_lookups` | Channel checks and their schedule, added videos and channels, metadata pacing, and folder scans on two workers beside the video lane. |
-| `lexifluent.library_window_support` | Serialized controllable video work, recovery UI, independent playback, tray, and shutdown. |
+| `lexifluent.library_video_queue` | Visible duplicate-safe FIFO admission, and the choice of the next ready video for each lane. |
+| `lexifluent.library_lanes` | The download and processing lanes, their running workers and outcomes, status bar, Pause and Cancel. |
+| `lexifluent.library_lookups` | Channel checks and their schedule, added videos and channels, metadata pacing, and folder scans on two workers beside the video lanes. |
+| `lexifluent.library_window_support` | Failure messages, independent playback, tray, and shutdown. |
 | `lexifluent.library_theme` | Application palette, Fusion style, shared stylesheet, and font scaling. |
 | `lexifluent.library_gui` | Main native window, catalog layout, and widget wiring. |
 | `lexifluent.library_workspaces` | Tab routing, lazy loading, and Practice opening feedback and retry. |
@@ -461,7 +463,7 @@ Start by preserving these invariants:
     search, and view scopes must remain independently composable.
 22. Persist new channel placeholders before network discovery and allow multiple
     additions while busy. Run YouTube lookups on their own two workers, so that
-    checks and the single video lane never wait for each other.
+    checks and the video lanes never wait for each other.
 23. Keep chapter requests stateless and separate from translation requests;
     model output selects transcript-window indexes, never authoritative times.
 24. Keep chapter JSON authoritative and FFmetadata derived; never rewrite the
@@ -478,13 +480,17 @@ Start by preserving these invariants:
     empty sections; resolve channel identity independently before saving a snapshot.
 30. Do not establish the automatic-download baseline from a partial channel
     refresh; surface the warning and retry safely.
-31. Keep visible mpv playback independent from the serialized heavy-work lane,
+31. Run downloads and video processing in separate lanes, each one video at a time
+    across all language pairs. A job's saved `fetched` flag chooses its lane, so that
+    a restart, retry or repair never downloads again needlessly.
+    Keep visible mpv playback independent from both lanes,
     while retaining live watched progress and pipeline status.
 32. A completed stage must correspond to usable durable yields; missing, empty,
     corrupt, and cue-less SRT files remain repairable Issues.
-33. Cancel only the active heavy task and its isolated child process tree; do
-    not stop independent playback, a channel check, or queued work. Stopping a
-    check likewise leaves the active video alone.
+33. Cancel or pause only one running video and its isolated child process tree: the
+    selected one, otherwise the processed one. Do not stop the other lane, independent
+    playback, a channel check, or queued work. Stopping a check likewise leaves
+    running videos alone.
 34. Remove selected or filtered videos' yields only through exact inspected
     manifests, one non-recursive unlink at a time. Attribute each filename, ID-only
     or title-based, to at most one video. Freeze filter matches before
@@ -492,7 +498,7 @@ Start by preserving these invariants:
     removals before reconciliation; keep catalog rows, dates, and watched progress
     permanently, including after partial cancellation or failure. Offer removal
     for any video with files, blocked only by that video's own pipeline or another
-    removal; hold back the next queued video until it finishes, and never let a
+    removal; hold back the next queued videos until it finishes, and never let a
     concurrent media scan restore a removed entry.
 35. Derive changing live status from scheduled flat channel listings or an
     explicitly requested full lookup; only an explicit row double-click may

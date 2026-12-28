@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import sqlite3
-import threading
 from functools import partial
 
 from PySide6 import QtCore
@@ -17,6 +16,7 @@ from lexifluent import library_backup
 from lexifluent import library_checks
 from lexifluent import library_db
 from lexifluent import library_gui
+from lexifluent import library_lanes
 from lexifluent import library_practice_ready
 from lexifluent import library_problem_view as problem_view
 from lexifluent import library_service
@@ -28,13 +28,13 @@ class Sessions(QtCore.QObject):
     """Keep live work attached to its own catalog when bringing another pair forward."""
 
     def __init__(self, registry, paths, app) -> None:
-        """Share the app-wide preferences and heavy video lane across windows."""
+        """Share the app-wide preferences and heavy video lanes across windows."""
 
         super().__init__(app)
         self._registry = registry
         self._paths = paths
         self._sessions = {}
-        self._pipeline_lane = threading.Lock()
+        self._lane_locks = library_lanes.Lane.locks()
         self._app_settings = library_db.LibraryDb.at_root(registry.base)
         self._app_settings.initialize()
         ai_profiles.use_library_settings(ai_profiles.load(self._app_settings))
@@ -55,7 +55,7 @@ class Sessions(QtCore.QObject):
             root = profile.root(self._registry.base)
             service = library_service.LibraryService(root, self._paths, profile=profile)
             window = library_gui.LibraryWindow(
-                service, app_settings=(self._app_settings, self._registry.base), pipeline_lane=self._pipeline_lane,
+                service, app_settings=(self._app_settings, self._registry.base), lane_locks=self._lane_locks,
             )
             if QtWidgets.QApplication.platformName() == "windows":
                 from lexifluent import windows_taskbar

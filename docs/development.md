@@ -49,6 +49,10 @@ scope, stale/foreign manifests, writer ownership, protected playback and jobs,
 removal beside another video's pipeline, leftovers of cancelled downloads,
 one-pass directory inventory, junction rejection, and partial-batch cancellation
 and file-error reconciliation; and active process-tree cancellation.
+Lane tests run real workers against a held stand-in for the CLI: the next video
+downloads during a transcription, neither step ever overlaps itself, also across
+language pairs, Pause and Cancel follow the selected row, a failed download leaves
+the transcription alone, and a restart continues with the right step.
 Notification tests cover grouped worker delivery on the GUI thread,
 baseline/archive/repeat suppression, cancellation after commit,
 fixed-delay ID deduplication, current pin membership, immediate deactivation,

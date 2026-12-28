@@ -152,10 +152,12 @@ class LibraryOwnershipTests(unittest.TestCase):
             conn.execute("PRAGMA user_version = 0")
             conn.execute("ALTER TABLE pipeline_jobs DROP COLUMN owner_pid")
             conn.execute("ALTER TABLE pipeline_jobs DROP COLUMN owner_started_at")
+            conn.execute("ALTER TABLE pipeline_jobs DROP COLUMN fetched")
         self.db.initialize()
         jobs = self.db.jobs.recover()
         self.assertEqual(len(jobs), 1)
         self.assertEqual(jobs[0].video_id, self.video_id)
+        self.assertFalse(jobs[0].fetched)
         with self.db._connect() as conn:
             self.assertEqual(conn.execute("PRAGMA integrity_check").fetchone()[0], "ok")
 
@@ -230,8 +232,9 @@ class LibraryOwnershipTests(unittest.TestCase):
         fixtures.claim_download(service.db, self.video_id)
         with service.db._connect() as conn:
             conn.execute("UPDATE pipeline_jobs SET owner_started_at=0")
-        with output_lock.OutputLock(self.root, "pipeline"):
-            self.assertEqual(service.recover_pipeline_jobs(), [])
+        for name in ("pipeline", "download"):
+            with self.subTest(name=name), output_lock.OutputLock(self.root, name):
+                self.assertEqual(service.recover_pipeline_jobs(), [])
         self.assertEqual(service.recover_pipeline_jobs()[0].state, types.PipelineJobState.INTERRUPTED)
 
     def test_runner_does_not_touch_yields_when_pipeline_root_is_busy(self) -> None:
@@ -240,7 +243,7 @@ class LibraryOwnershipTests(unittest.TestCase):
         Example: a blocked runner never starts preparation or downloading.
         """
 
-        runner = pipeline.PipelineRunner(mock.Mock(), {}, self.root, self.root / "log")
+        runner = pipeline.PipelineRunner(mock.Mock(download_only=False), {}, self.root, self.root / "log")
         with output_lock.OutputLock(self.root, "pipeline"), mock.patch.object(runner, "_run_locked") as run:
             with self.assertRaises(output_lock.OutputBusyError):
                 runner.run()

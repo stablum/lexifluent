@@ -11,6 +11,7 @@ from PySide6 import QtCore
 from PySide6 import QtWidgets
 
 from lexifluent import i18n
+from lexifluent import library_lanes as lanes
 from lexifluent import library_model
 from lexifluent import library_types as types
 from lexifluent import library_workers
@@ -105,7 +106,7 @@ class RemovalActionsMixin:
     ) -> None:
         """Start at once, beside other work if needed; e.g. free disk space during a long transcription.
 
-        A free shared lane is preferred, because its Cancel button can stop a large cleanup.
+        An idle window lends it the processing lane, because then Cancel can stop a large cleanup.
         """
 
         task = library_workers.BackgroundTask(fn)
@@ -119,7 +120,7 @@ class RemovalActionsMixin:
         if not self._busy:
             for signal in (task.signals.finished, task.signals.failed, task.signals.cancelled):
                 signal.connect(release)
-            self._run_task(label, task, finished)
+            self._run_task(lanes.Lane.PROCESS, lanes.Run(label, task), finished)
             return
 
         # Beside the lane, only `_cleanup_task` keeps the worker's signals alive. A separate release

@@ -22,12 +22,12 @@ The desktop app supports this workflow:
    `mpv` view used by the CLI and resume unfinished videos from catalog progress.
 8. Track furthest watched position and automatic watched status for library-launched
    playback without changing the user's mpv configuration.
-9. Queue multiple selected videos for serial download, repair, resume, or chapter
-   generation without waiting for the current pipeline to finish.
+9. Queue multiple selected videos for download, repair, resume, or chapter generation.
+   The next video [downloads while the current one is processed](#pipeline-progress-and-diagnostics).
 10. Generate bilingual chapters for new downloads, show them in the selected-video
    inspector, and double-click any chapter to open or seek mpv at that moment.
-11. Cancel the active download/transcription/translation pipeline without stopping
-   playback, a channel check, or work that is still waiting.
+11. Cancel a running download, transcription or translation without stopping
+   playback, a channel check, another video, or work that is still waiting.
 12. Preserve download, watch, and deliberate-removal history after deleting a
     video's files; use the Removed filter to find those entries again.
 13. Pause and resume the active pipeline process tree without discarding its
@@ -505,14 +505,24 @@ The status bar mirrors the current fine-grained stage without being overwritten
 by noisy subprocess lines. Those lines still flow, timestamped, into the
 optional activity trace. This gives the normal view a calm answer to “what is
 it doing now?” and the trace a precise answer to “what exactly happened?”.
+While one video is processed and another is downloaded, the status bar follows the
+processed one. The download shows its progress in its own row.
 
 Download, Repair, Resume, and manual chapter-generation requests are admitted
-while another video is being processed. Waiting rows say **Queued · next**,
+while other videos are being processed. Waiting rows say **Queued · next**,
 **Queued · #2**, and so on; the status-bar footer shows the active and waiting
-counts. Duplicate requests for the same video are ignored. The FIFO advances
-after success, failure, or cancellation. One video at a time keeps the
-download, Whisper, ffmpeg, and AI stages of two videos from competing with one
-another. A [channel check](#channel-subscription-checks) doesn't hold up this
+counts. Duplicate requests for the same video are ignored.
+
+Downloading and processing each have their own place in the queue. As soon as one
+video has been downloaded, the next one starts downloading, while the first goes on
+to audio extraction, speech-to-text, translation and chapters. A downloaded video
+says **Downloaded · waiting** until those steps are free. They handle one video at
+a time, in the order of your requests, so that two videos never compete for Whisper,
+ffmpeg or AI limits. Downloads don't overlap each other either. A repair or chapter
+request for a video that is already on this device skips the download. All open
+language pairs share these two places. After success, failure, or cancellation, the
+next video moves up, and a failed download doesn't disturb the video being
+processed. A [channel check](#channel-subscription-checks) doesn't hold up this
 queue.
 Select another row and click its process action, or simply double-click another
 remote video, to add it. SQLite records each request before dispatch, including
@@ -528,14 +538,16 @@ recover the job.
 Only one native-library instance may open a given output root. A second launch
 reports that the library is already open before scanning or changing its
 catalog. GUI children, direct CLI processing, and yield removal share a separate
-OS write lock for that root. Removal goes without the lock only while the app's own
-pipeline processes another video: every filename carries its video's ID, so the two
+OS write lock for that root. A download holds a lock of its own, so that it can run
+beside the processing of another video; a second download waits for it. Removal goes
+without these locks only while the app itself downloads or processes another
+video: every filename carries its video's ID, so the two
 cannot touch the same ones. Competing writers report that the root is in use;
 an OS lock is released automatically after process exit or a crash, without
 deleting lock files. CLI playback releases pipeline ownership before launching
 mpv so playing a completed video does not block another pipeline.
 
-The counted **Pipeline** smart-view chip filters the table to the active video
+The counted **Pipeline** smart-view chip filters the table to the running videos
 and every waiting FIFO entry. Its count follows the current search and selected
 channel, enters immediately when work is queued, and disappears when that work
 finishes, fails, is cancelled, or is paused.
@@ -592,6 +604,9 @@ the part of a comprehension error that may quote the hidden passage.
 ### Pause, Resume, And Crash Recovery
 
 While a video pipeline is active, the toolbar exposes **Pause** and **Cancel**.
+If one video is downloaded while another is processed, select a row to choose which
+of the two they act on. With any other row selected, they act on the processed video.
+Their tooltip names the video.
 Pause (or **Ctrl+Shift+P**) suspends the GUI-owned CLI process and its full child
 tree, including yt-dlp, ffmpeg, Whisper, or the currently active Python request.
 The amber bar retains the exact reached overall position and the button changes
@@ -601,7 +616,8 @@ pipeline is paused. Cancel remains available from the paused state.
 Pipeline kind, stage, label, and overall fraction are checkpointed in SQLite at
 phase changes and whole percentage points. **Quit** stops the child and keeps
 the active and waiting requests. After Quit, a crash, or a restart, the library
-picks them up automatically. Closing to the tray lets the current job continue.
+picks them up automatically, and a video that was already downloaded continues
+with its processing. Closing to the tray lets the current work continue.
 On Windows, shutdown terminates the owned launcher and its descendants directly,
 including tools that still hold the pipeline's output pipe open.
 
@@ -615,7 +631,7 @@ review batches, and translation chunks are reused where available. An interrupti
 inside Whisper restarts speech-to-text from the saved audio. A chapter refresh
 also reuses a valid plan already written for that request.
 
-**Cancel** drops the active request. **Video → Cancel selected queued pipeline**
+**Cancel** drops that video's request. **Video → Cancel selected queued pipeline**
 drops a waiting request or scheduled retry. Both keep the files already produced
 so the job can be requested again. Removing a video's yields clears its pending
 request.
@@ -722,7 +738,7 @@ scope, sorting, the selected video, and the browsing position are preserved; if
 you are at the top, new uploads appear there normally.
 
 Checks run beside video work, so neither waits for the other. A download that
-you request during a check starts at once if no other video is being processed,
+you request during a check starts at once if no other video is being downloaded,
 and an automatic download starts as soon as its own channel has been saved.
 Scheduled checks also run during a long transcription. The status bar then keeps
 showing the video's progress, while the activity trace names each channel.
@@ -856,7 +872,8 @@ and automatic downloads still wait for `was_live` or `not_live`.
 
 An automatic or manual library download is not a second media implementation.
 It executes the existing CLI with the video's canonical URL, the shared output
-root, and `--no-play`. The normal video download, Whisper transcription, OpenAI
+root, and `--no-play`: once with [`--download-only`](cli.md#download-and-media), and
+again for the remaining steps when it is the video's turn. The normal video download, Whisper transcription, OpenAI
 translation, bilingual chapter generation, subtitle compaction, archival,
 metadata, logging, reuse, and error
 behavior therefore remain single-sourced.
@@ -893,7 +910,7 @@ download and yields…**, or press **Shift+Delete** to show a confirmation with
 the exact file manifest. All three work for every selected video with files on this
 device, including what a cancelled or failed download left behind, and also while
 other videos are downloaded or transcribed. They are disabled while the selected
-video itself is being processed: choose **Cancel** first. They are also disabled if
+video itself is being downloaded or processed: choose **Cancel** first. They are also disabled if
 a video has at most a metadata sidecar, which discovery saves for videos you never
 downloaded. Removing a queued video takes it out of the queue, and the next queued
 video starts once a removal has finished. Removal enumerates only immediate
@@ -957,7 +974,7 @@ background worker so the Qt window remains responsive while playback is open;
 mpv itself remains a normal visible and switchable Windows application.
 Playback uses a dedicated worker lane, so a downloaded video opens immediately
 while another video is downloading, running Whisper, translating, or generating
-chapters. Those expensive operations remain serialized one at a time. Playback
+chapters. Playback
 progress updates its table row without replacing the active pipeline stage in
 the status bar.
 Explicit application shutdown sends launch-scoped IPC Quit commands to every

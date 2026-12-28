@@ -398,15 +398,20 @@ class WindowActionsMixin:
         check = self._check_task
         self._ui.header.check.setText(i18n.tr('■  Stop check') if check else i18n.tr('↻  Check now'))
         self._ui.header.check.setEnabled(not (check and check.cancel_requested))
-        pipeline_active = bool(self._busy and self._active_progress and self._active_task)
-        paused = bool(self._active_task and self._active_task.paused)
+        run = self._controlled_run
+        pipeline_active = bool(run and run.progress)
+        paused = bool(run and run.task.paused)
         self._ui.header.pause.setVisible(pipeline_active)
         self._ui.header.pause.setText(i18n.tr('▶  Resume') if paused else i18n.tr('Ⅱ  Pause'))
         self._ui.header.pause.setEnabled(pipeline_active)
-        self._ui.header.cancel.setVisible(self._busy)
-        task = self._active_task
-        self._ui.header.cancel.setEnabled(bool(task and not task.cancel_requested))
-        self._cancel_action.setEnabled(bool(task and not task.cancel_requested))
+        self._ui.header.cancel.setVisible(run is not None)
+        stoppable = bool(run and not run.task.cancel_requested)
+        self._ui.header.cancel.setEnabled(stoppable)
+        self._cancel_action.setEnabled(stoppable)
+        # Two videos can run at once, so tell which one these buttons reach.
+        controlled = model.title_for(run.video_id) if run and run.video_id else ""
+        for button in (self._ui.header.pause, self._ui.header.cancel):
+            button.setToolTip(controlled)
         self._pause_action.setText(i18n.tr('Resume current pipeline') if paused else i18n.tr('Pause current pipeline'))
         self._pause_action.setEnabled(pipeline_active)
         self._remove_action.setEnabled(self._can_remove(record))

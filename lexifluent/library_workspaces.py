@@ -7,6 +7,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from lexifluent import i18n
 from lexifluent import language_pairs
+from lexifluent import library_lanes
 from lexifluent import library_problem_view as problem_view
 from lexifluent import library_settings
 from lexifluent import library_theme
@@ -202,9 +203,7 @@ class WorkspacesMixin:
 
         page = library_ai_settings.ProfilesPage(
             self._app_db,
-            pipeline_busy=lambda: self._active_video_id is not None or (
-                self._pipeline_lane is not None and self._pipeline_lane.locked()
-            ),
+            pipeline_busy=self._lane_locks[library_lanes.Lane.PROCESS].locked,
         )
         page.saved.connect(self._settings_saved)
         page.text_changed.connect(self.practice_provider_changed)

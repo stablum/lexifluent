@@ -1,4 +1,4 @@
-"""Coordinate user-selected video pipelines above the serial worker lane.
+"""Hand queued videos to the download and processing lanes in request order.
 
 Example: `VideoQueueMixin._queue_video_task(...)` accepts work while busy.
 """
@@ -9,15 +9,16 @@ import time
 from datetime import datetime
 
 from lexifluent import i18n
+from lexifluent import library_lanes as lanes
 from lexifluent import library_types as types
 from lexifluent import library_workers
 from lexifluent import pipeline_progress as progress
 
 
 class VideoQueueMixin:
-    """Accept multiple video actions while preserving one-at-a-time execution.
+    """Accept multiple video actions while downloading one and processing one at a time.
 
-    Example: a second Download appears as `Queued · next` during Whisper.
+    Example: a second video downloads during Whisper, then waits for its own transcription.
     """
 
     def _queue_video_task(
@@ -27,7 +28,7 @@ class VideoQueueMixin:
         *,
         force_live_check: bool = False,
     ) -> bool:
-        """Append a unique video request and start it when the lane is free.
+        """Append a unique video request and start it when its lane is free.
 
         Example: three selected videos retain their click order.
         """
@@ -49,58 +50,67 @@ class VideoQueueMixin:
         Example: duplicate Download clicks for one ID are ignored.
         """
 
-        return video_id == self._active_video_id or video_id in self._video_queue
+        return self._is_video_active(video_id) or video_id in self._video_queue
 
     def _is_video_active(self, video_id: str) -> bool:
-        """Distinguish the current pipeline from entries waiting behind it.
+        """Distinguish videos in a lane from entries waiting behind them.
 
-        Example: the current row says Processing while later rows say Queued.
+        Example: a downloading row says Processing while later rows say Queued.
         """
 
-        return video_id == self._active_video_id
+        return self._run_of(video_id) is not None
 
-    def _start_next_video(self) -> None:
-        """Dispatch the oldest waiting request into the shared heavy lane.
+    def _start_ready_videos(self) -> None:
+        """Give each free lane its oldest request, e.g. download B while A is transcribed."""
 
-        Example: completion of video A starts video B before video C.
-        """
-
-        # A removal beside video A may hold the writer lock or concern video B itself.
-        if self._busy or self._cleanup_task or self._quitting:
-            return
-        db = self._service.db
-        jobs = db.jobs.all()
-        if any(not job.state.waiting for job in jobs):
+        jobs = self._service.db.jobs.all()
+        if orphaned := self._has_orphans(jobs):
             self._service.recover_pipeline_jobs()
-            jobs = db.jobs.all()
-            if any(not job.state.waiting for job in jobs):
-                # A previous child may still hold the pipeline writer lock.
-                self._pipeline_timer.start(5_000)
-                return
+            jobs = self._service.db.jobs.all()
+            orphaned = self._has_orphans(jobs)
         self._update_video_queue(jobs)
-        if not self._video_queue:
-            retry_times = [job.retry_at for job in jobs if job.retry_at is not None]
-            if retry_times:
-                self._pipeline_timer.start(max(1, min(retry_times) - int(time.time())) * 1000)
+        if self._cleanup_task:
+            # A removal may hold the writer locks or concern the next video itself.
+            return
+        if orphaned:
+            # A child of a crashed application may still hold a writer lock.
+            self._pipeline_timer.start(5_000)
+            return
+        now = int(time.time())
+        waits = [job.retry_at - now for job in jobs if job.retry_at is not None and job.retry_at > now]
+        for lane in lanes.Lane:
+            job = next((job for job in self._video_queue.values() if lanes.Lane.of(job) is lane), None)
+            if job is None or lane in self._runs:
+                continue
+            if self._lane_locks[lane].acquire(blocking=False):
+                self._start_video(lane, job)
             else:
-                self._pipeline_timer.stop()
-            return
-        if self._pipeline_lane is not None and not self._pipeline_lane.acquire(blocking=False):
-            # Other pairs can check channels concurrently, but Whisper shares the GPU.
-            self._pipeline_timer.start(1_000)
-            return
-        self._pipeline_timer.stop()
-        job = next(iter(self._video_queue.values()))
-        self._active_video_id = job.video_id
+                # Other language pairs share both lanes, so Whisper never has to share the GPU.
+                waits.append(1)
+        if waits:
+            self._pipeline_timer.start(min(waits) * 1000)
+        else:
+            self._pipeline_timer.stop()
         self._update_video_queue(jobs)
+
+    def _has_orphans(self, jobs: list[types.PipelineJob]) -> bool:
+        """Find started jobs without a worker here, e.g. after the application crashed."""
+
+        return any(not job.state.waiting and not self._is_video_active(job.video_id) for job in jobs)
+
+    def _start_video(self, lane: lanes.Lane, job: types.PipelineJob) -> None:
+        """Run the job's next step, e.g. its transcription once the previous video is finished."""
+
         if job.state is types.PipelineJobState.INTERRUPTED:
             label = i18n.tr('Resuming interrupted pipeline…')
         elif job.kind is types.PipelineKind.CHAPTERS:
             label = i18n.tr('Creating bilingual chapters…')
+        elif job.fetched:
+            label = i18n.tr('Creating subtitles…')
         else:
             label = i18n.tr('Starting download…')
         task = library_workers.BackgroundTask(lambda report: self._service.run_pipeline_job(job, report))
-        self._run_task(label, task, lambda _: self.refresh(), retry_pipeline=True)
+        self._run_task(lane, lanes.Run(label, task, job.video_id), lambda _: self.refresh())
 
     def _continue_video_queue(self) -> None:
         """Advance after any foreground outcome or resume quiet maintenance.
@@ -110,27 +120,10 @@ class VideoQueueMixin:
 
         if self._quitting:
             return
-        if self._busy:
-            self._update_video_queue()
-        else:
-            self._start_next_video()
+        self._start_ready_videos()
         self._update_actions()
         if not self._busy:
             self._schedule_metadata_backfill()
-
-    def _release_video_slot(self, *, succeeded: bool = False) -> None:
-        """Release active work and consume its one-time playback request.
-
-        Example: Cancel removes the active ID but leaves later videos queued.
-        """
-
-        active = self._active_progress
-        video_id = self._active_video_id or (active.video_id if active else None)
-        if self._active_video_id is not None and self._pipeline_lane is not None:
-            self._pipeline_lane.release()
-        self._active_video_id = None
-        if video_id:
-            self._finish_video_playback(video_id, succeeded=succeeded)
 
     def _finish_video_playback(self, video_id: str, *, succeeded: bool) -> None:
         """Consume playback intent on any outcome and launch only after success.
@@ -168,13 +161,18 @@ class VideoQueueMixin:
                 continue
             self._video_queue[job.video_id] = job
         for position, job in enumerate(self._video_queue.values(), start=1):
-            label = i18n.tr('Queued · next') if position == 1 else i18n.tr('Queued · #{position}', position=position)
-            update = progress.make(job.video_id, progress.Stage.QUEUED, 0.0, label)
+            if job.fetched and job.stage == progress.Stage.DOWNLOADING:
+                update = progress.make(
+                    job.video_id, progress.Stage.DOWNLOADING, 1.0, i18n.tr('Downloaded · waiting'),
+                )
+            else:
+                label = i18n.tr('Queued · next') if position == 1 else i18n.tr('Queued · #{position}', position=position)
+                update = progress.make(job.video_id, progress.Stage.QUEUED, 0.0, label)
             self._ui.catalog.model.set_progress(update)
         waiting = len(self._video_queue)
-        active = self._active_video_id is not None or self._active_progress is not None
+        active = sum(run.video_id is not None for run in self._runs.values())
         if active and waiting:
-            text = i18n.tr('Pipeline queue: 1 active · {waiting} waiting', waiting=waiting)
+            text = i18n.tr('Pipeline queue: {active} active · {waiting} waiting', active=active, waiting=waiting)
         elif active:
             text = i18n.tr('Pipeline: active')
         elif waiting:

@@ -23,6 +23,7 @@ from PySide6 import QtWidgets
 from tests import test_library as fixtures
 from lexifluent import library_db
 from lexifluent import library_gui
+from lexifluent import library_lanes as lanes
 from lexifluent import library_model
 from lexifluent import library_removal_actions
 from lexifluent import library_service
@@ -385,7 +386,7 @@ class BusyRemovalUiTests(RemovalFixture, unittest.TestCase):
         self.enterContext(mock.patch.object(library_workers.Pool, "pool", return_value=pool))
         self.active = self.ids[0]
         self.window._queue_video_task(self.active, types.PipelineKind.DOWNLOAD)
-        self.assertEqual(self.window._active_video_id, self.active)
+        self.assertTrue(self.window._is_video_active(self.active))
 
     def _close(self) -> None:
         """Dispose of the window before its folder; e.g. release directory watchers on Windows."""
@@ -435,11 +436,11 @@ class BusyRemovalUiTests(RemovalFixture, unittest.TestCase):
 
         self.service.db.jobs.finish(self.active)
         self.lane[0].signals.finished.emit(None)
-        self.assertIsNone(self.window._active_video_id)
+        self.assertEqual(self.window._runs, {})
         self.beside[0].run()
 
         self.assertTrue(self.service.db.video(removed).removed)
-        self.assertEqual(self.window._active_video_id, waiting)
+        self.assertTrue(self.window._is_video_active(waiting))
         self.assertTrue(self.window._remove_filtered_action.isEnabled())
 
     def test_removing_a_queued_video_drops_its_request(self) -> None:
@@ -455,7 +456,7 @@ class BusyRemovalUiTests(RemovalFixture, unittest.TestCase):
         self.assertIsNone(self.service.db.jobs.get(video_id))
         self.assertEqual(model.progress_at(model.row_for(video_id)).stage, progress.Stage.REMOVED)
         self.assertEqual(self.window._play_after_pipeline, set())
-        self.assertEqual(self.window._active_video_id, self.active)
+        self.assertTrue(self.window._is_video_active(self.active))
 
     def test_outcome_arrives_from_a_worker_thread_nobody_else_keeps(self) -> None:
         """Deliver completion although the window holds the only task reference; e.g. in the running app."""
@@ -478,7 +479,8 @@ class BusyRemovalUiTests(RemovalFixture, unittest.TestCase):
         """Recheck after the dialog closes; e.g. the queue reached the video in the meantime."""
 
         video_id = self.ids[1]
-        self._remove(video_id, meanwhile=lambda: setattr(self.window, "_active_video_id", video_id))
+        run = lanes.Run("Starting download…", library_workers.BackgroundTask(mock.Mock()), video_id)
+        self._remove(video_id, meanwhile=lambda: self.window._runs.update({lanes.Lane.DOWNLOAD: run}))
         self.assertEqual(self.beside, [])
         self.assertTrue(self.service.db.video(video_id).local.path.exists())
         self.assertIn("Already queued or processing", self.window.statusBar().currentMessage())
@@ -491,8 +493,7 @@ class BusyRemovalUiTests(RemovalFixture, unittest.TestCase):
         with mock.patch.object(library_yields.VideoYields, "remove", side_effect=PermissionError("locked")):
             self.beside[0].run()
         self.assertIsNotNone(self.window.findChild(QtWidgets.QMessageBox))
-        self.assertTrue(self.window._busy)
-        self.assertEqual(self.window._active_video_id, self.active)
+        self.assertTrue(self.window._is_video_active(self.active))
         self.assertTrue(self.window._remove_action.isEnabled())
 
     def test_free_lane_keeps_removal_cancellable(self) -> None:
@@ -502,7 +503,7 @@ class BusyRemovalUiTests(RemovalFixture, unittest.TestCase):
         self.lane.pop().signals.finished.emit(None)
         self._remove(self.ids[1])
         self.assertEqual((len(self.lane), self.beside), (1, []))
-        self.assertIs(self.window._active_task, self.lane[0])
+        self.assertIs(self.window._current_run.task, self.lane[0])
         self.assertFalse(self.window._remove_action.isEnabled())
         self.lane[0].run()
         self.assertTrue(self.service.db.video(self.ids[1]).removed)

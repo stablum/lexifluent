@@ -20,6 +20,7 @@ from PySide6 import QtWidgets  # noqa: E402
 from tests import test_library as fixtures  # noqa: E402
 from lexifluent import ai_profiles, cfg, i18n  # noqa: E402
 from lexifluent import library_gui  # noqa: E402
+from lexifluent import library_lanes as lanes  # noqa: E402
 from lexifluent import library_service  # noqa: E402
 from lexifluent import library_types as types  # noqa: E402
 from lexifluent import library_workers  # noqa: E402
@@ -102,10 +103,16 @@ class DeferredPlaybackTests(unittest.TestCase):
         self._window.deleteLater()
         self._app.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
 
-    def _finish_task(self, video_id: str, task) -> None:
-        """Simulate successful publication and the worker's corresponding Qt signal."""
+    def _task(self, video_id: str) -> library_workers.BackgroundTask:
+        """Find the captured worker of a running step, e.g. the download of the second row."""
 
-        self._service.db.jobs.finish(video_id)
+        return self._window._run_of(video_id).task
+
+    def _finish_step(self, video_id: str) -> None:
+        """Simulate one successful step and its Qt signal, e.g. a download that still needs subtitles."""
+
+        jobs, task = self._service.db.jobs, self._task(video_id)
+        (jobs.finish if jobs.get(video_id).fetched else jobs.mark_fetched)(video_id)
         task.signals.finished.emit(None)
 
     def _activate(self, video_id: str) -> None:
@@ -179,9 +186,12 @@ class DeferredPlaybackTests(unittest.TestCase):
         self._activate("bbbbbbbbbbb")
         self._window._ui.header.search.setText("Second")
         self._make_ready("aaaaaaaaaaa")
-        self._finish_task("aaaaaaaaaaa", self._tasks[0])
+        self._finish_step("aaaaaaaaaaa")
+        self.assertEqual(self._window._play_after_pipeline, {"aaaaaaaaaaa"})
+        self.assertEqual(self._players, [])
+        self._finish_step("aaaaaaaaaaa")
 
-        self.assertEqual(self._window._active_video_id, "bbbbbbbbbbb")
+        self.assertTrue(self._window._is_video_active("bbbbbbbbbbb"))
         self.assertEqual(self._window._play_after_pipeline, set())
         self.assertEqual(len(self._players), 1)
         self._players[0].run()
@@ -198,11 +208,13 @@ class DeferredPlaybackTests(unittest.TestCase):
         self._activate("bbbbbbbbbbb")
         self._activate("bbbbbbbbbbb")
         self._make_ready("aaaaaaaaaaa")
-        self._finish_task("aaaaaaaaaaa", self._tasks[0])
+        for _step in range(2):
+            self._finish_step("aaaaaaaaaaa")
         self.assertEqual(self._window._play_after_pipeline, {"bbbbbbbbbbb"})
         self.assertEqual(self._players, [])
         self._make_ready("bbbbbbbbbbb")
-        self._finish_task("bbbbbbbbbbb", self._tasks[1])
+        for _step in range(2):
+            self._finish_step("bbbbbbbbbbb")
 
         self.assertEqual(len(self._players), 1)
         self._players[0].run()
@@ -225,7 +237,7 @@ class DeferredPlaybackTests(unittest.TestCase):
         task.signals.progress.emit(progress.encode(progress.make("aaaaaaaaaaa", progress.Stage.READY)))
         self._activate("aaaaaaaaaaa")
         self.assertEqual(self._players, [])
-        self._finish_task("aaaaaaaaaaa", task)
+        self._finish_step("aaaaaaaaaaa")
 
         self.assertEqual(len(self._players), 1)
         self.assertEqual(self._window._play_after_pipeline, set())
@@ -265,10 +277,11 @@ class DeferredPlaybackTests(unittest.TestCase):
         self._activate("aaaaaaaaaaa")
         self._activate("aaaaaaaaaaa")
         self._window._ui.catalog.table.clearSelection()
-        self._finish_task("aaaaaaaaaaa", self._tasks[0])
+        for _step in range(2):
+            self._finish_step("aaaaaaaaaaa")
 
         self.assertEqual(self._players, [])
-        self.assertEqual(len(self._tasks), 1)
+        self.assertEqual(len(self._tasks), 2)
         self.assertEqual(self._window._play_after_pipeline, set())
 
     def test_quitting_suppresses_deferred_playback(self) -> None:
@@ -280,14 +293,15 @@ class DeferredPlaybackTests(unittest.TestCase):
         self._activate("aaaaaaaaaaa")
         self._activate("aaaaaaaaaaa")
         self._make_ready("aaaaaaaaaaa")
+        self._finish_step("aaaaaaaaaaa")
         self._window._quitting = True
-        self._finish_task("aaaaaaaaaaa", self._tasks[0])
+        self._finish_step("aaaaaaaaaaa")
 
         self.assertEqual(self._players, [])
         self.assertEqual(self._window._play_after_pipeline, set())
 
     def test_quit_preserves_translation_and_waiting_jobs_for_automatic_restart(self) -> None:
-        """Reopen the catalog and drain work in FIFO order through real worker code."""
+        """Reopen the catalog and resume both lanes through real worker code."""
 
         first, second = "aaaaaaaaaaa", "bbbbbbbbbbb"
         update = progress.make(first, progress.Stage.TRANSLATING, 0.0, "Preparing translation")
@@ -297,6 +311,7 @@ class DeferredPlaybackTests(unittest.TestCase):
         self.assertEqual(len(self._tasks), 1)
         model = self._window._ui.catalog.model
         self.assertEqual(model.progress_at(model.row_for(second)).label, "Queued · next")
+        self._finish_step(first)
 
         def close_during_translation(_record: types.VideoRecord, report) -> None:
             """Stop at the same checkpoint as the reported restart interruption."""
@@ -305,8 +320,8 @@ class DeferredPlaybackTests(unittest.TestCase):
             self._window._prepare_to_quit()
             task_cancel.current().checkpoint()
 
-        with mock.patch.object(self._service._downloader, "download", side_effect=close_during_translation):
-            self._tasks[0].run()
+        with mock.patch.object(self._service._downloader, "process", side_effect=close_during_translation):
+            self._task(first).run()
         job = self._service.db.jobs.get(first)
         self.assertEqual(job.state, types.PipelineJobState.INTERRUPTED)
         self.assertEqual(job.stage, progress.Stage.TRANSLATING)
@@ -319,11 +334,13 @@ class DeferredPlaybackTests(unittest.TestCase):
         self._service = library_service.LibraryService(self._root, {"python": Path(sys.executable)}, downloader=downloader)
         self._open_window()
         self._app.processEvents()
-        self.assertEqual(self._window._active_video_id, first)
-        self._tasks[0].run()
-        self.assertEqual(self._window._active_video_id, second)
-        self._tasks[1].run()
-        self.assertEqual(downloader.calls, [first, second])
+        self.assertEqual(set(self._window._runs), set(lanes.Lane))
+        self._task(first).run()
+        self.assertFalse(self._window._is_video_active(first))
+        self._task(second).run()
+        self.assertEqual((downloader.calls, downloader.processed), ([second], [first]))
+        self._task(second).run()
+        self.assertEqual((downloader.calls, downloader.processed), ([second], [first, second]))
         self.assertEqual(self._service.db.jobs.all(), [])
         self.assertEqual(self._players, [])
 
@@ -340,7 +357,7 @@ class DeferredPlaybackTests(unittest.TestCase):
             self.assertTrue(self._window._pipeline_timer.isActive())
             self.assertEqual(self._service.db.jobs.get(video_id).state, types.PipelineJobState.RUNNING)
         self._window._pipeline_timer.timeout.emit()
-        self.assertEqual(self._window._active_video_id, video_id)
+        self.assertTrue(self._window._is_video_active(video_id))
         self.assertEqual(len(self._tasks), 1)
 
     def test_explicit_cancel_discards_waiting_dispatch_before_quit(self) -> None:
@@ -404,9 +421,10 @@ class DeferredPlaybackTests(unittest.TestCase):
         catalog = self._window._ui.catalog
         self._window._restore_video_selection(video_id)
         self._activate(video_id)
+        self._finish_step(video_id)
         error = RuntimeError("Local Whisper for CUDA is not installed.")
-        with mock.patch.object(self._service._downloader, "download", side_effect=error):
-            self._tasks[0].run()
+        with mock.patch.object(self._service._downloader, "process", side_effect=error):
+            self._task(video_id).run()
         panel = catalog.detail.problem
         self.assertFalse(panel.isHidden())
         self.assertEqual(panel.title.text(), "Whisper not installed")
@@ -416,7 +434,7 @@ class DeferredPlaybackTests(unittest.TestCase):
         self._window._pipeline_timer.timeout.emit()
         self.assertTrue(panel.isHidden())
         update = progress.make(video_id, progress.Stage.TRANSCRIBING, 0.3)
-        self._tasks[1].signals.progress.emit(progress.encode(update))
+        self._task(video_id).signals.progress.emit(progress.encode(update))
         self._window._restore_video_selection("bbbbbbbbbbb")
         self._window._restore_video_selection(video_id)
         self.assertEqual(self._window._selected_record().meta.identity.video_id, video_id)
@@ -424,8 +442,8 @@ class DeferredPlaybackTests(unittest.TestCase):
         index = catalog.model.index(catalog.model.row_for(video_id), 1)
         self.assertNotIn("Whisper", index.data(QtCore.Qt.ItemDataRole.ToolTipRole))
         offline = RuntimeError("Download failed for First: <urlopen error [Errno 11001] getaddrinfo failed>")
-        with mock.patch.object(self._service._downloader, "download", side_effect=offline):
-            self._tasks[1].run()
+        with mock.patch.object(self._service._downloader, "process", side_effect=offline):
+            self._task(video_id).run()
         self.assertFalse(panel.isHidden())
         self.assertEqual(panel.title.text(), "No internet connection")
         self.assertIn("Retry at", catalog.model.progress_at(catalog.model.row_for(video_id)).label)
@@ -439,7 +457,7 @@ class DeferredPlaybackTests(unittest.TestCase):
         self.assertIn("getaddrinfo failed", trace.output.textCursor().selectedText())
         self._window._show_library()
         panel.fix.click()
-        self.assertEqual(self._window._active_video_id, video_id)
+        self.assertTrue(self._window._is_video_active(video_id))
         self.assertTrue(panel.isHidden())
 
     def test_failed_task_opens_a_plain_box_beside_the_technical_trace(self) -> None:
@@ -448,7 +466,13 @@ class DeferredPlaybackTests(unittest.TestCase):
         window = self._window
         window.setAttribute(QtCore.Qt.WidgetAttribute.WA_DontShowOnScreen)
         error = "ERROR: [youtube] x: Sign in to confirm you're not a bot"
-        for start in (window._queue_addition, window._run_task, window._run_playback):
+
+        def run_task(label: str, task: library_workers.BackgroundTask) -> None:
+            """Use a video lane without a video, e.g. like a cleanup."""
+
+            window._run_task(lanes.Lane.PROCESS, lanes.Run(label, task), mock.Mock())
+
+        for start in (window._queue_addition, run_task, window._run_playback):
             with self.subTest(start=start.__name__):
                 playback = start == window._run_playback
                 start("Working…", mock.Mock() if playback else library_workers.BackgroundTask(mock.Mock()))
@@ -477,18 +501,24 @@ class DeferredPlaybackTests(unittest.TestCase):
         self._activate(second)
         downloader = fixtures.FakeDownloader(self._root)
         with mock.patch.object(self._service._downloader, "download", side_effect=RuntimeError("offline")):
-            self._tasks[0].run()
+            self._task(first).run()
         retry_at = self._service.db.jobs.get(first).retry_at
-        self.assertEqual(self._window._active_video_id, second)
-        with mock.patch.object(self._service._downloader, "download", side_effect=downloader.download):
-            self._tasks[1].run()
+        self.assertTrue(self._window._is_video_active(second))
+        with (
+            mock.patch.object(self._service._downloader, "download", side_effect=downloader.download),
+            mock.patch.object(self._service._downloader, "process", side_effect=downloader.process),
+        ):
+            self._task(second).run()
             self.assertEqual(downloader.calls, [second])
             self.assertTrue(self._window._pipeline_timer.isActive())
             with mock.patch("lexifluent.library_video_queue.time.time", return_value=retry_at):
                 self._window._pipeline_timer.timeout.emit()
-                self.assertEqual(self._window._active_video_id, first)
-                self._tasks[2].run()
+                # The retry downloads beside the other video's processing.
+                self._task(first).run()
+                self._task(second).run()
+                self._task(first).run()
         self.assertEqual(downloader.calls, [second, first])
+        self.assertEqual(downloader.processed, [second, first])
         self.assertEqual(self._service.db.jobs.all(), [])
 
 

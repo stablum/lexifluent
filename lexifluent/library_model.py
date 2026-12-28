@@ -167,7 +167,7 @@ def accepts_view(
         return progress.active(pipeline)
     if view is views.VideoView.ISSUES:
         resolved = library_artifacts.pipeline_issue(record) if issue is _UNCHECKED else issue
-        return bool(record.download_error or resolved)
+        return bool(record.download_error or (resolved and not progress.unfinished(pipeline)))
     if not watched:
         return False
     if view is views.VideoView.WATCHED:
@@ -278,8 +278,7 @@ class VideoTableModel(QtCore.QAbstractTableModel):
         self._progress = {
             video_id: update
             for video_id, update in self._progress.items()
-            if video_id in video_ids
-            and (progress.active(update) or update.stage is progress.Stage.PAUSED)
+            if video_id in video_ids and progress.unfinished(update)
         }
         self._watched = {
             video_id: update
@@ -511,7 +510,7 @@ class VideoTableModel(QtCore.QAbstractTableModel):
             if column == WATCHED_COLUMN and (watched := self.watched_at(index.row())):
                 return watched.tooltip
             update = self.progress_at(index.row())
-            busy = progress.active(update) or (update and update.stage is progress.Stage.PAUSED)
+            busy = progress.unfinished(update)
             if not busy and (problem := self.problem_at(index.row())):
                 return problem.tooltip()
             return record.meta.identity.title
@@ -636,12 +635,14 @@ class VideoFilterModel(QtCore.QSortFilterProxyModel):
             if not record or not self._matches_scope(record) or not self._matches_search(record):
                 continue
             watched = model.watched_at(row)
-            issue = model.issue_at(row)
+            update = model.progress_at(row)
+            # Missing subtitles are no problem yet while this video still waits for its transcription.
+            issue = None if progress.unfinished(update) else model.issue_at(row)
             counts[views.VideoView.ALL] += 1
             availability = views.VideoView.ON_DEVICE if record.downloaded else views.VideoView.AVAILABLE
             counts[availability] += 1
             counts[views.VideoView.REMOVED] += int(record.removed)
-            counts[views.VideoView.PIPELINE] += int(progress.active(model.progress_at(row)))
+            counts[views.VideoView.PIPELINE] += int(progress.active(update))
             counts[views.VideoView.ISSUES] += int(bool(record.download_error or issue))
             if watched:
                 if watched.completed:

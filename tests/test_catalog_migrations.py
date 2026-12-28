@@ -16,8 +16,10 @@ from lexifluent import legacy_roles
 from lexifluent import grammar_practice
 from lexifluent import library_db
 from lexifluent import library_schema
+from lexifluent import library_types as types
 from lexifluent import resource_usage
 from lexifluent import vocabulary_translate
+from tests import test_library as fixtures
 
 
 # A practice question and preferences as saved before language roles, e.g. by 0.8.30.
@@ -95,7 +97,7 @@ class CatalogMigrations(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT value FROM settings WHERE key='language'").fetchone()[0], "nl")
         self.assertEqual(self.db.setting("language", ""), "nl")
         with self.db._connect() as conn:
-            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 8)
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 9)
             self.assertFalse(conn.execute("PRAGMA foreign_key_check").fetchall())
 
     def test_v5_adds_unpublished_order_storage_once(self) -> None:
@@ -153,6 +155,22 @@ class CatalogMigrations(unittest.TestCase):
         with self.db._connect() as conn:
             self.assertEqual(conn.execute("SELECT word_id FROM vocab_lookups WHERE lemma='lopen'").fetchone()[0], 3)
             self.assertIsNotNone(conn.execute("SELECT flagged_at FROM practice_questions").fetchone()[0])
+
+    def test_v8_waiting_jobs_continue_with_the_step_they_need(self) -> None:
+        """Accept requests from before separate downloads, e.g. chapters run once and a video is still fetched."""
+
+        self.db.initialize()
+        for video_id, kind in (("a" * 11, types.PipelineKind.DOWNLOAD), ("b" * 11, types.PipelineKind.CHAPTERS)):
+            self.db.upsert_video(fixtures.make_meta(video_id, video_id))
+            self.db.jobs.queue((video_id,), kind)
+        with self.db._connect() as conn:
+            conn.execute("ALTER TABLE pipeline_jobs DROP COLUMN fetched")
+            conn.execute("PRAGMA user_version=8")
+        self.db.initialize()
+        self.assertEqual([(job.kind, job.fetched) for job in self.db.jobs.all()],
+                         [(types.PipelineKind.DOWNLOAD, False), (types.PipelineKind.CHAPTERS, True)])
+        self.db.upsert_video(fixtures.make_meta("c" * 11, "New"))
+        self.assertEqual(self.db.jobs.queue(("c" * 11,), types.PipelineKind.DOWNLOAD), ["c" * 11])
 
     def test_shipped_catalogs_converge_with_fresh_schema(self) -> None:
         """Upgrade shipped schemas, e.g. a v3 catalog with no individual video list."""
@@ -270,7 +288,7 @@ class CatalogMigrations(unittest.TestCase):
                 self.db.initialize()
         with closing(sqlite3.connect(self.path)) as conn:
             self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 0)
-            conn.execute("PRAGMA user_version = 9")
+            conn.execute("PRAGMA user_version = 10")
         with self.assertRaisesRegex(RuntimeError, "requires a newer lexifluent"):
             self.db.initialize()
         self.assertEqual(self.db.setting("language", ""), "nl")

@@ -96,7 +96,8 @@ translation, model and prompt version of AI-written gaps to the
 clicks, answers and review dates, under its [complete term](library.md#complete-terms)
 instead of the clicked spelling. If forms with separate schedules come together, their answers
 are replayed in time order into one schedule. Unopened Sound alike questions about another
-form of the word are retired.
+form of the word are retired. Schema 9 records for each queued video whether its file has been
+[downloaded](library.md#pipeline-progress-and-diagnostics), so that a restart continues with the right step.
 
 The app tracks the schema independently in each SQLite catalog. On first
 opening an older schema, it takes a verified snapshot of committed data,

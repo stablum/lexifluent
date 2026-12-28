@@ -17,6 +17,7 @@ from lexifluent import i18n
 from lexifluent import releases
 from lexifluent import library_chapter_actions
 from lexifluent import library_channels
+from lexifluent import library_lanes
 from lexifluent import library_layout
 from lexifluent import library_lookups
 from lexifluent import library_metadata_db
@@ -38,7 +39,6 @@ from lexifluent import library_window_actions
 from lexifluent import library_widgets
 from lexifluent import library_workers
 from lexifluent import library_vocabulary
-from lexifluent import pipeline_progress as progress
 
 
 if TYPE_CHECKING:
@@ -118,6 +118,7 @@ class LibraryWindow(
     library_chapter_actions.ChapterActionsMixin,
     library_layout.LayoutMixin,
     library_video_queue.VideoQueueMixin,
+    library_lanes.LanesMixin,
     library_lookups.LookupsMixin,
     library_window_support.WindowRuntimeMixin,
     QtWidgets.QMainWindow,
@@ -131,15 +132,16 @@ class LibraryWindow(
     practice_provider_changed = QtCore.Signal()
     voice_changed = QtCore.Signal()
 
-    def __init__(self, service: library_service.LibraryService, *, app_settings=None, pipeline_lane=None) -> None:
+    def __init__(self, service: library_service.LibraryService, *, app_settings=None, lane_locks=None) -> None:
         super().__init__()
         self._service = service
-        self._pipeline_lane = pipeline_lane
+        self._lane_locks = lane_locks or library_lanes.Lane.locks()
+        self._runs: dict[library_lanes.Lane, library_lanes.Run] = {}
         self._practice_preparation = None
         self._app_db, self._app_root = app_settings or (service.db, service.out_dir)
         self._profiles = None
-        self._pool = QtCore.QThreadPool(self)  # One video at a time.
-        self._pool.setMaxThreadCount(1)
+        self._pool = QtCore.QThreadPool(self)  # One worker for each lane.
+        self._pool.setMaxThreadCount(len(library_lanes.Lane))
         self._lookup_pool = QtCore.QThreadPool(self)
         self._lookup_pool.setMaxThreadCount(library_lookups.WORKERS)
         self._playback_pool = QtCore.QThreadPool(self)
@@ -161,19 +163,14 @@ class LibraryWindow(
         self._media_timer.timeout.connect(self._scan_changed_media)
         self._media_watcher.directoryChanged.connect(self._local_files_changed)
         self._local_scan_needed = True
-        self._busy = False
-        self._active_progress: progress.Update | None = None
         self._metadata_active = False
         self._media_active = False
         self._media_task: library_workers.BackgroundTask | None = None
         self._filter_key: tuple[str, int | None] = ("all", None)
         self._channels_by_id: dict[int, types.Channel] = {}
-        self._active_task: library_workers.BackgroundTask | None = None
         self._cleanup_task: library_workers.BackgroundTask | None = None
-        self._active_video_id: str | None = None
         self._video_queue: dict[str, types.PipelineJob] = {}
         self._play_after_pipeline: set[str] = set()
-        self._paused_progress: progress.Update | None = None
         self._metadata_task: library_workers.BackgroundTask | None = None
         self._lookup_tasks: dict[int, library_workers.BackgroundTask] = {}
         self._check_task: library_workers.ChannelCheckTask | None = None

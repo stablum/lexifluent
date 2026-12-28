@@ -151,6 +151,7 @@ class PipelineJob(NamedTuple):
     requested_ns: int | None
     force_live_check: bool
     retry_at: int | None
+    fetched: bool = False  # The video file is here, so only the processing step remains.
 
 
 class VideoHistory(NamedTuple):
