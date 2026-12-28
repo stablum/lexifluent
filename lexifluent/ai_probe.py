@@ -19,6 +19,16 @@ def description(role: resource_usage.Kind) -> str:
     return i18n.tr("Ask the text model to reply with OK. This may use quota.")
 
 
+class Failure(RuntimeError):
+    """Carry safe guidance apart from the HTTP status, which belongs in the Activity trace, e.g. 401."""
+
+    def __init__(self, message: str, status: int | None = None) -> None:
+        """Keep the provider's own payload out, because it may echo a credential."""
+
+        super().__init__(message)
+        self.status = status
+
+
 class Target(NamedTuple):
     """Distinguish the roles of the same account, e.g. Groq text and transcription."""
 
@@ -42,7 +52,7 @@ class Target(NamedTuple):
                 elif self.profile.spec.requires_key:
                     self.profile.api_key()
             except (RuntimeError, ValueError, OSError):
-                raise RuntimeError(i18n.tr("Could not read the API key. Check your profile and credential store.")) from None
+                raise Failure(i18n.tr("Could not read the API key. Check your profile and credential store.")) from None
             try:
                 if self.role == resource_usage.Kind.TRANSCRIPTION:
                     self._transcribe()
@@ -55,7 +65,7 @@ class Target(NamedTuple):
                 self._generate()
                 return i18n.tr("The text model replied successfully.")
             except ai_http.NetworkError:
-                raise RuntimeError(i18n.tr("Could not reach the provider. Check the connection and try again.")) from None
+                raise Failure(i18n.tr("Could not reach the provider. Check the connection and try again.")) from None
             except ai_http.UpstreamLimit as exc:
                 message = i18n.tr("The model host is temporarily overloaded. Try again later or choose another model.")
                 if self.profile.provider == ai_profiles.Provider.OPENROUTER and self.profile.spec.text_model.endswith(":free"):
@@ -63,38 +73,36 @@ class Target(NamedTuple):
                 delay = ai_http.retry_seconds(exc.retry_after)
                 if delay is not None and delay < 1_000_000:
                     message += " " + i18n.tr("Suggested wait: {seconds} s", seconds=math.ceil(delay))
-                raise RuntimeError(f"HTTP 429 · {message}") from None
+                raise Failure(message, 429) from None
             except ai_http.RequestError as exc:
                 if self.profile.provider in ai_profiles.MODELSCOPE_REGIONS:
                     if exc.status == 401:
                         hint = i18n.tr("Choose the ModelScope site where you created the token (.ai or .cn).")
-                        raise RuntimeError(f"HTTP 401 - {hint}") from None
+                        raise Failure(hint, 401) from None
                     if exc.status == 403 and "bind your alibaba cloud account" in str(exc).lower():
                         hint = i18n.tr("Link your Alibaba Cloud account in ModelScope account settings.")
                         domain = "ai" if self.profile.provider == ai_profiles.Provider.MODELSCOPE_AI else "cn"
-                        raise RuntimeError(f"HTTP 403 - {hint} https://modelscope.{domain}/my/settings/account") from None
-                raise RuntimeError(self._reason(exc.status)) from None
+                        raise Failure(f"{hint} https://modelscope.{domain}/my/settings/account", 403) from None
+                raise Failure(self._reason(exc.status), exc.status) from None
             except Exception:
                 # Never display a raw provider payload or an exception that may echo a credential.
-                raise RuntimeError(self._reason(None)) from None
+                raise Failure(self._reason(None)) from None
 
     def _reason(self, status: int | None) -> str:
         """Map API failures to safe guidance, e.g. distinguish rejected access from a busy service."""
 
         if status == 402:
             # Waiting cannot help, e.g. SambaNova rejects every request without a payment method.
-            message = i18n.tr("Payment required. Add a payment method or credits to your provider account.")
-        elif status == 429:
-            message = i18n.tr("Check the provider’s quota, rate limits and billing.")
-        elif not self.profile.spec.requires_key:
-            message = i18n.tr("Check the local sign-in and subscription.")
-        elif status in {401, 403}:
-            message = i18n.tr("Access denied. Check the API key, account and permissions.")
-        elif status and status >= 500:
-            message = i18n.tr("Provider temporarily unavailable. Try again later.")
-        else:
-            message = i18n.tr("No usable response. Check that the selected model is available for this account.")
-        return f"HTTP {status} · {message}" if status else message
+            return i18n.tr("Payment required. Add a payment method or credits to your provider account.")
+        if status == 429:
+            return i18n.tr("Check the provider’s quota, rate limits and billing.")
+        if not self.profile.spec.requires_key:
+            return i18n.tr("Check the local sign-in and subscription.")
+        if status in {401, 403}:
+            return i18n.tr("Access denied. Check the API key, account and permissions.")
+        if status and status >= 500:
+            return i18n.tr("Provider temporarily unavailable. Try again later.")
+        return i18n.tr("No usable response. Check that the selected model is available for this account.")
 
     def _generate(self) -> None:
         """Require usable output from the actual configured text model, e.g. a Responses API reply."""

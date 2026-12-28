@@ -187,7 +187,7 @@ class DetailPanelTests(unittest.TestCase):
         window._save_settings.side_effect = [OSError("disk full"), True]
         window._load_settings.return_value = page.values()
         save.click()
-        self.assertIn("disk full", page.feedback.text())
+        self.assertIn("Could not save the settings. Disk is full.", page.feedback.text())
         self.assertEqual(page.feedback.objectName(), "provider_error")
         save.click()
         self.assertEqual(page.feedback.text(), "Settings saved")

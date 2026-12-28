@@ -14,8 +14,14 @@ from PySide6 import QtWidgets
 
 from lexifluent import i18n
 from lexifluent import language_pairs
+from lexifluent import library_problem_view as problem_view
 from lexifluent import library_service
 from lexifluent import openai_chapters
+
+
+# A lookup in progress reads the same as one in the queue.
+_STATES = {"pending": i18n.mark("Translation pending"), "working": i18n.mark("Translation pending"),
+           "ready": i18n.mark("Ready"), "failed": i18n.mark("Failed")}
 
 
 def _when(timestamp: float) -> str:
@@ -57,6 +63,7 @@ class VocabularyView(QtWidgets.QWidget):
         self._detail.setObjectName("vocabularyDetail")
         self._detail.setReadOnly(True)
         self._detail.setPlaceholderText(i18n.tr('Select a word and an occurrence to inspect its original sentence and meaning.'))
+        self._problem = problem_view.ProblemCard(video=False)
         self._arrange()
         self._timer = QtCore.QTimer(self)
         self._timer.setInterval(2000)
@@ -86,6 +93,7 @@ class VocabularyView(QtWidgets.QWidget):
         layout.addLayout(top)
         layout.addWidget(self._status)
         layout.addWidget(split, 1)
+        layout.addWidget(self._problem)
         layout.addLayout(actions)
         self._search.textChanged.connect(self.refresh)
         self._group.toggled.connect(self.refresh)
@@ -160,7 +168,8 @@ class VocabularyView(QtWidgets.QWidget):
             if query and query not in searchable.casefold():
                 continue
             word = row["lemma"] if self._group.isChecked() and row["lemma"] else row["surface"]
-            status = f"{row['failed']} failed" if row["failed"] else (f"{row['pending']} pending" if row["pending"] else i18n.tr('Ready'))
+            counts = ((i18n.tr('Failed'), row["failed"]), (i18n.tr('Translation pending'), row["pending"]))
+            status = next((f"{label} · {count}" for label, count in counts if count), i18n.tr('Ready'))
             values = [word, row["language"], row["lemma"] or "", row["meaning"] or "",
                       row["clicks"], row["mistakes"], row["videos"], row["components"], _when(row["occurred_at"]), status]
             idx = self._words.rowCount()
@@ -202,7 +211,8 @@ class VocabularyView(QtWidgets.QWidget):
             cue = _time(row["cue_start_ms"] / 1000) if row["cue_start_ms"] is not None else "—"
             position = _time(row["position_seconds"]) if row["position_seconds"] is not None else "—"
             source = row["title"] + (f" · {row['role']}" if row["role"] in {"intended", "confused"} else "")
-            values = [_when(row["occurred_at"]), source, cue, position, row["meaning"] or "", row["state"].capitalize()]
+            values = [_when(row["occurred_at"]), source, cue, position, row["meaning"] or "",
+                      i18n.tr(_STATES[row["state"]])]
             for col, value in enumerate(values):
                 self._history.setItem(idx, col, QtWidgets.QTableWidgetItem(value))
             if old and row["id"] == old["id"]:
@@ -225,12 +235,13 @@ class VocabularyView(QtWidgets.QWidget):
         playable = row is not None and row["origin"] == "click"
         self._play.setEnabled(playable)
         self._source.setEnabled(playable)
+        self._problem.set_error(row and row["error"], row["surface"] if row else "")
         if row is None:
             self._detail.clear()
             return
         ctx = json.loads(row["context_json"])
         reference = language_pairs.language_name(self._service.db.pair.reference, i18n.language())
-        lines = [f"{row['surface']} → {row['meaning'] or i18n.tr('Translation pending')}",
+        lines = [f"{row['surface']} → {row['meaning'] or i18n.tr(_STATES[row['state']])}",
                  i18n.tr('Dictionary form: {value} · {value2}', value=row['lemma'] or '—', value2=row['lemma_meaning'] or '—'),
                  f"{row['part_of_speech'] or ''} · {row['note'] or ''}",
                  i18n.tr('Expression: {value}', value=row['expression'] or '—'), "", ctx["sentence"]]
@@ -267,8 +278,6 @@ class VocabularyView(QtWidgets.QWidget):
                           i18n.tr('{language}: {value}', language=reference, value=ctx['reference_text'] or '—')])
         if row["ambiguous"]:
             lines.append(i18n.tr('Meaning is ambiguous in this context.'))
-        if row["error"]:
-            lines.append(i18n.tr('Translation error: {error}', error=row['error']))
         self._detail.setPlainText("\n".join(lines))
 
     def _play_occurrence(self, *_args: object) -> None:

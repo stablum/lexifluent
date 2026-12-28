@@ -153,7 +153,7 @@ class PracticeReady(QtCore.QObject):
         if self._needs_vocab(track, opts) and not self._db.practice.has_candidates():
             raise practice_round.NothingToPractice("no_words", i18n.tr('Save some words with translations first.'))
         if track in _AUDIO_TRACKS and not listening_voices.available(self._db):
-            raise RuntimeError(i18n.tr('Choose an available voice in Configure voices.'))
+            raise RuntimeError('No available voice is selected.')
         provider_revision = self._provider_revision
         previous = None
         prefs = exercise_options.Store(self._db, track)

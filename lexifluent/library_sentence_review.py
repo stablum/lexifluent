@@ -14,6 +14,7 @@ from PySide6 import QtWidgets
 from lexifluent import library_theme
 from lexifluent import i18n
 from lexifluent import library_practice_labels as labels
+from lexifluent import library_problems as problems
 from lexifluent import library_written_controls as written
 
 
@@ -381,7 +382,9 @@ class QuestionRail(QtWidgets.QListWidget):
             library_theme.item_color(self, item, color)
             consulted = i18n.tr(' · Not viewed yet') if unseen else (i18n.tr(' · Viewed') if row["viewed_at"] is not None else "")
             hint = i18n.tr('Question {ordinal} · {title}{consulted}', ordinal=row['ordinal'], title=title, consulted=consulted)
-            item.setToolTip(hint + (f"\n{row['error']}" if row['error'] else ""))
+            if row["error"]:
+                hint += "\n" + problems.explain(row["error"], video=False).tooltip()
+            item.setToolTip(hint)
             font = item.font()
             font.setBold(unseen)
             item.setFont(font)

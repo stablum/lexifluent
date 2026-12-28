@@ -3,8 +3,8 @@
 Provider profiles, provider orders for text and transcription, adaptive routing, profile tests and supported services. Back to the [README](../README.md).
 
 The **AI providers** tab opens without a profile or API key. On the first
-visit it shows a loading message. If the editor cannot open, the tab shows
-the cause and a **Try again** button. Diagnostic details go to the activity trace.
+visit it shows a loading message. If the editor cannot open, the tab
+[explains the problem](library.md#when-something-goes-wrong) and offers **Try again**.
 
 Local Whisper handles speech recognition until you list an account under
 [**Transcription**](#transcription-order). Translation, review, chapters,
@@ -188,8 +188,8 @@ different text provider order starts the waiting corrections at once.
 
 **Retry correction** appears when waiting cannot help: after the last automatic
 try, if a provider refuses your key or account, or if Lexifluent's own checks
-refuse the correction. A refused correction never repeats by itself, because
-each new request can use quota.
+refuse the correction. A panel above the question then explains the reason. A
+refused correction never repeats by itself, because each new request can use quota.
 
 ### Testing a profile
 
@@ -210,7 +210,10 @@ The test runs in the background. Text and transcription requests can use
 provider quota or incur charges. The result applies to the selected role.
 A successful test does not save the profile. Choose **Save** to keep changes.
 
-If OpenRouter reports **HTTP 429** with a temporarily overloaded model host,
+A failed test says what to check, such as the key or the credit of the account.
+The status code, such as HTTP 401, is in the **Activity trace**.
+
+If OpenRouter reports a temporarily overloaded model host (HTTP 429),
 the test shows the suggested wait when available. This can happen even with
 unused daily quota. Retry later or edit the profile and select
 **[Free] openrouter/free** to let OpenRouter pick an available free model.

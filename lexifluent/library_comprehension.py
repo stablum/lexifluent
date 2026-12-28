@@ -4,13 +4,14 @@ Example: submit an explanation, continue to a choice question, then review the e
 """
 
 import json
+import re
+import sqlite3
 import time
 
 import pydantic as pd
 from PySide6 import QtCore
 from PySide6 import QtWidgets
 
-from lexifluent import ai_http
 from lexifluent import i18n
 from lexifluent import comprehension as comp
 from lexifluent import comprehension_service
@@ -21,11 +22,10 @@ from lexifluent import library_workers
 from lexifluent import practice_tracks
 
 
-_LIMITED = i18n.mark('The AI providers are busy or have reached their limits. Completed parts are saved. '
-                     'Try again later or add another provider.')
-_DENIED = i18n.mark('Access denied. Check the API key, account and permissions.')
-# Name the cause by HTTP status alone, because the provider's own message may echo private text.
-_REFUSALS = {401: _DENIED, 402: _LIMITED, 403: _DENIED, 429: _LIMITED}
+def _public(error: str) -> str:
+    """Drop what may quote the hidden passage, e.g. a provider's own words after "HTTP 400:"."""
+
+    return re.split(r"(?<=HTTP \d{3}:)|\n", error, maxsplit=1)[0]
 
 
 class Run(pd.BaseModel):
@@ -170,6 +170,7 @@ class Panel(QtWidgets.QWidget):
         self._view.status.clear()
         self.speech_changed.emit(0, '')
         self._view.source.clear()
+        self._view.problem.set_error(None)
         self._view.card.idle(i18n.tr('Preparing text…'), i18n.tr('The text and all questions are independently checked.'))
         self._view.action.hide()
         self._view.resume.hide()
@@ -183,7 +184,7 @@ class Panel(QtWidgets.QWidget):
         fresh = self._run.fresh
 
         def prepare(report):
-            """Show quality failures and provider refusals separately from transport or audio failures."""
+            """Show quality failures separately from provider, transport or audio failures."""
 
             try:
                 if automatic and self.load_round:
@@ -191,10 +192,6 @@ class Panel(QtWidgets.QWidget):
                 session = self._engine.start(opts, report, cached_first=cached and not fresh, fresh=fresh)
                 return self._view.options.prefs.started(session, opts)
             except (comp.DraftRejected, comp.AuditIncomplete) as err:
-                return err
-            except ai_http.RequestError as err:
-                if err.status not in _REFUSALS:
-                    raise
                 return err
 
         task = library_workers.BackgroundTask(prepare)
@@ -221,9 +218,6 @@ class Panel(QtWidgets.QWidget):
             self._rest(i18n.tr('Preparation failed'),
                        i18n.tr('The text and questions did not pass the independent review. Try again for a new draft.'))
             return
-        if isinstance(result, ai_http.RequestError):
-            self._rest(i18n.tr('Preparation failed'), i18n.tr(_REFUSALS[result.status]))
-            return
         self._run.session, self._run.phase = result, 'ready'
         self._run.fresh = False
         self.round_prepared.emit(result)
@@ -232,12 +226,14 @@ class Panel(QtWidgets.QWidget):
         else:
             self._view.card.idle(i18n.tr('Your text is ready'), i18n.tr('Return to begin.'))
 
-    def _failed(self, _message, _trace='') -> None:
+    def _failed(self, message, _trace='') -> None:
         """Keep private source/answer data out of preparation errors; e.g. a schema exception cannot leak a listening transcript."""
 
         self._task = None
         if not self._run.closed:
-            self._rest(i18n.tr('Preparation failed'), i18n.tr('Your previous answers and prepared text are saved. Try again.'))
+            title = i18n.tr('Preparation failed')
+            self._rest(title, i18n.tr('Your previous answers and prepared text are saved. Try again.'))
+            self._view.problem.report(title, _public(message))
 
     def _cancelled(self) -> None:
         """Preserve cached yields after cancellation; e.g. restarting resumes an unfinished independent audit."""
@@ -252,6 +248,7 @@ class Panel(QtWidgets.QWidget):
         self._run.phase, self._run.row = 'error', None
         self._view.status.clear()
         self.speech_changed.emit(0, '')
+        self._view.problem.set_error(None)
         self._view.card.idle(title, message)
         self._view.options.set_round_counts(None)
         self._view.options.setEnabled(True)
@@ -304,7 +301,9 @@ class Panel(QtWidgets.QWidget):
         self._view.action.setText(i18n.tr('Submit answer and continue') if row['answer_text'] is None and row['kind'] == 'open' else i18n.tr('Next'))
         self._view.action.setDefault(False)
         self._view.action.show()
-        self._view.retry.setVisible(row['check_state'] == 'failed' and row['outcome'] is None)
+        failed = row['check_state'] == 'failed' and row['outcome'] is None
+        self._view.retry.setVisible(failed)
+        self._view.problem.set_error(_public(row['check_error']) if failed else None, i18n.tr('Correction failed'))
         self._view.flag.show()
         self._view.cancel.hide()
         self._view.options.setEnabled(True)
@@ -403,7 +402,8 @@ class Panel(QtWidgets.QWidget):
         answer = selected if row['kind'] == 'mc' else self._view.card.editor.toPlainText()
         try:
             updated = self._db.comprehension.submit(row['id'], answer, self._run.elapsed)
-        except ValueError:
+        except (ValueError, sqlite3.Error) as exc:
+            self._view.problem.report(i18n.tr('Could not save your answer'), _public(str(exc)))
             return
         self._run.row = updated
         self.activity_changed.emit()

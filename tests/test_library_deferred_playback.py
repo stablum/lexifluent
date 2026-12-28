@@ -380,10 +380,12 @@ class DeferredPlaybackTests(unittest.TestCase):
         window._workspace_tabs.setCurrentIndex(0)
         self._app.processEvents()
         self.assertIsNone(window._ai_providers)
-        with mock.patch.object(ai_profiles, "load", side_effect=RuntimeError("test database locked")):
+        with mock.patch.object(ai_profiles, "load", side_effect=RuntimeError("database is locked")):
             window._workspace_tabs.setCurrentIndex(library_workspaces._AI_PROVIDERS_TAB)
             self._app.processEvents()
-        self.assertIn("test database locked", opening._message.text())
+        self.assertNotIn("database", opening._message.text() + opening._problem.advice.text())
+        self.assertFalse(opening._problem.isHidden())
+        self.assertIn("database is locked", window._ui.trace.page.output.toPlainText())
         self.assertFalse(opening._retry.isHidden())
         opening._retry.click()
         self._app.processEvents()

@@ -11,6 +11,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from lexifluent import i18n
 from lexifluent import library_colors
+from lexifluent import library_problem_view
 
 SIDEBAR_WIDTH = 245
 BASE_SIZE = 10
@@ -186,7 +187,7 @@ class ThemeButton(QtWidgets.QToolButton):
             self._db.set_setting(_THEME_KEY, "light" if light else "dark")
         except sqlite3.Error as exc:
             self.setChecked(_is_light())
-            QtWidgets.QMessageBox.warning(self, i18n.tr("Could not save the theme"), str(exc))
+            library_problem_view.warn(self, i18n.tr("Could not save the theme"), str(exc))
             return
         apply_theme(light=light)
 

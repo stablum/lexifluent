@@ -109,6 +109,29 @@ class VocabularyViewTests(unittest.TestCase):
         self._service.vocabulary.retry.assert_called_once_with()
         self.assertEqual(sum(row["clicks"] for row in self._service.db.vocab.summary()), 3)
 
+    def test_failed_translation_is_explained(self) -> None:
+        """Say what to do about a word without a meaning, e.g. after the AI service refused the key."""
+
+        dialog, vocab = self._view, self._service.db.vocab
+        token = words.Token("fiets", 4, 9)
+        cue = words.Cue(1000, 4000, "Een fiets.", [token])
+        ctx = words.Context("nl", cue, token, "", "", "A bicycle.", "en")
+        source = words.Source("third", "Dutch news", "Dutch news", "https://youtu.be/example", "sample.mkv")
+        vocab.save(words.Selection(source, ctx, 2, time.time(), "third"), self._translator.cache_identity(ctx))
+        vocab.finish_lookup(vocab.claim_lookup("test")["id"], "test", "OpenAI request failed with HTTP 401: Incorrect API key")
+        dialog.refresh()
+        items = {dialog._words.item(row, 0).text(): row for row in range(dialog._words.rowCount())}
+        dialog._words.selectRow(items["fiets"])
+        self.assertEqual(dialog._words.item(items["fiets"], 9).text(), "Failed · 1")
+        self.assertEqual(dialog._history.item(0, 5).text(), "Failed")
+        self.assertTrue(dialog._detail.toPlainText().startswith("fiets → Failed"))
+        self.assertTrue(dialog._problem.isVisible())
+        self.assertEqual(dialog._problem.title.text(), "AI service refused access")
+        self.assertFalse(dialog._problem.fix.isHidden())
+        self.assertNotIn("HTTP", dialog._problem.advice.text() + dialog._detail.toPlainText())
+        dialog._words.selectRow(items["liep"])
+        self.assertFalse(dialog._problem.isVisible())
+
     @mock.patch("lexifluent.playback.play_video")
     def test_replay_finds_an_active_source_outside_catalog(self, play) -> None:
         """Reuse an already opened CLI-only source; e.g. avoid duplicate replay windows."""

@@ -58,8 +58,8 @@ On the first visit to **Practice** in each profile, the tab shows
 **Opening Practice…** while loading the exercise controls. The word quiz then
 reports when it checks saved exercises and vocabulary, waits for background
 preparation, or loads a prepared round. If there are no eligible words, it
-explains how to get started. If the page cannot open, the tab shows the error and **Try again**.
-The activity log includes technical details for troubleshooting.
+explains how to get started. If the page cannot open, the tab
+[explains the problem](library.md#when-something-goes-wrong) and offers **Try again**.
 
 Additional pairs support subtitles, bilingual chapters, clickable vocabulary,
 word quizzes, sentence translation, word and phrase ordering, grammar, reading

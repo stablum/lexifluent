@@ -11,6 +11,7 @@ from lexifluent import library_exercise_options
 from lexifluent import library_order_blocks as blocks
 from lexifluent import library_order_replay
 from lexifluent import library_preparation
+from lexifluent import library_problem_view as problem_view
 from lexifluent import library_workers
 from lexifluent import practice_tracks
 from lexifluent import word_order
@@ -43,6 +44,7 @@ class Panel(QtWidgets.QWidget):
         self._prompt = QtWidgets.QLabel()
         self._prompt.setObjectName("practicePrompt")
         self._hint = QtWidgets.QLabel()
+        self._problem = problem_view.ProblemCard(video=False)
         self._moves = library_order_replay.Correction()
         self._board = blocks.Board(self._moves)
         self._result = QtWidgets.QLabel()
@@ -92,9 +94,9 @@ class Panel(QtWidgets.QWidget):
         self._scroll.setWidgetResizable(True)
         content = QtWidgets.QWidget()
         body = QtWidgets.QVBoxLayout(content)
-        for widget in (self._prompt, self._hint, self._board, self._result, self._answer, self._note):
+        for widget in (self._prompt, self._hint, self._problem, self._board, self._result, self._answer, self._note):
             body.addWidget(widget)
-        body.addStretch()
+        body.addStretch(1)
         self._scroll.setWidget(content)
         layout.addWidget(self._scroll, 1)
         footer = QtWidgets.QHBoxLayout()
@@ -176,20 +178,27 @@ class Panel(QtWidgets.QWidget):
         if self.isVisible():
             self._open_question()
 
-    def _failed(self, message: str, _trace: str) -> None:
-        """Explain how to recover while keeping any earlier draft resumable."""
+    def _failed(self, message: str, trace: str) -> None:
+        """Explain how to recover, e.g. by waiting until an AI service accepts work again."""
 
-        self._task = None
-        if self._closed:
-            return
-        self._options.setEnabled(True)
-        self._idle(i18n.tr('Could not prepare this round'), message.partition('\n')[0])
-        self._restore_action()
+        title = i18n.tr('Could not prepare this round')
+        self._halt(title, '')
+        if not self._closed:
+            self._problem.report(title, message, trace)
 
     def _paused(self) -> None:
         """Let cancellation stop the wait without discarding checked content."""
 
-        self._failed(i18n.tr('Completed parts remain available.'), '')
+        self._halt(i18n.tr('Preparation paused'), i18n.tr('Completed parts remain available.'))
+
+    def _halt(self, title: str, hint: str) -> None:
+        """Rest after stopped work while keeping any earlier draft resumable."""
+
+        self._task = None
+        if not self._closed:
+            self._options.setEnabled(True)
+            self._idle(title, hint)
+            self._restore_action()
 
     def _cancel_task(self) -> None:
         """Cancel the panel's current worker cooperatively."""
@@ -248,6 +257,7 @@ class Panel(QtWidgets.QWidget):
 
         if self._task or not self._row or self._row["outcome"] or not self._board.selected:
             return
+        self._problem.set_error(None)
         row, selected = self._row, self._board.selected
         elapsed = int((time.monotonic() - self._started) * 1000)
         if self._engine.needs_review(row, selected):
@@ -282,13 +292,14 @@ class Panel(QtWidgets.QWidget):
         if self.isVisible():
             self._open_question()
 
-    def _ungraded(self, message: str, _trace: str = '') -> None:
+    def _ungraded(self, message: str, trace: str = '') -> None:
         """Keep the blocks in place for another try, e.g. after the round was replaced elsewhere."""
 
         self._task = None
         if not self._closed:
             self._lock(False)
-            self._hint.setText(message.partition('\n')[0])
+            self._hint.setText(i18n.tr('Your sentence is still here.'))
+            self._problem.report(i18n.tr('Could not check your answer'), message, trace)
 
     def _feedback(self, draft: word_order.Draft, selected: list[int]) -> None:
         """Explain the rule, exclusions and omissions while replaying the block movement."""
@@ -344,6 +355,7 @@ class Panel(QtWidgets.QWidget):
         self.speech_changed.emit(0, "")
         self._prompt.setText(title)
         self._hint.setText(hint)
+        self._problem.set_error(None)
         self._scroll.verticalScrollBar().setValue(0)
         self._again.show()
         for widget in (self._board, self._result, self._answer, self._note, self._check, self._reset,

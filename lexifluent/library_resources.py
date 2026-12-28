@@ -15,6 +15,7 @@ from PySide6 import QtWidgets
 
 from lexifluent import ai_profiles, i18n
 from lexifluent import language_pairs
+from lexifluent import library_problem_view as problem_view
 from lexifluent import library_resource_charts as charts
 from lexifluent import library_workers
 from lexifluent import practice_tracks
@@ -592,8 +593,7 @@ class ResourcesPage(QtWidgets.QWidget):
             self._results = reading.results
         self._render_history()
         if reading.error:
-            self._message.setText(i18n.tr("Could not read usage history"))
-            self._message.setToolTip(reading.error)
+            self._message.setText(problem_view.line(self, i18n.tr("Could not read usage history"), reading.error))
             return
         stamp = i18n.date_text(self._last_scan, "%H:%M")
         note = i18n.tr("Scanned at {time}", time=stamp)
@@ -603,7 +603,6 @@ class ResourcesPage(QtWidgets.QWidget):
         else:
             note += " · " + i18n.tr("Usage appears as work runs")
         self._message.setText(note)
-        self._message.setToolTip("")
 
     def _render_history(self) -> None:
         """Apply the selected period to the charts and three usage totals together."""
@@ -618,10 +617,9 @@ class ResourcesPage(QtWidgets.QWidget):
         self._cards[2].setText(charts.byte_size(totals.sent))
         self._cards[3].setText(charts.count(totals.tokens) if totals.reports else "—")
 
-    def _show_error(self, message: str, _trace: str) -> None:
+    def _show_error(self, message: str, trace: str) -> None:
         """Leave Refresh available after a failed scan."""
 
         self._task = None
         self._refresh.setEnabled(True)
-        self._message.setText(i18n.tr("Could not measure resources"))
-        self._message.setToolTip(message)
+        self._message.setText(problem_view.line(self, i18n.tr("Could not measure resources"), message, trace))

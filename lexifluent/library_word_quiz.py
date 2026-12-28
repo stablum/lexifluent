@@ -17,6 +17,7 @@ from lexifluent import library_exercise_options
 from lexifluent import library_theme
 from lexifluent import library_practice_controls as controls
 from lexifluent import library_preparation
+from lexifluent import library_problem_view as problem_view
 from lexifluent import library_workers
 from lexifluent import practice
 from lexifluent import practice_round
@@ -119,6 +120,7 @@ class WordQuiz(QtWidgets.QWidget):
         for label in (self._prompt, self._context):
             label.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
             label.setWordWrap(True)
+        self._problem = problem_view.ProblemCard(video=False)
         self._unsure = QtWidgets.QCheckBox(i18n.tr("I'm unsure / guessing"))
         unsure_size = self._unsure.sizePolicy()
         unsure_size.setRetainSizeWhenHidden(True)
@@ -158,9 +160,9 @@ class WordQuiz(QtWidgets.QWidget):
         body = QtWidgets.QVBoxLayout(self._surface)
         body.setContentsMargins(0, 4, 0, 0)
         body.setSpacing(6)
-        for widget in (self._prompt, self._context, self._unsure, self._answers, self._recall, feedback):
+        for widget in (self._prompt, self._context, self._problem, self._unsure, self._answers, self._recall, feedback):
             body.addWidget(widget)
-        body.addStretch()
+        body.addStretch(1)
         self._next = controls.ContinueButton()
         self._next.setObjectName("primaryButton")
         self._next.setMinimumHeight(34)
@@ -199,6 +201,7 @@ class WordQuiz(QtWidgets.QWidget):
         self._prompt.setText(title)
         self._context.setText(message)
         self._context.setVisible(bool(self._context.text()))
+        self._problem.set_error(None)
         self._result.clear()
         library_theme.style_widget(self._result, "")
         self._details.setChecked(False)
@@ -305,12 +308,14 @@ class WordQuiz(QtWidgets.QWidget):
         self._ensure_round()
 
     @QtCore.Slot(str, str)
-    def _failed(self, message: str, _trace: str) -> None:
+    def _failed(self, message: str, trace: str) -> None:
         """Offer an inline recovery while retaining the previous round; e.g. retry a failed generation request."""
 
         if not self._closed:
             self._session = None if self._fresh else self._db.practice.active(self._direction.value)
-            self._idle(i18n.tr("Couldn't prepare this round"), message, i18n.tr('Resume round') if self._session else i18n.tr('Try again'))
+            title = i18n.tr('Could not prepare this round')
+            self._idle(title, "", i18n.tr('Resume round') if self._session else i18n.tr('Try again'))
+            self._problem.report(title, message, trace)
 
     @QtCore.Slot()
     def _cancelled(self) -> None:
@@ -347,6 +352,7 @@ class WordQuiz(QtWidgets.QWidget):
             # Previously started quizzes were checked only with their original sentence visible.
             self._context.setText(content.get("cue", content.get("context", "")))
         self._context.setVisible(bool(self._context.text()))
+        self._problem.set_error(None)
         self._result.clear()
         library_theme.style_widget(self._result, "")
         self._details.setChecked(False)
@@ -411,7 +417,7 @@ class WordQuiz(QtWidgets.QWidget):
         try:
             self._db.practice.save_draft(row["id"], text)
         except sqlite3.Error as exc:
-            self._result.setText(i18n.tr('Could not save your answer: {exc}', exc=exc))
+            self._problem.report(i18n.tr('Could not save your answer'), str(exc))
 
     def heard(self, ident: int) -> None:
         """Enable choices only once the audible prompt for this presentation starts."""
@@ -436,8 +442,9 @@ class WordQuiz(QtWidgets.QWidget):
                 with self._answers.checking(choice):
                     row = self._db.practice.answer(*args)
         except (ValueError, OSError, sqlite3.Error) as exc:
-            self._result.setText(i18n.tr('Could not save your answer: {exc}', exc=exc))
+            self._problem.report(i18n.tr('Could not save your answer'), str(exc))
             return
+        self._problem.set_error(None)
         self._current = row
         if row["outcome"] == "invalid":
             self._report()

@@ -18,6 +18,7 @@ from lexifluent import library_checks
 from lexifluent import library_db
 from lexifluent import library_gui
 from lexifluent import library_practice_ready
+from lexifluent import library_problem_view as problem_view
 from lexifluent import library_service
 from lexifluent import library_updates
 from lexifluent import releases
@@ -134,7 +135,7 @@ class Sessions(QtCore.QObject):
                 self._sessions[profile][1].set_active(False)
             self._registry.select(profile, name)
         except (OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
-            QtWidgets.QMessageBox.warning(old, i18n.tr("Could not open or save profile"), str(exc))
+            problem_view.warn(old, i18n.tr("Could not open or save profile"), str(exc))
             return
         if name is not None:
             for window, _preparation in self._sessions.values():

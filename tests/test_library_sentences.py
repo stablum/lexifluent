@@ -412,6 +412,8 @@ class SentenceFlowTests(unittest.TestCase):
         self._wait(lambda: self.db.written.history("sentence", self.panel._run.session)[0]["state"] == "failed")
         self.panel._jump(first)
         self.assertEqual(self.panel._view.action.text(), "Retry correction")
+        self.assertTrue(self.panel._view.problem.isVisible())
+        self.assertNotIn("Sentence provider", self.panel._view.problem.advice.text())
         self.assertEqual(sentence_stats.snapshot(self.db)["wrong"], 0)
         self._close()
         self._open()
@@ -421,6 +423,7 @@ class SentenceFlowTests(unittest.TestCase):
         self.provider.available = True
         self.panel._view.action.click()
         self._wait(lambda: self.panel._run.row["outcome"] == "wrong")
+        self.assertFalse(self.panel._view.problem.isVisible())
         self.assertEqual(practice_activity.read(self.db).answers, 1)
 
     def _outage(self) -> int:
@@ -428,7 +431,7 @@ class SentenceFlowTests(unittest.TestCase):
 
         self._wait(lambda: self.panel._run.row is not None)
         first = self.panel._run.row["id"]
-        with mock.patch.object(self.provider, "grade", side_effect=ai_http.RequestError("HTTP 503", status=503)):
+        with mock.patch.object(self.provider, "grade", side_effect=ai_http.RequestError("Groq request failed with HTTP 503: down", status=503)):
             self._answer(fixtures.DUTCH.replace("slimste", "slimmere"))
             self._wait(lambda: self.db.written.history("sentence", self.panel._run.session)[0]["retry_at"])
             self._wait(lambda: self.panel._checks._task is None)
@@ -444,7 +447,9 @@ class SentenceFlowTests(unittest.TestCase):
             row = self.db.written.history("sentence", self.panel._run.session)[0]
             self.assertIn(labels.retry_note(row["retry_at"]), self.panel._view.card._verdict.text())
             self.assertIn(labels.retry_note(row["retry_at"]), self.panel._rail.item(0).toolTip())
-            self.assertIn("HTTP 503", self.panel._rail.item(0).toolTip())
+            self.assertIn("AI service did not answer", self.panel._rail.item(0).toolTip())
+            self.assertNotIn("HTTP 503", self.panel._rail.item(0).toolTip())
+            self.assertFalse(self.panel._view.problem.isVisible())
             self.assertEqual(self.panel._view.action.text(), "Next question →")
             self._wait(lambda: self.panel._run.row["outcome"] == "wrong")
         self.assertEqual(practice_activity.read(self.db).answers, 1)

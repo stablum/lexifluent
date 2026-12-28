@@ -541,8 +541,8 @@ unchanged.
 
 ### When Something Goes Wrong
 
-Lexifluent explains a failure in everyday words. Select the video to see a
-panel in its details with:
+Lexifluent explains a failure in everyday words on every tab. For a video, select
+it to see a panel in its details with:
 
 - what happened, such as **No internet connection** or **Disk is full**;
 - what it means and what you can do about it;
@@ -560,12 +560,28 @@ shown, it takes the place of the chapter list if the video has no chapters.
 Tasks without a row of their own, such as adding a channel or opening the
 player, show the explanation in a message box.
 
+The other tabs work the same way:
+
+- **Vocabulary** explains below the list why the selected word has no translation.
+- **Practice** shows the panel above the question if a round, an answer or a
+  correction fails. Your answer stays on screen or is saved, as the message says.
+  The page's own button, such as **Try again** or **Retry correction**, repeats the
+  step.
+- Short messages, such as the one under a **Read aloud** button or after **Save** on
+  a settings tab, name the problem and what you can do in one line.
+
 **Technical details** opens the **Activity trace** tab at the original error. If
 the error dates from before a restart, it is added to the trace first. For a
 channel, right-click it and choose **Technical details**. Use that text to search
 [Troubleshooting](troubleshooting.md) or to ask someone for help. An error that
 Lexifluent does not recognize reads **Something went wrong** and has the same
-button.
+button. The original text of the short messages is in the trace too. A message that
+appears over a dialog or while the app starts holds the original text itself, under
+**Show Details…**.
+
+The trace leaves out what could give something away: the reply of an AI service to a
+[profile test](ai-providers.md#testing-a-profile), because it may repeat your key, and
+the part of a comprehension error that may quote the hidden passage.
 
 ### Pause, Resume, And Crash Recovery
 

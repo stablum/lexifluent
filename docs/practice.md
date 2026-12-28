@@ -432,7 +432,8 @@ audio. **Read aloud**, **Listen slowly**, **Read passage aloud** and **▶ Slowe
 are grayed out while their recording is being prepared, and each becomes
 available as soon as its own clip is ready. Hover a grayed-out button to see
 why. If a clip is missing and nothing is preparing it, for example after a voice
-error, the buttons stay available and a click shows **Speech unavailable**.
+error, the buttons stay available and a click
+[says what you can do](library.md#when-something-goes-wrong).
 Turning autoplay off lets you practise
 with text while audio prepares in the background. The same preset also
 supplies dictation and listening comprehension.

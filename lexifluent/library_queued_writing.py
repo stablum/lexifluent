@@ -196,7 +196,7 @@ class QueuedWriting(library_written.WrittenPanel):
             self._save_draft()
             self._run.row = self._mode.ops.submit(row["id"], self._view.card.editor.toPlainText(), self._elapsed)
         except (ValueError, OSError, sqlite3.Error) as exc:
-            self._view.card.message(str(exc))
+            self._view.problem.report(i18n.tr('Could not save your answer'), str(exc))
             return
         self._view.card.editor.setReadOnly(True)
         self.activity_changed.emit()
@@ -215,8 +215,10 @@ class QueuedWriting(library_written.WrittenPanel):
         if current and current["answer_text"] is not None and current["outcome"] is None:
             status = next(row for row in rows if row["id"] == current["id"])
             queued = labels.retry_note(status["retry_at"]) if status["retry_at"] else i18n.tr('Correction queued…')
-            messages = {"checking": i18n.tr('Correction in progress…'), "failed": i18n.tr('Correction unavailable · your answer is saved.')}
+            unavailable = i18n.tr('Correction unavailable · your answer is saved.')
+            messages = {"checking": i18n.tr('Correction in progress…'), "failed": unavailable}
             self._view.card.message(messages.get(status["state"], queued))
+            self._view.problem.set_error(status["error"] if status["state"] == "failed" else None, unavailable)
             self._view.action.setText(i18n.tr('Retry correction') if status["state"] == "failed" else i18n.tr('Next question →'))
         summary = self._mode.ops.summary(self._run.session)
         pending = sum(row["answer_text"] is not None and row["outcome"] is None for row in rows)

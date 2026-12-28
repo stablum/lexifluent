@@ -7,6 +7,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from lexifluent import i18n
 from lexifluent import language_pairs
+from lexifluent import library_problem_view as problem_view
 from lexifluent import library_settings
 from lexifluent import library_theme
 from lexifluent import library_vocabulary
@@ -20,7 +21,7 @@ class WorkspaceOpening(QtWidgets.QWidget):
     """Own loading and retry feedback until a tab is ready."""
 
     def __init__(self, parent, loading: str, failure: str) -> None:
-        """Keep errors selectable, e.g. copying a database error for diagnosis."""
+        """Put the explanation of a failure between the message and Try again, e.g. for a locked catalog."""
 
         super().__init__(parent)
         self._loading = loading
@@ -32,20 +33,24 @@ class WorkspaceOpening(QtWidgets.QWidget):
         self._message.setWordWrap(True)
         self._message.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
         self._message.setTextFormat(QtCore.Qt.TextFormat.PlainText)
-        self._message.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
+        self._problem = problem_view.ProblemCard(video=False)
         self._retry = QtWidgets.QPushButton(i18n.tr("Try again"))
         self._retry.clicked.connect(lambda: self.start(self._load))
         layout = QtWidgets.QVBoxLayout(self)
-        layout.addStretch()
+        layout.setContentsMargins(22, 18, 22, 16)
+        layout.setSpacing(12)
+        layout.addStretch(1)
         layout.addWidget(self._message)
+        layout.addWidget(self._problem)
         layout.addWidget(self._retry, alignment=QtCore.Qt.AlignmentFlag.AlignHCenter)
-        layout.addStretch()
+        layout.addStretch(1)
 
     def start(self, load) -> None:
         """Let Qt paint the new tab before loading panels, e.g. on a cold start."""
 
         self._load = load
         self._message.setText(self._loading)
+        self._problem.set_error(None)
         self._retry.hide()
         self._timer.start(0)
 
@@ -56,10 +61,11 @@ class WorkspaceOpening(QtWidgets.QWidget):
         self._load()
 
     def failed(self, exc: Exception) -> None:
-        """Show the cause inline, e.g. a locked catalog, without trapping navigation."""
+        """Explain the cause inline, e.g. a locked catalog, without trapping navigation."""
 
-        reason = str(exc) or type(exc).__name__
-        self._message.setText(self._failure + "\n\n" + reason)
+        self._message.setText(self._failure)
+        trace = "".join(traceback.format_exception(exc))
+        self._problem.report(self._failure, str(exc) or type(exc).__name__, trace)
         self._retry.show()
         self._retry.setFocus()
 
@@ -149,8 +155,8 @@ class WorkspacesMixin:
                 return
             page.load(self._load_settings())
         except Exception as exc:
-            message = i18n.tr("Error: {message}", message=str(exc))
-            library_theme.feedback(page.feedback, message, "error")
+            text = problem_view.line(self, i18n.tr("Could not save the settings"), str(exc), traceback.format_exc())
+            library_theme.feedback(page.feedback, text, "error")
             return
         library_theme.feedback(page.feedback, i18n.tr("Settings saved"), "success")
         self._settings_saved()
@@ -180,7 +186,6 @@ class WorkspacesMixin:
                 page = build()
             except Exception as exc:
                 opening.failed(exc)
-                self._ui.trace.append_message(traceback.format_exc())
                 return
             self._workspaces.addWidget(page)
             self._workspaces.setCurrentWidget(page)
@@ -225,7 +230,7 @@ class WorkspacesMixin:
             self._workspaces.addWidget(self._resources)
         self._select_workspace(_RESOURCES_TAB, self._resources)
 
-    def _show_trace(self, error: str = "", label: str = "") -> None:
+    def show_trace(self, error: str = "", label: str = "") -> None:
         """Open the technical log, e.g. at the original text of an error explained on the Library tab."""
 
         self._select_workspace(_TRACE_TAB, self._ui.trace.page)
@@ -243,7 +248,7 @@ class WorkspacesMixin:
             _SETTINGS_TAB: self._show_settings,
             _AI_PROVIDERS_TAB: self._show_ai_providers,
             _RESOURCES_TAB: self._show_resources,
-            _TRACE_TAB: self._show_trace,
+            _TRACE_TAB: self.show_trace,
         }[idx]
         show()
 

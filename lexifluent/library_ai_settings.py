@@ -14,6 +14,7 @@ from lexifluent import cfg
 from lexifluent import i18n
 from lexifluent import library_theme
 from lexifluent import ai_models, library_ai_models
+from lexifluent import library_problem_view as problem_view
 from lexifluent import library_settings
 from lexifluent import library_workers
 
@@ -239,7 +240,7 @@ class ProfilesPage(QtWidgets.QWidget):
         try:
             self._load(ai_profiles.load(self._db), only_changes=only_changes)
         except (OSError, RuntimeError, sqlite3.Error, ValueError, TypeError) as exc:
-            self._notice(f"{i18n.tr('Could not open AI providers.')} {exc}", "error")
+            self._notice(problem_view.line(self, i18n.tr("Could not open AI providers."), str(exc)), "error")
 
     def _notice(self, message: str, state: str = "info") -> None:
         """Keep feedback next to Save even when the editor is scrolled to the bottom."""
@@ -279,10 +280,7 @@ class ProfilesPage(QtWidgets.QWidget):
 
             with _SAVE_LOCK:
                 if ai_profiles.load(db) != previous:
-                    raise RuntimeError(i18n.tr(
-                        "AI providers changed in another language pair. Choose Cancel to load the latest settings, "
-                        "then make your changes again.",
-                    ))
+                    raise RuntimeError("AI providers changed in another language pair.")
                 ai_profiles.save(db, settings, keys)
             return settings
 
@@ -307,12 +305,11 @@ class ProfilesPage(QtWidgets.QWidget):
             self.text_changed.emit()
 
     @QtCore.Slot(str, str)
-    def _save_failed(self, message: str, _trace: str) -> None:
+    def _save_failed(self, message: str, trace: str) -> None:
         """Keep the failed draft editable and the reason visible after dismissing the dialog."""
 
         title = i18n.tr("Could not save AI profiles")
-        self._notice(f"{title}. {message}", "error")
-        QtWidgets.QMessageBox.warning(self, title, message)
+        self._notice(f"{title}. {problem_view.warn(self, title, message, trace).brief()}", "error")
 
     def _manage_models(self) -> None:
         """Manage the shared cache even when a hosted provider is selected."""

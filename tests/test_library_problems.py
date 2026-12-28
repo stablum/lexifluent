@@ -10,7 +10,6 @@ from unittest import mock
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6 import QtCore  # noqa: E402
-from PySide6 import QtTest  # noqa: E402
 from PySide6 import QtWidgets  # noqa: E402
 
 from lexifluent import i18n  # noqa: E402
@@ -71,6 +70,64 @@ _WORDINGS = {
     "Something went wrong": ("name 'srt' is not defined", ""),
 }
 
+# The same for pages without videos, such as Vocabulary, Practice and AI providers.
+_PAGE_WORDINGS = {
+    "No internet connection": ("Groq request failed: [Errno 11001] getaddrinfo failed",),
+    "Connection was interrupted": ("The read operation timed out",),
+    "AI service refused access": ("OpenAI request failed with HTTP 401: Incorrect API key",),
+    "AI service did not answer": (
+        "Groq request failed with HTTP 503: down", "Exercise preparation timed out. Approved questions are saved.",
+        "Correction timed out. Your answer is saved.",
+    ),
+    "AI answer was not good enough": (
+        "OpenAI returned invalid structured JSON.", "2 validation errors for Grade\nscore\n  Field required",
+        "The grader quoted text absent from your answer. The reviewer did not confirm it",
+        "word translation needs a meaning, lemma, and ambiguity flag",
+    ),
+    "AI providers were changed elsewhere": ("AI providers changed in another language pair.",),
+    "AI key could not be read or saved": ("Could not read the API key. Unlock your system credential store.",),
+    "Voice is not available": (
+        "No available voice is selected.", "The selected cloud API profile is missing. Update the voice in Configure voices.",
+    ),
+    "Voice does not speak this language": ("No bundled Piper voice for 'xx'. Choose another engine in Configure voices.",),
+    "Voice is not set up yet": ("Choose an API profile and enter a voice ID.",),
+    "No voice is switched on": ("Enable at least one voice",),
+    "Zonos could not be installed": ("Zonos installation failed (exit 1)",),
+    "Voice is not installed": ("Piper is an optional engine. Install the Piper extra or choose a cloud voice.",),
+    "Reading aloud did not work": ("Speech synthesis failed", "file does not start with RIFF id"),
+    "Sound could not be played": ("Failed to play sound",),
+    "Not ready yet": ("Missing pronunciation recording", "No cached recording is ready for this text."),
+    "Question is no longer open": ("This practice round has ended", "This question has been reported"),
+    "Answer is not complete yet": ("Type a sentence of at most 2,000 characters", "Choose one answer."),
+    "Disk is full": ("[Errno 28] No space left on device", "database or disk is full"),
+    "Library is in use": ("database is locked",),
+    "A file could not be used": ("attempt to write a readonly database", "unable to open database file"),
+    "Lexifluent needs an update": ("This catalog requires a newer lexifluent version",),
+    "Library could not be read": ("database disk image is malformed", "file is not a database"),
+    "Something went wrong": ("HTTP Error 404: Not Found", "'NoneType' object has no attribute 'id'", ""),
+}
+
+
+class _Window(view.ProblemActionsMixin, QtWidgets.QMainWindow):
+    """Stand in for the main window around a page, recording what its buttons open."""
+
+    def __init__(self) -> None:
+        """Replace the tabs and the trace by mocks, e.g. to read what was logged."""
+
+        super().__init__()
+        self._ui = mock.Mock()
+        self._busy = False
+        self.show_trace = mock.Mock()
+        self._show_settings = mock.Mock()
+        self._show_ai_providers = mock.Mock()
+        self._download_selected = mock.Mock()
+        self._selected_record = mock.Mock(return_value=None)
+
+    def logged(self) -> str:
+        """Join the trace lines, e.g. to find an original error in them."""
+
+        return "\n".join(call.args[0] for call in self._ui.trace.append_message.call_args_list)
+
 
 class ProblemTests(unittest.TestCase):
     """Verify the wording table without a window, e.g. for errors saved by an older version."""
@@ -78,10 +135,11 @@ class ProblemTests(unittest.TestCase):
     def test_known_wordings(self) -> None:
         """Give each real error its own explanation, e.g. a full disk is not blamed on YouTube."""
 
-        for title, errors in _WORDINGS.items():
-            for error in errors:
-                with self.subTest(error=error):
-                    self.assertEqual(problems.explain(error).title, title)
+        for video, wordings in ((True, _WORDINGS), (False, _PAGE_WORDINGS)):
+            for title, errors in wordings.items():
+                for error in errors:
+                    with self.subTest(video=video, error=error):
+                        self.assertEqual(problems.explain(error, video=video).title, title)
 
     def test_title_of_the_video_is_ignored(self) -> None:
         """Explain the failure instead of the subject, e.g. of a video about private videos."""
@@ -97,12 +155,15 @@ class ProblemTests(unittest.TestCase):
         self.addCleanup(i18n.configure, i18n.language())
         for code in i18n.LANGUAGES:
             i18n.configure(code)
-            for errors in _WORDINGS.values():
-                with self.subTest(code=code, error=errors[0]):
-                    text = problems.explain(errors[0]).tooltip()
-                    self.assertNotRegex(text, r"[{}]|Errno|HTTP|ERROR|yt-dlp")
+            for video, wordings in ((True, _WORDINGS), (False, _PAGE_WORDINGS)):
+                for errors in wordings.values():
+                    with self.subTest(code=code, error=errors[0]):
+                        text = problems.explain(errors[0], video=video).tooltip()
+                        self.assertNotRegex(text, r"[{}]|Errno|HTTP|ERROR|yt-dlp|JSON|database")
         i18n.configure("nl")
         self.assertIn("AI-providers", problems.explain("Groq request failed with HTTP 401: no").remedy)
+        self.assertIn("“Stemmen instellen” op het tabblad Oefenen",
+                      problems.explain("Speech synthesis failed", video=False).brief())
 
     def test_row_keeps_the_retry_clock_only_if_waiting_can_help(self) -> None:
         """Name the problem in a failed row or when the user must act, e.g. sign in first."""
@@ -133,8 +194,9 @@ class ProblemViewTests(unittest.TestCase):
     def test_card_offers_the_remedy_and_the_original_error(self) -> None:
         """Follow one video from a failure through a new attempt, e.g. after Wi-Fi returned."""
 
+        window = _Window()
         card = view.ProblemCard()
-        fixes, details = QtTest.QSignalSpy(card.fix_requested), QtTest.QSignalSpy(card.details_requested)
+        window.setCentralWidget(card)
         self.assertTrue(card.isHidden())
         card.set_error(_OFFLINE, "Example")
         card.set_job(False, 1_800_000_000)
@@ -144,8 +206,8 @@ class ProblemViewTests(unittest.TestCase):
         self.assertNotIn("getaddrinfo", card.advice.text())
         card.fix.click()
         card.details.click()
-        self.assertEqual(fixes.at(0), [problems.Fix.RETRY])
-        self.assertEqual(details.at(0), [_OFFLINE, "Example"])
+        window._download_selected.assert_called_once_with(force_live_check=False)
+        window.show_trace.assert_called_once_with(_OFFLINE, "Example")
         card.set_job(True)
         self.assertTrue(card.isHidden())
         card.set_job(False)
@@ -155,6 +217,52 @@ class ProblemViewTests(unittest.TestCase):
         card.set_error(None)
         self.assertTrue(card.isHidden())
         self.assertEqual(card.advice.text(), "")
+
+    def test_card_on_a_page_without_videos(self) -> None:
+        """Leave trying again to the page and offer only tabs, e.g. AI providers for a refused key."""
+
+        window = _Window()
+        card = view.ProblemCard(video=False)
+        window.setCentralWidget(card)
+        card.report("Could not prepare this round", _PAGE_WORDINGS["No internet connection"][0], "Traceback: example")
+        self.assertEqual(card.title.text(), "No internet connection")
+        self.assertTrue(card.fix.isHidden())
+        self.assertFalse(card.details.isHidden())
+        self.assertIn("✗ Could not prepare this round · Groq request failed", window.logged())
+        self.assertIn("Traceback: example", window.logged())
+        card.set_error("Groq request failed with HTTP 401: no")
+        self.assertFalse(card.fix.isHidden())
+        card.fix.click()
+        window._show_ai_providers.assert_called_once_with()
+
+    def test_line_and_box_find_the_window(self) -> None:
+        """Log a page's failure, and keep the original text reachable from a page, a dialog and at startup."""
+
+        window = _Window()
+        page = QtWidgets.QWidget()
+        window.setCentralWidget(page)
+        error = "Groq request failed with HTTP 401: no"
+        line = view.line(page, "Could not save the settings.", "[Errno 28] No space left on device")
+        self.assertTrue(line.startswith("Could not save the settings. Disk is full. Make room"))
+        self.assertIn("Errno 28", window.logged())
+
+        with mock.patch.object(QtWidgets.QMessageBox, "open") as opened:
+            problem = view.warn(page, "Could not save", error)
+        opened.assert_called_once_with()
+        self.assertEqual(problem.title, "AI service refused access")
+        self.assertIn("HTTP 401", window.logged())
+
+        box = view.box(page, "Could not save", error, problem)
+        buttons = {button.text(): button for button in box.buttons()}
+        self.assertNotIn("HTTP", box.text() + box.informativeText())
+        self.assertEqual(box.detailedText(), "")
+        buttons["Technical details"].click()
+        window.show_trace.assert_called_once_with(error, "Could not save")
+        buttons["Configure AI providers…"].click()
+        window._show_ai_providers.assert_called_once_with()
+        for owner in (QtWidgets.QDialog(window), None):
+            with self.subTest(owner=owner):
+                self.assertEqual(view.box(owner, "Could not save", error, problem).detailedText(), error)
 
     def test_trace_reveals_new_and_saved_errors(self) -> None:
         """Select the logged line, or log an error again whose trace was lost in a restart."""

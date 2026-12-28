@@ -189,6 +189,16 @@ Raise and store errors in technical English, and never show them directly.
 For a new kind of failure, add an entry to its ordered table, with a remedy that
 the user can carry out, and add the wording to `tests/test_library_problems.py`.
 The first matching entry wins, so put specific wordings before general ones.
+Set `video` on an entry whose wording means something else on the other pages, such
+as an HTTP 404 from YouTube.
+
+Pages show failures through `library_problem_view`, which also logs the original
+text in the Activity trace: a `ProblemCard(video=False)` where there is room, `line()`
+or `report().brief()` in a status line, and `warn()` for a message box. Translate a
+message where it is raised only if it is already plain and tells the learner what to
+do, such as `NothingToPractice` or a form that is not filled in correctly. Never pass
+on text that may contain a key or a hidden passage: see `ai_probe.Failure` and
+`library_comprehension._public()`.
 
 After editing UI messages, update catalogs, edit any new translations with a
 gettext editor such as Poedit, then compile and validate:

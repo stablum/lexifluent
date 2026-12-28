@@ -72,7 +72,7 @@ class Updates(unittest.TestCase):
                 mock.patch.object(library_updates.sys, "platform", "win32"),
                 mock.patch.object(subprocess, "CREATE_NEW_CONSOLE", 0x10, create=True),
                 mock.patch.object(dialog, "question", return_value=buttons.Cancel) as question,
-                mock.patch.object(dialog, "warning") as warn,
+                mock.patch.object(library_updates.problem_view, "box") as warn,
                 mock.patch.object(subprocess, "Popen") as launch,
             ):
                 self.assertFalse(library_updates.offer_install(window, release, out_dir))

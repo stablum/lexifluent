@@ -16,6 +16,7 @@ from lexifluent import library_theme
 from lexifluent import i18n
 from lexifluent import library_practice_labels
 from lexifluent import library_practice_controls as controls
+from lexifluent import library_problem_view as problem_view
 
 
 class Question(pd.BaseModel):
@@ -172,7 +173,8 @@ class SentenceMeaning(QtWidgets.QWidget):
         self._button.setChecked(False)
         self._button.setEnabled(True)
         self._button.setText(i18n.tr('Retry translation · Alt+E'))
-        self._label.setText(i18n.tr('Could not translate: {message}', message=message))
+        problem = problem_view.report(self, i18n.tr('Translation'), message)
+        self._label.setText(i18n.tr('Could not translate: {message}', message=problem.brief()))
         self._label.show()
 
 
@@ -330,6 +332,7 @@ class WritingView(QtWidgets.QWidget):
         self.bar = QtWidgets.QProgressBar()
         self.bar.setFixedHeight(6)
         self.bar.setTextVisible(False)
+        self.problem = problem_view.ProblemCard(video=False)
         self.card = card
         questions = QtWidgets.QWidget()
         self.question_layout = QtWidgets.QHBoxLayout(questions)
@@ -353,6 +356,7 @@ class WritingView(QtWidgets.QWidget):
         body = QtWidgets.QVBoxLayout(self)
         body.addLayout(header)
         body.addWidget(self.bar)
+        body.addWidget(self.problem)
         # Keep submit/next available even when long feedback or audio controls need scrolling.
         body.addWidget(scroll, 1)
         body.addLayout(footer)

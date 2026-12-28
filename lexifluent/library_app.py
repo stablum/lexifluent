@@ -23,6 +23,8 @@ from lexifluent import i18n
 from lexifluent import language_pairs
 from lexifluent import library_language_pairs
 from lexifluent import library_locale
+from lexifluent import library_problem_view
+from lexifluent import library_problems
 from lexifluent import pipeline
 from lexifluent import output_lock
 from lexifluent import proc
@@ -203,7 +205,9 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:
         if report_in_launcher:
             raise
-        QtWidgets.QMessageBox.critical(None, i18n.tr("Could not open lexifluent"), str(exc))
+        error = str(exc) or type(exc).__name__
+        problem = library_problems.explain(error, video=False)
+        library_problem_view.box(None, i18n.tr("Could not open lexifluent"), error, problem).exec()
         return 1
 
 

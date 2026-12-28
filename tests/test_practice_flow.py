@@ -189,15 +189,17 @@ class PracticeFlowTests(unittest.TestCase):
 
             self.assertTrue(painted)
             self.assertEqual(painted[-1], 'pending')
-            raise OSError('Test save failure')
+            raise OSError('database is locked')
 
         with mock.patch.object(self.db.practice, 'answer', side_effect=failed_save):
             QtTest.QTest.mouseClick(button, QtCore.Qt.MouseButton.LeftButton)
         self.assertEqual(button.property('answerState'), '')
-        self.assertIn('Test save failure', self.quiz._result.text())
+        self.assertEqual(self.quiz._problem.title.text(), 'Library is in use')
+        self.assertTrue(self.quiz._problem.isVisible())
         self.assertIsNone(self.quiz._current['outcome'])
         QtTest.QTest.mouseClick(button, QtCore.Qt.MouseButton.LeftButton)
         self.assertEqual(button.property('answerState'), 'correct')
+        self.assertFalse(self.quiz._problem.isVisible())
         self.assertEqual(practice_stats.snapshot(self.db)['totals']['attempts'], 1)
 
     def test_card_background_and_keyboard_continue_after_feedback(self) -> None:
@@ -340,9 +342,12 @@ class PracticeFlowTests(unittest.TestCase):
         self.quiz._controls.fields["count"].setValue(4)
         self.quiz._controls.restart_requested.emit()
         self._wait(lambda: self.quiz._task is None)
-        self.assertIn("Couldn't prepare", self.quiz._prompt.text())
+        self.assertIn("Could not prepare", self.quiz._prompt.text())
+        self.assertTrue(self.quiz._problem.isVisible())
+        self.assertNotIn("test provider offline", self.quiz._problem.advice.text())
         self.assertEqual(self.quiz._next.text(), "Resume round")
         self.quiz._next.click()
+        self.assertFalse(self.quiz._problem.isVisible())
         self.assertEqual(self.quiz._current["id"], first["id"])
         self.assertEqual(self.quiz._current["choices"], first["choices"])
 

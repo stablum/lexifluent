@@ -153,7 +153,8 @@ class ProbeTests(unittest.TestCase):
                 self.send.side_effect = ai_http.RequestError("example-secret", status=status)
                 with self.assertRaisesRegex(RuntimeError, hint) as caught:
                     target.run({})
-                self.assertNotIn("example-secret", str(caught.exception))
+                self.assertNotRegex(str(caught.exception), "example-secret|HTTP")
+                self.assertEqual(caught.exception.status, status)
             self.send.side_effect = ai_http.NetworkError("example-secret")
             with self.assertRaisesRegex(RuntimeError, "connection"):
                 target.run({})
@@ -189,6 +190,7 @@ class ProbeTests(unittest.TestCase):
         self.addCleanup(dialog.deleteLater)
         self.send.assert_not_called()
         self.send.side_effect = [ai_http.RequestError("bad", status=401), b'{"choices":[{"message":{"content":"OK"}}]}']
+        report = self.enterContext(mock.patch.object(library_ai_routes.library_problem_view, "report"))
         for expected in ("Test failed", "Test passed"):
             dialog._run.click()
             self.assertFalse(dialog._run.isEnabled())
@@ -197,6 +199,10 @@ class ProbeTests(unittest.TestCase):
             app.processEvents()
             self.assertTrue(dialog._run.isEnabled())
             self.assertIn(expected, dialog._result.text())
+            self.assertNotIn("HTTP", dialog._result.text())
+        report.assert_called_once()
+        self.assertIn("HTTP 401", report.call_args.args[2])
+        self.assertNotIn("bad", report.call_args.args[2])
         dialog._choice.setCurrentIndex(1)
         self.assertEqual(dialog._result.text(), "")
         self.assertIn("silence", dialog._description.text())

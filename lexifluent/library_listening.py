@@ -14,6 +14,7 @@ from lexifluent import library_theme
 from lexifluent import i18n
 from lexifluent import language_pairs
 from lexifluent import library_practice_controls
+from lexifluent import library_problem_view as problem_view
 from lexifluent import library_sentences
 from lexifluent import library_workers
 from lexifluent import library_written_controls as written
@@ -177,7 +178,7 @@ class ListeningCard(SpeechRenderMixin, library_sentences.SentenceCard):
                 if not self._recording():
                     self._repair_audio()
             except (OSError, ValueError) as exc:
-                self._audio_note.setText(i18n.tr('Could not play audio: {exc}', exc=exc))
+                self._explain(str(exc))
 
     def voice_changed(self) -> None:
         """Use the shared preset for the same sentence, e.g. switching voices preserves the draft."""
@@ -212,7 +213,12 @@ class ListeningCard(SpeechRenderMixin, library_sentences.SentenceCard):
             self._stop.setEnabled(True)
             self._audio_note.setText(i18n.tr('Playing slowly…') if speed == "slow" else i18n.tr('Playing…'))
         except (OSError, ValueError, RuntimeError) as exc:
-            self._audio_note.setText(i18n.tr('Could not play audio: {exc}', exc=exc))
+            self._explain(str(exc))
+
+    def _explain(self, message: str) -> None:
+        """Say under the buttons why nothing is heard, e.g. without speakers. A failed voice is not a wrong answer."""
+
+        self._audio_note.setText(problem_view.report(self, i18n.tr('Read aloud'), message).brief())
 
     def _recording(self) -> dict | None:
         """Resolve verified audio for the selected voice; e.g. a changed preset cannot play an old cache entry."""
@@ -250,7 +256,7 @@ class ListeningCard(SpeechRenderMixin, library_sentences.SentenceCard):
 
         if shiboken6.isValid(self) and self._task is task:
             self._own(None)
-            self._audio_note.setText(i18n.tr('Could not prepare audio. Click Listen again to retry. ') + message.rsplit("\n", 1)[-1])
+            self._explain(message)
 
     def _stopped(self) -> None:
         """Stop only owned playback; e.g. switching sentences cannot leave overlapping voices."""

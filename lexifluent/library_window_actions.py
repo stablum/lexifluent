@@ -16,6 +16,7 @@ from lexifluent import cfg
 from lexifluent import library_artifacts
 from lexifluent import library_notifications
 from lexifluent import library_practice_reminders
+from lexifluent import library_problem_view as problem_view
 from lexifluent import library_settings
 from lexifluent import library_types as types
 from lexifluent import library_widgets
@@ -137,7 +138,7 @@ class WindowActionsMixin:
             try:
                 library_settings.startup.set_enabled(values.start_at_login, self._app_root)
             except (OSError, RuntimeError) as exc:
-                QtWidgets.QMessageBox.warning(self, i18n.tr('Could not update automatic startup'), str(exc))
+                problem_view.warn(self, i18n.tr('Could not update automatic startup'), str(exc))
                 return False
         language_changed = values.ui_language != current.ui_language
         cookies_changed = bool(values.cookies_from_browser.strip()) and (
@@ -454,7 +455,7 @@ class WindowActionsMixin:
         menu.addSeparator()
         if channel.last_error:
             details = menu.addAction(i18n.tr("Technical details"))
-            details.triggered.connect(lambda: self._show_trace(channel.last_error, channel.title))
+            details.triggered.connect(lambda: self.show_trace(channel.last_error, channel.title))
         remove = menu.addAction(i18n.tr('Stop tracking'))
         remove.triggered.connect(self._remove_channel)
         menu.exec(widget.mapToGlobal(position))

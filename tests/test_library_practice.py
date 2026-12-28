@@ -431,11 +431,17 @@ class PracticeViewTests(unittest.TestCase):
             controls._listen.click()
             self.assertTrue(pool.waitForDone(5000))
             self.app.processEvents()
-            self.assertEqual(controls._status.text(), 'Speech unavailable')
+            self.assertIn('Not ready yet', controls._status.text())
             self.assertTrue(controls._listen.isEnabled())
             self.assertFalse(controls._stop.isEnabled())
             self.assertEqual(speech.calls, [])
             play.assert_not_called()
+
+            controls._round.error = 'Groq request failed: [Errno 11001] getaddrinfo failed'
+            controls._listen.click()
+            self.assertTrue(pool.waitForDone(5000))
+            self.app.processEvents()
+            self.assertIn('No internet connection', controls._status.text())
 
             clip, = controls._audio.prepare([text], lambda _: None)
             controls._listen.click()

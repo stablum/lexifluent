@@ -12,6 +12,7 @@ from PySide6 import QtWidgets
 from lexifluent import exercise_options
 from lexifluent import i18n
 from lexifluent import library_exercise_options
+from lexifluent import library_problem_view as problem_view
 from lexifluent import library_pronunciation
 from lexifluent import library_settings
 from lexifluent import library_theme
@@ -206,7 +207,8 @@ class ExerciseSettingsPage(QtWidgets.QWidget):
                 self._save(key, value)
                 del self._edits[key]
         except sqlite3.Error as exc:
-            library_theme.feedback(self._feedback, i18n.tr("Error: {message}", message=str(exc)), "error")
+            text = problem_view.line(self, i18n.tr("Could not save the settings"), str(exc))
+            library_theme.feedback(self._feedback, text, "error")
             return
         library_theme.feedback(self._feedback, i18n.tr("Settings saved"), "success")
 

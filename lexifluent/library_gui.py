@@ -481,8 +481,6 @@ class LibraryWindow(
         self._ui.header.cancel.clicked.connect(self._cancel_active_task)
         self._ui.header.play.clicked.connect(self._play_selected)
         self._ui.catalog.detail.generate_requested.connect(self._generate_chapters_selected)
-        self._ui.catalog.detail.problem.fix_requested.connect(self._fix_problem)
-        self._ui.catalog.detail.problem.details_requested.connect(self._show_trace)
         self._ui.catalog.detail.chapter_activated.connect(self._play_chapter)
         self._ui.catalog.channels.currentItemChanged.connect(self._channel_filter_changed)
         self._ui.catalog.channels.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)

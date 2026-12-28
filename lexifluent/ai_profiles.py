@@ -140,22 +140,22 @@ class Profile(NamedTuple):
 
         name, account_id, key = name.strip(), account_id.strip(), key.strip()
         if not name:
-            raise ValueError("Enter a profile name.")
+            raise ValueError(i18n.tr("Enter a profile name."))
         if provider == Provider.CLOUDFLARE:
             if not re.fullmatch(r"[a-fA-F0-9]{32}", account_id):
-                raise ValueError("Enter the 32-character Cloudflare account ID.")
+                raise ValueError(i18n.tr("Enter the 32-character Cloudflare account ID."))
         else:
             account_id = ""
         credential = ""
         if SPECS[provider].requires_key:
             if key and (not key.isascii() or any(char.isspace() for char in key)):
-                raise ValueError("The API key must be a single line without spaces.")
+                raise ValueError(i18n.tr("The API key must be a single line without spaces."))
             if key:
                 credential = uuid4().hex
             elif previous is not None and previous.provider == provider:
                 credential = previous.credential
             else:
-                raise ValueError("Enter an API key for this provider.")
+                raise ValueError(i18n.tr("Enter an API key for this provider."))
         profile = cls(previous.id if previous else uuid4().hex, name, provider, account_id, credential)
         if previous and previous.provider == provider:
             return profile._replace(model=previous.model, prompt_schema=previous.prompt_schema,

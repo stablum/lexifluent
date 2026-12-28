@@ -14,6 +14,7 @@ from lexifluent import comprehension as comp
 from lexifluent import library_comprehension_audio
 from lexifluent import library_comprehension_controls
 from lexifluent import library_practice_controls
+from lexifluent import library_problem_view as problem_view
 from lexifluent import library_sentence_review
 
 
@@ -175,6 +176,7 @@ class View(QtWidgets.QWidget):
         self.bar = QtWidgets.QProgressBar()
         self.bar.setFixedHeight(6)
         self.bar.setTextVisible(False)
+        self.problem = problem_view.ProblemCard(video=False)
         self.source = PassagePane(db, track.direction, audio)
         self.card = library_comprehension_controls.Card()
         self.rail = library_sentence_review.QuestionRail(comprehension=True)
@@ -209,5 +211,6 @@ class View(QtWidgets.QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addLayout(header)
         layout.addWidget(self.bar)
+        layout.addWidget(self.problem)
         layout.addWidget(split, 1)
         layout.addLayout(footer)

@@ -159,7 +159,7 @@ class GrammarPanel(library_written.WrittenPanel):
             try:
                 self._db.grammar.save_draft(row["id"], text)
             except sqlite3.Error as exc:
-                self._view.card.message(i18n.tr('Could not save your answer: {exc}', exc=exc))
+                self._view.problem.report(i18n.tr('Could not save your answer'), str(exc))
                 return
             row["draft_text"] = text
 

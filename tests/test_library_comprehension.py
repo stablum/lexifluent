@@ -30,6 +30,7 @@ from lexifluent import library_comprehension
 from lexifluent import library_db
 from lexifluent import library_listening
 from lexifluent import library_practice_voices
+from lexifluent import library_problem_view
 from lexifluent import library_theme
 from lexifluent import listening_voices
 from lexifluent import practice_activity
@@ -147,18 +148,24 @@ class ComprehensionFlowTests(unittest.TestCase):
         """Tell limits from a refused key, e.g. a raw reply that quotes the passage stays off the page."""
 
         panel = self._panel()
-        cases = {429: 'reached their limits', 402: 'reached their limits', 401: 'Access denied', 403: 'Access denied',
-                 500: 'Your previous answers and prepared text are saved'}
-        for status, hint in cases.items():
-            refusal = ai_http.RequestError('Private passage', status=status)
-            with (self.subTest(status=status), mock.patch.object(self.engine, 'start', side_effect=refusal),
+        problem = panel._view.problem
+        cases = {429: 'AI service has reached its limit', 402: 'AI credit has run out', 401: 'AI service refused access',
+                 403: 'AI service refused access', 500: 'AI service did not answer'}
+        failures = [(ai_http.RequestError(f'Groq request failed with HTTP {status}: Private passage', status=status), title)
+                    for status, title in cases.items()]
+        failures.append((ValueError('1 validation error for Draft\nPrivate passage'), 'AI answer was not good enough'))
+        for error, title in failures:
+            with (self.subTest(title=title, error=str(error)), mock.patch.object(self.engine, 'start', side_effect=error),
+                  mock.patch.object(library_problem_view, 'report') as report,
                   mock.patch.object(panel._view.card, 'idle', wraps=panel._view.card.idle) as idle):
                 panel._new()
                 self._wait(lambda: panel._run.phase == 'error')
-                title, message = idle.call_args.args
-                self.assertEqual(title, 'Preparation failed')
-                self.assertIn(hint, message)
-                self.assertNotIn('Private', message)
+                self.assertEqual(idle.call_args.args[0], 'Preparation failed')
+                self.assertEqual(problem.title.text(), title)
+                self.assertNotIn('Private', f'{idle.call_args.args} {problem.advice.text()} {report.call_args.args}')
+                self.assertNotIn('Private', problem._error)
+        panel._view.resume.click()
+        self.assertFalse(problem.isVisible())
 
     def test_resumed_listening_round_shows_its_own_counts_in_round_options(self):
         """An eight-question round keeps its answer while the next text uses the saved four-question mix."""
@@ -321,8 +328,10 @@ class ComprehensionFlowTests(unittest.TestCase):
             self.assertFalse(retry.isVisible())
             self._wait(lambda: self.db.comprehension.get(answer)['check_state'] == 'failed')
             self._wait(retry.isVisible)
+        self.assertTrue(panel._view.problem.isVisible())
         retry.click()
         self._wait(lambda: self.db.comprehension.get(answer)['grade'] is not None)
+        self._wait(lambda: not panel._view.problem.isVisible())
         self.assertEqual(practice_activity.read(self.db).answers, 1)
 
     def test_listening_withholds_source_and_feedback_until_all_submissions(self):

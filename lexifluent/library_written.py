@@ -160,6 +160,7 @@ class WrittenPanel(QtWidgets.QWidget):
 
         self._run.row = None
         self.speech_changed.emit(0, '')
+        self._view.problem.set_error(None)
         self._view.card.idle(title, message)
         self._view.status.setText(i18n.tr('{label} · close anytime to pause', label=self._mode.label))
         self._view.bar.hide()
@@ -268,6 +269,7 @@ class WrittenPanel(QtWidgets.QWidget):
         self._run.row = row
         self._run.started = time.monotonic()
         self._run.guard_until = time.monotonic() + QtWidgets.QApplication.doubleClickInterval() / 1000 if guard else 0
+        self._view.problem.set_error(None)
         self._view.card.present(row)
         summary = self._mode.ops.summary(self._run.session)
         self._view.status.setText(i18n.tr(
@@ -311,8 +313,9 @@ class WrittenPanel(QtWidgets.QWidget):
             elapsed = max(0, round((time.monotonic() - self._run.started) * 1000))
             saved = self._mode.ops.submit(row["id"], self._view.card.editor.toPlainText(), elapsed)
         except (ValueError, OSError, sqlite3.Error) as exc:
-            self._view.card.message(str(exc))
+            self._view.problem.report(i18n.tr('Could not save your answer'), str(exc))
             return
+        self._view.problem.set_error(None)
         self._run.row = saved
         self._view.card.editor.setReadOnly(True)
         if saved["outcome"] is not None:
@@ -367,18 +370,29 @@ class WrittenPanel(QtWidgets.QWidget):
         else:
             self._prepare(early=self._run.empty == "not_due")
 
-    def _failed(self, message: str, _trace: str) -> None:
-        """Retain typed evidence after correction failures; e.g. a retry does not record a second attempt or a false failure."""
+    def _failed(self, message: str, trace: str) -> None:
+        """Explain why no round or correction arrived, e.g. without an internet connection."""
+
+        grading = self._run.operation == "grade" and self._run.row
+        title = i18n.tr('Could not check your answer') if grading else i18n.tr('Could not prepare this round')
+        if self._halt(title, i18n.tr('Your first attempt is saved.') if grading else ''):
+            self._view.problem.report(title, message, trace)
+
+    def _halt(self, title: str, note: str) -> bool:
+        """Retain typed evidence after stopped work, or return False if a new round replaces it.
+
+        A retry then records neither a second attempt nor a false failure.
+        """
 
         if self._run.closed:
-            return
+            return False
         self._task = None
         if self._run.operation == "grade" and self._run.row:
             if self._run.restart_after_grade:
                 self._run.restart_after_grade = False
                 self._prepare(cached_first=True, fresh=True, automatic=True)
-                return
-            self._view.card.message(i18n.tr('Could not check your answer. Your first attempt is saved.\n{message}', message=message))
+                return False
+            self._view.card.message(f"{title}. {note}")
             self._view.action.setText(i18n.tr('Retry checking'))
             self._view.action.setEnabled(True)
             self._view.action.setDefault(False)
@@ -388,12 +402,16 @@ class WrittenPanel(QtWidgets.QWidget):
             self._view.bar.hide()
         else:
             self._run.session = None if self._run.fresh else self._mode.ops.active()
-            self._idle(i18n.tr('Could not prepare this round'), message, i18n.tr('Resume round') if self._run.session else i18n.tr('Try again'))
+            self._idle(title, note, i18n.tr('Resume round') if self._run.session else i18n.tr('Try again'))
+        return True
 
     def _cancelled(self) -> None:
         """Leave cancellation paused; e.g. it must not immediately restart a paid request."""
 
-        self._failed(i18n.tr('Checking cancelled.') if self._run.operation == "grade" else i18n.tr('Preparation cancelled.'), "")
+        if self._run.operation == "grade":
+            self._halt(i18n.tr('Checking cancelled'), i18n.tr('Your first attempt is saved.'))
+        else:
+            self._halt(i18n.tr('Preparation paused'), i18n.tr('Completed parts remain available.'))
 
     def _report(self) -> None:
         """Remove defective content from every skill estimate; e.g. report a disputed AI correction after reading it."""

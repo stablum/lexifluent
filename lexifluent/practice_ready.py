@@ -61,7 +61,7 @@ class RoundNotReady(RuntimeError):
 
     def __init__(self) -> None:
         """Report a recoverable cache miss, e.g. after changing the round settings."""
-        super().__init__(i18n.tr('This round is still being prepared.'))
+        super().__init__('This round is still being prepared.')
 
 
 def approved(row, policy: dict) -> bool:

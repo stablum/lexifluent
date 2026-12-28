@@ -248,7 +248,7 @@ class ListeningFlowTests(unittest.TestCase):
         self.assertTrue(all(button.isEnabled() for button in buttons))
         release = threading.Event()
         self.addCleanup(release.set)
-        error = OSError("Voice failed")
+        error = OSError("Speech synthesis failed")
 
         def held(*args, **kwargs):
             """Keep the render unfinished until the buttons were checked."""
@@ -265,7 +265,8 @@ class ListeningFlowTests(unittest.TestCase):
             self.assertFalse(any(button.isEnabled() for button in buttons))
             release.set()
             self._wait(lambda: all(button.isEnabled() for button in buttons))
-            self.assertIn("Voice failed", card._audio_note.text())
+            self.assertIn("Reading aloud did not work", card._audio_note.text())
+            self.assertNotIn("synthesis", card._audio_note.text())
             self.assertEqual(len(card._player.calls), before)
 
             release.clear()

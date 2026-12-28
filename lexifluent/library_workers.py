@@ -134,7 +134,7 @@ class BackgroundTask(QtCore.QRunnable):
         except task_cancel.CancelledError:
             self.signals.cancelled.emit()
         except Exception as exc:
-            self.signals.failed.emit(str(exc), traceback.format_exc())
+            self.signals.failed.emit(str(exc) or type(exc).__name__, traceback.format_exc())
         else:
             self.signals.finished.emit(result)
 

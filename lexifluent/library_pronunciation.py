@@ -9,6 +9,7 @@ import shiboken6
 from lexifluent import i18n
 from lexifluent import library_listening
 from lexifluent import library_practice_controls
+from lexifluent import library_problem_view as problem_view
 from lexifluent import library_workers
 from lexifluent import pronunciation
 from lexifluent import pronunciation_stock
@@ -33,6 +34,7 @@ class RoundAudio(QtCore.QObject):
         self._task = None
         self._done = False
         self._resume = None
+        self.error = ''  # Why this round has no recordings, e.g. a failed voice download.
 
     @property
     def busy(self) -> bool:
@@ -62,7 +64,7 @@ class RoundAudio(QtCore.QObject):
         if self._task:
             self._task.cancel()
             self._own(None)
-        self._done = False
+        self._done, self.error = False, ''
 
     def ensure(self, resume=None) -> bool:
         """Return whether practice can proceed, otherwise resume after preparing the round."""
@@ -94,7 +96,7 @@ class RoundAudio(QtCore.QObject):
         """Let optional audio errors leave text practice usable."""
 
         if shiboken6.isValid(self) and self._task is task:
-            self._done = True
+            self._done, self.error = True, message
             self._own(None)
             self.resume()
             self.finished.emit(message)
@@ -316,8 +318,7 @@ class Controls(QtWidgets.QWidget):
         if self._reading:
             self.read(*self._reading)
         elif message:
-            self._status.setText(i18n.tr('Speech unavailable'))
-            self._status.setToolTip(message)
+            self._explain(message)
         else:
             self._status.clear()
 
@@ -372,7 +373,8 @@ class Controls(QtWidgets.QWidget):
         """Play the current cached result, e.g. a missing clip leaves manual replay available."""
 
         if not clips:
-            self._failed(task, i18n.tr('No cached recording is ready for this text.'))
+            # Waiting only helps if the recording can still arrive, so name an earlier failure first.
+            self._failed(task, self._round.error or 'No cached recording is ready for this text.')
             return
         if shiboken6.isValid(self) and self._task is task:
             self._task = None
@@ -386,8 +388,12 @@ class Controls(QtWidgets.QWidget):
         if shiboken6.isValid(self) and self._task is task:
             self.stop()
             self._repair_on_replay = self._required
-            self._status.setText(i18n.tr('Speech unavailable'))
-            self._status.setToolTip(message)
+            self._explain(message)
+
+    def _explain(self, message: str) -> None:
+        """Say below the buttons why nothing is heard, e.g. while the recording is still being made."""
+
+        self._status.setText(problem_view.report(self, i18n.tr('Read aloud'), message).brief())
 
     def _next(self) -> None:
         """Play consecutive clips while this page is still visible, e.g. a whole article reads in order."""
@@ -398,9 +404,9 @@ class Controls(QtWidgets.QWidget):
                 if self._required and self._prompt:
                     self.playback_started.emit(self._prompt[0])
                 return
-            except (OSError, RuntimeError):
+            except (OSError, RuntimeError) as exc:
                 self.stop()
-                self._status.setText(i18n.tr('Speech unavailable'))
+                self._explain(str(exc))
                 return
         self.stop()
 

@@ -22,7 +22,6 @@ from itertools import batched
 from pathlib import Path
 
 from lexifluent import i18n
-from lexifluent import language_pairs
 from lexifluent import task_cancel
 from lexifluent import cfg
 from lexifluent import proc
@@ -168,8 +167,7 @@ class PiperSpeech:
         if language != "nl":
             catalog = piper_catalog()
             if (voice := catalog["voices"].get(language)) is None:
-                name = language_pairs.language_name(language, i18n.language())
-                raise ValueError(i18n.tr('No bundled Piper voice for {language}. Choose another engine in Configure voices.', language=name))
+                raise ValueError(f"No bundled Piper voice for {language!r}. Choose another engine in Configure voices.")
             rev = catalog["revision"]
             self._voice, self._files = voice["voice"], voice["files"]
             self._base = f"https://huggingface.co/rhasspy/piper-voices/resolve/{rev}/{voice['directory']}"
@@ -183,7 +181,7 @@ class PiperSpeech:
         if self._model is not None:
             return
         if importlib.util.find_spec("piper") is None:
-            raise RuntimeError(i18n.tr('Piper is an optional engine. Install the Piper extra or choose a cloud voice.'))
+            raise RuntimeError('Piper is an optional engine. Install the Piper extra or choose a cloud voice.')
 
         directory = self._root / "voices" / self._voice
         directory.mkdir(parents=True, exist_ok=True)

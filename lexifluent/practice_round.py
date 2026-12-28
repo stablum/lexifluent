@@ -28,7 +28,8 @@ class IncompleteRound(NothingToPractice):
     def __init__(self, ready: int, requested: int) -> None:
         """Report a shortfall after draft work and preserve the ordinary round error title."""
 
-        message = f"Only {ready} of {requested} exercises passed review. Your progress and approved exercises are saved."
+        message = i18n.tr("Only {ready} of {requested} exercises passed review. Your progress and approved exercises are saved.",
+                          ready=ready, requested=requested)
         super().__init__("no_questions", message)
 
 

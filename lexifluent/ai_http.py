@@ -93,9 +93,8 @@ class DeadlineExceeded(NetworkError):
 
     def __init__(self) -> None:
         """Explain how to recover, e.g. retry a saved translation."""
-        message = (i18n.tr("Exercise preparation timed out. Approved questions are saved.")
-                   if preparing.get() else i18n.tr("Correction timed out. Your answer is saved."))
-        super().__init__(message)
+        super().__init__("Exercise preparation timed out. Approved questions are saved." if preparing.get() else
+                         "Correction timed out. Your answer is saved.")
 
 
 class UpstreamLimit(RequestError):

@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PySide6 import QtCore, QtWidgets
 
-from lexifluent import ai_profiles, cfg, i18n, library_model, whisper_local
+from lexifluent import ai_profiles, cfg, i18n, library_model, library_problem_view, whisper_local
 
 
 def confirm_change(parent, current: ai_profiles.Settings, proposed: ai_profiles.Settings) -> bool:
@@ -139,5 +139,5 @@ class ModelDialog(QtWidgets.QDialog):
             elif not path.is_symlink() and path.is_file():
                 path.unlink()
         except OSError as exc:
-            QtWidgets.QMessageBox.warning(self, title, str(exc))
+            library_problem_view.warn(self, title, str(exc))
         self._refresh()

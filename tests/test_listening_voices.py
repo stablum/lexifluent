@@ -230,7 +230,7 @@ class VoiceTests(unittest.TestCase):
         for idx in range(saved._list.count()):
             saved._list.item(idx).setCheckState(QtCore.Qt.CheckState.Unchecked)
         saved._save()
-        self.assertIn("Enable at least one voice", saved._status.text())
+        self.assertIn("No voice is switched on", saved._status.text())
 
     def test_custom_reference_content_changes_audio_identity(self) -> None:
         """Fingerprint content rather than its filename; e.g. replacing a local sample cannot reuse an old cloned voice."""

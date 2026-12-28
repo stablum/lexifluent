@@ -408,8 +408,10 @@ class OrderTests(unittest.TestCase):
             app.processEvents()
         self.assertEqual(panel._counter.text(), "")
         self.assertEqual(panel._prompt.text(), "Could not prepare this round")
+        self.assertTrue(panel._problem.isVisible())
         self.assertEqual(self.db.word_order.active(opts.variant), previous)
         panel._next.click()
+        self.assertFalse(panel._problem.isVisible())
         self.assertEqual(panel._counter.text(), "0 / 2 answered")
 
     def test_changed_settings_keep_an_unopened_round_at_hand(self):

@@ -9,6 +9,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from lexifluent import cfg
 from lexifluent import i18n
+from lexifluent import library_problem_view as problem_view
 from lexifluent import library_requests
 from lexifluent import library_workers
 from lexifluent import proc
@@ -42,7 +43,7 @@ def offer_install(window: QtWidgets.QWidget, release: releases.Release, out_dir:
             cmd = [sys.executable, "-m", "lexifluent.linux_updater", str(os.getpid()), str(out_dir), i18n.language()]
             subprocess.Popen(cmd, cwd=root, env=env, start_new_session=True, stdin=subprocess.DEVNULL)
     except OSError as exc:
-        QtWidgets.QMessageBox.warning(window, i18n.tr("Could not start the updater"), str(exc))
+        problem_view.warn(window, i18n.tr("Could not start the updater"), str(exc))
         return False
     return True
 

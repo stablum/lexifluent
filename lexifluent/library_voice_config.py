@@ -13,6 +13,7 @@ from PySide6 import QtWidgets
 
 from lexifluent import library_theme
 from lexifluent import i18n
+from lexifluent import library_problem_view as problem_view
 from lexifluent import library_voice_controls
 from lexifluent import library_workers
 from lexifluent import listening_tts
@@ -202,8 +203,8 @@ class VoiceDialog(QtWidgets.QDialog):
         try:
             zonos_install.installation()
             self._status.setText(i18n.tr('ZONOS3-Mini installed · shared user cache · local CPU runtime'))
-        except RuntimeError as exc:
-            self._status.setText(str(exc))
+        except RuntimeError:
+            self._status.setText(i18n.tr('The Zonos voices are not installed yet. The other voices work without them.'))
 
     def _setup(self) -> None:
         """Install the explicitly selected optional engine off the GUI thread; e.g. progress stays visible while source builds and models download."""
@@ -235,7 +236,7 @@ class VoiceDialog(QtWidgets.QDialog):
         try:
             engine = listening_voices.speech(self._db, cfg)
         except (ValueError, OSError) as exc:
-            self._status.setText(str(exc))
+            self._explain(str(exc))
             return
         key = hashlib.sha256((engine.profile + "\0" + text).encode("utf-8")).hexdigest()
         speed = "slow" if slow else "normal"
@@ -284,11 +285,16 @@ class VoiceDialog(QtWidgets.QDialog):
         for button in (self._preview, self._slow, self._install):
             button.setEnabled(not value)
 
-    def _failed(self, message: str, _trace="") -> None:
+    def _explain(self, message: str, trace="") -> None:
+        """Say below the preview buttons what to change, e.g. that a cloud voice needs an account."""
+
+        self._status.setText(problem_view.report(self, self.windowTitle(), message, trace).brief())
+
+    def _failed(self, message: str, trace="") -> None:
         """Keep failed previews recoverable without changing saved presets; e.g. a missing reference recording can be replaced immediately."""
 
         self._busy(False)
-        self._status.setText(message)
+        self._explain(message, trace)
 
     def _cancelled(self) -> None:
         """Leave completed cached files reusable after cancellation; e.g. closing setup cannot discard verified model downloads."""
@@ -313,7 +319,7 @@ class VoiceDialog(QtWidgets.QDialog):
                     engine.account()
             self._db.set_setting(listening_voices.SETTING, voices.model_dump_json())
         except (ValueError, OSError, RuntimeError) as exc:
-            self._status.setText(str(exc))
+            self._explain(str(exc))
             return
         self._close_work()
         self.accept()

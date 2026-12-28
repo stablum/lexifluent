@@ -2,7 +2,7 @@
 
 from PySide6 import QtCore, QtWidgets
 
-from lexifluent import ai_models, ai_probe, ai_profiles, cfg, i18n
+from lexifluent import ai_models, ai_probe, ai_profiles, cfg, i18n, library_problem_view
 from lexifluent import library_theme, library_workers, resource_usage
 
 
@@ -361,12 +361,12 @@ class Probe(QtWidgets.QWidget):
         def check(_report):
             """Send a synthetic sample and return a sanitized result for this revision."""
             try:
-                return revision, True, target.run(keys)
-            except RuntimeError as exc:
-                return revision, False, str(exc)
+                return revision, True, target.run(keys), None
+            except ai_probe.Failure as exc:
+                return revision, False, str(exc), exc.status
             except Exception:
                 # Suppress unexpected details which might contain credentials.
-                return revision, False, ""
+                return revision, False, "", None
 
         self._run.setEnabled(False)
         self._show(i18n.tr("Testing provider…"), "saving")
@@ -377,10 +377,13 @@ class Probe(QtWidgets.QWidget):
     @QtCore.Slot(object)
     def _finished(self, result):
         """Display only a matching result, e.g. ignore a reply after an edit."""
-        revision, ok, message = result
+        revision, ok, message, status = result
         if revision == self._revision:
             self._run.setEnabled(True)
             title = i18n.tr("Test passed.") if ok else i18n.tr("Test failed.")
+            if not ok:
+                # The status says more to a helper than to the user, e.g. HTTP 401.
+                library_problem_view.report(self, title.rstrip("."), f"HTTP {status} · {message}" if status else message)
             self._show(f"{title} {message}", "success" if ok else "error")
 
     def _show(self, message, state):

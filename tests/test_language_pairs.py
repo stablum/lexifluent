@@ -23,7 +23,7 @@ from lexifluent import library_ai_settings
 from lexifluent import library_app
 from lexifluent import library_locale
 from lexifluent import app, language_pairs, library_artifacts, library_db, library_language_pairs
-from lexifluent import library_pipeline, library_practice, library_practice_ready, library_types
+from lexifluent import library_pipeline, library_practice, library_practice_ready, library_problem_view, library_types
 from lexifluent import openai_translate, pipeline, playback, practice, practice_service, practice_stats
 from lexifluent import opts
 from lexifluent import practice_tracks
@@ -325,8 +325,8 @@ class LanguagePairTests(unittest.TestCase):
             mock.patch.object(library_practice_ready.PracticeReady, "check"),
             mock.patch.object(ai_profiles, "_library_settings", ai_profiles.Settings()),
             mock.patch.object(ai_profiles, "environment_key", return_value=""),
-            mock.patch.object(ai_profiles.provider_credentials, "put", side_effect=[RuntimeError("Locked"), None]) as put,
-            mock.patch.object(QtWidgets.QMessageBox, "warning") as warn,
+            mock.patch.object(ai_profiles.provider_credentials, "put", side_effect=[RuntimeError("Unlock your system credential store."), None]) as put,
+            mock.patch.object(library_problem_view, "box") as warn,
             mock.patch.object(library_ai_settings._ProfileDialog, "exec", return_value=QtWidgets.QDialog.DialogCode.Accepted),
             mock.patch.object(library_ai_settings._ProfileDialog, "values", return_value=(profile, "test-token")),
         ):
@@ -369,7 +369,9 @@ class LanguagePairTests(unittest.TestCase):
             self.assertTrue(library_workers.Pool.UTILITY.pool().waitForDone(5000))
             qt.processEvents()
             self.assertTrue(save.isEnabled())
-            self.assertIn("Locked", page._feedback.text())
+            self.assertIn("AI key could not be read or saved", page._feedback.text())
+            self.assertIn("credential store", original._ui.trace.page.output.toPlainText())
+            self.assertNotIn("test-token", original._ui.trace.page.output.toPlainText())
             self.assertEqual(ai_profiles.load(original._app_db), ai_profiles.Settings())
             self.assertEqual(page.values(), (settings, {profile.credential: "test-token"}))
             original._workspace_tabs.setCurrentIndex(0)
@@ -435,7 +437,9 @@ class LanguagePairTests(unittest.TestCase):
                 with mock.patch.object(library_practice, "PracticeView", side_effect=RuntimeError("test error")):
                     QtTest.QTest.mouseClick(tabs, QtCore.Qt.MouseButton.LeftButton, pos=tabs.tabRect(practice_tab).center())
                     qt.processEvents()
-                self.assertIn("test error", opening._message.text())
+                self.assertTrue(opening._problem.isVisible())
+                self.assertNotIn("test error", opening._message.text() + opening._problem.advice.text())
+                self.assertIn("test error", window._ui.trace.page.output.toPlainText())
                 self.assertTrue(opening._retry.isVisible())
                 opening._retry.click()
                 qt.processEvents()

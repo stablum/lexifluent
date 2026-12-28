@@ -12,6 +12,7 @@ import shiboken6
 from lexifluent import i18n
 from lexifluent import library_listening
 from lexifluent import library_practice_controls
+from lexifluent import library_problem_view as problem_view
 from lexifluent import library_workers
 from lexifluent import listening_voices
 
@@ -125,7 +126,7 @@ class Narration(library_listening.SpeechRenderMixin, QtWidgets.QWidget):
             ))
         except (ValueError, OSError, RuntimeError) as exc:
             self.stop()
-            self._note.setText(i18n.tr('Could not play: ') + str(exc))
+            self._note.setText(problem_view.report(self, i18n.tr('Listen to the text'), str(exc)).brief())
 
     def _next(self) -> None:
         """Continue only owned visible narration; e.g. closing practice between fragments prevents late playback."""
@@ -179,7 +180,7 @@ class Narration(library_listening.SpeechRenderMixin, QtWidgets.QWidget):
         task.signals.progress.connect(lambda message: self._progress(task, message))
         task.signals.finished.connect(lambda rows: self._repaired(task, rows))
         task.signals.failed.connect(lambda message: self._failed(task, message))
-        task.signals.cancelled.connect(lambda: self._failed(task, i18n.tr('Speech preparation paused.')))
+        task.signals.cancelled.connect(lambda: self._halt(task, i18n.tr('Speech preparation paused.')))
         library_workers.Pool.SPEECH.pool().start(task)
 
     def _progress(self, task, message) -> None:
@@ -205,8 +206,14 @@ class Narration(library_listening.SpeechRenderMixin, QtWidgets.QWidget):
         """Show an operational error without changing the learner's score; e.g. a failed expressive narrator is not a comprehension mistake."""
 
         if shiboken6.isValid(self) and self._task is task:
+            self._halt(task, problem_view.report(self, i18n.tr('Listen to the text'), message).brief())
+
+    def _halt(self, task, note: str) -> None:
+        """Offer another try unless a newer voice took over, e.g. after paused speech preparation."""
+
+        if shiboken6.isValid(self) and self._task is task:
             self._own(None)
-            self._note.setText(i18n.tr('Speech unavailable: ') + message)
+            self._note.setText(note)
 
     def hideEvent(self, event) -> None:
         """Stop playback and owned repair on navigation; e.g. hidden listening content cannot autoplay."""
