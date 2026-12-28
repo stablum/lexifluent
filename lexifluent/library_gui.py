@@ -21,6 +21,7 @@ from lexifluent import library_layout
 from lexifluent import library_metadata_db
 from lexifluent import library_model
 from lexifluent import library_notifications
+from lexifluent import library_problem_view
 from lexifluent import library_progress
 from lexifluent import library_removal_actions
 from lexifluent import library_service
@@ -111,6 +112,7 @@ class LibraryUi(NamedTuple):
 class LibraryWindow(
     library_workspaces.WorkspacesMixin,
     library_removal_actions.RemovalActionsMixin,
+    library_problem_view.ProblemActionsMixin,
     library_window_actions.WindowActionsMixin,
     library_chapter_actions.ChapterActionsMixin,
     library_layout.LayoutMixin,
@@ -479,7 +481,8 @@ class LibraryWindow(
         self._ui.header.cancel.clicked.connect(self._cancel_active_task)
         self._ui.header.play.clicked.connect(self._play_selected)
         self._ui.catalog.detail.generate_requested.connect(self._generate_chapters_selected)
-        self._ui.catalog.detail.providers_requested.connect(self._show_ai_providers)
+        self._ui.catalog.detail.problem.fix_requested.connect(self._fix_problem)
+        self._ui.catalog.detail.problem.details_requested.connect(self._show_trace)
         self._ui.catalog.detail.chapter_activated.connect(self._play_chapter)
         self._ui.catalog.channels.currentItemChanged.connect(self._channel_filter_changed)
         self._ui.catalog.channels.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)

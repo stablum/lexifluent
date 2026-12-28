@@ -292,6 +292,9 @@ High-level groups:
 | `lexifluent.library_verbs`, `library_verb_controls`, `library_verb_progress` | Native sentence input/correction and inspectable learning trends. |
 | `lexifluent.library_model` | Indexed sortable Qt table, in-memory channel/search/smart-view proxy, single-pass facets, and completion-aware watched presentation. |
 | `lexifluent.library_progress` | Native pipeline and watched progress-bar rendering. |
+| `lexifluent.library_problems` | One ordered table that recognizes stored technical errors and gives each kind a plain title, cause, remedy and action when it is shown. |
+| `lexifluent.library_problem_view` | Problem panel of the selected video, message boxes for failed tasks, and the actions behind their buttons. |
+| `lexifluent.library_pipeline_text` | Row labels, tooltips and status-bar captions that combine pipeline progress with an explained problem. |
 | `lexifluent.library_layout` | Default, persisted, and resettable table-column and video-inspector geometry. |
 | `lexifluent.library_widgets` | Native smart-filter shelf, dialogs, scroll-bounded bilingual chapter inspector, selected-video details, and activity trace. |
 | `lexifluent.library_settings` / `lexifluent.library_ai_settings` | Settings and AI providers tabs, including profile editing and the cloud provider guide. |

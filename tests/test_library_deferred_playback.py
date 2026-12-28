@@ -22,6 +22,7 @@ from lexifluent import ai_profiles, cfg, i18n  # noqa: E402
 from lexifluent import library_gui  # noqa: E402
 from lexifluent import library_service  # noqa: E402
 from lexifluent import library_types as types  # noqa: E402
+from lexifluent import library_workers  # noqa: E402
 from lexifluent import library_workspaces  # noqa: E402
 from lexifluent import output_lock  # noqa: E402
 from lexifluent import pipeline_progress as progress  # noqa: E402
@@ -370,9 +371,10 @@ class DeferredPlaybackTests(unittest.TestCase):
         model.set_progress(progress.make(video_id, progress.Stage.INTERRUPTED, 0.6, "Retry 16:00"))
         self.assertIn("provider IA", model.progress_at(row).label)
         self.assertIn("16:00", model.index(row, 0).data(QtCore.Qt.ItemDataRole.ToolTipRole))
-        self.assertNotIn("OPENAI_API_KEY", catalog.detail._error.toPlainText())
-        self.assertIn("Ordine dei provider", catalog.detail._error.toPlainText())
-        catalog.detail._providers.click()
+        card = catalog.detail.problem
+        self.assertNotIn("OPENAI_API_KEY", card.advice.text())
+        self.assertIn("Ordine dei provider", card.advice.text())
+        card.fix.click()
         opening = window._workspaces.currentWidget()
         self.assertIn("Apertura", opening._message.text())
         window._workspace_tabs.setCurrentIndex(0)
@@ -402,9 +404,10 @@ class DeferredPlaybackTests(unittest.TestCase):
         error = RuntimeError("Local Whisper for CUDA is not installed.")
         with mock.patch.object(self._service._downloader, "download", side_effect=error):
             self._tasks[0].run()
-        panel = catalog.detail._error
+        panel = catalog.detail.problem
         self.assertFalse(panel.isHidden())
-        self.assertIn("Whisper not installed", panel.toPlainText())
+        self.assertEqual(panel.title.text(), "Whisper not installed")
+        self.assertIn("by itself", panel.advice.text())
         retry_at = self._service.db.jobs.get(video_id).retry_at
         self.enterContext(mock.patch("lexifluent.library_video_queue.time.time", return_value=retry_at))
         self._window._pipeline_timer.timeout.emit()
@@ -417,11 +420,51 @@ class DeferredPlaybackTests(unittest.TestCase):
         self.assertTrue(panel.isHidden())
         index = catalog.model.index(catalog.model.row_for(video_id), 1)
         self.assertNotIn("Whisper", index.data(QtCore.Qt.ItemDataRole.ToolTipRole))
-        with mock.patch.object(self._service._downloader, "download", side_effect=RuntimeError("network offline")):
+        offline = RuntimeError("Download failed for First: <urlopen error [Errno 11001] getaddrinfo failed>")
+        with mock.patch.object(self._service._downloader, "download", side_effect=offline):
             self._tasks[1].run()
         self.assertFalse(panel.isHidden())
-        self.assertIn("network offline", panel.toPlainText())
-        self.assertNotIn("Whisper", panel.toPlainText())
+        self.assertEqual(panel.title.text(), "No internet connection")
+        self.assertIn("Retry at", catalog.model.progress_at(catalog.model.row_for(video_id)).label)
+        shown = panel.advice.text() + index.data(QtCore.Qt.ItemDataRole.ToolTipRole)
+        self.assertNotIn("getaddrinfo", shown + self._window.statusBar().currentMessage())
+        self.assertIsNone(self._window.findChild(QtWidgets.QMessageBox))
+        self._window.setAttribute(QtCore.Qt.WidgetAttribute.WA_DontShowOnScreen)
+        panel.details.click()
+        trace = self._window._ui.trace.page
+        self.assertIs(self._window._workspaces.currentWidget(), trace)
+        self.assertIn("getaddrinfo failed", trace.output.textCursor().selectedText())
+        self._window._show_library()
+        panel.fix.click()
+        self.assertEqual(self._window._active_video_id, video_id)
+        self.assertTrue(panel.isHidden())
+
+    def test_failed_task_opens_a_plain_box_beside_the_technical_trace(self) -> None:
+        """Explain work without a video row, e.g. a channel added while YouTube wants a sign-in."""
+
+        window = self._window
+        window.setAttribute(QtCore.Qt.WidgetAttribute.WA_DontShowOnScreen)
+        error = "ERROR: [youtube] x: Sign in to confirm you're not a bot"
+        for start in (window._queue_addition, window._run_task, window._run_playback):
+            with self.subTest(start=start.__name__):
+                playback = start == window._run_playback
+                start("Working…", mock.Mock() if playback else library_workers.BackgroundTask(mock.Mock()))
+                task = (self._players if playback else self._tasks)[-1]
+                task.signals.failed.emit(error, "Traceback: controlled")
+                box = window.findChild(QtWidgets.QMessageBox)
+                self.assertEqual(box.text(), "YouTube wants you to sign in")
+                self.assertIn("Cookies from browser", box.informativeText())
+                self.assertEqual(box.detailedText(), "")
+                self.assertIn("YouTube wants you to sign in", window.statusBar().currentMessage())
+                trace = window._ui.trace.page.output
+                self.assertIn("Traceback: controlled", trace.toPlainText())
+                buttons = {button.text(): button for button in box.buttons()}
+                self.assertIn("Open Settings", buttons)
+                buttons["Technical details"].click()
+                self.assertIs(window._workspaces.currentWidget(), window._ui.trace.page)
+                self.assertIn(error, trace.textCursor().selectedText())
+                window._show_library()
+                self._app.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
 
     def test_due_retry_runs_after_later_ready_work(self) -> None:
         """Dispatch a deferred job from the timer without blocking the ready FIFO."""

@@ -14,7 +14,6 @@ from PySide6 import QtCore
 from PySide6 import QtGui
 from PySide6 import QtWidgets
 
-from lexifluent import ai_profiles
 from lexifluent import cfg
 from lexifluent import i18n
 from lexifluent import library_pipeline_text as pipeline_text
@@ -266,14 +265,8 @@ class WindowRuntimeMixin(library_window_menus.MenusMixin):
             if self._quitting:
                 return
             self.refresh()
-            self._ui.trace.append_message(f"✗ {label} · {message}")
-            self._ui.trace.append_message(trace)
-            title = i18n.tr('Could not initialize channel') if channel else i18n.tr("Could not add video")
-            box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Icon.Warning, title, message, parent=self)
-            box.setDetailedText(trace)
-            box.open()
-            if not self._busy:
-                self.statusBar().showMessage(i18n.tr('Error: {message}', message=message), 10_000)
+            heading = i18n.tr('Could not initialize channel') if channel else i18n.tr("Could not add video")
+            self._report_failure(label, message, trace, heading=heading)
             self._schedule_metadata_backfill(idle=True)
 
         task.signals.started.connect(started)
@@ -339,29 +332,19 @@ class WindowRuntimeMixin(library_window_menus.MenusMixin):
             self._continue_video_queue()
 
         def failed(message: str, trace: str) -> None:
-            """Show a concise error with optional diagnostic details.
+            """Explain the failure in a box, or in the video's own row for a pipeline.
 
             Example: the worker's failed signal invokes `failed(message, trace)`.
             """
 
+            video_id = self._active_video_id
             release()
             if self._quitting:
                 return
             self.refresh()
-            self._ui.trace.append_message(f"✗ {label} · {message}")
-            self._ui.trace.append_message(trace)
-            if ai_profiles.missing_text(message):
-                message = ai_profiles.setup_help()
-            if not retry_pipeline:
-                box = QtWidgets.QMessageBox(
-                    QtWidgets.QMessageBox.Icon.Critical,
-                    i18n.tr('Library task failed'),
-                    message,
-                    parent=self,
-                )
-                box.setDetailedText(trace)
-                box.open()
-            self.statusBar().showMessage(i18n.tr('Error: {message}', message=message), 10000)
+            heading = "" if retry_pipeline else i18n.tr('Library task failed')
+            subject = self._ui.catalog.model.title_for(video_id) if video_id else ""
+            self._report_failure(label, message, trace, heading=heading, subject=subject)
             self._continue_video_queue()
 
         task.signals.finished.connect(done)
@@ -499,18 +482,7 @@ class WindowRuntimeMixin(library_window_menus.MenusMixin):
             """
 
             self._playback_tasks.pop(task_id, None)
-            self._ui.trace.append_message(f"✗ {label} · {message}")
-            self._ui.trace.append_message(trace)
-            box = QtWidgets.QMessageBox(
-                QtWidgets.QMessageBox.Icon.Critical,
-                i18n.tr('Playback failed'),
-                message,
-                parent=self,
-            )
-            box.setDetailedText(trace)
-            box.open()
-            if not self._busy:
-                self.statusBar().showMessage(i18n.tr('Playback error: {message}', message=message), 10_000)
+            self._report_failure(label, message, trace, heading=i18n.tr('Playback failed'))
 
         task.signals.progress.connect(self._report_playback)
         task.signals.finished.connect(done)
@@ -574,7 +546,8 @@ class WindowRuntimeMixin(library_window_menus.MenusMixin):
             terminal = {progress.Stage.READY, progress.Stage.FAILED, progress.Stage.CANCELLED}
             if update.fraction is not None or update.stage in terminal:
                 percent = i18n.tr(' · {value:.0%} overall', value=progress.overall_fraction(update))
-            self.statusBar().showMessage(f"{pipeline_text.caption(update)}{percent} · {title}")
+            shown = pipeline_text.caption(pipeline_text.status(update))
+            self.statusBar().showMessage(f"{shown}{percent} · {title}")
             stage_key = (update.video_id, update.stage)
             if stage_key != self._reported_stage_key:
                 self._ui.trace.append_message(f"◆ {title} · {update.label}")

@@ -13,13 +13,13 @@ from PySide6 import QtCore
 from PySide6 import QtGui
 from PySide6 import QtWidgets
 
-from lexifluent import ai_http, ai_profiles
+from lexifluent import ai_http
 from lexifluent import i18n
 from lexifluent import chapters
 from lexifluent import cfg
 from lexifluent import library_feed
 from lexifluent import library_model
-from lexifluent import library_pipeline_text
+from lexifluent import library_problem_view
 from lexifluent import library_types as types
 from lexifluent import library_views as views
 from lexifluent import openai_chapters
@@ -150,7 +150,6 @@ class DetailPanel(QtWidgets.QFrame):
     Example: `detail.set_record(record, chapter_set)` updates the inspector.
     """
 
-    providers_requested = QtCore.Signal()
     chapter_activated = QtCore.Signal(float)
     generate_requested = QtCore.Signal()
 
@@ -163,6 +162,7 @@ class DetailPanel(QtWidgets.QFrame):
         layout.setSpacing(0)
 
         info = QtWidgets.QWidget()
+        info.setObjectName("detailInfo")
         info_layout = QtWidgets.QVBoxLayout(info)
         info_layout.setContentsMargins(18, 14, 18, 14)
         self._title = QtWidgets.QLabel(i18n.tr('Select a video'))
@@ -174,14 +174,7 @@ class DetailPanel(QtWidgets.QFrame):
         self._facts.setTextFormat(QtCore.Qt.TextFormat.RichText)
         self._facts.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextBrowserInteraction)
         self._facts.setOpenExternalLinks(True)
-        self._error = QtWidgets.QTextEdit()
-        self._error.setObjectName("detailError")
-        self._error.setReadOnly(True)
-        self._error.setMaximumHeight(self.fontMetrics().lineSpacing() * 4 + 12)
-        self._error.hide()
-        self._providers = QtWidgets.QPushButton(i18n.tr("Configure AI providers…"))
-        self._providers.clicked.connect(self.providers_requested)
-        self._providers.hide()
+        self.problem = library_problem_view.ProblemCard()
         self._description = QtWidgets.QTextEdit()
         self._description.setReadOnly(True)
         self._description.setAcceptRichText(False)
@@ -212,11 +205,8 @@ class DetailPanel(QtWidgets.QFrame):
         heading.addWidget(self._title, 1)
         heading.addWidget(expand)
         info_layout.addLayout(heading)
+        info_layout.addWidget(self.problem)
         info_layout.addWidget(self._facts)
-        alert = QtWidgets.QHBoxLayout()
-        alert.addWidget(self._error, 1)
-        alert.addWidget(self._providers)
-        info_layout.addLayout(alert)
         info_layout.addWidget(self._description, 1)
 
         chapter_panel = QtWidgets.QFrame()
@@ -244,19 +234,26 @@ class DetailPanel(QtWidgets.QFrame):
         chapter_layout.addWidget(self._chapter_hint)
         chapter_layout.addWidget(self._chapters, 1)
 
-        layout.addWidget(info, 1)
+        # Scrolling keeps a problem and its buttons at their full size in a low panel.
+        scroll = QtWidgets.QScrollArea()
+        scroll.setObjectName("detailScroll")
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setWidget(info)
+        layout.addWidget(scroll, 1)
         layout.addWidget(chapter_panel)
+        self._chapter_panel = chapter_panel
         self._downloaded = False
         self._busy = False
-        self._provider_error = False
         self._generate.setEnabled(False)
 
     def set_record(
         self,
         record: types.VideoRecord | None,
         chapter_set: chapters.ChapterSet | None = None,
+        issue: str | None = None,
     ) -> None:
-        """Render a selected record, its chapter plan, or the empty state.
+        """Render a selected record with its chapter plan and file issue, or the empty state.
 
         Example: `detail.set_record(None)` clears stale selection.
         """
@@ -264,11 +261,8 @@ class DetailPanel(QtWidgets.QFrame):
         self.read.setEnabled(record is not None)
         self._chapters.clear()
         self._downloaded = bool(record and record.downloaded)
-        error = record.download_error if record else None
-        self._provider_error = bool(error and ai_profiles.missing_text(error))
-        self._error.setPlainText(library_pipeline_text.error_text(error) if error else "")
-        self._sync_alert()
         if not record:
+            self.problem.set_error(None)
             self._title.setText(i18n.tr('Select a video'))
             self._facts.clear()
             self._description.clear()
@@ -278,6 +272,7 @@ class DetailPanel(QtWidgets.QFrame):
             self._update_generate_action()
             return
         meta = record.meta
+        self.problem.set_error(record.download_error or issue, meta.identity.title)
         self._title.setText(meta.identity.title)
         published = library_model.format_timestamp(meta.origin.published_at)
         # Only the validated ID can introduce markup into the selectable facts.
@@ -323,22 +318,15 @@ class DetailPanel(QtWidgets.QFrame):
         dialog.resize((available * 0.85).boundedTo(QtCore.QSize(850, 900)))
         dialog.open()
 
-    def set_busy(self, busy: bool) -> None:
-        """Keep generation disabled while this selected video has pending work.
+    def set_job(self, busy: bool, retry_at: int | None = None) -> None:
+        """Follow this video's pending work and its scheduled retry.
 
-        Example: `detail.set_busy(True)` follows this video's queue admission.
+        Example: `detail.set_job(True)` disables generation after queue admission.
         """
 
         self._busy = busy
-        self._sync_alert()
+        self.problem.set_job(busy, retry_at)
         self._update_generate_action()
-
-    def _sync_alert(self) -> None:
-        """Hide both the warning and its action during a new attempt on this video."""
-
-        visible = not self._busy and not self._error.document().isEmpty()
-        self._error.setVisible(visible)
-        self._providers.setVisible(visible and self._provider_error)
 
     def _render_chapters(self, chapter_set: chapters.ChapterSet | None) -> None:
         """Populate bilingual jump rows or explain how to create them.
@@ -388,6 +376,8 @@ class DetailPanel(QtWidgets.QFrame):
         """
 
         self._generate.setEnabled(self._downloaded and not self._busy)
+        # An explained problem needs the width more than a video that has no chapters.
+        self._chapter_panel.setVisible(self.problem.isHidden() or self._chapters.count() > 0)
 
 
 class _ProviderEvents(QtCore.QObject):
@@ -440,6 +430,29 @@ class ActivityTrace(QtWidgets.QDockWidget):
         for view in (self._output, self.page.output):
             scroll_bar = view.verticalScrollBar()
             scroll_bar.setValue(scroll_bar.maximum())
+
+    def reveal(self, error: str, label: str) -> None:
+        """Select an error on the trace tab, adding one that was saved before a restart, e.g. yesterday's."""
+
+        error = error.strip()
+        start = f"· {error.splitlines()[0].rstrip()}"
+        if not self._last_with(start).isValid():
+            self.append_message(f"✗ {label} · {i18n.tr('Error saved earlier')} · {error}")
+        block = self._last_with(start)
+        cursor = QtGui.QTextCursor(block)
+        cursor.movePosition(QtGui.QTextCursor.MoveOperation.EndOfBlock)
+        # Ending at the start of the line keeps a long error from scrolling sideways.
+        cursor.setPosition(block.position(), QtGui.QTextCursor.MoveMode.KeepAnchor)
+        self.page.output.setTextCursor(cursor)
+        self.page.output.centerCursor()
+
+    def _last_with(self, text: str) -> QtGui.QTextBlock:
+        """Find the newest line with this text, e.g. the last of several failed attempts, or an invalid block."""
+
+        block = self._output.document().lastBlock()
+        while block.isValid() and text not in block.text():
+            block = block.previous()
+        return block
 
 
 class _TracePanel(QtWidgets.QWidget):

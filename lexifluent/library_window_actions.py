@@ -296,11 +296,13 @@ class WindowActionsMixin:
         """
 
         record = self._selected_record()
-        chapter_set = self._service.chapter_set(record.meta.identity.video_id) if record else None
-        self._ui.catalog.detail.set_record(record, chapter_set)
         if record:
             video_id = record.meta.identity.video_id
-            self._ui.catalog.model.set_issue(video_id, self._service.pipeline_issue(record))
+            issue = self._service.pipeline_issue(record)
+            self._ui.catalog.detail.set_record(record, self._service.chapter_set(video_id), issue)
+            self._ui.catalog.model.set_issue(video_id, issue)
+        else:
+            self._ui.catalog.detail.set_record(None)
         self._update_actions()
 
     def _selected_record(self) -> types.VideoRecord | None:
@@ -381,7 +383,7 @@ class WindowActionsMixin:
             and (recoverable or not record.downloaded or issue or record.download_error)
         )
         can_play = bool(record and record.downloaded and issue != "video file is missing")
-        self._ui.catalog.detail.set_busy(pending)
+        self._ui.catalog.detail.set_job(pending, job.retry_at if job else None)
         needs_repair = bool(record and record.downloaded and (issue or record.download_error))
         if active:
             process_text = i18n.tr('●  Processing')
@@ -450,6 +452,9 @@ class WindowActionsMixin:
         )
         auto.triggered.connect(self._toggle_channel_auto)
         menu.addSeparator()
+        if channel.last_error:
+            details = menu.addAction(i18n.tr("Technical details"))
+            details.triggered.connect(lambda: self._show_trace(channel.last_error, channel.title))
         remove = menu.addAction(i18n.tr('Stop tracking'))
         remove.triggered.connect(self._remove_channel)
         menu.exec(widget.mapToGlobal(position))

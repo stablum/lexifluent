@@ -225,6 +225,13 @@ class WorkspacesMixin:
             self._workspaces.addWidget(self._resources)
         self._select_workspace(_RESOURCES_TAB, self._resources)
 
+    def _show_trace(self, error: str = "", label: str = "") -> None:
+        """Open the technical log, e.g. at the original text of an error explained on the Library tab."""
+
+        self._select_workspace(_TRACE_TAB, self._ui.trace.page)
+        if error:
+            self._ui.trace.reveal(error, label)
+
     def _workspace_changed(self, idx: int) -> None:
         """Route top tabs through the same entry points as their shortcuts and tray actions."""
 
@@ -236,7 +243,7 @@ class WorkspacesMixin:
             _SETTINGS_TAB: self._show_settings,
             _AI_PROVIDERS_TAB: self._show_ai_providers,
             _RESOURCES_TAB: self._show_resources,
-            _TRACE_TAB: lambda: self._select_workspace(_TRACE_TAB, self._ui.trace.page),
+            _TRACE_TAB: self._show_trace,
         }[idx]
         show()
 

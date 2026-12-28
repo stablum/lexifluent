@@ -183,6 +183,13 @@ from presentation. The extractor reads literal calls from the Python AST;
 dynamic dictionary lookups are never mistaken for translatable storage keys.
 The supported-language registry lives in `i18n.LANGUAGES`.
 
+Raise and store errors in technical English, and never show them directly.
+`library_problems.explain()` turns the text into a
+[plain explanation](library.md#when-something-goes-wrong) when it is displayed.
+For a new kind of failure, add an entry to its ordered table, with a remedy that
+the user can carry out, and add the wording to `tests/test_library_problems.py`.
+The first matching entry wins, so put specific wordings before general ones.
+
 After editing UI messages, update catalogs, edit any new translations with a
 gettext editor such as Poedit, then compile and validate:
 

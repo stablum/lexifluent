@@ -281,16 +281,19 @@ class HistoryPresentationTests(unittest.TestCase):
         self.assertIn("12:00", tip)
         panel = library_widgets.DetailPanel()
         panel.set_record(record)
-        self.assertFalse(panel._error.isHidden())
+        card = panel.problem
+        self.assertFalse(card.isHidden())
+        self.assertEqual(card.title.text(), "Whisper non installato")
         command = "install-whisper.cmd" if os.name == "nt" else "./install.sh --whisper"
-        self.assertIn(command, panel._error.toPlainText())
-        self.assertIn(command, tip)
+        self.assertIn(command, card.advice.text())
+        self.assertIn(command, " ".join(tip.split()))
         self.assertNotIn("Whisper", panel._facts.text() + panel._description.toPlainText())
         panel.set_record(record._replace(download_error="network <error>"))
-        self.assertIn("network <error>", panel._error.toPlainText())
+        self.assertEqual(card.title.text(), "Qualcosa è andato storto")
+        self.assertNotIn("network <error>", card.advice.text())
         panel.set_record(record._replace(download_error=None))
-        self.assertTrue(panel._error.isHidden())
-        self.assertEqual(panel._error.toPlainText(), "")
+        self.assertTrue(card.isHidden())
+        self.assertEqual(card.advice.text(), "")
 
 
 if __name__ == "__main__":

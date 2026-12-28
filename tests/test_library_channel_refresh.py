@@ -554,7 +554,7 @@ class ChannelRefreshTests(unittest.TestCase):
         item = self._channel_item(self._beta.channel_id)
         self.assertNotIn("Checking…", item.text())
         self.assertIn("!", item.text())
-        self.assertIn("Offline", item.toolTip())
+        self.assertIn("Something went wrong", item.toolTip())
         self.assertFalse(self._window._ui.catalog.channels._timer.isActive())
 
     def test_refresh_at_top_exposes_new_uploads_without_scrolling_to_selection(self) -> None:

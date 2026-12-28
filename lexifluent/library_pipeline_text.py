@@ -1,37 +1,20 @@
-"""Present pipeline status and recovery instructions, e.g. for missing Whisper."""
+"""Present pipeline status in table rows, tooltips and the status bar, e.g. a retry time with its reason."""
 
-from lexifluent import ai_profiles
 from lexifluent import i18n
+from lexifluent import library_problems as problems
 from lexifluent import pipeline_progress as progress
-from lexifluent import whisper_local
 
 
-def error_text(error: str) -> str:
-    """Give the same recovery instructions in details and tooltips, e.g. after a retry."""
-
-    if ai_profiles.missing_text(error):
-        return ai_profiles.setup_help()
-    if whisper_local.missing(error):
-        if whisper_local.INSTALL.endswith(".cmd"):
-            action = i18n.tr('Close Lexifluent, double-click {command} in the project folder, then reopen the app.',
-                             command=whisper_local.INSTALL)
-        else:
-            action = i18n.tr('Close Lexifluent, run {command} in the project folder, then reopen the app.',
-                             command=whisper_local.INSTALL)
-        title = i18n.tr('Whisper not installed')
-        alternative = i18n.tr('Or select a hosted transcription service in {providers}.', providers=i18n.tr("AI providers"))
-        return f"{title}. {action} {alternative}"
-    return i18n.tr('Last error: {download_error}', download_error=error)
+_STOPPED = {progress.Stage.FAILED, progress.Stage.INTERRUPTED}
 
 
-def status(update: progress.Update | None, error: str | None) -> progress.Update | None:
-    """Prioritize a missing dependency over the retry clock, e.g. in a deferred row."""
+def status(update: progress.Update | None, problem: problems.Problem | None = None) -> progress.Update | None:
+    """Name the problem instead of its raw error, or of a retry clock when waiting cannot help."""
 
-    if update and update.stage in {progress.Stage.FAILED, progress.Stage.INTERRUPTED}:
-        if ai_profiles.missing_text(error or update.label):
-            return update._replace(label=i18n.tr(ai_profiles.NO_TEXT_PROVIDER))
-        if whisper_local.missing(error or update.label):
-            return update._replace(label=i18n.tr('Whisper not installed'))
+    if update and update.stage in _STOPPED:
+        problem = problem or problems.explain(update.label)
+        if problem.stuck or update.stage is progress.Stage.FAILED:
+            return update._replace(label=problem.title)
     return update
 
 
@@ -41,17 +24,17 @@ def caption(update: progress.Update) -> str:
     return f"{label} · {update.detail}" if update.detail else label
 
 
-def tooltip(update: progress.Update, error: str | None, live: progress.Update | None) -> str:
-    """Preserve the retry time alongside actionable help, e.g. when Whisper is absent."""
+def tooltip(update: progress.Update, problem: problems.Problem | None, live: progress.Update | None) -> str:
+    """Preserve the retry time alongside the explanation, e.g. when Whisper is absent."""
 
     if update.stage is progress.Stage.LIVE_UNKNOWN:
         return i18n.tr('Current availability could not be confirmed. Double-click to check again.')
+    if problem and update.stage is progress.Stage.FAILED:
+        return problem.tooltip()
     overall = progress.overall_fraction(update)
     text = i18n.tr('{label} · overall {overall:.0%}', label=caption(update), overall=overall)
-    if update.stage is progress.Stage.INTERRUPTED and error:
+    if problem and update.stage is progress.Stage.INTERRUPTED:
         if live and live.label != update.label:
             text = live.label
-        text += f"\n{error_text(error)}"
-    elif error and update.stage is progress.Stage.FAILED:
-        return error_text(error)
+        text += f"\n{problem.tooltip()}"
     return text

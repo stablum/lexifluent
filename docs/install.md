@@ -366,11 +366,9 @@ Updates retain the selected build. CPU-only installs use CPU even if the
 desktop had a saved CUDA preference.
 
 When local Whisper is missing, the library row says **Whisper not installed**.
-Hover over it for the scheduled retry time. The red error panel above the
-description explains how to install Whisper or choose hosted transcription
-under **AI providers**. Other video errors also appear in this separate panel.
-The previous error disappears when the video is queued for another attempt.
-If that attempt fails, the panel shows the new error.
+The [problem panel](library.md#when-something-goes-wrong) in the video's details
+explains how to install Whisper or choose hosted transcription under
+**AI providers**.
 
 To add Piper and CPU Whisper, or replace CPU Whisper with the CUDA build:
 

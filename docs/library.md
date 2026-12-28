@@ -233,7 +233,9 @@ Video jobs use the interface language selected when they start, including
 download percentages, transcription checks and subtitle ranges, translation
 batches, and chapter counts. Channel checks, metadata updates, backups, file
 removal, and practice preparation also use translated progress messages.
-File paths, video titles, and raw errors from external tools retain their original text.
+File paths and video titles retain their original text. Errors are
+[explained in the interface language](#when-something-goes-wrong); their original
+wording stays in the activity trace.
 
 This is an **interface language**, independent of the course languages.
 Vocabulary, translation directions, dictation, passages, saved answers, and
@@ -494,8 +496,8 @@ Hosted Whisper reports which audio clip it is processing. While every
 [transcription account](ai-providers.md#transcription-order) is limited, it shows
 when the next try is due. OpenAI subtitle translation reports completed chunks. The right-hand percentage measures the
 weighted progress of the whole pipeline. Skipped or reused stages advance
-immediately. A failed run preserves the position reached in red, and hovering
-over the cell shows its diagnostic label.
+immediately. A failed run preserves the position reached in red, and its label
+[names the problem](#when-something-goes-wrong).
 
 The status bar mirrors the current fine-grained stage without being overwritten
 by noisy subprocess lines. Those lines still flow, timestamped, into the
@@ -537,6 +539,34 @@ environment variable. A direct `lexifluent_cli.py` run does not enable that
 protocol, so its established command-line interaction and output remain
 unchanged.
 
+### When Something Goes Wrong
+
+Lexifluent explains a failure in everyday words. Select the video to see a
+panel in its details with:
+
+- what happened, such as **No internet connection** or **Disk is full**;
+- what it means and what you can do about it;
+- when Lexifluent tries again by itself, if a retry is scheduled;
+- a button that starts the remedy: **Try again now**, **Repair**,
+  **Open Settings**, **Configure AI providers…** or **Open on YouTube**.
+
+A failed row carries the same short name. While a retry is scheduled, the row
+shows its time instead, unless waiting cannot help, such as when YouTube asks
+you to sign in. Hovering over the row shows the full explanation. Missing or
+damaged subtitles are explained in the same way, and so are channels marked
+with **!** in the sidebar. The panel disappears during a new attempt. While it is
+shown, it takes the place of the chapter list if the video has no chapters.
+
+Tasks without a row of their own, such as adding a channel or opening the
+player, show the explanation in a message box.
+
+**Technical details** opens the **Activity trace** tab at the original error. If
+the error dates from before a restart, it is added to the trace first. For a
+channel, right-click it and choose **Technical details**. Use that text to search
+[Troubleshooting](troubleshooting.md) or to ask someone for help. An error that
+Lexifluent does not recognize reads **Something went wrong** and has the same
+button.
+
 ### Pause, Resume, And Crash Recovery
 
 While a video pipeline is active, the toolbar exposes **Pause** and **Cancel**.
@@ -556,7 +586,7 @@ including tools that still hold the pipeline's output pipe open.
 Failed attempts stay scheduled across restarts. The first retry waits one minute,
 then the delay doubles up to one hour. Later ready jobs can run during that wait.
 Select the row and choose **Resume** to try immediately. The activity trace and
-run logs retain failure details.
+run logs retain the [technical details](#when-something-goes-wrong).
 
 On resume, yt-dlp continues its `.part` file. Completed media, audio, subtitles,
 review batches, and translation chunks are reused where available. An interruption

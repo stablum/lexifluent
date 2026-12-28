@@ -10,6 +10,7 @@ from PySide6 import QtGui
 from PySide6 import QtWidgets
 
 from lexifluent import i18n
+from lexifluent import library_problems as problems
 from lexifluent import library_theme
 from lexifluent import library_types as types
 
@@ -97,7 +98,7 @@ class ChannelList(QtWidgets.QListWidget):
         if channel.auto_download:
             tips.append(i18n.tr('Automatic download enabled'))
         if channel.last_error:
-            tips.append(channel.last_error)
+            tips.append(problems.explain(channel.last_error, channel.title).tooltip())
         item.setToolTip("\n".join(tips))
 
     def _spinner(self) -> QtGui.QIcon:

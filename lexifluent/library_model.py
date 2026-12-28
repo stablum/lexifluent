@@ -18,6 +18,7 @@ from lexifluent import library_views as views
 from lexifluent import playback_progress as playback
 from lexifluent import pipeline_progress as progress
 from lexifluent import library_pipeline_text as pipeline_text
+from lexifluent import library_problems as problems
 
 
 SORT_ROLE = QtCore.Qt.ItemDataRole.UserRole + 1
@@ -188,11 +189,9 @@ def record_progress(
     """
 
     video_id = record.meta.identity.video_id
-    if record.download_error:
-        return progress.make(video_id, progress.Stage.FAILED, 0.0, i18n.tr('Failed · {download_error}', download_error=record.download_error))
-    resolved = library_artifacts.pipeline_issue(record) if issue is _UNCHECKED else issue
-    if resolved:
-        return progress.make(video_id, progress.Stage.FAILED, 0.0, i18n.tr('Incomplete · {resolved}', resolved=resolved))
+    error = record.download_error or (library_artifacts.pipeline_issue(record) if issue is _UNCHECKED else issue)
+    if error:
+        return progress.make(video_id, progress.Stage.FAILED, 0.0, error)
     if record.downloaded:
         return progress.make(video_id, progress.Stage.READY, 1.0)
     if record.removed:
@@ -351,7 +350,14 @@ class VideoTableModel(QtCore.QAbstractTableModel):
             return None
         video_id = record.meta.identity.video_id
         update = self._progress.get(video_id) or self._durable_progress.get(video_id)
-        return pipeline_text.status(update, record.download_error)
+        return pipeline_text.status(update, self.problem_at(row))
+
+    def problem_at(self, row: int) -> problems.Problem | None:
+        """Explain why a row is not ready, e.g. a failed download or damaged subtitles."""
+
+        record = self._records[row]
+        error = record.download_error or self.issue_at(row)
+        return problems.explain(error, record.meta.identity.title) if error else None
 
     def issue_at(self, row: int) -> str | None:
         """Return cached artifact health without touching the filesystem.
@@ -501,13 +507,13 @@ class VideoTableModel(QtCore.QAbstractTableModel):
                     text += i18n.tr(' · Last removed {format_timestamp}', format_timestamp=format_timestamp(record.history.removed_at))
                 return text
             if column == PIPELINE_COLUMN and (update := self.progress_at(index.row())):
-                return pipeline_text.tooltip(update, record.download_error, self._progress.get(update.video_id))
+                return pipeline_text.tooltip(update, self.problem_at(index.row()), self._progress.get(update.video_id))
             if column == WATCHED_COLUMN and (watched := self.watched_at(index.row())):
                 return watched.tooltip
             update = self.progress_at(index.row())
             busy = progress.active(update) or (update and update.stage is progress.Stage.PAUSED)
-            if record.download_error and not busy:
-                return pipeline_text.error_text(record.download_error)
+            if not busy and (problem := self.problem_at(index.row())):
+                return problem.tooltip()
             return record.meta.identity.title
         if role == QtCore.Qt.ItemDataRole.TextAlignmentRole and column in {
             DURATION_COLUMN,

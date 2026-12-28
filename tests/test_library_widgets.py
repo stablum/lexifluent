@@ -114,7 +114,7 @@ class DetailPanelTests(unittest.TestCase):
             panel._activate_chapter(chapter_list.item(1))
             self.assertEqual(starts, [90.0])
             self.assertTrue(generate.isEnabled())
-            panel.set_busy(True)
+            panel.set_job(True)
             self.assertFalse(generate.isEnabled())
 
     def test_long_description_scrolls_without_changing_panel_size_hint(self) -> None:
@@ -455,7 +455,8 @@ class DetailPanelTests(unittest.TestCase):
 
         library_gui.LibraryWindow._update_actions(window)
 
-        detail.set_busy.assert_called_once_with(False)
+        detail.set_job.assert_called_once()
+        self.assertFalse(detail.set_job.call_args.args[0])
         header.download.setEnabled.assert_called_once_with(True)
         header.play.setEnabled.assert_called_once_with(True)
         header.check.setEnabled.assert_called_once_with(False)

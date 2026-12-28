@@ -22,6 +22,7 @@ from lexifluent import provider_credentials
 
 _LOG = logging.getLogger(__name__)
 NO_TEXT_PROVIDER = i18n.mark("No AI text provider configured")
+SETUP = i18n.mark("In {tab}, add or select a profile for {role} and save.")
 
 
 def environment_key(path: str | os.PathLike[str] | None) -> str:
@@ -54,8 +55,7 @@ def missing_text(error: str) -> bool:
 def setup_help() -> str:
     """Guide a user with only transcription set up to the separate text selector."""
 
-    action = i18n.tr("In {tab}, add or select a profile for {role} and save.",
-                     tab=i18n.tr("AI providers"), role=i18n.tr("Text provider order"))
+    action = i18n.tr(SETUP, tab=i18n.tr("AI providers"), role=i18n.tr("Text provider order"))
     return f"{i18n.tr(NO_TEXT_PROVIDER)}. {action}"
 
 
