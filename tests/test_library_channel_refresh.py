@@ -21,6 +21,7 @@ from PySide6 import QtCore  # noqa: E402
 from PySide6 import QtWidgets  # noqa: E402
 
 import lexifluent  # noqa: E402
+from lexifluent import i18n  # noqa: E402
 from lexifluent import library_feed  # noqa: E402
 from lexifluent import library_gui  # noqa: E402
 from lexifluent import library_model  # noqa: E402
@@ -137,7 +138,7 @@ class ChannelRefreshTests(unittest.TestCase):
         self._window._schedule_next(initial=True)
         self.assertGreater(self._window._timer.interval(), 1000)
 
-    def test_add_video_button_validates_and_reveals_one_video(self) -> None:
+    def test_add_button_validates_and_reveals_one_video(self) -> None:
         """Paste a single video from a filtered catalog, e.g. while viewing Alpha's issues."""
 
         window = self._window
@@ -146,25 +147,20 @@ class ChannelRefreshTests(unittest.TestCase):
         window._ui.catalog.channels.setCurrentItem(self._channel_item(self._alpha.channel_id))
         window._ui.header.search.setText("unrelated")
         window._video_view_changed(int(views.VideoView.ISSUES))
-        button = next(b for b in window.findChildren(QtWidgets.QPushButton) if b.text() == "+  Add video")
         observations = []
 
         def paste() -> None:
-            """Use the actual dialog controls, e.g. correct a channel link before submission."""
+            """Use the actual dialog controls, e.g. correct a playlist link before submission."""
 
             dialog = self._app.activeModalWidget()
-            if not isinstance(dialog, library_widgets.AddVideoDialog):
-                if dialog:
-                    dialog.reject()
-                return
-            dialog._url.setText("https://youtube.com/@example")
+            dialog._url.setText("https://youtube.com/playlist?list=PL123")
             dialog.accept()
-            observations.append(dialog.isVisible() and dialog._error.isVisible())
+            observations.append(dialog.isVisible() and dialog._notice.isVisible())
             dialog._url.setText("https://youtu.be/aaaaaaaaaaa?t=42")
             dialog.accept()
 
         QtCore.QTimer.singleShot(0, paste)
-        button.click()
+        self._add_button().click()
         self.assertEqual(observations, [True])
         self._wait_for(lambda: not window._addition_tasks)
         self.assertEqual(self._visible_ids(), {"aaaaaaaaaaa"})
@@ -174,6 +170,73 @@ class ChannelRefreshTests(unittest.TestCase):
         self._feed.channel.assert_not_called()
         window._ui.catalog.channels.setCurrentRow(0)
         self.assertEqual(len(self._visible_ids()), 61)
+
+    def test_add_button_tracks_a_pasted_channel(self) -> None:
+        """Subscribe through the same button as single videos, e.g. from a link to a channel's playlists."""
+
+        window = self._window
+        url = "https://www.youtube.com/@gamma/videos"
+        self._snapshots[url] = types.ChannelSnapshot(url, "UC-gamma", "Gamma", [_meta("ggggggggggg", 3000)], True)
+
+        def paste() -> None:
+            """Request future downloads in the form that also accepts videos."""
+
+            dialog = self._app.activeModalWidget()
+            dialog._url.setText("https://youtube.com/@gamma/playlists")
+            dialog._download.setChecked(True)
+            dialog.accept()
+
+        QtCore.QTimer.singleShot(0, paste)
+        self._add_button().click()
+        self._wait_for(lambda: not window._addition_tasks)
+        channel = next(c for c in self._service.db.channels() if c.url == url)
+        self.assertEqual((channel.title, channel.auto_download), ("Gamma", True))
+        self.assertEqual(window._filter_key, ("channel", channel.channel_id))
+        self.assertEqual(self._visible_ids(), {"ggggggggggg"})
+        self._feed.video_info.assert_not_called()
+
+    def test_add_dialog_explains_each_address_and_resets_the_other_option(self) -> None:
+        """Keep a video's download choice from subscribing to downloads after the link changes."""
+
+        kind = library_widgets.SourceKind
+        dialog = library_widgets.AddSourceDialog(self._window)
+        self.assertTrue(dialog._notice.isHidden() and dialog._download.isHidden())
+        links = {
+            "aaaaaaaaaaa": (kind.VIDEO, "aaaaaaaaaaa"),
+            "youtube.com/watch?v=bbbbbbbbbbb&ab_channel=Beta": (kind.VIDEO, "bbbbbbbbbbb"),
+            " @beta ": (kind.CHANNEL, "https://www.youtube.com/@beta/videos"),
+            "youtube.com/shorts/ccccccccccc": (kind.VIDEO, "ccccccccccc"),
+        }
+        for link, (source, address) in links.items():
+            with self.subTest(link=link):
+                previous = dialog._download.text()
+                dialog._url.setText(link)
+                self.assertEqual(dialog._notice.text(), source.effect)
+                self.assertEqual(dialog._download.text(), source.option)
+                self.assertFalse(dialog._notice.isHidden() or dialog._download.isHidden())
+                self.assertEqual(dialog._download.isChecked(), previous == source.option)
+                dialog._download.setChecked(True)
+                self.assertEqual(dialog.values(), (source, address, True))
+        dialog._url.setText("https://vimeo.com/@beta")
+        self.assertTrue(dialog._notice.isHidden() and dialog._download.isHidden())
+
+    def test_add_dialog_shows_whole_explanations_in_every_language(self) -> None:
+        """Leave room for text that wraps after opening, e.g. the two-line channel notice."""
+
+        self.addCleanup(i18n.configure, i18n.language())
+        for language in i18n.LANGUAGES:
+            i18n.configure(language)
+            for text in ("aaaaaaaaaaa", "@beta", "not an address"):
+                with self.subTest(language=language, text=text):
+                    dialog = library_widgets.AddSourceDialog(self._window)
+                    dialog.show()
+                    dialog._url.setText(text)
+                    if dialog._found is None:
+                        dialog.accept()
+                    self._app.processEvents()
+                    notice = dialog._notice
+                    self.assertGreaterEqual(notice.height(), notice.heightForWidth(notice.width()))
+                    dialog.close()
 
     def test_add_from_video_menu_dispatches_one_requested_download(self) -> None:
         """Check the opt-in path through the CLI boundary, e.g. a playlist watch link."""
@@ -227,6 +290,12 @@ class ChannelRefreshTests(unittest.TestCase):
             self._app.processEvents()
             time.sleep(0.01)
         self.assertTrue(predicate())
+
+    def _add_button(self) -> QtWidgets.QPushButton:
+        """Find the sidebar's only way to grow the library, e.g. to click it like a user."""
+
+        buttons = self._window.findChildren(QtWidgets.QPushButton)
+        return next(button for button in buttons if button.text() == "+  Add")
 
     def _visible_ids(self) -> set[str]:
         """Read displayed records through the production proxy model.

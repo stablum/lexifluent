@@ -1,10 +1,11 @@
 """Reusable controls, dialogs, and details for the native library.
 
-Example: `AddChannelDialog(parent).values()` returns subscription input.
+Example: `AddSourceDialog(parent).values()` returns a recognized video or channel.
 """
 
 from __future__ import annotations
 
+import enum
 import html
 from datetime import datetime
 
@@ -16,6 +17,7 @@ from lexifluent import ai_http, ai_profiles
 from lexifluent import i18n
 from lexifluent import chapters
 from lexifluent import cfg
+from lexifluent import library_feed
 from lexifluent import library_model
 from lexifluent import library_pipeline_text
 from lexifluent import library_types as types
@@ -476,94 +478,111 @@ class _TracePanel(QtWidgets.QWidget):
         QtGui.QGuiApplication.clipboard().setText(self.output.toPlainText())
 
 
-class _AddSourceDialog(QtWidgets.QDialog):
-    """Share the address and optional download controls, e.g. for a channel or one video."""
+class SourceKind(enum.Enum):
+    """Pair what an address adds with its download option, e.g. a subscription for an @handle."""
 
-    _title: str
-    _heading: str
-    _explanation: str
-    _placeholder: str
-    _option: str
+    VIDEO = (
+        i18n.mark("Only this video will be added to your library."),
+        i18n.mark("Download and generate subtitles now"),
+    )
+    CHANNEL = (
+        i18n.mark(
+            "This channel will be tracked. Recent uploads become browsable; automatic download starts only for videos discovered by later checks."
+        ),
+        i18n.mark("Automatically download future videos"),
+    )
+
+    def __init__(self, effect: str, option: str) -> None:
+        """Name the two source messages, e.g. `SourceKind.VIDEO.option` labels the checkbox."""
+
+        self.effect = effect
+        self.option = option
+
+    @classmethod
+    def recognize(cls, text: str) -> tuple[SourceKind, str] | None:
+        """Tell videos from channels by address alone, e.g. a watch link naming both is one video."""
+
+        if video_id := youtube.single_video_id(text):
+            return cls.VIDEO, video_id
+        try:
+            return cls.CHANNEL, library_feed.normalize_channel_url(text)
+        except ValueError:
+            return None
+
+
+class AddSourceDialog(QtWidgets.QDialog):
+    """Say what a pasted address will add before it is accepted, e.g. one video or a subscription."""
 
     def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         """Localize the form when opened, e.g. after changing interface language."""
 
         super().__init__(parent)
-        self.setWindowTitle(i18n.tr(self._title))
+        title = i18n.tr("Add a YouTube video or channel")
+        self.setWindowTitle(title)
         self.setMinimumWidth(500)
-        layout = QtWidgets.QVBoxLayout(self)
-        heading = QtWidgets.QLabel(i18n.tr(self._heading))
+        self._found: tuple[SourceKind, str] | None = None
+        heading = QtWidgets.QLabel(title)
         heading.setObjectName("dialogHeading")
-        explanation = QtWidgets.QLabel(i18n.tr(self._explanation))
-        explanation.setWordWrap(True)
+        prompt = QtWidgets.QLabel(i18n.tr("Paste a video link, a channel link or an @handle."))
+        prompt.setWordWrap(True)
         self._url = QtWidgets.QLineEdit()
-        self._address = ""
-        self._url.setPlaceholderText(self._placeholder)
-        self._url.setAccessibleName(explanation.text())
-        self._error = QtWidgets.QLabel()
-        self._error.setObjectName("detailError")
-        self._error.setWordWrap(True)
-        self._error.hide()
-        self._url.textChanged.connect(self._error.hide)
-        self._download = QtWidgets.QCheckBox(i18n.tr(self._option))
+        self._url.setPlaceholderText("https://www.youtube.com/watch?v=…  ·  @channel")
+        self._url.setAccessibleName(prompt.text())
+        self._url.textChanged.connect(self._explain)
+        self._notice = QtWidgets.QLabel()  # The effect of a recognized address, or why it was refused.
+        self._notice.setWordWrap(True)
+        self._notice.hide()
+        self._download = QtWidgets.QCheckBox()
+        self._download.hide()
         buttons = QtWidgets.QDialogButtonBox(
             QtWidgets.QDialogButtonBox.StandardButton.Cancel | QtWidgets.QDialogButtonBox.StandardButton.Ok
         )
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
+        layout = QtWidgets.QVBoxLayout(self)
         layout.addWidget(heading)
-        layout.addWidget(explanation)
+        layout.addWidget(prompt)
         layout.addSpacing(8)
-        layout.addWidget(self._url)
-        layout.addWidget(self._error)
-        layout.addWidget(self._download)
-        layout.addWidget(buttons)
+        for widget in (self._url, self._notice, self._download, buttons):
+            layout.addWidget(widget)
         self._url.setFocus()
 
-    def values(self) -> tuple[str, bool]:
-        """Return the accepted address and opt-in choice, e.g. a video ID with download off."""
+    def _explain(self, text: str) -> None:
+        """Show the effect while typing, e.g. replacing a video link with a channel link."""
 
-        return self._address, self._download.isChecked()
+        self._found = SourceKind.recognize(text)
+        self._notice.setVisible(self._found is not None)
+        self._download.setVisible(self._found is not None)
+        if self._found is not None:
+            kind, _ = self._found
+            self._notice.setText(i18n.tr(kind.effect))
+            option = i18n.tr(kind.option)
+            if option != self._download.text():
+                self._download.setText(option)
+                self._download.setChecked(False)  # Downloading one video is not consent to download a channel.
+        self._fit()
 
+    def _fit(self) -> None:
+        """Follow the wrapped notice, which Qt would clip, e.g. a channel's longer explanation."""
 
-class AddChannelDialog(_AddSourceDialog):
-    """Set the subscription policy, e.g. automatically download future uploads."""
-
-    _title = i18n.mark('Track a YouTube channel')
-    _heading = i18n.mark('Add a channel')
-    _explanation = i18n.mark(
-        'Enter an @handle or channel URL. Recent uploads become browsable; automatic download starts only for videos discovered by later checks.'
-    )
-    _placeholder = "@channel or https://www.youtube.com/@channel"
-    _option = i18n.mark('Automatically download future videos')
-
-    def accept(self) -> None:
-        """Keep empty input editable, e.g. when Enter is pressed before pasting."""
-
-        self._address = self._url.text().strip()
-        if not self._address:
-            self._url.setFocus()
-            return
-        super().accept()
-
-
-class AddVideoDialog(_AddSourceDialog):
-    """Collect one video without subscribing, e.g. a shared Short."""
-
-    _title = i18n.mark("Add a YouTube video")
-    _heading = i18n.mark("Add video")
-    _explanation = i18n.mark("Paste a YouTube video link or ID. Only this video will be added to your library.")
-    _placeholder = "https://www.youtube.com/watch?v=…"
-    _option = i18n.mark("Download and generate subtitles now")
+        self.resize(self.width(), self.heightForWidth(self.width()))
 
     def accept(self) -> None:
-        """Reject ambiguous addresses locally, e.g. a playlist without a video."""
+        """Keep unrecognized input editable, e.g. a playlist without a video."""
 
-        self._address = youtube.single_video_id(self._url.text()) or ""
-        if not self._address:
-            self._error.setText(i18n.tr("Enter a YouTube video link or an 11-character video ID."))
-            self._error.show()
+        if self._found is None:
+            self._notice.setText(i18n.tr(
+                "Enter a link to a YouTube video or channel, an @handle or an 11-character video ID."
+            ))
+            self._notice.show()
+            self._fit()
             self._url.setFocus()
             self._url.selectAll()
             return
         super().accept()
+
+    def values(self) -> tuple[SourceKind, str, bool]:
+        """Return an accepted source and its download choice, e.g. a video ID with download off."""
+
+        kind, address = self._found
+        return kind, address, self._download.isChecked()

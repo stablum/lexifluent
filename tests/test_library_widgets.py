@@ -804,21 +804,18 @@ class ChannelQueueTests(unittest.TestCase):
     Example: `ChannelQueueTests("test_add_is_allowed_during_video_work")`.
     """
 
-    @mock.patch("lexifluent.library_gui.library_widgets.AddChannelDialog")
-    def test_add_is_allowed_during_video_work(self, dialog_cls: mock.Mock) -> None:
+    def test_add_is_allowed_during_video_work(self) -> None:
         """Persist and display a channel even while the video lane is busy.
 
         Example: several handles can be entered during one Whisper run.
         """
 
-        dialog_cls.return_value.exec.return_value = QtWidgets.QDialog.DialogCode.Accepted
-        dialog_cls.return_value.values.return_value = ("@ruis", False)
         channel = SimpleNamespace(channel_id=7, title="@ruis")
         window = mock.Mock()
         window._busy = True
         window._service.track_channel.return_value = channel
 
-        library_gui.LibraryWindow._add_channel(window)
+        library_gui.LibraryWindow._add_channel(window, "@ruis", False)
 
         window._service.track_channel.assert_called_once_with("@ruis", False)
         window._refresh_channels.assert_called_once_with()

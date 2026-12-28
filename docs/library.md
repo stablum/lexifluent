@@ -10,8 +10,9 @@ The desktop app supports this workflow:
    catalog.
 2. Backfill old download titles, source channels, upload dates, duration, view
    count, description, and thumbnails from YouTube when metadata is missing.
-3. [Add individual YouTube videos](#adding-a-single-video) by link or ID, or
-   track a channel for a bounded recent history of its long-form videos and streams.
+3. [Add individual YouTube videos or track a channel](#adding-videos-and-channels)
+   from one form. A tracked channel brings a bounded recent history of its
+   long-form videos and streams.
 4. Pin the most relevant subscriptions into a dedicated quick-access shelf.
 5. Check channels every twelve hours while the app is open or in the system tray.
 6. Optionally run the unchanged one-video subtitle pipeline for videos first
@@ -244,17 +245,25 @@ preset names, model-supplied voice terminology, and raw external tool diagnostic
 also retain their source text. Changing the interface does not regenerate any
 exercise, translation, narration, or subtitle.
 
-### Adding a Single Video
+### Adding Videos And Channels
 
-The **YouTube Library** sidebar has two blue buttons, **＋ Add video** and
-**＋ Track channel**. Choose **＋ Add video** or use **Video → Add video…**.
-Paste a YouTube video link or its 11-character ID
-and select **OK**. Watch links, `youtu.be` shares, Shorts, live links and embeds
-work. A watch link from a playlist adds only the selected video. The app
-doesn't subscribe to its channel or fetch the playlist.
+Select the blue **＋ Add** button in the **YouTube Library** sidebar, paste an
+address and select **OK**. **Video → Add video…** and **Channel → Track
+channel…** open the same form. It recognizes what you pasted and says what
+will happen before you confirm:
 
-Leave **Download and generate subtitles now** unchecked to save the video
-for later. Check it to queue the usual subtitle pipeline as soon as the video
+| Address | What it adds | Option |
+| --- | --- | --- |
+| A watch, `youtu.be`, Shorts, live or embed link, or an 11-character video ID | Only that video | **Download and generate subtitles now** |
+| An `@handle`, or a link to any page of a channel (`/@handle`, `/channel/`, `/c/` or `/user/`) | A [channel subscription](#channel-subscription-checks) | **Automatically download future videos** |
+
+The option starts unchecked, and is unchecked again when you replace a video
+with a channel or the other way around. A watch link from a playlist adds only
+the selected video. The app doesn't subscribe to its channel or fetch the
+playlist. A link to a playlist itself isn't accepted.
+
+For a single video, leave **Download and generate subtitles now** unchecked to
+save it for later. Check it to queue the usual subtitle pipeline as soon as the video
 is added. Lookups wait behind active work. The app reuses existing catalog
 entries or saved metadata when available. Adding the same video again keeps
 one entry, its watch history and any existing download or queued job.
@@ -669,7 +678,7 @@ pin state, and clears on completion, failure, or cancellation. Waiting channels
 keep their normal appearance; automatic downloads do not leave a channel marked
 as still being checked.
 
-Track a channel with an `@handle` or a `/channel/`, `/c/`, or `/user/` URL. The
+[Track a channel](#adding-videos-and-channels) from its handle or a link. The
 service checks the channel's Videos and Streams tabs with yt-dlp's flat
 playlist mode and deduplicates them by video ID. A normal check requests only
 the newest 50 entries from each section. If that slice contains no already-known

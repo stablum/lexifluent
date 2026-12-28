@@ -1566,6 +1566,15 @@ class LibraryFeedTests(unittest.TestCase):
             ],
         )
         self.assertEqual(library_feed.channel_placeholder("@ruis"), "@ruis")
+        for page in ("featured", "playlists", "playlists/videos", "?si=share"):
+            with self.subTest(page=page):
+                url = library_feed.normalize_channel_url(f"youtube.com/@example/{page}")
+                self.assertEqual(url, "https://www.youtube.com/@example/videos")
+        shorts = "https://www.youtube.com/c/Example/shorts"
+        self.assertEqual(library_feed.normalize_channel_url(shorts), shorts)
+        for unnamed in ("@", "https://youtube.com/channel/", "https://youtube.com/playlist?list=PL123"):
+            with self.subTest(unnamed=unnamed), self.assertRaises(ValueError):
+                library_feed.normalize_channel_url(unnamed)
 
     def test_video_meta_maps_useful_fields(self) -> None:
         """Preserve title, channel, upload time, duration, views, and description.

@@ -48,7 +48,7 @@ class _AtomVideoMeta(NamedTuple):
 
 
 def normalize_channel_url(value: str) -> str:
-    """Normalize common handles and channel URLs to their videos tab.
+    """Normalize handles and links to any page of a channel to one of its upload tabs.
 
     Example: `normalize_channel_url("@OpenAI")` ends in `/videos`.
     """
@@ -57,8 +57,8 @@ def normalize_channel_url(value: str) -> str:
     if not raw:
         raise ValueError("enter a YouTube channel URL or @handle")
     if raw.startswith("@"):
-        return f"https://www.youtube.com/{raw}/videos"
-    if "://" not in raw:
+        raw = f"https://www.youtube.com/{raw}"
+    elif "://" not in raw:
         raw = f"https://{raw}"
 
     parsed = urlparse(raw)
@@ -67,14 +67,16 @@ def normalize_channel_url(value: str) -> str:
     if host not in {"youtube.com", "m.youtube.com"}:
         raise ValueError("only YouTube channel URLs are supported")
 
-    parts = [part for part in parsed.path.split("/") if part]
-    is_channel = bool(parts) and (parts[0].startswith("@") or parts[0] in {"channel", "c", "user"})
-    if not is_channel:
-        raise ValueError("use a YouTube @handle, /channel/, /c/, or /user/ URL")
-    if parts[-1] not in {"videos", "shorts", "streams"}:
-        parts.append("videos")
-    path = "/" + "/".join(parts)
-    return urlunparse(("https", "www.youtube.com", path, "", "", ""))
+    match [part for part in parsed.path.split("/") if part]:
+        case [handle, *pages] if handle.startswith("@") and handle != "@":
+            root = handle
+        case [("channel" | "c" | "user") as kind, name, *pages]:
+            root = f"{kind}/{name}"
+        case _:
+            raise ValueError("use a YouTube @handle, /channel/, /c/, or /user/ URL")
+    # Other pages, such as Featured or Playlists, are not upload lists.
+    tab = pages[0] if pages and pages[0] in {"videos", "shorts", "streams"} else "videos"
+    return urlunparse(("https", "www.youtube.com", f"/{root}/{tab}", "", "", ""))
 
 
 def channel_placeholder(url: str) -> str:

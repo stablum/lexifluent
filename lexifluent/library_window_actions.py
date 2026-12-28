@@ -29,13 +29,19 @@ class WindowActionsMixin:
     Example: the Download button invokes `_download_selected()` from this mixin.
     """
 
-    def _add_video(self) -> None:
-        """Queue just the chosen video, e.g. while another video is transcribing."""
+    def _add_source(self) -> None:
+        """Let the pasted address decide between one video and a subscription, e.g. from the sidebar's Add button."""
 
-        dialog = library_widgets.AddVideoDialog(self)
+        dialog = library_widgets.AddSourceDialog(self)
         if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
             return
-        video_id, download = dialog.values()
+        kind, address, download = dialog.values()
+        add = self._add_video if kind is library_widgets.SourceKind.VIDEO else self._add_channel
+        add(address, download)
+
+    def _add_video(self, video_id: str, download: bool) -> None:
+        """Queue just the chosen video, e.g. while another video is transcribing."""
+
         self._show_library()
         self._filter_key = ("added", None)
         self._clear_filters()

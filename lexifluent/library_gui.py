@@ -370,7 +370,7 @@ class LibraryWindow(
             )
 
     def _build_sidebar(self) -> tuple[QtWidgets.QFrame, QtWidgets.QListWidget]:
-        """Give both ways to grow the library equal prominence, e.g. adding one video."""
+        """Put one Add button under the channel list, e.g. for a single video or a new channel."""
 
         sidebar = QtWidgets.QFrame()
         sidebar.setObjectName("sidebar")
@@ -380,14 +380,11 @@ class LibraryWindow(
         channels = library_channels.ChannelList()
         channels.setObjectName("channelList")
         layout.addWidget(channels, 1)
-        for label, action in (
-            (i18n.tr("Add video"), self._add_video),
-            (i18n.tr("Track channel"), self._add_channel),
-        ):
-            button = QtWidgets.QPushButton(f"+  {label}")
-            button.setObjectName("primaryButton")
-            button.clicked.connect(action)
-            layout.addWidget(button)
+        add = QtWidgets.QPushButton(f"+  {i18n.tr('Add')}")
+        add.setObjectName("primaryButton")
+        add.setToolTip(i18n.tr("Add a YouTube video or channel"))
+        add.clicked.connect(self._add_source)
+        layout.addWidget(add)
         return sidebar, channels
 
     def _build_header(self) -> tuple[HeaderUi, QtWidgets.QHBoxLayout]:
@@ -631,21 +628,13 @@ class LibraryWindow(
         widget.blockSignals(False)
         self._apply_channel_scope()
 
-    def _add_channel(self) -> None:
+    def _add_channel(self, url: str, auto_download: bool) -> None:
         """Show a subscription immediately, then queue its network hydration.
 
-        Example: the sidebar button invokes `_add_channel()`.
+        Example: accepting an @handle in the Add dialog invokes `_add_channel(url, False)`.
         """
 
-        dialog = library_widgets.AddChannelDialog(self)
-        if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
-            return
-        value, auto = dialog.values()
-        try:
-            channel = self._service.track_channel(value, auto)
-        except ValueError as exc:
-            QtWidgets.QMessageBox.warning(self, i18n.tr('Track channel'), str(exc))
-            return
+        channel = self._service.track_channel(url, auto_download)
         self._filter_key = ("channel", channel.channel_id)
         self._refresh_channels()
         self._ui.catalog.table.clearSelection()
