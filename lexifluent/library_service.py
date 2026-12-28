@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import math
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -94,6 +95,8 @@ class LibraryService(
         )
         self._playback = playback.PlaybackControl()
         self._artifacts = library_artifacts.ArtifactCache(self.out_dir)
+        # A scan that listed a file before its removal would otherwise restore the catalog entry.
+        self._inventory_lock = threading.RLock()
         self.vocabulary = vocabulary_worker.VocabularyService(self.db)
 
     def catalog(self) -> library_artifacts.CatalogState:
@@ -195,41 +198,43 @@ class LibraryService(
         Example: channel checks reuse `sidecars` instead of parsing them twice.
         """
 
-        self.video_dir.mkdir(parents=True, exist_ok=True)
-        self.metadata_dir.mkdir(parents=True, exist_ok=True)
-        media_paths = sorted(
-            path
-            for path in self.video_dir.iterdir()
-            if path.is_file() and path.suffix.casefold() in cfg.MEDIA_SUFFIXES
-        )
-        local_ids = {
-            path: video_id for path in media_paths
-            if (video_id := youtube.video_id_from_filename(path))
-        }
-        known_ids = {record.meta.identity.video_id for record in self.db.videos()}
-        requested = known_ids | set(local_ids.values())
-        # Historical archives stay unopened; their metadata is loaded on rediscovery.
-        stable_sidecars = {}
-        for video_id in requested:
-            if meta := sidecars.get(video_id):
-                stable_sidecars[video_id] = meta._replace(details=meta.details._replace(live_status=None))
-        scanned: list[types.ScannedMedia] = []
-        for path, video_id in local_ids.items():
-            metadata_complete = video_id in stable_sidecars
-            meta = stable_sidecars.get(video_id) or self._placeholder_meta(path, video_id)
-            stat = path.stat()
-            downloaded_at = int(getattr(stat, "st_birthtime", stat.st_ctime))
-            local = types.LocalMedia(path.resolve(), downloaded_at, stat.st_size)
-            scanned.append(types.ScannedMedia(meta, local, metadata_complete))
-        self.db.reconcile_media(scanned)
-        self.db.refresh_known_metadata(stable_sidecars.values())
-        for record, error_sig in self.db.failed_downloads():
-            video_id = record.meta.identity.video_id
-            if error_sig == library_artifacts.yield_signature(self.out_dir, record):
-                continue
-            if self._artifacts.issue(record) is None and self.chapter_set(video_id):
-                self.db.set_download_error(video_id, None)
-        self.db.prune_remote_before(self._channel_policy().published_after)
+        with self._inventory_lock:
+            self.video_dir.mkdir(parents=True, exist_ok=True)
+            self.metadata_dir.mkdir(parents=True, exist_ok=True)
+            media_paths = sorted(
+                path
+                for path in self.video_dir.iterdir()
+                if path.is_file() and path.suffix.casefold() in cfg.MEDIA_SUFFIXES
+            )
+            local_ids = {
+                path: video_id for path in media_paths
+                if (video_id := youtube.video_id_from_filename(path))
+            }
+            known_ids = {record.meta.identity.video_id for record in self.db.videos()}
+            requested = known_ids | set(local_ids.values())
+            # Historical archives stay unopened; their metadata is loaded on rediscovery.
+            stable_sidecars = {}
+            for video_id in requested:
+                if meta := sidecars.get(video_id):
+                    stable_sidecars[video_id] = meta._replace(details=meta.details._replace(live_status=None))
+            scanned: list[types.ScannedMedia] = []
+            for path, video_id in local_ids.items():
+                metadata_complete = video_id in stable_sidecars
+                meta = stable_sidecars.get(video_id) or self._placeholder_meta(path, video_id)
+                stat = path.stat()
+                downloaded_at = int(getattr(stat, "st_birthtime", stat.st_ctime))
+                local = types.LocalMedia(path.resolve(), downloaded_at, stat.st_size)
+                scanned.append(types.ScannedMedia(meta, local, metadata_complete))
+            self.db.reconcile_media(scanned)
+            self.db.refresh_known_metadata(stable_sidecars.values())
+            for record, error_sig in self.db.failed_downloads():
+                video_id = record.meta.identity.video_id
+                if error_sig == library_artifacts.yield_signature(self.out_dir, record):
+                    continue
+                if self._artifacts.issue(record) is None and self.chapter_set(video_id):
+                    self.db.set_download_error(video_id, None)
+            self.db.prune_remote_before(self._channel_policy().published_after)
+        # Reporting may block while the task is paused, so it stays outside the lock.
         report(i18n.tr("Downloaded videos indexed · {count}", count=len(scanned)))
         return len(scanned)
 

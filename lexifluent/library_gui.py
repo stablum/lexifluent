@@ -165,6 +165,7 @@ class LibraryWindow(
         self._filter_key: tuple[str, int | None] = ("all", None)
         self._channels_by_id: dict[int, types.Channel] = {}
         self._active_task: library_workers.BackgroundTask | None = None
+        self._cleanup_task: library_workers.BackgroundTask | None = None
         self._active_video_id: str | None = None
         self._video_queue: dict[str, types.PipelineJob] = {}
         self._play_after_pipeline: set[str] = set()

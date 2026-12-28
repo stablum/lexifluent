@@ -5,9 +5,11 @@ Example: `LibraryService.yield_selection(ids, report)` previews a filtered clean
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Callable, Iterable
 
 from lexifluent import i18n
+from lexifluent import library_types as types
 from lexifluent import library_yields
 from lexifluent import output_lock
 
@@ -21,6 +23,11 @@ class RemovalServiceMixin:
 
     Example: `LibraryService` combines this with its channel operations.
     """
+
+    def removable(self, record: types.VideoRecord) -> bool:
+        """Offer removal for any files on disk, e.g. the partial video of a cancelled download."""
+
+        return record.downloaded or library_yields.VideoYields.leftovers(self.out_dir, record.meta.identity.video_id)
 
     def video_yields(self, video_id: str) -> library_yields.VideoYields:
         """Inspect one known catalog video's exact files; e.g. Shift+Delete preview."""
@@ -99,7 +106,14 @@ class RemovalServiceMixin:
         Example: a stale manifest leaves every unapproved file untouched.
         """
 
-        with output_lock.OutputLock(self.out_dir, "pipeline"):
+        running = {job.video_id for job in self.db.jobs.all() if not job.state.waiting}
+        # A batch skips protected videos below, but a single removal must own its video's yields.
+        contested = excluded is None and any(manifest.video_id in running for manifest in manifests)
+        # Yields are named by video ID, so our own pipeline for another video never writes these.
+        # Its child may still be starting: taking the writer lock here would make that child fail.
+        beside = bool(running) and not contested
+        writer = contextlib.nullcontext() if beside else output_lock.OutputLock(self.out_dir, "pipeline")
+        with writer, self._inventory_lock:
             for manifest in manifests:
                 if manifest.root != self.out_dir or not self.db.video(manifest.video_id):
                     raise RuntimeError("refusing a yield manifest outside this library")

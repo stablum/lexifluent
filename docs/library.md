@@ -524,7 +524,9 @@ recover the job.
 Only one native-library instance may open a given output root. A second launch
 reports that the library is already open before scanning or changing its
 catalog. GUI children, direct CLI processing, and yield removal share a separate
-OS write lock for that root. Competing writers report that the root is in use;
+OS write lock for that root. Removal goes without the lock only while the app's own
+pipeline processes another video: files are named by video ID, so the two cannot
+touch the same ones. Competing writers report that the root is in use;
 an OS lock is released automatically after process exit or a crash, without
 deleting lock files. CLI playback releases pipeline ownership before launching
 mpv so playing a completed video does not block another pipeline.
@@ -874,9 +876,13 @@ yield cannot hide a failed rerun.
 
 Click **Remove…** beside **Play** in the top toolbar, use **Video → Remove
 download and yields…**, or press **Shift+Delete** to show a confirmation with
-the exact file manifest. The toolbar button stays visible and is enabled only
-for a selected downloaded video while no library operation is active. All
-three controls share the same removal action. Removal enumerates only immediate
+the exact file manifest. All three work for every selected video with files on this
+device, including what a cancelled or failed download left behind, and also while
+other videos are downloaded or transcribed. They are disabled while the selected
+video itself is being processed: choose **Cancel** first. They are also disabled if
+a video has at most a metadata sidecar, which discovery saves for videos you never
+downloaded. Removing a queued video takes it out of the queue, and the next queued
+video starts once a removal has finished. Removal enumerates only immediate
 files in the managed `videos`, `audio`, `metadata`, `subtitles`, `chapters`, and
 `logs` folders whose name has the selected 11-character ID plus its required
 delimiter. It rejects paths outside those folders and unlinks one explicit path
@@ -895,7 +901,8 @@ Clear control, and cleanup menu stay on the same row at the right.
 For watched downloads, select **Watched** first. The action combines the current smart filter, channel
 scope, and search; it includes every matching row, even outside the visible
 viewport, and needs no row selection. With **All** and no channel/search
-restriction, it applies to the entire library. Matching videos with only
+restriction, it applies to the entire library. It is available during other work too.
+Matching videos with only
 leftover generated files are also eligible; entries with no managed files
 are omitted.
 
@@ -904,8 +911,8 @@ The confirmation shows video/file counts, an estimated total file size, and
 the exact titles and paths in **Show Details**; **Cancel** is the default.
 Changing the filters during inspection cannot expand that captured selection.
 Playing videos, queued work, and active, paused, or interrupted pipeline jobs
-are skipped, and protection is checked again before removal. The batch holds
-the same pipeline writer lock as single-video removal and CLI processing.
+are skipped, and protection is checked again before removal. The batch follows
+the same write-lock rule as single-video removal.
 If extra files appear before execution, it stops before deleting anything and
 requires a fresh preview. Folder junctions and directory symlinks are rejected.
 Cancellation or a file error preserves completed removals and reconciles the

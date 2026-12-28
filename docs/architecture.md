@@ -304,9 +304,9 @@ High-level groups:
 | `lexifluent.resource_storage` / `lexifluent.resource_usage` | Live file inventory and shared daily counters for measured transfers and provider-reported usage. |
 | `lexifluent.library_chapter_actions` | GUI chapter generation, live-player seeking, and timestamp-aware playback fallback. |
 | `lexifluent.library_window_actions`, `library_window_menus` | Selection, settings, download/repair actions, and translated menu/tray construction. |
-| `lexifluent.library_removal_actions` | Selected/filtered scope capture, shared exact-file confirmation, and cleanup worker dispatch. |
-| `lexifluent.library_removal` | Locked removal batches, pending/playback protection, durable history, and cancellation-safe reconciliation. |
-| `lexifluent.library_yields` | Single-pass exact yield inventory, validated manifests, and non-recursive individual-file removal. |
+| `lexifluent.library_removal_actions` | Per-video removal availability, selected/filtered scope capture, shared exact-file confirmation, and cleanup dispatch in the shared lane or beside another video's pipeline. |
+| `lexifluent.library_removal` | Write ownership of removal batches, pending/playback protection, durable history, and cancellation-safe reconciliation. |
+| `lexifluent.library_yields` | Single-pass exact yield inventory, name-only leftover detection, validated manifests, and non-recursive individual-file removal. |
 | `lexifluent.task_cancel` | Qt-independent task controls for cooperative pause/resume, cancellation, and active process hooks. |
 | `lexifluent.library_workers` | Background Qt task signalling with pause/resume, per-channel catalog updates, and distinct completion, failure, and cancellation outcomes. |
 | `lexifluent.library_video_queue` | Visible duplicate-safe FIFO admission for selected video pipelines above the single worker lane. |
@@ -485,7 +485,10 @@ Start by preserving these invariants:
     manifests, one non-recursive unlink at a time. Freeze filter matches before
     preview, protect pending work and players in batches, and record completed
     removals before reconciliation; keep catalog rows, dates, and watched progress
-    permanently, including after partial cancellation or failure.
+    permanently, including after partial cancellation or failure. Offer removal
+    for any video with files, blocked only by that video's own pipeline or another
+    removal; hold back the next queued video until it finishes, and never let a
+    concurrent media scan restore a removed entry.
 35. Derive changing live status from scheduled flat channel listings or an
     explicitly requested full lookup; only an explicit row double-click may
     bypass lookup cooldowns. Keep sidecars for durable metadata rather than
@@ -500,7 +503,8 @@ Start by preserving these invariants:
     the current source and cached audio revisions.
 40. Preserve unfinished pipeline jobs through every catalog pruning path and
     recover only work whose process owner is gone.
-41. Enforce one native-library instance and one yield writer per output root;
+41. Enforce one native-library instance and one yield generator per output root;
+    only removal may run beside it, for videos other than the one it processes;
     release write ownership before independent playback.
 42. Notify only post-baseline discoveries from currently pinned subscriptions;
     batch all channels before downloads and retain committed results on cancellation.

@@ -45,6 +45,7 @@ across selection changes, and cancellation/failure cleanup;
 single-Dutch-track mpv selection; invalid-yield repair classification; exact
 single-video and filtered removal isolation, composed channel/search/watched
 scope, stale/foreign manifests, writer ownership, protected playback and jobs,
+removal beside another video's pipeline, leftovers of cancelled downloads,
 one-pass directory inventory, junction rejection, and partial-batch cancellation
 and file-error reconciliation; and active process-tree cancellation.
 Notification tests cover grouped worker delivery on the GUI thread before

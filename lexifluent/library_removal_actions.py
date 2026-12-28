@@ -12,6 +12,7 @@ from PySide6 import QtWidgets
 
 from lexifluent import i18n
 from lexifluent import library_model
+from lexifluent import library_types as types
 from lexifluent import library_workers
 from lexifluent import library_yields
 
@@ -22,17 +23,32 @@ class RemovalActionsMixin:
     Example: `LibraryWindow` shares these slots with toolbar and menu actions.
     """
 
+    def _can_remove(self, record: types.VideoRecord | None) -> bool:
+        """Refuse only this video's own processing, e.g. allow it while another one is transcribed."""
+
+        return bool(
+            record and self._cleanup_task is None
+            and not self._is_video_active(record.meta.identity.video_id)
+            and self._service.removable(record)
+        )
+
     def _remove_selected(self) -> None:
-        """Confirm one selected download; e.g. Shift+Delete preserves its history."""
+        """Confirm one selected video's files; e.g. Shift+Delete preserves its history."""
 
         record = self._selected_record()
-        if not record or not record.downloaded or self._busy:
+        if not self._can_remove(record):
             return
-        manifest = self._service.video_yields(record.meta.identity.video_id)
+        video_id = record.meta.identity.video_id
+        manifest = self._service.video_yields(video_id)
         selection = library_yields.YieldSelection((
             library_yields.YieldItem(record.meta.identity.title, manifest),
         ))
         if not manifest.paths or not self._confirm_yields(selection):
+            return
+        if not self._can_remove(record):
+            # The queue may have reached this video while the dialog was open.
+            message = i18n.tr('Already queued or processing · {title}', title=record.meta.identity.title)
+            self.statusBar().showMessage(message, 4_000)
             return
 
         def remove(report: Callable[[str], None]) -> int:
@@ -40,7 +56,7 @@ class RemovalActionsMixin:
 
             return self._service.remove_yields(manifest, report)
 
-        self._run_task(i18n.tr('Removing download…'), library_workers.BackgroundTask(remove), lambda _: self.refresh())
+        self._run_cleanup(i18n.tr('Removing download…'), remove, lambda _: self._drop_request(video_id))
 
     def _remove_filtered(self) -> None:
         """Snapshot all matching rows, independent of selection or scrolling.
@@ -48,7 +64,7 @@ class RemovalActionsMixin:
         Example: Watched plus a channel and search cleans up only that intersection.
         """
 
-        if self._busy:
+        if self._cleanup_task:
             return
         proxy = self._ui.catalog.proxy
         video_ids: list[str] = []
@@ -62,8 +78,7 @@ class RemovalActionsMixin:
 
             return self._service.yield_selection(video_ids, report, excluded=excluded)
 
-        task = library_workers.BackgroundTask(inspect)
-        self._run_task(i18n.tr('Inspecting filtered downloads…'), task, self._remove_inspected)
+        self._run_cleanup(i18n.tr('Inspecting filtered downloads…'), inspect, self._remove_inspected)
 
     def _remove_inspected(self, selection: library_yields.YieldSelection) -> None:
         """Review a frozen preview before starting removal; e.g. filters may have changed."""
@@ -83,7 +98,59 @@ class RemovalActionsMixin:
 
             return self._service.remove_yield_selection(selection, report, excluded=excluded)
 
-        self._run_task(i18n.tr('Removing filtered downloads…'), library_workers.BackgroundTask(remove), self._removed_filtered)
+        self._run_cleanup(i18n.tr('Removing filtered downloads…'), remove, self._removed_filtered)
+
+    def _run_cleanup(
+        self, label: str, fn: Callable[[Callable[[str], None]], object], finished: Callable[[object], None],
+    ) -> None:
+        """Start at once, beside other work if needed; e.g. free disk space during a long transcription.
+
+        A free shared lane is preferred, because its Cancel button can stop a large cleanup.
+        """
+
+        task = library_workers.BackgroundTask(fn)
+        self._cleanup_task = task
+
+        def release(*_result: object) -> None:
+            """Permit the next cleanup before any completion handler runs; e.g. removal after its preview."""
+
+            self._cleanup_task = None
+
+        if not self._busy:
+            for signal in (task.signals.finished, task.signals.failed, task.signals.cancelled):
+                signal.connect(release)
+            self._run_task(label, task, finished)
+            return
+
+        # Beside the lane, only `_cleanup_task` keeps the worker's signals alive. A separate release
+        # slot would delete them before Qt delivers the outcome, so each handler releases by itself.
+
+        def done(result: object) -> None:
+            """Publish the outcome, then start the video that waited; e.g. the next queued download."""
+
+            release()
+            if self._quitting:
+                return
+            self._ui.trace.append_message(f"✓ {label}")
+            finished(result)
+            self._continue_video_queue()
+
+        def failed(message: str, trace: str) -> None:
+            """Explain the problem without touching the active pipeline; e.g. a file open in mpv."""
+
+            release()
+            if self._quitting:
+                return
+            self.refresh()
+            self._report_failure(label, message, trace, heading=i18n.tr('Library task failed'))
+            self._continue_video_queue()
+
+        task.signals.progress.connect(self._report_progress)
+        task.signals.finished.connect(done)
+        task.signals.failed.connect(failed)
+        self._ui.trace.append_message(f"▶ {label}")
+        self._update_actions()
+        library_workers.Pool.UTILITY.pool().start(task)
 
     def _confirm_yields(
         self, selection: library_yields.YieldSelection, *, filtered: bool = False,

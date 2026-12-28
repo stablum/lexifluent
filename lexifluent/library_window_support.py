@@ -613,7 +613,7 @@ class WindowRuntimeMixin(library_window_menus.MenusMixin):
         Example: the tray Quit action invokes `_stop_workers()` before event-loop exit.
         """
 
-        tasks = [self._active_task, self._metadata_task, self._media_task]
+        tasks = [self._active_task, self._cleanup_task, self._metadata_task, self._media_task]
         tasks.extend(self._addition_tasks.values())
         for task in tasks:
             if task:

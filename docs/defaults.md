@@ -113,7 +113,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Library cancellation | visible Cancel button during active work; `Ctrl+Shift+X` |
 | Library pause/resume | process-tree suspension; `Ctrl+Shift+P` |
 | Library pipeline recovery | durable queue and progress checkpoints; automatic resume on launch and retry backoff from one minute to one hour |
-| Library yield removal | selected video or captured filter matches; confirmed exact manifests; individual non-recursive unlinks; durable Removed state |
+| Library yield removal | selected video or captured filter matches; available while other videos are processed; confirmed exact manifests; individual non-recursive unlinks; durable Removed state |
 | Library personal history | download/removal dates and watch progress survive retention and channel removal |
 | Channel auto-download baseline | future discoveries only; never the initial backlog |
 | Subtitle compaction mode | `reference` |

@@ -407,8 +407,8 @@ class WindowActionsMixin:
         self._cancel_action.setEnabled(bool(task and not task.cancel_requested))
         self._pause_action.setText(i18n.tr('Resume current pipeline') if paused else i18n.tr('Pause current pipeline'))
         self._pause_action.setEnabled(pipeline_active)
-        self._remove_action.setEnabled(bool(record and record.downloaded and not self._busy))
-        self._remove_filtered_action.setEnabled(not self._busy)
+        self._remove_action.setEnabled(self._can_remove(record))
+        self._remove_filtered_action.setEnabled(self._cleanup_task is None)
         pin_action = getattr(self, "_pin_channel_action", None)
         if pin_action:
             channel = self._selected_channel()

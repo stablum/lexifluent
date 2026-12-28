@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import subprocess
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -21,6 +22,7 @@ from PySide6 import QtWidgets
 
 from tests import test_library as fixtures
 from lexifluent import library_db
+from lexifluent import library_gui
 from lexifluent import library_model
 from lexifluent import library_removal_actions
 from lexifluent import library_service
@@ -28,8 +30,10 @@ from lexifluent import library_theme
 from lexifluent import library_types as types
 from lexifluent import library_views as views
 from lexifluent import library_widgets
+from lexifluent import library_workers
 from lexifluent import library_yields
 from lexifluent import output_lock
+from lexifluent import pipeline_progress as progress
 from lexifluent import playback_progress
 from lexifluent import task_cancel
 
@@ -250,6 +254,224 @@ class FilteredRemovalTests(RemovalFixture, unittest.TestCase):
                 self.service.remove_yield_selection(plan, lambda _: None)
         self.assertTrue(all(self.service.db.video(video_id).local.path.exists() for video_id in self.ids))
 
+    def test_own_pipeline_protects_only_the_video_it_processes(self) -> None:
+        """Allow cleanup beside our own child process; e.g. while Whisper transcribes the first video."""
+
+        active, single, *batch = self.ids
+        fixtures.claim_download(self.service.db, active)
+        with output_lock.OutputLock(self.root, "pipeline"):
+            with self.assertRaises(output_lock.OutputBusyError):
+                self.service.remove_yields(self.service.video_yields(active))
+            self.assertEqual(self.service.remove_yields(self.service.video_yields(single)), 1)
+            plan = self.service.yield_selection((active, *batch), lambda _: None)
+            result = self.service.remove_yield_selection(plan, lambda _: None)
+        self.assertEqual(result, library_yields.RemovalResult(2, 2, 1))
+        self.assertTrue(self.service.db.video(active).local.path.exists())
+        self.assertTrue(all(self.service.db.video(video_id).removed for video_id in (single, *batch)))
+        self.assertEqual(self.service.db.jobs.get(active).state, types.PipelineJobState.RUNNING)
+
+    def test_leftovers_of_an_unfinished_download_are_removable(self) -> None:
+        """Count any generated file, but not the sidecar that discovery writes; e.g. a cancelled download."""
+
+        video_id = "eeeeeeeeeee"
+        self.service.db.upsert_video(fixtures.make_meta(video_id, "Cancelled"))
+        record = self.service.db.video(video_id)
+        sidecar = self.root / "metadata" / f"{video_id}.info.json"
+        sidecar.write_bytes(b"{}")
+        (self.root / "videos" / f"{video_id}2.f616.mp4.part").write_bytes(b"other video")
+        self.assertFalse(self.service.removable(record))
+        part = self.root / "videos" / f"{video_id}.f616.mp4.part"
+        part.write_bytes(b"partial")
+        self.service.scan_local()
+        record = self.service.db.video(video_id)
+        self.assertFalse(record.downloaded)
+        self.assertTrue(self.service.removable(record))
+
+        self.assertEqual(self.service.remove_yields(self.service.video_yields(video_id)), 2)
+
+        record = self.service.db.video(video_id)
+        self.assertTrue(record.removed)
+        self.assertFalse(self.service.removable(record))
+        self.assertFalse(part.exists() or sidecar.exists())
+
+    def test_concurrent_scan_cannot_restore_a_removed_video(self) -> None:
+        """Finish a scan that already listed the file before unlinking it; e.g. during a channel check."""
+
+        listed, resume = threading.Event(), threading.Event()
+        reconcile = self.service.db.reconcile_media
+
+        def slow(entries) -> None:
+            """Hold the scan between its directory listing and its catalog update."""
+
+            if not listed.is_set():
+                listed.set()
+                resume.wait(5)
+            reconcile(entries)
+
+        manifest = self.service.video_yields(self.ids[0])
+        with mock.patch.object(self.service.db, "reconcile_media", side_effect=slow):
+            scan = threading.Thread(target=self.service.scan_local)
+            removal = threading.Thread(target=self.service.remove_yields, args=(manifest,))
+            scan.start()
+            self.assertTrue(listed.wait(5))
+            removal.start()
+            removal.join(0.2)
+            self.assertTrue(manifest.paths[0].exists(), "removal must wait for the scan")
+            resume.set()
+            scan.join(5)
+            removal.join(5)
+        self.assertTrue(self.service.db.video(self.ids[0]).removed)
+
+
+class BusyRemovalUiTests(RemovalFixture, unittest.TestCase):
+    """Drive the real window while its shared lane is occupied; e.g. remove during a transcription."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        """Own one offscreen Qt application; e.g. no user's library window is opened."""
+
+        cls._app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+    def setUp(self) -> None:
+        """Hold both worker pools and process the first video; e.g. each test decides when tasks run."""
+
+        super().setUp()
+        self.enterContext(mock.patch.object(self.service.vocabulary, "start"))
+        self.window = library_gui.LibraryWindow(self.service)
+        self.window.setAttribute(QtCore.Qt.WidgetAttribute.WA_DontShowOnScreen)
+        self.addCleanup(self._close)
+        for timer in (self.window._media_timer, self.window._timer, self.window._metadata_timer):
+            timer.stop()
+        self.lane: list[library_workers.BackgroundTask] = []
+        self.beside: list[library_workers.BackgroundTask] = []
+        self.enterContext(mock.patch.object(self.window._pool, "start", side_effect=self.lane.append))
+        pool = mock.Mock(start=self.beside.append)
+        self.enterContext(mock.patch.object(library_workers.Pool, "pool", return_value=pool))
+        self.active = self.ids[0]
+        self.window._queue_video_task(self.active, types.PipelineKind.DOWNLOAD)
+        self.assertEqual(self.window._active_video_id, self.active)
+
+    def _close(self) -> None:
+        """Dispose of the window before its folder; e.g. release directory watchers on Windows."""
+
+        self.window._prepare_to_quit()
+        self.window.close()
+        self.window.deleteLater()
+        self._app.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
+
+    def _remove(self, video_id: str, *, meanwhile=lambda: None) -> None:
+        """Confirm the selected video's removal; e.g. `meanwhile` acts while the dialog is open."""
+
+        def accept(_box) -> QtWidgets.QMessageBox.StandardButton:
+            """Answer Yes after the simulated wait."""
+
+            meanwhile()
+            return QtWidgets.QMessageBox.StandardButton.Yes
+
+        self.window._restore_video_selection(video_id)
+        with mock.patch.object(QtWidgets.QMessageBox, "exec", accept):
+            self.window._remove_action.trigger()
+
+    def test_only_the_processed_video_and_empty_rows_disable_removal(self) -> None:
+        """Judge each row by itself; e.g. a cancelled download is removable, a remote video is not."""
+
+        for video_id, title in (("eeeeeeeeeee", "Cancelled"), ("fffffffffff", "Remote")):
+            self.service.db.upsert_video(fixtures.make_meta(video_id, title))
+        (self.root / "videos" / "eeeeeeeeeee.f616.mp4.part").write_bytes(b"partial")
+        self.window.refresh()
+        self.assertTrue(self.window._busy)
+        self.assertTrue(self.window._remove_filtered_action.isEnabled())
+        expected = {self.active: False, self.ids[1]: True, "eeeeeeeeeee": True, "fffffffffff": False}
+        for video_id, enabled in expected.items():
+            with self.subTest(video_id=video_id):
+                self.window._restore_video_selection(video_id)
+                self.assertEqual(self.window._ui.header.remove.isEnabled(), enabled)
+
+    def test_removal_beside_a_pipeline_holds_back_the_next_video(self) -> None:
+        """Keep the queue still until files are gone; e.g. the active video finishes during the removal."""
+
+        removed, waiting = self.ids[1:3]
+        self.window._queue_video_task(waiting, types.PipelineKind.DOWNLOAD)
+        self._remove(removed)
+        self.assertEqual((len(self.lane), len(self.beside)), (1, 1))
+        self.assertFalse(self.window._remove_action.isEnabled())
+        self.assertFalse(self.window._remove_filtered_action.isEnabled())
+
+        self.service.db.jobs.finish(self.active)
+        self.lane[0].signals.finished.emit(None)
+        self.assertIsNone(self.window._active_video_id)
+        self.beside[0].run()
+
+        self.assertTrue(self.service.db.video(removed).removed)
+        self.assertEqual(self.window._active_video_id, waiting)
+        self.assertTrue(self.window._remove_filtered_action.isEnabled())
+
+    def test_removing_a_queued_video_drops_its_request(self) -> None:
+        """Forget the job, label and playback wish together; e.g. the user no longer wants the video."""
+
+        video_id = self.ids[1]
+        self.window._queue_video_task(video_id, types.PipelineKind.DOWNLOAD)
+        self.window._play_after_pipeline.add(video_id)
+        self._remove(video_id)
+        self.beside[0].run()
+
+        model = self.window._ui.catalog.model
+        self.assertIsNone(self.service.db.jobs.get(video_id))
+        self.assertEqual(model.progress_at(model.row_for(video_id)).stage, progress.Stage.REMOVED)
+        self.assertEqual(self.window._play_after_pipeline, set())
+        self.assertEqual(self.window._active_video_id, self.active)
+
+    def test_outcome_arrives_from_a_worker_thread_nobody_else_keeps(self) -> None:
+        """Deliver completion although the window holds the only task reference; e.g. in the running app."""
+
+        video_id = self.ids[1]
+        self.window._queue_video_task(video_id, types.PipelineKind.DOWNLOAD)
+        pool = QtCore.QThreadPool()
+        with mock.patch.object(library_workers.Pool, "pool", return_value=pool):
+            self._remove(video_id)
+        self.assertTrue(pool.waitForDone(5000))
+        self._app.processEvents()
+
+        model = self.window._ui.catalog.model
+        self.assertTrue(model.record(model.row_for(video_id)).removed)
+        self.assertEqual(model.progress_at(model.row_for(video_id)).stage, progress.Stage.REMOVED)
+        self.assertEqual(self.window._video_queue, {})
+        self.assertIsNone(self.window._cleanup_task)
+
+    def test_video_that_starts_during_confirmation_is_kept(self) -> None:
+        """Recheck after the dialog closes; e.g. the queue reached the video in the meantime."""
+
+        video_id = self.ids[1]
+        self._remove(video_id, meanwhile=lambda: setattr(self.window, "_active_video_id", video_id))
+        self.assertEqual(self.beside, [])
+        self.assertTrue(self.service.db.video(video_id).local.path.exists())
+        self.assertIn("Already queued or processing", self.window.statusBar().currentMessage())
+
+    def test_failed_removal_leaves_the_pipeline_running(self) -> None:
+        """Report a locked file without ending other work; e.g. the video is still open in mpv."""
+
+        video_id = self.ids[1]
+        self._remove(video_id)
+        with mock.patch.object(library_yields.VideoYields, "remove", side_effect=PermissionError("locked")):
+            self.beside[0].run()
+        self.assertIsNotNone(self.window.findChild(QtWidgets.QMessageBox))
+        self.assertTrue(self.window._busy)
+        self.assertEqual(self.window._active_video_id, self.active)
+        self.assertTrue(self.window._remove_action.isEnabled())
+
+    def test_free_lane_keeps_removal_cancellable(self) -> None:
+        """Prefer the shared lane when nothing else runs; e.g. Cancel stops a large cleanup."""
+
+        self.service.db.jobs.finish(self.active)
+        self.lane.pop().signals.finished.emit(None)
+        self._remove(self.ids[1])
+        self.assertEqual((len(self.lane), self.beside), (1, []))
+        self.assertIs(self.window._active_task, self.lane[0])
+        self.assertFalse(self.window._remove_action.isEnabled())
+        self.lane[0].run()
+        self.assertTrue(self.service.db.video(self.ids[1]).removed)
+        self.assertIsNone(self.window._cleanup_task)
+
 
 class FilteredRemovalUiTests(RemovalFixture, unittest.TestCase):
     """Use real Qt proxy filters while stubbing dispatch; e.g. Watched plus channel and search."""
@@ -273,18 +495,15 @@ class FilteredRemovalUiTests(RemovalFixture, unittest.TestCase):
         proxy.set_channels(frozenset({1}))
         proxy.set_search("Wanted")
         window = SimpleNamespace(
-            _busy=False, _ui=SimpleNamespace(catalog=SimpleNamespace(proxy=proxy)),
-            _service=self.service, _video_queue={}, _run_task=mock.Mock(),
+            _cleanup_task=None, _ui=SimpleNamespace(catalog=SimpleNamespace(proxy=proxy)),
+            _service=self.service, _video_queue={}, _run_cleanup=mock.Mock(),
             _remove_inspected=mock.Mock(),
         )
         library_removal_actions.RemovalActionsMixin._remove_filtered(window)
-        task = window._run_task.call_args.args[1]
+        inspect = window._run_cleanup.call_args.args[1]
         proxy.set_search("")
         proxy.set_view(views.VideoView.ALL)
-        results = []
-        task.signals.finished.connect(results.append)
-        task.run()
-        selection = results[0]
+        selection = inspect(lambda _: None)
         self.assertEqual([item.yields.video_id for item in selection.items], [self.ids[0]])
         self.assertTrue(self.service.db.video(self.ids[0]).local.path.exists())
 

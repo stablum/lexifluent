@@ -65,7 +65,8 @@ class VideoQueueMixin:
         Example: completion of video A starts video B before video C.
         """
 
-        if self._busy or self._quitting:
+        # A removal beside video A may hold the writer lock or concern video B itself.
+        if self._busy or self._cleanup_task or self._quitting:
             return
         db = self._service.db
         jobs = db.jobs.all()
@@ -194,7 +195,12 @@ class VideoQueueMixin:
         video_id = record.meta.identity.video_id
         if self._is_video_active(video_id) or not self._service.db.jobs.cancel_waiting(video_id):
             return
+        self._drop_request(video_id)
+        self._continue_video_queue()
+
+    def _drop_request(self, video_id: str) -> None:
+        """Forget the row label and playback wish of discarded work, e.g. after its files are removed."""
+
         self._finish_video_playback(video_id, succeeded=False)
         self._ui.catalog.model.set_progress(progress.make(video_id, progress.Stage.CANCELLED))
         self.refresh()
-        self._continue_video_queue()

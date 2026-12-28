@@ -5,6 +5,7 @@ Example: `VideoYields.inspect(root, video_id).remove(report)` deletes one manife
 
 from __future__ import annotations
 
+import os
 import re
 from collections.abc import Callable, Iterable
 from pathlib import Path
@@ -63,6 +64,21 @@ class VideoYields(NamedTuple):
         return tuple(
             cls(resolved_root, video_id, tuple(sorted(paths)))
             for video_id, paths in paths_by_id.items()
+        )
+
+    @classmethod
+    def leftovers(cls, root: Path, video_id: str) -> bool:
+        """Detect a video's files by name only, cheap enough for every row selection.
+
+        The metadata sidecar alone does not count: discovery also writes it for remote videos.
+        Example: a cancelled download leaves `videos/ID.f616.mp4.part`.
+        """
+
+        folders = (root / name for name in _FOLDERS if name != "metadata")
+        return any(
+            cls._matches(folder.name, name, video_id)
+            for folder in folders if folder.is_dir()
+            for name in os.listdir(folder)
         )
 
     @staticmethod

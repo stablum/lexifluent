@@ -451,6 +451,8 @@ class DetailPanelTests(unittest.TestCase):
             _pause_action=mock.Mock(),
             _remove_action=mock.Mock(),
             _remove_filtered_action=mock.Mock(),
+            _can_remove=lambda shown: shown is record,
+            _cleanup_task=None,
         )
 
         library_gui.LibraryWindow._update_actions(window)
@@ -462,6 +464,8 @@ class DetailPanelTests(unittest.TestCase):
         header.check.setEnabled.assert_called_once_with(False)
         header.pause.setVisible.assert_called_once_with(True)
         header.cancel.setVisible.assert_called_once_with(True)
+        window._remove_action.setEnabled.assert_called_once_with(True)
+        window._remove_filtered_action.setEnabled.assert_called_once_with(True)
 
     def test_pause_action_suspends_and_checkpoints_active_pipeline(self) -> None:
         """Pause the process tree and retain its durable recovery state.
@@ -1314,12 +1318,13 @@ class TrayLifetimeTests(unittest.TestCase):
         Example: explicit Quit does not wait indefinitely for a thread pool.
         """
 
-        tasks = [mock.Mock(), mock.Mock(), mock.Mock(), mock.Mock()]
+        tasks = [mock.Mock() for _ in range(5)]
         window = SimpleNamespace(
             _active_task=tasks[0],
             _metadata_task=tasks[1],
             _media_task=tasks[2],
             _addition_tasks={1: tasks[3]},
+            _cleanup_task=tasks[4],
             _pool=mock.Mock(),
             _playback_pool=mock.Mock(),
             _service=mock.Mock(),
