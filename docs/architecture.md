@@ -482,7 +482,8 @@ Start by preserving these invariants:
 33. Cancel only the active heavy task and its isolated child process tree; do
     not stop independent playback or discard already queued channel work.
 34. Remove selected or filtered videos' yields only through exact inspected
-    manifests, one non-recursive unlink at a time. Freeze filter matches before
+    manifests, one non-recursive unlink at a time. Attribute each filename, ID-only
+    or title-based, to at most one video. Freeze filter matches before
     preview, protect pending work and players in batches, and record completed
     removals before reconciliation; keep catalog rows, dates, and watched progress
     permanently, including after partial cancellation or failure. Offer removal

@@ -525,8 +525,8 @@ Only one native-library instance may open a given output root. A second launch
 reports that the library is already open before scanning or changing its
 catalog. GUI children, direct CLI processing, and yield removal share a separate
 OS write lock for that root. Removal goes without the lock only while the app's own
-pipeline processes another video: files are named by video ID, so the two cannot
-touch the same ones. Competing writers report that the root is in use;
+pipeline processes another video: every filename carries its video's ID, so the two
+cannot touch the same ones. Competing writers report that the root is in use;
 an OS lock is released automatically after process exit or a crash, without
 deleting lock files. CLI playback releases pipeline ownership before launching
 mpv so playing a completed video does not block another pipeline.
@@ -885,7 +885,9 @@ downloaded. Removing a queued video takes it out of the queue, and the next queu
 video starts once a removal has finished. Removal enumerates only immediate
 files in the managed `videos`, `audio`, `metadata`, `subtitles`, `chapters`, and
 `logs` folders whose name has the selected 11-character ID plus its required
-delimiter. It rejects paths outside those folders and unlinks one explicit path
+delimiter, or [an older title-based name](subtitle-pipeline.md#what-the-script-produces) that ends in
+that ID, such as `Video title [youtube_id].en.srt`. If a title quotes another
+video's ID, only the last bracketed ID counts. It rejects paths outside those folders and unlinks one explicit path
 at a time—never a recursive command or wildcard. After every yield is removed,
 the catalog entry is marked **Video + yields removed** and appears in the
 **Removed** filter. Its last download date remains in the Downloaded column;

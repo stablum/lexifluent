@@ -14,6 +14,8 @@ from lexifluent import i18n
 
 
 _VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
+# Old downloads are named `Title [ID].en.srt`. Only the last bracket counts, because a title may hold others.
+_OLD_NAME = re.compile(r"\[([A-Za-z0-9_-]{11})\]\.[^\[\]\s]+$")
 _FOLDERS = ("videos", "audio", "metadata", "subtitles", "chapters", "logs")
 
 
@@ -55,8 +57,8 @@ class VideoYields(NamedTuple):
             if not directory.is_dir():
                 continue
             for path in directory.iterdir():
-                video_id = path.name[:11]
-                if video_id not in paths_by_id or not cls._matches(folder, path.name, video_id):
+                video_id = cls._owner(folder, path.name)
+                if video_id not in paths_by_id:
                     continue
                 if not (path.is_file() or path.is_symlink()):
                     continue
@@ -76,21 +78,23 @@ class VideoYields(NamedTuple):
 
         folders = (root / name for name in _FOLDERS if name != "metadata")
         return any(
-            cls._matches(folder.name, name, video_id)
+            cls._owner(folder.name, name) == video_id
             for folder in folders if folder.is_dir()
             for name in os.listdir(folder)
         )
 
     @staticmethod
-    def _matches(folder: str, name: str, video_id: str) -> bool:
-        """Require an ID delimiter and expected log suffix before inclusion.
+    def _owner(folder: str, name: str) -> str | None:
+        """Attribute a file to at most one video, so removing one never takes another's files.
 
-        Example: `abcdefghijk2.srt` never matches ID `abcdefghijk`.
+        Example: `abcdefghijk2.srt` has no owner, and `Title [abcdefghijk].mkv` belongs to `abcdefghijk`.
         """
 
         if folder == "logs":
-            return name.startswith(f"{video_id}-") and name.casefold().endswith(".log")
-        return name.startswith(f"{video_id}.")
+            return name[:11] if name[11:12] == "-" and name.casefold().endswith(".log") else None
+        if old := _OLD_NAME.search(name):
+            return old[1]
+        return name[:11] if name[11:12] == "." else None
 
     def validate(self) -> None:
         """Reject forged manifests and redirected folders before any unlink.
@@ -106,7 +110,7 @@ class VideoYields(NamedTuple):
             if (
                 folder not in _FOLDERS or path.parent != managed
                 or managed.resolve() != managed
-                or not self._matches(folder, path.name, self.video_id)
+                or self._owner(folder, path.name) != self.video_id
             ):
                 raise RuntimeError(f"refusing yield outside managed folder or video: {path}")
 

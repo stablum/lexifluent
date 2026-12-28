@@ -294,6 +294,42 @@ class FilteredRemovalTests(RemovalFixture, unittest.TestCase):
         self.assertFalse(self.service.removable(record))
         self.assertFalse(part.exists() or sidecar.exists())
 
+    def test_old_title_based_names_are_removed_with_their_video(self) -> None:
+        """Delete every file of an old download, but no look-alike; e.g. a title that quotes another ID."""
+
+        video_id, other = self.ids[:2]
+        self.service.db.video(video_id).local.path.unlink()
+        own = [
+            self.root / folder / f"Mr. X: deel 1 [{video_id}]{suffix}".replace(":", "：")
+            for folder, suffix in (
+                ("videos", ".mkv"), ("videos", ".en.srt"), ("videos", ".uncompact.srt"),
+                ("audio", ".opus"), ("subtitles", ".srt"),
+            )
+        ]
+        foreign = [
+            self.root / "videos" / name for name in (
+                f"Reactie op [{video_id}].deel 2 [{other}].mkv", f"{video_id}. Titel [{other}].en.srt",
+                f"Titel [{video_id}2].mkv", f"Titel [{video_id}] kopie.mkv", f"Titel {video_id}.mkv",
+            )
+        ]
+        for path in (*own, *foreign):
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(b"yield")
+        self.service.scan_local()
+        self.assertEqual(self.service.db.video(video_id).local.path, own[0])
+        self.assertTrue(self.service.removable(self.service.db.video(video_id)))
+        self.assertEqual(set(self.service.video_yields(other).paths) & set(foreign), set(foreign[:2]))
+        manifest = self.service.video_yields(video_id)
+        self.assertEqual(set(manifest.paths), set(own))
+        with self.assertRaisesRegex(RuntimeError, "refusing yield"):
+            manifest._replace(paths=(foreign[0],)).validate()
+
+        self.assertEqual(self.service.remove_yields(manifest), len(own))
+
+        self.assertTrue(self.service.db.video(video_id).removed)
+        self.assertFalse(any(path.exists() for path in own))
+        self.assertTrue(all(path.exists() for path in foreign))
+
     def test_concurrent_scan_cannot_restore_a_removed_video(self) -> None:
         """Finish a scan that already listed the file before unlinking it; e.g. during a channel check."""
 
