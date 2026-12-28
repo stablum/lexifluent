@@ -2,8 +2,18 @@
 
 from __future__ import annotations
 
+import argparse
+import contextlib
+import io
+import json
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
+from lexifluent import media
+from lexifluent import proc
 from lexifluent import srt
 from lexifluent import transcription_audio
 
@@ -40,3 +50,32 @@ class TranscriptionAudioTests(unittest.TestCase):
         ):
             with self.subTest(segments=segments):
                 self.assertEqual(transcription_audio._confirmed({"segments": segments}, match, 174080), confirmed)
+
+    def test_comparison_keeps_only_wordings_that_fit_the_sound_better(self) -> None:
+        """Pair each gain with its own cue, and treat a failed or partial comparison as no evidence."""
+
+        cues = {3: "Er is iemand gerouilleer.", 7: "Een mooie kerstgedag."}
+        texts = {3: "Er is iemand geroyeerd.", 7: "Een mooie kerstdag."}
+        wordings = {idx: transcription_audio.Wording(srt.SubtitleCue(idx * 1000, idx * 1000 + 900, text), texts[idx])
+                    for idx, text in cues.items()}
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "video.mkv"
+            file.write_bytes(b"x")
+            args = argparse.Namespace(model="turbo", device="cpu", language="nl")
+            probe = transcription_audio.Probe(file, {"whisper": file, "python": file}, args)
+            probe.__dict__["_model"] = file
+            for gains, expected in (([5.4, -8.7], {3: texts[3]}), ([-1.0, 0.0], {}), ([5.4], {}), (None, {})):
+                def run(cmd, **_kwargs):
+                    """Stand in for ffmpeg and the Whisper script, e.g. by writing its gains."""
+
+                    if cmd[0] != "ffmpeg":
+                        clips = json.loads(cmd[-1].read_text(encoding="utf-8"))["clips"]
+                        self.assertEqual([(c["old"], c["new"]) for c in clips], [(cues[i], texts[i]) for i in cues])
+                        if gains is not None:
+                            cmd[-1].with_suffix(".gains.json").write_text(json.dumps(gains))
+                    return subprocess.CompletedProcess(cmd, 0)
+
+                with self.subTest(gains=gains), mock.patch.object(proc, "run", side_effect=run), \
+                        mock.patch.object(media, "cached_audio", return_value=file), \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(probe.prefer(wordings), expected)

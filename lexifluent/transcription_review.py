@@ -112,8 +112,11 @@ def _word_rejection(edit: api.Edit, cues: list[srt.SubtitleCue], targets: range)
     old_words, new_words = old.split(" "), new.split(" ")
     if (len(old_words), len(new_words)) not in {(1, 1), (1, 2), (2, 1)}:
         return "phrase replacements are outside the review scope"
-    if audio and (len(old_words) != 2 or not new.islower() or not all(w.isalpha() for w in [*old_words, new])):
-        return "audio checks require two lowercase words and one lowercase replacement"
+    if audio and not (new.islower() and all(w.isalpha() for w in [*old_words, new])):
+        return "audio checks require lowercase words and one lowercase replacement"
+    unknown = audio and len(old_words) == 1  # Letters say little about a form nobody writes, so sound decides.
+    if unknown and not _rare_words(old_words):
+        return "audio checks of a single word require one that hardly occurs in Dutch"
     # Only an audio-supported lexical repair can absorb a spurious indefinite article.
     word_core = old_words[1:] if audio and old_words[0] in _INDEFINITE_ARTICLES else old_words
     if word_core != old_words and word_core[0] == new:
@@ -141,7 +144,7 @@ def _word_rejection(edit: api.Edit, cues: list[srt.SubtitleCue], targets: range)
         return "span touches a number or identifier"
     distance = _distance(old_letters, new_letters)
     # Leave pronunciation to the independent verifier while bounding orthographic drift.
-    if distance > 3 or 7 * distance > 3 * length:
+    if 2 * distance > length if unknown else distance > 3 or 7 * distance > 3 * length:
         return f"spelling differs by {distance} edits across {length} letters"
     if initial_cap and (len(new_words) != 1 or distance > 1):
         return "capitalized repairs require one word and at most one letter change"
@@ -163,8 +166,18 @@ def _span(text: str, edit: api.Edit, *, match_case: bool = True) -> tuple[int, i
     return start, end
 
 
+def _refer_to_audio(edit: api.Edit, cues: list[srt.SubtitleCue], targets: range) -> api.Edit:
+    """Send what text cannot settle to audio, e.g. half of a split word or gerouilleer → geroyeerd."""
+
+    edit = _complete_split(edit, cues, targets)
+    heard = edit._replace(confidence=api.AUDIO_REQUIRED)
+    if " " not in edit.original and _word_rejection(edit, cues, targets) and not _word_rejection(heard, cues, targets):
+        return heard
+    return edit
+
+
 def _complete_split(edit: api.Edit, cues: list[srt.SubtitleCue], targets: range) -> api.Edit:
-    """Send a partial split-word proposal to audio, e.g. include the recognized final syllable."""
+    """Widen a partial split-word proposal for the audio check, e.g. include the recognized final syllable."""
 
     if not 1 <= edit.cue <= len(cues) or edit.cue not in targets or edit.confidence not in {"very_high", api.AUDIO_REQUIRED}:
         return edit
@@ -203,6 +216,18 @@ def _audio_match(cue: srt.SubtitleCue, edit: api.Edit) -> transcription_audio.Ma
             return None
     phrase = (*words[left:start], edit.replacement, *words[end:right])
     return transcription_audio.Match(cue, phrase)
+
+
+def _audio_wording(cue: srt.SubtitleCue, edit: api.Edit) -> str | None:
+    """Name the text that audio must support: anchored words for a split, the whole cue for an unknown word."""
+
+    if " " in edit.original:
+        match = _audio_match(cue, edit)
+        return " ".join(match.words) if match else None
+    span = _span(cue.text, edit)
+    if span is None or not 0 < cue.end_ms - cue.start_ms <= transcription_audio.MAX_CUE_MS:
+        return None
+    return cue.text[:span[0]] + edit.replacement + cue.text[span[1]:]
 
 
 def _format_safe(edit: api.FormatEdit, cues: list[srt.SubtitleCue], targets: range) -> bool:
@@ -318,7 +343,7 @@ class TranscriptionReview:
         """Fingerprint settings that affect cached decisions; e.g. switching models restarts the audit."""
 
         batch_cues = min(BATCH_CUES, _CLOUDFLARE_REVIEW_CUES) if self._cloudflare else BATCH_CUES
-        return {"version": 8, "batch_cues": batch_cues,
+        return {"version": 9, "batch_cues": batch_cues,
                 "model": self._model,
                 "reasoning": getattr(self._args, "openai_reasoning_effort", cfg.DEFAULT_OPENAI_TRANSLATION_REASONING),
                 "language": self._args.language,
@@ -430,8 +455,8 @@ class TranscriptionReview:
             raise RuntimeError("Invalid transcription checkpoint audio checks")
         for edit in edits:
             if edit.confidence == api.AUDIO_REQUIRED:
-                match = _audio_match(cues[edit.cue - 1], edit)
-                if match is None or checks.get(str(edit.cue)) != " ".join(match.words):
+                wording = _audio_wording(cues[edit.cue - 1], edit)
+                if wording is None or checks.get(str(edit.cue)) != wording:
                     raise RuntimeError("Missing audio evidence for a transcription checkpoint edit")
         state.setdefault("audio_checks", checks)
 
@@ -506,7 +531,7 @@ class TranscriptionReview:
         groups: dict[tuple[int, str], list[api.Edit]] = {}
         audio_spans = set()
         for edit in proposed:
-            edit = _complete_split(edit, cues, targets)
+            edit = _refer_to_audio(edit, cues, targets)
             change = f"transcription cue {edit.cue}: {edit.original!r} → {edit.replacement!r}"
             if reason := _word_rejection(edit, cues, targets):
                 print(f"Rejected {change} ({reason}).", flush=True)
@@ -567,26 +592,32 @@ class TranscriptionReview:
                      audio_checks: dict[str, str | None]) -> list[api.Edit]:
         """Spend the remaining local probe budget and forward only audio-supported edits."""
 
-        matches = {}
+        matches, wordings, needed = {}, {}, {}
         for edit in edits:
             if edit.confidence != api.AUDIO_REQUIRED:
                 continue
-            if self._audio is None or len(audio_checks) + len(matches) >= transcription_audio.MAX_CHECKS:
+            if self._audio is None or len(audio_checks) + len(needed) >= transcription_audio.MAX_CHECKS:
                 print(f"Skipped audio check for cue {edit.cue}: unavailable or budget exhausted.", flush=True)
                 continue
-            match = _audio_match(cues[edit.cue - 1], edit)
-            if match is None:
+            cue = cues[edit.cue - 1]
+            wording = _audio_wording(cue, edit)
+            if wording is None:
                 print(f"Skipped audio check for cue {edit.cue}: unsuitable timing or missing anchors.", flush=True)
                 continue
-            matches[edit.cue] = self._focused_match(match, edit)
-        if matches:
-            print(f"Checking local audio for {len(matches)} subtitle cue(s).", flush=True)
-            confirmed = self._audio.confirm(matches)
-            for idx, match in matches.items():
-                phrase = " ".join(match.words)
-                supported = confirmed.get(idx) == phrase
-                audio_checks[str(idx)] = phrase if supported else None
-                status = "confirmed" if supported else "did not confirm the anchored replacement"
+            needed[edit.cue] = wording
+            if " " in edit.original:
+                matches[edit.cue] = self._focused_match(_audio_match(cue, edit), edit)
+            else:
+                wordings[edit.cue] = transcription_audio.Wording(cue, wording)
+        if needed:
+            print(f"Checking local audio for {len(needed)} subtitle cue(s).", flush=True)
+            heard = self._audio.confirm(matches) if matches else {}
+            if wordings:
+                heard = heard | self._audio.prefer(wordings)
+            for idx, wording in needed.items():
+                supported = heard.get(idx) == wording
+                audio_checks[str(idx)] = wording if supported else None
+                status = "confirmed" if supported else "did not support the replacement"
                 print(f"Local audio cue {idx}: {status}.", flush=True)
         return [edit for edit in edits
                 if edit.confidence != api.AUDIO_REQUIRED or audio_checks.get(str(edit.cue))]

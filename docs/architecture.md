@@ -45,7 +45,10 @@ The split is intentionally responsibility-oriented:
 - `transcription_review.py` owns conservative primary word/punctuation/case
   proposals, local edit limits, independent verification and resumable auditing.
 - `transcription_audio.py` checks specific subtitle hypotheses against short
-  local Whisper decodes with surrounding words as anchors.
+  local clips: an unprompted Whisper decode with surrounding words as anchors for
+  split words, or a comparison of both wordings for a word that hardly exists.
+- `whisper_compare.py` scores those two wordings as a separate script, so PyTorch
+  never loads in the pipeline process.
 - `srt.py` owns the subtitle cue model, SRT parsing/rendering, compaction, and
   gap extension.
 - `openai_client.py` owns dotenv loading, Responses API calls, retry behavior,
@@ -213,7 +216,8 @@ High-level groups:
 | `lexifluent.openai_client` | `.env` loading, Responses API requests, retries, response text extraction, JSON cleanup, and shared usage reporting. |
 | `lexifluent.openai_translate` | `OpenAISrtTranslator`, chunk objects, checkpoint persistence, prompts, repair requests, validation, and English SRT rendering. |
 | `lexifluent.transcription_review` | Sparse primary word/punctuation/case correction, exact-span edits, verification, original-source audit and batch checkpoints. |
-| `lexifluent.transcription_audio` | Short local audio retries and confident matching of proposed words in their cue. |
+| `lexifluent.transcription_audio` | Short local audio retries, confident matching of proposed words in their cue, and comparison of two wordings. |
+| `lexifluent.whisper_compare` | Script that scores two wordings of a clip with a cached Whisper model. |
 | `lexifluent.whisper_gaps` | Bounded internal audio-gap retries with the same Whisper policy, confidence filtering and preservation of existing cues. |
 | `lexifluent.openai_chapters` | Transcript windowing, stateless bilingual chapter prompting, structured validation/repair, and trusted timestamp mapping. |
 | `lexifluent.chapters` | Versioned chapter JSON, validation, atomic persistence, and derived mpv FFmetadata rendering. |

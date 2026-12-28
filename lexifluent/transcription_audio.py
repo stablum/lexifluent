@@ -1,4 +1,4 @@
-"""Check a proposed subtitle word against an unprompted local audio decode."""
+"""Check a proposed subtitle word against the local audio, by an unprompted decode or a comparison of two wordings."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import argparse
 import json
 import subprocess
 import tempfile
+from collections.abc import Callable
 from functools import cached_property
 from pathlib import Path
 from typing import NamedTuple
@@ -30,6 +31,13 @@ class Match(NamedTuple):
     cue: srt.SubtitleCue
     words: tuple[str, ...]
     focus: tuple[int, int] | None = None
+
+
+class Wording(NamedTuple):
+    """Offer the audio a cue with one unknown word replaced, e.g. 'er is iemand geroyeerd'."""
+
+    cue: srt.SubtitleCue
+    text: str
 
 
 def _confirmed(document: dict, match: Match, offset_ms: int) -> bool:
@@ -80,17 +88,65 @@ class Probe:
     def confirm(self, matches: dict[int, Match]) -> dict[int, str]:
         """Return independently decoded anchor phrases for supported edits only."""
 
-        if not matches:
+        return self._collect(self._decode, matches)
+
+    def prefer(self, wordings: dict[int, Wording]) -> dict[int, str]:
+        """Return the new cue texts that fit the audio better than the present ones.
+
+        Whisper repeats its own misspelling when it decodes a word it does not know, e.g. gerouilleerd,
+        yet given both spellings it still favors the word that was said: geroyeerd.
+        """
+
+        return self._collect(self._compare, wordings)
+
+    def _collect[T: (Match, Wording)](self, check: Callable[[dict[int, T], Path], dict[int, str]],
+                                      requests: dict[int, T]) -> dict[int, str]:
+        """Treat missing media, model or tools as no evidence, e.g. after a hosted transcription."""
+
+        if not requests:
             return {}
         try:
             if not (self._media.is_file() and self._paths["whisper"].is_file() and self._model):
                 print("Local audio check unavailable: media or cached Whisper model is missing.", flush=True)
                 return {}
             with tempfile.TemporaryDirectory(prefix="subtitle-audio-") as tmp:
-                return self._decode(matches, Path(tmp))
+                return check(requests, Path(tmp))
         except (OSError, subprocess.SubprocessError) as exc:
             print(f"Local audio check unavailable: {exc}", flush=True)
             return {}
+
+    @staticmethod
+    def _cut(source: Path, start: int, end: int, clip: Path) -> bool:
+        """Extract one window in milliseconds as Whisper input, e.g. a cue with padding."""
+
+        copy = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-ss", f"{start / 1000:.3f}",
+                "-i", source, "-t", f"{(end - start) / 1000:.3f}", "-vn", "-ac", "1", "-ar", "16000", clip]
+        return proc.run(copy, check=False, timeout=30).returncode == 0
+
+    def _compare(self, wordings: dict[int, Wording], root: Path) -> dict[int, str]:
+        """Score present and proposed cue texts in one Whisper process per batch."""
+
+        source = media.cached_audio(self._media, self._audio)
+        clips = {}
+        for idx, wording in wordings.items():
+            clip = root / f"{idx}.wav"
+            if self._cut(source, max(0, wording.cue.start_ms - _PAD_MS), wording.cue.end_ms + _PAD_MS, clip):
+                clips[idx] = {"clip": str(clip), "old": wording.cue.text, "new": wording.text}
+        if not clips:
+            return {}
+        request = root / "wordings.json"
+        settings = {"model": str(self._model), "device": self._args.device, "language": self._args.language}
+        request.write_text(json.dumps({**settings, "clips": list(clips.values())}), encoding="utf-8")
+        proc.run([self._paths["python"], Path(__file__).with_name("whisper_compare.py"), request], timeout=180)
+        try:
+            gains = json.loads(request.with_suffix(".gains.json").read_text(encoding="utf-8"))
+            scored = list(zip(clips, gains, strict=True))
+        except (OSError, ValueError, TypeError):
+            print("Could not read the local audio comparison.", flush=True)
+            return {}
+        for idx, gain in scored:
+            print(f"Local audio cue {idx}: {gain:+.1f} for {wordings[idx].text!r}", flush=True)
+        return {idx: wordings[idx].text for idx, gain in scored if gain > 0}
 
     def _decode(self, matches: dict[int, Match], root: Path) -> dict[int, str]:
         """Decode the regular and focused windows in one Whisper process per batch."""
@@ -107,9 +163,7 @@ class Probe:
                     windows.append(focused)
             for n, (start, end) in enumerate(windows):
                 clip = root / f"{idx}-{n}.wav"
-                copy = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-ss", f"{start / 1000:.3f}",
-                        "-i", source, "-t", f"{(end - start) / 1000:.3f}", "-vn", "-ac", "1", "-ar", "16000", clip]
-                if proc.run(copy, check=False, timeout=30).returncode == 0:
+                if self._cut(source, start, end, clip):
                     clips[clip] = (idx, start)
         if not clips:
             return {}

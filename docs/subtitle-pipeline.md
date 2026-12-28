@@ -571,6 +571,17 @@ with local validation of the permitted edits:
   Audio checks prefer the validated cached Whisper input and skip the proposal when
   the audio or cached model is unavailable. The audit records each checked cue
   and any matching phrase. The GUI shows “Checking transcription” during the retry.
+- A single word that hardly occurs in Dutch can differ from the right word by more
+  than three letters. `Gerouilleer`, for example, is how Whisper wrote `geroyeerd`
+  (expelled), five edits away. If the text rules cannot settle such a proposal,
+  because of its spelling distance or the reviewer's doubt, the local Whisper model
+  scores the subtitle with both wordings against the audio. The new wording must fit
+  better than the present one and differ in at most half of its letters, and the
+  independent check must still approve it. Letting Whisper transcribe the clip again
+  would not help, since it repeats its own spelling. Existing words never take this
+  route: `overlast verzorgen` stays, because the speaker can really have said it.
+  These comparisons share the limit of six audio checks per video, and the run log
+  shows each score. Above zero favors the new wording.
 - Punctuation and capitalization are checked separately. These edits must
   preserve every word and number, word order, apostrophe, hyphen and whitespace
   boundary. Numeric punctuation cannot change. Each cue permits four punctuation
@@ -616,6 +627,8 @@ Version `0.6.54` checks regional sound-alikes and can repair repeated instances 
 the same word error within a cue.
 Version `0.9.27` corrects misspelled forms of words that were heard correctly and
 points the reviewer at rare words.
+Version `0.9.28` lets the local audio decide about unknown words that are spelled very
+differently from the right one.
 Unfinished reviews from an older policy restart their audit using the stored
 original text. Completed older reviews remain cached until explicitly requested
 again. Logs give specific reasons for locally rejected word edits and record
@@ -635,9 +648,9 @@ transcription fully local, use `--no-transcription-review` together with
 `--chapters`. An API key is needed for the default review even when translation
 is local or disabled.
 
-This is a text-only quality filter, not audio verification. It deliberately
-misses ambiguous, capitalized, very short or more distantly spelled word
-confusions. Similar spelling alone cannot prove similar pronunciation or the
+Apart from the local audio checks above, this is a text-only quality filter. It
+deliberately misses ambiguous, capitalized or very short words, and existing words
+that differ more from the right one. Similar spelling alone cannot prove similar pronunciation or the
 speaker's intent, and the two model judgments cannot guarantee correctness.
 
 ## Reference Subtitle Translation Modes

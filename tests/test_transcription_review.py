@@ -311,6 +311,64 @@ class TranscriptionReviewTests(unittest.TestCase):
         self.assertEqual(self._pair.sidecar.read_text(), source.replace("depriehouding", "deprihouding"))
         self.assertEqual(self._pair.archive.read_text(), self._pair.sidecar.read_text())
 
+    def test_unknown_word_beyond_the_letter_limit_needs_audio_and_verification(self) -> None:
+        """Cover the PowNed screenshot: someone was expelled (geroyeerd), five letter edits from gerouilleer."""
+
+        source = "1\n00:01:00,420 --> 00:01:04,080\nBamboehek vernieuwd, er is iemand gerouilleer.\n\n"
+        wording = "Bamboehek vernieuwd, er is iemand geroyeerd."
+        for confidence, heard, approve in (("very_high", {}, False), ("very_high", {1: wording}, False),
+                                           ("very_high", {1: wording}, True), ("uncertain", {1: wording}, True)):
+            with self.subTest(confidence=confidence, heard=heard, approve=approve):
+                self._pair.sidecar.write_text(source, encoding="utf-8")
+                self._pair.sync_archive()
+                probe = mock.Mock(spec=transcription_audio.Probe)
+                probe.prefer.return_value = heard
+                self._review = review.TranscriptionReview(self._pair, self._args, probe)
+                self._review.begin()
+                proposal = edit(word=6, original="gerouilleer", replacement="geroyeerd", confidence=confidence)
+                api = self._run({"edits": [proposal]}, *([verdict(approve)] if heard else []))
+                self.assertEqual(probe.prefer.call_args.args[0][1].text, wording)
+                probe.confirm.assert_not_called()
+                if heard:
+                    candidate = json.loads(api.call_args.args[1]["input"])["candidates"][0]
+                    self.assertEqual((candidate["confidence"], candidate["audio_match"]), ("needs_audio", wording))
+                expected = source.replace("gerouilleer", "geroyeerd") if approve else source
+                self.assertEqual(self._pair.sidecar.read_text(encoding="utf-8"), expected)
+
+    def test_existing_words_keep_the_letter_limit(self) -> None:
+        """Never let audio replace a real word, e.g. the speaker did say 'overlast verzorgen'."""
+
+        cues = [srt.SubtitleCue(0, 3000, "dat mensen overlast verzorgen")]
+        for replacement, confidence in (("veroorzaken", "very_high"), ("veroorzaken", "uncertain"),
+                                        ("bezorgen", "uncertain")):
+            proposal = review_api.Edit(**edit(word=4, original="verzorgen", replacement=replacement, confidence=confidence))
+            self.assertEqual(review._refer_to_audio(proposal, cues, range(1, 2)), proposal)
+            self.assertIsNotNone(review._word_rejection(proposal, cues, range(1, 2)))
+
+    def test_unknown_word_checkpoint_requires_its_audio_evidence(self) -> None:
+        """Do not trust a saved edit whose comparison is missing, e.g. after a damaged checkpoint."""
+
+        source = "1\n00:01:00,420 --> 00:01:04,080\nEr is iemand gerouilleer.\n\n"
+        self._pair.sidecar.write_text(source, encoding="utf-8")
+        self._pair.sync_archive()
+        probe = mock.Mock(spec=transcription_audio.Probe)
+        probe.prefer.return_value = {1: "Er is iemand geroyeerd."}
+        self._review = review.TranscriptionReview(self._pair, self._args, probe)
+        self._review.begin()
+        proposal = edit(word=4, original="gerouilleer", replacement="geroyeerd")
+        with mock.patch.object(self._review, "_publish", side_effect=OSError("File locked")):
+            with self.assertRaisesRegex(OSError, "File locked"):
+                self._run({"edits": [proposal]}, verdict())
+        path = review.pending_path(self._pair.archive)
+        state = json.loads(path.read_text(encoding="utf-8"))
+        yield_files.atomic_write(path, json.dumps({**state, "audio_checks": {}}))
+        with self.assertRaisesRegex(RuntimeError, "Missing audio evidence"):
+            self._review.run()
+        yield_files.atomic_write(path, json.dumps(state))
+        self._review.run()
+        self.assertEqual(self._pair.sidecar.read_text(encoding="utf-8"), source.replace("gerouilleer", "geroyeerd"))
+        probe.prefer.assert_called_once()
+
     def test_rare_words_are_only_listed_for_dutch_word_review(self) -> None:
         """Skip the Dutch frequency list elsewhere, e.g. every English word would look rare in it."""
 
@@ -497,7 +555,7 @@ class TranscriptionReviewTests(unittest.TestCase):
             ("een hamer", "hamer", "needs_audio"),
             ("een hamper", "amper", "very_high"),
             ("een hamper kunnen", "amper", "needs_audio"),
-            ("hamper", "amper", "needs_audio"),
+            ("hamer", "amper", "needs_audio"),
             ("stoïs zijn", "stoïs", "needs_audio"),
             ("stoïs zijn", "stoïcijns", "very_high"),
             ("stoïs geen", "stoïcijns", "needs_audio"),
