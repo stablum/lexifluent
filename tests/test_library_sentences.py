@@ -4,6 +4,7 @@ Example: `python -m unittest tests.test_library_sentences` needs neither persona
 """
 
 import os
+import re
 import tempfile
 import threading
 import time
@@ -15,6 +16,8 @@ from unittest import mock
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6 import QtCore
+from PySide6 import QtGui
+from PySide6 import QtSvg
 from PySide6 import QtTest
 from PySide6 import QtWidgets
 import shiboken6
@@ -52,12 +55,30 @@ class MarkerTests(unittest.TestCase):
                      viewed_at=None, shown_at=1, session_status="active", error=None, retry_at=None)
                 for i in range(1, count + 1)]
 
+    @staticmethod
+    def _drawn(rail: library_sentence_review.QuestionRail) -> dict[tuple[int, str], tuple[int, str, float]]:
+        """Read weight, text and end position by row and colour from an SVG, because offscreen Windows runs have no fonts to compare."""
+
+        buffer, svg = QtCore.QBuffer(), QtSvg.QSvgGenerator()
+        svg.setOutputDevice(buffer)
+        svg.setSize(rail.viewport().size())
+        with QtGui.QPainter(svg) as painter:
+            rail.viewport().render(painter, QtCore.QPoint())
+        found = {}
+        # Qt writes one element per font, so a symbol can stand apart from its number.
+        piece = r'<text fill="(.*?)".*? x="(.*?)" y="(.*?)".*? font-weight="(.*?)"[^>]*>([^<]*)'
+        for color, x, y, weight, text in re.findall(piece, buffer.data().toStdString(), re.DOTALL):
+            idx = rail.indexAt(QtCore.QPoint(int(float(x)), int(float(y)))).row() + 1
+            _, before, _ = found.get((idx, color), (0, "", 0))
+            found[idx, color] = int(weight), before + text.strip("\r\n"), float(x)
+        return found
+
     def test_unread_corrections_blink_until_opened(self):
-        """Alternate solid and plain rows only for new feedback, e.g. never for an answer already read."""
+        """Alternate bold and regular lettering only for new feedback, e.g. never for an answer already read."""
 
         app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
         self.addCleanup(app.setCursorFlashTime, app.cursorFlashTime())
-        app.setCursorFlashTime(200)
+        app.setCursorFlashTime(400)
         rows = self._rows(4)
         rows[0].update(answer_text="ok", outcome="correct", viewed_at=1)
         rows[1].update(answer_text="ok", state="checking")
@@ -65,51 +86,59 @@ class MarkerTests(unittest.TestCase):
         rail = library_sentence_review.QuestionRail()
         self.addCleanup(rail.close)
         rail.resize(82, 320)
+        marker = 2, "#ff8b9e"
 
-        def solid() -> list[int]:
-            """List the questions whose row is filled with its own marker colour."""
-
-            image = rail.viewport().grab().toImage()
-            ratio = image.devicePixelRatio()
-            found = []
-            for idx in range(rail.count()):
-                # Sample above the text, inside the row's margin.
-                point = rail.visualItemRect(rail.item(idx)).topLeft() + QtCore.QPoint(20, 5)
-                if image.pixelColor(point * ratio) == rail.item(idx).foreground().color():
-                    found.append(idx + 1)
-            return found
-
-        def wait(expected: list[int]) -> None:
+        def wait(weight: int) -> dict:
             """Let the real timer reach one half of the blink."""
 
             deadline = time.monotonic() + 5
-            while solid() != expected and time.monotonic() < deadline:
+            while (drawn := self._drawn(rail))[marker][0] != weight and time.monotonic() < deadline:
                 QtTest.QTest.qWait(10)
-            self.assertEqual(solid(), expected)
+            self.assertEqual(drawn[marker][0], weight)
+            return drawn
 
         rail.refresh(rows, 4)
         rail.show()
-        self.assertEqual(solid(), [])
         self.assertFalse(rail._blink.isActive())
         rows[1].update(outcome="wrong", state=None)
         rail.refresh(rows, 4)
-        for expected in ([2], [], [2]):
-            wait(expected)
+        bold, thin = self._drawn(rail), wait(400)
+        self.assertEqual(bold[marker][:2], (700, "  02 ✕•"))
+        self.assertEqual(thin[marker][1], bold[marker][1])
+        self.assertAlmostEqual(thin[marker][2], bold[marker][2], delta=.5)
+        self.assertEqual(thin | {marker: bold[marker]}, bold)
+        self.assertEqual(wait(700), bold)
         rail.hide()
         self.assertFalse(rail._blink.isActive())
         rail.show()
-        self.assertEqual(solid(), [2])
+        self.assertEqual(self._drawn(rail), bold)
         rows[1]["viewed_at"] = 2
-        rail.refresh(rows, 2)
-        self.assertEqual(solid(), [])
+        rail.refresh(rows, 4)
+        self.assertEqual(self._drawn(rail)[marker][:2], (400, "  02 ✕"))
         self.assertFalse(rail._blink.isActive())
-        # A learner who turned off the blinking text cursor gets a steady highlight.
+        # A learner who turned off the blinking text cursor keeps the steady bold marker.
         app.setCursorFlashTime(0)
         rows[1]["viewed_at"] = None
         rail.refresh(rows, 4)
-        self.assertEqual(solid(), [2])
+        self.assertEqual(self._drawn(rail), bold)
         self.assertFalse(rail._blink.isActive())
 
+    def test_pointer_has_its_own_color(self):
+        """Tell the open question apart from its outcome, e.g. a violet › before a grey 04 ○ in either theme."""
+
+        app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+        self.addCleanup(app.setPalette, app.palette())
+        self.addCleanup(library_theme.apply_theme, light=False)
+        rail = library_sentence_review.QuestionRail()
+        self.addCleanup(rail.close)
+        rail.show()
+        for light, violet in ((False, "#c4a1ff"), (True, "#64469f")):
+            library_theme.apply_theme(light=light)
+            for current in (4, 2):
+                rail.refresh(self._rows(4), current)
+                app.processEvents()
+                pointers = {idx: text for (idx, color), (_, text, _) in self._drawn(rail).items() if color == violet}
+                self.assertEqual(pointers, {current: "›"})
     def test_scrolling_markers_fit(self):
         """Keep two digits and feedback visible, e.g. after enlarging exercise text."""
 

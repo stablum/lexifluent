@@ -935,11 +935,12 @@ queued or waiting for an automatic retry, blue **↻** checking, green **✓**
 correct, red **✕** to revisit, orange **!** needing a retry, and **−** reported.
 Hover a marker for its full status; click a previously visited question to
 restore its exact answer and correction.
-A bold result with **•** means its correction has not been viewed. Its row blinks
-between plain and solid colour, at the speed of the system's text cursor, so
-feedback that arrives while you write is easy to notice. If cursor blinking is
-turned off in the system settings, the row stays solid instead. The dot and the
-blinking stop when feedback is displayed on the active Sentences page in the
+A violet **›** points at the question you have open.
+A bold result with **•** means its correction has not been viewed. Its number and
+symbol blink between bold and regular lettering, at the speed of the system's text
+cursor, so feedback that arrives while you write is easy to notice. If cursor
+blinking is turned off in the system settings, they stay bold instead. The dot and
+the blinking stop when feedback is displayed on the active Sentences page in the
 focused window.
 Opening a pending answer, viewing statistics, or receiving a correction on a
 hidden tab, in a minimized window, or behind another application does not mark it
