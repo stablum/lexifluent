@@ -319,6 +319,11 @@ checks with no discoveries, and videos already known through archived metadata
 remain quiet. Pinning an existing channel does not announce its existing rows.
 Current pin and subscription membership are checked again before delivery.
 
+New videos also stay quiet while you are already in Lexifluent or watching: when
+one of its windows is in front, or a video is open in mpv from the library, even
+if paused. This is checked when the videos are found and again when the balloon
+is due. Skipped alerts are not shown later; the videos are in the library as usual.
+
 Notifications describe catalog additions, independently of automatic downloads
 or subtitle generation. The grouping timer starts after discovery without
 waiting for auto-downloads to finish; a failed or cancelled download does not
@@ -343,8 +348,8 @@ Under **Settings → Pinned-channel notifications**, configure:
   as soon as all channels in the check have been scanned.
 - **Dismiss after** sets the video list timeout from `0`–`600` seconds.
   A value of `0` means **Until dismissed**.
-- **Only while hidden or minimized** consumes new-video batches while the
-  library is visible.
+- **Only while hidden or minimized** also skips new-video alerts while the
+  library is on screen behind another application.
 
 Changes take effect on Save and persist per output root in SQLite. Pending
 balloons are session-scoped. These are application-owned Qt balloons,
@@ -371,8 +376,8 @@ The reminder waits while the Practice tab is visible in the foreground, a
 modal dialog is open, or a video is open in mpv from the library. Starting
 playback hides an existing reminder without snoozing it. Pausing mpv keeps
 it hidden. After playback ends, the reminder returns if still due.
-New video alerts keep their usual schedule. When videos are being grouped, a newly
-due reminder joins them when the grouping timer finishes.
+When videos are being grouped, a newly due reminder joins them when the grouping
+timer finishes.
 
 **Snooze 12h** postpones the reminder by the configured number of real hours
 and leaves any new videos visible. Closing the entire balloon with **×** or

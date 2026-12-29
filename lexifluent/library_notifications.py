@@ -130,9 +130,9 @@ class TrayNotifications(QtCore.QObject):
 
     def __init__(
         self, db: library_db.LibraryDb, tray: QtWidgets.QSystemTrayIcon, *,
-        defer_practice: Callable[[], bool] = lambda: False,
+        practicing: Callable[[], bool] = lambda: False, playing: Callable[[], bool] = lambda: False,
     ) -> None:
-        """Tie both schedules and popup actions to the tray's lifetime."""
+        """Tie both schedules and popup actions to the tray's lifetime; the window reports what the user is doing."""
 
         super().__init__(tray)
         self._db = db
@@ -144,7 +144,8 @@ class TrayNotifications(QtCore.QObject):
         self._timer.timeout.connect(self._show_pending)
         self._stopped = False
         self._active = True
-        self._defer_practice = defer_practice
+        self._practicing = practicing
+        self._playing = playing
         self._practice = library_practice_reminders.PracticeReminders(db)
         self._reminder: library_practice_reminders.Reminder | None = None
         self._balloon = library_balloon.TrayBalloon(tray.parent(), pair=db.pair)
@@ -173,7 +174,7 @@ class TrayNotifications(QtCore.QObject):
         if updating:
             self._show_pending()
         else:
-            self._retain_pinned()
+            self._filter_pending()
             if self._pending and not self._timer.isActive():
                 self._timer.start(self._prefs.delay_seconds * 1000)
 
@@ -235,9 +236,19 @@ class TrayNotifications(QtCore.QObject):
             self._reminder = None
             self._balloon.hide()
 
-    def _retain_pinned(self) -> None:
-        """Recheck membership before delivery; e.g. exclude channels unpinned during the delay."""
+    def _in_use(self) -> bool:
+        """Tell whether the user is in the app or watching; e.g. a balloon clicked from another app does not count."""
 
+        return self._playing() or QtWidgets.QApplication.activeWindow() not in (None, self._balloon)
+
+    def _filter_pending(self) -> None:
+        """Drop needless titles on arrival and before delivery; e.g. the user is in the app or unpinned the channel."""
+
+        owner = self._balloon.parentWidget()
+        on_screen = owner.isVisible() and not owner.isMinimized()
+        if self._in_use() or (self._prefs.only_hidden and on_screen):
+            self._pending.clear()
+            return
         pinned = {channel.channel_id for channel in self._db.channels() if channel.pinned}
         self._pending = {
             video_id: meta for video_id, meta in self._pending.items()
@@ -251,10 +262,7 @@ class TrayNotifications(QtCore.QObject):
         if self._stopped or not self._active:
             return
         self._timer.stop()
-        self._retain_pinned()
-        owner = self._balloon.parentWidget()
-        if self._prefs.only_hidden and owner.isVisible() and not owner.isMinimized():
-            self._pending.clear()
+        self._filter_pending()
         self._sync_practice()
         self._render()
 
@@ -265,7 +273,8 @@ class TrayNotifications(QtCore.QObject):
             # Let a new reminder join the video alert when its grouping window ends.
             return False
         modal = QtWidgets.QApplication.activeModalWidget() is not None
-        reminder = None if self._defer_practice() or modal else self._practice.due()
+        busy = self._practicing() or self._playing() or modal
+        reminder = None if busy else self._practice.due()
         changed = reminder is not self._reminder
         self._reminder = reminder
         return changed

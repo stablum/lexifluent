@@ -308,8 +308,8 @@ class TrayNotificationTests(unittest.TestCase):
         self._notifier.add(videos)
         self.assertFalse(self._notifier._pending)
 
-    def test_mpv_defers_practice_without_snoozing_or_blocking_discoveries(self) -> None:
-        """Hold a playback worker open while a pinned video joins the balloon."""
+    def test_mpv_defers_practice_without_snoozing_and_silences_discoveries(self) -> None:
+        """Hold a playback worker open; the reminder returns afterwards, but the video found meanwhile stays quiet."""
 
         videos = self._discover()
         self._service.check_all()
@@ -323,33 +323,63 @@ class TrayNotificationTests(unittest.TestCase):
             notifier.check_practice()
             self.assertIsNone(notifier._reminder)
             notifier.add(videos)
+            self.assertFalse(notifier._timer.isActive())
             notifier._show_pending()
-            self.assertTrue(notifier._balloon._videos.isVisible())
+            self.assertFalse(notifier._balloon.isVisible())
             self.assertIsNone(notifier._reminder)
         finally:
             self._release.set()
             self._wait_for(lambda: not self._window._playback_tasks)
         self.assertTrue(notifier._balloon._practice.isVisible())
+        self.assertFalse(notifier._balloon._videos.isVisible())
         self.assertEqual(self._service.db.setting("practice_snooze_until", "0"), "0")
 
-    def test_foreground_suppression_and_hidden_window_delivery(self) -> None:
-        """Respect the optional hidden-only setting when delivery becomes due.
+    def test_discoveries_stay_quiet_while_the_app_is_in_front(self) -> None:
+        """Skip videos found or due while a library window is active; e.g. returning during the grouping delay."""
 
-        Example: foreground arrivals are consumed, while tray arrivals show normally.
+        videos = self._discover()
+        self._service.check_all()
+        notifier, balloon = self._notifier, self._notifier._balloon
+        self._window.show()
+        self._window.activateWindow()
+        self._wait_for(self._window.isActiveWindow)
+        notifier.add(videos)
+        self.assertFalse(notifier._timer.isActive())
+        self.assertFalse(notifier._pending)
+        with mock.patch.object(QtWidgets.QApplication, "activeWindow", return_value=None) as front:
+            notifier.add(videos)
+            self.assertTrue(notifier._timer.isActive())
+            front.return_value = self._window
+            notifier._show_pending()
+            self.assertFalse(balloon.isVisible())
+            self.assertFalse(notifier._pending)
+            front.return_value = None  # The library is on screen behind another app.
+            notifier.add(videos[:1])
+            notifier._show_pending()
+            self.assertTrue(balloon.isVisible())
+            front.return_value = balloon  # Scrolling the list activates only the balloon.
+            notifier.add(videos)
+            self.assertIn("2 new videos", balloon._heading.text())
+
+    def test_hidden_only_setting_and_hidden_window_delivery(self) -> None:
+        """Respect the optional hidden-only setting for a window behind another app.
+
+        Example: arrivals are consumed while the library is on screen, while tray arrivals show normally.
         """
 
         videos = self._discover()
         self._service.check_all()
         self._notifier.configure(notifications.NotificationPrefs(duration_seconds=0, only_hidden=True))
         self._window.show()
-        self._notifier.add(videos)
-        self._notifier._show_pending()
-        self.assertFalse(self._notifier._balloon.isVisible())
-        self.assertFalse(self._notifier._pending)
-        self._window.hide()
-        self._notifier.add(videos)
-        self._notifier._show_pending()
-        self.assertTrue(self._notifier._balloon.isVisible())
+        with mock.patch.object(QtWidgets.QApplication, "activeWindow", return_value=None):
+            self._notifier.add(videos)
+            self._notifier._show_pending()
+            self.assertFalse(self._notifier._balloon.isVisible())
+            self.assertFalse(self._notifier._pending)
+            self._window.hide()
+            self._notifier.add(videos)
+            self._notifier._show_pending()
+            self.assertTrue(self._notifier._balloon.isVisible())
 
     def test_close_escape_timeout_hover_and_shutdown(self) -> None:
         """Consume each balloon on dismissal and keep reading interactions safe.

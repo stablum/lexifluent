@@ -523,3 +523,4 @@ Start by preserving these invariants:
     release write ownership before independent playback.
 42. Notify only post-baseline discoveries from currently pinned subscriptions;
     batch all channels before downloads and retain committed results on cancellation.
+    Discard alerts, never queue them, while the user is in the app or watching.

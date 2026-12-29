@@ -56,7 +56,8 @@ the transcription alone, and a restart continues with the right step.
 Notification tests cover grouped worker delivery on the GUI thread,
 baseline/archive/repeat suppression, cancellation after commit,
 fixed-delay ID deduplication, current pin membership, immediate deactivation,
-hidden-only delivery, dismissal and hover timers, exact title navigation,
+silence while the app is in front or mpv is open, hidden-only delivery,
+dismissal and hover timers, exact title navigation,
 persisted settings, large scrollable batches, and multi-monitor tray positioning.
 Practice reminder tests cover snooze/restart persistence, close/Escape/stop,
 the 24-hour practice interval across midnight/restart, vocabulary, verb and sentence credit,

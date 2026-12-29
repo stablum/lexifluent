@@ -102,7 +102,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Pinned-channel notifications | enabled; scrollable video list in the shared tray balloon |
 | Notification grouping delay | `30` seconds after channel discovery; adjustable from `0` to `3,600` |
 | New-video list timeout | `20` seconds, paused while hovering; `0` keeps the list visible until dismissed |
-| Notification visibility | visible and hidden library windows by default; optional hidden/minimized only |
+| Notification visibility | only while no Lexifluent window is in front and no video is open in mpv; optional hidden/minimized only |
 | Daily practice reminders | enabled once eligible Dutch vocabulary exists or a verb or grammar round has been started; quiet for at least 24 hours after any submitted answer and throughout its local calendar day |
 | Practice reminder snooze | `12` hours; configurable from `1` to `72` hours; persisted across restarts |
 | Practice activity amount | submitted vocabulary, verb, translation, grammar, dictation and comprehension answers, including mistakes and pending corrections; seven-day bars and monthly calendar |
