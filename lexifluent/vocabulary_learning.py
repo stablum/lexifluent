@@ -72,7 +72,7 @@ class Correction(practice.Content):
         if document["correct"]:
             raise ValueError("A correct sentence cannot introduce vocabulary failures")
         if self.typed and self.typed.casefold() not in document["answer"].casefold():
-            raise ValueError("Vocabulary confusion evidence is absent from the learner answer")
+            raise ValueError(f"Vocabulary evidence {self.typed!r} is absent from the learner answer; copy the exact typed wording.")
         for language, forms in (("learning_text", self.learning_text), ("reference_text", self.reference_text)):
             for form in forms:
                 if not form.strip() or form.casefold() not in document[language].casefold():
@@ -85,6 +85,20 @@ class Corrections(practice.Content):
     """Bound historical enrichment to real mistakes; e.g. an already graded answer needs no regrading."""
 
     vocabulary: list[Correction] = pd.Field(max_length=10)
+
+    def ground(self, document: dict) -> Corrections:
+        """Reread a misquoted word from the graded mistake with the same correction, e.g. 'aantworten' where a model wrote 'aantwoord'."""
+
+        answer = document["answer"].casefold()
+        target = "reference_text" if document["direction"] == "to_reference" else "learning_text"
+        quotes = {error["correction"].casefold(): error["evidence"] for error in document["errors"]}
+        fixes = []
+        for fix in self.vocabulary:
+            if fix.typed.casefold() not in answer:
+                quote = quotes.get(" ".join(getattr(fix, target)).casefold())
+                fix = fix.model_copy(update={"typed": quote or fix.typed})
+            fixes.append(fix)
+        return Corrections(vocabulary=fixes)
 
     def check(self, document: dict, *, skip_invalid: bool = False) -> list[Correction]:
         """Validate strictly unless proposals are optional, e.g. a bad word span can be dropped from a comprehension grade."""
@@ -116,24 +130,27 @@ class GradingGenerator(practice_ai.StructuredGenerator):
         """Reuse saved correction evidence rather than re-evaluating the answer; e.g. historical enrichment spends no question-generation tokens."""
 
         data = dict(document)
-        for attempt in range(2):
-            result = self._request(Corrections, RULES + "Extract only mistakes supported by the saved feedback and bilingual correction.", data)
+        prompt = RULES + "Extract only mistakes supported by the saved feedback and bilingual correction."
+        for final in (False, True):
+            proposals = self._request(Corrections, prompt, data).ground(document)
             try:
-                result.check(document)
-                return result
+                return Corrections(vocabulary=proposals.check(document, skip_invalid=final))
             except ValueError as exc:
-                if attempt:
-                    raise
-                data.update(previous_rejection=str(exc), previous_proposal=result.model_dump())
+                data.update(previous_rejection=str(exc), previous_proposal=proposals.model_dump())
+        raise AssertionError("Vocabulary repair did not return")
 
     def check_vocabulary(self, grade, document: dict):
-        """Repair lexical metadata independently of grading; e.g. separated evidence never requires a second full correction request."""
+        """Repair word notes apart from the finished correction, which never depends on them, e.g. when a repair misquotes a typo again."""
 
+        proposals = Corrections(vocabulary=grade.vocabulary).ground(document)
         try:
-            Corrections(vocabulary=grade.vocabulary).check(document)
+            notes = proposals.check(document)
         except ValueError:
-            grade = grade.model_copy(update={"vocabulary": self.extract(document).vocabulary})
-        return grade
+            try:
+                notes = self.extract(document).vocabulary
+            except (ValueError, RuntimeError):  # Provider failures are runtime errors, e.g. a limit reached just now.
+                notes = proposals.check(document, skip_invalid=True)
+        return grade.model_copy(update={"vocabulary": notes})
 
 
 class LearningGenerator(GradingGenerator):

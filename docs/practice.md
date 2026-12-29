@@ -215,8 +215,13 @@ observations; its round history retains actual quiz rounds. **Activity**, calend
 and reminder credit still count each submitted exercise once, even when it
 reviews several word skills.
 
-Lexical metadata accompanies the existing correction request. Malformed spans can
-receive bounded focused vocabulary repair without repeating the full grade.
+Lexical metadata accompanies the existing correction request. If a word note
+misquotes what you typed, for example "aantwoord" for your "aantworten",
+Lexifluent rereads the word from the graded mistake with the same correction.
+Other malformed spans can receive bounded focused vocabulary repair without
+repeating the full grade. A finished correction never depends on these notes: if
+the repair fails too, or the provider stops answering, you still get the
+correction with the notes that are sound, and only the faulty note is left out.
 Separated Dutch verbs and English phrasal verbs use exact multi-span evidence.
 Historical graded answers can be enriched once from saved feedback, preserving
 grades and activity timestamps. Existing target-word assessments enter the common

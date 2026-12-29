@@ -20,9 +20,11 @@ from PySide6 import QtWidgets
 
 from tests import sentence_fixtures
 from tests import verb_fixtures
+from lexifluent import ai_http
 from lexifluent import language_pairs
 from lexifluent import library_db
 from lexifluent import library_vocabulary
+from lexifluent import openai_client
 from lexifluent import practice
 from lexifluent import practice_activity
 from lexifluent import practice_stats
@@ -331,6 +333,48 @@ class SharedLearningTests(unittest.TestCase):
         self.assertEqual(result.vocabulary,repaired.vocabulary)
         names = [call.args[1]["text"]["format"]["name"] for call in request.call_args_list]
         self.assertEqual(names,["assessment","corrections"])
+
+    def _regrade(self, request, vocabulary: list, *replies):
+        """Grade the usual confusion with these word notes, followed by the replies to repair requests."""
+
+        from lexifluent import sentence_generate
+
+        row = self._wrong(capture=False)
+        grade = sentences.Grade.model_validate(row["grade"]).model_copy(update={"vocabulary": vocabulary})
+        answers = [reply if isinstance(reply, Exception) else {"output_text": reply.model_dump_json()} for reply in replies]
+        request.side_effect = [sentence_fixtures.response(grade), *answers]
+        document = {"direction": row["direction"], "exercise": row["content"], "learner_answer": row["answer_text"]}
+        result = sentence_generate.SentenceGenerator(pair=language_pairs.DEFAULT).grade(document)
+        self.assertEqual((result.errors, result.words, result.corrected), (grade.errors, grade.words, grade.corrected))
+        self.assertEqual(request.call_count, 1 + len(replies))
+        return result.vocabulary
+
+    @mock.patch("lexifluent.openai_client.responses_api_request")
+    def test_misquoted_word_is_reread_from_the_graded_mistake(self, request) -> None:
+        """Need no repair request for a copying slip, e.g. a tidied typo or an invisible character inside it."""
+
+        for typed in ("zeker\ufeffder", "zekerste"):
+            with self.subTest(typed=typed):
+                request.reset_mock()
+                fix = self._fix().model_copy(update={"typed": typed})
+                self.assertEqual(self._regrade(request, [fix]), [self._fix()])
+
+    @mock.patch("lexifluent.openai_client.responses_api_request")
+    def test_failed_word_notes_never_discard_a_finished_correction(self, request) -> None:
+        """Keep the grade and the sound notes, e.g. when each repair fails again or the provider reaches its limit."""
+
+        good = self._fix()
+        bad = good.model_copy(update={"typed": "invented", "learning_text": ["fietsen"], "reference_text": ["bicycles"],
+                                      "intended": learning.Lexeme(lemma="fiets", meaning="bicycle", part_of_speech="noun")})
+        again = learning.Corrections(vocabulary=[bad, good])
+        limit = ai_http.RequestError("OpenAI request failed with HTTP 429", status=429)
+        empty = openai_client.StructuredOutputError("OpenAI did not return valid structured JSON.")
+        for replies in ((limit,), (empty,), (again, limit), (again, again)):
+            with self.subTest(replies=[type(reply).__name__ for reply in replies]):
+                request.reset_mock()
+                self.assertEqual(self._regrade(request, [good, bad], *replies), [good])
+        repair = json.loads(request.call_args.args[1]["input"])
+        self.assertIn("'invented'", repair["previous_rejection"])
 
     def test_due_failed_word_is_not_hidden_by_cached_new_questions(self) -> None:
         """Keep caching subordinate to spaced review; e.g. newly discovered veilig cannot be starved by a stock of easy unseen words."""
