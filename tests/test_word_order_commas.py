@@ -96,7 +96,7 @@ class CommaTests(unittest.TestCase):
         self.assertEqual(draft.punctuate([[0, 1, 8, 3, 5, 6, 7]]), [[0, 1, 8, 3, 5, 6, 7]])
 
     def test_misplaced_and_missing_commas(self):
-        """Ask about a comma in a new place, but grade a missing one at once."""
+        """Let the judge decide about a comma in a new place and about one that was left out."""
 
         row = self.open(_HOME)
         exact, early = list(range(8)), [0, 1, 2, 4, 3, 5, 6, 7]
@@ -108,22 +108,35 @@ class CommaTests(unittest.TestCase):
         grade = word_order.Grade.model_validate_json(result["grade_json"])
         self.assertEqual((result["outcome"], grade.partial, grade.solution), ("wrong", 7 / 8, exact))
 
-        row = self.open(_HOME)
         without = [0, 1, 2, 3, 5, 6, 7]
-        self.assertFalse(self.engine.needs_review(row, without))
-        grade = word_order.Grade.model_validate_json(self.db.word_order.answer(row["id"], without, 900)["grade_json"])
-        self.assertEqual((grade.correct, grade.omitted, grade.excluded), (False, [4], []))
+        for optional, outcome in ((True, "correct"), (False, "wrong"), (None, "wrong")):
+            with self.subTest(optional=optional):
+                row = self.open(_HOME)
+                self.assertTrue(self.engine.needs_review(row, without))
+                reply = dict(side_effect=OSError("offline")) if optional is None else dict(return_value=optional)
+                with mock.patch.object(self.provider, "judge", **reply):
+                    result = self.engine.check(row, without, 900)
+                grade = word_order.Grade.model_validate_json(result["grade_json"])
+                self.assertEqual((result["outcome"], grade.unjudged), (outcome, optional is None))
+                self.assertEqual((grade.partial, grade.omitted, grade.excluded), (1.0, [], []) if optional else (7 / 8, [4], []))
+                self.assertEqual(result["validation_json"], row["validation_json"])
+        # A missing word or an extra block is graded at once, whatever happened to the comma.
+        for blocks in (without[:-1], [*without, 8], [4]):
+            self.assertFalse(self.engine.needs_review(row, blocks))
 
     def test_judge_reads_the_commas_that_the_learner_placed(self):
-        """Attach each comma to the word before it, e.g. after a clause moved to the front."""
+        """Attach each comma to the word before it, and show a sentence without one as it is."""
 
         draft = _proposal(_HOME).as_draft("nl")
         reply = {"output_text": json.dumps(dict(corrected="", reason="", valid=True))}
         with mock.patch("lexifluent.openai_client.responses_api_request", return_value=reply) as call:
-            word_order_generate.Generator(pair=self.db.pair).judge(draft, [5, 6, 7, 4, 1, 0, 2, 3])
-        document = json.loads(call.call_args.args[1]["input"])
-        self.assertEqual(document["model_sentence"], "ik blijf vandaag thuis, omdat het regent")
-        self.assertEqual(document["learner_sentence"], "omdat het regent, blijf ik vandaag thuis")
+            for order in ([5, 6, 7, 4, 1, 0, 2, 3], [0, 1, 2, 3, 5, 6, 7]):
+                word_order_generate.Generator(pair=self.db.pair).judge(draft, order)
+        documents = [json.loads(sent.args[1]["input"]) for sent in call.call_args_list]
+        self.assertEqual({document["model_sentence"] for document in documents}, {"ik blijf vandaag thuis, omdat het regent"})
+        self.assertEqual([document["learner_sentence"] for document in documents],
+                         ["omdat het regent, blijf ik vandaag thuis", "ik blijf vandaag thuis omdat het regent"])
+        self.assertIn("omdat, want or maar, is optional", call.call_args.args[1]["instructions"])
 
     def test_equal_commas_can_trade_places(self):
         """Accept either comma around a relative clause, without a review or a replay."""

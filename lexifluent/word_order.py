@@ -223,8 +223,8 @@ class Verdict(practice.Content):
         return [[swap.get(idx, idx) for idx in order] for swap in swaps for order in self.orders]
 
     def leaves_open(self, draft: Draft, selected: list[int]) -> bool:
-        """Spot the right blocks in an order nobody has judged, e.g. an adverb moved behind the verb."""
-        return selected not in self.solutions(draft) and sorted(selected) == list(range(len(draft.tiles)))
+        """Spot the right words in a sentence nobody has judged, e.g. with a moved adverb or without its comma."""
+        return selected not in self.solutions(draft) and set(draft.words) <= set(selected) <= set(range(len(draft.tiles)))
 
     def check_solution(self, draft: Draft) -> None:
         """Require the writer's order before revealing it, e.g. an alternative alone cannot unlock review."""

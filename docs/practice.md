@@ -1372,11 +1372,16 @@ blocks and early vocabulary review.
 
 From 0.9.32, a comma is a block of its own in both modes. In *ik blijf thuis, omdat
 het regent*, the block *thuis* no longer shows that the clause ends there, so
-you decide where the comma goes. Every comma block belongs in the sentence, and an
-extra block never contains a comma. If you leave one out, it counts as a missing
-block, even where the comma would be optional in ordinary writing. In a sentence
+you decide where the comma goes. An extra block never contains a comma. In a sentence
 with two commas, it does not matter which of them you use first. A decimal
 comma, as in *3,5 euro*, stays inside its block.
+
+From 0.9.33, you can leave out a comma that is optional. *Ik blijf thuis omdat het
+regent* is correct too, and the feedback shows the sentence with its comma. A comma
+that the language requires still counts as a missing block, such as the one before *weil* in
+German, or before a Dutch relative clause that only adds a detail: *krentenbollen, die
+bovendien vers zijn*. An AI request [decides](#how-sentences-are-prepared-and-checked)
+which of the two it is.
 
 Exercises saved by earlier versions were converted, including unfinished rounds
 and prepared questions. Their scores did not change.
@@ -1433,12 +1438,12 @@ order must use each required block exactly once.
 
 **Check answer** compares your sentence with the reviewed orders on your
 computer, so most results appear at once. Preparation often reviews only one
-order, although several can be right. If you used exactly the required blocks
-in an order that was not reviewed, a short AI request decides whether it is
-correct too. For example, *Die Schwester brachte damals den Kuchen* is as good
-as *Damals brachte die Schwester den Kuchen*. The request also covers the commas: *omdat het
+order, although several can be right. If you used exactly the required words
+in an order that was not reviewed, or if you moved or left out a comma, a short
+AI request decides whether your sentence is correct too. For example, *Die Schwester
+brachte damals den Kuchen* is as good as *Damals brachte die Schwester den Kuchen*. The request also covers the commas: *omdat het
 regent, blijf ik thuis* is accepted, but a comma between a verb and its subject is
-not. The blocks stay locked while you
+not. If no provider answers, a left-out comma counts as missing. The blocks stay locked while you
 wait, for up to 45 seconds. An approval counts for that answer only and does
 not change the exercise. If no provider answers, only the reviewed orders
 count, and the feedback says that your order may be valid too.
