@@ -1345,7 +1345,7 @@ fronted clauses, embedded clauses and coordination.
 The generator requests 5–10 solution tiles for Word order and 4–7 for
 Phrase and clause order, plus exactly the selected number of extra blocks.
 [Commas](#commas-as-blocks) do not count towards these numbers.
-The reference text must translate the sentence. Newly generated exercises
+The reference text must be a natural translation of the sentence. Newly generated exercises
 are rejected locally if the translation just copies the original, even
 with different case or punctuation. German clauses with *weil*, *obwohl*
 or *sodass* also need a comma in the sentence. German phrase rounds check
@@ -1430,7 +1430,11 @@ Lexifluent maps the returned text to block IDs locally. The solver must
 reproduce the writer’s full sentence before another request checks grammar
 and aligns the two languages. The reviewer separately checks whether the
 situation makes sense and whether the target form expresses the saved
-word and meaning. Either issue can veto a fluent translation. That check
+word and meaning. From 0.9.34, it also checks that a native speaker would word
+the translation that way. *Saffron, which remains scarce, therefore costs more* is
+grammatical but stiff, and *Saffron remains scarce, so it costs more* is natural.
+Any of these issues rejects the exercise, and the writer gets the reason for its
+revision. Exercises approved by earlier versions stay in use. That check
 costs additional provider quota.
 Each proposed alternative needs its own approval. If another set of blocks
 also works, the exercise is ambiguous and gets rejected. Every accepted

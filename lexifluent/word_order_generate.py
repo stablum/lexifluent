@@ -72,10 +72,11 @@ class Solution(practice.Content):
 
 
 class BuildAudit(sentence_practice.AuditDecision):
-    """Assess the situation and saved word separately from alignment, e.g. a fluent but absurd contrast."""
+    """Assess the situation, saved word and translation style apart from alignment, e.g. a fluent but absurd contrast."""
 
     situation_issue: str
     target_issue: str
+    reference_issue: str
 
 
 class OrderReview(practice.Content):
@@ -106,7 +107,10 @@ class Generator(practice_ai.StructuredGenerator):
             "Give every target its own event and wording. Never reuse or slightly change the sentence of another target "
             "or of its recent_examples. "
             f"Split the statement into {minimum} to {maximum} <learning> tiles in reading order. "
-            "Then translate the joined tiles to <reference>. Put ONLY that complete <reference> translation in reference_text. "
+            "Then translate the joined tiles into natural <reference>, worded as a native speaker would say it. Keep every "
+            "detail, but use the word order and connecting words that <reference> prefers instead of copying those of <learning>. "
+            "If only stiff wording keeps every detail, rewrite the statement first. "
+            "Put ONLY that complete <reference> translation in reference_text. "
             "Do not repeat the <learning> sentence there or give instructions to the learner. "
             "Each tile is one array item. Count the items before answering. If there are too many, combine adjacent "
             "words into meaningful groups or shorten the statement and update its translation. Never drop words. "
@@ -296,8 +300,14 @@ class Generator(practice_ai.StructuredGenerator):
             "not make an unlikely situation natural. In target_issue identify any target_form that is not "
             "the supplied lemma or a genuine inflection in the supplied sense. Check the word in context. "
             "A target can be part of a larger tile. For example, Freund in Mein Freund is a complete noun "
-            "target even though the possessive belongs to the same tile. Use an empty string in each "
-            "field where there is no issue. Either issue requires rejection. "
+            "target even though the possessive belongs to the same tile. "
+            "Then read the <reference> sentence on its own, as if there were no <learning> sentence. In reference_issue quote "
+            "any wording that a native speaker would not use in everyday conversation, and give a natural wording. Look for "
+            "word order copied from <learning>, unnatural word combinations, and stiff or bookish connections, such as 'The "
+            "shop, which is small, therefore closes early' instead of 'The shop is small, so it closes early'. "
+            "A grammatical and faithful sentence can still have this issue. "
+            "Do not object to a plain sentence or to a mere preference between natural wordings. "
+            "Use an empty string in each field where there is no issue. Any issue requires rejection. "
             "Check the main <learning> sentence for natural grammar, punctuation and exact equivalence with the "
             "<reference> sentence. Reject even one missing or changed adjective, qualifier, negation or detail. "
             "Reject a forced connection between clauses. For example, a cloth lying here despite someone leaving "
@@ -315,7 +325,8 @@ class Generator(practice_ai.StructuredGenerator):
         for key in questions:
             decision = getattr(review, key)
             verdict = verdicts[key]
-            issue = decision.situation_issue.strip() or decision.target_issue.strip()
+            issues = (decision.situation_issue, decision.target_issue, decision.reference_issue)
+            issue = " ".join(filter(None, map(str.strip, issues)))
             if decision.valid and not issue:
                 draft = drafts[key]
                 try:

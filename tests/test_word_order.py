@@ -251,7 +251,7 @@ class OrderTests(unittest.TestCase):
         tiles = draft.prompt_blocks[:len(draft.tiles)]
         alt = tiles[1:] + tiles[:1]
         result = {"q_1": dict(rejection="", orders=[tiles, alt])}
-        incomplete = dict(valid=True, reason="", situation_issue="", target_issue="",
+        incomplete = dict(valid=True, reason="", situation_issue="", target_issue="", reference_issue="",
                           links=[dict(learning_text=["ik"], reference_text=["I"])])
         with (
             mock.patch("lexifluent.word_order_generate.random.shuffle", lambda bank: bank.reverse()),
@@ -270,6 +270,7 @@ class OrderTests(unittest.TestCase):
             order = solve["text"]["format"]["schema"]["$defs"]["q_1"]["properties"]["orders"]["items"]
             self.assertEqual(order["items"]["enum"], blind["blocks"])
             self.assertEqual(order["minItems"], len(tiles))
+            self.assertIn("read the English sentence on its own, as if there were no Dutch sentence", review["instructions"])
             confirmed = json.loads(review["input"])["questions"]["q_1"]
             self.assertEqual(confirmed["learning_text"], draft.learning_text)
             self.assertEqual((confirmed["lemma"], confirmed["meaning"], confirmed["target_form"]),
@@ -280,13 +281,18 @@ class OrderTests(unittest.TestCase):
             verdict, = audit_bank()
             verdict.check(draft)
             self.assertEqual(verdict.orders, [list(range(len(tiles)))])
-            for field in ("situation_issue", "target_issue"):
+            for field in ("situation_issue", "target_issue", "reference_issue"):
                 with self.subTest(field=field):
                     audit["q_1"] = dict(incomplete, **{field: "Unsupported detail"})
                     call.side_effect = [{"output_text": json.dumps(obj)} for obj in (result, audit)]
                     verdict, = audit_bank()
                     self.assertFalse(verdict.valid)
                     self.assertEqual(verdict.reason, "Unsupported detail")
+            # The writer gets one revision, so it has to hear about every problem at once.
+            audit["q_1"] = dict(incomplete, situation_issue="Odd event.", reference_issue="Stiff wording.")
+            call.side_effect = [{"output_text": json.dumps(obj)} for obj in (result, audit)]
+            verdict, = audit_bank()
+            self.assertEqual(verdict.reason, "Odd event. Stiff wording.")
 
     def test_structural_repair_keeps_word_and_pattern_within_budget(self):
         """A duplicated tile gets one targeted retry, e.g. no third draft for a one-question round."""
