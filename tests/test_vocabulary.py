@@ -218,6 +218,8 @@ class VocabularyTests(unittest.TestCase):
         self.assertEqual(sent["sentence"], {"1": "Ik", "2": "liep,", "3": "liep", "4": "naar", "5": "huis."})
         self.assertEqual(sent['reference_text'], {"1": "Andai", "2": "a", "3": "casa."})
         self.assertIn('expression_meaning and note in Italian', payload['instructions'])
+        # Without this test, "een vuurwapen trekken" was saved as an expression beside trekken.
+        self.assertIn('swapping the noun', payload['instructions'])
         self.assertNotIn("video.mkv", json.dumps(payload))
         request.return_value = {"output_text": json.dumps(aligned._replace(reference_tokens=(1, 4))._asdict())}
         self.assertEqual(self._translator.translate(ctx.document()), MEANING._replace(term_tokens=(3,)))

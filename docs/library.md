@@ -1183,12 +1183,17 @@ its term.
 | **dusver** in *tot dusver* | **dusver** and **tot dusver** |
 | **deden** in *mijn schouders deden pijn* | **doen** and **pijn doen** |
 | **liep** in *ik liep naar huis* | **lopen** |
+| **trok** in *hij trok een vuurwapen* | **trekken**, because the object is not fixed |
 
 A piece that only completes a larger unit, such as a particle, always becomes
 that unit. A word with its own meaning is saved by itself. If it is also part of
 an idiom or another fixed expression, that expression becomes a second entry with
 its own meaning and [practice schedule](practice.md#adaptive-vocabulary-practice).
 Such a click counts for both terms, but once in the total above the table.
+A verb with an ordinary object, subject or place is not an expression: you can
+also draw *een mes* or *een zwaard*, and **trekken** keeps its meaning. Since
+version 0.9.30 the lookup is told to test this by swapping the noun. The rule
+applies to new clicks, and expressions saved earlier are not looked up again.
 Until its translation is ready, and if it fails, a click is listed under its spelling.
 
 Entries saved before version 0.9.23 are regrouped when the library first opens.

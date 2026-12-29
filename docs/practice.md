@@ -303,7 +303,8 @@ scope claims and retries to compounds without processing unrelated answer jobs.
 
 Reviewed cleanup uses `db.vocab.repair` for established spelling or dictionary-form
 corrections, preserving review state, and original evidence in a repair journal.
-If the corrected term already exists, both histories and schedules are combined. Only entries with no trustworthy single-word correction use
+If the corrected term already exists, both histories and schedules are combined. Only entries with no trustworthy single-word correction, and
+expressions that are merely a verb with an ordinary object, use
 `db.remove_vocabulary`: their source links are archived in `vocab_exclusions`, they
 disappear from active vocabulary, and cached exercises using them are retired.
 Answered exercises and their timestamps are preserved. Automatic imports respect

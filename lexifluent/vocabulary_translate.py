@@ -16,7 +16,9 @@ from lexifluent import openai_client
 from lexifluent import vocabulary as words
 
 
-PROMPT_VERSION = 4  # Complete terms: older results stored expressions without their own meaning.
+# Complete terms: older results stored expressions without their own meaning. Raising this requests every saved expression
+# again at the user's cost, so a rule that only has to guide new clicks keeps the number.
+PROMPT_VERSION = 4
 
 
 def cache_digest(context: dict, model: str, prompt: int, reasoning: str) -> str:
@@ -46,8 +48,13 @@ def _instructions(source_code: str, target_code: str) -> str:
         "expression: when that lemma is used here inside a larger fixed expression worth learning as a whole, its dictionary "
         "form: an idiom, a verb with its fixed noun or preposition, or a set phrase (Dutch 'deden pijn' → pijn doen; English "
         "'threw in the towel' → throw in the towel). Use the infinitive, without a subject, sentence-specific words or "
-        "placeholders such as someone and something. Free combinations are not expressions: return an empty string for them, "
-        "and also when it would repeat the lemma. Never copy an excerpt of the sentence.\n"
+        "placeholders such as someone and something. Never copy an excerpt of the sentence. "
+        "A verb with an ordinary object, subject or place is a free combination, however common, and not an expression. "
+        "Test it by swapping the noun: if the verb keeps one of its own dictionary senses and other nouns of the same kind fit "
+        "just as well, return an empty string (Dutch 'trok een mes' is only trekken, since een zwaard fits too; English "
+        "'closed the window' is only close). A noun is fixed when swapping it loses the meaning, as in an idiom, or when the "
+        "verb says little without it (Dutch 'nam een besluit' → een besluit nemen). "
+        "Also return an empty string when the expression would repeat the lemma.\n"
         "lemma_meaning and expression_meaning: short dictionary glosses of lemma and expression (empty without an expression).\n"
         "The complete term is the expression if there is one, otherwise the lemma. meaning: the inflected translation of the "
         "complete term HERE, never the literal sense of a clicked piece. It is displayed as the highlighted translation, so "
