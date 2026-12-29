@@ -98,6 +98,9 @@ instead of the clicked spelling. If forms with separate schedules come together,
 are replayed in time order into one schedule. Unopened Sound alike questions about another
 form of the word are retired. Schema 9 records for each queued video whether its file has been
 [downloaded](library.md#pipeline-progress-and-diagnostics), so that a restart continues with the right step.
+Schema 10 gives the [commas](practice.md#commas-as-blocks) in saved Word order and Phrase and clause order
+exercises their own blocks. It renumbers the blocks in questions, open rounds, answers and
+unfinished drafts, and keeps every recorded score.
 
 The app tracks the schema independently in each SQLite catalog. On first
 opening an older schema, it takes a verified snapshot of committed data,

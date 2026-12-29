@@ -1344,6 +1344,7 @@ fronted clauses, embedded clauses and coordination.
 
 The generator requests 5–10 solution tiles for Word order and 4–7 for
 Phrase and clause order, plus exactly the selected number of extra blocks.
+[Commas](#commas-as-blocks) do not count towards these numbers.
 The reference text must translate the sentence. Newly generated exercises
 are rejected locally if the translation just copies the original, even
 with different case or punctuation. German clauses with *weil*, *obwohl*
@@ -1366,6 +1367,21 @@ reorder a selected block. Blocks stay lowercase while you solve, and the
 correction shows the original capitalization. Each mode has its own **Round
 options**, drafts, standby and progress. Options include round length, extra
 blocks and early vocabulary review.
+
+### Commas as blocks
+
+From 0.9.32, a comma is a block of its own in both modes. In *ik blijf thuis, omdat
+het regent*, the block *thuis* no longer shows that the clause ends there, so
+you decide where the comma goes. Every comma block belongs in the sentence, and an
+extra block never contains a comma. If you leave one out, it counts as a missing
+block, even where the comma would be optional in ordinary writing. In a sentence
+with two commas, it does not matter which of them you use first. A decimal
+comma, as in *3,5 euro*, stays inside its block.
+
+Exercises saved by earlier versions were converted, including unfinished rounds
+and prepared questions. Their scores did not change.
+
+### How sentences are prepared and checked
 
 When you request one to three distractors, the writer can supply one spare
 to replace a duplicate. The exercise still has exactly the requested number.
@@ -1400,7 +1416,10 @@ reused across round lengths when the vocabulary sense, mode, distractor
 count, provider configuration and prompt version still match.
 
 An independent solver reconstructs the sentence from shuffled block text
-without seeing the writer’s order. Each question has a separate response
+without seeing the writer’s order or its commas. Lexifluent puts each comma back if the
+same blocks still come before it. If an order moves a block across a comma, the
+comma may belong elsewhere, so that order is not stored. It is reviewed when you
+build it, as described below. Each question has a separate response
 slot restricted to its own bank and the required number of blocks.
 Lexifluent maps the returned text to block IDs locally. The solver must
 reproduce the writer’s full sentence before another request checks grammar
@@ -1417,7 +1436,9 @@ computer, so most results appear at once. Preparation often reviews only one
 order, although several can be right. If you used exactly the required blocks
 in an order that was not reviewed, a short AI request decides whether it is
 correct too. For example, *Die Schwester brachte damals den Kuchen* is as good
-as *Damals brachte die Schwester den Kuchen*. The blocks stay locked while you
+as *Damals brachte die Schwester den Kuchen*. The request also covers the commas: *omdat het
+regent, blijf ik thuis* is accepted, but a comma between a verb and its subject is
+not. The blocks stay locked while you
 wait, for up to 45 seconds. An approval counts for that answer only and does
 not change the exercise. If no provider answers, only the reviewed orders
 count, and the feedback says that your order may be valid too.

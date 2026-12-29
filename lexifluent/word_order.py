@@ -1,7 +1,8 @@
 """Define bilingual sentence-building questions and instant, alternative-aware grading."""
 
+from collections import abc
 import enum
-from itertools import pairwise
+from itertools import chain, pairwise, permutations
 import re
 
 import pydantic as pd
@@ -25,6 +26,9 @@ PATTERNS = {
 
 # Share of words two sentences may have in common. In stored exercises, different sentences stay below one half.
 _SAME = 0.6
+
+# A comma is a block of its own, because one behind a word, e.g. "thuis,", would show where the clause ends.
+COMMA = ","
 
 
 class Variant(enum.StrEnum):
@@ -82,18 +86,35 @@ class Proposal(practice.Content):
     target_form: str = pd.Field(min_length=1, max_length=80)
 
     def as_draft(self, language: str) -> "Draft":
-        """Build the displayed sentence from its tiles, including sentence-initial Dutch IJ."""
+        """Build the displayed sentence and its blocks, including sentence-initial Dutch IJ and separate commas."""
 
-        text = " ".join(self.tiles).rstrip(".!? ")
+        data = self.model_dump(exclude={"learning_text"})
+        data["tiles"] = list(chain.from_iterable(cut_commas(self.tiles)))
+        for extra in data["extras"]:
+            extra["text"] = without_commas(extra["text"])
+        text = join(data["tiles"]).rstrip(".!? ")
         initial = 2 if language == "nl" and text.casefold().startswith("ij") else 1
         sentence = text[:initial].upper() + text[initial:] + "."
-        return Draft(learning_text=sentence, **self.model_dump(exclude={"learning_text"}))
+        return Draft(learning_text=sentence, **data)
 
 
 class Draft(Proposal):
     """Keep the verified full sentence for review, e.g. replay or read-aloud after solving."""
 
+    tiles: list[str] = pd.Field(min_length=4)  # Commas come on top of the variant's tile limits.
     learning_text: str = pd.Field(min_length=12, max_length=330)
+
+    @property
+    def words(self) -> list[int]:
+        """Identify the solution blocks that hold words, e.g. to count them or to ask a solver about them."""
+
+        return [idx for idx, tile in enumerate(self.tiles) if tile != COMMA]
+
+    @property
+    def attached(self) -> list[str]:
+        """Show an AI model whole phrases with their commas, e.g. 'na het feest,'."""
+
+        return "\n".join(self.tiles).replace(f"\n{COMMA}", COMMA).split("\n")
 
     @property
     def bank(self) -> list[str]:
@@ -107,6 +128,30 @@ class Draft(Proposal):
 
         return [block.lower() for block in self.bank]
 
+    def rewrite(self) -> dict:
+        """Return a rejected draft in its writer's own format, e.g. with 'thuis,' as one tile."""
+
+        return dict(self.model_dump(exclude={"learning_text"}), tiles=self.attached)
+
+    def punctuate(self, orders: list[list[int]]) -> list[list[int]]:
+        """Put the commas into orders of the other blocks, e.g. after a solver arranged only the words.
+
+        An order that moves a block across a comma is left out, because the comma may then belong elsewhere.
+        Practice reviews such an order if a learner builds it. An order with a wrong block stays, since it can
+        reveal an ambiguous exercise.
+        """
+
+        result = []
+        for order in orders:
+            full = order.copy()
+            for idx, tile in enumerate(self.tiles):
+                # Block IDs are positions in the writer's sentence, so this comma still follows the same blocks.
+                if tile == COMMA and set(full[:idx]) == set(range(idx)):
+                    full.insert(idx, idx)
+            if len(full) == len(self.tiles) or sorted(order) != self.words:
+                result.append(full)
+        return result
+
     def repeats(self, other: "Draft") -> bool:
         """Spot one sentence written for two words, e.g. only the weekday or the saved word was swapped."""
 
@@ -119,18 +164,22 @@ class Draft(Proposal):
 
         phrases = opts.variant == Variant.PHRASES
         minimum, maximum = opts.variant.tile_limits
-        if self.word_id != word_id or self.pattern not in opts.variant.patterns or not minimum <= len(self.tiles) <= maximum:
+        words = [self.tiles[idx] for idx in self.words]
+        if self.word_id != word_id or self.pattern not in opts.variant.patterns or not minimum <= len(words) <= maximum:
             raise ValueError("Sentence builder targets, patterns or tile counts do not match")
         if len(self.extras) != opts.extras:
             raise ValueError(f"Supply {opts.extras} distinct distractors that differ from every solution block.")
-        labels = [normalized(tile) for tile in self.bank]
+        if COMMA in (self.tiles[0], self.tiles[-1]):
+            raise ValueError("Use commas only between the tiles of the sentence.")
+        bank = words + [extra.text for extra in self.extras]
+        labels = [normalized(tile) for tile in bank]
         limit = 95 if phrases else 60
         if (not all(labels) or len(set(labels)) != len(labels)
-                or any(len(tile) > limit or tile != tile.strip() or '\n' in tile for tile in self.bank)):
+                or any(len(tile) > limit or tile != tile.strip() or '\n' in tile for tile in bank)):
             raise ValueError("Each block needs distinct, readable text")
         if phrases:
             lengths = [len(label.split()) for label in labels]
-            if min(lengths) < 2 or sum(length >= 3 for length in lengths[:len(self.tiles)]) < 2:
+            if min(lengths) < 2 or sum(length >= 3 for length in lengths[:len(words)]) < 2:
                 raise ValueError("Use multiword constituents throughout, with at least two solution blocks of three words or more")
         if normalized(self.learning_text) != normalized(" ".join(self.tiles)):
             raise ValueError("The source blocks do not reconstruct the learning-language sentence")
@@ -166,9 +215,16 @@ class Verdict(practice.Content):
     reason: str
     orders: list[list[int]] = pd.Field(max_length=24)
 
+    def solutions(self, draft: Draft) -> list[list[int]]:
+        """Let equal commas trade places, e.g. either one can open a relative clause and the other close it."""
+
+        commas = [idx for idx, tile in enumerate(draft.tiles) if tile == COMMA]
+        swaps = [dict(zip(commas, order, strict=True)) for order in permutations(commas)]
+        return [[swap.get(idx, idx) for idx in order] for swap in swaps for order in self.orders]
+
     def leaves_open(self, draft: Draft, selected: list[int]) -> bool:
         """Spot the right blocks in an order nobody has judged, e.g. an adverb moved behind the verb."""
-        return selected not in self.orders and sorted(selected) == list(range(len(draft.tiles)))
+        return selected not in self.solutions(draft) and sorted(selected) == list(range(len(draft.tiles)))
 
     def check_solution(self, draft: Draft) -> None:
         """Require the writer's order before revealing it, e.g. an alternative alone cannot unlock review."""
@@ -213,6 +269,25 @@ def normalized(text: str) -> str:
     return " ".join(re.findall(r"\w+", text.casefold()))
 
 
+def cut_commas(tiles: list[str]) -> list[list[str]]:
+    """Cut each tile at its commas, e.g. 'thuis,' gives 'thuis' and ',' while '3,5 euro' stays whole."""
+
+    return [[part for part in re.split(r"\s*(,)(?=\s|$)\s*", tile) if part] for tile in tiles]
+
+
+def without_commas(text: str) -> str:
+    """Clear an extra block of commas, which would give away that it replaces the end of a clause."""
+
+    parts, = cut_commas([text])
+    return " ".join(part for part in parts if part != COMMA)
+
+
+def join(blocks: abc.Iterable[str]) -> str:
+    """Read blocks as running text, e.g. 'thuis', ',' and 'omdat' give 'thuis, omdat'."""
+
+    return " ".join(blocks).replace(f" {COMMA}", COMMA)
+
+
 def grade(draft: Draft, verdict: Verdict, selected: list[int]) -> Grade:
     """Choose the closest approved ordering and score the relative order of the blocks."""
 
@@ -220,8 +295,8 @@ def grade(draft: Draft, verdict: Verdict, selected: list[int]) -> Grade:
             or any(type(idx) is not int or not 0 <= idx < len(draft.bank) for idx in selected)):
         raise ValueError("The submitted blocks are missing or invalid")
     # Use LCS first so the animation preserves the largest possible ordered subsequence.
-    solution = min(verdict.orders, key=lambda order: (-LCSseq.similarity(selected, order),
-                                                     Levenshtein.distance(selected, order), order))
+    solution = min(verdict.solutions(draft), key=lambda order: (-LCSseq.similarity(selected, order),
+                                                                Levenshtein.distance(selected, order), order))
     return Grade(correct=selected == solution, partial=LCSseq.normalized_similarity(selected, solution),
                  solution=solution, omitted=[idx for idx in solution if idx not in selected],
                  excluded=[idx for idx in selected if idx not in solution])

@@ -69,9 +69,10 @@ class PerformanceTests(unittest.TestCase):
                          pattern=target["pattern"], reference_text="Legge il libro perché le piace lo stile.",
                          tiles=tiles, extras=extras, explanation="Il verbo va alla fine della subordinata.")]}
             elif "blocks" in (q := next(iter(doc["questions"].values()))):
-                self.assertCountEqual(q["blocks"], [t.lower() for t in tiles] + ["er", "obwohl"])
+                words = [t.lower().strip(",") for t in tiles]
+                self.assertCountEqual(q["blocks"], words + ["er", "obwohl"])
                 self.assertEqual((q["use"], q["leave_out"]), (len(tiles), 2))
-                result = {next(iter(doc["questions"])): dict(rejection="", orders=[[t.lower() for t in tiles]])}
+                result = {next(iter(doc["questions"])): dict(rejection="", orders=[words])}
             else:
                 result = _confirm(doc["questions"])
             return json.dumps({"choices": [{"message": {"content": json.dumps(result)}}]}).encode()
@@ -92,7 +93,8 @@ class PerformanceTests(unittest.TestCase):
         practice_fixtures.seed(self.db, [("hart", "duro", "Der Stein ist hart.")])
         correct = "Der Stein ist hart, weil er lange im Wasser lag."
         wrong = "Der Stein hart, weil er ist im Wasser lange lag."
-        replies = iter([wrong.lower().split(), correct.lower().split()])
+        # The solver gets the words without their commas.
+        replies = iter([text.lower().replace(",", "").split() for text in (wrong, correct)])
         reviews = []
 
         def respond(req, timeout):
@@ -107,7 +109,7 @@ class PerformanceTests(unittest.TestCase):
                           tiles=correct.split(), extras=extras, explanation="Il verbo ist segue il soggetto Der Stein.")]}
             elif "blocks" in (q := next(iter(doc["questions"].values()))):
                 reviews.append(q)
-                self.assertCountEqual(q["blocks"], correct.lower().split() + ["weich", "obwohl"])
+                self.assertCountEqual(q["blocks"], correct.lower().replace(",", "").split() + ["weich", "obwohl"])
                 result = {next(iter(doc["questions"])): dict(rejection="", orders=[next(replies)])}
             else:
                 result = _confirm(doc["questions"])
@@ -118,7 +120,7 @@ class PerformanceTests(unittest.TestCase):
         self.assertEqual(len(reviews), 2)
         row = self.db.word_order.current(session)
         self.assertEqual(json.loads(row["body_json"])["learning_text"], correct)
-        answer = self.db.word_order.answer(row["id"], list(range(10)), 800)
+        answer = self.db.word_order.answer(row["id"], list(range(11)), 800)
         self.assertEqual(answer["outcome"], "correct")
         self.assertEqual(json.loads(answer["grade_json"])["partial"], 1.0)
 
@@ -170,7 +172,7 @@ class PerformanceTests(unittest.TestCase):
             call.return_value = {"output_text": json.dumps({"questions": [draft]})}
             result, = generator.generate([{"word_id": 13}], opts)
         result.check(13, opts, language="de")
-        self.assertEqual(result.bank, [*tiles, "am Morgen"])
+        self.assertEqual(result.bank, [*tiles[:2], "in den Garten", ",", tiles[3], "am Morgen"])
         self.assertEqual(result.learning_text, "Nach dem langen Gespräch ging die Lehrerin in den Garten, weil die Sonne schien.")
 
     def test_fallback_writer_and_reviewer(self):

@@ -179,7 +179,7 @@ class Service:
             except ValueError as exc:
                 row["quality_feedback"] = str(exc)
                 if draft.pattern == target["pattern"] and "previous_draft" not in target:
-                    row["previous_draft"] = draft.model_dump(exclude={"learning_text"})
+                    row["previous_draft"] = draft.rewrite()
                 continue
             row["pending"] = changes[row["lookup_id"]] = word_order.Pending(lexeme=practice.lexeme(row), draft=draft)
         if changes:
@@ -218,7 +218,7 @@ class Service:
                     changes[row["lookup_id"]] = None
                     del row["pending"]
                     row["quality_feedback"] = str(exc)
-                    row["previous_draft"] = item.draft.model_dump(exclude={"learning_text"})
+                    row["previous_draft"] = item.draft.rewrite()
             if changes:
                 self._db.word_order.checkpoint(opts, policy, changes)
         return ready

@@ -314,7 +314,7 @@ class Panel(QtWidgets.QWidget):
         self._answer.setText(draft.learning_text)
         self._answer.show()
         notes = [draft.explanation]
-        if grade.solution != list(range(len(draft.tiles))):
+        if [draft.bank[idx] for idx in grade.solution] != draft.tiles:  # Two commas may have traded places.
             notes.append(i18n.tr('This order also works.') if grade.correct else
                          i18n.tr('The replay uses the valid order closest to your submission.'))
         if grade.unjudged:

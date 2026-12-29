@@ -4,7 +4,7 @@ import json
 import random
 import time
 import uuid
-from itertools import permutations
+from itertools import chain, count, permutations
 
 from lexifluent import catalog
 from lexifluent import practice_stock
@@ -23,6 +23,72 @@ def add_pending(conn) -> None:
             PRIMARY KEY (lookup_id, variant, extras)
         )
     """)
+
+
+class _CommaCut:
+    """Translate saved block IDs once commas are blocks, e.g. 'thuis,' was block 1 and becomes 1 and 2."""
+
+    def __init__(self, draft: dict) -> None:
+        """Cut a stored draft in place, without validating it, so that an odd old exercise cannot stop the app."""
+
+        for extra in draft["extras"]:
+            extra["text"] = word_order.without_commas(extra["text"])
+        parts = word_order.cut_commas(draft["tiles"])
+        new = count()
+        self._ids = [[next(new) for _ in part] for part in (*parts, *([extra] for extra in draft["extras"]))]
+        draft["tiles"] = list(chain.from_iterable(parts))
+        self._draft = word_order.Draft.model_construct(tiles=draft["tiles"])
+
+    def blocks(self, ids: list[int]) -> list[int]:
+        """Keep the text that a learner built, e.g. a comma directly behind its former word."""
+
+        return [new for old in ids for new in self._ids[old]]
+
+    def _words(self, ids: list[int]) -> list[int]:
+        """Leave the commas out, because their old place says nothing about a changed order."""
+
+        tiles = self._draft.tiles
+        return [idx for idx in self.blocks(ids) if idx >= len(tiles) or tiles[idx] != word_order.COMMA]
+
+    def orders(self, orders: list[list[int]]) -> list[list[int]]:
+        """Keep the reviewed orders whose commas have a certain place, and always the writer's sentence."""
+
+        return self._draft.punctuate([self._words(order) for order in orders]) or [list(range(len(self._draft.tiles)))]
+
+    def tray(self, ids: list[int]) -> list[int]:
+        """Scatter the commas among the saved blocks, so that they do not show which words they followed."""
+
+        tray = self._words(ids)
+        for idx in set(self.blocks(ids)).difference(tray):
+            tray.insert(random.randrange(len(tray) + 1), idx)
+        return tray
+
+
+def split_commas(conn) -> None:
+    """Give commas in saved exercises their own blocks, e.g. in an unfinished round, without preparing it again."""
+
+    def dump(value) -> str:
+        """Store readable accents, like the exercises written by Pydantic."""
+        return json.dumps(value, ensure_ascii=False)
+
+    for key, body, validation in conn.execute("SELECT id,body_json,validation_json FROM word_order_questions").fetchall():
+        draft, verdict = json.loads(body), json.loads(validation)
+        cut = _CommaCut(draft)
+        verdict["orders"] = cut.orders(verdict["orders"])
+        conn.execute("UPDATE word_order_questions SET body_json=?,validation_json=? WHERE id=?", (dump(draft), dump(verdict), key))
+        for row in conn.execute("SELECT * FROM word_order_presentations WHERE question_id=?", (key,)).fetchall():
+            answer, grade = (json.loads(row[field] or "null") for field in ("answer_json", "grade_json"))
+            if grade:
+                grade.update({field: cut.blocks(grade[field]) for field in ("solution", "omitted", "excluded")})
+            conn.execute("UPDATE word_order_presentations SET tray_json=?,draft_json=?,answer_json=?,grade_json=? WHERE id=?",
+                         (dump(cut.tray(json.loads(row["tray_json"]))), dump(cut.blocks(json.loads(row["draft_json"]))),
+                          answer and dump(cut.blocks(answer)), grade and dump(grade), row["id"]))
+    for key, body in conn.execute("SELECT rowid,body_json FROM word_order_pending").fetchall():
+        pending = json.loads(body)
+        cut = _CommaCut(pending["draft"])
+        if solution := pending.get("solution"):
+            solution["orders"] = cut.orders(solution["orders"])
+        conn.execute("UPDATE word_order_pending SET body_json=? WHERE rowid=?", (dump(pending), key))
 
 
 _DROP_PENDING = "DELETE FROM word_order_pending WHERE lookup_id=? AND variant=? AND extras=?"
@@ -169,8 +235,10 @@ class WordOrderDb(catalog.Repo):
                 verdict = word_order.Verdict.model_validate_json(q["validation_json"])
                 tray = list(range(len(draft.bank)))
                 random.shuffle(tray)
-                slots = [pos for pos, block in enumerate(tray) if block < len(draft.tiles)]
-                accepted = {tuple(order) for order in verdict.orders}
+                # Compare only words, because a solved sentence with a misplaced comma would still give the order away.
+                words = draft.words
+                slots = [pos for pos, block in enumerate(tray) if block in words]
+                accepted = {tuple(block for block in order if block in words) for order in verdict.orders}
                 mixed = next(order for order in permutations([tray[pos] for pos in slots]) if order not in accepted)
                 for pos, block in zip(slots, mixed, strict=True):
                     tray[pos] = block

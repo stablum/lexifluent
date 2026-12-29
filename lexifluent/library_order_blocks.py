@@ -1,11 +1,13 @@
 """Native sentence blocks with drag placement and a diagram of corrected movement."""
 
+from itertools import cycle
 import math
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from lexifluent import library_theme
 from lexifluent import i18n
+from lexifluent import word_order
 
 
 _ROLE = QtCore.Qt.ItemDataRole.UserRole  # The block ID, followed by its color and whether it is being dragged.
@@ -15,6 +17,7 @@ _COLORS = (
     "#e5d189", "#b6c6fc", "#a9d2a8", "#f4abaa", "#9bd4d2", "#d6c1ae",
     "#ead59e", "#b6b5f4",
 )
+_COMMA = "#b8c7d9"  # Neutral, so that equal commas look equal and leave enough colors for the words.
 
 
 def chip_size(metrics, label: str, available: int) -> QtCore.QSize:
@@ -320,7 +323,8 @@ class Board(QtWidgets.QWidget):
         """Open a saved bank in its original random order and restore any unsent arrangement."""
 
         self._blocks, self._tray, self._selected = blocks, tray, selected.copy()
-        self._colors = {block: _COLORS[idx] for idx, block in enumerate(tray)}
+        colors = cycle(_COLORS)
+        self._colors = {block: _COMMA if blocks[block] == word_order.COMMA else next(colors) for block in tray}
         self._correction.hide()
         self._bank_label.show()
         self._bank.show()

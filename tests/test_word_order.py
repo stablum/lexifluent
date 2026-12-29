@@ -157,18 +157,18 @@ class OrderTests(unittest.TestCase):
                 self.assertEqual(result["validation_json"], row["validation_json"])
 
     def test_judge_compares_whole_sentences_and_decides_last(self):
-        """Send words rather than block numbers, without the comma that a moved block drags along."""
+        """Send words rather than block numbers, with the comma where the learner put it."""
 
         draft, = self.provider.generate([dict(word_id=1, lemma="lopen", pattern="subordinate")], word_order.Options())
-        draft.tiles[0] += ","
-        learner = "omdat mijn buurman graag wil lopen als het regent Ik blijf thuis"
+        draft.tiles.insert(1, word_order.COMMA)
+        learner = "omdat mijn buurman graag wil lopen als het regent, Ik blijf thuis"
         for valid in (True, False):
             reply = dict(corrected=draft.learning_text, reason="Both verbs are in place.", valid=valid)
             with mock.patch("lexifluent.openai_client.responses_api_request", return_value={"output_text": json.dumps(reply)}) as call:
                 judge = word_order_generate.Generator(pair=self.db.pair).judge
-                self.assertEqual(judge(draft, [1, 2, 3, 4, 0]), valid)
+                self.assertEqual(judge(draft, [2, 3, 4, 5, 1, 0]), valid)
         payload = call.call_args.args[1]
-        model = "Ik blijf thuis omdat mijn buurman graag wil lopen als het regent"
+        model = "Ik blijf thuis, omdat mijn buurman graag wil lopen als het regent"
         self.assertEqual(json.loads(payload["input"]), dict(reference_text=draft.reference_text, model_sentence=model, learner_sentence=learner))
         self.assertEqual(list(payload["text"]["format"]["schema"]["properties"]), ["corrected", "reason", "valid"])
         self.assertIn("Dutch main clause exactly one phrase", payload["instructions"])
