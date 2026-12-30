@@ -9,7 +9,7 @@ from lexifluent import catalog
 from lexifluent import correction_queue
 
 
-_KINDS = ("sentence", "verb")
+KINDS = ("sentence", "verb")
 SCHEMA = "\n".join(f"""
 CREATE TABLE IF NOT EXISTS {kind}_checks (
     presentation_id INTEGER PRIMARY KEY REFERENCES {kind}_presentations(id),
@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS {kind}_feedback_views (
     presentation_id INTEGER PRIMARY KEY REFERENCES {kind}_presentations(id),
     viewed_at REAL NOT NULL
 );
-""" for kind in _KINDS)
+""" for kind in KINDS)
 
 
 def enqueue(conn, kind: str, presentation_id: int) -> None:

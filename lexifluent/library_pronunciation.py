@@ -58,6 +58,12 @@ class RoundAudio(QtCore.QObject):
         self._round, self._resume = key, None
         return True
 
+    def renew(self, track, session) -> None:
+        """Record again for a round that kept its identity, e.g. after five words joined the open quiz."""
+
+        if self._round == (track, session):
+            self.invalidate()
+
     def invalidate(self) -> None:
         """Discard an obsolete render while keeping its already published cache entries."""
 
@@ -305,6 +311,11 @@ class Controls(QtWidgets.QWidget):
 
         if self._round.bind(track, session) and session:
             self.round_opened.emit()
+
+    def round_prepared(self, track, session) -> None:
+        """Include the questions that a longer round has gained, e.g. before reading them automatically."""
+
+        self._round.renew(track, session)
 
     def before_question(self, track, session, resume) -> bool:
         """With autoplay on, require both prompt and answer audio before a question appears."""

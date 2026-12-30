@@ -28,6 +28,7 @@ from lexifluent import written_review_db
 from lexifluent import listening_db
 from lexifluent import comprehension_db
 from lexifluent import practice_ready
+from lexifluent import practice_resize
 from lexifluent import practice_stock
 from lexifluent import word_reviews
 from lexifluent import word_order_db
@@ -97,6 +98,7 @@ class LibraryDb(
         self.word_order = word_order_db.WordOrderDb(self.catalog)
         self.stock = practice_stock.StockDb(self.catalog)
         self.prep = practice_ready.PrepDb(self.catalog)  # Preparation leases and saved-round checks.
+        self.resize = practice_resize.ResizeDb(self.catalog)
 
     @classmethod
     def at_root(cls, root: Path) -> LibraryDb:

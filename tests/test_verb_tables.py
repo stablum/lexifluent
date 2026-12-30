@@ -20,6 +20,7 @@ from PySide6 import QtWidgets
 import shiboken6
 
 from tests import practice_fixtures
+from lexifluent import exercise_options
 from lexifluent import language_pairs
 from lexifluent import library_db
 from lexifluent import library_exercise_options
@@ -237,6 +238,20 @@ class TableFlow(unittest.TestCase):
         self.assertEqual(table._cells[2].text().lower(), "h")
         table._cells[2].setText("hebt\n")
         self.assertEqual(table.toPlainText(), "heb\nhebt\nhebt\n\n\n\n")
+
+    def test_a_half_filled_table_survives_a_shorter_round(self) -> None:
+        """Change the number of tables while typing, e.g. from two to one."""
+
+        _view, panel = self._open()
+        session, ident = panel.round_id, panel._run.row["id"]
+        self._type("heb", "hebt")
+        exercise_options.Store(self.db, _TRACK).change(self.options.model_copy(update={"count": 1}))
+        panel._view.options.reload()
+        panel.renew()
+        self._wait(lambda: panel._run.row is not None)
+        self.assertEqual((panel.round_id, panel._run.row["id"]), (session, ident))
+        self.assertEqual(self.db.verb.summary(session)["planned"], 1)
+        self.assertEqual(panel._view.card.editor.toPlainText(), "heb\nhebt\n\n\n\n\n")
 
     def test_a_saved_attempt_survives_a_restart(self) -> None:
         """Reopen a submitted table that was not graded yet, e.g. after the app was closed."""

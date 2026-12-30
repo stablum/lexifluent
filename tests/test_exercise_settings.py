@@ -310,11 +310,11 @@ class RoundTests(_Case):
         return self.quiz.round_id
 
     def test_open_round_follows_a_change_once(self) -> None:
-        """Replace a started round of three by one of two and keep the given answer."""
+        """Replace a started round after a change of its content and keep the given answer."""
 
         first = self._open()
         self.quiz._answers._buttons[self.quiz._current["correct_idx"]].click()
-        self._change(count=2)
+        self._change(count=2, include_early=True)
         self.assertEqual(self.quiz._controls.fields["count"].value(), 2)
         self.view.show()
         self._wait(lambda: self.quiz.round_id != first and self.quiz._current is not None)
@@ -330,7 +330,7 @@ class RoundTests(_Case):
         """Offer the earlier round after a failure and do not retry on every visit."""
 
         first = self._open()
-        self._change(count=2)
+        self._change(count=4)
         with mock.patch.object(self.engine, "start", side_effect=RuntimeError("offline")) as start:
             self.view.show()
             self._wait(lambda: self.quiz._next.text() == "Resume round")
@@ -349,13 +349,13 @@ class RoundTests(_Case):
         self.view._sequence.restart()
         first = self._open()
         self.assertEqual(self.view._sequence.round_for(TRACK), first)
-        self._change(count=2)
+        self._change(count=4)
         with mock.patch.object(self.engine, "start", side_effect=RuntimeError("offline")):
             self.view.show()
             self._wait(lambda: self.quiz._next.text() == "Resume round")
         self.quiz._next.click()
         self.assertEqual(self.view._sequence.round_for(TRACK), first)
-        self._change(count=4)
+        self._change(include_early=True)
         self.view.show()
         self._wait(lambda: self.quiz.round_id != first and self.quiz._current is not None)
         self.assertEqual(self.db.practice.summary(self.quiz.round_id)["planned"], 4)
@@ -405,8 +405,8 @@ class RoundTests(_Case):
         page.fields[TRACK]["count"].setValue(2)
         tabs.setCurrentIndex(names.index("Practice"))
         prepared.assert_called()
-        self._wait(lambda: self.quiz.round_id != first and self.quiz._current is not None)
-        self.assertEqual(self.db.practice.summary(self.quiz.round_id)["planned"], 2)
+        self._wait(lambda: self.db.practice.summary(first)["planned"] == 2 and self.quiz._current is not None)
+        self.assertEqual(self.quiz.round_id, first)
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@ Example: switching to English-to-Dutch leaves the Dutch-to-English question and 
 
 from __future__ import annotations
 
+import functools
 import sqlite3
 import time
 from datetime import datetime
@@ -71,7 +72,7 @@ class WordQuiz(QtWidgets.QWidget):
             self.activate()
 
     def renew(self) -> None:
-        """Replace the open round after its settings changed, e.g. ten words instead of five."""
+        """Let the open round follow its changed settings, e.g. add five words to the first five."""
 
         self._prepare(cached_first=True, automatic=True)
 
@@ -185,6 +186,7 @@ class WordQuiz(QtWidgets.QWidget):
         layout.addWidget(scroll, 1)
         layout.addLayout(footer)
         self._controls.restart_requested.connect(self._prepare)
+        self._controls.resize_requested.connect(self.renew)
         self._controls.finish_requested.connect(self._stop)
         self._controls.editing.connect(self._editing)
         self._next.clicked.connect(self._continue)
@@ -268,9 +270,9 @@ class WordQuiz(QtWidgets.QWidget):
             try:
                 if automatic and self.load_round:
                     return self.load_round(opts, self._engine, report, fresh=refill)
-                session = (self._engine.refill(opts, report) if refill else
-                           self._engine.start(opts, report, cached_first=cached_first))
-                return self._controls.prefs.started(session, saved)
+                start = (functools.partial(self._engine.refill, opts, report) if refill else
+                         functools.partial(self._engine.start, opts, report, cached_first=cached_first))
+                return self._controls.prefs.begin(saved, start, replace=refill or not automatic)
             except practice_round.NothingToPractice as empty:
                 return empty
 

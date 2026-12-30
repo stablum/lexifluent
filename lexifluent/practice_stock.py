@@ -27,6 +27,11 @@ CREATE TABLE IF NOT EXISTS {kind}_stock_questions (
 """ for kind in practice_tracks.QUESTION_KINDS)
 
 
+# What a question practises. A round never asks about the same word, verb form or gap twice.
+_WORD = "(SELECT l.word_id FROM vocab_lookups l WHERE l.id=q.lookup_id)"
+TARGETS = {"practice": _WORD, "word_order": _WORD, "sentence": "q.anchor_word_id", "verb": "q.target_id", "grammar": "q.id"}
+
+
 class StockDb(catalog.Repo):
     """Keep one bounded spare per destination; e.g. unused approvals survive option changes and remain reusable question stock."""
 
@@ -45,14 +50,12 @@ class StockDb(catalog.Repo):
         """Prefer different targets for the next round when enough are eligible; e.g. preparing while typing cannot immediately repeat the current ten anchors."""
 
         track = practice_tracks.Track.for_options(kind, opts)
-        value = {"practice": "l.word_id", "word_order": "l.word_id", "sentence": "q.anchor_word_id", "verb": "q.target_id"}[kind]
-        extra = " JOIN vocab_lookups l ON l.id=q.lookup_id" if kind in {"practice", "word_order"} else ""
         scope = track.session_filter
         where = f" AND s.{scope[0]}=?" if scope else ""
         params = (scope[1],) if scope else ()
         with self._connect() as conn:
-            active = {row[0] for row in conn.execute(f"SELECT {value} FROM {kind}_presentations p "
-                      f"JOIN {kind}_questions q ON q.id=p.question_id JOIN {kind}_sessions s ON s.id=p.session_id{extra} "
+            active = {row[0] for row in conn.execute(f"SELECT {TARGETS[kind]} FROM {kind}_presentations p "
+                      f"JOIN {kind}_questions q ON q.id=p.question_id JOIN {kind}_sessions s ON s.id=p.session_id "
                       f"WHERE s.status='active'{where}", params)}
         key = "target_id" if kind == "verb" else "word_id"
         fresh = [row for row in rows if row.get(key) not in active]

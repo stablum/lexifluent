@@ -205,6 +205,7 @@ class RoundMenu(QtWidgets.QWidget):
     """Keep occasional setup outside the question path, e.g. choose twelve words and start a new round."""
 
     restart_requested = QtCore.Signal()
+    resize_requested = QtCore.Signal()
     finish_requested = QtCore.Signal()
     editing = QtCore.Signal(bool)
 
@@ -246,6 +247,10 @@ class RoundMenu(QtWidgets.QWidget):
         layout = QtWidgets.QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(button)
+        if "count" in type(track.defaults).model_fields:
+            note.setText(i18n.tr('Use these settings for a new round. If you change only the number of questions, you can also '
+                                 'apply it to this round. Your answers so far stay saved.'))
+            self._add_resize()
         self.reload()
 
     def reload(self) -> None:
@@ -264,6 +269,29 @@ class RoundMenu(QtWidgets.QWidget):
         """Offer to end only a live round, e.g. not on its summary."""
 
         self._finish.setEnabled(active)
+
+    def _add_resize(self) -> None:
+        """Let a change of length alone reach the open round, e.g. ten questions but not another topic."""
+
+        button = QtWidgets.QPushButton(i18n.tr('Apply to this round'))
+        button.setAutoDefault(False)
+        button.clicked.connect(self._apply_length)
+        self._panel.insertWidget(self._panel.count() - 1, button)
+
+        def offer(opts) -> None:
+            """Compare with the round itself, because its settings may have changed on another tab."""
+
+            button.setEnabled(self.prefs.changed(opts) and self.prefs.resizable(opts) is not None)
+
+        self.fields.changed.connect(offer)
+        self.menu.aboutToShow.connect(lambda: offer(self.fields.options()))
+
+    def _apply_length(self) -> None:
+        """Save the new length and let the exercise continue its round with it."""
+
+        self.menu.close()
+        self.prefs.change(self.fields.options())
+        self.resize_requested.emit()
 
     def _restart(self) -> None:
         """Close the popover first, so it cannot cover the next question or take its keys."""

@@ -14,13 +14,16 @@ the other.
 There is no Save button. A change is saved after a short pause in your clicks,
 or at once when you leave the tab, and applies the next time you open the exercise:
 
-- If the open round still has unanswered questions, a new round with the new
-  settings replaces it. Your answers stay saved, and corrections that are still
+- If the open round still has unanswered questions and you changed only the
+  number of questions, [the round continues with the new
+  number](#changing-the-number-of-questions).
+- After any other change, such as a new topic, a new round with the new settings
+  replaces the open one. Your answers stay saved, and corrections that are still
   running can finish.
 - If you have answered every question, the round stays open so you can read its
   corrections. The next round uses the new settings.
-- If the new round cannot be prepared, for example without an internet
-  connection, you can resume the earlier one.
+- If the new round or the extra questions cannot be prepared, for example without
+  an internet connection, you can resume the earlier round.
 - If you restore the previous settings before you open the exercise, the open
   round stays.
 
@@ -33,6 +36,22 @@ The app may need the AI provider for the rest.
 and [Auto-read](#optional-pronunciation). Exercise scale applies to every
 language pair. Each language pair and learner profile has its own copy of all
 other settings.
+
+### Changing the number of questions
+
+In every exercise except the reading and listening passages, an open round keeps
+your place when only its number of questions changes:
+
+- **More questions** are added after the last one. The app prepares them like
+  those of a new round, and none of them repeats a word, verb form or gap that
+  the round already asks.
+- **Fewer questions** take effect at once, also without an internet connection.
+  Unanswered questions are dropped from the end. If you have already answered
+  that many questions, the round ends with your answers.
+
+To use a new number right away, choose **Round options → Apply to this round**
+beside the questions. The button is available when the number is the only change.
+**New round** in the same menu always starts from zero.
 
 ## Ready Rounds and Background Preparation
 
@@ -78,7 +97,7 @@ requests combined into one follow-up. Catalog reads and audio-file verification
 can proceed while the quiz shows its result. Each exercise keeps its saved
 round size. Word quizzes and sentence exercises also honor older shared
 preferences. Without a saved size, the exercise screen and background preparation
-use the same 3- or 5-question default. Resuming a round keeps its original length.
+use the same 3- or 5-question default.
 Preparation uses the selected AI text profile, including Workers
 AI when configured. Saving a different text profile retries failed preparation
 without waiting for the earlier provider's cooldown.
@@ -113,8 +132,8 @@ Shared word and grammar statistics continue to update as corrections arrive;
 the one-spare limit avoids a stale backlog of future rounds. Future-due skills
 wait unless early practice was explicitly enabled.
 
-Questions from stopped rounds or changed settings remain cached. When a round
-size changes, eligible, never-shown approvals fill the new round first. Due
+Questions from stopped rounds or changed settings remain cached. When you ask for
+more questions, eligible, never-shown approvals are used first. Due
 dates, current filters and the model policy still apply. Reordering providers
 or adding a backup keeps approved questions and passages eligible when every
 model in their saved order is still selected. Removing a model excludes work
@@ -514,7 +533,9 @@ click is required. **Word quiz** is a learning exercise with feedback, rather
 than a timed exam or a proficiency score. Choose direction with its top-level
 button. Use **Round options** or the [Exercise settings](#exercise-settings) tab
 to choose a length of **1–50 distinct terms** (default 5), and optional early
-review. **New round** applies the popover's settings;
+review. **Apply to this round** changes only the
+[number of questions](#changing-the-number-of-questions) of the open round.
+**New round** applies all of the popover's settings;
 it replaces an unfinished round while retaining its answer history. Occasional
 setup and **End this round** live in that popover instead of the question path.
 In **English → Dutch**, turn on **Type answers instead of choosing** in **Round
@@ -1501,7 +1522,7 @@ extra block is unsuitable. The shared read-aloud controls can play the displayed
 model sentence after checking.
 
 New questions use the Word quiz's English-to-Dutch vocabulary selector, including
-its review dates and error weights. If the round length changes, both modes reuse
+its review dates and error weights. For a longer round, both modes reuse
 eligible, unseen questions that match the other settings before generating the
 missing questions. Previous progress is shown when the previous round is resumed.
 Results track word order separately and make

@@ -1,5 +1,6 @@
 """Use the native written-practice flow for grammar gaps, which are built in or written ahead by AI."""
 
+import functools
 import sqlite3
 from datetime import datetime
 
@@ -128,7 +129,8 @@ class GrammarPanel(library_written.WrittenPanel):
         self._run.empty = ""
         self._run.operation = "prepare"
         try:
-            session = self._db.grammar.start(opts, focus=self._focus, require_full=self._run.fresh)
+            start = functools.partial(self._db.grammar.start, opts, focus=self._focus, require_full=self._run.fresh)
+            session = self._view.options.prefs.begin(saved, start, replace=self._run.fresh or not automatic)
         except practice_round.NothingToPractice as empty:
             self._prepared(empty)
             return
@@ -137,7 +139,7 @@ class GrammarPanel(library_written.WrittenPanel):
             return
         self._focus = None
         if session:
-            self._prepared(self._view.options.prefs.started(session, saved))
+            self._prepared(session)
             # Local selection is synchronous. Keep its result visible on the first gap.
             planned = self._mode.ops.summary(session)['planned']
             checked = practice_round.Progress.label(planned, opts.count)

@@ -130,7 +130,7 @@ msgstr " · taalfouten gecorrigeerd"
 msgid " · {deferred:,} deferred"
 msgstr " · {deferred:,} uitgesteld"
 
-#: lexifluent/library_word_quiz.py:563
+#: lexifluent/library_word_quiz.py:565
 #, python-brace-format
 msgid " · {invalid} reported"
 msgstr " · {invalid} gemeld"
@@ -148,7 +148,7 @@ msgstr "$0 · mogelijk saldo vereist"
 msgid "0 videos"
 msgstr "0 video's"
 
-#: lexifluent/library_word_quiz.py:408
+#: lexifluent/library_word_quiz.py:410
 msgid "1 / 2 / 3 to answer · Close anytime to pause"
 msgstr "1 / 2 / 3 om te antwoorden · Sluit gerust om te pauzeren"
 
@@ -160,7 +160,7 @@ msgstr ""
 "Samen 1–30 vragen. Eén antwoord per meerkeuzevraag is juist.\n"
 "Open antwoorden krijgen ook deelpunten voor begrip."
 
-#: lexifluent/library_word_quiz.py:128
+#: lexifluent/library_word_quiz.py:129
 msgid "A correct guess gets a shorter review interval. Response speed does not affect grading."
 msgstr "Een goede gok krijgt een korter herhaalinterval. Antwoordsnelheid beïnvloedt de beoordeling niet."
 
@@ -184,7 +184,7 @@ msgstr "Een stem van internet heeft een account en de code van de stem nodig."
 msgid "AI answer was not good enough"
 msgstr "AI-antwoord was niet goed genoeg"
 
-#: lexifluent/library_word_order.py:321
+#: lexifluent/library_word_order.py:324
 msgid ""
 "AI could not check your order now. It may be valid too, because only the prepared solutions were "
 "compared."
@@ -249,7 +249,7 @@ msgstr "API-profiel"
 msgid "Access denied. Check the API key, account and permissions."
 msgstr "Toegang geweigerd. Controleer de API-sleutel, het account en de rechten."
 
-#: lexifluent/library_grammar.py:175 lexifluent/library_practice_progress.py:184
+#: lexifluent/library_grammar.py:177 lexifluent/library_practice_progress.py:184
 #: lexifluent/library_practice_progress.py:190
 msgid "Accuracy"
 msgstr "Nauwkeurigheid"
@@ -264,7 +264,7 @@ msgstr "Nauwkeurigheid %"
 msgid "Actions for all videos matching the current filters"
 msgstr "Acties voor alle video's die aan de filters voldoen"
 
-#: lexifluent/library_practice.py:230 lexifluent/library_resources.py:331
+#: lexifluent/library_practice.py:232 lexifluent/library_resources.py:331
 msgid "Activity"
 msgstr "Activiteit"
 
@@ -353,7 +353,7 @@ msgstr "Bijvoeglijke uitgangen"
 msgid "Adjust the size of questions, answers, and feedback in Practice."
 msgstr "Pas de grootte van vragen, antwoorden en feedback in de oefeningen aan."
 
-#: lexifluent/library_written.py:242
+#: lexifluent/library_written.py:243
 msgid "Adjust your round"
 msgstr "Pas je ronde aan"
 
@@ -387,7 +387,7 @@ msgstr "Uitlijnlaag {layer}/{total}"
 msgid "All"
 msgstr "Alles"
 
-#: lexifluent/library_written.py:242
+#: lexifluent/library_written.py:243
 msgid "All caught up"
 msgstr "Helemaal bij"
 
@@ -438,7 +438,7 @@ msgstr ""
 "Een ander programma gebruikt een bestand dat Lexifluent nodig heeft, of Lexifluent mag daar niets"
 " opslaan."
 
-#: lexifluent/library_word_quiz.py:564
+#: lexifluent/library_word_quiz.py:566
 msgid "Another round"
 msgstr "Nog een ronde"
 
@@ -446,7 +446,7 @@ msgstr "Nog een ronde"
 msgid "Another sentence round"
 msgstr "Nog een zinsronde"
 
-#: lexifluent/library_written.py:459
+#: lexifluent/library_written.py:460
 #, python-brace-format
 msgid "Another {key} round"
 msgstr "Nog een ronde {key}"
@@ -471,7 +471,7 @@ msgstr "Antwoord opgeslagen. Je ziet de uitleg nadat alle antwoorden zijn ingedi
 msgid "Answer time"
 msgstr "Antwoordtijd"
 
-#: lexifluent/library_comprehension_progress.py:40 lexifluent/library_grammar.py:175
+#: lexifluent/library_comprehension_progress.py:40 lexifluent/library_grammar.py:177
 #: lexifluent/library_order_progress.py:24 lexifluent/library_sentence_progress.py:40
 msgid "Answers"
 msgstr "Antwoorden"
@@ -483,6 +483,10 @@ msgstr "Antwoorden · laatste 7 dagen"
 #: lexifluent/library_practice_activity.py:95
 msgid "Answers · selected week"
 msgstr "Antwoorden · geselecteerde week"
+
+#: lexifluent/library_exercise_options.py:276
+msgid "Apply to this round"
+msgstr "Toepassen op deze ronde"
 
 #: lexifluent/sentence_practice.py:25
 msgid "Appointments and services"
@@ -533,7 +537,7 @@ msgstr "Audio gereed"
 msgid "Audio submitted for transcription"
 msgstr "Audio verstuurd voor transcriptie"
 
-#: lexifluent/library_exercise_settings.py:74 lexifluent/library_pronunciation.py:213
+#: lexifluent/library_exercise_settings.py:74 lexifluent/library_pronunciation.py:219
 msgid "Auto-read"
 msgstr "Automatisch voorlezen"
 
@@ -655,8 +659,8 @@ msgstr "Annuleren"
 msgid "Cancel current operation"
 msgstr "Huidige bewerking annuleren"
 
-#: lexifluent/library_comprehension_view.py:201 lexifluent/library_word_order.py:65
-#: lexifluent/library_word_quiz.py:173
+#: lexifluent/library_comprehension_view.py:201 lexifluent/library_word_order.py:67
+#: lexifluent/library_word_quiz.py:174
 msgid "Cancel preparation"
 msgstr "Voorbereiding annuleren"
 
@@ -668,7 +672,7 @@ msgstr "Geselecteerde taak uit de wachtrij halen"
 msgid "Cancelled"
 msgstr "Geannuleerd"
 
-#: lexifluent/library_word_quiz.py:550 lexifluent/library_written.py:440
+#: lexifluent/library_word_quiz.py:552 lexifluent/library_written.py:441
 msgid "Cancelling after the current request…"
 msgstr "Annuleren na het huidige verzoek…"
 
@@ -707,12 +711,13 @@ msgstr "Pas je antwoord aan en lever het opnieuw in."
 
 #: lexifluent/library_exercise_settings.py:111
 msgid ""
-"Changes are saved immediately. If a round is still open, that exercise starts a new one with the "
-"new settings the next time you open it. Your answers so far stay saved."
+"Changes are saved immediately. If you change only the number of questions, an open round "
+"continues with the new number. After any other change, the exercise starts a new round the next "
+"time you open it. Your answers so far stay saved."
 msgstr ""
-"Wijzigingen worden meteen opgeslagen. Staat er nog een ronde open, dan begint die oefening aan "
-"een nieuwe ronde met de nieuwe instellingen zodra je haar weer opent. Je eerdere antwoorden "
-"blijven bewaard."
+"Wijzigingen worden meteen opgeslagen. Als je alleen het aantal vragen verandert, gaat een open "
+"ronde verder met het nieuwe aantal. Na elke andere wijziging begint de oefening aan een nieuwe "
+"ronde zodra je haar weer opent. Je eerdere antwoorden blijven bewaard."
 
 #: lexifluent/library_model.py:223 lexifluent/library_window_menus.py:54
 msgid "Channel"
@@ -747,8 +752,8 @@ msgstr "Tekens verstuurd voor spraaksynthese"
 msgid "Check access to the voice catalog without generating speech."
 msgstr "Controleer toegang tot de stemmencatalogus zonder spraak te genereren."
 
-#: lexifluent/library_grammar.py:85 lexifluent/library_word_order.py:59
-#: lexifluent/library_word_quiz.py:400
+#: lexifluent/library_grammar.py:86 lexifluent/library_word_order.py:61
+#: lexifluent/library_word_quiz.py:402
 msgid "Check answer"
 msgstr "Controleer antwoord"
 
@@ -822,7 +827,7 @@ msgstr "Model- en stembestanden van Zonos controleren · {idx}/{total}"
 msgid "Checking audio gaps"
 msgstr "Audiogaten controleren"
 
-#: lexifluent/library_written.py:412
+#: lexifluent/library_written.py:413
 msgid "Checking cancelled"
 msgstr "Controle geannuleerd"
 
@@ -848,7 +853,7 @@ msgstr "Livestreamstatus controleren · {video_id}"
 msgid "Checking for updates…"
 msgstr "Controleren op updates…"
 
-#: lexifluent/library_word_quiz.py:256
+#: lexifluent/library_word_quiz.py:258
 msgid "Checking saved exercises and vocabulary…"
 msgstr "Opgeslagen oefeningen en woordenschat controleren…"
 
@@ -880,7 +885,7 @@ msgstr "Woorden controleren {slots}/{total}"
 msgid "Checking your answer and the meanings of words used…"
 msgstr "Je antwoord en de betekenis van gebruikte woorden beoordelen…"
 
-#: lexifluent/library_word_order.py:264 lexifluent/verb_service.py:194
+#: lexifluent/library_word_order.py:267 lexifluent/verb_service.py:194
 msgid "Checking your sentence…"
 msgstr "Je zin controleren…"
 
@@ -902,7 +907,7 @@ msgstr "{len} opgeslagen werkwoorden controleren…"
 msgid "Checking {url}"
 msgstr "{url} controleren"
 
-#: lexifluent/library_written.py:325
+#: lexifluent/library_written.py:326
 msgid "Checking…"
 msgstr "Controleren…"
 
@@ -922,7 +927,7 @@ msgstr "Kies een taal"
 msgid "Choose a paragraph without revealing the transcript."
 msgstr "Kies een alinea zonder het transcript te tonen."
 
-#: lexifluent/library_word_quiz.py:299
+#: lexifluent/library_word_quiz.py:301
 msgid "Choose a smaller round"
 msgstr "Kies een kleinere ronde"
 
@@ -939,7 +944,7 @@ msgstr "Kies een API-profiel"
 msgid "Choose an account under “{account}” and fill in “{voice}”, then try again."
 msgstr "Kies een account bij “{account}”, vul “{voice}” in en probeer het opnieuw."
 
-#: lexifluent/library_word_quiz.py:406
+#: lexifluent/library_word_quiz.py:408
 msgid "Choose an answer"
 msgstr "Kies een antwoord"
 
@@ -978,11 +983,11 @@ msgstr "Helder"
 msgid "Clear filters"
 msgstr "Filters wissen"
 
-#: lexifluent/library_word_order.py:61
+#: lexifluent/library_word_order.py:63
 msgid "Clear sentence"
 msgstr "Wis zin"
 
-#: lexifluent/library_word_order.py:234
+#: lexifluent/library_word_order.py:237
 msgid "Click blocks to build the translation. Drag to rearrange or click to return a block."
 msgstr ""
 "Klik op blokken om de vertaling te maken. Sleep om ze te herschikken of klik om een blok terug te"
@@ -992,11 +997,11 @@ msgstr ""
 msgid "Click position"
 msgstr "Klikpositie"
 
-#: lexifluent/library_word_quiz.py:491
+#: lexifluent/library_word_quiz.py:493
 msgid "Click the card"
 msgstr "Klik op de kaart"
 
-#: lexifluent/library_word_quiz.py:491
+#: lexifluent/library_word_quiz.py:493
 msgid "Click the card or an answer again"
 msgstr "Klik opnieuw op de kaart of een antwoord"
 
@@ -1097,8 +1102,8 @@ msgstr "Afgerond"
 msgid "Completed at least three rounds today"
 msgstr "Vandaag minstens drie rondes afgerond"
 
-#: lexifluent/library_comprehension.py:243 lexifluent/library_word_order.py:192
-#: lexifluent/library_written.py:414
+#: lexifluent/library_comprehension.py:243 lexifluent/library_word_order.py:195
+#: lexifluent/library_written.py:415
 msgid "Completed parts remain available."
 msgstr "Voltooide onderdelen blijven beschikbaar."
 
@@ -1194,16 +1199,16 @@ msgstr "Verbanden en verwijzingen"
 msgid "Context"
 msgstr "Context"
 
-#: lexifluent/library_views.py:69 lexifluent/library_word_quiz.py:52 lexifluent/library_written.py:105
+#: lexifluent/library_views.py:69 lexifluent/library_word_quiz.py:53 lexifluent/library_written.py:106
 msgid "Continue"
 msgstr "Doorgaan"
 
-#: lexifluent/library_word_quiz.py:307 lexifluent/library_written.py:248
+#: lexifluent/library_word_quiz.py:309 lexifluent/library_written.py:249
 msgid "Continue round"
 msgstr "Ronde voortzetten"
 
-#: lexifluent/library_word_quiz.py:493 lexifluent/library_written.py:347
-#: lexifluent/library_written.py:427
+#: lexifluent/library_word_quiz.py:495 lexifluent/library_written.py:348
+#: lexifluent/library_written.py:428
 msgid "Continue →"
 msgstr "Doorgaan →"
 
@@ -1234,13 +1239,13 @@ msgstr "Alles kopiëren"
 #: lexifluent/library_sentence_progress.py:39 lexifluent/library_sentence_progress.py:40
 #: lexifluent/library_sentence_progress.py:42 lexifluent/library_verb_progress.py:36
 #: lexifluent/library_verb_progress.py:37 lexifluent/library_verb_progress.py:40
-#: lexifluent/library_verb_tables.py:111 lexifluent/library_word_quiz.py:464
+#: lexifluent/library_verb_tables.py:111 lexifluent/library_word_quiz.py:466
 #: lexifluent/library_written_controls.py:289
 msgid "Correct"
 msgstr "Goed"
 
 #: lexifluent/library_order_blocks.py:478 lexifluent/library_order_replay.py:173
-#: lexifluent/library_word_order.py:309
+#: lexifluent/library_word_order.py:312
 msgid "Correct order"
 msgstr "Juiste volgorde"
 
@@ -1300,7 +1305,7 @@ msgstr "Correctie klaar · Goed"
 msgid "Correction ready · To revisit"
 msgstr "Correctie klaar · Opnieuw oefenen"
 
-#: lexifluent/library_written.py:346
+#: lexifluent/library_written.py:347
 msgid "Correction saved · read it, then click Continue or press Enter"
 msgstr "Correctie opgeslagen · lees deze en klik op Doorgaan of druk op Enter"
 
@@ -1325,7 +1330,7 @@ msgstr "Kan video niet toevoegen"
 msgid "Could not check for updates"
 msgstr "Kon niet controleren op updates"
 
-#: lexifluent/library_word_order.py:302 lexifluent/library_written.py:377
+#: lexifluent/library_word_order.py:305 lexifluent/library_written.py:378
 msgid "Could not check your answer"
 msgstr "Je antwoord kon niet worden gecontroleerd"
 
@@ -1358,8 +1363,8 @@ msgstr "Kan lexifluent niet openen"
 msgid "Could not open or save profile"
 msgstr "Kan het profiel niet openen of opslaan"
 
-#: lexifluent/library_word_order.py:184 lexifluent/library_word_quiz.py:299
-#: lexifluent/library_word_quiz.py:316 lexifluent/library_written.py:377
+#: lexifluent/library_word_order.py:187 lexifluent/library_word_quiz.py:301
+#: lexifluent/library_word_quiz.py:318 lexifluent/library_written.py:378
 msgid "Could not prepare this round"
 msgstr "Deze ronde kon niet worden voorbereid"
 
@@ -1387,7 +1392,7 @@ msgstr "Lexifluent kon niet opnieuw worden geopend"
 msgid "Could not save AI profiles"
 msgstr "AI-profielen konden niet worden opgeslagen"
 
-#: lexifluent/library_exercise_settings.py:210 lexifluent/library_workspaces.py:159
+#: lexifluent/library_exercise_settings.py:211 lexifluent/library_workspaces.py:159
 msgid "Could not save the settings"
 msgstr "Instellingen opslaan mislukt"
 
@@ -1395,9 +1400,9 @@ msgstr "Instellingen opslaan mislukt"
 msgid "Could not save the theme"
 msgstr "Het thema kon niet worden opgeslagen"
 
-#: lexifluent/library_comprehension.py:406 lexifluent/library_grammar.py:162
-#: lexifluent/library_queued_writing.py:199 lexifluent/library_word_quiz.py:420
-#: lexifluent/library_word_quiz.py:445 lexifluent/library_written.py:316
+#: lexifluent/library_comprehension.py:406 lexifluent/library_grammar.py:164
+#: lexifluent/library_queued_writing.py:199 lexifluent/library_word_quiz.py:422
+#: lexifluent/library_word_quiz.py:447 lexifluent/library_written.py:317
 msgid "Could not save your answer"
 msgstr "Antwoord opslaan mislukt"
 
@@ -1618,7 +1623,7 @@ msgstr "Downloaden"
 msgid "Downloading verified Piper voice (first use only)…"
 msgstr "Geverifieerde Piper-stem downloaden (alleen bij het eerste gebruik)…"
 
-#: lexifluent/library_grammar.py:175
+#: lexifluent/library_grammar.py:177
 msgid "Due now"
 msgstr "Nu aan de beurt"
 
@@ -1706,7 +1711,7 @@ msgstr "Vul een API-sleutel voor deze provider in."
 msgid "Enter the 32-character Cloudflare account ID."
 msgstr "Vul de account-ID van Cloudflare in (32 tekens)."
 
-#: lexifluent/library_word_quiz.py:402
+#: lexifluent/library_word_quiz.py:404
 msgid "Enter to check · Close anytime to pause"
 msgstr "Druk op Enter om te controleren · Sluit op elk moment om te pauzeren"
 
@@ -1739,15 +1744,15 @@ msgstr "Elke video in de huidige bibliotheek of het kanaal"
 msgid "Everyday tenses"
 msgstr "Alledaagse tijden"
 
-#: lexifluent/library_written.py:341
+#: lexifluent/library_written.py:342
 msgid "Excluded from grading and adaptive review."
 msgstr "Uitgesloten van beoordeling en adaptieve herhaling."
 
-#: lexifluent/library_written.py:424
+#: lexifluent/library_written.py:425
 msgid "Excluded from grading and adaptive review. Your submitted effort stays recorded."
 msgstr "Uitgesloten van beoordeling en adaptieve herhaling. Je ingediende inspanning blijft vastgelegd."
 
-#: lexifluent/library_written.py:341 lexifluent/library_written.py:424
+#: lexifluent/library_written.py:342 lexifluent/library_written.py:425
 msgid "Exercise reported"
 msgstr "Oefening gemeld"
 
@@ -1841,7 +1846,7 @@ msgstr "Bestanden gereed"
 msgid "Files that this voice needs are missing or damaged on this computer."
 msgstr "Bestanden die deze stem nodig heeft, ontbreken op deze computer of zijn beschadigd."
 
-#: lexifluent/library_grammar.py:84
+#: lexifluent/library_grammar.py:85
 msgid "Fill gaps in sentences and review recurring grammar mistakes."
 msgstr "Vul de ontbrekende woorden in en herhaal je terugkerende grammaticafouten."
 
@@ -1882,7 +1887,7 @@ msgid "Fixed prepositions"
 msgstr "Vaste voorzetsels"
 
 #: lexifluent/library_exercise_options.py:46 lexifluent/library_exercise_options.py:60
-#: lexifluent/library_grammar.py:175
+#: lexifluent/library_grammar.py:177
 msgid "Focus"
 msgstr "Focus"
 
@@ -2022,7 +2027,7 @@ msgstr "Hoofdstukken maken"
 msgid "Generation"
 msgstr "Genereren"
 
-#: lexifluent/library_word_quiz.py:52
+#: lexifluent/library_word_quiz.py:53
 msgid "Getting your next word ready…"
 msgstr "Je volgende woord voorbereiden…"
 
@@ -2093,7 +2098,7 @@ msgstr "Gehoste transcriptie"
 msgid "Hypothetical ‘als’ clause + result"
 msgstr "Hypothetische ‘als’-zin + gevolg"
 
-#: lexifluent/library_word_quiz.py:124
+#: lexifluent/library_word_quiz.py:125
 msgid "I'm unsure / guessing"
 msgstr "Ik twijfel / gok"
 
@@ -2317,7 +2322,7 @@ msgstr "Laat leeg om de opgeslagen sleutel te behouden"
 msgid "Leave out"
 msgstr "Weglaten"
 
-#: lexifluent/library_word_order.py:325
+#: lexifluent/library_word_order.py:328
 #, python-brace-format
 msgid "Leave out “{block}”. {reason}"
 msgstr "Laat ‘{block}’ weg. {reason}"
@@ -2433,7 +2438,7 @@ msgstr "Opnieuw luisteren · Alt+P"
 msgid "Listen and type what you hear"
 msgstr "Luister en typ wat je hoort"
 
-#: lexifluent/library_listening.py:122 lexifluent/library_pronunciation.py:220
+#: lexifluent/library_listening.py:122 lexifluent/library_pronunciation.py:226
 msgid "Listen slowly · Alt+L"
 msgstr "Langzaam luisteren · Alt+L"
 
@@ -2446,7 +2451,7 @@ msgstr "Luister naar de tekst"
 msgid "Listen to the text and answer the questions."
 msgstr "Luister naar de tekst en beantwoord de vragen."
 
-#: lexifluent/library_practice.py:222 lexifluent/library_practice_activity.py:48
+#: lexifluent/library_practice.py:224 lexifluent/library_practice_activity.py:48
 #: lexifluent/library_practice_activity.py:113 lexifluent/library_sentences.py:123
 #: lexifluent/practice_tracks.py:95 lexifluent/practice_tracks.py:102
 msgid "Listening"
@@ -2649,7 +2654,7 @@ msgstr "Ontbreekt"
 msgid "Missing API profile"
 msgstr "API-profiel ontbreekt"
 
-#: lexifluent/library_word_order.py:323
+#: lexifluent/library_word_order.py:326
 #, python-brace-format
 msgid "Missing blocks: {blocks}"
 msgstr "Ontbrekende blokken: {blocks}"
@@ -2752,7 +2757,7 @@ msgstr "Neutraal"
 msgid "Neutral  →  stronger"
 msgstr "Neutraal  →  sterker"
 
-#: lexifluent/library_grammar.py:176
+#: lexifluent/library_grammar.py:178
 msgid "New exercises"
 msgstr "Nieuwe oefeningen"
 
@@ -2760,7 +2765,7 @@ msgstr "Nieuwe oefeningen"
 msgid "New listening round"
 msgstr "Nieuwe luisterronde"
 
-#: lexifluent/library_exercise_options.py:200 lexifluent/library_word_order.py:64
+#: lexifluent/library_exercise_options.py:200 lexifluent/library_word_order.py:66
 msgid "New round"
 msgstr "Nieuwe ronde"
 
@@ -2796,7 +2801,7 @@ msgstr "Volgende"
 msgid "Next correction →"
 msgstr "Volgende correctie →"
 
-#: lexifluent/library_word_order.py:60 lexifluent/library_word_order.py:328
+#: lexifluent/library_word_order.py:62 lexifluent/library_word_order.py:331
 msgid "Next question"
 msgstr "Volgende vraag"
 
@@ -2805,7 +2810,7 @@ msgstr "Volgende vraag"
 msgid "Next question →"
 msgstr "Volgende vraag →"
 
-#: lexifluent/library_comprehension_progress.py:42 lexifluent/library_grammar.py:176
+#: lexifluent/library_comprehension_progress.py:42 lexifluent/library_grammar.py:178
 #: lexifluent/library_practice_progress.py:184 lexifluent/library_sentence_progress.py:38
 msgid "Next review"
 msgstr "Volgende herhaling"
@@ -2874,7 +2879,7 @@ msgstr "Geen gegevens voor deze weergave"
 msgid "No graded answers"
 msgstr "Geen beoordeelde antwoorden"
 
-#: lexifluent/library_grammar.py:146
+#: lexifluent/library_grammar.py:148
 msgid "No grammar exercises are due for this topic."
 msgstr "Voor dit onderwerp staan geen oefeningen klaar voor herhaling."
 
@@ -2909,7 +2914,7 @@ msgstr "Er staat geen stem aan"
 msgid "No voice is switched on, or the account that it uses has been removed."
 msgstr "Er staat geen stem aan, of het account van de stem is verwijderd."
 
-#: lexifluent/library_word_quiz.py:298
+#: lexifluent/library_word_quiz.py:300
 msgid "No words ready yet"
 msgstr "Nog geen woorden klaar"
 
@@ -2925,7 +2930,7 @@ msgstr "Niet gedownload"
 msgid "Not graded"
 msgstr "Niet beoordeeld"
 
-#: lexifluent/library_word_quiz.py:464
+#: lexifluent/library_word_quiz.py:466
 msgid "Not quite"
 msgstr "Niet helemaal"
 
@@ -3086,7 +3091,7 @@ msgstr "Optionele lokale stemopname"
 msgid "Or select a hosted transcription service in {providers}."
 msgstr "Of kies een online transcriptiedienst in {providers}."
 
-#: lexifluent/library_word_order.py:309
+#: lexifluent/library_word_order.py:312
 #, python-brace-format
 msgid "Order score: {score:.0%}"
 msgstr "Woordvolgordescore: {score:.0%}"
@@ -3115,7 +3120,7 @@ msgstr "Uitvoer op schijf"
 msgid "Output tokens"
 msgstr "Uitvoertokens"
 
-#: lexifluent/library_practice.py:214 lexifluent/library_practice_progress.py:167
+#: lexifluent/library_practice.py:216 lexifluent/library_practice_progress.py:167
 msgid "Overall"
 msgstr "Totaal"
 
@@ -3371,7 +3376,7 @@ msgstr "Oefenactiviteit van de laatste zeven dagen, in beantwoorde vragen"
 msgid "Practice activity…"
 msgstr "Oefenactiviteit…"
 
-#: lexifluent/library_word_quiz.py:300 lexifluent/library_written.py:241
+#: lexifluent/library_word_quiz.py:302 lexifluent/library_written.py:242
 msgid "Practice early"
 msgstr "Vroeg oefenen"
 
@@ -3379,7 +3384,7 @@ msgstr "Vroeg oefenen"
 msgid "Practice now"
 msgstr "Nu oefenen"
 
-#: lexifluent/library_word_quiz.py:326
+#: lexifluent/library_word_quiz.py:328
 msgid "Practice paused"
 msgstr "Oefenen gepauzeerd"
 
@@ -3408,8 +3413,8 @@ msgstr "Voorkeursresolutie video"
 msgid "Preparation failed"
 msgstr "Voorbereiding niet gelukt"
 
-#: lexifluent/library_comprehension.py:243 lexifluent/library_word_order.py:192
-#: lexifluent/library_written.py:414
+#: lexifluent/library_comprehension.py:243 lexifluent/library_word_order.py:195
+#: lexifluent/library_written.py:415
 msgid "Preparation paused"
 msgstr "Voorbereiding gepauzeerd"
 
@@ -3437,7 +3442,7 @@ msgstr "Tekst met precies de gevraagde vragen voorbereiden…"
 msgid "Preparing and checking speech clips…"
 msgstr "Spraakfragmenten voorbereiden en controleren…"
 
-#: lexifluent/library_written.py:191
+#: lexifluent/library_written.py:192
 msgid "Preparing and checking your exercises."
 msgstr "Je oefeningen worden voorbereid en gecontroleerd."
 
@@ -3456,7 +3461,7 @@ msgstr "{len} zinsparen voorbereiden en controleren…"
 msgid "Preparing and checking {len} verb exercises…"
 msgstr "{len} werkwoordoefeningen voorbereiden en controleren…"
 
-#: lexifluent/library_comprehension.py:272 lexifluent/library_word_order.py:220
+#: lexifluent/library_comprehension.py:272 lexifluent/library_word_order.py:223
 msgid "Preparing audio…"
 msgstr "Audio voorbereiden…"
 
@@ -3468,8 +3473,8 @@ msgstr "Gecontroleerde vervangende vragen voorbereiden…"
 msgid "Preparing correction…"
 msgstr "De beoordeling wordt voorbereid…"
 
-#: lexifluent/cloud_tts.py:83 lexifluent/library_pronunciation.py:85
-#: lexifluent/library_pronunciation.py:171 lexifluent/library_pronunciation.py:357
+#: lexifluent/cloud_tts.py:83 lexifluent/library_pronunciation.py:91
+#: lexifluent/library_pronunciation.py:177 lexifluent/library_pronunciation.py:368
 #: lexifluent/listening_tts.py:240 lexifluent/listening_tts.py:313
 msgid "Preparing listening audio…"
 msgstr "Luisteraudio voorbereiden…"
@@ -3478,7 +3483,7 @@ msgstr "Luisteraudio voorbereiden…"
 msgid "Preparing pipeline"
 msgstr "Verwerking voorbereiden"
 
-#: lexifluent/library_word_order.py:147 lexifluent/word_order_service.py:125
+#: lexifluent/library_word_order.py:149 lexifluent/word_order_service.py:125
 msgid "Preparing sentence builds…"
 msgstr "Zinsbouwoefeningen voorbereiden…"
 
@@ -3512,7 +3517,7 @@ msgstr "Stem voorbereiden: {value}{progress}"
 msgid "Preparing voice: {value}…"
 msgstr "Stem voorbereiden: {value}…"
 
-#: lexifluent/library_word_quiz.py:255
+#: lexifluent/library_word_quiz.py:257
 msgid "Preparing your round…"
 msgstr "Je ronde voorbereiden…"
 
@@ -3521,7 +3526,7 @@ msgstr "Je ronde voorbereiden…"
 msgid "Preparing {name} for this sentence…"
 msgstr "{name} voor deze zin voorbereiden…"
 
-#: lexifluent/library_practice_ready.py:205 lexifluent/library_written.py:190
+#: lexifluent/library_practice_ready.py:209 lexifluent/library_written.py:191
 #, python-brace-format
 msgid "Preparing {value}…"
 msgstr "{value} voorbereiden…"
@@ -3535,8 +3540,8 @@ msgstr "{voice} voorbereiden · {idx}/{total} · {speed}"
 msgid "Preparing · Download · Audio · Speech-to-text · Translation · Final files"
 msgstr "Voorbereiding · Download · Audio · Spraak naar tekst · Vertaling · Eindbestanden"
 
-#: lexifluent/library_preparation.py:22 lexifluent/library_word_quiz.py:255
-#: lexifluent/library_written.py:191 lexifluent/practice_ready.py:381
+#: lexifluent/library_preparation.py:22 lexifluent/library_word_quiz.py:257
+#: lexifluent/library_written.py:192 lexifluent/practice_ready.py:381
 msgid "Preparing…"
 msgstr "Voorbereiden…"
 
@@ -3588,7 +3593,7 @@ msgstr "Profielnaam"
 msgid "Profile name (optional)"
 msgstr "Profielnaam (optioneel)"
 
-#: lexifluent/library_practice.py:230
+#: lexifluent/library_practice.py:232
 msgid "Progress"
 msgstr "Voortgang"
 
@@ -3642,7 +3647,7 @@ msgstr "Vraag"
 msgid "Question is no longer open"
 msgstr "Vraag is niet meer open"
 
-#: lexifluent/library_word_quiz.py:531
+#: lexifluent/library_word_quiz.py:533
 msgid "Question reported · excluded from grading"
 msgstr "Vraag gemeld · uitgesloten van beoordeling"
 
@@ -3688,8 +3693,8 @@ msgstr "Afsluiten"
 msgid "Quit Lexifluent and run the updater now?"
 msgstr "Lexifluent afsluiten en de update nu starten?"
 
-#: lexifluent/library_listening.py:221 lexifluent/library_pronunciation.py:218
-#: lexifluent/library_pronunciation.py:282 lexifluent/library_pronunciation.py:396
+#: lexifluent/library_listening.py:221 lexifluent/library_pronunciation.py:224
+#: lexifluent/library_pronunciation.py:288 lexifluent/library_pronunciation.py:407
 msgid "Read aloud"
 msgstr "Voorlezen"
 
@@ -3973,7 +3978,7 @@ msgstr "Vervang de expressie-instellingen door dit uitgangspunt; de spreker blij
 msgid "Replay is processing · checking downloaded duration before transcription"
 msgstr "Herhaling wordt verwerkt · duur van download controleren vóór transcriptie"
 
-#: lexifluent/library_word_order.py:62
+#: lexifluent/library_word_order.py:64
 msgid "Replay moves"
 msgstr "Toon beweging opnieuw"
 
@@ -3985,11 +3990,11 @@ msgstr "Positie in de animatie"
 msgid "Replay processing"
 msgstr "Herhaling wordt verwerkt"
 
-#: lexifluent/library_pronunciation.py:282
+#: lexifluent/library_pronunciation.py:288
 msgid "Replay word"
 msgstr "Woord opnieuw afspelen"
 
-#: lexifluent/library_word_order.py:63
+#: lexifluent/library_word_order.py:65
 msgid "Report exercise"
 msgstr "Meld oefening"
 
@@ -3997,7 +4002,7 @@ msgstr "Meld oefening"
 msgid "Report exercise / correction"
 msgstr "Oefening / correctie melden"
 
-#: lexifluent/library_word_quiz.py:171
+#: lexifluent/library_word_quiz.py:172
 msgid "Report question"
 msgstr "Vraag melden"
 
@@ -4068,13 +4073,13 @@ msgstr "Huidige verwerking hervatten"
 msgid "Resume full practice"
 msgstr "Volledige oefensessie hervatten"
 
-#: lexifluent/library_comprehension_view.py:199 lexifluent/library_word_order.py:213
+#: lexifluent/library_comprehension_view.py:199 lexifluent/library_word_order.py:216
 msgid "Resume previous round"
 msgstr "Vorige ronde hervatten"
 
-#: lexifluent/library_grammar.py:30 lexifluent/library_word_quiz.py:301
-#: lexifluent/library_word_quiz.py:317 lexifluent/library_word_quiz.py:326
-#: lexifluent/library_written.py:241 lexifluent/library_written.py:405
+#: lexifluent/library_grammar.py:31 lexifluent/library_word_quiz.py:303
+#: lexifluent/library_word_quiz.py:319 lexifluent/library_word_quiz.py:328
+#: lexifluent/library_written.py:242 lexifluent/library_written.py:406
 msgid "Resume round"
 msgstr "Ronde hervatten"
 
@@ -4097,7 +4102,7 @@ msgstr "Opschoning · {pruned:,} gedateerde externe video's zonder lokale bestan
 msgid "Retry at {when}"
 msgstr "Nieuwe poging om {when}"
 
-#: lexifluent/library_written.py:290 lexifluent/library_written.py:396
+#: lexifluent/library_written.py:291 lexifluent/library_written.py:397
 msgid "Retry checking"
 msgstr "Opnieuw controleren"
 
@@ -4114,7 +4119,7 @@ msgstr "Mislukte zoekopdrachten / verrijking opnieuw proberen"
 msgid "Retry translation · Alt+E"
 msgstr "Vertaling opnieuw proberen · Alt+E"
 
-#: lexifluent/library_word_quiz.py:307
+#: lexifluent/library_word_quiz.py:309
 msgid "Return to Word quiz to continue."
 msgstr "Keer terug naar Woordquiz om door te gaan."
 
@@ -4122,7 +4127,7 @@ msgstr "Keer terug naar Woordquiz om door te gaan."
 msgid "Return to begin."
 msgstr "Keer terug om te beginnen."
 
-#: lexifluent/library_written.py:248
+#: lexifluent/library_written.py:249
 #, python-brace-format
 msgid "Return to {tab_name} to continue."
 msgstr "Keer terug naar {tab_name} om door te gaan."
@@ -4155,8 +4160,8 @@ msgstr "Vragen uit de onafhankelijke controle worden aangepast…"
 msgid "Rewrite a Dutch sentence for a new subject, tense or situation."
 msgstr "Herschrijf een Nederlandse zin voor een nieuw onderwerp, een andere tijd of situatie."
 
-#: lexifluent/library_comprehension.py:460 lexifluent/library_word_order.py:228
-#: lexifluent/library_word_quiz.py:564
+#: lexifluent/library_comprehension.py:460 lexifluent/library_word_order.py:231
+#: lexifluent/library_word_quiz.py:566
 msgid "Round complete"
 msgstr "Ronde afgerond"
 
@@ -4172,7 +4177,7 @@ msgstr "Ronde-opties"
 msgid "Round reviewed"
 msgstr "Ronde nagekeken"
 
-#: lexifluent/library_queued_writing.py:317 lexifluent/library_word_quiz.py:564
+#: lexifluent/library_queued_writing.py:317 lexifluent/library_word_quiz.py:566
 msgid "Round saved"
 msgstr "Ronde opgeslagen"
 
@@ -4363,7 +4368,7 @@ msgstr "Opties voor zinsronde"
 msgid "Sentence translations"
 msgstr "Zinnen vertalen"
 
-#: lexifluent/library_exercise_options.py:41 lexifluent/library_practice.py:219
+#: lexifluent/library_exercise_options.py:41 lexifluent/library_practice.py:221
 #: lexifluent/library_practice_activity.py:113 lexifluent/library_sentence_progress.py:36
 #: lexifluent/practice_tracks.py:100 lexifluent/practice_tracks.py:155
 msgid "Sentences"
@@ -4398,7 +4403,7 @@ msgstr "Instellingen gewijzigd. Speel opnieuw een voorbeeld af om de nieuwe vers
 msgid "Settings for new text"
 msgstr "Instellingen voor nieuwe tekst"
 
-#: lexifluent/library_exercise_settings.py:213 lexifluent/library_workspaces.py:162
+#: lexifluent/library_exercise_settings.py:214 lexifluent/library_workspaces.py:162
 #: lexifluent/library_workspaces.py:217
 msgid "Settings saved"
 msgstr "Instellingen opgeslagen"
@@ -4655,7 +4660,7 @@ msgid "Status"
 msgstr "Status"
 
 #: lexifluent/library_comprehension_audio.py:46 lexifluent/library_listening.py:125
-#: lexifluent/library_pronunciation.py:223 lexifluent/library_voice_config.py:61
+#: lexifluent/library_pronunciation.py:229 lexifluent/library_voice_config.py:61
 msgid "Stop"
 msgstr "Stop"
 
@@ -4968,7 +4973,7 @@ msgstr ""
 msgid "The recording is ready, but this computer did not play it."
 msgstr "De opname is klaar, maar deze computer speelde hem niet af."
 
-#: lexifluent/library_word_order.py:319
+#: lexifluent/library_word_order.py:322
 msgid "The replay uses the valid order closest to your submission."
 msgstr "De animatie toont de juiste volgorde die het meest op jouw antwoord lijkt."
 
@@ -5085,7 +5090,7 @@ msgstr "Deze bibliotheek is het laatst gebruikt met een nieuwere versie van Lexi
 msgid "This model may require credits. Tests and automatic fallback can incur charges."
 msgstr "Dit model kan tegoed vereisen. Tests en automatisch overschakelen kunnen geld kosten."
 
-#: lexifluent/library_word_order.py:318
+#: lexifluent/library_word_order.py:321
 msgid "This order also works."
 msgstr "Deze volgorde is ook goed."
 
@@ -5182,7 +5187,7 @@ msgstr "Totaal aantal tokens"
 msgid "Track channel…"
 msgstr "Kanaal volgen…"
 
-#: lexifluent/library_practice.py:171
+#: lexifluent/library_practice.py:173
 msgid "Tracking"
 msgstr "Overzicht"
 
@@ -5284,10 +5289,10 @@ msgstr "Vertaling, controle en oefeningen"
 msgid "Travel and directions"
 msgstr "Reizen en de weg vinden"
 
-#: lexifluent/library_comprehension.py:261 lexifluent/library_word_quiz.py:300
-#: lexifluent/library_word_quiz.py:317 lexifluent/library_word_quiz.py:326
-#: lexifluent/library_workspaces.py:38 lexifluent/library_written.py:241
-#: lexifluent/library_written.py:405
+#: lexifluent/library_comprehension.py:261 lexifluent/library_word_quiz.py:302
+#: lexifluent/library_word_quiz.py:319 lexifluent/library_word_quiz.py:328
+#: lexifluent/library_workspaces.py:38 lexifluent/library_written.py:242
+#: lexifluent/library_written.py:406
 msgid "Try again"
 msgstr "Opnieuw proberen"
 
@@ -5359,7 +5364,7 @@ msgstr "Typ de juiste vorm van het bijvoeglijk naamwoord tussen haakjes."
 msgid "Type the correct form of the verb in parentheses."
 msgstr "Typ de juiste vorm van het werkwoord tussen haakjes."
 
-#: lexifluent/library_grammar.py:48
+#: lexifluent/library_grammar.py:49
 msgid "Type the missing word or phrase"
 msgstr "Typ het ontbrekende woord of de ontbrekende woordgroep"
 
@@ -5468,7 +5473,15 @@ msgstr ""
 "onderwerp weg en voeg een eventueel hulpwerkwoord, scheidbaar deel of wederkerend voornaamwoord "
 "toe."
 
-#: lexifluent/library_exercise_options.py:222
+#: lexifluent/library_exercise_options.py:251
+msgid ""
+"Use these settings for a new round. If you change only the number of questions, you can also "
+"apply it to this round. Your answers so far stay saved."
+msgstr ""
+"Gebruik deze instellingen voor een nieuwe ronde. Als je alleen het aantal vragen verandert, kun "
+"je dat ook op deze ronde toepassen. Je eerdere antwoorden blijven bewaard."
+
+#: lexifluent/library_exercise_options.py:223
 msgid "Use these settings for a new round. Your answers so far stay saved."
 msgstr "Gebruik deze instellingen voor een nieuwe ronde. Je eerdere antwoorden blijven bewaard."
 
@@ -5558,7 +5571,7 @@ msgstr "Werkwoordspelling"
 msgid "Verb transformations"
 msgstr "Werkwoordtransformaties"
 
-#: lexifluent/library_exercise_options.py:46 lexifluent/library_practice.py:217
+#: lexifluent/library_exercise_options.py:46 lexifluent/library_practice.py:219
 #: lexifluent/library_practice_activity.py:112 lexifluent/library_verb_progress.py:37
 #: lexifluent/library_verbs.py:25 lexifluent/practice_tracks.py:154
 msgid "Verbs"
@@ -5654,7 +5667,7 @@ msgstr "Transcript bekijken"
 msgid "Views"
 msgstr "Weergaven"
 
-#: lexifluent/ai_profiles.py:224 lexifluent/library_gui.py:281 lexifluent/library_practice.py:214
+#: lexifluent/ai_profiles.py:224 lexifluent/library_gui.py:281 lexifluent/library_practice.py:216
 msgid "Vocabulary"
 msgstr "Woordenschat"
 
@@ -5794,7 +5807,7 @@ msgstr "Wat klopt er niet?"
 msgid "What you can do: {remedy}"
 msgstr "Wat je kunt doen: {remedy}"
 
-#: lexifluent/library_word_quiz.py:347
+#: lexifluent/library_word_quiz.py:349
 msgid "Which word did you hear?"
 msgstr "Welk woord heb je gehoord?"
 
@@ -5833,7 +5846,7 @@ msgstr "Volledige zin goed"
 msgid "Whole-sentence accuracy"
 msgstr "Nauwkeurigheid van volledige zinnen"
 
-#: lexifluent/library_word_quiz.py:143
+#: lexifluent/library_word_quiz.py:144
 msgid "Why this answer?"
 msgstr "Waarom dit antwoord?"
 
@@ -5962,7 +5975,7 @@ msgstr "Je hoeft niets te doen. Bij de volgende controle wordt het opnieuw gepro
 msgid "You selected or typed: {value}"
 msgstr "Je koos of typte: {value}"
 
-#: lexifluent/library_word_quiz.py:298
+#: lexifluent/library_word_quiz.py:300
 msgid "You're all caught up"
 msgstr "Je bent helemaal bij"
 
@@ -6030,7 +6043,7 @@ msgstr "Jouw antwoord"
 msgid "Your answers are saved"
 msgstr "Je antwoorden zijn opgeslagen"
 
-#: lexifluent/library_word_quiz.py:211
+#: lexifluent/library_word_quiz.py:213
 msgid "Your answers are saved as you go."
 msgstr "Je antwoorden worden meteen opgeslagen."
 
@@ -6039,11 +6052,11 @@ msgstr "Je antwoorden worden meteen opgeslagen."
 msgid "Your complete {target} translation"
 msgstr "Je volledige vertaling in het {target}"
 
-#: lexifluent/library_written.py:378 lexifluent/library_written.py:412
+#: lexifluent/library_written.py:379 lexifluent/library_written.py:413
 msgid "Your first attempt is saved."
 msgstr "Je eerste poging is opgeslagen."
 
-#: lexifluent/library_written.py:295
+#: lexifluent/library_written.py:296
 msgid "Your first attempt is saved. Retry checking it to get the correction."
 msgstr "Je eerste poging is opgeslagen. Controleer opnieuw om de correctie te krijgen."
 
@@ -6060,11 +6073,11 @@ msgstr "Je oefengeschiedenis verschijnt hier."
 msgid "Your previous answers and prepared text are saved. Try again."
 msgstr "Je eerdere antwoorden en voorbereide tekst blijven bewaard. Probeer het opnieuw."
 
-#: lexifluent/library_word_quiz.py:326
+#: lexifluent/library_word_quiz.py:328
 msgid "Your progress is saved."
 msgstr "Je voortgang is opgeslagen."
 
-#: lexifluent/library_word_quiz.py:307 lexifluent/library_written.py:248
+#: lexifluent/library_word_quiz.py:309 lexifluent/library_written.py:249
 msgid "Your round is ready"
 msgstr "Je ronde staat klaar"
 
@@ -6077,7 +6090,7 @@ msgstr "Je opgeslagen woorden staan klaar voor je eerste oefening."
 msgid "Your sentence"
 msgstr "Jouw zin"
 
-#: lexifluent/library_word_order.py:301
+#: lexifluent/library_word_order.py:304
 msgid "Your sentence is still here."
 msgstr "Je zin staat er nog."
 
@@ -6150,7 +6163,7 @@ msgstr "de koning (derde persoon enkelvoud)"
 msgid "default"
 msgstr "standaard"
 
-#: lexifluent/library_grammar.py:83
+#: lexifluent/library_grammar.py:84
 msgid "grammar"
 msgstr "grammatica"
 
@@ -6206,7 +6219,7 @@ msgstr "zij (enkelvoud)"
 msgid "zij (they)"
 msgstr "zij (meervoud)"
 
-#: lexifluent/library_word_order.py:225
+#: lexifluent/library_word_order.py:228
 #, python-brace-format
 msgid "{answered} / {total} answered"
 msgstr "{answered} / {total} beantwoord"
@@ -6221,12 +6234,12 @@ msgstr "{answers} antwoorden · {words} woorden"
 msgid "{answers} answers · {words} words · {verb_lemmas} verbs"
 msgstr "{answers} antwoorden · {words} woorden · {verb_lemmas} werkwoorden"
 
-#: lexifluent/library_word_order.py:228
+#: lexifluent/library_word_order.py:231
 #, python-brace-format
 msgid "{correct} correct out of {total}"
 msgstr "{correct} goed van de {total}"
 
-#: lexifluent/library_word_quiz.py:561
+#: lexifluent/library_word_quiz.py:563
 #, python-brace-format
 msgid "{correct} correct · {wrong} to revisit"
 msgstr "{correct} goed · {wrong} opnieuw oefenen"
@@ -6236,7 +6249,7 @@ msgstr "{correct} goed · {wrong} opnieuw oefenen"
 msgid "{correct} correct · {wrong} to revisit · {submitted} answers"
 msgstr "{correct} goed · {wrong} opnieuw oefenen · {submitted} antwoorden"
 
-#: lexifluent/library_written.py:452
+#: lexifluent/library_written.py:453
 #, python-brace-format
 msgid "{correct} correct · {wrong} to revisit · {submitted} submitted"
 msgstr "{correct} goed · {wrong} opnieuw oefenen · {submitted} ingediend"
@@ -6320,7 +6333,7 @@ msgstr ""
 "{detail}\n"
 "Tijden worden in je lokale tijdzone getoond."
 
-#: lexifluent/library_grammar.py:66 lexifluent/library_word_quiz.py:479
+#: lexifluent/library_grammar.py:67 lexifluent/library_word_quiz.py:481
 #, python-brace-format
 msgid ""
 "{explanation}\n"
@@ -6339,12 +6352,12 @@ msgstr "{free} vrij van {total} op het uitvoerstation"
 msgid "{graded} · comprehension {score:.1%}"
 msgstr "{graded} · begrip {score:.1%}"
 
-#: lexifluent/library_word_quiz.py:380 lexifluent/library_written.py:275
+#: lexifluent/library_word_quiz.py:382 lexifluent/library_written.py:276
 #, python-brace-format
 msgid "{label}    ·    {ordinal} / {planned}    ·    {correct} correct"
 msgstr "{label}    ·    {ordinal} / {planned}    ·    {correct} goed"
 
-#: lexifluent/library_written.py:165
+#: lexifluent/library_written.py:166
 #, python-brace-format
 msgid "{label} · close anytime to pause"
 msgstr "{label} · sluit gerust om te pauzeren"
@@ -6482,7 +6495,7 @@ msgstr ""
 msgid "{submitted}/{planned} submitted · {value} pending · {unseen} unseen corrections"
 msgstr "{submitted}/{planned} ingediend · {value} wachtend · {unseen} beoordelingen nog niet bekeken"
 
-#: lexifluent/library_word_quiz.py:492
+#: lexifluent/library_word_quiz.py:494
 #, python-brace-format
 msgid "{target} · Space / Enter to continue"
 msgstr "{target} · Spatie / Enter om verder te gaan"
@@ -6531,12 +6544,12 @@ msgstr "{value:.1%} goed ({correct}/{graded} beoordeeld)"
 msgid "{value} not graded (pending or reported)"
 msgstr "{value} zonder beoordeling (in afwachting of gemeld)"
 
-#: lexifluent/library_written.py:453
+#: lexifluent/library_written.py:454
 #, python-brace-format
 msgid "{value} round complete"
 msgstr "Ronde {value} afgerond"
 
-#: lexifluent/library_written.py:456
+#: lexifluent/library_written.py:457
 #, python-brace-format
 msgid "{value} round saved"
 msgstr "Ronde {value} opgeslagen"

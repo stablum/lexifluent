@@ -160,7 +160,9 @@ class PracticeView(QtWidgets.QWidget):
             panel.round_reviewed.connect(self._schedule_nav_refresh)
             if preparation:
                 panel.load_round = partial(preparation.load_round, track)
+            panel.findChild(library_exercise_options.RoundMenu).resize_requested.connect(self.preparation_requested)
             if page in self._spoken:
+                panel.round_prepared.connect(partial(self._pronunciation.round_prepared, track))
                 panel.before_question = partial(self._pronunciation.before_question, track)
                 panel.speech_changed.connect(partial(self._offer_pronunciation, page))
             self._tabs.addTab(panel, track.label_for(self._db.pair))

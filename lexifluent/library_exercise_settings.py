@@ -109,8 +109,9 @@ class ExerciseSettingsPage(QtWidgets.QWidget):
         content = QtWidgets.QVBoxLayout(body)
         content.setSpacing(10)
         note = QtWidgets.QLabel(i18n.tr(
-            'Changes are saved immediately. If a round is still open, that exercise starts a new one with the new '
-            'settings the next time you open it. Your answers so far stay saved.'
+            'Changes are saved immediately. If you change only the number of questions, an open round continues with the '
+            'new number. After any other change, the exercise starts a new round the next time you open it. Your answers '
+            'so far stay saved.'
         ))
         note.setObjectName("settingsNote")
         note.setWordWrap(True)

@@ -100,6 +100,7 @@ class WrittenPanel(QtWidgets.QWidget):
         self._view.flag.clicked.connect(self._report)
         self._view.cancel.clicked.connect(self._stop)
         self._view.options.restart_requested.connect(self._prepare)
+        self._view.options.resize_requested.connect(self.renew)
         self._view.options.finish_requested.connect(self._stop)
         self._view.options.editing.connect(self._editing)
         self._idle(mode.label, mode.intro, i18n.tr('Continue'))
@@ -132,7 +133,7 @@ class WrittenPanel(QtWidgets.QWidget):
             self.activate()
 
     def renew(self) -> None:
-        """Replace the open round after its settings changed, e.g. another life context for sentences."""
+        """Let the open round follow its changed settings, e.g. replace it for another life context."""
 
         self._prepare(cached_first=True, automatic=True)
 
@@ -196,8 +197,8 @@ class WrittenPanel(QtWidgets.QWidget):
             try:
                 if automatic and self.load_round:
                     return self.load_round(opts, self._engine, report, fresh=fresh)
-                session = self._engine.start(opts, report, cached_first=cached_first)
-                return self._view.options.prefs.started(session, saved)
+                start = functools.partial(self._engine.start, opts, report, cached_first=cached_first)
+                return self._view.options.prefs.begin(saved, start, replace=fresh or not automatic)
             except practice_round.NothingToPractice as empty:
                 return empty
 

@@ -163,6 +163,8 @@ class PracticeReady(QtCore.QObject):
                 raise task_cancel.CancelledError()
             if provider_revision != self._provider_revision:
                 raise practice_ready.RoundNotReady()
+            if not fresh and (round_id := prefs.fit(opts)):
+                return round_id
             if fresh:
                 cursor = practice_sequence.Cursor.read(self._db)
                 if cursor is None or track not in cursor.remaining:
@@ -188,8 +190,10 @@ class PracticeReady(QtCore.QObject):
                 previous = message
             time.sleep(.25)
         if fresh and track.kind == "practice":
-            return prefs.started(engine.refill(opts, report, cached_only=True), opts)
-        return prefs.started(engine.start(opts, report, cached_first=True, fresh=fresh, cached_only=True), opts)
+            start = functools.partial(engine.refill, opts, report, cached_only=True)
+        else:
+            start = functools.partial(engine.start, opts, report, cached_first=True, fresh=fresh, cached_only=True)
+        return prefs.begin(opts, start, replace=fresh)
 
     @staticmethod
     def _needs_vocab(track, opts) -> bool:

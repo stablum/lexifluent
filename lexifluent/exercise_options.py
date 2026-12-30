@@ -1,7 +1,9 @@
 """Keep each exercise's settings in one place for its rounds, the Exercise settings tab and background preparation.
 
-Example: after a change to ten questions, the open round of five is out of date and the next visit replaces it.
+Example: after a change to ten questions, the open round of five gets five more. Another topic starts a new round.
 """
+
+from collections import abc
 
 import pydantic as pd
 
@@ -49,6 +51,41 @@ class Store:
         self._db.set_setting(self._round_key, start.model_dump_json())
         return round_id
 
+    def changed(self, opts) -> bool:
+        """Compare settings with those of the last round, e.g. after choosing another topic."""
+
+        return self._start.options != opts.model_dump(mode="json")
+
+    def resizable(self, opts) -> str | None:
+        """Name the unfinished round that differs from these settings in its length at most, if there is one."""
+
+        start, options = self._start, opts.model_dump(mode="json")
+        same = "count" in options and {**start.options, "count": options["count"]} == options
+        return start.round if same and self._open(start.round) else None
+
+    def fit(self, opts) -> str | None:
+        """Continue the open round if it has enough questions for these settings, e.g. three instead of five while offline."""
+
+        round_id = self.resizable(opts)
+        if round_id and self._db.resize.shorten(self._track.kind, round_id, opts.count):
+            return self.started(round_id, opts)
+        return None
+
+    def begin(self, opts, start: abc.Callable[[], str | None], *, replace: bool) -> str | None:
+        """Continue the open round if only its length changed, otherwise open the one that `start` prepares.
+
+        With `replace`, always open a new round, e.g. for the New round button.
+        """
+
+        if not replace and (round_id := self.fit(opts)):
+            return round_id
+        current = None if replace else self.resizable(opts)
+        round_id = start()
+        if current and round_id not in {None, current}:
+            self._db.resize.extend(self._track.kind, current, round_id, opts.count)
+            round_id = current
+        return self.started(round_id, opts) if round_id else None
+
     def change(self, opts) -> None:
         """Save options edited outside the exercise and let them reach a round that is already open."""
 
@@ -64,9 +101,8 @@ class Store:
     def outdated(self) -> str | None:
         """Name the unfinished round that no longer follows the saved settings, if there is one."""
 
-        start = self._start
-        changed = start.options != self.load().model_dump(mode="json")
-        return start.round if changed and self._open(start.round) else None
+        round_id = self._start.round
+        return round_id if self.changed(self.load()) and self._open(round_id) else None
 
     def active(self, opts=None) -> str | None:
         """Find the unfinished round in this exercise's own scope, e.g. the chosen grammar topic."""

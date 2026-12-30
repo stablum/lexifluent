@@ -62,3 +62,19 @@ class FormPanel(library_written.WrittenPanel):
                                     view=written.WritingView(options, self._card()), check_label=i18n.tr(self._check),
                                     ops=library_written.SessionOps.for_db(db, track.kind, track.stock_key))
         super().__init__(db, mode, engine=engine or verb_service.VerbService(db))
+        self._unsent = None, ""  # Presentation and text of an answer that was not checked yet.
+
+    def renew(self) -> None:
+        """Remember an unsent answer, because a longer or shorter round returns to it, e.g. a half-filled table."""
+
+        if (row := self._run.row) and row["answer_text"] is None:
+            self._unsent = row["id"], self._view.card.editor.toPlainText()
+        super().renew()
+
+    def _present(self, row: dict, *, guard: bool = False) -> None:
+        """Put an unsent answer back when its question returns."""
+
+        super()._present(row, guard=guard)
+        ident, text = self._unsent
+        if row["id"] == ident and row["answer_text"] is None:
+            self._view.card.editor.setPlainText(text)

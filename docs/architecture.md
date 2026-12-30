@@ -280,7 +280,8 @@ High-level groups:
 | `lexifluent.practice_activity` | Shared submitted-answer/day accounting, zero-filled rolling week, and habit streaks. |
 | `lexifluent.library_practice_activity` | Shared weekly bar chart and a native calendar with selected-day details. |
 | `lexifluent.library_practice_controls` | Answer targets, guarded mouse/keyboard continuation, and `AnswerField`, which gives every written answer box the keys typed elsewhere in its window. |
-| `lexifluent.exercise_options` | Saved options of each exercise, and which options its open round began with, so that a later change replaces the round. |
+| `lexifluent.exercise_options` | Saved options of each exercise, and which options its open round began with, so that a later change resizes or replaces the round. |
+| `lexifluent.practice_resize` | Drops or adds unanswered questions in an open round of any exercise with a number of questions. |
 | `lexifluent.library_exercise_options`, `library_exercise_settings` | One set of option fields, shown in each exercise's round menu and on the Exercise settings tab. |
 | `lexifluent.library_practice`, `library_word_quiz` | Top-level direction pages and independent, resumable word-quiz controllers. |
 | `lexifluent.word_reviews` | Word review evidence shared by quizzes, sentences, verbs and comprehension, and the schedules rebuilt from it. |

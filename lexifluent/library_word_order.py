@@ -1,5 +1,6 @@
 """Present saved sentence builder rounds and immediate native visual feedback."""
 
+import functools
 import json
 import time
 
@@ -41,6 +42,7 @@ class Panel(QtWidgets.QWidget):
         self._counter = QtWidgets.QLabel()
         self._options = library_exercise_options.RoundMenu(db, self._track)
         self._options.restart_requested.connect(self._new)
+        self._options.resize_requested.connect(self.renew)
         self._prompt = QtWidgets.QLabel()
         self._prompt.setObjectName("practicePrompt")
         self._hint = QtWidgets.QLabel()
@@ -130,9 +132,9 @@ class Panel(QtWidgets.QWidget):
             self.activate()
 
     def renew(self) -> None:
-        """Replace the open round after its settings changed, e.g. three extra blocks per sentence."""
+        """Let the open round follow its changed settings, e.g. replace it for three extra blocks per sentence."""
 
-        # Keep the open round at hand in case the new one cannot be prepared.
+        # Keep the open round at hand in case new questions cannot be prepared.
         self._round = self._round or self._db.word_order.resume(self._variant)
         self._new(automatic=True)
 
@@ -154,7 +156,8 @@ class Panel(QtWidgets.QWidget):
             """Load the checked blocks once the scheduled round is available."""
             if automatic and self.load_round:
                 return self.load_round(opts, self._engine, report, fresh=fresh)
-            return self._options.prefs.started(self._engine.start(opts, report), opts)
+            start = functools.partial(self._engine.start, opts, report)
+            return self._options.prefs.begin(opts, start, replace=fresh or not automatic)
 
         task = library_workers.BackgroundTask(prepare)
         self._task = task
