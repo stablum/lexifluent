@@ -30,15 +30,23 @@ _CLAUSE_CUT = (
     "Never cut such a clause elsewhere. For example, 'omdat Eva vaak' is a bad block, because 'vaak' belongs with the verb. "
 )
 
+# Word order. The writer and reviewer share this rule, because a block like 'slaapt nog' shows where the adverb goes.
+_WORD_CUT = (
+    "Never join words if the learner could wonder which of them comes first. Every subject, object, verb form, verb particle, "
+    "conjunction, negation, adverb, and time or place phrase is a block of its own. For example, 'slaapt nog', 'rustig wacht' "
+    "and 'vanavond een boek' are bad blocks, because the learner has to place 'nog', 'rustig' and 'vanavond'. "
+    "Only these groups form one block: a noun with its article and modifiers, a short prepositional phrase, an adverb with the "
+    "adjective or adverb that it modifies, as in 'heel snel', and an infinitive with its marker, as in 'te gaan'. "
+)
+
 _TILES = {
     word_order.Variant.WORDS: (
-        "Aim for 7 tiles. Group articles and modifiers with their noun and keep short prepositional phrases together. "
-        "Separate the subject, finite verb, conjunction and verbal tail where their order is taught. "
-        "Do not hide an entire clause in one tile. For each extra, choose a single alternative verb, "
+        "Aim for 7 to 9 tiles. " + _WORD_CUT + "For each extra, choose a single alternative verb, "
         "adverb or conjunction. Each extras[].text should be just ONE word. "
     ),
     word_order.Variant.PHRASES: (
         "Aim for 5 intact phrases or clauses of 3 to 6 words each. Every block, including extras, must have at least two words. "
+        "If there are too many blocks, you can also combine adjacent words into meaningful groups. "
         "Merge any single word with its phrase before returning the array, including a verb at the end. "
         "At least two correct blocks must have three or more words. Use coherent constituents such as a full noun phrase, "
         "a time or reason phrase, an intact short subordinate or relative clause, or a main-clause predicate. "
@@ -120,8 +128,8 @@ class Generator(practice_ai.StructuredGenerator):
             "If only stiff wording keeps every detail, rewrite the statement first. "
             "Put ONLY that complete <reference> translation in reference_text. "
             "Do not repeat the <learning> sentence there or give instructions to the learner. "
-            "Each tile is one array item. Count the items before answering. If there are too many, combine adjacent "
-            "words into meaningful groups or shorten the statement and update its translation. Never drop words. "
+            "Each tile is one array item. Count the items before answering. If there are too many, "
+            "shorten the statement and update its translation. Never drop words. "
             + _TILES[opts.variant] +
             "Attach required internal commas to the preceding tile. Include all necessary articles, even when the "
             "target is a bare noun. Preserve lexical capitalization. Omit capitalization added solely by sentence "
@@ -329,6 +337,9 @@ class Generator(practice_ai.StructuredGenerator):
             prompt += (" Check that each tile is a whole constituent or an allowed part of a clause. " + _CLAUSE_CUT +
                        "Reject cuts inside a noun phrase, especially "
                        "an article stranded at the end of one tile while its noun starts the next.")
+        else:
+            prompt += (" Check every tile of several words. " + _WORD_CUT + "If a tile joins words in any other way, "
+                       "reject the exercise and say in reason how to cut that tile.")
         schema = pd.create_model("OrderAudit", __base__=practice.Content, **fields)
         review = self._request(schema, prompt, {"questions": questions})
         for key in questions:

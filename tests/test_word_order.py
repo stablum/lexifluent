@@ -294,8 +294,8 @@ class OrderTests(unittest.TestCase):
             verdict, = audit_bank()
             self.assertEqual(verdict.reason, "Odd event. Stiff wording.")
 
-    def test_every_stage_allows_the_same_clause_cut(self):
-        """Keep writer, solver and reviewer agreed, e.g. that 'dat de supermarkt' and 'weer open is' are two blocks."""
+    def test_stages_share_the_block_rule_of_their_mode(self):
+        """Keep the AI steps agreed, e.g. on 'dat de supermarkt' and 'weer open is', or that 'slaapt nog' is no block."""
 
         generator = word_order_generate.Generator(pair=self.db.pair)
         for variant in word_order.Variant:
@@ -308,8 +308,11 @@ class OrderTests(unittest.TestCase):
             with mock.patch("lexifluent.openai_client.responses_api_request", side_effect=OSError("offline")) as call:
                 for stage, *args in stages:
                     self.assertRaises(OSError, stage, *args)
-            shared = ["cut directly after its subject" in sent.args[1]["instructions"] for sent in call.call_args_list]
-            self.assertEqual(shared, [variant == word_order.Variant.PHRASES] * len(stages))
+            prompts = [sent.args[1]["instructions"] for sent in call.call_args_list]
+            phrases = variant == word_order.Variant.PHRASES
+            self.assertEqual(["cut directly after its subject" in prompt for prompt in prompts], [phrases] * len(stages))
+            # The blind solver only orders the blocks of Word order. It does not judge how they were cut.
+            self.assertEqual(["'slaapt nog'" in prompt for prompt in prompts], [not phrases, False, not phrases])
 
     def test_structural_repair_keeps_word_and_pattern_within_budget(self):
         """A duplicated tile gets one targeted retry, e.g. no third draft for a one-question round."""

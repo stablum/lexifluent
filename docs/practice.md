@@ -1370,6 +1370,13 @@ four to seven intact multiword units, such as a subject phrase, a time phrase or
 a whole subordinate clause. It practises larger sentence structures, including
 fronted clauses, embedded clauses and coordination.
 
+From 0.9.40, a block in Word order no longer joins words whose order is up to you. In *de
+pan staat al op het fornuis*, *staat* and *al* are two blocks, so you decide
+whether *al* comes before or after the verb. Only words with a fixed order share a
+block: a noun with its article and adjectives, a short phrase such as *op het fornuis*, an adverb with
+the word it modifies (*steeds later*), and *te* with its infinitive. The reviewer
+rejects other groups. Exercises approved by earlier versions keep their blocks.
+
 From 0.9.35, a subordinate clause can be one block, or two blocks cut right after
 its subject, as in *dat de supermarkt | weer open is*. You then place the part with
 the verb yourself. The reviewer rejects a cut elsewhere in the clause. In *omdat Noor
