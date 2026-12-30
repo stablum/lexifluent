@@ -14,7 +14,7 @@ oefeningen met gespreide herhaling van, allemaal in één venster.
   controleert en vertaalt de ondertitels en voegt tweetalige hoofdstukken toe.
 - **Aanklikbare ondertitels** – kijk in mpv met beide ondertitelsporen en klik
   op een woord om het met zijn betekenis in de context op te slaan.
-- **Oefenen** – woord- en klankquizzen, dictees, werkwoordsvormen,
+- **Oefenen** – woord- en klankquizzen, dictees van woorden en zinnen, werkwoordsvormen,
   vervoegingstabellen en werkwoordtransformaties, zinnen vertalen, woorden en zinsdelen ordenen,
   grammatica en lees- en luisterbegrip, met gespreide herhaling die zich aan
   jou aanpast. Eén pagina bevat de [instellingen van alle

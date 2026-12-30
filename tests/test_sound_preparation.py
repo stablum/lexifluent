@@ -1,5 +1,6 @@
 """Verify first-run sound preparation before navigation, including a change of voice."""
 
+import collections
 import os
 import tempfile
 import time
@@ -88,7 +89,7 @@ class SoundPreparationTests(unittest.TestCase):
 
     @mock.patch.object(listening_voices, "available", return_value=True)
     def test_guided_start_prepares_sound_and_repairs_audio(self, _available):
-        """Stay on the first mode while all three quizzes prepare, then enter sound offline."""
+        """Stay on the first mode while all four quizzes prepare, then enter sound offline; dictation asks no provider."""
         app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
         with tempfile.TemporaryDirectory() as root:
             db = library_db.LibraryDb(Path(root) / "catalog.sqlite3")
@@ -103,7 +104,7 @@ class SoundPreparationTests(unittest.TestCase):
             db.set_setting("practice_options", opts.model_dump_json())
             practice_sequence.Cursor().save(db)
             ready = library_practice_ready.PracticeReady(db)
-            # Keep production direction discovery, isolating the three word quizzes.
+            # Keep production direction discovery, isolating the four word quizzes.
             ready._modes = {"practice": (opts, engine)}
             ready._speech = None
             ready._check_verb_index = lambda: None
@@ -123,19 +124,26 @@ class SoundPreparationTests(unittest.TestCase):
                     self.assertEqual(practice_sequence.Cursor.read(db).track, practice_tracks.Track.WORD_TO_REFERENCE)
                     self.assertIsNone(db.practice.active(track.direction.value))
                     provider.available = False
-                self.assertCountEqual([direction for _, direction in provider.calls], list(practice.Direction))
-                self.assertEqual(len(speech.calls), 4)
+                self.assertCountEqual([direction for _, direction in provider.calls],
+                                      [d for d in practice.Direction if d != practice.Direction.WORD_DICTATION])
+                # Dictation may choose the same words, so count the recordings of each word: one per voice.
+                takes = collections.Counter(text for text, _ in speech.calls)
+                self.assertEqual(set(takes.values()), {2})
+                self.assertLessEqual(set(engine._sound_texts(rows)), takes.keys())
+                recorded = len(speech.calls)
                 speech.available = False
                 session = ready.load_round(track, opts, engine, lambda _: None, fresh=True)
                 self.assertEqual(db.practice.summary(session)["planned"], 2)
-                self.assertEqual(len(speech.calls), 4)
+                self.assertEqual(len(speech.calls), recorded)
                 speech.profile = "third"
                 speech.available = True
                 self.assertTrue(ready._missing(track, opts, engine, fresh=True))
                 ready.prepare(lambda _: None)
                 self.assertFalse(ready._missing(track, opts, engine, fresh=True))
                 self.assertEqual(db.prep.ready_round(track.kind, opts, policy), session)
-                self.assertEqual(len(speech.calls), 6)
+                again = collections.Counter(text for text, _ in speech.calls[recorded:])
+                self.assertEqual(set(again.values()), {1})
+                self.assertLessEqual(set(engine._sound_texts(rows)), again.keys())
             finally:
                 ready.stop()
                 ready._pool.waitForDone()

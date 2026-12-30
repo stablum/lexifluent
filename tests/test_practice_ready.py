@@ -196,7 +196,7 @@ class ReadyTests(unittest.TestCase):
                 speech = listening_fixtures.Speech()
                 if kind == "sentence":
                     engine.audio = listening_tts.AudioCache(db, speech)
-                elif direction == practice.Direction.SOUND:
+                elif kind == "practice" and direction.heard:
                     engine.audio = pronunciation.Audio(db, speech=speech)
                 if kind == "verb":
                     catalog = [row for row in type(db.lexicon).verbs(db.lexicon) if row["lemma"] in {"werken", "maken", "gaan"}]
@@ -230,7 +230,9 @@ class ReadyTests(unittest.TestCase):
                              (target, direction, card, stamp))
         speech_count = len(speech.calls)
         smaller = opts.model_copy(update={"count": 1})
-        with mock.patch.object(provider, "generate", side_effect=AssertionError("Unexpected generation")) as generate:
+        dictated = kind == "practice" and opts.direction == practice.Direction.WORD_DICTATION
+        writer = engine._dictation if dictated else provider
+        with mock.patch.object(writer, "generate", side_effect=AssertionError("Unexpected generation")) as generate:
             session = engine.start(smaller, lambda _: None, cached_first=False)
         generate.assert_not_called()
         with db._connect() as conn:
@@ -238,7 +240,7 @@ class ReadyTests(unittest.TestCase):
         self.assertEqual(len(used), 1)
         self.assertIn(used[0], {row["id"] for row in stock})
         self.assertEqual(len(speech.calls), speech_count)
-        with mock.patch.object(provider, "generate", wraps=provider.generate) as generate:
+        with mock.patch.object(writer, "generate", wraps=writer.generate) as generate:
             larger = opts.model_copy(update={"count": 3})
             session = engine.start(larger, lambda _: None, cached_first=False)
         generate.assert_called_once()

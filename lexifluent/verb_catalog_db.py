@@ -43,7 +43,7 @@ class VerbCatalogDb(catalog.Repo):
             result = [dict(row) for row in rows]
             history = conn.execute(f"SELECT l.lemma_norm,COUNT(*) AS attempts,SUM(h.outcome='wrong') AS failures "
                                    f"FROM ({word_reviews.REVIEWS}) h JOIN vocab_lookups l ON l.id=h.lookup_id "
-                                   "WHERE h.outcome IN ('correct','wrong') AND h.direction<>'sound_alike' GROUP BY l.lemma_norm").fetchall()
+                                   "WHERE h.outcome IN ('correct','wrong') AND h.direction IN ('to_reference','to_learning') GROUP BY l.lemma_norm").fetchall()
             lexical = {row["lemma_norm"]: row for row in history}
         return [{**row, "starter": row["lemma"] in verb_syllabus.MEANINGS,
                  "word_attempts": lexical[row["lemma"]]["attempts"] if row["lemma"] in lexical else 0,

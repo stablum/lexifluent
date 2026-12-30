@@ -167,6 +167,23 @@ class PracticeViewTests(unittest.TestCase):
         self.dialog._progress_tabs.setCurrentWidget(self.dialog._progress)
         self.assertGreater(self.dialog._progress._terms.rowCount(), 0)
 
+    def test_continue_works_again_after_the_next_question_was_held_back(self) -> None:
+        """Survive an interrupted wait for audio, e.g. minimizing the window while the next word is being recorded."""
+
+        self.quiz._controls.fields["count"].setValue(2)
+        self.dialog.show_page(False)
+        self._wait_ready()
+        first = self.quiz._current["id"]
+        pause = QtWidgets.QApplication.doubleClickInterval() + 20
+        self.quiz._answers._buttons[0].click()
+        QtTest.QTest.qWait(pause)
+        with mock.patch.object(self.quiz, "before_question", return_value=False):
+            self.quiz._next.click()
+        self.assertEqual(self.quiz._current["id"], first)
+        QtTest.QTest.qWait(pause)
+        self.quiz._next.click()
+        self.assertNotEqual(self.quiz._current["id"], first)
+
     def test_insufficient_targets_offer_options_without_a_partial_round(self) -> None:
         """Keep unavailable sizes recoverable in the native flow; e.g. four saved terms cannot silently turn a 35-question request into four."""
 
@@ -186,7 +203,7 @@ class PracticeViewTests(unittest.TestCase):
 
         self.assertEqual([self.dialog._tabs.tabText(idx) for idx in range(self.dialog._tabs.count())],
                          ["Word quiz\nDutch → English", "Word quiz\nEnglish → Dutch", "Sound alike\nListen and choose",
-                          "Verbs\nDutch transformations", "Verb forms", "Conjugation table",
+                          "Word dictation\nListen and type", "Verbs\nDutch transformations", "Verb forms", "Conjugation table",
                           "Sentences\nDutch → English", "Sentences\nEnglish → Dutch", "Word order",
                           "Phrase and clause order", "Grammar practice",
                           "Listening\nDutch dictation",
@@ -597,13 +614,13 @@ class PracticeViewTests(unittest.TestCase):
         nav = self.dialog._nav._buttons
         self.assertEqual(nav.button(library_practice.Page.WORD_TO_LEARNING).accessibleDescription(), 'Completed today')
         self.assertIn('Full practice resumes here', nav.button(library_practice.Page.SOUND).accessibleDescription())
-        self.assertIn('3/14', self.dialog._sequence._status.text())
+        self.assertIn('3/15', self.dialog._sequence._status.text())
         sound = self.dialog._quizzes[practice.Direction.SOUND]
         with mock.patch.object(sound, 'activate'), mock.patch.object(sound, 'enter_sequence'):
             self.dialog.show_page(sequence=True)
             self.app.processEvents()
         self.assertEqual(self.dialog._tabs.currentIndex(), library_practice.Page.SOUND)
-        self.assertIn('3/14', self.dialog._sequence._status.text())
+        self.assertIn('3/15', self.dialog._sequence._status.text())
         self.assertEqual(practice_stats.snapshot(self.db)['totals']['attempts'], 2)
 
     def test_full_practice_survives_navigation_and_visits_every_mode_in_order(self) -> None:
@@ -680,7 +697,7 @@ class PracticeViewTests(unittest.TestCase):
         restarted = self.quiz.round_id
         self.assertNotEqual(restarted, guided)
         self.assertEqual(bar.current, practice_tracks.Track.WORD_TO_REFERENCE)
-        self.assertIn('1/14', bar._status.text())
+        self.assertIn('1/15', bar._status.text())
         self.assertEqual(self.db.practice.summary(restarted)['planned'], 3)
 
         # Closing before the first answer must still resume this exact replacement.

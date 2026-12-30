@@ -27,8 +27,8 @@ from lexifluent import pronunciation_stock
 from lexifluent import task_cancel
 
 
-_AUDIO_TRACKS = {practice_tracks.Track.SOUND, practice_tracks.Track.LISTENING,
-                 practice_tracks.Track.LISTEN_COMPREHENSION}
+_HEARD_WORDS = {practice_tracks.Track.SOUND, practice_tracks.Track.WORD_DICTATION}
+_AUDIO_TRACKS = _HEARD_WORDS | {practice_tracks.Track.LISTENING, practice_tracks.Track.LISTEN_COMPREHENSION}
 
 
 class PracticeReady(QtCore.QObject):
@@ -128,13 +128,13 @@ class PracticeReady(QtCore.QObject):
         policy = practice_ready.question_policy(engine, track.direction)
         stock = self._db.stock.questions(track, opts, policy)
         if stock:
-            if track == practice_tracks.Track.SOUND:
+            if track in _HEARD_WORDS:
                 return not engine.sound_ready(stock)
             if track == practice_tracks.Track.LISTENING:
                 return not engine.audio.ready(stock)
             return False
         if session := self._db.prep.ready_round(track.kind, opts, policy):
-            if track == practice_tracks.Track.SOUND:
+            if track in _HEARD_WORDS:
                 return not engine.sound_ready(self._db.prep.session_questions(track.kind, session))
             if track == practice_tracks.Track.LISTENING:
                 return not engine.audio.ready(self._db.listening.questions(session))

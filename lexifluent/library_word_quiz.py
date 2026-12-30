@@ -344,12 +344,12 @@ class WordQuiz(QtWidgets.QWidget):
         row = self._current
         self._show_score(row)
         self._bar.show()
-        listening = self._direction == practice.Direction.SOUND
-        if listening:
-            self._prompt.setText(i18n.tr('Which word did you hear?'))
-            self._context.clear()
+        content = row["content"]
+        if self._direction.heard:
+            self._prompt.setText(i18n.tr('Type the word you hear') if row["typed"] else i18n.tr('Which word did you hear?'))
+            cue = content.get("cue")
+            self._context.setText(i18n.tr('Meaning: {meaning}', meaning=cue) if cue else "")
         else:
-            content = row["content"]
             self._prompt.setText(content["prompt"])
             # Previously started quizzes were checked only with their original sentence visible.
             self._context.setText(content.get("cue", content.get("context", "")))
@@ -362,7 +362,7 @@ class WordQuiz(QtWidgets.QWidget):
         self._explanation.hide()
         self._unsure.setChecked(False)
         self._unsure.show()
-        self._present_answer(row, listening, guard)
+        self._present_answer(row, guard)
         self._controls.setEnabled(True)
         self._controls.set_active(True)
         self._next.setDefault(False)
@@ -389,7 +389,7 @@ class WordQuiz(QtWidgets.QWidget):
         self._bar.setRange(0, summary["planned"])
         self._bar.setValue(row["ordinal"] - int(row["outcome"] is None))
 
-    def _present_answer(self, row: dict, listening: bool, guard: bool) -> None:
+    def _present_answer(self, row: dict, guard: bool) -> None:
         """Display only the frozen round format, e.g. restore typed input with no visible choices."""
 
         self._recall.setVisible(bool(row["typed"]))
@@ -404,7 +404,7 @@ class WordQuiz(QtWidgets.QWidget):
             self._hint.setText(i18n.tr('Enter to check · Close anytime to pause'))
         else:
             self._answers.present(row["choices"], guard=guard)
-            self._answers.setEnabled(not listening)
+            self._answers.setEnabled(not self._direction.heard)
             self._next.setText(i18n.tr('Choose an answer'))
             self._next.setEnabled(False)
             self._hint.setText(i18n.tr('1 / 2 / 3 to answer · Close anytime to pause'))
@@ -467,18 +467,18 @@ class WordQuiz(QtWidgets.QWidget):
         content = row["content"]
         answer = content["answer"]
         detail = ""
-        if self._direction == practice.Direction.SOUND:
+        if self._direction.heard:
             detail = f" — {content['meaning']}"
         elif content.get("lemma"):
             detail = f"    ·    {content['lemma']} — {content['lemma_meaning']}"
         self._result.setText(f"{verdict} · {answer}{detail}")
         style = "color: #9ae7b4;" if row["outcome"] == "correct" else "color: #ffd166;"
         library_theme.style_widget(self._result, style)
-        explanation = row["content"]["explanation"]
+        explanation = content["explanation"]
         if row["outcome"] == "wrong" and selected is not None:
             explanation += "\n" + row["choices"][selected]["explanation"]
         due = i18n.date_text(datetime.fromtimestamp(row['due_at']), '%d %b, %H:%M')
-        self._explanation.setText(i18n.tr('{explanation}\nNext review: {due}', explanation=explanation, due=due))
+        self._explanation.setText(i18n.tr('{explanation}\nNext review: {due}', explanation=explanation, due=due).strip())
         self._details.show()
         self._show_score(row)
         self._offer_continue()

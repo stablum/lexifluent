@@ -139,7 +139,7 @@ def from_rows(rows: list[dict], *, now: datetime | None = None) -> Activity:
             "sentences": row["direction"] in {"sentence_to_learning", "sentence_to_reference", "word_order", "phrase_order"},
             "word_order": row["direction"] == "word_order",
             "phrase_order": row["direction"] == "phrase_order",
-            "listening": row["direction"] in {"sentence_dictation", "sound_alike"},
+            "listening": row["direction"] in {"sentence_dictation", "sound_alike", "word_dictation"},
             'comprehension_read': row['direction'] == 'comprehension_read',
             'comprehension_listen': row['direction'] == 'comprehension_listen',
             "sentence_to_reference": row["direction"] == "sentence_to_reference", "sentence_to_learning": row["direction"] == "sentence_to_learning",

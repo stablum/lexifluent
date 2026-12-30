@@ -23,6 +23,13 @@ class Direction(enum.StrEnum):
     TO_REFERENCE = "to_reference"
     TO_LEARNING = "to_learning"
     SOUND = "sound_alike"
+    WORD_DICTATION = "word_dictation"
+
+    @property
+    def heard(self) -> bool:
+        """Tell questions that are a spoken word from written ones, e.g. they need recordings and reveal no text."""
+
+        return self in {self.SOUND, self.WORD_DICTATION}
 
     def languages(self, pair: language_pairs.LanguagePair) -> tuple[str, str]:
         """Resolve prompt and choice languages, e.g. Italian then German on reverse cards."""
@@ -33,6 +40,8 @@ class Direction(enum.StrEnum):
 
         if self == self.SOUND:
             return i18n.tr('Sound alike')
+        if self == self.WORD_DICTATION:
+            return i18n.tr('Word dictation')
         return pair.direction(self == self.TO_LEARNING, i18n.language())
 
 
@@ -102,6 +111,8 @@ def _check_languages(labels: list[str], pair: language_pairs.LanguagePair, direc
 def display_choices(choices: list[dict], pair: language_pairs.LanguagePair, direction: Direction) -> list[dict]:
     """Shorten labels without changing order or grading roles, e.g. keep the stored correct index valid."""
 
+    if direction == Direction.WORD_DICTATION:
+        return []  # The answer is always typed.
     labels = choice_labels([choice['text'] for choice in choices])
     _check_languages(labels, pair, direction)
     return [dict(choice, text=label) for choice, label in zip(choices, labels, strict=True)]
@@ -122,16 +133,30 @@ class Draft(Content):
     explanation: str = pd.Field(min_length=1, max_length=500)
 
     @staticmethod
-    def for_direction(direction: Direction) -> type[Draft]:
+    def for_direction(direction: Direction) -> type[Draft | DictationDraft]:
         """Keep sound-only questions free of written cues, e.g. the spoken target stays hidden."""
 
-        return Draft if direction == Direction.SOUND else WordDraft
+        return {Direction.SOUND: Draft, Direction.WORD_DICTATION: DictationDraft}.get(direction, WordDraft)
 
     def card(self, term: dict, direction: Direction) -> dict:
         """Freeze the question shared by review and playback, e.g. a spoken target has no written prompt."""
 
         return dict(prompt="", answer=term["learning_text"], surface=term["learning_text"], meaning=term["reference_text"],
                     explanation=self.explanation, distractors=[item.model_dump() for item in self.distractors])
+
+
+class DictationDraft(Content):
+    """Tell whether a word's spelling follows from its sound, e.g. hart does not because hard sounds the same."""
+
+    lookup_id: int
+    ambiguous: bool  # Also true when the pronunciation could not be checked.
+
+    def card(self, term: dict, direction: Direction) -> dict:
+        """Freeze the spoken word, and give its meaning as a cue when the sound alone does not settle the spelling."""
+
+        word, meaning = term["learning_text"], term["reference_text"]
+        cue = meaning if self.ambiguous and not reveals(meaning, word) else ""
+        return dict(prompt="", answer=word, surface=word, meaning=meaning, cue=cue, explanation="", distractors=[])
 
 
 class Inflection(Content):
@@ -160,8 +185,7 @@ class WordDraft(Draft):
             card.update(surface=variant.form, meaning=variant.gloss, lemma=term["learning_text"], lemma_meaning=term["reference_text"])
         word, meaning = card["surface"], card["meaning"]
         prompt, answer = (meaning, word) if direction == Direction.TO_LEARNING else (word, meaning)
-        label = re.escape(recall_key(choice_label(answer)))
-        if re.search(rf"(?<!\w){label}(?!\w)", recall_key(self.cue)):
+        if reveals(self.cue, choice_label(answer)):
             raise ValueError("The cue gives away the answer")
         card.update(prompt=prompt, answer=answer, cue=self.cue)
         return card
@@ -199,7 +223,9 @@ class RoundOptions(Content):
     def _check_format(self) -> RoundOptions:
         """Restrict typed recall to production, e.g. keep Sound alike on its listening choices."""
 
-        if self.typed and self.direction != Direction.TO_LEARNING:
+        if self.direction == Direction.WORD_DICTATION:
+            self.typed = True
+        elif self.typed and self.direction != Direction.TO_LEARNING:
             raise ValueError("Typed recall requires the reverse word quiz")
         return self
 
@@ -208,6 +234,12 @@ def recall_key(text: str) -> str:
     """Allow case and spacing variations in typed recall, e.g. ' Liep ' matches 'liep'."""
 
     return vocabulary.normalized(text)
+
+
+def reveals(cue: str, answer: str) -> bool:
+    """Find the answer as a whole word in its cue, e.g. the English meaning 'land' gives away the Dutch word land."""
+
+    return re.search(rf"(?<!\w){re.escape(recall_key(answer))}(?!\w)", recall_key(cue)) is not None
 
 
 class ReviewPolicy:
@@ -225,9 +257,14 @@ class ReviewPolicy:
 
     @staticmethod
     def word_card_id(word_id: int, direction: str) -> int:
-        """Give sound recognition its own word card while preserving existing translation IDs."""
+        """Give each listening skill its own word card while preserving existing translation IDs."""
 
-        return -word_id if direction == Direction.SOUND else word_id * 2 + (direction == Direction.TO_LEARNING)
+        match direction:
+            case Direction.SOUND:
+                return -word_id
+            case Direction.WORD_DICTATION:
+                return -(1 << 32) - word_id  # Below every Sound alike card.
+        return word_id * 2 + (direction == Direction.TO_LEARNING)
 
     @staticmethod
     def new_card(card_id: int, now: float) -> str:

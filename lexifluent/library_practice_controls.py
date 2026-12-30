@@ -321,7 +321,8 @@ class ContinueSurface(QtWidgets.QWidget):
         """Accept one deliberate continuation; e.g. answer buttons and the footer share this gate."""
 
         if self._guard.isValid() and self._guard.elapsed() >= QtWidgets.QApplication.doubleClickInterval():
-            self.reset()
+            # The next question disarms this surface. Until it appears, e.g. while its audio is prepared, allow a retry.
+            self.arm()
             self.continued.emit()
 
     def mouseReleaseEvent(self, event: QtGui.QMouseEvent) -> None:

@@ -171,8 +171,8 @@ class WorkersAIExerciseTests(unittest.TestCase):
         profile.api_key()  # Fail before running every track if this process cannot access the vault.
 
     def test_word_quizzes(self):
-        """Cover both directions, typed reverse recall, and the Sound alike quiz."""
-        for track in (Track.WORD_TO_REFERENCE, Track.WORD_TO_LEARNING, Track.SOUND):
+        """Cover both directions, typed reverse recall, the Sound alike quiz and word dictation."""
+        for track in (Track.WORD_TO_REFERENCE, Track.WORD_TO_LEARNING, Track.SOUND, Track.WORD_DICTATION):
             with self.subTest(track=track.value):
                 self._generate(track, practice.RoundOptions(direction=track.direction, count=2))
         with self.subTest(track=Track.WORD_TO_LEARNING.value, typed=True):
@@ -243,7 +243,7 @@ class WorkersAIExerciseTests(unittest.TestCase):
                 self.assertEqual(summary["planned"], opts.count)
                 report(f"Published {summary['planned']}/{opts.count} checked exercises")
                 self.assertEqual(summary["invalid"], 0)
-                if track in {Track.SOUND, Track.LISTENING, Track.LISTEN_COMPREHENSION}:
+                if track in {Track.SOUND, Track.WORD_DICTATION, Track.LISTENING, Track.LISTEN_COMPREHENSION}:
                     self.assertTrue(speech.calls, "listening content should reach the audio preparation stage")
             finally:
                 entries = resource_usage.Ledger(root).entries()
@@ -252,5 +252,5 @@ class WorkersAIExerciseTests(unittest.TestCase):
                 attempts = sum(usage.attempts for usage in workers)
                 replies = sum(usage.responses for usage in workers)
                 print(f"  {name}: {replies}/{attempts} Workers AI HTTP replies in {time.monotonic() - started:.1f}s", flush=True)
-            if track != Track.SOUND:
+            if track not in {Track.SOUND, Track.WORD_DICTATION}:
                 self.assertGreaterEqual(replies, 2, "generation and independent review both use Workers AI")

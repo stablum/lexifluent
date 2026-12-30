@@ -41,8 +41,8 @@ Every pair stores exercises, grades and preferences under the same
 language-role names. Bilingual fields are `learning_text`, `reference_text`,
 `learning_forms`, `reference_forms` and `reference_translation`. Practice directions are
 `to_reference` (read the learning language, answer in the reference language),
-`to_learning` (the reverse), `dictation` and `sound_alike`, so tracks read, for
-example, `sentence:to_learning`. AI providers receive exactly these names for every
+`to_learning` (the reverse), `dictation` (whole sentences), `sound_alike` and
+`word_dictation`, so tracks read, for example, `sentence:to_learning`. AI providers receive exactly these names for every
 pair, preceded by the pair's actual language names. Only the Dutch–English
 verb transformations keep English-specific field names such as `source_english`.
 
@@ -102,6 +102,8 @@ Schema 10 gives the [commas](practice.md#commas-as-blocks) in saved Word order a
 exercises their own blocks. It renumbers the blocks in questions, open rounds, answers and
 unfinished drafts, and keeps every recorded score. Schema 11 allows rounds of
 [conjugation tables](practice.md#conjugation-table) and keeps all earlier verb rounds.
+Schema 12 allows questions, rounds and review dates of [Word dictation](practice.md#word-dictation)
+and keeps all earlier word rounds.
 
 The app tracks the schema independently in each SQLite catalog. On first
 opening an older schema, it takes a verified snapshot of committed data,

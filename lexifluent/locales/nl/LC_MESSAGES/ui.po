@@ -264,7 +264,7 @@ msgstr "Nauwkeurigheid %"
 msgid "Actions for all videos matching the current filters"
 msgstr "Acties voor alle video's die aan de filters voldoen"
 
-#: lexifluent/library_practice.py:232 lexifluent/library_resources.py:331
+#: lexifluent/library_practice.py:234 lexifluent/library_resources.py:331
 msgid "Activity"
 msgstr "Activiteit"
 
@@ -685,7 +685,7 @@ msgstr "Huidige bewerking annuleren…"
 msgid "Cancelling · {value}"
 msgstr "Annuleren · {value}"
 
-#: lexifluent/practice_service.py:107
+#: lexifluent/practice_service.py:109
 msgid "Capture words from the subtitles in mpv and let their translations finish first."
 msgstr "Sla woorden uit de ondertitels in mpv op en wacht tot ze vertaald zijn."
 
@@ -1178,7 +1178,7 @@ msgid "Conjugate a Dutch verb in one tense for every person."
 msgstr "Vervoeg een Nederlands werkwoord in één tijd voor alle personen."
 
 #: lexifluent/library_practice_activity.py:31 lexifluent/library_verb_progress.py:114
-#: lexifluent/practice_tracks.py:92
+#: lexifluent/practice_tracks.py:95
 msgid "Conjugation table"
 msgstr "Vervoegingstabel"
 
@@ -2037,7 +2037,7 @@ msgid "Graded"
 msgstr "Beoordeeld"
 
 #: lexifluent/library_practice_activity.py:34 lexifluent/library_practice_activity.py:114
-#: lexifluent/practice_tracks.py:86
+#: lexifluent/practice_tracks.py:89
 msgid "Grammar practice"
 msgstr "Grammatica oefenen"
 
@@ -2451,9 +2451,9 @@ msgstr "Luister naar de tekst"
 msgid "Listen to the text and answer the questions."
 msgstr "Luister naar de tekst en beantwoord de vragen."
 
-#: lexifluent/library_practice.py:224 lexifluent/library_practice_activity.py:48
+#: lexifluent/library_practice.py:226 lexifluent/library_practice_activity.py:48
 #: lexifluent/library_practice_activity.py:113 lexifluent/library_sentences.py:123
-#: lexifluent/practice_tracks.py:95 lexifluent/practice_tracks.py:102
+#: lexifluent/practice_tracks.py:98 lexifluent/practice_tracks.py:105
 msgid "Listening"
 msgstr "Luisteren"
 
@@ -2500,7 +2500,7 @@ msgstr "Whisper laden"
 msgid "Loading models…"
 msgstr "Modellen laden…"
 
-#: lexifluent/practice_ready.py:367 lexifluent/practice_ready.py:375
+#: lexifluent/practice_ready.py:370 lexifluent/practice_ready.py:378
 msgid "Loading your prepared round…"
 msgstr "Voorbereide ronde laden…"
 
@@ -2589,6 +2589,11 @@ msgstr "Betekenis goed"
 #: lexifluent/library_vocabulary.py:278
 msgid "Meaning is ambiguous in this context."
 msgstr "De betekenis is dubbelzinnig in deze context."
+
+#: lexifluent/library_word_quiz.py:351
+#, python-brace-format
+msgid "Meaning: {meaning}"
+msgstr "Betekenis: {meaning}"
 
 #: lexifluent/library_resources.py:560
 msgid "Measuring resources…"
@@ -2891,7 +2896,7 @@ msgstr "Geen internetverbinding"
 msgid "No removable downloads or generated files matched the captured filters."
 msgstr "Geen verwijderbare downloads of gegenereerde bestanden gevonden voor de vastgelegde filters."
 
-#: lexifluent/practice_service.py:129
+#: lexifluent/practice_service.py:131
 msgid "No terms are due yet. Try the other direction, capture more words, or enable early review."
 msgstr ""
 "Er zijn nog geen woorden te herhalen. Probeer de andere richting, sla meer woorden op of schakel "
@@ -3120,7 +3125,7 @@ msgstr "Uitvoer op schijf"
 msgid "Output tokens"
 msgstr "Uitvoertokens"
 
-#: lexifluent/library_practice.py:216 lexifluent/library_practice_progress.py:167
+#: lexifluent/library_practice.py:218 lexifluent/library_practice_progress.py:167
 msgid "Overall"
 msgstr "Totaal"
 
@@ -3190,7 +3195,7 @@ msgstr "Partikels en achterzetsels"
 msgid "Partly understood"
 msgstr "Gedeeltelijk begrepen"
 
-#: lexifluent/practice_tracks.py:157
+#: lexifluent/practice_tracks.py:161
 msgid "Passages"
 msgstr "Teksten"
 
@@ -3446,7 +3451,7 @@ msgstr "Spraakfragmenten voorbereiden en controleren…"
 msgid "Preparing and checking your exercises."
 msgstr "Je oefeningen worden voorbereid en gecontroleerd."
 
-#: lexifluent/practice_service.py:234
+#: lexifluent/practice_service.py:236
 #, python-brace-format
 msgid "Preparing and checking {len} choices…"
 msgstr "{len} antwoordopties voorbereiden en controleren…"
@@ -3541,7 +3546,7 @@ msgid "Preparing · Download · Audio · Speech-to-text · Translation · Final 
 msgstr "Voorbereiding · Download · Audio · Spraak naar tekst · Vertaling · Eindbestanden"
 
 #: lexifluent/library_preparation.py:22 lexifluent/library_word_quiz.py:257
-#: lexifluent/library_written.py:192 lexifluent/practice_ready.py:381
+#: lexifluent/library_written.py:192 lexifluent/practice_ready.py:384
 msgid "Preparing…"
 msgstr "Voorbereiden…"
 
@@ -3593,7 +3598,7 @@ msgstr "Profielnaam"
 msgid "Profile name (optional)"
 msgstr "Profielnaam (optioneel)"
 
-#: lexifluent/library_practice.py:232
+#: lexifluent/library_practice.py:234
 msgid "Progress"
 msgstr "Voortgang"
 
@@ -3710,7 +3715,7 @@ msgstr "Tekst voorlezen"
 msgid "Read questions and answers aloud automatically."
 msgstr "Vragen en antwoorden automatisch voorlezen."
 
-#: lexifluent/practice_tracks.py:95
+#: lexifluent/practice_tracks.py:98
 msgid "Reading"
 msgstr "Lezen"
 
@@ -3763,7 +3768,7 @@ msgstr "Klaar voor een volledige oefensessie?"
 msgid "Ready to play"
 msgstr "Klaar om af te spelen"
 
-#: lexifluent/practice_service.py:61 lexifluent/practice_service.py:152
+#: lexifluent/practice_service.py:63 lexifluent/practice_service.py:154
 #, python-brace-format
 msgid "Ready · {len} distinct terms"
 msgstr "Klaar · {len} unieke woorden"
@@ -4368,9 +4373,9 @@ msgstr "Opties voor zinsronde"
 msgid "Sentence translations"
 msgstr "Zinnen vertalen"
 
-#: lexifluent/library_exercise_options.py:41 lexifluent/library_practice.py:221
+#: lexifluent/library_exercise_options.py:41 lexifluent/library_practice.py:223
 #: lexifluent/library_practice_activity.py:113 lexifluent/library_sentence_progress.py:36
-#: lexifluent/practice_tracks.py:100 lexifluent/practice_tracks.py:155
+#: lexifluent/practice_tracks.py:103 lexifluent/practice_tracks.py:159
 msgid "Sentences"
 msgstr "Zinnen"
 
@@ -4533,11 +4538,11 @@ msgstr "Sommige bestanden of mappen waren niet beschikbaar ({count})."
 msgid "Something went wrong"
 msgstr "Er ging iets mis"
 
-#: lexifluent/practice.py:35 lexifluent/practice_tracks.py:84
+#: lexifluent/practice.py:42 lexifluent/practice_tracks.py:85
 msgid "Sound alike"
 msgstr "Klankquiz"
 
-#: lexifluent/practice_tracks.py:84
+#: lexifluent/practice_tracks.py:85
 msgid ""
 "Sound alike\n"
 "Listen and choose"
@@ -4852,7 +4857,7 @@ msgstr "{name} testen"
 msgid "Testing provider…"
 msgstr "Provider wordt getest…"
 
-#: lexifluent/practice_tracks.py:96
+#: lexifluent/practice_tracks.py:99
 msgid "Text and questions"
 msgstr "Tekst en vragen"
 
@@ -5187,7 +5192,7 @@ msgstr "Totaal aantal tokens"
 msgid "Track channel…"
 msgstr "Kanaal volgen…"
 
-#: lexifluent/library_practice.py:173
+#: lexifluent/library_practice.py:175
 msgid "Tracking"
 msgstr "Overzicht"
 
@@ -5380,6 +5385,10 @@ msgstr "Typ de herschreven Nederlandse zin…"
 msgid "Type the word in parentheses in the correct case."
 msgstr "Typ het woord tussen haakjes in de juiste naamval."
 
+#: lexifluent/library_word_quiz.py:349
+msgid "Type the word you hear"
+msgstr "Typ het woord dat je hoort"
+
 #: lexifluent/library_ai_models.py:112
 msgid "Type to search. Free models have usage limits."
 msgstr "Typ om te zoeken. Gratis modellen hebben gebruikslimieten."
@@ -5503,7 +5512,7 @@ msgstr ""
 msgid "Using downloaded video"
 msgstr "Gedownloade video gebruiken"
 
-#: lexifluent/practice_service.py:248
+#: lexifluent/practice_service.py:250
 msgid "Using previously checked choices while generation is unavailable."
 msgstr "Eerder gecontroleerde antwoordopties gebruiken terwijl genereren niet beschikbaar is."
 
@@ -5554,7 +5563,7 @@ msgid "Verb form"
 msgstr "Werkwoordsvorm"
 
 #: lexifluent/grammar_practice.py:90 lexifluent/library_practice_activity.py:30
-#: lexifluent/library_verb_progress.py:113 lexifluent/practice_tracks.py:90
+#: lexifluent/library_verb_progress.py:113 lexifluent/practice_tracks.py:93
 msgid "Verb forms"
 msgstr "Werkwoordsvormen"
 
@@ -5567,17 +5576,17 @@ msgid "Verb spelling"
 msgstr "Werkwoordspelling"
 
 #: lexifluent/library_practice_activity.py:55 lexifluent/library_verbs.py:25
-#: lexifluent/practice_tracks.py:88
+#: lexifluent/practice_tracks.py:91
 msgid "Verb transformations"
 msgstr "Werkwoordtransformaties"
 
-#: lexifluent/library_exercise_options.py:46 lexifluent/library_practice.py:219
+#: lexifluent/library_exercise_options.py:46 lexifluent/library_practice.py:221
 #: lexifluent/library_practice_activity.py:112 lexifluent/library_verb_progress.py:37
-#: lexifluent/library_verbs.py:25 lexifluent/practice_tracks.py:154
+#: lexifluent/library_verbs.py:25 lexifluent/practice_tracks.py:158
 msgid "Verbs"
 msgstr "Werkwoorden"
 
-#: lexifluent/practice_tracks.py:88
+#: lexifluent/practice_tracks.py:91
 msgid ""
 "Verbs\n"
 "Dutch transformations"
@@ -5667,7 +5676,7 @@ msgstr "Transcript bekijken"
 msgid "Views"
 msgstr "Weergaven"
 
-#: lexifluent/ai_profiles.py:224 lexifluent/library_gui.py:281 lexifluent/library_practice.py:216
+#: lexifluent/ai_profiles.py:224 lexifluent/library_gui.py:281 lexifluent/library_practice.py:218
 msgid "Vocabulary"
 msgstr "Woordenschat"
 
@@ -5757,7 +5766,7 @@ msgstr "Wacht tot dat klaar is, of sluit het andere venster, en probeer het opni
 msgid "Waiting for Lexifluent to close…"
 msgstr "Wachten tot Lexifluent is afgesloten…"
 
-#: lexifluent/practice_ready.py:300
+#: lexifluent/practice_ready.py:303
 msgid "Waiting for background preparation to finish…"
 msgstr "Wachten tot de voorbereiding op de achtergrond klaar is…"
 
@@ -5880,11 +5889,23 @@ msgstr "Woordverwarringen"
 msgid "Word correct"
 msgstr "Woord goed"
 
+#: lexifluent/practice.py:44 lexifluent/practice_tracks.py:87
+msgid "Word dictation"
+msgstr "Woorddictee"
+
+#: lexifluent/practice_tracks.py:87
+msgid ""
+"Word dictation\n"
+"Listen and type"
+msgstr ""
+"Woorddictee\n"
+"Luister en typ"
+
 #: lexifluent/library_practice_labels.py:21 lexifluent/word_order.py:49
 msgid "Word order"
 msgstr "Woordvolgorde"
 
-#: lexifluent/practice_tracks.py:100
+#: lexifluent/practice_tracks.py:103
 msgid "Word quiz"
 msgstr "Woordquiz"
 
@@ -5906,7 +5927,7 @@ msgid "Word-order patterns"
 msgstr "Woordvolgorde per constructie"
 
 #: lexifluent/library_comprehension_progress.py:42 lexifluent/library_practice_progress.py:196
-#: lexifluent/library_sentence_progress.py:37 lexifluent/practice_tracks.py:153
+#: lexifluent/library_sentence_progress.py:37 lexifluent/practice_tracks.py:157
 msgid "Words"
 msgstr "Woorden"
 

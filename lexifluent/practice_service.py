@@ -23,16 +23,18 @@ from lexifluent import practice_tracks
 from lexifluent import word_select
 from lexifluent import pronunciation
 from lexifluent import sound_pairs
+from lexifluent import word_dictation
 
 
 class PracticeService:
-    """Select due vocabulary and assemble independently checked three-choice questions."""
+    """Select due vocabulary and assemble checked questions, with three choices or with a word to type."""
 
     def __init__(self, db, generator: practice_generate.Generator | None = None, *, audio=None) -> None:
         """Allow a deterministic provider in tests; e.g. exercise the entire round without network."""
 
         self._db = db
         self._provider = generator or practice_generate.QuestionGenerator(pair=db.pair)
+        self._dictation = word_dictation.Writer(db.pair)
         self.audio = audio or pronunciation.Audio(db)
 
     @practice_ready.serialized("practice", practice_generate.PROMPT_VERSION, materialize="prepare_media")
@@ -73,7 +75,7 @@ class PracticeService:
         if not previous:
             return None
         stock = self._refill_stock(track, opts, previous)
-        return not stock or (opts.direction == practice.Direction.SOUND and not self.sound_ready(stock))
+        return not stock or (opts.direction.heard and not self.sound_ready(stock))
 
     def sound_ready(self, questions: list[dict]) -> bool:
         """Verify the selected voice before entry, e.g. after changing presets."""
@@ -99,7 +101,7 @@ class PracticeService:
         opts = build.opts
         policy = practice.ReviewPolicy()
         candidates = self._db.reviews.candidates(opts.direction.value)
-        if opts.direction == practice.Direction.SOUND:
+        if opts.direction.heard:
             candidates = [row for row in candidates if sound_pairs.single_word(practice.lexeme(row)["lemma"])]
         if spare:
             candidates = self._db.stock.spare_candidates("practice", opts, candidates)
@@ -146,7 +148,7 @@ class PracticeService:
         for question in checked:
             choices = self._choices(question)
             random.shuffle(choices)
-            correct_idx = next(idx for idx, choice in enumerate(choices) if choice["kind"] == "correct")
+            correct_idx = next((idx for idx, choice in enumerate(choices) if choice["kind"] == "correct"), 0)
             questions.append({"id": question["id"], "choices": choices, "correct_idx": correct_idx})
         self.prepare_media(opts, checked, build.report)
         build.report(i18n.tr('Ready · {len} distinct terms', len=len(questions)))
@@ -177,7 +179,7 @@ class PracticeService:
     def prepare_media(self, opts, questions: list[dict], report) -> None:
         """Publish listening rounds only after the selected voice has recorded each target."""
 
-        if opts.direction == practice.Direction.SOUND:
+        if opts.direction.heard:
             self.audio.prepare(self._sound_texts(questions), report)
 
     @staticmethod
@@ -217,25 +219,25 @@ class PracticeService:
                     continue
             # Automatic rounds otherwise keep reusing the headword forever. Give a due review
             # one chance to introduce a form while keeping the original available offline.
-            due_form = (build.background and direction != practice.Direction.SOUND and len(pool) == 1
+            due_form = (build.background and not direction.heard and len(pool) == 1
                         and row["due_at"] is not None and row["due_at"] <= time.time())
-            replenish = due_form or (not build.cached_first and len(variants) < 3
-                                     and direction != practice.Direction.SOUND)
+            replenish = due_form or (not build.cached_first and len(variants) < 3 and not direction.heard)
             if not variants or (replenish and variants[0]["uses"] > 0):
                 row["prior_forms"] = [json.loads(item["body_json"])["surface"] for item in pool]
                 pending.append(row)
+        writer = self._dictation if direction == practice.Direction.WORD_DICTATION else self._provider
         for offset in range(0, len(pending), 6):
             batch = build.take(pending[offset:offset + 6])
             if not batch:
                 break
-            if direction == practice.Direction.SOUND:
+            if direction.heard:
                 build.sound_batch(cached, len(batch))
             else:
                 build.batch(cached, i18n.tr('Preparing and checking {len} choices…', len=len(batch)))
             try:
                 track = practice_tracks.Track.for_options("practice", build.opts)
                 with ai_performance.exercise(track.value, self._db.pair) as job:
-                    results = self._provider.generate(batch, direction)
+                    results = writer.generate(batch, direction)
                     approved = self._cache(batch, results, direction, policy)
                     job.checked(len(approved), len(batch))
                 cached.update(approved)

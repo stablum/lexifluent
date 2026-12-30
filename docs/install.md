@@ -439,4 +439,5 @@ environment. The CPU and CUDA Whisper extras are mutually exclusive.
 FFmpeg, mpv, and the JavaScript runtime are system executables. The locked
 yt-dlp build is updated through new lockfiles. When usable, the app selects
 Deno or Node from `PATH` for YouTube's JavaScript challenges. Sound alike
-uses its independent language audit when Piper's local phonemizer is absent.
+uses its independent language audit when Piper's local phonemizer is absent, and
+[Word dictation](practice.md#word-dictation) then shows the meaning with every question.

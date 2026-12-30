@@ -79,6 +79,10 @@ for _words, _cue in itertools.chain(_GERMAN, zip(_RHYMES, itertools.repeat(_RHYM
     _DE_GROUPS.update((word.lower(), (_group, _cue)) for word in _group)
 
 
+_COMMON = 50_000  # Rarer words, e.g. most foreign names, would only add needless homophones.
+_RARER = 100  # A listener expects the common word, e.g. wij and not wei.
+
+
 @functools.lru_cache(maxsize=2)
 def _lexicon(language: str) -> list[str]:
     """Bound spelling searches to frequent entries, e.g. avoid scanning every rare German compound."""
@@ -95,6 +99,38 @@ def hints(surface: str, language: str) -> list[str]:
     matches = process.extract(word, _lexicon(language), scorer=distance.Levenshtein.distance,
                               score_cutoff=2, limit=12)
     return [text for text, edits, _ in matches if edits and text.isalpha()][:8]
+
+
+def _rivals(word: str, language: str) -> list[str]:
+    """Find nearby spellings a listener could have in mind, e.g. hard for hart, but not mischien for misschien.
+
+    The word list also holds misspellings and stress marks, such as dát, so the result is not fit to show to a learner.
+    """
+    import wordfreq
+
+    term = word.lower()
+    least = wordfreq.word_frequency(term, language) / _RARER
+    near = process.extract(term, _lexicon(language)[:_COMMON], scorer=distance.Levenshtein.distance, score_cutoff=2, limit=None)
+    return [text for text, _, _ in near if term not in (text, _unaccented(text)) and wordfreq.word_frequency(text, language) >= least]
+
+
+def _unaccented(text: str) -> str:
+    """Drop accents, e.g. dat for dát."""
+
+    return "".join(char for char in unicodedata.normalize("NFD", text) if not unicodedata.combining(char))
+
+
+def homophones(words: list[str], language: str) -> dict[str, list[str]] | None:
+    """Find likely words that sound the same but are spelled differently, e.g. hard for hart.
+
+    Return None when this computer cannot check pronunciations in the language.
+    """
+
+    near = {word: _rivals(word, language) for word in words} if _lexicon(language) else {}
+    phones = transcribe([*words, *itertools.chain(*near.values())], language) if near else {}
+    if not phones:
+        return None
+    return {word: [text for text in texts if phones.get(text) == phones[word]] for word, texts in near.items()}
 
 
 def available(pair: language_pairs.LanguagePair) -> dict:
@@ -138,12 +174,13 @@ def transcribe(words: list[str], language: str) -> dict[str, str]:
     payload = json.dumps([aliases.get(language, language), list(dict.fromkeys(words))])
     # proc merges native diagnostics with stdout. Keep the phonemes on a separate channel.
     with tempfile.TemporaryDirectory(prefix="lexifluent-phones-") as tmp:
-        output = Path(tmp) / "phones.json"
-        proc.run([python, '-c', boot, cfg.PROJECT_DIR, payload, output], quiet=True, timeout=30)
+        request, output = Path(tmp) / "words.json", Path(tmp) / "phones.json"
+        request.write_text(payload, encoding="utf-8")  # Thousands of words do not fit on a Windows command line.
+        proc.run([python, '-c', boot, cfg.PROJECT_DIR, request, output], quiet=True, timeout=30)
         return json.loads(output.read_text(encoding="utf-8"))
 
 
-def _worker(payload: str, output: str) -> None:
+def _worker(request: str, output: str) -> None:
     """Write broad phonemes independently of library warnings, e.g. Dutch raad/raat share one pronunciation."""
 
     from piper import phonemize_espeak
@@ -151,7 +188,7 @@ def _worker(payload: str, output: str) -> None:
 
     engine = phonemize_espeak.EspeakPhonemizer(listening_synth.phoneme_data())
     result = {}
-    language, words = json.loads(payload)
+    language, words = json.loads(Path(request).read_text(encoding="utf-8"))
     try:
         for word in words:
             phones = ''.join(''.join(group) for group in engine.phonemize(language, word))

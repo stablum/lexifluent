@@ -16,7 +16,7 @@ espaciada, todo en una sola ventana.
 - **Subtítulos interactivos** – mira los vídeos en mpv con las dos pistas de
   subtítulos y haz clic en una palabra para guardarla con su significado en
   contexto.
-- **Práctica** – cuestionarios de vocabulario y de sonidos, dictados, formas
+- **Práctica** – cuestionarios de vocabulario y de sonidos, dictados de palabras y de frases, formas
   verbales, tablas de conjugación, transformación de verbos, traducción de frases, orden de palabras y de grupos
   de palabras, gramática, comprensión lectora y auditiva, con una repetición
   espaciada que se adapta a ti. Una sola página reúne los [ajustes de todos los

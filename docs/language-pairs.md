@@ -64,7 +64,7 @@ explains how to get started. If the page cannot open, the tab
 Additional pairs support subtitles, bilingual chapters, clickable vocabulary,
 word quizzes, sentence translation, word and phrase ordering, grammar, reading
 comprehension, and practice history. [Grammar topics](practice.md#grammar-practice)
-depend on the learning language. Sound quizzes, dictation, narrated
+depend on the learning language. Sound quizzes, word and sentence dictation, narrated
 comprehension, and read-aloud use the learning language with a compatible voice.
 For **English · Italian**, Italian → English translation presents Italian and
 expects English. Dictation reads English and reveals its Italian translation

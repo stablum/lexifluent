@@ -232,7 +232,7 @@ class ProgressPanel(QtWidgets.QWidget):
         ))
         series = []
         for direction, tint in ((practice.Direction.TO_REFERENCE, "#66d9ef"), (practice.Direction.TO_LEARNING, "#ffd166"),
-                                (practice.Direction.SOUND, "#ac9dff")):
+                                (practice.Direction.SOUND, "#ac9dff"), (practice.Direction.WORD_DICTATION, "#83e5af")):
             points = [(row["day"], row["accuracy"] * 100, i18n.tr('{correct}/{attempts} correct', correct=row['correct'], attempts=row['attempts']))
                       for row in data["daily"] if row["direction"] == direction.value and row["accuracy"] is not None]
             series.append({"label": direction.label_for(self._db.pair), "color": tint, "points": points})

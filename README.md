@@ -14,7 +14,7 @@ practice from them, all in one window.
   and translates the subtitles, and adds bilingual chapters.
 - **Clickable subtitles** – watch in mpv with both subtitle tracks and click
   any word to save it with its meaning in context.
-- **Practice** – word and sound quizzes, dictation, verb forms, conjugation
+- **Practice** – word and sound quizzes, word and sentence dictation, verb forms, conjugation
   tables and verb transformations, sentence translation, word and phrase order,
   grammar, and reading and listening comprehension, with adaptive spaced review.
   One page holds the [settings of every exercise](docs/practice.md#exercise-settings).

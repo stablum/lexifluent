@@ -30,14 +30,14 @@ class Store:
         """Read the saved options, or the defaults when they are missing or invalid, e.g. after a manual edit."""
 
         default = default or self._track.defaults
-        # Word and sentence directions shared one entry per kind in early versions.
-        legacy = self._db.setting(self._track.kind + "_options", "") if self._track.kind in {"practice", "sentence"} else ""
+        # Word and sentence directions shared one entry per kind in early versions, before Word dictation existed.
+        shared = self._track.kind in {"practice", "sentence"} and self._track != practice_tracks.Track.WORD_DICTATION
+        legacy = self._db.setting(self._track.kind + "_options", "") if shared else ""
         saved = self._db.setting(self._track.settings_key, legacy)
         try:
-            opts = type(default).model_validate_json(saved) if saved else default
+            return self._track.bound(type(default).model_validate_json(saved) if saved else default)
         except ValueError:
-            opts = default
-        return self._track.bound(opts)
+            return self._track.bound(default)
 
     def save(self, opts) -> None:
         """Keep the options for this and later rounds, e.g. when New round is chosen."""

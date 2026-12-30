@@ -284,6 +284,7 @@ High-level groups:
 | `lexifluent.practice_resize` | Drops or adds unanswered questions in an open round of any exercise with a number of questions. |
 | `lexifluent.library_exercise_options`, `library_exercise_settings` | One set of option fields, shown in each exercise's round menu and on the Exercise settings tab. |
 | `lexifluent.library_practice`, `library_word_quiz` | Top-level direction pages and independent, resumable word-quiz controllers. |
+| `lexifluent.word_dictation` | Writes Word dictation questions on this computer in place of the AI question generator, and decides which of them need the meaning to tell homophones apart. |
 | `lexifluent.word_reviews` | Word review evidence shared by quizzes, sentences, verbs and comprehension, and the schedules rebuilt from it. |
 | `lexifluent.grammar_practice`, `grammar_db`, `library_grammar` | Grammar topics per language, the built-in Dutch gaps and their translations (`grammar_nl.json`), gap selection, independent review cards, and native rounds and topic progress. |
 | `lexifluent.grammar_generate`, `grammar_service` | AI-written gaps with a blind solver, and the stock of approved gaps for languages without a built-in set. |

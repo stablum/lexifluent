@@ -24,6 +24,7 @@ from lexifluent import practice
 from lexifluent import practice_round
 from lexifluent import practice_tracks
 from lexifluent import task_cancel
+from lexifluent import word_dictation
 
 
 SCHEMA = """
@@ -266,6 +267,8 @@ def owner_alive(owner: str) -> bool:
 def question_policy(engine, direction=None) -> dict:
     """Identify checked question stock, e.g. speech uses the same round as the foreground."""
 
+    if direction == practice.Direction.WORD_DICTATION:
+        return word_dictation.POLICY
     provider = engine._provider
     version = engine.start.prompt_version
     if direction == practice.Direction.SOUND:

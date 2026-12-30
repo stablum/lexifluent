@@ -50,7 +50,7 @@ class PracticeTests(unittest.TestCase):
         """Upgrade a populated two-direction catalog while a full practice run is paused on verbs."""
 
         old = library_db.LibraryDb(self.db.path.with_name("old.sqlite3"))
-        schema = library_schema._SCHEMA.replace("'to_reference','to_learning','sound_alike'", "'to_reference','to_learning'")
+        schema = library_schema._SCHEMA.replace("'to_reference','to_learning','sound_alike','word_dictation'", "'to_reference','to_learning'")
         with mock.patch.object(library_schema, "_SCHEMA", schema):
             old.initialize()
         with old._connect() as conn:

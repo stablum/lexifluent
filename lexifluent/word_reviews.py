@@ -17,7 +17,7 @@ from lexifluent import comprehension_schema
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS practice_states (
     word_id INTEGER NOT NULL REFERENCES vocab_words(id),
-    direction TEXT NOT NULL CHECK(direction IN ('to_reference','to_learning','sound_alike')),
+    direction TEXT NOT NULL CHECK(direction IN ('to_reference','to_learning','sound_alike','word_dictation')),
     card_json TEXT NOT NULL,
     due_at REAL NOT NULL,
     PRIMARY KEY(word_id,direction)

@@ -55,8 +55,8 @@ beside the questions. The button is available when the number is the only change
 
 ## Ready Rounds and Background Preparation
 
-The library keeps ready content for **thirteen top-level practice destinations**:
-Word quiz · Dutch → English, Word quiz · English → Dutch, Sound alike, Verbs · Dutch
+The library keeps ready content for **fourteen top-level practice destinations**:
+Word quiz · Dutch → English, Word quiz · English → Dutch, Sound alike, Word dictation, Verbs · Dutch
 transformations, Verb forms, Conjugation table, Sentences · Dutch → English, Sentences · English → Dutch,
 Word order, Phrase and clause order, Listening · Dutch dictation, **Leesbegrip** and **Luisterbegrip**.
 Each has its own round options, preparation ownership and resumable session.
@@ -75,12 +75,12 @@ comprehension validate the entire passage together, so all multiple-choice and
 open questions count at once. Dutch grammar selects built-in gaps
 locally and shows the count against the requested size alongside the first question.
 
-Sound alike, dictation and listening comprehension keep the question count
+Sound alike, Word dictation, dictation and listening comprehension keep the question count
 visible while showing a separate audio count and percentage per voice, including
 reused clips. A round with 100% of its questions validated can still be
 waiting for audio. Piper reports each recording, even inside a batch.
 **Recording 9/10 · 80% complete** means eight recordings are ready and the
-ninth is in progress. Sound alike shows the word positions being checked
+ninth is in progress. Sound alike and Word dictation show the word positions being checked
 without revealing the answers. Opening a round or restarting it while another
 job owns that exercise in this app shows the ongoing job’s progress. Before a
 worker starts, only the wait time and waiting message are available.
@@ -95,7 +95,7 @@ It checks for missing stock in the worker pool every five seconds and after
 practice activity or a job finishes. One check runs at a time, with repeated
 requests combined into one follow-up. Catalog reads and audio-file verification
 can proceed while the quiz shows its result. Each exercise keeps its saved
-round size. Word quizzes and sentence exercises also honor older shared
+round size. Word quizzes, Sound alike and sentence exercises also honor older shared
 preferences. Without a saved size, the exercise screen and background preparation
 use the same 3- or 5-question default.
 Preparation uses the selected AI text profile, including Workers
@@ -355,17 +355,18 @@ the order shown in Practice:
 1. Word quiz, Dutch → English
 2. Word quiz, English → Dutch
 3. Sound alike (listen and choose)
-4. Verb transformations
-5. Verb forms
-6. Conjugation table
-7. Sentence translation, Dutch → English
-8. Sentence translation, English → Dutch
-9. Word order
-10. Phrase and clause order
-11. Grammar practice
-12. Dutch dictation
-13. Reading comprehension
-14. Listening comprehension
+4. Word dictation (listen and type)
+5. Verb transformations
+6. Verb forms
+7. Conjugation table
+8. Sentence translation, Dutch → English
+9. Sentence translation, English → Dutch
+10. Word order
+11. Phrase and clause order
+12. Grammar practice
+13. Dutch dictation
+14. Reading comprehension
+15. Listening comprehension
 
 The first word quiz asks for the reference-language meaning of a word in the
 learning language. The second asks for the learning-language word from its
@@ -505,13 +506,39 @@ through pronunciation checks where supported and independent AI review.
 Translation-only prompt revisions now leave the sound quiz cache version
 unchanged. Older incompatible or flagged questions stay excluded.
 
+## Word dictation
+
+Under **Words → Word dictation**, listen to the dictionary form of a saved word
+and type it. It asks for the same words as [Sound alike](#sound-alike), but there
+are no choices to recognize: you have to know the spelling. **Replay word** and
+**Listen slowly** (`Alt+L`) work as they do there. Press Enter or **Check answer**
+to see the correct word with its saved reference-language meaning.
+
+Capital letters and extra spaces do not matter. Spelling and accents do.
+
+Some words sound exactly like another word, such as Dutch *hart* and *hard*. The
+question then shows the saved meaning, for example **Meaning: heart**, so that you
+know which one to write. The other spelling counts as wrong. The meaning is left
+out when it would give the answer away, as with *land*. eSpeak finds these words
+on your computer by comparing the saved word with common words that are spelled
+almost the same. Words more than 100 times rarer than the saved word do not count:
+*wij* appears without its meaning, but the much rarer *wei* appears with it. If
+eSpeak is not available, every question shows the meaning, unless it would give
+the answer away.
+
+The app writes the questions itself, without an AI provider. A new round
+only needs its recordings, and a cloud voice may use speech quota for them.
+Word dictation has its own round options, review dates and accuracy series, because
+spelling a word you hear is a different skill from recognizing it. Its answers
+count toward daily listening activity.
+
 ## Adaptive Vocabulary Practice
 
 Choose the **Practice** tab (`Ctrl+Shift+R`), then choose **Word quiz** for the
 saved-vocabulary exercise.
 The navigation exposes both Word quiz directions, Dutch verb transformations, Verb forms, Conjugation table,
-Sound alike, both Sentences directions, Word order, Phrase and clause order,
-Grammar practice, Dutch dictation, Leesbegrip and Luisterbegrip as **fourteen buttons in the Practice
+Sound alike, Word dictation, both Sentences directions, Word order, Phrase and clause order,
+Grammar practice, Dutch dictation, Leesbegrip and Luisterbegrip as **fifteen buttons in the Practice
 sidebar**, alongside the separate **Tracking** group for Progress and Activity.
 The **Today** column shows a grey ring before the first submission, a half-filled
 amber ring once you submit an answer, one green check after your first completed
@@ -677,7 +704,7 @@ and reported answers are excluded. A grade that arrives later updates the
 local day the answer was submitted. The mix of exercises and their difficulty
 can vary from day to day, so use the breakdown when comparing scores.
 
-**Progress → Vocabulary** shows daily accuracy separately by direction and for Sound alike,
+**Progress → Vocabulary** shows daily accuracy separately by direction, for Sound alike and for Word dictation,
 cumulative distinct words encountered, actual presentation and answer counts,
 correct/incorrect totals, median response time, due reviews, and a study-day
 streak. Hover an accuracy or score point for its percentage and sample size,

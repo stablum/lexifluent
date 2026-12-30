@@ -66,19 +66,20 @@ class Page(enum.IntEnum):
     WORD_TO_REFERENCE = 0
     WORD_TO_LEARNING = 1
     SOUND = 2
-    VERBS = 3
-    VERB_FORMS = 4
-    VERB_TABLE = 5
-    SENTENCE_TO_REFERENCE = 6
-    SENTENCE_TO_LEARNING = 7
-    WORD_ORDER = 8
-    PHRASE_ORDER = 9
-    GRAMMAR = 10
-    LISTENING = 11
-    READ_COMPREHENSION = 12
-    LISTEN_COMPREHENSION = 13
-    PROGRESS = 14
-    ACTIVITY = 15
+    WORD_DICTATION = 3
+    VERBS = 4
+    VERB_FORMS = 5
+    VERB_TABLE = 6
+    SENTENCE_TO_REFERENCE = 7
+    SENTENCE_TO_LEARNING = 8
+    WORD_ORDER = 9
+    PHRASE_ORDER = 10
+    GRAMMAR = 11
+    LISTENING = 12
+    READ_COMPREHENSION = 13
+    LISTEN_COMPREHENSION = 14
+    PROGRESS = 15
+    ACTIVITY = 16
 
     @classmethod
     def for_track(cls, track: practice_tracks.Track) -> Page:
@@ -127,6 +128,7 @@ class PracticeView(QtWidgets.QWidget):
         listen = comprehension.Direction.LISTEN
         self._comprehension[listen] = library_comprehension.Panel(self._db, listen)
         self._panels.update({Page.SOUND: self._quizzes[practice.Direction.SOUND],
+                             Page.WORD_DICTATION: self._quizzes[practice.Direction.WORD_DICTATION],
                              Page.LISTENING: self._listening, Page.LISTEN_COMPREHENSION: self._comprehension[listen]})
         self._listeners = (self._listening._view.card, self._comprehension[listen]._view.source.audio)
         self._tabs = QtWidgets.QTabWidget()
@@ -240,7 +242,7 @@ class PracticeView(QtWidgets.QWidget):
 
         self.track_changed.emit(list(practice_tracks.Track)[idx] if idx in self._panels else None)
         self._pronunciation.stop()
-        self._pronunciation.listening_question(idx == Page.SOUND)
+        self._pronunciation.listening_question(idx in {Page.SOUND, Page.WORD_DICTATION})
         self._voice_bar.setVisible(idx in self._panels)
         self._pronunciation.setVisible(idx in self._spoken)
         ident, text = self._spoken.get(idx, (0, ''))

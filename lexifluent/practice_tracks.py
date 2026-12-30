@@ -21,6 +21,7 @@ class Track(str, enum.Enum):
     WORD_TO_REFERENCE = "practice:to_reference"
     WORD_TO_LEARNING = "practice:to_learning"
     SOUND = "practice:sound_alike"
+    WORD_DICTATION = "practice:word_dictation"
     VERBS = "verb"
     VERB_FORMS = "verb:forms"
     VERB_TABLE = "verb:table"
@@ -82,6 +83,8 @@ class Track(str, enum.Enum):
             return self.variant.label
         if self == self.SOUND:
             return i18n.tr('Sound alike') if compact else i18n.tr('Sound alike\nListen and choose')
+        if self == self.WORD_DICTATION:
+            return i18n.tr('Word dictation') if compact else i18n.tr('Word dictation\nListen and type')
         if self == self.GRAMMAR:
             return i18n.tr('Grammar practice')
         if self == self.VERBS:
@@ -124,7 +127,8 @@ class Track(str, enum.Enum):
         """Fix the direction or variant that this exercise stands for, e.g. in options once shared by two directions."""
 
         scope = {"direction": self.direction, "variant": self.variant}
-        return opts.model_copy(update={name: value for name, value in scope.items() if value})
+        # Validate again, because the direction can decide other options, e.g. dictated words are always typed.
+        return type(opts)(**dict(opts) | {name: value for name, value in scope.items() if value})
 
     @classmethod
     def for_options(cls, kind: str, opts) -> Track:
@@ -150,7 +154,7 @@ def for_pair(pair: language_pairs.LanguagePair) -> tuple[Track, ...]:
 
 
 _GROUPS = (
-    (i18n.mark('Words'), (Track.WORD_TO_REFERENCE, Track.WORD_TO_LEARNING, Track.SOUND)),
+    (i18n.mark('Words'), (Track.WORD_TO_REFERENCE, Track.WORD_TO_LEARNING, Track.SOUND, Track.WORD_DICTATION)),
     (i18n.mark('Verbs'), (Track.VERBS, Track.VERB_FORMS, Track.VERB_TABLE)),
     (i18n.mark('Sentences'), (Track.SENTENCE_TO_REFERENCE, Track.SENTENCE_TO_LEARNING, Track.WORD_ORDER,
                              Track.PHRASE_ORDER, Track.GRAMMAR, Track.LISTENING)),

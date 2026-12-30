@@ -98,7 +98,7 @@ class CatalogMigrations(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT value FROM settings WHERE key='language'").fetchone()[0], "nl")
         self.assertEqual(self.db.setting("language", ""), "nl")
         with self.db._connect() as conn:
-            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 11)
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 12)
             self.assertFalse(conn.execute("PRAGMA foreign_key_check").fetchall())
 
     def test_v5_adds_unpublished_order_storage_once(self) -> None:
@@ -198,6 +198,43 @@ class CatalogMigrations(unittest.TestCase):
             self.assertEqual(_structure(conn), fresh)
             with self.assertRaises(sqlite3.IntegrityError):
                 conn.execute(insert.replace("'new'", "'second'"))  # Still one open round per kind.
+
+    def test_v11_keeps_word_rounds_when_adding_word_dictation(self) -> None:
+        """Widen the allowed word exercises, e.g. a half-finished Sound alike round and its review date stay."""
+
+        def narrowed(sql: str) -> str:
+            """Restore the constraints of schema 11."""
+
+            return sql.replace(" IN ('to_learning','word_dictation')", "='to_learning'").replace(",'word_dictation'", "")
+
+        self.db.initialize()
+        with self.db._connect() as conn:
+            fresh = _structure(conn)
+            conn.execute("PRAGMA foreign_keys = OFF")
+            for table in ("practice_questions", "practice_sessions", "practice_states"):
+                self.assertTrue(catalog.rewrite_table(conn, table, narrowed))
+            conn.execute("INSERT INTO vocab_words VALUES(1,'nl','kaart')")
+            conn.execute("INSERT INTO vocab_lookups(id,cache_key,word_id,context_json,model,reasoning,prompt_version,updated_at) "
+                         "VALUES(1,'fixture',1,'{}','fixture','',1,1)")
+            conn.execute("INSERT INTO practice_questions VALUES(1,1,'sound_alike','{}','{}','fixture','',3,1,NULL)")
+            conn.execute("INSERT INTO practice_sessions VALUES('open','sound_alike',1,0,1,NULL,'active','{}',0)")
+            conn.execute("INSERT INTO practice_presentations(session_id,question_id,ordinal,choices_json,correct_idx) "
+                         "VALUES('open',1,1,'[]',0)")
+            conn.execute("INSERT INTO practice_states VALUES(1,'sound_alike','{}',5)")
+            conn.execute("PRAGMA user_version=11")
+        insert = "INSERT INTO practice_sessions VALUES('new','word_dictation',1,0,1,NULL,'active','{}',1)"
+        with self.db._connect() as conn, self.assertRaises(sqlite3.IntegrityError):
+            conn.execute(insert)
+        self.db.initialize()
+        self.assertEqual(self.db.practice.active("sound_alike"), "open")
+        self.assertEqual(self.db.practice.summary("open")["planned"], 1)
+        with self.db._connect() as conn:
+            conn.execute(insert)
+            self.assertEqual(_structure(conn), fresh)
+            self.assertEqual(conn.execute("SELECT due_at FROM practice_states").fetchone()[0], 5)
+            self.assertFalse(conn.execute("PRAGMA foreign_key_check").fetchall())
+            with self.assertRaises(sqlite3.IntegrityError):
+                conn.execute(insert.replace("'new'", "'typed'").replace("word_dictation", "to_reference"))
 
     def test_shipped_catalogs_converge_with_fresh_schema(self) -> None:
         """Upgrade shipped schemas, e.g. a v3 catalog with no individual video list."""
@@ -315,7 +352,7 @@ class CatalogMigrations(unittest.TestCase):
                 self.db.initialize()
         with closing(sqlite3.connect(self.path)) as conn:
             self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 0)
-            conn.execute("PRAGMA user_version = 12")
+            conn.execute("PRAGMA user_version = 13")
         with self.assertRaisesRegex(RuntimeError, "requires a newer lexifluent"):
             self.db.initialize()
         self.assertEqual(self.db.setting("language", ""), "nl")

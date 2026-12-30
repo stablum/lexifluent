@@ -14,6 +14,7 @@ _FIELDS = {
     tracks.Track.WORD_TO_REFERENCE: ('surface',),
     tracks.Track.WORD_TO_LEARNING: ('answer',),
     tracks.Track.SOUND: ('surface',),
+    tracks.Track.WORD_DICTATION: ('surface',),
     tracks.Track.VERBS: ('source', 'answer'),
     tracks.Track.VERB_FORMS: ('answer',),
     tracks.Track.VERB_TABLE: (),  # Read as one text, with its subjects.

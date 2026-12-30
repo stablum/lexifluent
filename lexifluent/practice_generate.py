@@ -57,7 +57,7 @@ def term(row: dict, direction: practice.Direction) -> dict:
 
     entry = practice.lexeme(row)
     word, meaning = entry["lemma"], entry["meaning"]
-    if direction == practice.Direction.SOUND:
+    if direction.heard:
         return dict(lookup_id=row["lookup_id"], learning_text=word, reference_text=meaning, answer=word,
                     previous_rejection=row.get("previous_rejection", ""))
     prompt, answer = (meaning, word) if direction == practice.Direction.TO_LEARNING else (word, meaning)
