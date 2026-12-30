@@ -22,6 +22,7 @@ class DayStatus(enum.Enum):
     STARTED = enum.auto()
     COMPLETED = enum.auto()
     REPEATED = enum.auto()
+    TRIPLED = enum.auto()  # Three or more completed rounds.
 
 
 def day_states(db, now: datetime) -> dict[practice_tracks.Track, DayStatus]:
@@ -29,8 +30,8 @@ def day_states(db, now: datetime) -> dict[practice_tracks.Track, DayStatus]:
 
     start = datetime.combine(now.date(), time.min, now.tzinfo)
     completed_by_track = db.practice.day_states(start.timestamp(), now.timestamp())
-    statuses = (DayStatus.STARTED, DayStatus.COMPLETED, DayStatus.REPEATED)
-    return {practice_tracks.Track(key): statuses[min(count, 2)] for key, count in completed_by_track.items()}
+    statuses = (DayStatus.STARTED, DayStatus.COMPLETED, DayStatus.REPEATED, DayStatus.TRIPLED)
+    return {practice_tracks.Track(key): statuses[min(count, 3)] for key, count in completed_by_track.items()}
 
 
 class Day(pd.BaseModel):

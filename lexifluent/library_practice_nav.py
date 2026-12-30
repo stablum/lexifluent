@@ -13,6 +13,13 @@ from lexifluent import i18n
 from lexifluent import library_theme
 from lexifluent import practice_activity as activity
 
+# Horizontal offsets of the checks from the mark's center; a third one grows to the left, away from the row's edge.
+_CHECKS = {
+    activity.DayStatus.COMPLETED: (0,),
+    activity.DayStatus.REPEATED: (-3.5, 3.5),
+    activity.DayStatus.TRIPLED: (-10.5, -3.5, 3.5),
+}
+
 
 class _ModeButton(QtWidgets.QPushButton):
     """Keep daily effort on the right and the guided resume marker on the left of an exercise."""
@@ -34,7 +41,8 @@ class _ModeButton(QtWidgets.QPushButton):
             activity.DayStatus.UNTRIED: i18n.tr('Not tried today'),
             activity.DayStatus.STARTED: i18n.tr('Started today'),
             activity.DayStatus.COMPLETED: i18n.tr('Completed today'),
-            activity.DayStatus.REPEATED: i18n.tr('Completed at least two rounds today'),
+            activity.DayStatus.REPEATED: i18n.tr('Completed two rounds today'),
+            activity.DayStatus.TRIPLED: i18n.tr('Completed at least three rounds today'),
         }[status]
         if resume:
             description += '\n' + i18n.tr('Full practice resumes here')
@@ -53,10 +61,9 @@ class _ModeButton(QtWidgets.QPushButton):
         if self._resume:
             painter.setPen(QtGui.QPen(library_theme.color('#8fc7ff'), 2))
             painter.drawPolyline([point(9, y - 4), point(13, y), point(9, y + 4)])
-        if self._status in (activity.DayStatus.COMPLETED, activity.DayStatus.REPEATED):
+        if offsets := _CHECKS.get(self._status):
             painter.setPen(QtGui.QPen(library_theme.color('#75dba4'), 2))
-            centers = (x - 3.5, x + 3.5) if self._status is activity.DayStatus.REPEATED else (x,)
-            for center in centers:
+            for center in (x + offset for offset in offsets):
                 painter.drawPolyline([point(center - 5, y), point(center - 1, y + 4), point(center + 5, y - 4)])
             return
         started = self._status is activity.DayStatus.STARTED

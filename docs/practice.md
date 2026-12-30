@@ -494,7 +494,8 @@ Grammar practice, Dutch dictation, Leesbegrip and Luisterbegrip as **thirteen bu
 sidebar**, alongside the separate **Tracking** group for Progress and Activity.
 The **Today** column shows a grey ring before the first submission, a half-filled
 amber ring once you submit an answer, one green check after your first completed
-round, and a green double check after two or more completed rounds in that mode.
+round, a green double check after the second, and a green triple check after three
+or more completed rounds in that mode.
 Opening a question, preparing a round, and skipping a mode leave the daily mark
 as it was. Ending a partial round keeps its submitted activity. Completion marks
 stay visible for the rest of the day, including while you start another round.

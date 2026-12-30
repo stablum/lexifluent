@@ -1089,18 +1089,22 @@ msgstr "Vul de vaste uitdrukking aan met een voorzetsel."
 msgid "Completed"
 msgstr "Afgerond"
 
-#: lexifluent/library_practice_nav.py:37
-msgid "Completed at least two rounds today"
-msgstr "Vandaag minstens twee rondes afgerond"
+#: lexifluent/library_practice_nav.py:45
+msgid "Completed at least three rounds today"
+msgstr "Vandaag minstens drie rondes afgerond"
 
 #: lexifluent/library_comprehension.py:243 lexifluent/library_word_order.py:192
 #: lexifluent/library_written.py:414
 msgid "Completed parts remain available."
 msgstr "Voltooide onderdelen blijven beschikbaar."
 
-#: lexifluent/library_practice_nav.py:36
+#: lexifluent/library_practice_nav.py:43
 msgid "Completed today"
 msgstr "Vandaag afgerond"
+
+#: lexifluent/library_practice_nav.py:44
+msgid "Completed two rounds today"
+msgstr "Vandaag twee rondes afgerond"
 
 #: lexifluent/library_vocabulary.py:257
 #, python-brace-format
@@ -1962,7 +1966,7 @@ msgstr "Volledige oefensessie"
 msgid "Full practice finished · {completed} completed · {skipped} skipped"
 msgstr "Volledige oefensessie afgerond · {completed} voltooid · {skipped} overgeslagen"
 
-#: lexifluent/library_practice_nav.py:40
+#: lexifluent/library_practice_nav.py:48
 msgid "Full practice resumes here"
 msgstr "De volledige oefensessie gaat hier verder"
 
@@ -2918,7 +2922,7 @@ msgstr "Niet helemaal · hier is de correctie"
 msgid "Not ready yet"
 msgstr "Nog niet klaar"
 
-#: lexifluent/library_practice_nav.py:34
+#: lexifluent/library_practice_nav.py:41
 msgid "Not tried today"
 msgstr "Vandaag nog niet geprobeerd"
 
@@ -4597,7 +4601,7 @@ msgstr "Bij aanmelden stil in het systeemvak starten"
 msgid "Started"
 msgstr "Begonnen"
 
-#: lexifluent/library_practice_nav.py:35
+#: lexifluent/library_practice_nav.py:42
 msgid "Started today"
 msgstr "Vandaag gestart"
 
@@ -5123,7 +5127,7 @@ msgstr "Titel"
 msgid "To revisit"
 msgstr "Opnieuw oefenen"
 
-#: lexifluent/library_practice_activity.py:242 lexifluent/library_practice_nav.py:103
+#: lexifluent/library_practice_activity.py:242 lexifluent/library_practice_nav.py:110
 msgid "Today"
 msgstr "Vandaag"
 

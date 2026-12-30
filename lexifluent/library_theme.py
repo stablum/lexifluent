@@ -13,7 +13,7 @@ from lexifluent import i18n
 from lexifluent import library_colors
 from lexifluent import library_problem_view
 
-SIDEBAR_WIDTH = 245
+SIDEBAR_WIDTH = 252
 BASE_SIZE = 10
 MIN_SIZE = 5
 MAX_SIZE = 20

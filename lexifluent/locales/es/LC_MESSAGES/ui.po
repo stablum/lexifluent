@@ -1088,18 +1088,22 @@ msgstr "Completa la expresión fija con la preposición adecuada."
 msgid "Completed"
 msgstr "Completado"
 
-#: lexifluent/library_practice_nav.py:37
-msgid "Completed at least two rounds today"
-msgstr "Hoy se han completado al menos dos rondas"
+#: lexifluent/library_practice_nav.py:45
+msgid "Completed at least three rounds today"
+msgstr "Hoy se han completado al menos tres rondas"
 
 #: lexifluent/library_comprehension.py:243 lexifluent/library_word_order.py:192
 #: lexifluent/library_written.py:414
 msgid "Completed parts remain available."
 msgstr "Las partes completadas siguen disponibles."
 
-#: lexifluent/library_practice_nav.py:36
+#: lexifluent/library_practice_nav.py:43
 msgid "Completed today"
 msgstr "Completado hoy"
+
+#: lexifluent/library_practice_nav.py:44
+msgid "Completed two rounds today"
+msgstr "Hoy se han completado dos rondas"
 
 #: lexifluent/library_vocabulary.py:257
 #, python-brace-format
@@ -1965,7 +1969,7 @@ msgstr "Práctica completa"
 msgid "Full practice finished · {completed} completed · {skipped} skipped"
 msgstr "Práctica completa terminada · {completed} completados · {skipped} omitidos"
 
-#: lexifluent/library_practice_nav.py:40
+#: lexifluent/library_practice_nav.py:48
 msgid "Full practice resumes here"
 msgstr "La práctica completa se reanuda aquí"
 
@@ -2920,7 +2924,7 @@ msgstr "Casi · aquí tienes la corrección"
 msgid "Not ready yet"
 msgstr "Aún no está listo"
 
-#: lexifluent/library_practice_nav.py:34
+#: lexifluent/library_practice_nav.py:41
 msgid "Not tried today"
 msgstr "Sin intentar hoy"
 
@@ -4606,7 +4610,7 @@ msgstr "Iniciar en la bandeja del sistema al iniciar sesión"
 msgid "Started"
 msgstr "Iniciado"
 
-#: lexifluent/library_practice_nav.py:35
+#: lexifluent/library_practice_nav.py:42
 msgid "Started today"
 msgstr "Iniciado hoy"
 
@@ -5135,7 +5139,7 @@ msgstr "Título"
 msgid "To revisit"
 msgstr "Para repasar"
 
-#: lexifluent/library_practice_activity.py:242 lexifluent/library_practice_nav.py:103
+#: lexifluent/library_practice_activity.py:242 lexifluent/library_practice_nav.py:110
 msgid "Today"
 msgstr "Hoy"
 
