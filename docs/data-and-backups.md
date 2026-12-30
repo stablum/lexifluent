@@ -11,6 +11,11 @@ paths. Both the desktop app and the command line follow this rule. When Windows
 blocks the Videos folder, Lexifluent uses the
 [fallback folder](install.md#windows). Pass `--out-dir` to choose another folder.
 
+The output root's `library/youtube-schedule.sqlite3` stores the shared
+[YouTube pause](troubleshooting.md#youtube-suspects-a-robot) and request timing.
+It contains no account information, video IDs or URLs and is separate from
+the per-profile catalog backups.
+
 ## Language-Pair Catalogs
 
 Each [learner profile](language-pairs.md#create-or-switch-profiles) has a

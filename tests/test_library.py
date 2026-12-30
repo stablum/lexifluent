@@ -1653,7 +1653,7 @@ class LibraryFeedTests(unittest.TestCase):
         response = mock.MagicMock()
         response.__enter__.return_value.read.return_value = xml
         with mock.patch.object(library_feed, "urlopen", return_value=response):
-            metadata = library_feed.YtDlpFeed._atom_metadata("UC123")
+            metadata = library_feed.YtDlpFeed(Path("python"))._atom_metadata("UC123")
 
         self.assertEqual(
             metadata["aaaaaaaaaaa"],

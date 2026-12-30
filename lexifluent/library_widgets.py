@@ -318,7 +318,7 @@ class DetailPanel(QtWidgets.QFrame):
         dialog.resize((available * 0.85).boundedTo(QtCore.QSize(850, 900)))
         dialog.open()
 
-    def set_job(self, busy: bool, retry_at: int | None = None) -> None:
+    def set_job(self, busy: bool, retry_at: int | None = None, *, cooldown: bool = False) -> None:
         """Follow this video's pending work and its scheduled retry.
 
         Example: `detail.set_job(True)` disables generation after queue admission.
@@ -326,6 +326,7 @@ class DetailPanel(QtWidgets.QFrame):
 
         self._busy = busy
         self.problem.set_job(busy, retry_at)
+        self.problem.fix.setEnabled(not cooldown)
         self._update_generate_action()
 
     def _render_chapters(self, chapter_set: chapters.ChapterSet | None) -> None:

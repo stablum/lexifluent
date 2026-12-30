@@ -153,6 +153,13 @@ class PipelineJob(NamedTuple):
     retry_at: int | None
     fetched: bool = False  # The video file is here, so only the processing step remains.
 
+    def with_cooldown(self, retry_at: int) -> PipelineJob:
+        """Show the later deadline for remote work, e.g. a five-minute pause over a one-minute retry."""
+
+        if self.state.waiting and not self.fetched and retry_at > (self.retry_at or 0):
+            return self._replace(retry_at=retry_at)
+        return self
+
 
 class VideoHistory(NamedTuple):
     """Keep download and removal facts after their files leave the device.
@@ -237,3 +244,4 @@ class ChannelSnapshot(NamedTuple):
     title: str
     videos: list[VideoMeta]
     complete: bool
+    feed_key: str = ""

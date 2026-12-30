@@ -374,6 +374,10 @@ class WindowActionsMixin:
                 else library_artifacts.pipeline_issue(record)
             )
         job = self._service.db.jobs.get(record.meta.identity.video_id) if record else None
+        remote = job and not job.fetched and job.state.waiting
+        cooldown = self._service.youtube_schedule.retry_at() if remote else 0
+        if cooldown:
+            job = job.with_cooldown(cooldown)
         recoverable = bool(job and job.state is types.PipelineJobState.INTERRUPTED)
         video_id = record.meta.identity.video_id if record else ""
         pending = bool(record and pending_fn(video_id))
@@ -384,7 +388,7 @@ class WindowActionsMixin:
             and (recoverable or not record.downloaded or issue or record.download_error)
         )
         can_play = bool(record and record.downloaded and issue != "video file is missing")
-        self._ui.catalog.detail.set_job(pending, job.retry_at if job else None)
+        self._ui.catalog.detail.set_job(pending, job.retry_at if job else None, cooldown=bool(cooldown))
         needs_repair = bool(record and record.downloaded and (issue or record.download_error))
         if active:
             process_text = i18n.tr('●  Processing')
@@ -393,7 +397,7 @@ class WindowActionsMixin:
         else:
             process_text = i18n.tr('▶  Resume') if recoverable else (i18n.tr('↻  Repair') if needs_repair else i18n.tr('↓  Download'))
         self._ui.header.download.setText(process_text)
-        self._ui.header.download.setEnabled(can_process)
+        self._ui.header.download.setEnabled(can_process and not cooldown)
         self._ui.header.play.setEnabled(can_play)
         check = self._check_task
         self._ui.header.check.setText(i18n.tr('■  Stop check') if check else i18n.tr('↻  Check now'))

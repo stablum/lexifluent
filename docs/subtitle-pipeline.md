@@ -350,12 +350,17 @@ are at most three such attempts, unrelated errors stop immediately, and the fina
 error retains the causes from failed attempts. A retry can select a combined HLS
 format and therefore does not necessarily use the requested merge container.
 
-Titles are requested in the learning language, so YouTube also words a refusal
-in that language, such as *Log in om te bevestigen dat je geen bot bent*. yt-dlp
-and Lexifluent recognize only the English reasons. After such a refusal, the
-download and the metadata lookup of a single video therefore ask once more
-without a language and report that answer. If that attempt succeeds, the
-downloaded metadata can contain a translated title.
+Lexifluent requests titles in the learning language. It keeps YouTube's
+original refusal, such as *Log in om te bevestigen dat je geen bot bent*,
+and recognizes common bot checks locally. It never repeats a request just to
+translate the error. A [bot check or rate limit](troubleshooting.md#youtube-suspects-a-robot)
+takes priority over retries for unavailable formats.
+
+The app and CLI space YouTube operations at least two seconds apart, including
+Atom reads and yt-dlp launches. Each yt-dlp process also waits a second between
+extraction requests and backs off on extraction, HTTP and fragment retries.
+These limits apply to request starts. A video transfer can continue during a
+[channel check](library.md#channel-subscription-checks).
 
 The default merge container is:
 

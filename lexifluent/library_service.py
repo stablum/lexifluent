@@ -33,6 +33,7 @@ from lexifluent import playback_progress
 from lexifluent import output_lock
 from lexifluent import task_cancel
 from lexifluent import youtube
+from lexifluent import youtube_schedule
 from lexifluent import vocabulary
 from lexifluent import vocabulary_playback
 from lexifluent import vocabulary_worker
@@ -88,7 +89,10 @@ class LibraryService(
             raise ValueError(f"Catalog location does not match language profile {profile.key}")
         self.db.initialize()
         cookies = self.cookies_from_browser()
-        self._feed = feed or library_feed.YtDlpFeed(paths["python"], cookies, language=self.db.pair.learning)
+        self.youtube_schedule = youtube_schedule.Schedule(self.out_dir)
+        self._feed = feed or library_feed.YtDlpFeed(
+            paths["python"], cookies, language=self.db.pair.learning, schedule=self.youtube_schedule,
+        )
         self._downloader = downloader or library_pipeline.PipelineDownloader(
             paths["python"],
             self.out_dir,
@@ -257,6 +261,8 @@ class LibraryService(
         if not video_ids:
             return MetadataBackfillResult(False, False, remaining)
 
+        if retry := self.youtube_schedule.retry_at():
+            return MetadataBackfillResult(False, False, remaining, max(1, retry - int(time.time())))
         video_id = video_ids[0]
         if wait := self.db.metadata.reserve_lookup(video_id):
             return MetadataBackfillResult(False, False, remaining, wait)
@@ -348,7 +354,7 @@ class LibraryService(
         except task_cancel.CancelledError:
             raise
         except Exception as exc:
-            self.db.set_channel_error(channel.channel_id, str(exc))
+            self.db.mark_channel_check(channel.channel_id, str(exc))
             raise
         updated = self.db.channel(channel.channel_id)
         assert updated is not None
@@ -368,6 +374,7 @@ class LibraryService(
         self,
         report: ReportFn = _ignore_report,
         *,
+        scheduled: bool = False,
         channel_checked: Callable[[], None] | None = None,
         channel_started: Callable[[int], None] | None = None,
         videos_discovered: Callable[[list[types.VideoMeta]], None] | None = None,
@@ -392,12 +399,13 @@ class LibraryService(
                 if channel_started:
                     channel_started(channel.channel_id)
                 try:
-                    queued += len(self._check_channel(channel, report, sidecars, discoveries.extend))
-                except task_cancel.CancelledError:
+                    found = self._check_channel(channel, report, sidecars, discoveries.extend, scheduled=scheduled)
+                    queued += len(found)
+                except (task_cancel.CancelledError, youtube_schedule.Cooldown):
                     raise
                 except Exception as exc:
                     failed = True
-                    self.db.set_channel_error(channel.channel_id, str(exc))
+                    self.db.mark_channel_check(channel.channel_id, str(exc))
                     report(i18n.tr("Could not check {title}: {error}", title=channel.title, error=exc))
                 if channel_checked:
                     channel_checked()

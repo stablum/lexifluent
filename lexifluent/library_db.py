@@ -197,6 +197,7 @@ class LibraryDb(
                 """,
                 (channel_id,),
             )
+            conn.execute("DELETE FROM settings WHERE key=?", (f"channel_feed:{channel_id}",))
             conn.execute("DELETE FROM channels WHERE id=?", (channel_id,))
 
     def store_snapshot(
@@ -237,6 +238,12 @@ class LibraryDb(
                     channel_id,
                 ),
             )
+            # A feed can only stand in for the exact tab scan that committed alongside it.
+            key = snapshot.feed_key if snapshot.complete else ""
+            conn.execute(
+                "INSERT OR REPLACE INTO settings(key, value) VALUES (?, ?)",
+                (f"channel_feed:{channel_id}", f"{now}:{key}"),
+            )
             titles_changed = 0
             for meta in snapshot.videos:
                 video_id = meta.identity.video_id
@@ -266,18 +273,23 @@ class LibraryDb(
                 queued = self.jobs.queue_snapshot(conn, channel_id, video_ids, set(new_ids) - archived)
         return SnapshotResult(new_ids, pruned, queued, titles_changed)
 
-    def channel_video_ids(self, channel_id: int) -> set[str]:
-        """Return IDs used to stop adaptive history expansion at overlap.
-
-        Example: `db.channel_video_ids(1)` anchors the next recent scan.
-        """
+    def channel_history(self, channel_id: int) -> tuple[set[str], str]:
+        """Get overlap IDs and a recent feed key, e.g. force fresh tabs for a pending live replay."""
 
         with self._connect() as conn:
             rows = conn.execute(
-                "SELECT video_id FROM videos WHERE subscription_id=?",
+                "SELECT video_id, live_status, auto_pending FROM videos WHERE subscription_id=?",
                 (channel_id,),
             ).fetchall()
-        return {str(row[0]) for row in rows}
+        known = {row["video_id"] for row in rows}
+        # Older streams can lack badges indefinitely. Always revisit definite broadcasts and pending jobs.
+        active = types.LIVE_BLOCKED - {types.LIVE_UNKNOWN}
+        if any(row["auto_pending"] or row["live_status"] in active for row in rows):
+            return known, ""
+        checked, _, key = self.setting(f"channel_feed:{channel_id}", "").partition(":")
+        if checked.isdecimal() and 0 <= time.time() - int(checked) < 24 * 3600:
+            return known, key
+        return known, ""
 
     def prune_remote_before(self, published_at: int | None) -> int:
         """Delete untouched dated listings older than an optional cutoff.
@@ -298,11 +310,8 @@ class LibraryDb(
             )
         return max(0, cursor.rowcount)
 
-    def set_channel_error(self, channel_id: int, message: str) -> None:
-        """Persist a failed check without discarding its previous catalog.
-
-        Example: `db.set_channel_error(1, "network unavailable")`.
-        """
+    def mark_channel_check(self, channel_id: int, message: str | None = None) -> None:
+        """Keep the saved snapshot intact, e.g. after an unchanged feed or a failed check."""
 
         with self._connect() as conn:
             conn.execute(

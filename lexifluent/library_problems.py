@@ -14,6 +14,7 @@ from typing import NamedTuple
 from lexifluent import ai_profiles
 from lexifluent import i18n
 from lexifluent import whisper_local
+from lexifluent import youtube_schedule
 
 
 class Fix(enum.Enum):
@@ -280,7 +281,7 @@ _KINDS = (
     ),
     # YouTube calls this "Sign in to confirm you're not a bot", but waiting can help too.
     _Kind(
-        _has("not a bot", "captcha challenge"),
+        youtube_schedule.robot_check,
         i18n.mark("YouTube suspects a robot"),
         i18n.mark("YouTube suspects that a robot is using this internet connection, "
                   "so it does not hand over this video for now."),

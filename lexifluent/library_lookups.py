@@ -26,14 +26,17 @@ class LookupsMixin:
     Example: `LibraryWindow` checks thirty channels while Whisper transcribes a video.
     """
 
-    def check_now(self) -> None:
+    def check_now(self, *, scheduled: bool = False) -> None:
         """Check all channels, e.g. from the toolbar, the tray or the twelve-hour timer."""
 
         label = i18n.tr('Checking channels…')
         self._show_lookup(label)
         if self._check_task:
             return
-        task = library_workers.ChannelCheckTask(self._service)
+        if retry := self._service.youtube_schedule.retry_at():
+            self._schedule_next(retry=retry)
+            return
+        task = library_workers.ChannelCheckTask(self._service, scheduled=scheduled)
         self._check_task = task
         queued = QtCore.Qt.ConnectionType.QueuedConnection
         task.signals.progress.connect(self._report_check)
@@ -69,9 +72,9 @@ class LookupsMixin:
         """Run an overdue check, unless one is already running and will plan the next by itself."""
 
         if self._check_task is None:
-            self.check_now()
+            self.check_now(scheduled=True)
 
-    def _schedule_next(self, *, initial: bool = False, postpone: bool = False) -> None:
+    def _schedule_next(self, *, initial: bool = False, postpone: bool = False, retry: int = 0) -> None:
         """Schedule and summarize the last completed channel check in local time.
 
         Example: `initial` catches up after app launch, `postpone` waits a full interval after a stopped check.
@@ -84,9 +87,12 @@ class LookupsMixin:
         due = last_check + interval if last_check and not postpone else now + (1 if initial else interval)
         if initial and last_check and self._service.needs_title_refresh():
             due = now + 1
+        due = retry or max(due, self._service.youtube_schedule.retry_at())
         delay = max(1, due - now)
         self._timer.start(delay * 1000)
         when = i18n.date_text(datetime.fromtimestamp(now + delay).astimezone(), '%a %H:%M')
+        if retry:
+            self._show_lookup(i18n.tr('Retry at {when}', when=when), 8_000)
         checked_at = datetime.fromtimestamp(last_check).astimezone() if last_check else None
         checked = i18n.date_text(checked_at, '%d %b %H:%M') if checked_at else i18n.tr("never")
         self._ui.check_status.setText(i18n.tr('Last check: {checked} · Next check: {when}', checked=checked, when=when))
@@ -134,6 +140,7 @@ class LookupsMixin:
 
         self._metadata_timer.stop()
         # Only this reference keeps the signals alive. The handlers must not hold `task` itself: that would leak it.
+        batch = task is self._check_task
         task_id = id(task)
         self._lookup_tasks[task_id] = task
 
@@ -163,8 +170,13 @@ class LookupsMixin:
 
             if release():
                 self.refresh()
-                self._report_failure(label, message, trace, heading=heading)
-                self._keep_schedule()
+                retry = self._service.youtube_schedule.retry_at()
+                if batch and retry:
+                    self._ui.trace.append_message(message)
+                    self._schedule_next(retry=retry)
+                else:
+                    self._report_failure(label, message, trace, heading=heading)
+                    self._keep_schedule()
                 self._continue_video_queue()
                 self._schedule_metadata_backfill(idle=True)
 
@@ -244,6 +256,7 @@ class LookupsMixin:
         else:
             self._metadata_timer.stop()
             return
+        seconds = max(seconds, self._service.youtube_schedule.retry_at() - int(time.time()))
         self._metadata_timer.start(seconds * 1000)
 
     def _metadata_tick(self) -> None:

@@ -110,6 +110,14 @@ class JobServiceMixin:
         assert refreshed is not None
         return refreshed
 
+    def pipeline_queue(self) -> list[types.PipelineJob]:
+        """Apply the shared pause to unfetched jobs, e.g. keep a local transcription ready to run."""
+
+        jobs = self.db.jobs.all()
+        if jobs and (retry := self.youtube_schedule.retry_at()):
+            return [job.with_cooldown(retry) for job in jobs]
+        return jobs
+
     def recover_pipeline_jobs(self) -> list[types.PipelineJob]:
         """Load work left live by an unclean prior application exit.
 

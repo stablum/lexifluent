@@ -13,6 +13,7 @@ from datetime import timezone
 from pathlib import Path
 from typing import Any
 from typing import NamedTuple
+from urllib.error import HTTPError
 from urllib.parse import urlparse
 from urllib.parse import urlunparse
 from urllib.request import Request
@@ -24,6 +25,7 @@ from lexifluent import library_types as types
 from lexifluent import proc
 from lexifluent import resource_usage
 from lexifluent import youtube
+from lexifluent import youtube_schedule
 
 
 class ChannelScanPolicy(NamedTuple):
@@ -35,6 +37,9 @@ class ChannelScanPolicy(NamedTuple):
     recent_limit: int
     max_limit: int
     published_after: int | None
+    scheduled: bool = False
+    youtube_id: str | None = None
+    previous_feed: str = ""
 
 
 class _AtomVideoMeta(NamedTuple):
@@ -221,11 +226,13 @@ class YtDlpFeed:
     """
 
     def __init__(
-        self, python_exe: Path, cookies_from_browser: str | None = None, *, language: str | None = None
+        self, python_exe: Path, cookies_from_browser: str | None = None, *,
+        language: str | None = None, schedule: youtube_schedule.Schedule | None = None,
     ) -> None:
         """Keep discovery tied to its catalog, e.g. German while another pair is active."""
 
         self._language = language
+        self._schedule = schedule
         self._python_exe = python_exe
         self._cookies = cookies_from_browser
 
@@ -235,25 +242,55 @@ class YtDlpFeed:
         Example: `feed = feed.with_cookies("firefox")`.
         """
 
-        return type(self)(self._python_exe, cookies_from_browser or None, language=self._language)
+        return type(self)(
+            self._python_exe, cookies_from_browser or None, language=self._language, schedule=self._schedule,
+        )
 
     def channel(
         self,
         url: str,
         policy: ChannelScanPolicy,
         known_ids: Collection[str] = (),
-    ) -> types.ChannelSnapshot:
-        """Fetch bounded channel tabs, expanding to overlap known history.
+    ) -> types.ChannelSnapshot | None:
+        """Skip unchanged scheduled listings, e.g. a feed with the same uploads and Shorts as yesterday."""
 
-        Example: `feed.channel(url, policy, known_ids)` avoids full archives.
-        """
+        if policy.scheduled and self._schedule:
+            self._schedule.wait(channel=True)
+        atom = self._atom_metadata(policy.youtube_id) if policy.youtube_id else None
+        key = self._feed_key(policy, atom) if atom else ""
+        if key and policy.scheduled and key == policy.previous_feed:
+            return None
+        youtube_id, title, videos, complete = self._list_tabs(url, policy, known_ids)
+        if youtube_id != policy.youtube_id:
+            atom = self._atom_metadata(youtube_id) if videos else None
+            key = self._feed_key(policy, atom) if atom else ""
+        if atom:
+            videos = [self._with_atom_metadata(meta, atom.get(meta.identity.video_id)) for meta in videos]
+        if policy.published_after is not None:
+            videos = [
+                meta for meta in videos
+                if meta.origin.published_at is None or meta.origin.published_at >= policy.published_after
+            ]
+        return types.ChannelSnapshot(normalize_channel_url(url), youtube_id, title, videos, complete, key)
 
-        normalized_url = normalize_channel_url(url)
+    def _feed_key(self, policy: ChannelScanPolicy, atom: dict[str, _AtomVideoMeta]) -> str:
+        """Invalidate the comparison on any discovery change, e.g. a larger history or a different locale."""
+
+        entries = [(video_id, meta.published_at) for video_id, meta in atom.items()]
+        return json.dumps((self._language, policy.recent_limit, policy.published_after, entries))
+
+    def _list_tabs(
+        self, url: str, policy: ChannelScanPolicy, known_ids: Collection[str],
+    ) -> tuple[str, str, list[types.VideoMeta], bool]:
+        """Merge bounded Videos and Streams, e.g. keep a replay's status when both tabs list it."""
+
         tab_infos = []
         complete = True
-        for idx, tab_url in enumerate(channel_tab_urls(normalized_url)):
+        for idx, tab_url in enumerate(channel_tab_urls(url)):
             try:
                 tab_infos.append((tab_url, self._channel_tab(tab_url, policy, known_ids)))
+            except youtube_schedule.Cooldown:
+                raise
             except RuntimeError:
                 if idx == 0:
                     raise
@@ -274,23 +311,7 @@ class YtDlpFeed:
                 video_id = meta.identity.video_id
                 if video_id not in by_id or meta.details.live_status is not None:
                     by_id[video_id] = meta
-        videos = list(by_id.values())
-
-        if videos:
-            atom_meta = self._atom_metadata(youtube_id)
-            videos = [
-                self._with_atom_metadata(meta, atom_meta.get(meta.identity.video_id))
-                for meta in videos
-            ]
-        if policy.published_after is not None:
-            videos = [
-                meta
-                for meta in videos
-                if meta.origin.published_at is None
-                or meta.origin.published_at >= policy.published_after
-            ]
-
-        return types.ChannelSnapshot(normalized_url, youtube_id, title, videos, complete)
+        return youtube_id, title, list(by_id.values()), complete
 
     def _channel_identity(self, tab_infos: list[tuple[str, dict[str, Any]]]) -> tuple[str, str]:
         """Resolve identity independently of whether upload tabs exist.
@@ -374,12 +395,7 @@ class YtDlpFeed:
         """
 
         args = ["--dump-single-json", "--skip-download", "--no-playlist", url]
-        try:
-            info = self._json(args)
-        except RuntimeError as exc:
-            if not youtube.refused_in_translation(str(exc), self._language):
-                raise
-            info = type(self)(self._python_exe, self._cookies)._json(args)
+        info = self._json(args)
         return types.VideoInfo(video_meta(info), info)
 
     def _json(self, args: list[str]) -> dict[str, Any]:
@@ -393,6 +409,7 @@ class YtDlpFeed:
             "-m",
             "yt_dlp",
             *youtube.yt_dlp_js_runtime_args(),
+            *youtube_schedule.EXTRACTOR_PACING,
             *youtube.extractor_args(self._language),
             "--ignore-errors",
             "--no-warnings",
@@ -400,6 +417,8 @@ class YtDlpFeed:
         ]
         if self._cookies:
             cmd[3:3] = ["--cookies-from-browser", self._cookies]
+        if self._schedule:
+            self._schedule.wait()
         result = subprocess.run(
             cmd,
             **proc.child_process_kwargs(),
@@ -412,6 +431,8 @@ class YtDlpFeed:
         if result.returncode != 0 or not result.stdout.strip():
             detail = result.stderr.strip().splitlines()
             message = detail[-1] if detail else f"yt-dlp exited with {result.returncode}"
+            if self._schedule:
+                self._schedule.check_error(result.stderr or message)
             raise RuntimeError(message)
         try:
             parsed = json.loads(result.stdout)
@@ -421,8 +442,7 @@ class YtDlpFeed:
             raise RuntimeError("yt-dlp returned unexpected metadata")
         return parsed
 
-    @staticmethod
-    def _atom_metadata(channel_id: str) -> dict[str, _AtomVideoMeta]:
+    def _atom_metadata(self, channel_id: str) -> dict[str, _AtomVideoMeta]:
         """Fetch dates and descriptions in one request for newest channel entries.
 
         Example: `_atom_metadata("UC...")` enriches the latest flat results.
@@ -431,12 +451,18 @@ class YtDlpFeed:
         url = f"https://www.youtube.com/feeds/videos.xml?channel_id={channel_id}"
         user_agent = f"Mozilla/5.0 lexifluent/{lexifluent.__version__}"
         request = Request(url, headers={"User-Agent": user_agent})
+        if self._schedule:
+            self._schedule.wait()
         try:
             with urlopen(request, timeout=20) as response:
                 body = response.read()
                 resource_usage.record(resource_usage.Kind.METADATA, "YouTube", attempts=1, responses=1, received=len(body))
                 root = ElementTree.fromstring(body)
-        except (OSError, ElementTree.ParseError):
+        except (OSError, ElementTree.ParseError) as exc:
+            if isinstance(exc, HTTPError):
+                exc.close()
+            if self._schedule:
+                self._schedule.check_error(str(exc))
             return {}
         ns = {
             "atom": "http://www.w3.org/2005/Atom",

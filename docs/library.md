@@ -627,9 +627,11 @@ with its processing. Closing to the tray lets the current work continue.
 On Windows, shutdown terminates the owned launcher and its descendants directly,
 including tools that still hold the pipeline's output pipe open.
 
-Failed attempts stay scheduled across restarts. The first retry waits one minute,
-then the delay doubles up to one hour. Later ready jobs can run during that wait.
-Select the row and choose **Resume** to try immediately. The activity trace and
+Failed attempts stay scheduled across restarts. Normally the first retry waits
+one minute, then the delay doubles up to one hour. Later ready jobs can run during
+that wait. Select the row and choose **Resume** to try immediately. During a
+[YouTube pause](troubleshooting.md#youtube-suspects-a-robot), the queue and
+video details show the later of the two deadlines. The activity trace and
 run logs retain the [technical details](#when-something-goes-wrong).
 
 On resume, yt-dlp continues its `.part` file. Completed media, audio, subtitles,
@@ -743,16 +745,28 @@ videos appear while the remaining channels are still scanning. Search, channel
 scope, sorting, the selected video, and the browsing position are preserved; if
 you are at the top, new uploads appear there normally.
 
-Checks run beside video work, so neither waits for the other. A download that
-you request during a check starts at once if no other video is being downloaded,
-and an automatic download starts as soon as its own channel has been saved.
-Scheduled checks also run during a long transcription. The status bar then keeps
-showing the video's progress, while the activity trace names each channel.
+Checks run alongside transcription and downloads. An automatic download can
+start as soon as its own channel has been saved. The status bar keeps showing
+the video's progress while the activity trace names each channel.
+
+Scheduled checks start channels at least ten seconds apart. Once a channel has
+a complete scan, Lexifluent compares the latest upload IDs and publication times
+in its public Atom feed with that scan. If they match, it keeps the saved list.
+A changed, empty or unavailable feed triggers a scan of both tabs. An unchanged
+feed never removes videos or queues downloads.
+
+Use **Check now** to scan both tabs even if the feed looks unchanged. The next
+scheduled check also scans the tabs if the last complete scan is at least 24
+hours old, a check failed, the history settings changed, or a known broadcast
+is active, upcoming, processing or awaiting automatic download. This catches
+changes the feed can miss, such as a replay becoming available. The first
+check after upgrading establishes the comparison for each subscription.
 
 During a check, **Check now** changes to **Stop check**. Stopping keeps every
 result already saved and leaves downloads alone, just as **Cancel** stops only
 the active video. After a stopped or failed scheduled check, the next one
-follows a full check interval later.
+follows a full check interval later. A [YouTube pause](troubleshooting.md#youtube-suspects-a-robot)
+instead reschedules an interrupted check when the pause ends.
 
 A channel that is being checked has a rotating blue indicator, a blue
 title, and a **Checking…** label beneath its title. This also covers the
@@ -764,7 +778,7 @@ as still being checked.
 
 [Track a channel](#adding-videos-and-channels) from its handle or a link. The
 service checks the channel's Videos and Streams tabs with yt-dlp's flat
-playlist mode and deduplicates them by video ID. A normal check requests only
+playlist mode and deduplicates them by video ID. A full scan requests only
 the newest 50 entries from each section. If that slice contains no already-known
 ID, the request expands geometrically up to 500 entries so a long offline gap is
 less likely to hide uploads. YouTube's Atom feed supplies exact publication
@@ -799,7 +813,7 @@ per-section count, so the default retains at most roughly 100 deduplicated
 remote entries per channel. **Published since** is optional; choose a date such
 as `2026-04-01` to discard older untouched remote listings. Saving a cutoff
 immediately removes eligible rows already known to be older. Each later
-successful channel refresh also removes untouched remote listings outside its
+successful scan of both tabs also removes untouched remote listings outside its
 complete bounded snapshot, including old rows whose date was never available.
 A partial refresh never prunes. Individually added videos and entries with
 pending jobs, download, watch or deliberate removal history are exempt from
@@ -861,7 +875,8 @@ listing can release them when YouTube explicitly reports `was_live` or
 `not_live`. Disabling automatic download clears those pending entries. No
 additional channel checks are scheduled for this transition.
 
-Double-clicking a blocked remote stream checks its current status immediately,
+Outside a [YouTube pause](troubleshooting.md#youtube-suspects-a-robot),
+double-clicking a blocked remote stream requests a fresh status check,
 regardless of the channel observation's cooldown, the per-video 15-minute
 cooldown, or the shared one-minute lookup timer. This override applies only to
 an explicit row double-click; the Download button, background metadata queue,

@@ -145,7 +145,9 @@ class ChannelCheckTask(BackgroundTask):
     Example: `ChannelCheckTask(service)` refreshes while later channels scan.
     """
 
-    def __init__(self, service: library_service.LibraryService, channel_id: int | None = None) -> None:
+    def __init__(
+        self, service: library_service.LibraryService, channel_id: int | None = None, *, scheduled: bool = False,
+    ) -> None:
         """Bind discovery to this worker's catalog notification signal.
 
         Example: the manual and scheduled checks share this task.
@@ -153,6 +155,7 @@ class ChannelCheckTask(BackgroundTask):
 
         self._service = service
         self._channel_id = channel_id
+        self._scheduled = scheduled
         self._marked: int | None = None
         super().__init__(self._check)
 
@@ -168,6 +171,7 @@ class ChannelCheckTask(BackgroundTask):
                 return self._service.initialize_channel(self._channel_id, report)
             return self._service.check_all(
                 report,
+                scheduled=self._scheduled,
                 channel_checked=self._channel_checked,
                 channel_started=self._mark,
                 videos_discovered=self.signals.videos_discovered.emit,

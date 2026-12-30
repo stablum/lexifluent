@@ -36,19 +36,20 @@ class ChannelIdentityTests(unittest.TestCase):
             self.assertEqual(cmd[cmd.index("--extractor-args") + 1], "youtube:lang=de")
 
     @mock.patch("lexifluent.library_feed.subprocess.run")
-    def test_translated_refusal_is_asked_again_in_english(self, run: mock.Mock) -> None:
-        """Give an added video the reason that can be explained, e.g. a bot check for a Dutch learner."""
+    def test_translated_refusal_stops_following_lookups(self, run: mock.Mock) -> None:
+        """Protect the next video too, e.g. after a Dutch challenge on a pasted link."""
 
-        errors = ("Log in om te bevestigen dat je geen bot bent", "Sign in to confirm you're not a bot")
-        run.side_effect = [
-            mock.Mock(returncode=1, stdout="", stderr=f"ERROR: [youtube] aaaaaaaaaaa: {error}\n") for error in errors
-        ]
-        feed = library_feed.YtDlpFeed(Path("python"), language="nl")
-        with self.assertRaisesRegex(RuntimeError, errors[1]):
-            feed.video_info("https://youtu.be/aaaaaaaaaaa")
-        translated, english = (call.args[0] for call in run.call_args_list)
-        self.assertIn("youtube:lang=nl", translated)
-        self.assertNotIn("--extractor-args", english)
+        error = "ERROR: [youtube] aaaaaaaaaaa: Log in om te bevestigen dat je geen bot bent"
+        run.return_value = mock.Mock(returncode=1, stdout="", stderr=error)
+        with tempfile.TemporaryDirectory() as tmp:
+            service = library_service.LibraryService(Path(tmp), {"python": Path("python")})
+            with self.assertRaisesRegex(RuntimeError, "geen bot"):
+                service.add_video("aaaaaaaaaaa")
+            service.reload_clients()
+            with self.assertRaisesRegex(RuntimeError, "paused"):
+                service.add_video("bbbbbbbbbbb")
+        run.assert_called_once()
+        self.assertIn("youtube:lang=nl", run.call_args.args[0])
 
     def test_empty_channel_resolves_and_persists_identity_without_home_entries(self) -> None:
         """Save an empty channel's header while excluding its home-page content.

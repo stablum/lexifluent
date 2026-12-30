@@ -210,6 +210,7 @@ High-level groups:
 | `lexifluent.proc` | Subprocess execution, hidden/visible and isolated Windows child policy, process-tree termination, external command checks, CUDA probing, and `.venv` maintenance. |
 | `lexifluent.runlog` | Timestamped run logging and log-path creation. |
 | `lexifluent.youtube` | Exact YouTube ID cache lookup, yield migration, and yt-dlp invocation. |
+| `lexifluent.youtube_schedule` | Shared request timing, localized challenge detection and persistent [YouTube pauses](troubleshooting.md#youtube-suspects-a-robot) across desktop workers and CLI processes. |
 | `lexifluent.media` | Local video path validation and ffmpeg audio extraction. |
 | `lexifluent.whisper_local` | Whisper CLI execution and model-cache cleanup. |
 | `lexifluent.whisper_cloud` | Hosted Whisper requests, per-clip dispatch among accounts, checkpoints and clip joining. |
@@ -485,6 +486,8 @@ Start by preserving these invariants:
     with shipped defaults and visible reset actions.
 28. Bound each channel section, expand only to recover known overlap, prune only
     complete snapshots, and preserve all download, watch, and removal history.
+    Commit the Atom comparison key with the snapshot. An unchanged feed only
+    advances the check time, so it cannot postpone the next full scan.
 29. Ignore Shorts in subscriptions and treat absent Videos/Streams tabs as valid
     empty sections; resolve channel identity independently before saving a snapshot.
 30. Do not establish the automatic-download baseline from a partial channel
@@ -511,7 +514,8 @@ Start by preserving these invariants:
     concurrent media scan restore a removed entry.
 35. Derive changing live status from scheduled flat channel listings or an
     explicitly requested full lookup; only an explicit row double-click may
-    bypass lookup cooldowns. Keep sidecars for durable metadata rather than
+    bypass per-video lookup cooldowns. Every request respects the shared
+    YouTube pause. Keep sidecars for durable metadata rather than
     current stream state.
 36. Reconcile external file edits from debounced directory notifications while
     video work and lookups are idle, without periodic filesystem scans.

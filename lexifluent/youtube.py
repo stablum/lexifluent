@@ -19,14 +19,11 @@ from urllib.parse import urlparse
 from lexifluent import cfg
 from lexifluent import proc
 from lexifluent import resource_usage as resources
+from lexifluent import youtube_schedule
 
 ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 INTERMEDIATE_FORMAT_RE = re.compile(r"\.f\d+\.(?:m4a|mkv|mp4|webm)$", re.IGNORECASE)
 YOUTUBE_VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
-# YouTube words its refusals in the requested language. The excluded errors come from yt-dlp, always in English.
-_REFUSAL_RE = re.compile(
-    r"\[youtube\] [\w-]{11}: (?!unable to|failed to|requested format|http error)", re.IGNORECASE,
-)
 _METER_MARK = "\t__lexifluent_transfer__\t"
 _METER_TEMPLATE = (
     "download:[download] %(progress._default_template)s" + _METER_MARK
@@ -131,15 +128,6 @@ def extractor_args(language: str | None, *, safari: bool = False) -> list[str]:
     if locale := metadata_locale(language):
         options.append(f"lang={locale}")
     return ["--extractor-args", "youtube:" + ";".join(options)] if options else []
-
-
-def refused_in_translation(error: str, language: str | None) -> bool:
-    """Spot YouTube's own words in the requested language, e.g. "Log in om te bevestigen dat je geen bot bent".
-
-    Both yt-dlp and `library_problems` recognize only the English reason, so callers then ask without a locale.
-    """
-
-    return metadata_locale(language) not in {None, "en"} and _REFUSAL_RE.search(error) is not None
 
 
 def yt_dlp_js_runtime_args() -> list[str]:
@@ -393,6 +381,7 @@ def download_command(
         "-m",
         "yt_dlp",
         *yt_dlp_js_runtime_args(),
+        *youtube_schedule.EXTRACTOR_PACING,
         "--no-playlist",
         "--windows-filenames",
         "--part",
@@ -431,9 +420,16 @@ def _yt_dlp_error(lines: list[str], returncode: int) -> str:
     Example: a carriage-return progress line ending in `ERROR: ...` keeps its cause.
     """
 
+    last = ""
     for line in reversed(lines):
-        if (error_idx := line.casefold().find("error:")) >= 0:
-            return line[error_idx:]
+        idx = line.casefold().find("error:")
+        if idx >= 0:
+            error = line[idx:]
+            if youtube_schedule.robot_check(error) or youtube_schedule.rate_limit(error):
+                return error
+            last = last or error
+    if last:
+        return last
     return f"yt-dlp failed with exit code {returncode}"
 
 
@@ -481,20 +477,23 @@ def download_video(
 
     for directory in (video_dir, metadata_dir, cfg.output_scratch_dir(video_dir.parent)):
         directory.mkdir(parents=True, exist_ok=True)
+    schedule = youtube_schedule.Schedule(video_dir.parent) if single_video_id(url) else None
     failures: list[str] = []
     modes = iter(DownloadMode)
     mode = next(modes)
     while True:
         cmd = download_command(url, video_dir, metadata_dir, paths, args, mode=mode)
+        if schedule:
+            schedule.wait()
         outcome = _attempt(url, video_dir, cmd, force=args.force)
         if isinstance(outcome, Path):
+            if schedule:
+                schedule.downloaded()
             return outcome
-        if refused_in_translation(outcome, getattr(args, "language", None)):
-            print(f"YouTube refused: {outcome}; asking once more in English.")
-            args = argparse.Namespace(**vars(args) | {"language": None})
-            continue
+        if schedule:
+            schedule.check_error(outcome)
         failures.append(outcome)
-        retryable = youtube_video_id(url) is not None and any(
+        retryable = schedule is not None and any(
             cause in outcome.casefold() for cause in ("http error 403", "requested format is not available")
         )
         mode = next(modes, None) if retryable else None

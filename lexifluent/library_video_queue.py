@@ -63,10 +63,10 @@ class VideoQueueMixin:
     def _start_ready_videos(self) -> None:
         """Give each free lane its oldest request, e.g. download B while A is transcribed."""
 
-        jobs = self._service.db.jobs.all()
+        jobs = self._service.pipeline_queue()
         if orphaned := self._has_orphans(jobs):
             self._service.recover_pipeline_jobs()
-            jobs = self._service.db.jobs.all()
+            jobs = self._service.pipeline_queue()
             orphaned = self._has_orphans(jobs)
         self._update_video_queue(jobs)
         if self._cleanup_task:
@@ -144,7 +144,7 @@ class VideoQueueMixin:
         """
 
         if jobs is None:
-            jobs = self._service.db.jobs.all()
+            jobs = self._service.pipeline_queue()
         self._video_queue.clear()
         deferred = 0
         now = int(time.time())

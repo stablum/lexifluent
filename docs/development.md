@@ -49,6 +49,10 @@ scope, stale/foreign manifests, writer ownership, protected playback and jobs,
 removal beside another video's pipeline, leftovers of cancelled downloads,
 one-pass directory inventory, junction rejection, and partial-batch cancellation
 and file-error reconciliation; and active process-tree cancellation.
+`tests.test_youtube_schedule` replays localized refusals, 429 responses and
+a 29-channel refresh with simulated time, and checks that a separate Python
+process sees the desktop cooldown without contacting YouTube.
+
 Lane tests run real workers against a held stand-in for the CLI: the next video
 downloads during a transcription, neither step ever overlaps itself, also across
 language pairs, Pause and Cancel follow the selected row, a failed download leaves

@@ -249,12 +249,21 @@ videos.
 
 ## YouTube suspects a robot
 
-YouTube sometimes refuses videos with *Sign in to confirm you're not a bot*. It
-judges the internet connection, so one video can be refused while another still
-downloads. Lexifluent does not need a Google login and does not ask for one here:
-it tries again by itself, first after a minute and later once an hour. If you use a
-VPN, switch it off, because YouTube is stricter with those connections. Only
-YouTube decides when the check ends.
+If YouTube asks you to confirm you are not a bot, leave the download queued.
+Lexifluent can run without a browser or a Google account. Only YouTube decides
+when to allow the download again.
+
+A recognized bot check or HTTP 429 pauses new YouTube requests for five minutes
+across all profiles and CLI runs sharing the same output folder. Further
+refusals double the pause up to one hour. A successful download or an hour
+without another refusal after the pause ends resets the delay. Restarting the
+app and pressing **Resume** cannot bypass the pause.
+
+The desktop queue retries automatically. Check the **Pipeline** column for the
+next attempt. New downloads can join the queue while it waits. Local processing,
+playback and practice can continue. If you were adding a link that needs a
+lookup, try adding it again after the pause. A standalone CLI command reports
+the failure and exits.
 
 ## yt-dlp download output is noisy
 

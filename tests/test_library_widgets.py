@@ -353,6 +353,7 @@ class DetailPanelTests(unittest.TestCase):
         """
 
         window = mock.Mock()
+        window._service.youtube_schedule.retry_at.return_value = 0
         window._service.metadata_queue_state.return_value = (
             library_metadata_db.MetadataQueueState(1, 0, 8_200)
         )
@@ -361,6 +362,16 @@ class DetailPanelTests(unittest.TestCase):
             library_lookups.LookupsMixin._schedule_metadata_backfill(window)
 
         window._metadata_timer.start.assert_called_once_with(7_200_000)
+
+    def test_metadata_scheduler_respects_shared_pause_on_immediate_lookup(self) -> None:
+        """Keep a ready lookup quiet, e.g. after another profile received a challenge."""
+
+        window = mock.Mock()
+        window._service.youtube_schedule.retry_at.return_value = 1_300
+        window._service.metadata_queue_state.return_value = library_metadata_db.MetadataQueueState(1, 1, None)
+        with mock.patch("lexifluent.library_lookups.time.time", return_value=1_000):
+            library_lookups.LookupsMixin._schedule_metadata_backfill(window, immediate=True)
+        window._metadata_timer.start.assert_called_once_with(300_000)
 
     def test_chapter_action_seeks_matching_active_player(self) -> None:
         """Prefer the running mpv process without entering the busy task lane.

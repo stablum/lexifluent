@@ -34,6 +34,7 @@ from lexifluent import output_lock  # noqa: E402
 from lexifluent import pipeline  # noqa: E402
 from lexifluent import pipeline_progress as progress  # noqa: E402
 from lexifluent import task_cancel  # noqa: E402
+from lexifluent import youtube_schedule  # noqa: E402
 
 A, B, C, D = (letter * 11 for letter in "abcd")
 
@@ -239,6 +240,30 @@ class LaneTests(unittest.TestCase):
         self.assertEqual((job.state, job.fetched), (types.PipelineJobState.INTERRUPTED, False))
         self.assertTrue(self._window._pipeline_timer.isActive())
         self.assertIn("Video A", self._window.statusBar().currentMessage())
+
+    def test_youtube_pause_keeps_transcription_and_defers_the_whole_download_lane(self) -> None:
+        """Show one deadline for B and C after B is refused while A is being transcribed."""
+
+        self._process_a_beside_b(C)
+        self._window._restore_video_selection(B)
+        self._downloader.offline.add(B)
+        with self.assertRaises(youtube_schedule.Cooldown):
+            self._service.youtube_schedule.check_error("Log in om te bevestigen dat je geen bot bent")
+        self._downloader.let("download", B)
+        self._wait_running(("process", A))
+        self.assertEqual(self._shown(B).label, self._shown(C).label)
+        self.assertIn("Retry at", self._shown(B).label)
+        self.assertGreater(self._window._pipeline_timer.interval(), 240_000)
+        ui = self._window._ui
+        self.assertFalse(ui.header.download.isEnabled())
+        self.assertFalse(ui.catalog.detail.problem.fix.isEnabled())
+        self.assertIn(self._shown(B).label.removeprefix("Retry at "), ui.catalog.detail.problem.advice.text())
+        self._window._scheduled_check()
+        self.assertIsNone(self._window._check_task)
+        self.assertGreater(self._window._timer.interval(), 240_000)
+        with mock.patch.object(self._service.youtube_schedule, "retry_at", return_value=0):
+            self._window._continue_video_queue()
+            self._wait_running(("process", A), ("download", C))
 
     def test_cancel_at_the_very_end_of_a_download_stops_its_processing(self) -> None:
         """Honor Cancel even when the finished download has just queued its next step."""

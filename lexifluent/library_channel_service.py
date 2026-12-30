@@ -32,6 +32,7 @@ class ChannelServiceMixin:
         report: ReportFn,
         sidecars: library_artifacts.MetadataSidecars,
         discovered: Callable[[list[types.VideoMeta]], None] | None = None,
+        *, scheduled: bool = False,
     ) -> list[str]:
         """Persist one snapshot and select safe future auto-download candidates.
 
@@ -39,9 +40,15 @@ class ChannelServiceMixin:
         """
 
         initial_check = channel.baseline_at is None
-        known_ids = self.db.channel_video_ids(channel.channel_id)
-        policy = self._channel_policy()
+        known_ids, feed_key = self.db.channel_history(channel.channel_id)
+        use_cache = scheduled and not initial_check and not channel.last_error
+        policy = self._channel_policy()._replace(
+            scheduled=scheduled, youtube_id=channel.youtube_id, previous_feed=feed_key if use_cache else "",
+        )
         snapshot = self._feed.channel(channel.url, policy, known_ids)
+        if snapshot is None:
+            self.db.mark_channel_check(channel.channel_id)
+            return []
         snapshot = self._apply_sidecars(snapshot, sidecars, policy.published_after)
         archived = frozenset(
             meta.identity.video_id for meta in snapshot.videos if sidecars.get(meta.identity.video_id) is not None
@@ -58,7 +65,7 @@ class ChannelServiceMixin:
             discovered(videos)
         if not snapshot.complete:
             warning = "Partial refresh: Streams could not be checked; history preserved"
-            self.db.set_channel_error(channel.channel_id, warning)
+            self.db.mark_channel_check(channel.channel_id, warning)
             report(f"{snapshot.title}: {warning}")
         locale = youtube.metadata_locale(self.db.pair.learning) or i18n.tr("default")
         summary = i18n.tr(
