@@ -83,6 +83,16 @@ class CatalogTests(unittest.TestCase):
             i18n.configure("it")
             self.assertEqual(i18n.tr("Practice"), "Practice")
 
+    def test_quoted_path_matches_the_captions(self) -> None:
+        """Name the tab and button as they are shown, e.g. Esercizi → Configura voci in Italian."""
+
+        for code in i18n.LANGUAGES:
+            i18n.configure(code)
+            button = i18n.tr("Configure voices…").rstrip("… \u00a0")
+            with self.subTest(language=code):
+                self.assertIn(f"{i18n.tr('Practice')} → {button}",
+                              i18n.tr("Use text-to-speech profiles in Practice → Configure voices."))
+
     def test_plural_rules_and_localized_values(self) -> None:
         """Check differences that English-only tests miss; e.g. French zero is singular and Italian groups with a dot."""
 
