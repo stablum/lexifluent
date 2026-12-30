@@ -16,8 +16,8 @@ finestra.
 - **Sottotitoli cliccabili** – guarda i video in mpv con entrambe le tracce dei
   sottotitoli e fai clic su una parola per salvarla con il suo significato nel
   contesto.
-- **Esercizi** – quiz di parole e di ascolto, dettati, forme e trasformazioni
-  verbali, traduzione di frasi, ordine delle parole e dei sintagmi, grammatica,
+- **Esercizi** – quiz di parole e di ascolto, dettati, forme verbali,
+  tabelle di coniugazione, trasformazioni di verbi, traduzione di frasi, ordine delle parole e dei sintagmi, grammatica,
   comprensione scritta e orale, con una ripetizione dilazionata che si adatta a
   te. Un’unica pagina raccoglie le [impostazioni di tutti gli
   esercizi](docs/practice.md#exercise-settings).

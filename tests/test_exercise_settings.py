@@ -159,6 +159,8 @@ class PageTests(_Case):
                 hidden.add("typed")  # Only answers in the learned language can be typed.
             if not getattr(track.defaults, "structures", True):
                 hidden.add("structure")
+            if track == practice_tracks.Track.VERB_TABLE:
+                hidden.add("subject")  # A table always covers every person.
             for name in set(type(track.defaults).model_fields) - hidden:
                 with self.subTest(track=track, option=name):
                     self.assertIsNotNone(fields[name])

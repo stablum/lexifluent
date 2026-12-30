@@ -27,6 +27,7 @@ from lexifluent import library_sentence_progress
 from lexifluent import library_sentences
 from lexifluent import library_verb_progress
 from lexifluent import library_verb_forms
+from lexifluent import library_verb_tables
 from lexifluent import library_verbs
 from lexifluent import library_word_quiz
 from lexifluent import library_word_order
@@ -67,16 +68,17 @@ class Page(enum.IntEnum):
     SOUND = 2
     VERBS = 3
     VERB_FORMS = 4
-    SENTENCE_TO_REFERENCE = 5
-    SENTENCE_TO_LEARNING = 6
-    WORD_ORDER = 7
-    PHRASE_ORDER = 8
-    GRAMMAR = 9
-    LISTENING = 10
-    READ_COMPREHENSION = 11
-    LISTEN_COMPREHENSION = 12
-    PROGRESS = 13
-    ACTIVITY = 14
+    VERB_TABLE = 5
+    SENTENCE_TO_REFERENCE = 6
+    SENTENCE_TO_LEARNING = 7
+    WORD_ORDER = 8
+    PHRASE_ORDER = 9
+    GRAMMAR = 10
+    LISTENING = 11
+    READ_COMPREHENSION = 12
+    LISTEN_COMPREHENSION = 13
+    PROGRESS = 14
+    ACTIVITY = 15
 
     @classmethod
     def for_track(cls, track: practice_tracks.Track) -> Page:
@@ -119,7 +121,8 @@ class PracticeView(QtWidgets.QWidget):
         self._sentences[practice.Direction.TO_LEARNING].grammar_requested.connect(self._open_grammar)
         if practice_tracks.Track.VERBS in tracks:
             self._verbs = library_verbs.VerbPanel(self._db)
-            self._panels.update({Page.VERBS: self._verbs, Page.VERB_FORMS: library_verb_forms.FormPanel(self._db)})
+            self._panels.update({Page.VERBS: self._verbs, Page.VERB_FORMS: library_verb_forms.FormPanel(self._db),
+                                 Page.VERB_TABLE: library_verb_tables.TablePanel(self._db)})
         self._listening = library_sentences.SentencePanel(self._db, direction=sentence_practice.Direction.DICTATION)
         listen = comprehension.Direction.LISTEN
         self._comprehension[listen] = library_comprehension.Panel(self._db, listen)

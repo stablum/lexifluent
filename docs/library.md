@@ -49,7 +49,8 @@ The desktop app supports this workflow:
     for different subjects, tenses, moods and situations;
     learn from precise corrections and adaptive verb-form review, including
     conditionals and the Dutch subjunctive. Practise isolated conjugations in
-    **Verb forms** with the same verb pool and its own review schedule.
+    **Verb forms**, or a verb's whole table for one tense in **Conjugation table**,
+    with the same verb pool and separate review schedules.
 21. Translate complete sentences between English and Dutch using saved vocabulary
     in varied everyday situations, with natural supporting words, diagnostic
     corrections and independent review of vocabulary and sentence writing.

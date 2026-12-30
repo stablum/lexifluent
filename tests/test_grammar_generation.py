@@ -79,7 +79,8 @@ class TopicTests(unittest.TestCase):
     def test_only_dutch_with_english_has_the_verb_curricula(self) -> None:
         """Keep verb transformations where their material exists."""
 
-        verbs = {practice_tracks.Track.VERBS, practice_tracks.Track.VERB_FORMS}
+        verbs = {track for track in practice_tracks.Track if track.kind == "verb"}
+        self.assertEqual(len(verbs), 3)
         self.assertTrue(verbs.issubset(practice_tracks.for_pair(language_pairs.DEFAULT)))
         for pair in (GERMAN, language_pairs.LanguagePair("nl", "it")):
             self.assertFalse(verbs.intersection(practice_tracks.for_pair(pair)))

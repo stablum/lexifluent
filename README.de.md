@@ -17,8 +17,8 @@ Fenster.
 - **Anklickbare Untertitel** – schau Videos in mpv mit beiden Untertitelspuren
   und klicke auf ein Wort, um es mit seiner Bedeutung im Zusammenhang zu
   speichern.
-- **Üben** – Wort- und Hörquiz, Diktat, Verbformen und Verbtransformationen,
-  Satzübersetzung, Wort- und Satzgliedstellung, Grammatik sowie Lese- und
+- **Üben** – Wort- und Hörquiz, Diktat, Verbformen, Konjugationstabellen
+  und Verbtransformationen, Satzübersetzung, Wort- und Satzgliedstellung, Grammatik sowie Lese- und
   Hörverstehen, mit verteilter Wiederholung, die sich an dich anpasst. Auf
   einer Seite findest du die [Einstellungen aller
   Übungen](docs/practice.md#exercise-settings).

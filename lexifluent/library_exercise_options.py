@@ -43,8 +43,9 @@ def _layout(track: practice_tracks.Track, language: str) -> tuple[list[_Row], st
             return rows, i18n.tr('Saved words appear in new forms and situations.\nOther words are included naturally.')
         case "verb":
             opts, every = track.defaults, {"all": i18n.mark('All · adaptive')}
-            rows = [_Row("source", i18n.tr('Verbs'), verb_practice.SOURCES), _Row("focus", i18n.tr('Focus'), opts.focuses),
-                    _Row("subject", i18n.tr('Subject'), every | opts.subjects)]
+            rows = [_Row("source", i18n.tr('Verbs'), verb_practice.SOURCES), _Row("focus", i18n.tr('Focus'), opts.focuses)]
+            if len(opts.subjects) > 1:  # A conjugation table always asks for every person.
+                rows.append(_Row("subject", i18n.tr('Subject'), every | opts.subjects))
             length = [_Row("count", i18n.tr('Exercises')), forms_early]
             if not opts.structures:
                 return rows + length, ""

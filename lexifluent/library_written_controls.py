@@ -19,6 +19,10 @@ from lexifluent import library_practice_controls as controls
 from lexifluent import library_problem_view as problem_view
 
 
+FIELD_STYLE = ("font-size: 12pt; padding: 8px; border-radius: 8px; background: #1c2431; color: #eef2f7; "
+               "border: 1px solid #42536c; selection-background-color: #356198;")
+
+
 class Question(pd.BaseModel):
     """Supply only display-safe task fields; e.g. the expected translated answer is deliberately absent."""
 
@@ -203,8 +207,7 @@ class WritingCard(controls.ContinueSurface):
         self._instruction = QtWidgets.QLabel()
         library_theme.style_widget(self._instruction, "font-size: 12pt; color: #dce6f2;")
         self.editor = editor if editor is not None else SentenceEdit()
-        library_theme.style_widget(self.editor, "font-size: 12pt; padding: 8px; border-radius: 8px; background: #1c2431; "
-                                 "color: #eef2f7; border: 1px solid #42536c; selection-background-color: #356198;")
+        library_theme.style_widget(self.editor, FIELD_STYLE)
         self.editor.submitted.connect(self.submitted)
         self._verdict = QtWidgets.QLabel()
         library_theme.style_widget(self._verdict, "font-size: 12pt; font-weight: 600;")
@@ -244,6 +247,7 @@ class WritingCard(controls.ContinueSurface):
         self.meaning.reset(None)
         self._target.clear()
         self._instruction.setText(message)
+        self._instruction.show()
         self.editor.hide()
         self._verdict.clear()
         self._audio_heading.hide()
@@ -265,6 +269,7 @@ class WritingCard(controls.ContinueSurface):
         self.meaning.setVisible(content.allow_meaning)
         self._target.setText(content.hint)
         self._instruction.setText(content.instruction)
+        self._instruction.show()
         self.editor.setReadOnly(content.draft is not None)
         self.editor.setPlainText(content.draft or "")
         self.editor.show()

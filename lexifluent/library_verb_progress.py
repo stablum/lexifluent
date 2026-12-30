@@ -16,6 +16,7 @@ from lexifluent import verb_practice as verbs
 from lexifluent import verb_stats
 from lexifluent import library_practice_tables
 from lexifluent import verb_forms
+from lexifluent import verb_tables
 
 
 class VerbProgress(QtWidgets.QWidget):
@@ -105,11 +106,12 @@ class VerbProgress(QtWidgets.QWidget):
                                row["planned"], row["submitted"], row["correct"], row["wrong"]] for row in data["rounds"]])
 
     def _plot(self, daily: list[dict]) -> None:
-        """Keep sentence accuracy and short-form accuracy distinct when comparing the same day."""
+        """Keep sentences, single forms and whole tables distinct when comparing the same day."""
 
         accuracy, activity = [], []
         for variant, label, color in (("", i18n.tr('Full sentence'), "#c4a1ff"),
-                                      (verb_forms.VARIANT, i18n.tr('Verb forms'), "#66d9ef")):
+                                      (verb_forms.VARIANT, i18n.tr('Verb forms'), "#66d9ef"),
+                                      (verb_tables.VARIANT, i18n.tr('Conjugation table'), "#ffd166")):
             rows = [row for row in daily if row["variant"] == variant]
             counts = [(row["day"], row["attempts"], labels.graded_accuracy(row["correct"], row["attempts"])) for row in rows]
             rates = [(row["day"], row["correct"] / row["attempts"] * 100,

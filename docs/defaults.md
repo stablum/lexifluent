@@ -28,6 +28,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Practice question generation and quality review | `gpt-6-luna`, reasoning `medium` |
 | Verb transformations and diagnostic correction | same dedicated practice model, 3 exercises, configurable 1–50 |
 | Verb forms | infinitive, subject and indicative tense, 5 exercises, configurable 1–50, checked forms graded locally |
+| Conjugation table | infinitive and indicative tense, all seven persons, 3 tables, configurable 1–50, checked forms graded locally |
 | Verb sources | saved Dutch vocabulary plus 36 starter verbs; captured verbs receive extra priority |
 | Verb sentence meanings | Show translation / Alt+E reveals the source meaning; feedback includes the corrected sentence's translation |
 | Word quizzes and Sound alike | 5 questions each, configurable 1–50. The reverse quiz offers three choices by default and optional typed recall for the same saved words and review schedule. |
@@ -35,7 +36,7 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Grammar practice | Mixed or focused rounds with up to 5 gaps by default (configurable 1–20), local feedback and independent spaced review. Built-in gaps for Dutch, AI-written gaps for other languages. |
 | Sentence generation, audit and correction | same dedicated `gpt-6-luna` / `medium` practice model; varied life contexts and word forms |
 | Word order and Phrase and clause order | 3 questions each, configurable 1–30, with 2 extra blocks per question, configurable 0–4 |
-| Ready practice rounds | up to twelve generated destinations with four background workers and one bounded standby per mode. Grammar rounds are assembled locally on entry from built-in or stored gaps. |
+| Ready practice rounds | up to thirteen generated destinations with four background workers and one bounded standby per mode. Grammar rounds are assembled locally on entry from built-in or stored gaps. |
 | Listening | Dictation in the learning language, 3 questions, configurable 1–50. The transcript and reference translation stay hidden until feedback. |
 | Practice voice | one saved preset per language pair for dictation, listening comprehension, and read-aloud. Choose local Piper or ZONOS3-Mini, or cloud-based Speechify or Cartesia. |
 | Optional pronunciation | **Read aloud** and **Listen slowly** in text-based exercises. **Auto-read** is off initially and remembered across practice modes. |

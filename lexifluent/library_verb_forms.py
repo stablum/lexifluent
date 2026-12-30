@@ -45,16 +45,20 @@ class FormCard(written.WritingCard):
 
 
 class FormPanel(library_written.WrittenPanel):
-    """Use separate settings and resumable rounds for standalone conjugation."""
+    """Use separate settings and resumable rounds for standalone conjugation; conjugation tables override the details."""
+
+    _track = practice_tracks.Track.VERB_FORMS
+    _card = FormCard
+    _intro = i18n.mark('Conjugate a Dutch verb for a given subject and tense.')
+    _check = i18n.mark('Check verb form')
 
     def __init__(self, db, *, engine: verb_service.VerbService | None = None) -> None:
-        """Bind the form card to the same durable typed-practice lifecycle as sentences."""
+        """Bind the card to the same durable typed-practice lifecycle as sentences."""
 
-        track = practice_tracks.Track.VERB_FORMS
+        track = self._track
         options = library_exercise_options.RoundMenu(db, track)
         label = track.label_for(db.pair)
-        mode = library_written.Mode(key="verb", track=track, label=label,
-                                    tab_name=label, intro=i18n.tr('Conjugate a Dutch verb for a given subject and tense.'),
-                                    view=written.WritingView(options, FormCard()), check_label=i18n.tr('Check verb form'),
+        mode = library_written.Mode(key="verb", track=track, label=label, tab_name=label, intro=i18n.tr(self._intro),
+                                    view=written.WritingView(options, self._card()), check_label=i18n.tr(self._check),
                                     ops=library_written.SessionOps.for_db(db, track.kind, track.stock_key))
         super().__init__(db, mode, engine=engine or verb_service.VerbService(db))

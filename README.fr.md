@@ -17,8 +17,8 @@ répétition espacée, le tout dans une seule fenêtre.
 - **Sous-titres cliquables** – regardez la vidéo dans mpv avec les deux pistes
   de sous-titres et cliquez sur un mot pour l’enregistrer avec son sens en
   contexte.
-- **Entraînement** – quiz de vocabulaire et d’écoute, dictées, formes et
-  transformations verbales, traduction de phrases, ordre des mots et des
+- **Entraînement** – quiz de vocabulaire et d’écoute, dictées, formes
+  verbales, tableaux de conjugaison, transformations de verbes, traduction de phrases, ordre des mots et des
   groupes de mots, grammaire, compréhension écrite et orale, avec une
   répétition espacée qui s’adapte à vous. Une seule page réunit les [paramètres
   de tous les exercices](docs/practice.md#exercise-settings).

@@ -24,10 +24,11 @@ _SELECTION_COLOR = "#ffd166"
 
 
 def _mode_counts(row: practice_activity.Day) -> str:
-    """Itemize verb forms and the ordering modes in the calendar and reminder details."""
+    """Itemize conjugations and the ordering modes in the calendar and reminder details."""
 
     return ''.join('\n' + i18n.tr('{mode}: {count}', mode=mode, count=count)
                    for mode, count in ((i18n.tr('Verb forms'), row.verb_forms),
+                                       (i18n.tr('Conjugation table'), row.verb_tables),
                                        (word_order.Variant.WORDS.label, row.word_order),
                                        (word_order.Variant.PHRASES.label, row.phrase_order),
                                        (i18n.tr('Grammar practice'), row.grammar)) if count)
@@ -132,7 +133,7 @@ class ActivityChart(QtWidgets.QWidget):
             center = plot.left() + step * (idx + 0.5)
             baseline = plot.bottom()
             for count, color in ((row.to_reference, "#66d9ef"), (row.to_learning, "#ffd166"),
-                                 (row.verbs + row.verb_forms, "#c4a1ff"), (row.sentences, "#ffac78"),
+                                 (row.verbs + row.verb_forms + row.verb_tables, "#c4a1ff"), (row.sentences, "#ffac78"),
                                  (row.grammar, "#9cbbff"), (row.listening, "#83e5af"),
                                  (row.comprehension_read + row.comprehension_listen, '#f38cbb')):
                 height = plot.height() * count / maximum

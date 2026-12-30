@@ -6,12 +6,30 @@ Example: grammar rounds and pipeline jobs open the same database without inherit
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
 from lexifluent import ai_profiles
 from lexifluent import language_pairs
+
+
+def rewrite_table(conn: sqlite3.Connection, table: str, edit: Callable[[str], str]) -> bool:
+    """Apply a DDL text edit by table copy, since SQLite cannot alter constraints; e.g. widen a CHECK list."""
+
+    sql = conn.execute("SELECT sql FROM sqlite_schema WHERE type='table' AND name=?", (table,)).fetchone()[0]
+    if (new_sql := edit(sql)) == sql:
+        return False
+    indices = [edit(row[0]) for row in conn.execute(
+        "SELECT sql FROM sqlite_schema WHERE type='index' AND tbl_name=? AND sql IS NOT NULL", (table,))]
+    # Create-copy-drop-rename keeps every child FK pointed at the original table name.
+    conn.execute(new_sql.replace(table, table + "_upgrade", 1))
+    conn.execute(f'INSERT INTO "{table}_upgrade" SELECT * FROM "{table}"')
+    conn.execute(f'DROP TABLE "{table}"')
+    conn.execute(f'ALTER TABLE "{table}_upgrade" RENAME TO "{table}"')
+    for index in indices:
+        conn.execute(index)
+    return True
 
 
 class Catalog:

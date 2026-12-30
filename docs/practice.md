@@ -36,9 +36,9 @@ other settings.
 
 ## Ready Rounds and Background Preparation
 
-The library keeps ready content for **twelve top-level practice destinations**:
+The library keeps ready content for **thirteen top-level practice destinations**:
 Word quiz · Dutch → English, Word quiz · English → Dutch, Sound alike, Verbs · Dutch
-transformations, Verb forms, Sentences · Dutch → English, Sentences · English → Dutch,
+transformations, Verb forms, Conjugation table, Sentences · Dutch → English, Sentences · English → Dutch,
 Word order, Phrase and clause order, Listening · Dutch dictation, **Leesbegrip** and **Luisterbegrip**.
 Each has its own round options, preparation ownership and resumable session.
 Switching direction does not end the other direction's round, replace its
@@ -338,14 +338,15 @@ the order shown in Practice:
 3. Sound alike (listen and choose)
 4. Verb transformations
 5. Verb forms
-6. Sentence translation, Dutch → English
-7. Sentence translation, English → Dutch
-8. Word order
-9. Phrase and clause order
-10. Grammar practice
-11. Dutch dictation
-12. Reading comprehension
-13. Listening comprehension
+6. Conjugation table
+7. Sentence translation, Dutch → English
+8. Sentence translation, English → Dutch
+9. Word order
+10. Phrase and clause order
+11. Grammar practice
+12. Dutch dictation
+13. Reading comprehension
+14. Listening comprehension
 
 The first word quiz asks for the reference-language meaning of a word in the
 learning language. The second asks for the learning-language word from its
@@ -421,7 +422,8 @@ translation, and reading comprehension, and is also on the
 language, it reads the prompt. When translating into your learning language, it
 waits until the answer is shown in the feedback. Verb transformations read both the original
 sentence and the checked model answer. Verb forms reads the displayed answer
-after submission. Sentence translation into the learning language reads the
+after submission. Conjugation table reads the corrected table with its subjects,
+such as *ik loop, jij loopt*. Sentence translation into the learning language reads the
 checked model answer. The green feedback sentence shows the
 exact wording used for audio. When your individualized correction differs,
 it appears underneath with its own label.
@@ -488,9 +490,9 @@ unchanged. Older incompatible or flagged questions stay excluded.
 
 Choose the **Practice** tab (`Ctrl+Shift+R`), then choose **Word quiz** for the
 saved-vocabulary exercise.
-The navigation exposes both Word quiz directions, Dutch verb transformations, Verb forms,
+The navigation exposes both Word quiz directions, Dutch verb transformations, Verb forms, Conjugation table,
 Sound alike, both Sentences directions, Word order, Phrase and clause order,
-Grammar practice, Dutch dictation, Leesbegrip and Luisterbegrip as **thirteen buttons in the Practice
+Grammar practice, Dutch dictation, Leesbegrip and Luisterbegrip as **fourteen buttons in the Practice
 sidebar**, alongside the separate **Tracking** group for Progress and Activity.
 The **Today** column shows a grey ring before the first submission, a half-filled
 amber ring once you submit an answer, one green check after your first completed
@@ -643,7 +645,7 @@ page scrolls for long explanations and smaller windows.
 scale using saved graded answers from all available practice types. Overall is the
 default view when you first open Progress. Each answer
 earns full credit when correct, zero for a binary mistake, or the type's usual
-partial credit for sentence translation, dictation, ordering, and comprehension.
+partial credit for conjugation tables, sentence translation, dictation, ordering, and comprehension.
 The score averages credit within each type, then averages the types with grades
 that day. For example, an 80% word quiz and a 60% dictation yield 70%, even with
 different numbers of answers.
@@ -750,6 +752,31 @@ repeats before independent review. For example, listing *vind* as its own
 alternative no longer discards the other exercises in the batch. Submission is graded
 locally against the checked forms and alternatives. Case, surrounding or repeated
 spaces, and final periods, exclamation marks and question marks are ignored.
+
+## Conjugation Table
+
+Open **Practice → Verbs → Conjugation table**. Each exercise shows a Dutch infinitive
+and a tense, and asks for the form of every person: **ik**, **jij**, **u**,
+**hij / zij / het**, **wij**, **jullie** and **zij**. For **lopen** in the **present**,
+enter **loop**, **loopt**, **loopt**, **loopt**, **lopen**, **lopen** and **lopen**.
+As in [Verb forms](#verb-forms), type just the verb words, with any auxiliary, separable
+particle or reflexive pronoun.
+
+Press **Enter** or **↓** to go to the next person and **↑** to go back. In the last
+row, **Enter** checks a complete table, or goes to the first empty row. To check a table
+with empty rows, press **Check table**. Empty rows count as mistakes.
+
+The correction colors each form green or red and shows the right form beside a
+mistake. The explanation below describes the pattern of the whole table. A table
+counts as correct only when every form is right, and a table with a mistake comes
+back sooner. The [daily practice score](#adaptive-vocabulary-practice) gives credit
+for the share of right forms, such as 6 of 7.
+
+**Verb round options** sets the number of tables, tense focus, verb source and early
+review. Tables have their own questions, active round and spaced reviews, with one
+schedule for each verb and tense. They use the same verbs, eight tenses, independent
+review and local grading as Verb forms. Where more than one form is standard, such as
+*hebt* and *heeft* for **u**, each is accepted.
 
 ## Verb Transformation Practice
 
@@ -908,7 +935,7 @@ The main **Progress** page contains **Vocabulary**, **Verbs** and **Sentences** 
 Opening Progress selects the most recently used practice mode automatically; each view
 can also be opened without starting exercises or spending API requests.
 **Progress → Verbs** shows separate daily accuracy and checked-answer series for
-full sentences and verb forms, independently assessed tense/mood, subject,
+full sentences, verb forms and conjugation tables, independently assessed tense/mood, subject,
 structure and verb accuracy for sentence transformations,
 per-verb exposure/submission/success totals, vocabulary/starter origin, saved-click
 and video counts, error-type frequencies, exact mistake
@@ -936,7 +963,7 @@ handles weighted selection; Polars derives metrics; native Qt renders the UI.
 Run the deterministic verb and integration tests without API calls:
 
 ```powershell
-python -m unittest tests.test_verbs tests.test_verb_vocabulary tests.test_library_verbs tests.test_practice_activity tests.test_practice_reminders -v
+python -m unittest tests.test_verbs tests.test_verb_tables tests.test_verb_vocabulary tests.test_library_verbs tests.test_practice_activity tests.test_practice_reminders -v
 ```
 
 They cover constrained mood/voice/person combinations, weak-form preference,

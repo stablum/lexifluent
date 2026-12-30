@@ -96,7 +96,7 @@ class StockDb(catalog.Repo):
             if options != expected or (not allow_refills and saved_refill != refill_key):
                 return []
             # Verb mode is part of the grammar target key, while session and stock lookups are scoped by variant.
-            fields = ",CASE t.structure WHEN 'forms' THEN 'forms' ELSE '' END AS variant" if kind == "verb" else ""
+            fields = ",iif(t.structure IN ('forms','table'),t.structure,'') AS variant" if kind == "verb" else ""
             join = "JOIN verb_targets t ON t.id=q.target_id " if kind == "verb" else ""
             rows = conn.execute(f"SELECT q.*,p.display_json{fields} FROM {kind}_stock_questions p "
                                 f"JOIN {kind}_questions q ON q.id=p.question_id {join}"

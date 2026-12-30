@@ -87,7 +87,7 @@ JOIN vocab_lookups l ON l.id=q.lookup_id JOIN practice_sessions s ON s.id=p.sess
 # The track keys match practice_tracks.Track; answer expressions require durable submission evidence.
 _DAY_SOURCES = (
     ('practice', "'practice:' || s.direction", 'COALESCE(p.answer_text,p.selected_idx)'),
-    ('verb', "CASE s.variant WHEN 'forms' THEN 'verb:forms' ELSE 'verb' END", 'p.answer_text'),
+    ('verb', "rtrim('verb:' || s.variant,':')", 'p.answer_text'),
     ('sentence', "'sentence:' || s.direction", 'p.answer_text'),
     ('word_order', "CASE s.variant WHEN 'phrases' THEN 'word_order:phrases' ELSE 'word_order' END", 'p.answer_json'),
     ('comprehension', "'comprehension:' || s.direction", 'p.answer_text'),
@@ -96,6 +96,7 @@ _DAY_SOURCES = (
 
 # Reuse the grading evidence exposed by each exercise's own progress page.
 _PARTIAL = {
+    'verb': ("json_extract(p.grade_json,'$.partial')", "NULL"),  # Only conjugation tables save a share.
     'sentence': ("NULL", "json_extract(p.grade_json,'$.corrected')"),
     'word_order': ("json_extract(p.grade_json,'$.partial')", "NULL"),
     'comprehension': ("p.score", "NULL"),
@@ -154,7 +155,7 @@ class PracticeDb(vocabulary_db.ModeDb):
                                 "WHERE p.answered_at IS NOT NULL AND COALESCE(p.answer_text,p.selected_idx) IS NOT NULL "
                                 "AND p.answered_at>=? AND p.answered_at<=? UNION ALL "
                                 "SELECT p.answered_at,NULL,p.answer_text,p.outcome,"
-                                "CASE s.variant WHEN 'forms' THEN 'verb_forms' ELSE 'verbs' END,t.verb_id,NULL "
+                                "CASE s.variant WHEN 'forms' THEN 'verb_forms' WHEN 'table' THEN 'verb_tables' ELSE 'verbs' END,t.verb_id,NULL "
                                 "FROM verb_presentations p JOIN verb_questions q ON q.id=p.question_id "
                                 "JOIN verb_sessions s ON s.id=p.session_id "
                                 "JOIN verb_targets t ON t.id=q.target_id WHERE p.answer_text IS NOT NULL "

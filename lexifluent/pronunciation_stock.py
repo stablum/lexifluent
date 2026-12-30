@@ -6,6 +6,7 @@ import json
 from lexifluent import practice_ready
 from lexifluent import practice_tracks as tracks
 from lexifluent import pronunciation
+from lexifluent import verb_tables
 
 
 # The UI reads these approved answers, so speech can be ready before grading.
@@ -15,6 +16,7 @@ _FIELDS = {
     tracks.Track.SOUND: ('surface',),
     tracks.Track.VERBS: ('source', 'answer'),
     tracks.Track.VERB_FORMS: ('answer',),
+    tracks.Track.VERB_TABLE: (),  # Read as one text, with its subjects.
     tracks.Track.SENTENCE_TO_LEARNING: ('learning_text',),
     tracks.Track.SENTENCE_TO_REFERENCE: ('learning_text',),
     tracks.Track.WORD_ORDER: ('learning_text',),
@@ -29,6 +31,8 @@ def _speech_texts(track: tracks.Track, body_json: str) -> list[str]:
     texts = [body[key] for key in _FIELDS[track]]
     if track == tracks.Track.VERB_FORMS:
         texts.extend(body['alternatives'])
+    elif track == tracks.Track.VERB_TABLE:
+        texts.append(verb_tables.spoken(verb_tables.model_answer(body)))
     return texts
 
 

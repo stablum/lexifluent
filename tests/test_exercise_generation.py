@@ -13,7 +13,7 @@ from unittest import mock
 from lexifluent import ai_http, ai_profiles, comprehension, comprehension_service, grammar_practice, grammar_service
 from lexifluent import language_pairs, library_db
 from lexifluent import openai_client, practice, practice_ready, practice_round, practice_service, practice_tracks, pronunciation, resource_usage
-from lexifluent import sentence_practice, sentence_service, verb_forms, verb_practice, verb_service
+from lexifluent import sentence_practice, sentence_service, verb_forms, verb_practice, verb_service, verb_tables
 from lexifluent import word_order, word_order_service
 from tests import listening_fixtures, practice_fixtures
 
@@ -188,7 +188,8 @@ class WorkersAIExerciseTests(unittest.TestCase):
 
     def test_verb_exercises(self):
         """Generate full transformations and standalone conjugations from starter verbs."""
-        for track, opts_type in ((Track.VERBS, verb_practice.Options), (Track.VERB_FORMS, verb_forms.Options)):
+        for track, opts_type in ((Track.VERBS, verb_practice.Options), (Track.VERB_FORMS, verb_forms.Options),
+                                 (Track.VERB_TABLE, verb_tables.Options)):
             with self.subTest(track=track.value):
                 self._generate(track, opts_type(source="starter", count=2))
 

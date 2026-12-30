@@ -162,6 +162,7 @@ class SchemaDbMixin:
             self.vocab.adopt_terms,
             library_job_db.add_fetched,
             word_order_db.split_commas,
+            verb_schema.add_tables,
         )
         with self._connect() as conn:
             version = _version(conn, len(migrations))

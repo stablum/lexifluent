@@ -12,6 +12,8 @@ import re
 import sqlite3
 from collections.abc import Callable
 
+from lexifluent import catalog
+
 # Legacy document key → language-role key, e.g. the learning-language sentence of a bilingual pair.
 FIELDS = {
     "dutch": "learning_text", "english": "reference_text",
@@ -78,24 +80,6 @@ def _upgraded(text: str, structured: bool) -> str:
     return renamed(text)
 
 
-def _rewrite_table(conn: sqlite3.Connection, table: str, edit: Callable[[str], str]) -> bool:
-    """Apply a DDL text edit by table copy, since SQLite cannot alter constraints; e.g. widen a CHECK list."""
-
-    sql = conn.execute("SELECT sql FROM sqlite_schema WHERE type='table' AND name=?", (table,)).fetchone()[0]
-    if (new_sql := edit(sql)) == sql:
-        return False
-    indices = [edit(row[0]) for row in conn.execute(
-        "SELECT sql FROM sqlite_schema WHERE type='index' AND tbl_name=? AND sql IS NOT NULL", (table,))]
-    # Create-copy-drop-rename keeps every child FK pointed at the original table name.
-    conn.execute(new_sql.replace(table, table + "_upgrade", 1))
-    conn.execute(f'INSERT INTO "{table}_upgrade" SELECT * FROM "{table}"')
-    conn.execute(f'DROP TABLE "{table}"')
-    conn.execute(f'ALTER TABLE "{table}_upgrade" RENAME TO "{table}"')
-    for index in indices:
-        conn.execute(index)
-    return True
-
-
 def _role_literals(sql: str) -> str:
     """Rename quoted legacy directions in DDL, e.g. CHECK(direction IN ('nl_en','en_nl'))."""
 
@@ -119,7 +103,7 @@ def widen_skills(conn: sqlite3.Connection) -> None:
             row = conn.execute("SELECT sql FROM sqlite_schema WHERE type='table' AND name=?", (table,)).fetchone()
             if not row or f"'{skill}'" in row[0] or f"'{role}'" in row[0]:
                 continue
-            if not _rewrite_table(conn, table, widened):
+            if not catalog.rewrite_table(conn, table, widened):
                 raise RuntimeError(f"Unknown practice skill constraint in {table}")
             sessions |= table == "practice_sessions"
     if sessions:
@@ -180,7 +164,7 @@ def upgrade_catalog(conn: sqlite3.Connection) -> None:
                 if old in existing:
                     conn.execute(f'ALTER TABLE "{table}" RENAME COLUMN "{old}" TO "{new}"')
             _rename_values(conn, table)
-            _rewrite_table(conn, table, _role_literals)
+            catalog.rewrite_table(conn, table, _role_literals)
     finally:
         conn.execute("PRAGMA ignore_check_constraints = OFF")
 

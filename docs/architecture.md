@@ -257,7 +257,7 @@ High-level groups:
 | `lexifluent.i18n`, `library_locale` | Gettext interface catalogs, named/plural messages, locale formatting and native Qt translations. |
 | `lexifluent.library_practice_labels` | Localized presentation of stable practice status and grammar/error codes. |
 | `tools/update_translations.py`, `lexifluent/locales/` | Extracted English message template, editable translations, validation and compiled runtime catalogs. |
-| `lexifluent.catalog` | The catalog file, its connection settings, and the base for one independent area of SQL, including saved preferences. |
+| `lexifluent.catalog` | The catalog file, its connection settings, table rebuilds for schema changes, and the base for one independent area of SQL, including saved preferences. |
 | `lexifluent.language_pairs`, `library_language_pairs` | Language roles drive exercises and subtitle flags. Stable profile keys identify catalogs and live windows. The registry owns names, selection and [legacy pair upgrades](data-and-backups.md#language-pair-catalogs). |
 | `lexifluent.library_db` | Composition of the catalog's areas, plus subscriptions, complete-snapshot retention, and playback state. |
 | `lexifluent.library_schema` | Startup catalog tables, indexes, and schema changes. |
@@ -291,11 +291,13 @@ High-level groups:
 | `lexifluent.library_practice_ready`, `practice_ready` | Four background workers, per-direction leases, live progress, atomic standby consumption and bounded failure backoff. |
 | `lexifluent.practice_ai` | Shared strict Responses transport, language-role instructions for every pair, and dedicated practice model policy. |
 | `lexifluent.verb_practice`, `verb_syllabus` | Typed transformation contracts, constrained Dutch syllabus and error-aware NumPy selection. |
+| `lexifluent.verb_modes`, `verb_forms`, `verb_tables` | The kind of verb exercise that a round is saved under, and the options, prompts, checked answers and local grading of single forms and whole tables. |
 | `lexifluent.verb_generate`, `verb_service` | Independent linguistic generation/audit, bounded repairs, durable correction orchestration and approved-answer fast path. |
 | `lexifluent.verb_schema`, `verb_db`, `verb_stats` | Relational typed history, first-attempt transactions, schedule replay and Polars diagnostics. |
 | `lexifluent.sentence_score` | Shared local word-edit partial credit from immutable answer/correction text, including historical answers. |
 | `lexifluent.verb_catalog_db`, `verb_vocabulary` | Deduplicated vocabulary-to-verb links, contextual lexical audits and incremental import policy. |
 | `lexifluent.library_verbs`, `library_verb_controls`, `library_verb_progress` | Native sentence input/correction and inspectable learning trends. |
+| `lexifluent.library_verb_forms`, `library_verb_tables` | Native rounds of single verb forms and of conjugation tables, with a field and a mark for each person. |
 | `lexifluent.library_model` | Indexed sortable Qt table, in-memory channel/search/smart-view proxy, single-pass facets, and completion-aware watched presentation. |
 | `lexifluent.library_progress` | Native pipeline and watched progress-bar rendering. |
 | `lexifluent.library_problems` | One ordered table that recognizes stored technical errors and gives each kind a plain title, cause, remedy and action when it is shown. Some kinds apply only to videos or only to the other pages. |

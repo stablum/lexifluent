@@ -11,8 +11,7 @@ from lexifluent import practice
 from lexifluent import sentence_practice
 from lexifluent import comprehension
 from lexifluent import grammar_practice
-from lexifluent import verb_forms
-from lexifluent import verb_practice
+from lexifluent import verb_modes
 from lexifluent import word_order
 
 
@@ -24,6 +23,7 @@ class Track(str, enum.Enum):
     SOUND = "practice:sound_alike"
     VERBS = "verb"
     VERB_FORMS = "verb:forms"
+    VERB_TABLE = "verb:table"
     SENTENCE_TO_REFERENCE = "sentence:to_reference"
     SENTENCE_TO_LEARNING = "sentence:to_learning"
     WORD_ORDER = "word_order"
@@ -88,6 +88,8 @@ class Track(str, enum.Enum):
             return i18n.tr('Verb transformations') if compact else i18n.tr('Verbs\nDutch transformations')
         if self == self.VERB_FORMS:
             return i18n.tr('Verb forms')
+        if self == self.VERB_TABLE:
+            return i18n.tr('Conjugation table')
         if self.kind == 'comprehension':
             if compact:
                 return i18n.tr('Reading') if self == self.READ_COMPREHENSION else i18n.tr('Listening')
@@ -111,7 +113,7 @@ class Track(str, enum.Enum):
         """Start with the exercise's own round shape, e.g. five verb forms but three transformations."""
 
         if self.kind == "verb":
-            return verb_forms.Options() if self == self.VERB_FORMS else verb_practice.Options()
+            return verb_modes.of(self.stock_key).Options()
         if self.kind == "practice":
             return practice.RoundOptions(direction=self.direction)
         models = {"sentence": sentence_practice, "word_order": word_order, "grammar": grammar_practice,
@@ -132,7 +134,7 @@ class Track(str, enum.Enum):
         if kind == "word_order":
             return cls.PHRASE_ORDER if opts.variant == word_order.Variant.PHRASES else cls.WORD_ORDER
         if kind == "verb":
-            return cls.VERB_FORMS if opts.variant == verb_forms.VARIANT else cls.VERBS
+            return cls(f"{kind}:{opts.variant}" if opts.variant else kind)
         return cls(f"{kind}:{direction.value}" if direction else kind)
 
 
@@ -149,7 +151,7 @@ def for_pair(pair: language_pairs.LanguagePair) -> tuple[Track, ...]:
 
 _GROUPS = (
     (i18n.mark('Words'), (Track.WORD_TO_REFERENCE, Track.WORD_TO_LEARNING, Track.SOUND)),
-    (i18n.mark('Verbs'), (Track.VERBS, Track.VERB_FORMS)),
+    (i18n.mark('Verbs'), (Track.VERBS, Track.VERB_FORMS, Track.VERB_TABLE)),
     (i18n.mark('Sentences'), (Track.SENTENCE_TO_REFERENCE, Track.SENTENCE_TO_LEARNING, Track.WORD_ORDER,
                              Track.PHRASE_ORDER, Track.GRAMMAR, Track.LISTENING)),
     (i18n.mark('Passages'), (Track.READ_COMPREHENSION, Track.LISTEN_COMPREHENSION)),

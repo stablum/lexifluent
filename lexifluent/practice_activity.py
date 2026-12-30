@@ -46,6 +46,7 @@ class Day(pd.BaseModel):
     to_learning: int = 0
     verbs: int = 0
     verb_forms: int = 0
+    verb_tables: int = 0
     verb_lemmas: int = 0
     grammar: int = 0
     sentences: int = 0
@@ -122,7 +123,7 @@ def from_rows(rows: list[dict], *, now: datetime | None = None) -> Activity:
         if not submitted or stamp is None or stamp > now.timestamp():
             continue
         word_ids = json.loads(row["word_ids_json"]) if row.get("word_ids_json") else [row["word_id"]]
-        verb = row["direction"] in {"verbs", "verb_forms"}
+        verb = row["direction"] in {"verbs", "verb_forms", "verb_tables"}
         if verb:
             word_ids = []
         answers.append({
@@ -132,6 +133,7 @@ def from_rows(rows: list[dict], *, now: datetime | None = None) -> Activity:
             "to_reference": row["direction"] == "to_reference", "to_learning": row["direction"] == "to_learning",
             "verbs": row["direction"] == "verbs",
             "verb_forms": row["direction"] == "verb_forms",
+            "verb_tables": row["direction"] == "verb_tables",
             "verb": verb,
             "grammar": row["direction"] == "grammar",
             "sentences": row["direction"] in {"sentence_to_learning", "sentence_to_reference", "word_order", "phrase_order"},
@@ -149,7 +151,8 @@ def from_rows(rows: list[dict], *, now: datetime | None = None) -> Activity:
         pl.len().alias("answers"), pl.col("correct").sum(), pl.col("graded").sum(),
         pl.col("word_ids").explode(empty_as_null=True).drop_nulls().n_unique().alias("words"),
         pl.col("word_id").filter(pl.col("verb")).n_unique().alias("verb_lemmas"),
-        pl.col("to_reference").sum(), pl.col("to_learning").sum(), pl.col("verbs").sum(), pl.col("verb_forms").sum(),
+        pl.col("to_reference").sum(), pl.col("to_learning").sum(),
+        pl.col("verbs").sum(), pl.col("verb_forms").sum(), pl.col("verb_tables").sum(),
         pl.col("grammar").sum(),
         pl.col("sentences").sum(), pl.col("sentence_to_reference").sum(), pl.col("sentence_to_learning").sum(),
         pl.col("word_order").sum(), pl.col("phrase_order").sum(),

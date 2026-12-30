@@ -9,11 +9,13 @@ from typing import Literal, Protocol
 
 import pydantic as pd
 
-from lexifluent import verb_forms
 from lexifluent import openai_client
 from lexifluent import practice
 from lexifluent import vocabulary_learning as learning
+from lexifluent import verb_forms
+from lexifluent import verb_modes
 from lexifluent import verb_practice as verbs
+from lexifluent import verb_tables
 
 
 PROMPT_VERSION = 2
@@ -79,8 +81,11 @@ class VerbGenerator(learning.GradingGenerator):
     def generate(self, targets: list[dict]) -> list[dict]:
         """Build checked transformations for locally selected targets; e.g. the model cannot choose easier tenses."""
 
-        if targets and targets[0]["structure"] == verb_forms.VARIANT:
-            return self._checked_forms(targets)
+        mode = verb_modes.of(targets[0]["structure"]) if targets else verbs
+        if mode is not verbs:
+            # All accepted forms are prepared before play, so grading sends no learner text to the provider.
+            batch = self._request(mode.Drafts, mode.WRITE, {"targets": targets})
+            return self._audit(targets, batch.questions, mode.AUDIT)
         batch = self._request(verbs.Drafts, _RULES + (
             "Produce exactly one exercise per target_id. The LOCAL target fields are authoritative. "
             "source must be a natural Dutch sentence with the target lemma already conjugated, but in a DIFFERENT "
@@ -103,23 +108,9 @@ class VerbGenerator(learning.GradingGenerator):
             "Do not repair a defective question silently. Explain rejection in reason."
         ))
 
-    def _checked_forms(self, targets: list[dict]) -> list[dict]:
-        """Prepare all accepted short answers before play so grading needs no learner text sent to the provider."""
-
-        batch = self._request(verb_forms.Drafts, verb_forms.RULES + (
-            "Produce exactly one form exercise per target_id. Put one conventional answer in answer and all "
-            "other valid forms in alternatives without duplicates. Use alternatives=[] if there is only one form. "
-            "Never include answer itself among the alternatives. Use previous_rejection if present."
-        ), {"targets": targets})
-        return self._audit(targets, batch.questions, verb_forms.RULES + (
-            "Independently verify each target's canonical answer, every alternative, and explanation. Reject "
-            "a missing standard alternative, an added subject or unrelated word, and any incorrect auxiliary, "
-            "conjugation, spelling or order. Reject a target if its verb sequence cannot be checked fairly "
-            "without sentence context. Explain rejections in reason."
-        ))
-
-    def _audit(self, targets: list[dict], drafts: list[verbs.Draft] | list[verb_forms.Draft], prompt: str) -> list[dict]:
-        """Apply the same exact coverage rules to both modes, e.g. an omitted verdict never approves a draft."""
+    def _audit(self, targets: list[dict], drafts: list[verbs.Draft | verb_forms.Draft | verb_tables.Draft],
+               prompt: str) -> list[dict]:
+        """Apply the same exact coverage rules to every mode, e.g. an omitted verdict never approves a draft."""
 
         expected = {row["target_id"] for row in targets}
         ids = [row.target_id for row in drafts]

@@ -11,6 +11,7 @@ import unittest
 from unittest import mock
 
 from lexifluent import ai_health
+from lexifluent import catalog
 from lexifluent import catalog_backup
 from lexifluent import legacy_roles
 from lexifluent import grammar_practice
@@ -97,7 +98,7 @@ class CatalogMigrations(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT value FROM settings WHERE key='language'").fetchone()[0], "nl")
         self.assertEqual(self.db.setting("language", ""), "nl")
         with self.db._connect() as conn:
-            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 10)
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 11)
             self.assertFalse(conn.execute("PRAGMA foreign_key_check").fetchall())
 
     def test_v5_adds_unpublished_order_storage_once(self) -> None:
@@ -171,6 +172,32 @@ class CatalogMigrations(unittest.TestCase):
                          [(types.PipelineKind.DOWNLOAD, False), (types.PipelineKind.CHAPTERS, True)])
         self.db.upsert_video(fixtures.make_meta("c" * 11, "New"))
         self.assertEqual(self.db.jobs.queue(("c" * 11,), types.PipelineKind.DOWNLOAD), ["c" * 11])
+
+    def test_v10_keeps_verb_rounds_when_adding_conjugation_tables(self) -> None:
+        """Widen the allowed kinds of round, e.g. an open round of single verb forms stays open."""
+
+        self.db.initialize()
+        with self.db._connect() as conn:
+            fresh = _structure(conn)
+            conn.execute("PRAGMA foreign_keys = OFF")
+            catalog.rewrite_table(conn, "verb_sessions", lambda sql: sql.replace(",'table')", ")"))
+            verb = conn.execute("INSERT INTO verb_lemmas(lemma,family,transitive) VALUES('fietsen','regular',0)").lastrowid
+            conn.execute("INSERT INTO verb_targets VALUES(1,?,'present','ik','forms')", (verb,))
+            conn.execute("INSERT INTO verb_questions VALUES(1,1,'{}','{}','fixture','',2,1,NULL)")
+            conn.execute("INSERT INTO verb_sessions VALUES('open','{}','{}',1,NULL,'active','forms')")
+            conn.execute("INSERT INTO verb_presentations(session_id,question_id,ordinal) VALUES('open',1,1)")
+            conn.execute("PRAGMA user_version=10")
+        insert = "INSERT INTO verb_sessions VALUES('new','{}','{}',1,NULL,'active','table')"
+        with self.db._connect() as conn, self.assertRaises(sqlite3.IntegrityError):
+            conn.execute(insert)
+        self.db.initialize()
+        self.assertEqual(self.db.verb.active("forms"), "open")
+        self.assertEqual(self.db.verb.summary("open")["planned"], 1)
+        with self.db._connect() as conn:
+            conn.execute(insert)
+            self.assertEqual(_structure(conn), fresh)
+            with self.assertRaises(sqlite3.IntegrityError):
+                conn.execute(insert.replace("'new'", "'second'"))  # Still one open round per kind.
 
     def test_shipped_catalogs_converge_with_fresh_schema(self) -> None:
         """Upgrade shipped schemas, e.g. a v3 catalog with no individual video list."""
@@ -288,7 +315,7 @@ class CatalogMigrations(unittest.TestCase):
                 self.db.initialize()
         with closing(sqlite3.connect(self.path)) as conn:
             self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 0)
-            conn.execute("PRAGMA user_version = 11")
+            conn.execute("PRAGMA user_version = 12")
         with self.assertRaisesRegex(RuntimeError, "requires a newer lexifluent"):
             self.db.initialize()
         self.assertEqual(self.db.setting("language", ""), "nl")

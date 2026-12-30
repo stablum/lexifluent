@@ -17,6 +17,7 @@ from lexifluent import written_review_db
 if TYPE_CHECKING:
     from lexifluent import verb_forms
     from lexifluent import verb_practice as verbs
+    from lexifluent import verb_tables
 
 
 PRESENTATION = """
@@ -95,7 +96,7 @@ class VerbDb(vocabulary_db.ModeDb):
             conn.execute("INSERT OR IGNORE INTO verb_source_translations VALUES(?,?,?,?,?,?)",
                          (question_id, policy["model"], policy["reasoning"], policy["prompt_version"], english, time.time()))
 
-    def cache(self, draft: verbs.Draft | verb_forms.Draft, verdict: verbs.Verdict, policy: dict) -> dict:
+    def cache(self, draft: verbs.Draft | verb_forms.Draft | verb_tables.Draft, verdict: verbs.Verdict, policy: dict) -> dict:
         """Store independently approved content and provenance; e.g. rejected questions never become playable."""
 
         if not verdict.valid or draft.target_id != verdict.target_id:
@@ -213,7 +214,7 @@ class VerbDb(vocabulary_db.ModeDb):
         self._state(conn, target_id, result)
         return result
 
-    def grade(self, presentation_id: int, grade: verbs.Grade | verb_forms.Grade, provenance: dict) -> dict:
+    def grade(self, presentation_id: int, grade: verbs.Grade | verb_forms.Grade | verb_tables.Grade, provenance: dict) -> dict:
         """Commit one verified correction, its error evidence and FSRS update together; e.g. double callbacks cannot add reviews."""
 
         with self._connect() as conn:

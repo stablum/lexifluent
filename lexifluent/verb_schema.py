@@ -3,6 +3,9 @@
 Example: an answer submitted before a network failure stays durable and can be checked again later.
 """
 
+from lexifluent import catalog
+
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS verb_lemmas (
     id INTEGER PRIMARY KEY,
@@ -57,7 +60,7 @@ CREATE TABLE IF NOT EXISTS verb_sessions (
     created_at REAL NOT NULL,
     finished_at REAL,
     status TEXT NOT NULL CHECK(status IN ('active','completed','stopped')),
-    variant TEXT NOT NULL DEFAULT '' CHECK(variant IN ('','forms'))
+    variant TEXT NOT NULL DEFAULT '' CHECK(variant IN ('','forms','table'))
 );
 CREATE TABLE IF NOT EXISTS verb_presentations (
     id INTEGER PRIMARY KEY,
@@ -119,6 +122,12 @@ def upgrade(conn) -> None:
     """Keep existing sentence rounds and allow one active round per verb mode."""
 
     if "variant" not in {row["name"] for row in conn.execute("PRAGMA table_info(verb_sessions)")}:
-        conn.execute("ALTER TABLE verb_sessions ADD COLUMN variant TEXT NOT NULL DEFAULT '' CHECK(variant IN ('','forms'))")
+        conn.execute("ALTER TABLE verb_sessions ADD COLUMN variant TEXT NOT NULL DEFAULT '' CHECK(variant IN ('','forms','table'))")
         conn.execute("DROP INDEX IF EXISTS idx_verb_active")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_verb_active ON verb_sessions(variant) WHERE status='active'")
+
+
+def add_tables(conn) -> None:
+    """Accept rounds of conjugation tables in catalogs that know only sentences and single forms."""
+
+    catalog.rewrite_table(conn, "verb_sessions", lambda sql: sql.replace("('','forms')", "('','forms','table')"))

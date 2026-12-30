@@ -14,8 +14,8 @@ from lexifluent import practice_round
 from lexifluent import practice
 from lexifluent import practice_ready
 from lexifluent import practice_tracks
-from lexifluent import verb_forms
 from lexifluent import verb_generate
+from lexifluent import verb_modes
 from lexifluent import verb_practice as verbs
 from lexifluent import verb_stats
 from lexifluent import verb_syllabus
@@ -42,8 +42,9 @@ class VerbService:
             return False
         if not self._vocabulary.sync(report, batches=2):
             return False
-        for track in (practice_tracks.Track.VERBS, practice_tracks.Track.VERB_FORMS):
-            self._db.prep.reconsider(track.value)
+        for track in practice_tracks.Track:
+            if track.kind == "verb":
+                self._db.prep.reconsider(track.value)
         return True
 
     @practice_ready.serialized("verb", verb_generate.PROMPT_VERSION)
@@ -120,7 +121,8 @@ class VerbService:
             cached = [item for item in self._db.verb.cached(row["target_id"], policy) if item["id"] not in reserved]
             if cached:
                 ready[row["target_id"]] = cached[0]
-            rotate = row["structure"] != verb_forms.VARIANT and not build.cached_first
+            # A conjugation has only one right answer, so new wording would add nothing.
+            rotate = not build.opts.variant and not build.cached_first
             if not cached or (rotate and len(cached) < 3 and cached[0]["uses"]):
                 pending.append(row)
         for offset in range(0, len(pending), 4):
@@ -158,8 +160,7 @@ class VerbService:
             verdict = verbs.Verdict.model_validate(item["verdict"])
             if verdict.target_id not in expected or verdict.target_id in checked:
                 raise ValueError("Invalid verb generation IDs")
-            draft_type = verb_forms.Draft if expected[verdict.target_id] == verb_forms.VARIANT else verbs.Draft
-            draft = draft_type.model_validate(item["draft"])
+            draft = verb_modes.of(expected[verdict.target_id]).Draft.model_validate(item["draft"])
             if verdict.target_id != draft.target_id:
                 raise ValueError("Invalid verb generation IDs")
             checked.add(draft.target_id)
@@ -181,10 +182,11 @@ class VerbService:
             raise ValueError("Submit your answer before checking it")
         if row["outcome"] is not None:
             return row
-        if row["variant"] == verb_forms.VARIANT:
-            grade = verb_forms.Grade.assess(row["answer_text"], row["content"])
+        if row["variant"]:
+            mode = verb_modes.of(row["variant"])
+            grade = mode.Grade.assess(row["answer_text"], row["content"])
             report(i18n.tr('Saving correction…'))
-            provenance = {"model": "approved_form_match", "reasoning": "none", "grade_version": verb_forms.GRADE_VERSION}
+            provenance = {"model": "approved_form_match", "reasoning": "none", "grade_version": mode.GRADE_VERSION}
             return self._db.verb.grade(presentation_id, grade, provenance)
         content = row["content"]
         accepted = [content["answer"], *content["alternatives"]]
