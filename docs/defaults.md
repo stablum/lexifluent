@@ -42,7 +42,7 @@ apply to every learner profile that has not saved its own
 | Sentence translations | Both directions, English → Dutch by default. Round size 1–50 (default 3). Maximum 1–3 saved targets per sentence (default 2). |
 | Grammar practice | Mixed or focused rounds with up to 7 gaps by default (configurable 1–20), local feedback and independent spaced review. Built-in gaps for Dutch, AI-written gaps for other languages. |
 | Sentence generation, audit and correction | same dedicated `gpt-6-luna` / `medium` practice model; varied life contexts and word forms |
-| Word order and Phrase and clause order | 5 questions each, configurable 1–30, with 2 extra blocks per question, configurable 0–4 |
+| Word order and Phrase and clause order | 5 questions each, configurable 1–30, with 3 extra blocks per question, configurable 0–4 |
 | Ready practice rounds | up to fourteen prepared destinations with four background workers and one bounded standby per mode. Grammar rounds are assembled locally on entry from built-in or stored gaps. |
 | Listening | Dictation in the learning language, 3 questions, configurable 1–50. The transcript and reference translation stay hidden until feedback. |
 | Practice voice | one saved preset per language pair for dictation, listening comprehension, and read-aloud. Choose local Piper or ZONOS3-Mini, or cloud-based Speechify or Cartesia. |

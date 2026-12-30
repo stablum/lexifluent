@@ -46,7 +46,7 @@ class PerformanceTests(unittest.TestCase):
         self.enterContext(ai_health.track(root))
         self.ledger = resource_usage.Ledger(root)
         self.engine = word_order_service.Service(self.db)
-        self.opts = word_order.Options(count=1)
+        self.opts = word_order.Options(count=1, extras=2)  # The replies below supply two extra blocks.
 
     def test_bad_completion_then_approved_replacement(self):
         """One malformed generation consumes a draft slot and never reaches the independent solver."""

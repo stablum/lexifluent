@@ -22,6 +22,7 @@ def _proposal(tiles, *, extras=("morgen,", "zodat")):
                                explanation="After omdat, the finite verb goes to the end.")
 
 
+_OPTS = word_order.Options(count=1, extras=2)  # Each reply has two extra blocks.
 _HOME = ("ik", "blijf", "vandaag", "thuis,", "omdat", "het", "regent")  # Block 4 becomes the comma.
 _PAN = ("de pan,", "die", "vaak", "lekt,", "staat", "waar het regent")  # Blocks 1 and 5 become commas.
 
@@ -53,28 +54,28 @@ class CommaTests(unittest.TestCase):
             return [word_order.Verdict(word_id=item.draft.word_id, valid=True, reason="", orders=accepted) for item in items]
 
         with mock.patch.object(self.provider, "generate", generate), mock.patch.object(self.provider, "solve", solve):
-            return self.db.word_order.current(self.engine.start(word_order.Options(count=1), lambda _: None))
+            return self.db.word_order.current(self.engine.start(_OPTS, lambda _: None))
 
     def test_writer_reply_is_cut_at_its_commas(self):
         """Hide the clause boundary in tiles and extras, but keep the sentence and a decimal comma."""
 
         draft = _proposal(_HOME).as_draft("nl")
-        draft.check(1, word_order.Options())
+        draft.check(1, _OPTS)
         self.assertEqual(draft.bank, ["ik", "blijf", "vandaag", "thuis", ",", "omdat", "het", "regent", "morgen", "zodat"])
         self.assertEqual(draft.learning_text, "Ik blijf vandaag thuis, omdat het regent.")
         self.assertEqual((draft.attached, draft.rewrite()["tiles"]), (list(_HOME), list(_HOME)))
         self.assertEqual(word_order.cut_commas(["3,5 euro,", "rood, wit", ","]), [["3,5 euro", ","], ["rood", ",", "wit"], [","]])
         with self.assertRaisesRegex(ValueError, "commas only between"):
-            _proposal([*_HOME[:-1], "regent,"]).as_draft("nl").check(1, word_order.Options())
+            _proposal([*_HOME[:-1], "regent,"]).as_draft("nl").check(1, _OPTS)
 
     def test_commas_do_not_count_as_tiles(self):
         """Ten words with two commas are still allowed, while eleven words are not."""
 
         words = ["de", "oude", "pan,", "die", "erg", "vaak", "lekt,", "staat", "waar", "regent"]
-        _proposal(words).as_draft("nl").check(1, word_order.Options())
+        _proposal(words).as_draft("nl").check(1, _OPTS)
         words[0] = "de, zware"  # The writer sent ten tiles, but the comma inside this one makes them eleven.
         with self.assertRaisesRegex(ValueError, "tile counts"):
-            _proposal(words).as_draft("nl").check(1, word_order.Options())
+            _proposal(words).as_draft("nl").check(1, _OPTS)
 
     def test_blind_solver_sees_no_commas(self):
         """Send words only, then put the comma back where its place is certain."""

@@ -54,10 +54,10 @@ class Provider:
         for target in targets:
             opening, subject, ending = self.scene(target["word_id"], _WORDS)
             tiles = [opening, "omdat", subject, f"graag wil {target['lemma']}", ending]
-            distractors = ["toch", "voordat"]
+            distractors = ["toch", "voordat", "nooit"]
             if opts.variant == word_order.Variant.PHRASES:
                 tiles = [*self.scene(target["word_id"], _PHRASES), f"omdat ze graag wilden {target['lemma']}"]
-                distractors = ["vlak voor de deur", "terwijl de buurt sliep"]
+                distractors = ["vlak voor de deur", "terwijl de buurt sliep", "zonder hun warme jassen"]
             tiles[0] = tiles[0].capitalize()
             distractors[0] = distractors[0].capitalize()
             drafts.append(word_order.Draft(word_id=target["word_id"], reference_text="I stay home because my neighbour likes to walk when it rains.",

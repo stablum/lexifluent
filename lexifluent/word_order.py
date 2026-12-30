@@ -58,10 +58,10 @@ class Variant(enum.StrEnum):
 
 
 class Options(pd.BaseModel):
-    """Configure a round, e.g. five sentences with two extra blocks each."""
+    """Configure a round, e.g. five sentences with three extra blocks each."""
 
     count: int = pd.Field(default=5, ge=1, le=30)
-    extras: int = pd.Field(default=2, ge=0, le=4)
+    extras: int = pd.Field(default=3, ge=0, le=4)
     include_early: bool = False
     variant: Variant = Variant.WORDS
 

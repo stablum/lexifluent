@@ -50,6 +50,8 @@ class RoundDefaultsTests(unittest.TestCase):
                     count = panel._controls.fields.options().count
                 elif track.kind == "word_order":
                     count = panel._options.fields.options().count
+                    for opts in (requests[track], panel._options.fields.options()):
+                        self.assertEqual(opts.extras, 3)
                 else:
                     count = panel._view.options.fields.options().count
                 self.assertEqual(count, counts[track])
