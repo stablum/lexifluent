@@ -38,8 +38,11 @@ class RoundDefaultsTests(unittest.TestCase):
         requests = {track: opts for track, opts, _ in self.ready._requests()}
         tracks = practice_tracks.Track
         self.assertEqual(set(requests), set(tracks) - {tracks.GRAMMAR})
-        five = {tracks.WORD_TO_REFERENCE, tracks.WORD_TO_LEARNING, tracks.SOUND, tracks.WORD_DICTATION, tracks.VERB_FORMS,
-                tracks.GRAMMAR}
+        counts = dict.fromkeys(tracks, 3)
+        counts |= dict.fromkeys((tracks.READ_COMPREHENSION, tracks.LISTEN_COMPREHENSION), 4)
+        five = tracks.SOUND, tracks.WORD_DICTATION, tracks.VERB_FORMS, tracks.WORD_ORDER, tracks.PHRASE_ORDER
+        counts |= dict.fromkeys(five, 5)
+        counts |= dict.fromkeys((tracks.WORD_TO_REFERENCE, tracks.WORD_TO_LEARNING, tracks.GRAMMAR), 7)
         for track in tracks:
             with self.subTest(track=track):
                 panel = view._panels[library_practice.Page.for_track(track)]
@@ -49,7 +52,7 @@ class RoundDefaultsTests(unittest.TestCase):
                     count = panel._options.fields.options().count
                 else:
                     count = panel._view.options.fields.options().count
-                self.assertEqual(count, 5 if track in five else 4 if track.kind == "comprehension" else 3)
+                self.assertEqual(count, counts[track])
                 if track in requests:
                     self.assertEqual(requests[track].count, count)
                 if track.kind == "comprehension":
@@ -62,4 +65,4 @@ class RoundDefaultsTests(unittest.TestCase):
         self.db.set_setting(tracks.WORD_ORDER.settings_key, word_order.Options(count=10).model_dump_json())
         counts = {track: opts.count for track, opts, _ in self.ready._requests()}
         self.assertEqual(counts[tracks.WORD_ORDER], 10)
-        self.assertEqual(counts[tracks.PHRASE_ORDER], 3)
+        self.assertEqual(counts[tracks.PHRASE_ORDER], 5)

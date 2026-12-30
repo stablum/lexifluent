@@ -211,11 +211,15 @@ class Verdicts(Content):
     verdicts: list[Verdict]
 
 
+_TRANSLATED = (Direction.TO_REFERENCE, Direction.TO_LEARNING)
+
+
 class RoundOptions(Content):
-    """Bound a configurable round, e.g. five distinct terms with optional early review."""
+    """Bound a configurable round, e.g. seven distinct terms with optional early review."""
 
     direction: Direction
-    count: int = pd.Field(default=5, ge=1, le=50)
+    # Only the two translation quizzes start with seven words, e.g. Sound alike with five.
+    count: int = pd.Field(default_factory=lambda opts: 7 if opts["direction"] in _TRANSLATED else 5, ge=1, le=50)
     include_early: bool = False
     typed: bool = pd.Field(default=False, exclude_if=lambda typed: not typed)
 

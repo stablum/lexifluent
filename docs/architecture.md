@@ -30,7 +30,8 @@ The split is intentionally responsibility-oriented:
 
 - `cli.py` owns argument parsing.
 - `opts.py` owns option-derived policy decisions.
-- `cfg.py` is the single source of truth for defaults.
+- `cfg.py` is the single source of truth for shared defaults. Each exercise module
+  owns [its own](defaults.md#important-defaults).
 - `proc.py` owns subprocess execution, stdio setup, tool checks, CUDA probing,
   and the script-local `.venv`.
 - `runlog.py` owns timestamped run logging.

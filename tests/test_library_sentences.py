@@ -316,7 +316,7 @@ class SentenceFlowTests(unittest.TestCase):
         self.dialog._tabs.setCurrentIndex(library_practice.Page.GRAMMAR)
         grammar = self.dialog._grammar
         mixed = grammar.round_id
-        self.assertIn("Validated questions 5/5 · 100%", grammar._view.status.text())
+        self.assertIn("Validated questions 7/7 · 100%", grammar._view.status.text())
         card = grammar._view.card
         card.editor.setPlainText("mixed draft")
         self.dialog._tabs.setCurrentIndex(library_practice.Page.SENTENCE_TO_LEARNING)

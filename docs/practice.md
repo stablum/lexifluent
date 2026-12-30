@@ -97,7 +97,7 @@ requests combined into one follow-up. Catalog reads and audio-file verification
 can proceed while the quiz shows its result. Each exercise keeps its saved
 round size. Word quizzes, Sound alike and sentence exercises also honor older shared
 preferences. Without a saved size, the exercise screen and background preparation
-use the same 3- or 5-question default.
+both use the exercise's [default number of questions](defaults.md#important-defaults).
 Preparation uses the selected AI text profile, including Workers
 AI when configured. Saving a different text profile retries failed preparation
 without waiting for the earlier provider's cooldown.
@@ -559,7 +559,7 @@ first question using your saved settings. No **Start round** or **Resume round**
 click is required. **Word quiz** is a learning exercise with feedback, rather
 than a timed exam or a proficiency score. Choose direction with its top-level
 button. Use **Round options** or the [Exercise settings](#exercise-settings) tab
-to choose a length of **1–50 distinct terms** (default 5), and optional early
+to choose a length of **1–50 distinct terms** (default 7), and optional early
 review. **Apply to this round** changes only the
 [number of questions](#changing-the-number-of-questions) of the open round.
 **New round** applies all of the popover's settings;

@@ -349,6 +349,7 @@ class PageTests(unittest.TestCase):
         self.assertEqual(len(pending), 1)
         ready._prepare_track(*pending[0], lambda _: None)
         self.assertFalse(ready._needed(*request))
+        written = len(self.provider.calls)
         view = self._open(ready)
         self._wait(lambda: view._grammar._run.row is not None)
-        self.assertEqual(len(self.provider.calls), 1)
+        self.assertEqual(len(self.provider.calls), written, "the page uses the prepared gaps")

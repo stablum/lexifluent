@@ -7,6 +7,13 @@ Reference table of the default settings. Back to the [README](../README.md).
 These defaults describe the original Dutch–English language pair. Operational
 defaults live in `cfg.py` and the feature modules or preference types that own them.
 
+Each exercise's defaults, such as its number of questions, are the field defaults of
+the options model in that exercise's module: `RoundOptions` in `practice.py`, and
+`Options` in `sentence_practice.py`, `word_order.py`, `grammar_practice.py`,
+`comprehension.py`, `verb_practice.py`, `verb_forms.py` and `verb_tables.py`. They
+apply to every learner profile that has not saved its own
+[Exercise settings](practice.md#exercise-settings) for that exercise.
+
 | Area | Default |
 | --- | --- |
 | Interface font size | 10 pt by default, adjustable from 5 to 20 pt in Settings |
@@ -31,11 +38,11 @@ defaults live in `cfg.py` and the feature modules or preference types that own t
 | Conjugation table | infinitive and indicative tense, all seven persons, 3 tables, configurable 1–50, checked forms graded locally |
 | Verb sources | saved Dutch vocabulary plus 36 starter verbs; captured verbs receive extra priority |
 | Verb sentence meanings | Show translation / Alt+E reveals the source meaning; feedback includes the corrected sentence's translation |
-| Word quizzes, Sound alike and Word dictation | 5 questions each, configurable 1–50. The reverse quiz offers three choices by default and optional typed recall for the same saved words and review schedule. Word dictation is always typed. |
+| Word quizzes, Sound alike and Word dictation | 7 questions in each word quiz, 5 in the other two, configurable 1–50. The reverse quiz offers three choices by default and optional typed recall for the same saved words and review schedule. Word dictation is always typed. |
 | Sentence translations | Both directions, English → Dutch by default. Round size 1–50 (default 3). Maximum 1–3 saved targets per sentence (default 2). |
-| Grammar practice | Mixed or focused rounds with up to 5 gaps by default (configurable 1–20), local feedback and independent spaced review. Built-in gaps for Dutch, AI-written gaps for other languages. |
+| Grammar practice | Mixed or focused rounds with up to 7 gaps by default (configurable 1–20), local feedback and independent spaced review. Built-in gaps for Dutch, AI-written gaps for other languages. |
 | Sentence generation, audit and correction | same dedicated `gpt-6-luna` / `medium` practice model; varied life contexts and word forms |
-| Word order and Phrase and clause order | 3 questions each, configurable 1–30, with 2 extra blocks per question, configurable 0–4 |
+| Word order and Phrase and clause order | 5 questions each, configurable 1–30, with 2 extra blocks per question, configurable 0–4 |
 | Ready practice rounds | up to fourteen prepared destinations with four background workers and one bounded standby per mode. Grammar rounds are assembled locally on entry from built-in or stored gaps. |
 | Listening | Dictation in the learning language, 3 questions, configurable 1–50. The transcript and reference translation stay hidden until feedback. |
 | Practice voice | one saved preset per language pair for dictation, listening comprehension, and read-aloud. Choose local Piper or ZONOS3-Mini, or cloud-based Speechify or Cartesia. |
