@@ -247,6 +247,15 @@ current Deno (preferred by yt-dlp) or Node release if a JavaScript warning
 remains. Cookies may still be needed for private, age-gated, or account-specific
 videos.
 
+## YouTube suspects a robot
+
+YouTube sometimes refuses videos with *Sign in to confirm you're not a bot*. It
+judges the internet connection, so one video can be refused while another still
+downloads. Lexifluent does not need a Google login and does not ask for one here:
+it tries again by itself, first after a minute and later once an hour. If you use a
+VPN, switch it off, because YouTube is stricter with those connections. Only
+YouTube decides when the check ends.
+
 ## yt-dlp download output is noisy
 
 The script defaults to:

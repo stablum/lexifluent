@@ -281,12 +281,19 @@ _KINDS = (
         (i18n.mark("Does your own YouTube account have permission?"), _SIGN_IN),
         Fix.SETTINGS, stuck=True, video=True,
     ),
+    # YouTube calls this "Sign in to confirm you're not a bot", but Lexifluent has to work without a Google login.
     _Kind(
-        _has("sign in to", "not a bot", "confirm your age", "age[- ]restricted", "inappropriate for some users",
+        _has("not a bot", "captcha challenge"),
+        i18n.mark("YouTube suspects a robot"),
+        i18n.mark("YouTube suspects that a robot is using this internet connection, "
+                  "so it does not hand over this video for now."),
+        (i18n.mark("Wait a while and try again. If you use a VPN, switch it off first."),), video=True,
+    ),
+    _Kind(
+        _has("sign in to", "confirm your age", "age[- ]restricted", "inappropriate for some users",
              "login required"),
         i18n.mark("YouTube wants you to sign in"),
-        i18n.mark("YouTube shows this only to someone who is signed in, for example because of an age limit "
-                  "or a check against robots."),
+        i18n.mark("YouTube shows this only to someone who is signed in, for example because of an age limit."),
         (_SIGN_IN,), Fix.SETTINGS, stuck=True, video=True,
     ),
     _Kind(

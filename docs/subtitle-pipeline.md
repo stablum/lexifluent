@@ -346,9 +346,16 @@ preferred on the default clients first, then with `web_safari` HLS. Some videos
 expose working HLS on the default client while Safari exposes only storyboard
 images. Both retries use `--format-sort-force --format-sort proto:m3u8` so video
 and audio prefer HLS; the user's `--video-format` selector still applies. There
-are at most three attempts, unrelated errors stop immediately, and the final
+are at most three such attempts, unrelated errors stop immediately, and the final
 error retains the causes from failed attempts. A retry can select a combined HLS
 format and therefore does not necessarily use the requested merge container.
+
+Titles are requested in the learning language, so YouTube also words a refusal
+in that language, such as *Log in om te bevestigen dat je geen bot bent*. yt-dlp
+and Lexifluent recognize only the English reasons. After such a refusal, the
+download and the metadata lookup of a single video therefore ask once more
+without a language and report that answer. If that attempt succeeds, the
+downloaded metadata can contain a translated title.
 
 The default merge container is:
 

@@ -373,7 +373,13 @@ class YtDlpFeed:
         Example: `info = feed.video_info(video_url)` for sidecar persistence.
         """
 
-        info = self._json(["--dump-single-json", "--skip-download", "--no-playlist", url])
+        args = ["--dump-single-json", "--skip-download", "--no-playlist", url]
+        try:
+            info = self._json(args)
+        except RuntimeError as exc:
+            if not youtube.refused_in_translation(str(exc), self._language):
+                raise
+            info = type(self)(self._python_exe, self._cookies)._json(args)
         return types.VideoInfo(video_meta(info), info)
 
     def _json(self, args: list[str]) -> dict[str, Any]:

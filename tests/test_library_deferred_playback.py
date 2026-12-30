@@ -465,7 +465,7 @@ class DeferredPlaybackTests(unittest.TestCase):
 
         window = self._window
         window.setAttribute(QtCore.Qt.WidgetAttribute.WA_DontShowOnScreen)
-        error = "ERROR: [youtube] x: Sign in to confirm you're not a bot"
+        error = "ERROR: [youtube] x: Sign in to confirm your age"
 
         def run_task(label: str, task: library_workers.BackgroundTask) -> None:
             """Use a video lane without a video, e.g. like a cleanup."""

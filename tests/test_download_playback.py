@@ -255,6 +255,34 @@ class DownloadCommandTests(unittest.TestCase):
                     )
                 run.assert_called_once()
 
+    @mock.patch("lexifluent.youtube.proc.run")
+    def test_translated_refusal_is_asked_again_in_english(self, run: mock.Mock) -> None:
+        """Report the reason that yt-dlp and the app recognize, e.g. instead of a Dutch bot check."""
+
+        dutch = "ERROR: [youtube] aaaaaaaaaaa: Log in om te bevestigen dat je geen bot bent"
+        english = "ERROR: [youtube] aaaaaaaaaaa: Sign in to confirm you\u2019re not a bot. Use --cookies"
+        offline = "ERROR: [youtube] aaaaaaaaaaa: Unable to download API page: getaddrinfo failed"
+        cases = (("nl", [dutch, english], english), ("en", [english], english), ("nl", [offline], offline))
+        for language, errors, reported in cases:
+            with self.subTest(language=language, reported=reported), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                args = argparse.Namespace(
+                    language=language, download_progress_delta=1.0, video_format="bv*+ba/b",
+                    merge_output_format="mkv", force=False, cookies_from_browser=None,
+                )
+                run.reset_mock()
+                run.side_effect = [mock.Mock(returncode=1, stdout=f"{error}\n") for error in errors]
+                with self.assertRaises(RuntimeError) as raised:
+                    youtube.download_video(
+                        "https://youtu.be/aaaaaaaaaaa", root / "videos", root / "metadata",
+                        {"python": Path("python")}, args,
+                    )
+                self.assertEqual(str(raised.exception), reported)
+                self.assertEqual(run.call_count, len(errors))
+                first, last = run.call_args_list[0].args[0], run.call_args_list[-1].args[0]
+                self.assertIn(f"youtube:lang={language}", first)
+                self.assertEqual("--extractor-args" in last, len(errors) == 1)
+
 
 class PlaybackPrefsTests(unittest.TestCase):
     """Keep GUI and CLI playback on the same defaults and sidecar order.

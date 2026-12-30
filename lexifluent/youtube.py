@@ -23,6 +23,10 @@ from lexifluent import resource_usage as resources
 ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 INTERMEDIATE_FORMAT_RE = re.compile(r"\.f\d+\.(?:m4a|mkv|mp4|webm)$", re.IGNORECASE)
 YOUTUBE_VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
+# YouTube words its refusals in the requested language. The excluded errors come from yt-dlp, always in English.
+_REFUSAL_RE = re.compile(
+    r"\[youtube\] [\w-]{11}: (?!unable to|failed to|requested format|http error)", re.IGNORECASE,
+)
 _METER_MARK = "\t__lexifluent_transfer__\t"
 _METER_TEMPLATE = (
     "download:[download] %(progress._default_template)s" + _METER_MARK
@@ -127,6 +131,15 @@ def extractor_args(language: str | None, *, safari: bool = False) -> list[str]:
     if locale := metadata_locale(language):
         options.append(f"lang={locale}")
     return ["--extractor-args", "youtube:" + ";".join(options)] if options else []
+
+
+def refused_in_translation(error: str, language: str | None) -> bool:
+    """Spot YouTube's own words in the requested language, e.g. "Log in om te bevestigen dat je geen bot bent".
+
+    Both yt-dlp and `library_problems` recognize only the English reason, so callers then ask without a locale.
+    """
+
+    return metadata_locale(language) not in {None, "en"} and _REFUSAL_RE.search(error) is not None
 
 
 def yt_dlp_js_runtime_args() -> list[str]:
@@ -424,6 +437,36 @@ def _yt_dlp_error(lines: list[str], returncode: int) -> str:
     return f"yt-dlp failed with exit code {returncode}"
 
 
+def _attempt(url: str, video_dir: Path, cmd: list[str | os.PathLike[str]], *, force: bool) -> Path | str:
+    """Run one yt-dlp command and return the final video, or else its error, e.g. an HTTP 403."""
+
+    meter = None
+    if resources.enabled():
+        directories = (cfg.output_scratch_dir(video_dir.parent), video_dir)
+        meter = DownloadMeter(directories, youtube_video_id(url), force=force)
+        resources.record(resources.Kind.MEDIA, "YouTube", attempts=1)
+    try:
+        output_filter = {"output_filter": meter.filter} if meter else {}
+        result = proc.run(cmd, capture_stdout=True, stream_stdout=True, check=False, **output_filter)
+    finally:
+        if meter:
+            meter.flush()
+    lines = [cleaned for line in (result.stdout or "").splitlines() if (cleaned := clean_output_line(line))]
+    existing_paths = [Path(line) for line in lines if Path(line).exists()]
+    if existing_paths:
+        return existing_paths[-1].resolve()
+
+    fallback_path = latest_downloaded_video(video_dir, url)
+    if fallback_path and (result.returncode == 0 or not force):
+        if result.returncode != 0:
+            print(f"yt-dlp exited with {result.returncode}, but found final video: {fallback_path}")
+        return fallback_path
+
+    if result.returncode == 0:
+        raise RuntimeError("could not determine downloaded video path from yt-dlp output")
+    return _yt_dlp_error(lines, result.returncode)
+
+
 def download_video(
     url: str,
     video_dir: Path,
@@ -436,58 +479,25 @@ def download_video(
     Example: `download_video(url, video_dir, metadata_dir, paths, args)`.
     """
 
-    video_dir.mkdir(parents=True, exist_ok=True)
-    metadata_dir.mkdir(parents=True, exist_ok=True)
-    cfg.output_scratch_dir(video_dir.parent).mkdir(parents=True, exist_ok=True)
+    for directory in (video_dir, metadata_dir, cfg.output_scratch_dir(video_dir.parent)):
+        directory.mkdir(parents=True, exist_ok=True)
     failures: list[str] = []
-    for mode in DownloadMode:
-        if failures:
-            print(f"YouTube media attempt failed: {failures[-1]}; retrying with {mode.value}.")
-        cmd = download_command(
-            url,
-            video_dir,
-            metadata_dir,
-            paths,
-            args,
-            mode=mode,
+    modes = iter(DownloadMode)
+    mode = next(modes)
+    while True:
+        cmd = download_command(url, video_dir, metadata_dir, paths, args, mode=mode)
+        outcome = _attempt(url, video_dir, cmd, force=args.force)
+        if isinstance(outcome, Path):
+            return outcome
+        if refused_in_translation(outcome, getattr(args, "language", None)):
+            print(f"YouTube refused: {outcome}; asking once more in English.")
+            args = argparse.Namespace(**vars(args) | {"language": None})
+            continue
+        failures.append(outcome)
+        retryable = youtube_video_id(url) is not None and any(
+            cause in outcome.casefold() for cause in ("http error 403", "requested format is not available")
         )
-        meter = None
-        if resources.enabled():
-            meter = DownloadMeter(
-                (cfg.output_scratch_dir(video_dir.parent), video_dir), youtube_video_id(url), force=args.force,
-            )
-            resources.record(resources.Kind.MEDIA, "YouTube", attempts=1)
-        try:
-            output_filter = {"output_filter": meter.filter} if meter else {}
-            result = proc.run(cmd, capture_stdout=True, stream_stdout=True, check=False, **output_filter)
-        finally:
-            if meter:
-                meter.flush()
-        lines = [
-            clean_output_line(line)
-            for line in (result.stdout or "").splitlines()
-            if clean_output_line(line)
-        ]
-        existing_paths = [Path(line) for line in lines if Path(line).exists()]
-        if existing_paths:
-            return existing_paths[-1].resolve()
-
-        fallback_path = latest_downloaded_video(video_dir, url)
-        if fallback_path and (result.returncode == 0 or not args.force):
-            if result.returncode != 0:
-                print(f"yt-dlp exited with {result.returncode}, but found final video: {fallback_path}")
-            return fallback_path
-
-        if result.returncode == 0:
-            raise RuntimeError("could not determine downloaded video path from yt-dlp output")
-
-        detail = _yt_dlp_error(lines, result.returncode)
-        failures.append(detail)
-        retryable = (
-            youtube_video_id(url) is not None
-            and any(cause in detail.casefold() for cause in (
-                "http error 403", "requested format is not available",
-            ))
-        )
-        if not retryable or mode is DownloadMode.SAFARI:
+        mode = next(modes, None) if retryable else None
+        if mode is None:
             raise RuntimeError("; ".join(dict.fromkeys(failures)))
+        print(f"YouTube media attempt failed: {outcome}; retrying with {mode.value}.")

@@ -37,7 +37,14 @@ _WORDINGS = {
     ),
     "Video not available on YouTube": ("ERROR: [youtube] x: Video unavailable. This video is not available",),
     "Video is not public": ("ERROR: [youtube] x: Private video. Sign in if you've been granted access",),
-    "YouTube wants you to sign in": ("ERROR: [youtube] x: Sign in to confirm you're not a bot. Use --cookies",),
+    "YouTube wants you to sign in": (
+        "ERROR: [youtube] x: Sign in to confirm your age. This video may be inappropriate for some users.",
+    ),
+    "YouTube suspects a robot": (
+        "ERROR: [youtube] x: Sign in to confirm you\u2019re not a bot. Use --cookies-from-browser or --cookies for the "
+        "authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to "
+        "manually pass cookies",
+    ),
     "Broadcast is not ready yet": ("Video is live now; wait for the broadcast to end", "ERROR: Premieres in 3 hours"),
     "Address not found on YouTube": ("ERROR: [youtube:tab] @x: Unable to download API page: HTTP Error 404: Not Found",),
     "Channel only partly checked": ("Partial refresh: Streams could not be checked; history preserved",),
@@ -176,6 +183,9 @@ class ProblemTests(unittest.TestCase):
         self.assertEqual(pipeline_text.status(failed).label, "No internet connection")
         sign_in = problems.explain("Sign in to confirm your age")
         self.assertEqual(pipeline_text.status(retry, sign_in).label, "YouTube wants you to sign in")
+        robot = problems.explain("Sign in to confirm you're not a bot")
+        self.assertEqual(pipeline_text.status(retry, robot).label, "Retry at Mon 15:42")
+        self.assertNotRegex(robot.text(), "(?i)sign in|cookies|browser")
         tip = pipeline_text.tooltip(retry, offline, retry)
         self.assertIn("Mon 15:42", tip)
         self.assertIn("Wi-Fi", tip)

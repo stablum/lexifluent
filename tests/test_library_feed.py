@@ -35,6 +35,21 @@ class ChannelIdentityTests(unittest.TestCase):
             cmd = run.call_args.args[0]
             self.assertEqual(cmd[cmd.index("--extractor-args") + 1], "youtube:lang=de")
 
+    @mock.patch("lexifluent.library_feed.subprocess.run")
+    def test_translated_refusal_is_asked_again_in_english(self, run: mock.Mock) -> None:
+        """Give an added video the reason that can be explained, e.g. a bot check for a Dutch learner."""
+
+        errors = ("Log in om te bevestigen dat je geen bot bent", "Sign in to confirm you're not a bot")
+        run.side_effect = [
+            mock.Mock(returncode=1, stdout="", stderr=f"ERROR: [youtube] aaaaaaaaaaa: {error}\n") for error in errors
+        ]
+        feed = library_feed.YtDlpFeed(Path("python"), language="nl")
+        with self.assertRaisesRegex(RuntimeError, errors[1]):
+            feed.video_info("https://youtu.be/aaaaaaaaaaa")
+        translated, english = (call.args[0] for call in run.call_args_list)
+        self.assertIn("youtube:lang=nl", translated)
+        self.assertNotIn("--extractor-args", english)
+
     def test_empty_channel_resolves_and_persists_identity_without_home_entries(self) -> None:
         """Save an empty channel's header while excluding its home-page content.
 
