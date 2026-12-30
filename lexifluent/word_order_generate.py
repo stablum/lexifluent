@@ -23,6 +23,13 @@ class PhraseExtra(practice.Content):
     why: str
 
 
+# The writer, solver and reviewer share this rule. Otherwise a reviewer rejects blocks that the writer may use.
+_CLAUSE_CUT = (
+    "A subordinate or relative clause is either one block or two blocks cut directly after its subject. For example, "
+    "'omdat de trein' and 'te laat vertrekt' are two good blocks, because the learner then has to place the verb. "
+    "Never cut such a clause elsewhere. For example, 'omdat Eva vaak' is a bad block, because 'vaak' belongs with the verb. "
+)
+
 _TILES = {
     word_order.Variant.WORDS: (
         "Aim for 7 tiles. Group articles and modifiers with their noun and keep short prepositional phrases together. "
@@ -35,7 +42,8 @@ _TILES = {
         "Merge any single word with its phrase before returning the array, including a verb at the end. "
         "At least two correct blocks must have three or more words. Use coherent constituents such as a full noun phrase, "
         "a time or reason phrase, an intact short subordinate or relative clause, or a main-clause predicate. "
-        "Keep conjunctions with their clauses. Give the learner real clause or constituent placement to solve, such as "
+        "Keep conjunctions with their clauses. " + _CLAUSE_CUT +
+        "Give the learner real clause or constituent placement to solve, such as "
         "fronting with an inverted main clause, a relative clause following its antecedent, or the position of a reason clause. "
         "To reach the required lengths naturally, use a detailed time or place phrase and a substantial subordinate clause. "
         "Check the word counts of the final blocks. Do not concatenate unrelated words or break up a constituent to meet a count. "
@@ -215,9 +223,9 @@ class Generator(practice_ai.StructuredGenerator):
         )
         if variant == word_order.Variant.PHRASES:
             prompt += (
-                " Each block must be an intact syntactic unit, such as a phrase, predicate or short clause. Reject arbitrary "
-                "splits across constituent boundaries. Check that the learner needs to place substantial constituents or "
-                "clauses relative to one another. Include equivalent <learning> fronted or postponed variants when possible."
+                " Each block must be an intact syntactic unit, such as a phrase, predicate or short clause. "
+                + _CLAUSE_CUT + "Reject other splits across constituent boundaries. "
+                "Check that the learner needs to place substantial constituents or clauses relative to one another. Include equivalent <learning> fronted or postponed variants when possible."
             )
         if self.pair.learning == "de":
             prompt += (" German main clauses have the finite verb in second position. Keep the final verb after its "
@@ -318,7 +326,8 @@ class Generator(practice_ai.StructuredGenerator):
             "equivalent fragments, including function words with their phrases. Do not mask omissions in a long link."
         )
         if variant == word_order.Variant.PHRASES:
-            prompt += (" Check that each tile is a whole constituent. Reject cuts inside a noun phrase, especially "
+            prompt += (" Check that each tile is a whole constituent or an allowed part of a clause. " + _CLAUSE_CUT +
+                       "Reject cuts inside a noun phrase, especially "
                        "an article stranded at the end of one tile while its noun starts the next.")
         schema = pd.create_model("OrderAudit", __base__=practice.Content, **fields)
         review = self._request(schema, prompt, {"questions": questions})

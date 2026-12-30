@@ -1342,6 +1342,11 @@ four to seven intact multiword units, such as a subject phrase, a time phrase or
 a whole subordinate clause. It practises larger sentence structures, including
 fronted clauses, embedded clauses and coordination.
 
+From 0.9.35, a subordinate clause can be one block, or two blocks cut right after
+its subject, as in *dat de supermarkt | weer open is*. You then place the part with
+the verb yourself. The reviewer rejects a cut elsewhere in the clause. In *omdat Noor
+graag | een potje schaak speelt*, for example, *graag* belongs with the verb.
+
 The generator requests 5–10 solution tiles for Word order and 4–7 for
 Phrase and clause order, plus exactly the selected number of extra blocks.
 [Commas](#commas-as-blocks) do not count towards these numbers.

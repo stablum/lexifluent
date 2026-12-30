@@ -294,6 +294,23 @@ class OrderTests(unittest.TestCase):
             verdict, = audit_bank()
             self.assertEqual(verdict.reason, "Odd event. Stiff wording.")
 
+    def test_every_stage_allows_the_same_clause_cut(self):
+        """Keep writer, solver and reviewer agreed, e.g. that 'dat de supermarkt' and 'weer open is' are two blocks."""
+
+        generator = word_order_generate.Generator(pair=self.db.pair)
+        for variant in word_order.Variant:
+            opts = word_order.Options(count=1, variant=variant)
+            target = dict(word_id=1, lemma="lopen", meaning="walk", pattern=variant.patterns[0])
+            draft, = self.provider.generate([target], opts)
+            solution = word_order.Verdict(word_id=1, valid=True, reason="", orders=[list(range(len(draft.tiles)))])
+            item = word_order.Pending(lexeme=target, draft=draft, solution=solution)
+            stages = ((generator.generate, [target], opts), (generator.solve, [item], variant), (generator.confirm, [item], variant))
+            with mock.patch("lexifluent.openai_client.responses_api_request", side_effect=OSError("offline")) as call:
+                for stage, *args in stages:
+                    self.assertRaises(OSError, stage, *args)
+            shared = ["cut directly after its subject" in sent.args[1]["instructions"] for sent in call.call_args_list]
+            self.assertEqual(shared, [variant == word_order.Variant.PHRASES] * len(stages))
+
     def test_structural_repair_keeps_word_and_pattern_within_budget(self):
         """A duplicated tile gets one targeted retry, e.g. no third draft for a one-question round."""
         original = self.provider.generate
