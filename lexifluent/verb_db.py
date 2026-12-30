@@ -11,6 +11,7 @@ import uuid
 from typing import TYPE_CHECKING
 
 from lexifluent import practice_stock
+from lexifluent import verb_catalog_db
 from lexifluent import vocabulary_db
 from lexifluent import written_review_db
 
@@ -20,9 +21,11 @@ if TYPE_CHECKING:
     from lexifluent import verb_tables
 
 
-PRESENTATION = """
+PRESENTATION = f"""
 SELECT p.*,q.body_json,q.target_id,q.flagged_at,t.verb_id,t.tense,t.subject,t.structure,
-       v.lemma,v.family,v.transitive,s.status,s.scheduler_json,s.options_json,s.variant,f.viewed_at
+       v.lemma,v.family,v.transitive,s.status,s.scheduler_json,s.options_json,s.variant,f.viewed_at,
+       (SELECT l.lemma_meaning FROM verb_vocab_links x JOIN vocab_lookups l ON {verb_catalog_db.CURRENT_LINK}
+        WHERE x.verb_id=v.id ORDER BY l.updated_at DESC,l.id DESC LIMIT 1) AS meaning
 FROM verb_presentations p JOIN verb_questions q ON q.id=p.question_id
 JOIN verb_targets t ON t.id=q.target_id JOIN verb_lemmas v ON v.id=t.verb_id
 JOIN verb_sessions s ON s.id=p.session_id
@@ -134,13 +137,17 @@ class VerbDb(vocabulary_db.ModeDb):
 
     @staticmethod
     def _row(row) -> dict | None:
-        """Decode exact linguistic snapshots in one place; e.g. resume uses the original instruction."""
+        """Decode exact linguistic snapshots and explain the verb in one place; e.g. resume uses the original instruction."""
+
+        from lexifluent import verb_syllabus
 
         if row is None:
             return None
         result = dict(row)
         result["content"] = json.loads(result.pop("body_json"))
         result["grade"] = json.loads(result["grade_json"]) if result["grade_json"] else None
+        # A starter verb keeps its basic meaning, since a saved one also follows its context, e.g. 'to come; to attend' for komen.
+        result["meaning"] = verb_syllabus.MEANINGS.get(result["lemma"]) or result["meaning"] or ""
         return result
 
     def current(self, session_id: str) -> dict | None:

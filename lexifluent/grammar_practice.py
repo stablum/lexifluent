@@ -1,10 +1,12 @@
 """Plan grammar rounds from each language's topics, due reviews and translation evidence.
 
-Example: Dutch starts from the built-in gaps below, German asks the AI provider to write gaps on its cases.
+Example: Dutch starts from the built-in gaps in grammar_nl.json, German asks the AI provider to write gaps on its cases.
 """
 
+import json
 import re
 from collections import Counter
+from pathlib import Path
 from typing import NamedTuple
 
 import pydantic as pd
@@ -107,46 +109,8 @@ TOPICS = {
         "an object, reflexive, possessive or relative pronoun. The sentence itself must fix person, number and politeness, "
         "so never leave open who a 'you' or 'they' of the translation is."),
 }
-_DUTCH = {
-    "article": (
-        Gap("Ik zet de kopjes op ____ tafel.", "de", "Tafel is een de-woord. Je zegt de tafel."),
-        Gap("We blijven vandaag in ____ huis.", "het", "Huis is een het-woord. Je zegt het huis."),
-        Gap("Hang je jas maar aan ____ kapstok.", "de", "Kapstok is een de-woord. Je zegt de kapstok."),
-        Gap("Ze gaf me ____ sleuteltje terug.", "het", "Een verkleinwoord krijgt het in het enkelvoud."),
-        Gap("Ik heb ____ ramen dichtgedaan.", "de", "Een meervoud krijgt de, ook al zeg je in het enkelvoud het raam."),
-        Gap("Kun je ____ raam even opendoen?", "het", "Raam is een het-woord. Je zegt het raam."),
-        Gap("Ik ben mijn boek vergeten in ____ trein.", "de", "Trein is een de-woord. Je zegt de trein."),
-        Gap("Ze maakten een foto van ____ station.", "het", "Station is een het-woord. Je zegt het station."),
-        Gap("Wil je ____ brief op tafel leggen?", "de", "Brief is een de-woord. Je zegt de brief."),
-        Gap("Waar staat ____ koffiezetapparaat?", "het", "Bij dit samenstellingswoord bepaalt apparaat het lidwoord: het apparaat."),
-    ),
-    "adjective_ending": (
-        Gap("We huren een ____ (groot) huis.", "groot", "Na een krijgt een bijvoeglijk naamwoord bij een enkelvoudig het-woord meestal geen -e."),
-        Gap("Het ____ (groot) huis staat leeg.", "grote", "Na het krijgt het bijvoeglijk naamwoord voor het zelfstandig naamwoord meestal -e."),
-        Gap("Ze heeft een ____ (nieuw) fiets.", "nieuwe", "Ook na een krijgt het bijvoeglijk naamwoord bij een de-woord meestal -e."),
-        Gap("Dat is een ____ (mooi) verhaal.", "mooi", "Verhaal is een het-woord. Na een blijft mooi hier zonder -e."),
-        Gap("Ik lees de ____ (nieuw) berichten.", "nieuwe", "Bij een meervoud krijgt het bijvoeglijk naamwoord voor het zelfstandig naamwoord meestal -e."),
-        Gap("Ik kocht een ____ (klein) cadeautje.", "klein", "Cadeautje is een het-woord. Na een blijft klein hier zonder -e."),
-        Gap("Ze bestelde een ____ (warm) soep.", "warme", "Soep is een de-woord. Ook na een krijgt warm hier -e."),
-        Gap("Hij is op zoek naar een ____ (rustig) plekje.", "rustig", "Plekje is een het-woord. Na een blijft rustig hier zonder -e."),
-        Gap("Wie heeft het ____ (rood) schrift gezien?", "rode", "Na het krijgt rood hier -e. De spelling verandert van rood naar rode."),
-        Gap("Er staan twee ____ (leeg) glazen op tafel.", "lege", "Voor een meervoud krijgt leeg hier -e. De spelling verandert van leeg naar lege."),
-    ),
-    "preposition": (
-        Gap("Ik wacht ____ de bus die zo komt.", "op", "Je wacht op iemand of iets dat nog moet komen.", "wachten op"),
-        Gap("We wachten ____ de monteur die om drie uur komt.", "op", "Gebruik wachten op voor degene die nog moet komen.", "wachten op"),
-        Gap("Ze wacht ____ een antwoord van haar huisarts.", "op", "Je wacht op een antwoord dat je nog niet hebt gekregen.", "wachten op"),
-        Gap("Ze nam deel ____ de wedstrijd.", "aan", "De vaste combinatie is deelnemen aan iets.", "deelnemen aan"),
-        Gap("Volgend jaar neemt hij deel ____ de marathon.", "aan", "Het werkwoord deelnemen hoort bij het voorzetsel aan.", "deelnemen aan"),
-        Gap("Ik ben benieuwd ____ je antwoord.", "naar", "Als je iets graag wilt weten, ben je benieuwd naar het antwoord.", "benieuwd naar"),
-        Gap("We zijn benieuwd ____ de uitslag.", "naar", "Bij benieuwd gebruik je naar voor wat je graag wilt weten.", "benieuwd naar"),
-        Gap("Deze tas bestaat ____ gerecycled plastic.", "uit", "Gebruik bestaan uit om te zeggen waar iets van gemaakt is.", "bestaan uit"),
-        Gap("Het team bestaat ____ zes spelers.", "uit", "De vaste combinatie bestaan uit geeft de onderdelen of leden aan.", "bestaan uit"),
-        Gap("Hij twijfelt ____ de juistheid van dat bericht.", "aan", "Als je niet zeker weet of iets klopt, twijfel je aan de juistheid ervan.", "twijfelen aan"),
-        Gap("We houden rekening ____ de drukte onderweg.", "met", "De vaste combinatie is rekening houden met iets.", "rekening houden met"),
-    ),
-}
-BUILT_IN = {"nl": _DUTCH}
+# Gaps that ship with the app, by learning language and topic. Each has its meaning in several reference languages.
+BUILT_IN = {"nl": json.loads(Path(__file__).with_name("grammar_nl.json").read_text(encoding="utf-8"))}
 GAP = "____"
 _GAP_CLUE = re.compile(GAP + r"(?: \([^()]*\))?")
 # Kinds of translation mistakes, with the topics that can practise them in order of preference.
@@ -162,6 +126,13 @@ _EXPRESSIONS = {
     "rekening houden met": (r"\b(?:houdt?|houden|hield(?:en)?|gehouden)\b.{0,35}\brekening\b"
                             r"|\brekening\b.{0,35}\b(?:houdt?|houden|hield(?:en)?|gehouden)\b"),
 }
+
+
+def built_in(pair: language_pairs.LanguagePair) -> list[tuple[str, Gap]]:
+    """List a course's shipped gaps by topic with their meaning, which stays empty in a language that has none, e.g. Polish."""
+
+    return [(topic, Gap(**{**gap, "translation": gap["translation"].get(pair.reference, "")}))
+            for topic, gaps in BUILT_IN.get(pair.learning, {}).items() for gap in gaps]
 
 
 def topics(language: str) -> tuple[str, ...]:

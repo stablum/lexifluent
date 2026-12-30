@@ -271,7 +271,7 @@ class SchemaDbMixin:
                 conn.execute("UPDATE practice_preparation SET next_at=0 WHERE track='practice:sound_alike' "
                              "AND owner IS NULL AND failures>0")
         self.sentence.retire_old_rounds(conn)
-        grammar_db.seed(conn, self.pair.learning)
+        grammar_db.seed(conn, self.pair)
 
 
 def _enable_wal(conn: sqlite3.Connection) -> None:

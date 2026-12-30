@@ -127,7 +127,7 @@ d’activité.
     </td>
     <td width="50%" valign="top">
       <strong>Formes verbales</strong><br>
-      <a href="docs/screenshots/verb-forms.png"><img src="docs/screenshots/verb-forms.png" alt="Une conjugaison néerlandaise isolée pour un sujet et un temps donnés, avec la forme acceptée"></a>
+      <a href="docs/screenshots/verb-forms.png"><img src="docs/screenshots/verb-forms.png" alt="Une conjugaison néerlandaise isolée pour un sujet et un temps donnés, avec la forme acceptée et le sens du verbe"></a>
     </td>
   </tr>
   <tr>
@@ -163,7 +163,7 @@ d’activité.
   <tr>
     <td width="50%" valign="top">
       <strong>Exercices de grammaire</strong><br>
-      <a href="docs/screenshots/dutch-grammar.png"><img src="docs/screenshots/dutch-grammar.png" alt="Une phrase néerlandaise dont l’article manquait, avec la phrase complétée, une explication et la date de la prochaine révision"></a>
+      <a href="docs/screenshots/dutch-grammar.png"><img src="docs/screenshots/dutch-grammar.png" alt="Une phrase néerlandaise dont l’article manquait, avec la phrase complétée, sa traduction, une explication et la date de la prochaine révision"></a>
     </td>
     <td width="50%" valign="top">
       <strong>Entraînement complet</strong><br>

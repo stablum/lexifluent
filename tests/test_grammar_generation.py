@@ -320,6 +320,8 @@ class PageTests(unittest.TestCase):
         self.assertEqual(panel._run.row["outcome"], "correct")
         self.assertIn("mit dem Wort", card._correction.text())
         self.assertIn("Mit regge il dativo.", card._details.text())
+        self.assertIn("Frase con la parola.", card._target.text())
+        self.assertFalse(card._translation.isVisible(), "the question already shows it")
         topics = panel._view.options.fields["topic"]
         self.assertEqual([topics.itemData(idx) for idx in range(topics.count())], ["", *grammar.topics("de")])
         self.assertEqual(self.db.practice.day_states(0, time.time()), {"grammar": 0})

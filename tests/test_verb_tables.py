@@ -203,6 +203,7 @@ class TableFlow(unittest.TestCase):
         self.assertEqual(table._cells[1].accessibleDescription(), "Correction: hebt")
         self.assertIn("6 of 7 forms correct", card._verdict.text())
         self.assertFalse(card._correction.isVisible())
+        self.assertEqual(card._translation.text(), "hebben — to have")
         self.assertTrue(table.isReadOnly())
         self.assertEqual(view._spoken[library_practice.Page.VERB_TABLE][1],
                          "ik heb, jij hebt, u heeft, hij heeft, wij hebben, jullie hebben, zij hebben")
@@ -212,6 +213,7 @@ class TableFlow(unittest.TestCase):
         self._wait(lambda: panel._run.row["outcome"] is None)
         self.assertEqual((table.toPlainText().strip(), table.isReadOnly()), ("", False))
         self.assertEqual({label.text() for label in table._corrections}, {""})
+        self.assertFalse(card._translation.isVisible())
         self.assertIs(self.app.focusWidget(), table._cells[0])
         QtTest.QTest.qWait(QtWidgets.QApplication.doubleClickInterval() + 30)
         self._type("heb", "hebt", "hebt", "heeft", "hebben", "hebben", "hebben")

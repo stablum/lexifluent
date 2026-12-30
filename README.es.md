@@ -124,7 +124,7 @@ todos los tipos de ejercicio y elige una fecha en el calendario de actividad.
     </td>
     <td width="50%" valign="top">
       <strong>Formas verbales</strong><br>
-      <a href="docs/screenshots/verb-forms.png"><img src="docs/screenshots/verb-forms.png" alt="Una conjugación neerlandesa suelta para un sujeto y un tiempo dados, con la forma aceptada"></a>
+      <a href="docs/screenshots/verb-forms.png"><img src="docs/screenshots/verb-forms.png" alt="Una conjugación neerlandesa suelta para un sujeto y un tiempo dados, con la forma aceptada y el significado del verbo"></a>
     </td>
   </tr>
   <tr>
@@ -160,7 +160,7 @@ todos los tipos de ejercicio y elige una fecha en el calendario de actividad.
   <tr>
     <td width="50%" valign="top">
       <strong>Práctica de gramática</strong><br>
-      <a href="docs/screenshots/dutch-grammar.png"><img src="docs/screenshots/dutch-grammar.png" alt="Una frase neerlandesa a la que le faltaba el artículo, con la frase completa, una explicación y la fecha del próximo repaso"></a>
+      <a href="docs/screenshots/dutch-grammar.png"><img src="docs/screenshots/dutch-grammar.png" alt="Una frase neerlandesa a la que le faltaba el artículo, con la frase completa, su traducción, una explicación y la fecha del próximo repaso"></a>
     </td>
     <td width="50%" valign="top">
       <strong>Práctica completa</strong><br>

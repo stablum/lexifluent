@@ -131,8 +131,8 @@ class CatalogMigrations(unittest.TestCase):
         self.assertEqual(self.db.grammar.summary(session)["correct"], 1)
         self.assertEqual(sum(topic["answers"] for topic in self.db.grammar.progress()), 1)
         with self.db._connect() as conn:
-            kinds = conn.execute("SELECT DISTINCT translation,model,prompt_version FROM grammar_questions").fetchall()
-        self.assertEqual([tuple(kind) for kind in kinds], [("", "", 0)])
+            kinds = conn.execute("SELECT DISTINCT translation<>'',model,prompt_version FROM grammar_questions").fetchall()
+        self.assertEqual([tuple(kind) for kind in kinds], [(1, "", 0)])
 
     def test_v7_files_earlier_clicks_under_their_complete_term(self) -> None:
         """Regroup saved spellings, e.g. clicks on voorop and vooropstellen become one entry with both histories."""

@@ -162,12 +162,13 @@ class TableCard(written.WritingCard):
                                             instruction=instruction, draft=row["answer_text"]))
 
     def feedback(self, row: dict) -> None:
-        """Correct mistakes beside their own cells and explain the pattern of the table below."""
+        """Correct mistakes beside their own cells, then give the verb's meaning and the pattern of the table below."""
 
         grade = row["grade"]
         right = verb_tables.matches(row["answer_text"], grade["corrected"])
         summary = "" if grade["correct"] else i18n.tr('{right} of {total} forms correct', right=sum(right), total=len(right))
-        self.show_feedback(written.Feedback(correct=grade["correct"], corrected="", translation="",
+        self.show_feedback(written.Feedback(correct=grade["correct"], corrected="",
+                                            translation=library_verb_forms.meaning(row),
                                             explanation=grade["explanation"], errors=[], summary=summary))
         self.editor.reveal(grade["corrected"])
         self._instruction.hide()  # Leave its room to the explanation below the table.

@@ -761,7 +761,9 @@ that subject, then type just the verb words. For **opbellen**, **jij**, and
 **present**, enter **belt op**.
 For **zich vergissen**, **ik**, and **present perfect**, enter **heb me vergist**.
 Include any auxiliary, separable particle, or reflexive pronoun. Press **Enter**
-or **Check verb form** to see the correction and explanation, then **Continue**.
+or **Check verb form** to see the correction, the verb's English meaning and an
+explanation, then **Continue**. The meaning, such as *opbellen — to call; to phone*, comes
+from the starter list or from your saved vocabulary, and never appears before you answer.
 
 **Verb round options** sets the length, subject, tense focus, verb source, and
 whether to include forms that are not due yet. The eight indicative tenses include
@@ -788,7 +790,8 @@ row, **Enter** checks a complete table, or goes to the first empty row. To check
 with empty rows, press **Check table**. Empty rows count as mistakes.
 
 The correction colors each form green or red and shows the right form beside a
-mistake. The explanation below describes the pattern of the whole table. A table
+mistake. The verb's meaning appears below, as in [Verb forms](#verb-forms), with an
+explanation of the pattern of the whole table. A table
 counts as correct only when every form is right, and a table with a mistake comes
 back sooner. The [daily practice score](#adaptive-vocabulary-practice) gives credit
 for the share of right forms, such as 6 of 7.
@@ -1361,11 +1364,15 @@ caught up, or opt into early reviews in the round settings.
 
 **Dutch** uses a built-in set of gaps, so it needs no AI provider. A round can be
 shorter when fewer gaps are eligible. The set also recognizes known expressions
-such as *wachten op*, and the shortcut starts with the one you missed.
+such as *wachten op*, and the shortcut starts with the one you missed. The
+translation of the sentence appears only with the correction, below the completed
+sentence. It is available when your reference language is English, French, Italian,
+German or Spanish. Other reference languages show the correction without it.
 
 **Every other language** gets its gaps from the AI provider for practice. One
-request writes short sentences with a gap and a translation, which you see above
-the gap. It also receives recent grammar mistakes from your own translations, so
+request writes short sentences with a gap and a translation. You see the translation
+above the gap before you answer, because the sentence alone may allow more than one
+form. The request also receives recent grammar mistakes from your own translations, so
 that new gaps can practise the same rules. A second request solves the gaps
 without seeing the intended answers and writes the explanations. Lexifluent keeps
 a gap only when this second request finds exactly the intended answer and reports

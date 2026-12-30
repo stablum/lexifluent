@@ -124,7 +124,7 @@ tutti i tipi di esercizio e scegli una data nel calendario delle attività.
     </td>
     <td width="50%" valign="top">
       <strong>Forme verbali</strong><br>
-      <a href="docs/screenshots/verb-forms.png"><img src="docs/screenshots/verb-forms.png" alt="Una singola coniugazione olandese per un soggetto e un tempo dati, con la forma accettata"></a>
+      <a href="docs/screenshots/verb-forms.png"><img src="docs/screenshots/verb-forms.png" alt="Una singola coniugazione olandese per un soggetto e un tempo dati, con la forma accettata e il significato del verbo"></a>
     </td>
   </tr>
   <tr>
@@ -160,7 +160,7 @@ tutti i tipi di esercizio e scegli una data nel calendario delle attività.
   <tr>
     <td width="50%" valign="top">
       <strong>Esercizi di grammatica</strong><br>
-      <a href="docs/screenshots/dutch-grammar.png"><img src="docs/screenshots/dutch-grammar.png" alt="Una frase olandese in cui mancava l’articolo, con la frase completata, una spiegazione e la data del prossimo ripasso"></a>
+      <a href="docs/screenshots/dutch-grammar.png"><img src="docs/screenshots/dutch-grammar.png" alt="Una frase olandese in cui mancava l’articolo, con la frase completata, la traduzione, una spiegazione e la data del prossimo ripasso"></a>
     </td>
     <td width="50%" valign="top">
       <strong>Allenamento completo</strong><br>

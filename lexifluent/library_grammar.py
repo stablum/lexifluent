@@ -53,20 +53,22 @@ class GrammarCard(written.WritingCard):
     def present(self, row: dict) -> None:
         """Restore draft text while keeping the answer hidden."""
 
-        # A generated gap needs its translation, e.g. to tell 'the' from 'a'.
-        hint = "\n".join(filter(None, (row["translation"], grammar.label(row["topic"]))))
+        # A gap written by a model needs its translation, e.g. to tell 'the' from 'a'. A built-in one keeps it for the feedback.
+        meaning = row["translation"] if row["model"] else ""
+        hint = "\n".join(filter(None, (meaning, grammar.label(row["topic"]))))
         with QtCore.QSignalBlocker(self.editor):
             self.show_question(written.Question(source=row["prompt"], hint=hint, instruction=grammar.instruction(row["topic"])))
             self.editor.setPlainText(row["draft_text"])
 
     def feedback(self, row: dict) -> None:
-        """Show the completed sentence, explanation and scheduled review."""
+        """Show the completed sentence, its meaning unless the question gave it, the explanation and the scheduled review."""
 
         corrected = grammar.completed(row["prompt"], row["answer"])
         due = i18n.date_text(datetime.fromtimestamp(row["due_at"]), '%d %b, %H:%M')
         explanation = i18n.tr('{explanation}\nNext review: {due}', explanation=row["explanation"], due=due)
         self.show_feedback(written.Feedback(correct=row["outcome"] == "correct", corrected=corrected,
-                                            translation="", explanation=explanation, errors=[]))
+                                            translation="" if row["model"] else row["translation"],
+                                            explanation=explanation, errors=[]))
 
 
 class GrammarPanel(library_written.WrittenPanel):

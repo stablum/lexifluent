@@ -120,7 +120,7 @@ oefenvormen en kies een datum in de activiteitenkalender.
     </td>
     <td width="50%" valign="top">
       <strong>Werkwoordsvormen</strong><br>
-      <a href="docs/screenshots/verb-forms.png"><img src="docs/screenshots/verb-forms.png" alt="Een losse Nederlandse vervoeging bij een gegeven onderwerp en tijd, met de goedgekeurde vorm"></a>
+      <a href="docs/screenshots/verb-forms.png"><img src="docs/screenshots/verb-forms.png" alt="Een losse Nederlandse vervoeging bij een gegeven onderwerp en tijd, met de goedgekeurde vorm en de betekenis van het werkwoord"></a>
     </td>
   </tr>
   <tr>
@@ -156,7 +156,7 @@ oefenvormen en kies een datum in de activiteitenkalender.
   <tr>
     <td width="50%" valign="top">
       <strong>Grammatica oefenen</strong><br>
-      <a href="docs/screenshots/dutch-grammar.png"><img src="docs/screenshots/dutch-grammar.png" alt="Een Nederlandse zin waarin het lidwoord ontbrak, met de ingevulde zin, uitleg en het volgende herhaalmoment"></a>
+      <a href="docs/screenshots/dutch-grammar.png"><img src="docs/screenshots/dutch-grammar.png" alt="Een Nederlandse zin waarin het lidwoord ontbrak, met de ingevulde zin, de vertaling, uitleg en het volgende herhaalmoment"></a>
     </td>
     <td width="50%" valign="top">
       <strong>Volledige oefensessie</strong><br>

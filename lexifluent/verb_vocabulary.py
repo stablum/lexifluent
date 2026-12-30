@@ -51,7 +51,7 @@ class VocabularySync:
         if not rows:
             return [], 0
         catalog = {lemma: dict(family=family, transitive=transitive)
-                   for lemma, family, transitive in verb_syllabus.CATALOG}
+                   for lemma, family, transitive, _ in verb_syllabus.CATALOG}
         catalog.update(self._db.lexicon.lexemes())
         local_rows, local, pending = [], [], []
         for row in rows:

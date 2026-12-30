@@ -12,22 +12,28 @@ from lexifluent import verb_practice as verbs
 from lexifluent import word_select
 
 
-# Lemma, conjugation family and passive eligibility; lexical properties constrain generation.
+# Lemma, conjugation family, passive eligibility and English meaning; lexical properties constrain generation.
 CATALOG = (
-    ("zijn", "irregular", False), ("hebben", "irregular", False), ("worden", "strong", False),
-    ("gaan", "irregular", False), ("komen", "strong", False), ("lopen", "strong", False),
-    ("werken", "regular", False), ("wonen", "regular", False), ("maken", "regular", True),
-    ("kopen", "irregular", True), ("zien", "strong", True), ("geven", "strong", True),
-    ("nemen", "strong", True), ("eten", "strong", True), ("drinken", "strong", True),
-    ("schrijven", "strong", True), ("lezen", "strong", True), ("spreken", "strong", False),
-    ("vinden", "strong", True), ("denken", "irregular", False), ("brengen", "irregular", True),
-    ("weten", "irregular", False), ("kunnen", "modal", False), ("moeten", "modal", False),
-    ("mogen", "modal", False), ("willen", "modal", False), ("opstaan", "separable", False),
-    ("aankomen", "separable", False), ("opbellen", "separable", True), ("uitleggen", "separable", True),
-    ("zich herinneren", "reflexive", False), ("zich vergissen", "reflexive", False),
-    ("leven", "regular", False), ("rusten", "regular", False), ("helpen", "strong", True),
-    ("kosten", "regular", False),
+    ("zijn", "irregular", False, "to be"), ("hebben", "irregular", False, "to have"),
+    ("worden", "strong", False, "to become"), ("gaan", "irregular", False, "to go"),
+    ("komen", "strong", False, "to come"), ("lopen", "strong", False, "to walk"),
+    ("werken", "regular", False, "to work"), ("wonen", "regular", False, "to live; to reside"),
+    ("maken", "regular", True, "to make"), ("kopen", "irregular", True, "to buy"),
+    ("zien", "strong", True, "to see"), ("geven", "strong", True, "to give"),
+    ("nemen", "strong", True, "to take"), ("eten", "strong", True, "to eat"),
+    ("drinken", "strong", True, "to drink"), ("schrijven", "strong", True, "to write"),
+    ("lezen", "strong", True, "to read"), ("spreken", "strong", False, "to speak"),
+    ("vinden", "strong", True, "to find"), ("denken", "irregular", False, "to think"),
+    ("brengen", "irregular", True, "to bring"), ("weten", "irregular", False, "to know"),
+    ("kunnen", "modal", False, "can; to be able to"), ("moeten", "modal", False, "must; to have to"),
+    ("mogen", "modal", False, "may; to be allowed to"), ("willen", "modal", False, "to want"),
+    ("opstaan", "separable", False, "to get up"), ("aankomen", "separable", False, "to arrive"),
+    ("opbellen", "separable", True, "to call; to phone"), ("uitleggen", "separable", True, "to explain"),
+    ("zich herinneren", "reflexive", False, "to remember"), ("zich vergissen", "reflexive", False, "to be mistaken"),
+    ("leven", "regular", False, "to live; to be alive"), ("rusten", "regular", False, "to rest"),
+    ("helpen", "strong", True, "to help"), ("kosten", "regular", False, "to cost"),
 )
+MEANINGS = {lemma: meaning for lemma, *_, meaning in CATALOG}
 _SUBJUNCTIVES = {"zijn": ("het",), "gaan": ("het",), "leven": ("de_koning", "de_jarigen"),
                 "rusten": ("hij",), "nemen": ("men",),
                 "mogen": ("hij", "zij_pl"), "kosten": ("het",)}

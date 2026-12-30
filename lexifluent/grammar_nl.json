@@ -1,0 +1,391 @@
+{
+  "article": [
+    {
+      "text": "Ik zet de kopjes op ____ tafel.",
+      "answer": "de",
+      "explanation": "Tafel is een de-woord. Je zegt de tafel.",
+      "translation": {
+        "en": "I'm putting the cups on the table.",
+        "fr": "Je pose les tasses sur la table.",
+        "it": "Metto le tazze sul tavolo.",
+        "de": "Ich stelle die Tassen auf den Tisch.",
+        "es": "Pongo las tazas en la mesa."
+      }
+    },
+    {
+      "text": "We blijven vandaag in ____ huis.",
+      "answer": "het",
+      "explanation": "Huis is een het-woord. Je zegt het huis.",
+      "translation": {
+        "en": "We're staying in the house today.",
+        "fr": "Nous restons dans la maison aujourd'hui.",
+        "it": "Oggi restiamo in casa.",
+        "de": "Wir bleiben heute im Haus.",
+        "es": "Hoy nos quedamos en casa."
+      }
+    },
+    {
+      "text": "Hang je jas maar aan ____ kapstok.",
+      "answer": "de",
+      "explanation": "Kapstok is een de-woord. Je zegt de kapstok.",
+      "translation": {
+        "en": "Just hang your coat on the coat rack.",
+        "fr": "Accroche donc ton manteau au portemanteau.",
+        "it": "Appendi pure il cappotto all'attaccapanni.",
+        "de": "Häng deine Jacke ruhig an die Garderobe.",
+        "es": "Cuelga tu abrigo en el perchero."
+      }
+    },
+    {
+      "text": "Ze gaf me ____ sleuteltje terug.",
+      "answer": "het",
+      "explanation": "Een verkleinwoord krijgt het in het enkelvoud.",
+      "translation": {
+        "en": "She gave me back the little key.",
+        "fr": "Elle m'a rendu la petite clé.",
+        "it": "Lei mi ha ridato la piccola chiave.",
+        "de": "Sie gab mir den kleinen Schlüssel zurück.",
+        "es": "Ella me devolvió la llavecita."
+      }
+    },
+    {
+      "text": "Ik heb ____ ramen dichtgedaan.",
+      "answer": "de",
+      "explanation": "Een meervoud krijgt de, ook al zeg je in het enkelvoud het raam.",
+      "translation": {
+        "en": "I've closed the windows.",
+        "fr": "J'ai fermé les fenêtres.",
+        "it": "Ho chiuso le finestre.",
+        "de": "Ich habe die Fenster zugemacht.",
+        "es": "He cerrado las ventanas."
+      }
+    },
+    {
+      "text": "Kun je ____ raam even opendoen?",
+      "answer": "het",
+      "explanation": "Raam is een het-woord. Je zegt het raam.",
+      "translation": {
+        "en": "Can you open the window for a moment?",
+        "fr": "Tu peux ouvrir la fenêtre un instant ?",
+        "it": "Puoi aprire un attimo la finestra?",
+        "de": "Kannst du mal kurz das Fenster aufmachen?",
+        "es": "¿Puedes abrir un momento la ventana?"
+      }
+    },
+    {
+      "text": "Ik ben mijn boek vergeten in ____ trein.",
+      "answer": "de",
+      "explanation": "Trein is een de-woord. Je zegt de trein.",
+      "translation": {
+        "en": "I left my book on the train.",
+        "fr": "J'ai oublié mon livre dans le train.",
+        "it": "Ho dimenticato il mio libro sul treno.",
+        "de": "Ich habe mein Buch im Zug vergessen.",
+        "es": "He olvidado mi libro en el tren."
+      }
+    },
+    {
+      "text": "Ze maakten een foto van ____ station.",
+      "answer": "het",
+      "explanation": "Station is een het-woord. Je zegt het station.",
+      "translation": {
+        "en": "They took a photo of the station.",
+        "fr": "Ils ont pris une photo de la gare.",
+        "it": "Hanno fatto una foto della stazione.",
+        "de": "Sie machten ein Foto vom Bahnhof.",
+        "es": "Hicieron una foto de la estación."
+      }
+    },
+    {
+      "text": "Wil je ____ brief op tafel leggen?",
+      "answer": "de",
+      "explanation": "Brief is een de-woord. Je zegt de brief.",
+      "translation": {
+        "en": "Would you put the letter on the table?",
+        "fr": "Tu veux bien poser la lettre sur la table ?",
+        "it": "Puoi mettere la lettera sul tavolo?",
+        "de": "Würdest du den Brief auf den Tisch legen?",
+        "es": "¿Puedes poner la carta en la mesa?"
+      }
+    },
+    {
+      "text": "Waar staat ____ koffiezetapparaat?",
+      "answer": "het",
+      "explanation": "Bij dit samenstellingswoord bepaalt apparaat het lidwoord: het apparaat.",
+      "translation": {
+        "en": "Where is the coffee maker?",
+        "fr": "Où est la cafetière ?",
+        "it": "Dov'è la macchina del caffè?",
+        "de": "Wo steht die Kaffeemaschine?",
+        "es": "¿Dónde está la cafetera?"
+      }
+    }
+  ],
+  "adjective_ending": [
+    {
+      "text": "We huren een ____ (groot) huis.",
+      "answer": "groot",
+      "explanation": "Na een krijgt een bijvoeglijk naamwoord bij een enkelvoudig het-woord meestal geen -e.",
+      "translation": {
+        "en": "We're renting a big house.",
+        "fr": "Nous louons une grande maison.",
+        "it": "Affittiamo una casa grande.",
+        "de": "Wir mieten ein großes Haus.",
+        "es": "Alquilamos una casa grande."
+      }
+    },
+    {
+      "text": "Het ____ (groot) huis staat leeg.",
+      "answer": "grote",
+      "explanation": "Na het krijgt het bijvoeglijk naamwoord voor het zelfstandig naamwoord meestal -e.",
+      "translation": {
+        "en": "The big house is empty.",
+        "fr": "La grande maison est vide.",
+        "it": "La casa grande è vuota.",
+        "de": "Das große Haus steht leer.",
+        "es": "La casa grande está vacía."
+      }
+    },
+    {
+      "text": "Ze heeft een ____ (nieuw) fiets.",
+      "answer": "nieuwe",
+      "explanation": "Ook na een krijgt het bijvoeglijk naamwoord bij een de-woord meestal -e.",
+      "translation": {
+        "en": "She has a new bike.",
+        "fr": "Elle a un nouveau vélo.",
+        "it": "Lei ha una bicicletta nuova.",
+        "de": "Sie hat ein neues Fahrrad.",
+        "es": "Ella tiene una bicicleta nueva."
+      }
+    },
+    {
+      "text": "Dat is een ____ (mooi) verhaal.",
+      "answer": "mooi",
+      "explanation": "Verhaal is een het-woord. Na een blijft mooi hier zonder -e.",
+      "translation": {
+        "en": "That's a beautiful story.",
+        "fr": "C'est une belle histoire.",
+        "it": "È una bella storia.",
+        "de": "Das ist eine schöne Geschichte.",
+        "es": "Es una historia bonita."
+      }
+    },
+    {
+      "text": "Ik lees de ____ (nieuw) berichten.",
+      "answer": "nieuwe",
+      "explanation": "Bij een meervoud krijgt het bijvoeglijk naamwoord voor het zelfstandig naamwoord meestal -e.",
+      "translation": {
+        "en": "I'm reading the new messages.",
+        "fr": "Je lis les nouveaux messages.",
+        "it": "Leggo i nuovi messaggi.",
+        "de": "Ich lese die neuen Nachrichten.",
+        "es": "Leo los mensajes nuevos."
+      }
+    },
+    {
+      "text": "Ik kocht een ____ (klein) cadeautje.",
+      "answer": "klein",
+      "explanation": "Cadeautje is een het-woord. Na een blijft klein hier zonder -e.",
+      "translation": {
+        "en": "I bought a small present.",
+        "fr": "J'ai acheté un petit cadeau.",
+        "it": "Ho comprato un piccolo regalo.",
+        "de": "Ich kaufte ein kleines Geschenk.",
+        "es": "Compré un pequeño regalo."
+      }
+    },
+    {
+      "text": "Ze bestelde een ____ (warm) soep.",
+      "answer": "warme",
+      "explanation": "Soep is een de-woord. Ook na een krijgt warm hier -e.",
+      "translation": {
+        "en": "She ordered a hot soup.",
+        "fr": "Elle a commandé une soupe chaude.",
+        "it": "Lei ha ordinato una zuppa calda.",
+        "de": "Sie bestellte eine warme Suppe.",
+        "es": "Ella pidió una sopa caliente."
+      }
+    },
+    {
+      "text": "Hij is op zoek naar een ____ (rustig) plekje.",
+      "answer": "rustig",
+      "explanation": "Plekje is een het-woord. Na een blijft rustig hier zonder -e.",
+      "translation": {
+        "en": "He's looking for a quiet spot.",
+        "fr": "Il cherche un petit coin tranquille.",
+        "it": "Lui sta cercando un posticino tranquillo.",
+        "de": "Er sucht ein ruhiges Plätzchen.",
+        "es": "Él está buscando un rinconcito tranquilo."
+      }
+    },
+    {
+      "text": "Wie heeft het ____ (rood) schrift gezien?",
+      "answer": "rode",
+      "explanation": "Na het krijgt rood hier -e. De spelling verandert van rood naar rode.",
+      "translation": {
+        "en": "Who has seen the red notebook?",
+        "fr": "Qui a vu le cahier rouge ?",
+        "it": "Chi ha visto il quaderno rosso?",
+        "de": "Wer hat das rote Heft gesehen?",
+        "es": "¿Quién ha visto el cuaderno rojo?"
+      }
+    },
+    {
+      "text": "Er staan twee ____ (leeg) glazen op tafel.",
+      "answer": "lege",
+      "explanation": "Voor een meervoud krijgt leeg hier -e. De spelling verandert van leeg naar lege.",
+      "translation": {
+        "en": "There are two empty glasses on the table.",
+        "fr": "Il y a deux verres vides sur la table.",
+        "it": "Ci sono due bicchieri vuoti sul tavolo.",
+        "de": "Auf dem Tisch stehen zwei leere Gläser.",
+        "es": "Hay dos vasos vacíos en la mesa."
+      }
+    }
+  ],
+  "preposition": [
+    {
+      "text": "Ik wacht ____ de bus die zo komt.",
+      "answer": "op",
+      "explanation": "Je wacht op iemand of iets dat nog moet komen.",
+      "pattern": "wachten op",
+      "translation": {
+        "en": "I'm waiting for the bus that's coming any minute.",
+        "fr": "J'attends le bus qui va bientôt arriver.",
+        "it": "Aspetto l'autobus che sta per arrivare.",
+        "de": "Ich warte auf den Bus, der gleich kommt.",
+        "es": "Espero el autobús que está a punto de llegar."
+      }
+    },
+    {
+      "text": "We wachten ____ de monteur die om drie uur komt.",
+      "answer": "op",
+      "explanation": "Gebruik wachten op voor degene die nog moet komen.",
+      "pattern": "wachten op",
+      "translation": {
+        "en": "We're waiting for the technician who is coming at three o'clock.",
+        "fr": "Nous attendons le technicien qui vient à trois heures.",
+        "it": "Aspettiamo il tecnico che viene alle tre.",
+        "de": "Wir warten auf den Techniker, der um drei Uhr kommt.",
+        "es": "Esperamos al técnico que viene a las tres."
+      }
+    },
+    {
+      "text": "Ze wacht ____ een antwoord van haar huisarts.",
+      "answer": "op",
+      "explanation": "Je wacht op een antwoord dat je nog niet hebt gekregen.",
+      "pattern": "wachten op",
+      "translation": {
+        "en": "She's waiting for an answer from her family doctor.",
+        "fr": "Elle attend une réponse de son médecin traitant.",
+        "it": "Lei aspetta una risposta dal suo medico di base.",
+        "de": "Sie wartet auf eine Antwort von ihrem Hausarzt.",
+        "es": "Ella espera una respuesta de su médico de cabecera."
+      }
+    },
+    {
+      "text": "Ze nam deel ____ de wedstrijd.",
+      "answer": "aan",
+      "explanation": "De vaste combinatie is deelnemen aan iets.",
+      "pattern": "deelnemen aan",
+      "translation": {
+        "en": "She took part in the competition.",
+        "fr": "Elle a participé à la compétition.",
+        "it": "Lei ha partecipato alla gara.",
+        "de": "Sie nahm am Wettkampf teil.",
+        "es": "Ella participó en la competición."
+      }
+    },
+    {
+      "text": "Volgend jaar neemt hij deel ____ de marathon.",
+      "answer": "aan",
+      "explanation": "Het werkwoord deelnemen hoort bij het voorzetsel aan.",
+      "pattern": "deelnemen aan",
+      "translation": {
+        "en": "Next year he's taking part in the marathon.",
+        "fr": "L'année prochaine, il participera au marathon.",
+        "it": "L'anno prossimo lui parteciperà alla maratona.",
+        "de": "Nächstes Jahr nimmt er am Marathon teil.",
+        "es": "El año que viene él participará en el maratón."
+      }
+    },
+    {
+      "text": "Ik ben benieuwd ____ je antwoord.",
+      "answer": "naar",
+      "explanation": "Als je iets graag wilt weten, ben je benieuwd naar het antwoord.",
+      "pattern": "benieuwd naar",
+      "translation": {
+        "en": "I'm curious to hear your answer.",
+        "fr": "J'aimerais bien connaître ta réponse.",
+        "it": "Mi incuriosisce la tua risposta.",
+        "de": "Ich bin gespannt auf deine Antwort.",
+        "es": "Tengo curiosidad por saber tu respuesta."
+      }
+    },
+    {
+      "text": "We zijn benieuwd ____ de uitslag.",
+      "answer": "naar",
+      "explanation": "Bij benieuwd gebruik je naar voor wat je graag wilt weten.",
+      "pattern": "benieuwd naar",
+      "translation": {
+        "en": "We're curious about the result.",
+        "fr": "Nous sommes curieux de connaître le résultat.",
+        "it": "Siamo curiosi di sapere il risultato.",
+        "de": "Wir sind gespannt auf das Ergebnis.",
+        "es": "Tenemos curiosidad por saber el resultado."
+      }
+    },
+    {
+      "text": "Deze tas bestaat ____ gerecycled plastic.",
+      "answer": "uit",
+      "explanation": "Gebruik bestaan uit om te zeggen waar iets van gemaakt is.",
+      "pattern": "bestaan uit",
+      "translation": {
+        "en": "This bag is made of recycled plastic.",
+        "fr": "Ce sac est fait de plastique recyclé.",
+        "it": "Questa borsa è fatta di plastica riciclata.",
+        "de": "Diese Tasche besteht aus recyceltem Plastik.",
+        "es": "Esta bolsa está hecha de plástico reciclado."
+      }
+    },
+    {
+      "text": "Het team bestaat ____ zes spelers.",
+      "answer": "uit",
+      "explanation": "De vaste combinatie bestaan uit geeft de onderdelen of leden aan.",
+      "pattern": "bestaan uit",
+      "translation": {
+        "en": "The team consists of six players.",
+        "fr": "L'équipe se compose de six joueurs.",
+        "it": "La squadra è composta da sei giocatori.",
+        "de": "Das Team besteht aus sechs Spielern.",
+        "es": "El equipo consta de seis jugadores."
+      }
+    },
+    {
+      "text": "Hij twijfelt ____ de juistheid van dat bericht.",
+      "answer": "aan",
+      "explanation": "Als je niet zeker weet of iets klopt, twijfel je aan de juistheid ervan.",
+      "pattern": "twijfelen aan",
+      "translation": {
+        "en": "He doubts the accuracy of that message.",
+        "fr": "Il doute de l'exactitude de ce message.",
+        "it": "Lui dubita dell'esattezza di quel messaggio.",
+        "de": "Er zweifelt an der Richtigkeit dieser Nachricht.",
+        "es": "Él duda de la exactitud de ese mensaje."
+      }
+    },
+    {
+      "text": "We houden rekening ____ de drukte onderweg.",
+      "answer": "met",
+      "explanation": "De vaste combinatie is rekening houden met iets.",
+      "pattern": "rekening houden met",
+      "translation": {
+        "en": "We're taking the busy traffic on the way into account.",
+        "fr": "Nous tenons compte de la circulation dense en chemin.",
+        "it": "Teniamo conto del traffico lungo il percorso.",
+        "de": "Wir planen den dichten Verkehr unterwegs ein.",
+        "es": "Tenemos en cuenta el tráfico denso en el camino."
+      }
+    }
+  ]
+}

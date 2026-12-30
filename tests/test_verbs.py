@@ -253,7 +253,7 @@ class VerbTests(unittest.TestCase):
 
         catalog = [{"id": idx, "lemma": lemma, "family": family, "transitive": transitive,
                     "starter": True, "lookups": 0, "clicks": 0, "videos": 0}
-                   for idx, (lemma, family, transitive) in enumerate(verb_syllabus.CATALOG, 1)]
+                   for idx, (lemma, family, transitive, _) in enumerate(verb_syllabus.CATALOG, 1)]
         rows = verb_syllabus.candidates(catalog, [], verbs.Options())
         self.assertEqual({row["tense"] for row in rows}, {tense.value for tense in verbs.Tense})
         rare = [row for row in rows if row["tense"] == "subjunctive_past"]

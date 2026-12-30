@@ -123,7 +123,7 @@ Sieh dir gespeicherte Wörter im Zusammenhang an, verfolge deine Tageswertung
     </td>
     <td width="50%" valign="top">
       <strong>Verbformen</strong><br>
-      <a href="docs/screenshots/verb-forms.png"><img src="docs/screenshots/verb-forms.png" alt="Eine einzelne niederländische Verbform zu einem vorgegebenen Subjekt und Tempus mit der akzeptierten Lösung"></a>
+      <a href="docs/screenshots/verb-forms.png"><img src="docs/screenshots/verb-forms.png" alt="Eine einzelne niederländische Verbform zu einem vorgegebenen Subjekt und Tempus mit der akzeptierten Lösung und der Bedeutung des Verbs"></a>
     </td>
   </tr>
   <tr>
@@ -159,7 +159,7 @@ Sieh dir gespeicherte Wörter im Zusammenhang an, verfolge deine Tageswertung
   <tr>
     <td width="50%" valign="top">
       <strong>Grammatik üben</strong><br>
-      <a href="docs/screenshots/dutch-grammar.png"><img src="docs/screenshots/dutch-grammar.png" alt="Ein niederländischer Satz mit einer Lücke für den Artikel, dazu der vollständige Satz, eine Erklärung und der nächste Wiederholungstermin"></a>
+      <a href="docs/screenshots/dutch-grammar.png"><img src="docs/screenshots/dutch-grammar.png" alt="Ein niederländischer Satz mit einer Lücke für den Artikel, dazu der vollständige Satz, seine Übersetzung, eine Erklärung und der nächste Wiederholungstermin"></a>
     </td>
     <td width="50%" valign="top">
       <strong>Kompletttraining</strong><br>

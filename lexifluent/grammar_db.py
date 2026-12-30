@@ -9,6 +9,7 @@ from typing import NamedTuple
 from lexifluent import catalog
 from lexifluent import grammar_practice as grammar
 from lexifluent import i18n
+from lexifluent import language_pairs
 from lexifluent import practice
 from lexifluent import practice_round
 
@@ -62,7 +63,7 @@ CREATE TABLE IF NOT EXISTS grammar_retries (
 """
 
 _PRESENTATION = """
-SELECT p.*,q.topic,q.pattern,q.prompt,q.answer,q.explanation,q.translation,s.status,s.scheduler_json
+SELECT p.*,q.topic,q.pattern,q.prompt,q.answer,q.explanation,q.translation,q.model,s.status,s.scheduler_json
 FROM grammar_presentations p JOIN grammar_questions q ON q.id=p.question_id
 JOIN grammar_sessions s ON s.id=p.session_id
 """
@@ -78,12 +79,13 @@ def add_generated(conn) -> None:
             conn.execute(f"ALTER TABLE grammar_questions ADD COLUMN {column}")
 
 
-def seed(conn, language: str) -> None:
-    """Keep local prompts and solutions stable across catalog restarts."""
+def seed(conn, pair: language_pairs.LanguagePair) -> None:
+    """Keep local prompts and solutions stable across catalog restarts, and give earlier gaps their translation."""
 
-    conn.executemany("INSERT OR IGNORE INTO grammar_questions(topic,pattern,prompt,answer,explanation) VALUES(?,?,?,?,?)",
-                     [(topic, gap.pattern, gap.text, gap.answer, gap.explanation)
-                      for topic, gaps in grammar.BUILT_IN.get(language, {}).items() for gap in gaps])
+    conn.executemany(
+        "INSERT INTO grammar_questions(topic,pattern,prompt,answer,explanation,translation) VALUES(?,?,?,?,?,?) "
+        "ON CONFLICT(prompt,answer) DO UPDATE SET translation=excluded.translation WHERE translation<>excluded.translation",
+        [(topic, gap.pattern, gap.text, gap.answer, gap.explanation, gap.translation) for topic, gap in grammar.built_in(pair)])
 
 
 class Material(NamedTuple):

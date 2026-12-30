@@ -114,7 +114,7 @@ choose a date in the activity calendar.
     </td>
     <td width="50%" valign="top">
       <strong>Verb forms</strong><br>
-      <a href="docs/screenshots/verb-forms.png"><img src="docs/screenshots/verb-forms.png" alt="An isolated Dutch conjugation for a given subject and tense with the accepted form"></a>
+      <a href="docs/screenshots/verb-forms.png"><img src="docs/screenshots/verb-forms.png" alt="An isolated Dutch conjugation for a given subject and tense with the accepted form and the verb's meaning"></a>
     </td>
   </tr>
   <tr>
@@ -150,7 +150,7 @@ choose a date in the activity calendar.
   <tr>
     <td width="50%" valign="top">
       <strong>Grammar practice</strong><br>
-      <a href="docs/screenshots/dutch-grammar.png"><img src="docs/screenshots/dutch-grammar.png" alt="A Dutch article gap with a completed sentence, explanation, and next review time"></a>
+      <a href="docs/screenshots/dutch-grammar.png"><img src="docs/screenshots/dutch-grammar.png" alt="A Dutch article gap with the completed sentence, its translation, an explanation, and the next review time"></a>
     </td>
     <td width="50%" valign="top">
       <strong>Full practice</strong><br>

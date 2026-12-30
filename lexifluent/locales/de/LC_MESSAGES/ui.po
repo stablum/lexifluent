@@ -247,7 +247,7 @@ msgstr "API-Profil"
 msgid "Access denied. Check the API key, account and permissions."
 msgstr "Zugriff verweigert. Prüfe API-Schlüssel, Konto und Berechtigungen."
 
-#: lexifluent/library_grammar.py:177 lexifluent/library_practice_progress.py:184
+#: lexifluent/library_grammar.py:179 lexifluent/library_practice_progress.py:184
 #: lexifluent/library_practice_progress.py:190
 msgid "Accuracy"
 msgstr "Trefferquote"
@@ -345,7 +345,7 @@ msgstr "{title} wird hinzugefügt …"
 msgid "Address not found on YouTube"
 msgstr "Adresse auf YouTube nicht gefunden"
 
-#: lexifluent/grammar_practice.py:79 lexifluent/sentence_practice.py:30
+#: lexifluent/grammar_practice.py:81 lexifluent/sentence_practice.py:30
 msgid "Adjective endings"
 msgstr "Adjektivendungen"
 
@@ -471,7 +471,7 @@ msgstr "Antwort gespeichert. Die Erklärungen erscheinen, sobald alle Antworten 
 msgid "Answer time"
 msgstr "Antwortzeit"
 
-#: lexifluent/library_comprehension_progress.py:40 lexifluent/library_grammar.py:177
+#: lexifluent/library_comprehension_progress.py:40 lexifluent/library_grammar.py:179
 #: lexifluent/library_order_progress.py:24 lexifluent/library_sentence_progress.py:40
 msgid "Answers"
 msgstr "Antworten"
@@ -508,7 +508,7 @@ msgstr "Pfeildiagramm"
 msgid "Article"
 msgstr "Artikel"
 
-#: lexifluent/grammar_practice.py:75
+#: lexifluent/grammar_practice.py:77
 msgid "Articles"
 msgstr "Artikel"
 
@@ -689,7 +689,7 @@ msgstr "Abbruch läuft · {value}"
 msgid "Capture words from the subtitles in mpv and let their translations finish first."
 msgstr "Klicke in mpv Wörter in den Untertiteln an und warte, bis ihre Übersetzungen vorliegen."
 
-#: lexifluent/grammar_practice.py:84
+#: lexifluent/grammar_practice.py:86
 msgid "Case forms"
 msgstr "Kasusformen"
 
@@ -752,7 +752,7 @@ msgstr "Zeichen zur Sprachausgabe gesendet"
 msgid "Check access to the voice catalog without generating speech."
 msgstr "Prüfe den Zugriff auf den Stimmenkatalog ohne Sprachausgabe."
 
-#: lexifluent/library_grammar.py:86 lexifluent/library_word_order.py:61
+#: lexifluent/library_grammar.py:88 lexifluent/library_word_order.py:61
 #: lexifluent/library_word_quiz.py:402
 msgid "Check answer"
 msgstr "Antwort prüfen"
@@ -786,7 +786,7 @@ msgstr "Jetzt prüfen"
 msgid "Check sentence"
 msgstr "Satz prüfen"
 
-#: lexifluent/library_verb_tables.py:187
+#: lexifluent/library_verb_tables.py:188
 msgid "Check table"
 msgstr "Tabelle prüfen"
 
@@ -812,7 +812,7 @@ msgstr "Prüfe die lokale Anmeldung und das Abonnement."
 msgid "Check the provider’s quota, rate limits and billing."
 msgstr "Prüfe Kontingent, Anfragelimits und Abrechnung beim Anbieter."
 
-#: lexifluent/library_verb_forms.py:53
+#: lexifluent/library_verb_forms.py:59
 msgid "Check verb form"
 msgstr "Verbform prüfen"
 
@@ -1094,7 +1094,7 @@ msgstr "Anbieter vergleichen…"
 msgid "Compare your transcription with every word of the spoken sentence."
 msgstr "Vergleiche deine Abschrift mit jedem Wort des gesprochenen Satzes."
 
-#: lexifluent/grammar_practice.py:92
+#: lexifluent/grammar_practice.py:94
 msgid "Complete the fixed expression with a preposition."
 msgstr "Ergänze den festen Ausdruck mit der passenden Präposition."
 
@@ -1175,11 +1175,11 @@ msgstr "KI-Anbieter konfigurieren…"
 msgid "Configure voices…"
 msgstr "Stimmen konfigurieren …"
 
-#: lexifluent/library_verb_forms.py:52
+#: lexifluent/library_verb_forms.py:58
 msgid "Conjugate a Dutch verb for a given subject and tense."
 msgstr "Konjugiere ein niederländisches Verb passend zu Subjekt und Zeitform."
 
-#: lexifluent/library_verb_tables.py:186
+#: lexifluent/library_verb_tables.py:187
 msgid "Conjugate a Dutch verb in one tense for every person."
 msgstr "Konjugiere ein niederländisches Verb in einer Zeitform für alle Personen."
 
@@ -1406,7 +1406,7 @@ msgstr "Die Einstellungen konnten nicht gespeichert werden"
 msgid "Could not save the theme"
 msgstr "Das Farbschema konnte nicht gespeichert werden"
 
-#: lexifluent/library_comprehension.py:406 lexifluent/library_grammar.py:164
+#: lexifluent/library_comprehension.py:406 lexifluent/library_grammar.py:166
 #: lexifluent/library_queued_writing.py:199 lexifluent/library_word_quiz.py:422
 #: lexifluent/library_word_quiz.py:447 lexifluent/library_written.py:317
 msgid "Could not save your answer"
@@ -1425,7 +1425,7 @@ msgstr "Übersetzung fehlgeschlagen: {message}"
 msgid "Could not update automatic startup"
 msgstr "Autostart konnte nicht aktualisiert werden"
 
-#: lexifluent/grammar_practice.py:101
+#: lexifluent/grammar_practice.py:103
 msgid "Counters and measure words"
 msgstr "Zähl- und Maßwörter"
 
@@ -1506,7 +1506,7 @@ msgstr "Standard für Text"
 msgid "Default mpv speed"
 msgstr "Standardgeschwindigkeit für mpv"
 
-#: lexifluent/grammar_practice.py:73
+#: lexifluent/grammar_practice.py:75
 msgid "Definite articles"
 msgstr "Bestimmte Artikel"
 
@@ -1629,7 +1629,7 @@ msgstr "Download läuft"
 msgid "Downloading verified Piper voice (first use only)…"
 msgstr "Verifizierte Piper-Stimme wird heruntergeladen (nur beim ersten Einsatz)…"
 
-#: lexifluent/library_grammar.py:177
+#: lexifluent/library_grammar.py:179
 msgid "Due now"
 msgstr "Jetzt fällig"
 
@@ -1856,27 +1856,27 @@ msgstr "Dateien fertiggestellt"
 msgid "Files that this voice needs are missing or damaged on this computer."
 msgstr "Dateien, die diese Stimme braucht, fehlen auf diesem Computer oder sind beschädigt."
 
-#: lexifluent/library_grammar.py:85
+#: lexifluent/library_grammar.py:87
 msgid "Fill gaps in sentences and review recurring grammar mistakes."
 msgstr "Ergänze Lücken in Sätzen und wiederhole häufige Grammatikfehler."
 
-#: lexifluent/grammar_practice.py:75
+#: lexifluent/grammar_practice.py:77
 msgid "Fill in the article."
 msgstr "Ergänze den Artikel."
 
-#: lexifluent/grammar_practice.py:101
+#: lexifluent/grammar_practice.py:103
 msgid "Fill in the counter or measure word."
 msgstr "Ergänze das Zähl- oder Maßwort."
 
-#: lexifluent/grammar_practice.py:73
+#: lexifluent/grammar_practice.py:75
 msgid "Fill in the definite article."
 msgstr "Ergänze den bestimmten Artikel."
 
-#: lexifluent/grammar_practice.py:97
+#: lexifluent/grammar_practice.py:99
 msgid "Fill in the missing particle or postposition."
 msgstr "Ergänze die fehlende Partikel oder Postposition."
 
-#: lexifluent/grammar_practice.py:105
+#: lexifluent/grammar_practice.py:107
 msgid "Fill in the missing pronoun."
 msgstr "Ergänze das fehlende Pronomen."
 
@@ -1892,12 +1892,12 @@ msgstr "Wird abgeschlossen"
 msgid "Finalizing files"
 msgstr "Dateien werden fertiggestellt"
 
-#: lexifluent/grammar_practice.py:92
+#: lexifluent/grammar_practice.py:94
 msgid "Fixed prepositions"
 msgstr "Feste Präpositionen"
 
 #: lexifluent/library_exercise_options.py:46 lexifluent/library_exercise_options.py:60
-#: lexifluent/library_grammar.py:177
+#: lexifluent/library_grammar.py:179
 msgid "Focus"
 msgstr "Schwerpunkt"
 
@@ -2774,7 +2774,7 @@ msgstr "Neutral"
 msgid "Neutral  →  stronger"
 msgstr "Neutral  →  stärker"
 
-#: lexifluent/library_grammar.py:178
+#: lexifluent/library_grammar.py:180
 msgid "New exercises"
 msgstr "Neue Übungen"
 
@@ -2827,7 +2827,7 @@ msgstr "Nächste Frage"
 msgid "Next question →"
 msgstr "Nächste Frage →"
 
-#: lexifluent/library_comprehension_progress.py:42 lexifluent/library_grammar.py:178
+#: lexifluent/library_comprehension_progress.py:42 lexifluent/library_grammar.py:180
 #: lexifluent/library_practice_progress.py:184 lexifluent/library_sentence_progress.py:38
 msgid "Next review"
 msgstr "Nächste Wiederholung"
@@ -2897,7 +2897,7 @@ msgstr "Keine Daten für diese Ansicht"
 msgid "No graded answers"
 msgstr "Keine bewerteten Antworten"
 
-#: lexifluent/library_grammar.py:148
+#: lexifluent/library_grammar.py:150
 msgid "No grammar exercises are due for this topic."
 msgstr "Für dieses Thema sind keine Grammatikübungen fällig."
 
@@ -3013,7 +3013,7 @@ msgstr "Nur dieses Video wird deiner Mediathek hinzugefügt."
 msgid "Only while hidden or minimized"
 msgstr "Nur bei ausgeblendetem oder minimiertem Fenster"
 
-#: lexifluent/grammar_db.py:180
+#: lexifluent/grammar_db.py:182
 #, python-brace-format
 msgid "Only {count} grammar exercises are ready. Choose a smaller round or enable early review."
 msgstr ""
@@ -3200,7 +3200,7 @@ msgstr "Teilpunkte für den Satz"
 msgid "Participle"
 msgstr "Partizip"
 
-#: lexifluent/grammar_practice.py:97
+#: lexifluent/grammar_practice.py:99
 msgid "Particles and postpositions"
 msgstr "Partikeln und Postpositionen"
 
@@ -3615,7 +3615,7 @@ msgstr "Profilname (optional)"
 msgid "Progress"
 msgstr "Fortschritt"
 
-#: lexifluent/grammar_practice.py:105
+#: lexifluent/grammar_practice.py:107
 msgid "Pronouns"
 msgstr "Pronomen"
 
@@ -5385,7 +5385,7 @@ msgstr "Typ"
 msgid "Type answers instead of choosing"
 msgstr "Antworten eingeben statt auswählen"
 
-#: lexifluent/library_verb_forms.py:19
+#: lexifluent/library_verb_forms.py:25
 msgid "Type the Dutch verb form…"
 msgstr "Gib die niederländische Verbform ein …"
 
@@ -5394,11 +5394,11 @@ msgstr "Gib die niederländische Verbform ein …"
 msgid "Type the complete {target} translation…"
 msgstr "Gib die vollständige Übersetzung ein ({target}) …"
 
-#: lexifluent/grammar_practice.py:79
+#: lexifluent/grammar_practice.py:81
 msgid "Type the correct form of the adjective in parentheses."
 msgstr "Gib die richtige Form des Adjektivs in Klammern ein."
 
-#: lexifluent/grammar_practice.py:88
+#: lexifluent/grammar_practice.py:90
 msgid "Type the correct form of the verb in parentheses."
 msgstr "Gib die richtige Form des Verbs in Klammern ein."
 
@@ -5414,7 +5414,7 @@ msgstr "Tippe den Satz ein, den du hörst…"
 msgid "Type the transformed Dutch sentence…"
 msgstr "Gib den umformulierten niederländischen Satz ein …"
 
-#: lexifluent/grammar_practice.py:84
+#: lexifluent/grammar_practice.py:86
 msgid "Type the word in parentheses in the correct case."
 msgstr "Gib das Wort in Klammern im richtigen Kasus ein."
 
@@ -5502,7 +5502,7 @@ msgstr "Verwende Profile für Sprachausgabe unter Üben → Stimmen konfiguriere
 msgid "Use the open window or the system tray icon."
 msgstr "Verwende das geöffnete Fenster oder das Symbol im Infobereich."
 
-#: lexifluent/library_verb_forms.py:27
+#: lexifluent/library_verb_forms.py:33
 msgid ""
 "Use the verb form from a statement that starts with the given subject. Leave out the subject and "
 "include any auxiliary, separable particle or reflexive pronoun."
@@ -5592,7 +5592,7 @@ msgstr "Verbgruppen"
 msgid "Verb form"
 msgstr "Verbform"
 
-#: lexifluent/grammar_practice.py:88 lexifluent/library_practice_activity.py:30
+#: lexifluent/grammar_practice.py:90 lexifluent/library_practice_activity.py:30
 #: lexifluent/library_verb_progress.py:113 lexifluent/practice_tracks.py:90
 msgid "Verb forms"
 msgstr "Verbformen"
@@ -6071,7 +6071,7 @@ msgstr ""
 msgid "YouTube wants you to sign in"
 msgstr "YouTube verlangt Anmeldung"
 
-#: lexifluent/library_verb_forms.py:20
+#: lexifluent/library_verb_forms.py:26
 msgid "Your Dutch verb form"
 msgstr "Deine niederländische Verbform"
 
@@ -6207,7 +6207,7 @@ msgstr "de koning (3. Person Singular)"
 msgid "default"
 msgstr "Standard"
 
-#: lexifluent/library_grammar.py:84
+#: lexifluent/library_grammar.py:86
 msgid "grammar"
 msgstr "Grammatik"
 
@@ -6377,7 +6377,7 @@ msgstr ""
 "{detail}\n"
 "Die Uhrzeiten entsprechen deiner lokalen Zeitzone."
 
-#: lexifluent/library_grammar.py:67 lexifluent/library_word_quiz.py:481
+#: lexifluent/library_grammar.py:68 lexifluent/library_word_quiz.py:481
 #, python-brace-format
 msgid ""
 "{explanation}\n"

@@ -6,6 +6,8 @@ import unittest
 from pathlib import Path
 
 from lexifluent import grammar_practice as grammar
+from lexifluent import i18n
+from lexifluent import language_pairs
 from lexifluent import library_db
 from lexifluent import practice_activity
 from lexifluent import practice_round
@@ -87,6 +89,31 @@ class GrammarPracticeTests(unittest.TestCase):
         self.assertEqual(self.db.grammar.summary(fresh)["planned"], 2)
         self.assertEqual(self.db.grammar.summary(fresh)["submitted"], 0)
         self.assertEqual(practice_activity.read(self.db).answers, 1)
+
+    def test_built_in_gaps_have_a_meaning_in_every_interface_language(self) -> None:
+        """Leave no shipped gap without its translation, but keep a course with another reference language usable."""
+
+        for learning, topics in grammar.BUILT_IN.items():
+            for gap in (gap for gaps in topics.values() for gap in gaps):
+                with self.subTest(gap=gap["text"]):
+                    self.assertEqual(set(gap["translation"]), set(i18n.LANGUAGES) - {learning})
+                    self.assertTrue(all(text.strip() and "_" not in text for text in gap["translation"].values()))
+        italian, polish = (grammar.built_in(language_pairs.LanguagePair("nl", code)) for code in ("it", "pl"))
+        self.assertIn("Ho chiuso le finestre.", {gap.translation for _, gap in italian})
+        self.assertEqual({gap.translation for _, gap in polish}, {""})
+        self.assertEqual(len(italian), len(polish))
+
+    def test_earlier_catalog_receives_translations_without_losing_an_open_round(self) -> None:
+        """Fill in the meaning of gaps stored by an older version, e.g. in the middle of a round."""
+
+        row = self.db.grammar.current(self.db.grammar.start(grammar.Options(count=1)))
+        self.db.grammar.save_draft(row["id"], "d")
+        with self.db._connect() as conn:
+            conn.execute("UPDATE grammar_questions SET translation=''")
+        self.db.initialize()
+        resumed = self.db.grammar.current(self.db.grammar.active())
+        self.assertTrue(row["translation"])
+        self.assertEqual((resumed["id"], resumed["translation"], resumed["draft_text"]), (row["id"], row["translation"], "d"))
 
     def test_every_practice_mode_resolves_its_operations(self) -> None:
         """Find shared operations by mode, e.g. moving a mode to its own repository keeps guided practice working."""

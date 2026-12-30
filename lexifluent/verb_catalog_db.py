@@ -13,6 +13,10 @@ from lexifluent import vocabulary_db
 from lexifluent import word_reviews
 
 
+# A saved lookup l still supports its link x to a verb, e.g. not after its translation was replaced.
+CURRENT_LINK = "l.id=x.lookup_id AND l.state='ready' AND l.ambiguous=0 AND l.updated_at=x.source_stamp"
+
+
 class VerbCatalogDb(catalog.Repo):
     """Own lexicon provenance independently of exercise transactions; e.g. catalog updates never rewrite past questions."""
 
@@ -28,21 +32,20 @@ class VerbCatalogDb(catalog.Repo):
         from lexifluent import verb_syllabus
 
         with self._connect() as conn:
-            conn.executemany("INSERT OR IGNORE INTO verb_lemmas(lemma,family,transitive) VALUES(?,?,?)", verb_syllabus.CATALOG)
+            conn.executemany("INSERT OR IGNORE INTO verb_lemmas(lemma,family,transitive) VALUES(?,?,?)",
+                             [verb[:3] for verb in verb_syllabus.CATALOG])
             rows = conn.execute(
                 "SELECT v.*,COUNT(c.id) AS clicks,COUNT(DISTINCT c.source_id) AS videos,"
                 "COUNT(DISTINCT x.lookup_id) AS lookups FROM verb_lemmas v "
                 "LEFT JOIN verb_vocab_links x ON x.verb_id=v.id AND EXISTS "
-                "(SELECT 1 FROM vocab_lookups l WHERE l.id=x.lookup_id AND l.state='ready' "
-                "AND l.ambiguous=0 AND l.updated_at=x.source_stamp) "
+                f"(SELECT 1 FROM vocab_lookups l WHERE {CURRENT_LINK}) "
                 "LEFT JOIN vocab_clicks c ON c.lookup_id=x.lookup_id GROUP BY v.id ORDER BY v.id")
             result = [dict(row) for row in rows]
             history = conn.execute(f"SELECT l.lemma_norm,COUNT(*) AS attempts,SUM(h.outcome='wrong') AS failures "
                                    f"FROM ({word_reviews.REVIEWS}) h JOIN vocab_lookups l ON l.id=h.lookup_id "
                                    "WHERE h.outcome IN ('correct','wrong') AND h.direction<>'sound_alike' GROUP BY l.lemma_norm").fetchall()
             lexical = {row["lemma_norm"]: row for row in history}
-        starters = {lemma for lemma, _, _ in verb_syllabus.CATALOG}
-        return [{**row, "starter": row["lemma"] in starters,
+        return [{**row, "starter": row["lemma"] in verb_syllabus.MEANINGS,
                  "word_attempts": lexical[row["lemma"]]["attempts"] if row["lemma"] in lexical else 0,
                  "word_failures": lexical[row["lemma"]]["failures"] if row["lemma"] in lexical else 0} for row in result]
 

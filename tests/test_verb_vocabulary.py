@@ -203,14 +203,18 @@ class VocabularyVerbTests(unittest.TestCase):
         self.assertNotIn("fietsen", {row["lemma"] for row in starter})
 
     def test_vocabulary_only_round_uses_the_captured_lemma(self) -> None:
-        """Run through the real round service; e.g. the saved fietsen becomes an exercise target rather than a starter substitute."""
+        """Run through the real round service; e.g. the saved fietsen becomes an exercise target with its saved meaning."""
 
-        verb_fixtures.seed_vocab(self.db, [{"surface": "fietste", "lemma": "fietsen"}])
+        ids = verb_fixtures.seed_vocab(self.db, [{"surface": "fietste", "lemma": "fietsen", "meaning": "to cycle"}])
         opts = verb_fixtures.options(1).model_copy(update={"source": "vocabulary"})
         session = self.engine.start(opts, lambda _: None)
         row = self.db.verb.current(session)
         self.assertEqual(row["lemma"], "fietsen")
         self.assertEqual({target["lemma"] for target in self.provider.targets}, {"fietsen"})
+        self.assertEqual(row["meaning"], "to cycle")
+        with self.db._connect() as conn:
+            conn.execute("UPDATE vocab_lookups SET ambiguous=1 WHERE id=?", ids)
+        self.assertEqual(self.db.verb.get(row["id"])["meaning"], "")
 
     def test_supplemental_sentence_help_is_cached_without_rewriting_an_existing_question(self) -> None:
         """Support already-resumable rounds immutably; e.g. source help sends only its Dutch sentence to the translator."""

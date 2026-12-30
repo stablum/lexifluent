@@ -9,6 +9,12 @@ from lexifluent import verb_practice as verbs
 from lexifluent import verb_service
 
 
+def meaning(row: dict) -> str:
+    """Explain the practised verb in the feedback, e.g. ‘opbellen — to call; to phone’."""
+
+    return f"{row['lemma']} — {row['meaning']}" if row["meaning"] else ""
+
+
 class FormCard(written.WritingCard):
     """Show one infinitive, e.g. opbellen, with its requested subject and tense."""
 
@@ -32,11 +38,11 @@ class FormCard(written.WritingCard):
                                             instruction=instruction, draft=row["answer_text"]))
 
     def feedback(self, row: dict) -> None:
-        """Show the corrected form and the audited explanation after submission."""
+        """Show the corrected form, the verb's meaning and the audited explanation after submission."""
 
         grade = row["grade"]
         self.show_feedback(written.Feedback(correct=grade["correct"], corrected=grade["corrected"],
-                                            translation="", explanation=grade["explanation"], errors=[]))
+                                            translation=meaning(row), explanation=grade["explanation"], errors=[]))
 
     def learning_speech(self, row: dict) -> str:
         """Offer the cached model form once the learner has answered."""
