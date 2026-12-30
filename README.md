@@ -1,5 +1,7 @@
 # lexifluent
 
+**English** · [Nederlands](README.nl.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Deutsch](README.de.md) · [Español](README.es.md)
+
 <img src="logo.png" width="96" alt="Lexifluent logo">
 
 Lexifluent is a Windows and Linux desktop app for learning languages with

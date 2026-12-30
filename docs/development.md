@@ -240,6 +240,15 @@ resolve after renaming a heading. `lexifluent/releases.py` links the in-app
 update notice to `docs/install.md#first-launch-and-updates`, and the installer
 scripts under `tools/` point to `docs/install.md` and `docs/troubleshooting.md`.
 
+`README.md` is also translated into the other
+[interface languages](library.md#interface-languages), as `README.nl.md`,
+`README.fr.md`, `README.it.md`, `README.de.md` and `README.es.md`. The pages under
+`docs/` are in English only. After changing `README.md`, make the same change in
+each translation, and use the names that the app shows in that language (from its
+`ui.po`) for tabs and exercises. `tests/test_readme.py` checks that every interface
+language has a README with the same sections, pictures, links and commands, and
+that its links resolve. It cannot notice outdated wording.
+
 ## Versioning And Releases
 
 Versions are `major.minor.patch`. The major number changes only on request,
