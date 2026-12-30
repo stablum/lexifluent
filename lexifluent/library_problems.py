@@ -23,7 +23,6 @@ class Fix(enum.Enum):
     REPAIR = i18n.mark("↻  Repair")
     SETTINGS = i18n.mark("Open Settings")
     PROVIDERS = i18n.mark("Configure AI providers…")
-    YOUTUBE = i18n.mark("Open on YouTube")
 
 
 class Problem(NamedTuple):
@@ -84,8 +83,9 @@ _UPDATE = (
     i18n.mark("Run {command} in the project folder, then open Lexifluent again.")
 )
 _HOSTED = i18n.mark("Or select a hosted transcription service in {providers}.")
-_SIGN_IN = i18n.mark(
-    "Sign in to YouTube in your browser, then choose that browser under “{cookies}” in {settings} and save."
+# Lexifluent works without a browser and without a Google login, so no remedy sends learners to either.
+_OTHER_VIDEO = i18n.mark(
+    "Choose another video. If Lexifluent keeps trying this one, stop that with “{cancel}” in the “{menu}” menu."
 )
 _OTHER_VOICE = i18n.mark("Choose another voice with “{voices}” on the {practice} tab.")
 
@@ -215,8 +215,7 @@ _KINDS = (
              "network is unreachable", "no route to host", r"WinError 100(50|51|65)\b", r"Errno 1100[1-4]\b"),
         i18n.mark("No internet connection"),
         i18n.mark("This computer could not reach the internet."),
-        (i18n.mark("Check that Wi-Fi is on or the network cable is plugged in, "
-                   "and that a website opens in your browser."),),
+        (i18n.mark("Check that Wi-Fi is on or the network cable is plugged in, then try again."),),
     ),
     _Kind(
         _has("failed with HTTP 402", r"insufficient.{0,12}(quota|credit|balance|funds)",
@@ -269,8 +268,7 @@ _KINDS = (
         _has("cookies? database", "failed to decrypt", "unsupported (browser|keyring)"),
         i18n.mark("Browser sign-in could not be read"),
         i18n.mark("Lexifluent could not read your YouTube sign-in from the browser chosen in {settings}."),
-        (i18n.mark("Close that browser completely and try again. If that does not help, choose Firefox "
-                   "or leave “{cookies}” empty in {settings}."),),
+        (i18n.mark("Leave “{cookies}” empty in {settings} and save. Lexifluent works without an account."),),
         Fix.SETTINGS, stuck=True, video=True,
     ),
     _Kind(
@@ -278,10 +276,9 @@ _KINDS = (
              "available to this channel.{0,3} members", "requires (payment|purchase)", "music premium"),
         i18n.mark("Video is not public"),
         i18n.mark("Only people with permission, such as members of the channel, may watch this video."),
-        (i18n.mark("Does your own YouTube account have permission?"), _SIGN_IN),
-        Fix.SETTINGS, stuck=True, video=True,
+        (_OTHER_VIDEO,), None, stuck=True, video=True,
     ),
-    # YouTube calls this "Sign in to confirm you're not a bot", but Lexifluent has to work without a Google login.
+    # YouTube calls this "Sign in to confirm you're not a bot", but waiting can help too.
     _Kind(
         _has("not a bot", "captcha challenge"),
         i18n.mark("YouTube suspects a robot"),
@@ -292,9 +289,10 @@ _KINDS = (
     _Kind(
         _has("sign in to", "confirm your age", "age[- ]restricted", "inappropriate for some users",
              "login required"),
-        i18n.mark("YouTube wants you to sign in"),
-        i18n.mark("YouTube shows this only to someone who is signed in, for example because of an age limit."),
-        (_SIGN_IN,), Fix.SETTINGS, stuck=True, video=True,
+        i18n.mark("Only for signed-in viewers"),
+        i18n.mark("YouTube shows this only to someone who is signed in, for example because of an age limit. "
+                  "Lexifluent works without an account, so this is not available here."),
+        (_OTHER_VIDEO,), None, stuck=True, video=True,
     ),
     _Kind(
         _has("video is live now", "video is upcoming", "availability is unconfirmed", "replay (is still|duration)",
@@ -309,8 +307,7 @@ _KINDS = (
              "in your (country|location)", "account .{0,40}(terminated|closed)"),
         i18n.mark("Video not available on YouTube"),
         i18n.mark("The owner may have removed or hidden this video, or it may not be shown in your country."),
-        (i18n.mark("Open it on YouTube to check. If it does not play there either, choose another video."),),
-        Fix.YOUTUBE, stuck=True, video=True,
+        (_OTHER_VIDEO,), None, stuck=True, video=True,
     ),
     _Kind(
         _has("HTTP Error 404", "channel .{0,40}(not exist|no longer exists)", "returned a different video",
@@ -318,8 +315,8 @@ _KINDS = (
         i18n.mark("Address not found on YouTube"),
         i18n.mark("YouTube found nothing at this address. It may contain a typing mistake, "
                   "or the channel or video may be gone."),
-        (i18n.mark("Open the channel or video in your browser and copy its address again."),),
-        Fix.YOUTUBE, stuck=True, video=True,
+        (i18n.mark("Check the address for typing mistakes, then add it again with “{add}” on the {library} tab. "
+                   "For a channel, its @name is enough."),), None, stuck=True, video=True,
     ),
     _Kind(
         _has("partial refresh"),
@@ -432,7 +429,8 @@ def explain(error: str, subject: str = "", *, video: bool = True) -> Problem:
         "settings": i18n.tr("Settings"), "cookies": i18n.tr("Cookies from browser"), "trace": i18n.tr("Activity trace"),
         "practice": i18n.tr("Practice"), "voices": i18n.tr("Configure voices…").rstrip(" …"),
         "zonos": i18n.tr("Install / repair Zonos"), "account": i18n.tr("API profile"), "voice": i18n.tr("Voice ID"),
-        "command": kind.command,
+        "add": i18n.tr("Add"), "library": i18n.tr("YouTube Library"), "menu": i18n.tr("Video"),
+        "cancel": i18n.tr("Cancel selected queued pipeline"), "command": kind.command,
     }
     cause, *remedy = (i18n.tr(sentence, **names) for sentence in (kind.cause, *kind.remedy))
     return Problem(i18n.tr(kind.title), cause, " ".join(remedy), kind.fix, kind.stuck)

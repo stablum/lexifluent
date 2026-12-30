@@ -571,12 +571,12 @@ it to see a panel in its details with:
 - what happened, such as **No internet connection** or **Disk is full**;
 - what it means and what you can do about it;
 - when Lexifluent tries again by itself, if a retry is scheduled;
-- a button that starts the remedy: **Try again now**, **Repair**,
-  **Open Settings**, **Configure AI providers…** or **Open on YouTube**.
+- if Lexifluent can start the remedy, a button for it: **Try again now**,
+  **Repair**, **Open Settings** or **Configure AI providers…**.
 
 A failed row carries the same short name. While a retry is scheduled, the row
-shows its time instead, unless waiting cannot help, such as when YouTube asks
-you to sign in. Hovering over the row shows the full explanation. Missing or
+shows its time instead, unless waiting cannot help, such as for a video that is
+only for signed-in viewers. Hovering over the row shows the full explanation. Missing or
 damaged subtitles are explained in the same way, and so are channels marked
 with **!** in the sidebar. The panel disappears during a new attempt. While it is
 shown, it takes the place of the chapter list if the video has no chapters.

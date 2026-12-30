@@ -189,5 +189,3 @@ class ProblemActionsMixin:
                 self._show_settings()
             case problems.Fix.PROVIDERS:
                 self._show_ai_providers()
-            case problems.Fix.YOUTUBE:
-                self._open_selected_url()

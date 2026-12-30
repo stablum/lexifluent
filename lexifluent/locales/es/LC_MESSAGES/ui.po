@@ -162,11 +162,11 @@ msgstr ""
 "Si aciertas por intuición, la respuesta se repasa antes. El tiempo de respuesta no afecta a la "
 "puntuación."
 
-#: lexifluent/library_problems.py:371
+#: lexifluent/library_problems.py:368
 msgid "A file could not be used"
 msgstr "No se pudo usar un archivo"
 
-#: lexifluent/library_problems.py:346
+#: lexifluent/library_problems.py:343
 msgid "A helper program is missing"
 msgstr "Falta un programa auxiliar"
 
@@ -190,7 +190,7 @@ msgstr ""
 "La IA no ha podido comprobar tu orden en este momento. También podría ser correcto, porque solo "
 "se ha comparado con las soluciones preparadas."
 
-#: lexifluent/library_problems.py:224
+#: lexifluent/library_problems.py:223
 msgid "AI credit has run out"
 msgstr "Crédito de IA agotado"
 
@@ -203,7 +203,7 @@ msgstr "No se pudo leer ni guardar la clave de IA"
 msgid "AI provider unavailable · next try: {time}. Your answer is saved."
 msgstr "Proveedor de IA no disponible · próximo intento: {time}. Tu respuesta está guardada."
 
-#: lexifluent/ai_profiles.py:58 lexifluent/library_gui.py:289 lexifluent/library_problems.py:431
+#: lexifluent/ai_profiles.py:58 lexifluent/library_gui.py:289 lexifluent/library_problems.py:428
 msgid "AI providers"
 msgstr "Proveedores de IA"
 
@@ -211,19 +211,19 @@ msgstr "Proveedores de IA"
 msgid "AI providers were changed elsewhere"
 msgstr "Los proveedores de IA se cambiaron en otro sitio"
 
-#: lexifluent/library_problems.py:256
+#: lexifluent/library_problems.py:255
 msgid "AI service did not answer"
 msgstr "El servicio de IA no responde"
 
-#: lexifluent/library_problems.py:231
+#: lexifluent/library_problems.py:230
 msgid "AI service has reached its limit"
 msgstr "Límite del servicio de IA"
 
-#: lexifluent/library_problems.py:241
+#: lexifluent/library_problems.py:240
 msgid "AI service refused access"
 msgstr "Acceso denegado por la IA"
 
-#: lexifluent/library_problems.py:248
+#: lexifluent/library_problems.py:247
 msgid "AI service rejected the request"
 msgstr "La IA rechazó la petición"
 
@@ -239,7 +239,7 @@ msgstr "Uso de IA"
 msgid "API key"
 msgstr "Clave de API"
 
-#: lexifluent/library_problems.py:434 lexifluent/library_voice_controls.py:146
+#: lexifluent/library_problems.py:431 lexifluent/library_voice_controls.py:146
 msgid "API profile"
 msgstr "Perfil de API"
 
@@ -280,12 +280,12 @@ msgstr ""
 "reportadas después. Abrir una ronda o reportar una pregunta antes de responder no suma actividad."
 " Las preguntas reportadas se excluyen de la tasa de aciertos. Se usa la fecha local."
 
-#: lexifluent/library_gui.py:291 lexifluent/library_problems.py:432 lexifluent/library_widgets.py:399
+#: lexifluent/library_gui.py:291 lexifluent/library_problems.py:429 lexifluent/library_widgets.py:399
 #: lexifluent/library_window_menus.py:112
 msgid "Activity trace"
 msgstr "Registro de actividad"
 
-#: lexifluent/library_gui.py:392
+#: lexifluent/library_gui.py:392 lexifluent/library_problems.py:432
 msgid "Add"
 msgstr "Añadir"
 
@@ -297,7 +297,7 @@ msgstr "Añadir un vídeo o un canal de YouTube"
 msgid "Add a profile above to get started."
 msgstr "Añade un perfil arriba para empezar."
 
-#: lexifluent/library_problems.py:226
+#: lexifluent/library_problems.py:225
 #, python-brace-format
 msgid "Add credit on the website of that service, or choose another service in {providers}."
 msgstr "Añade crédito en la web de ese servicio, o elige otro servicio en {providers}."
@@ -339,7 +339,7 @@ msgstr "Se añadió como componente sin evaluar. No se registró un error indepe
 msgid "Adding {title}…"
 msgstr "Añadiendo {title}…"
 
-#: lexifluent/library_problems.py:318
+#: lexifluent/library_problems.py:315
 msgid "Address not found on YouTube"
 msgstr "Dirección no encontrada en YouTube"
 
@@ -422,7 +422,7 @@ msgstr "Ya en cola o en proceso · {title}"
 msgid "An AI service makes the translations and chapters, and none has been chosen yet."
 msgstr "Un servicio de IA crea las traducciones y los capítulos, y todavía no se ha elegido ninguno."
 
-#: lexifluent/library_problems.py:365
+#: lexifluent/library_problems.py:362
 msgid "Another Lexifluent window or task is working with this library."
 msgstr "Otra ventana u otra tarea de Lexifluent está usando esta biblioteca."
 
@@ -430,7 +430,7 @@ msgstr "Otra ventana u otra tarea de Lexifluent está usando esta biblioteca."
 msgid "Another Lexifluent window saved different AI providers in the meantime."
 msgstr "Mientras tanto, otra ventana de Lexifluent guardó otros proveedores de IA."
 
-#: lexifluent/library_problems.py:372
+#: lexifluent/library_problems.py:369
 msgid "Another program is using a file that Lexifluent needs, or Lexifluent may not save there."
 msgstr "Otro programa está usando un archivo que Lexifluent necesita, o Lexifluent no puede guardar ahí."
 
@@ -608,11 +608,11 @@ msgstr "La mejor disponible"
 msgid "Bilingual chapters created · {count}"
 msgstr "Capítulos bilingües creados · {count}"
 
-#: lexifluent/library_problems.py:302
+#: lexifluent/library_problems.py:300
 msgid "Broadcast is not ready yet"
 msgstr "La emisión aún no está lista"
 
-#: lexifluent/library_problems.py:270
+#: lexifluent/library_problems.py:269
 msgid "Browser sign-in could not be read"
 msgstr "Sesión del navegador ilegible"
 
@@ -660,7 +660,7 @@ msgstr "Cancelar la operación actual"
 msgid "Cancel preparation"
 msgstr "Cancelar la preparación"
 
-#: lexifluent/library_window_menus.py:77
+#: lexifluent/library_problems.py:433 lexifluent/library_window_menus.py:77
 msgid "Cancel selected queued pipeline"
 msgstr "Cancelar el proceso seleccionado en cola"
 
@@ -727,7 +727,7 @@ msgstr "Canal añadido"
 msgid "Channel feed metadata"
 msgstr "Metadatos de los canales"
 
-#: lexifluent/library_problems.py:326
+#: lexifluent/library_problems.py:323
 msgid "Channel only partly checked"
 msgstr "Canal comprobado solo en parte"
 
@@ -787,18 +787,23 @@ msgid "Check table"
 msgstr "Comprobar tabla"
 
 #: lexifluent/library_problems.py:218
-msgid ""
-"Check that Wi-Fi is on or the network cable is plugged in, and that a website opens in your "
-"browser."
-msgstr ""
-"Comprueba que el wifi está encendido o el cable de red conectado, y que se abre alguna página en "
-"tu navegador."
+msgid "Check that Wi-Fi is on or the network cable is plugged in, then try again."
+msgstr "Comprueba que el wifi está encendido o el cable de red conectado y vuelve a intentarlo."
 
 #: lexifluent/library_problems.py:163
 msgid "Check that a speaker or headphones are connected and that the sound is on, then try again."
 msgstr ""
 "Comprueba que hay un altavoz o unos auriculares conectados y que el sonido está activado, y "
 "vuelve a intentarlo."
+
+#: lexifluent/library_problems.py:318
+#, python-brace-format
+msgid ""
+"Check the address for typing mistakes, then add it again with “{add}” on the {library} tab. For a"
+" channel, its @name is enough."
+msgstr ""
+"Comprueba que la dirección no tenga errores de escritura y vuelve a añadirla con «{add}» en la "
+"pestaña {library}. Para un canal basta su @nombre."
 
 #: lexifluent/ai_probe.py:100
 msgid "Check the local sign-in and subscription."
@@ -946,10 +951,19 @@ msgstr "Elige una cuenta en «{account}», rellena «{voice}» y vuelve a intent
 msgid "Choose an answer"
 msgstr "Elige una respuesta"
 
-#: lexifluent/library_problems.py:250
+#: lexifluent/library_problems.py:249
 #, python-brace-format
 msgid "Choose another model or service in {providers}, then try again."
 msgstr "Elige otro modelo u otro servicio en {providers} y vuelve a intentarlo."
+
+#: lexifluent/library_problems.py:87
+#, python-brace-format
+msgid ""
+"Choose another video. If Lexifluent keeps trying this one, stop that with “{cancel}” in the "
+"“{menu}” menu."
+msgstr ""
+"Elige otro vídeo. Si Lexifluent sigue intentándolo con este, detenlo con «{cancel}» en el menú "
+"«{menu}»."
 
 #: lexifluent/library_problems.py:90
 #, python-brace-format
@@ -1019,34 +1033,25 @@ msgstr "Clonar a partir de una grabación"
 msgid "Close"
 msgstr "Cerrar"
 
-#: lexifluent/library_problems.py:76
+#: lexifluent/library_problems.py:75
 #, python-brace-format
 msgid "Close Lexifluent, double-click {command} in the project folder, then reopen the app."
 msgstr ""
 "Cierra Lexifluent, haz doble clic en {command} en la carpeta del proyecto y vuelve a abrir la "
 "aplicación."
 
-#: lexifluent/library_problems.py:78
+#: lexifluent/library_problems.py:77
 #, python-brace-format
 msgid "Close Lexifluent, run {command} in the project folder, then reopen the app."
 msgstr "Cierra Lexifluent, ejecuta {command} en la carpeta del proyecto y vuelve a abrir la aplicación."
 
-#: lexifluent/library_problems.py:373
+#: lexifluent/library_problems.py:370
 msgid ""
 "Close programs that may be using it, such as a video player, then try again. Restarting the "
 "computer can help too."
 msgstr ""
 "Cierra los programas que puedan estar usándolo, como un reproductor de vídeo, y vuelve a "
 "intentarlo. Reiniciar el ordenador también puede ayudar."
-
-#: lexifluent/library_problems.py:272
-#, python-brace-format
-msgid ""
-"Close that browser completely and try again. If that does not help, choose Firefox or leave "
-"“{cookies}” empty in {settings}."
-msgstr ""
-"Cierra del todo ese navegador y vuelve a intentarlo. Si no ayuda, elige Firefox o deja vacío "
-"«{cookies}» en {settings}."
 
 #: lexifluent/library_practice_reminders.py:71
 #, python-brace-format
@@ -1167,7 +1172,7 @@ msgstr "Condicional · simple y compuesto"
 msgid "Configure AI providers…"
 msgstr "Configurar proveedores de IA…"
 
-#: lexifluent/library_practice_voices.py:31 lexifluent/library_problems.py:433
+#: lexifluent/library_practice_voices.py:31 lexifluent/library_problems.py:430
 msgid "Configure voices…"
 msgstr "Configurar voces…"
 
@@ -1188,7 +1193,7 @@ msgstr "Tabla de conjugación"
 msgid "Connecting or waiting for headers"
 msgstr "Conectando o esperando cabeceras"
 
-#: lexifluent/library_problems.py:379
+#: lexifluent/library_problems.py:376
 msgid "Connection was interrupted"
 msgstr "Conexión interrumpida"
 
@@ -1223,7 +1228,7 @@ msgstr "Conversacional"
 msgid "Conversations and plans"
 msgstr "Conversaciones y planes"
 
-#: lexifluent/library_problems.py:432 lexifluent/library_settings.py:151
+#: lexifluent/library_problems.py:429 lexifluent/library_settings.py:151
 msgid "Cookies from browser"
 msgstr "Cookies del navegador"
 
@@ -1543,7 +1548,7 @@ msgstr "Dirección"
 msgid "Disable automatic download"
 msgstr "Desactivar la descarga automática"
 
-#: lexifluent/library_problems.py:333
+#: lexifluent/library_problems.py:330
 msgid "Disk is full"
 msgstr "El disco está lleno"
 
@@ -1563,15 +1568,11 @@ msgstr "Ocultar la notificación"
 msgid "Dismiss notification (Escape)"
 msgstr "Ocultar la notificación (Esc)"
 
-#: lexifluent/library_problems.py:281
-msgid "Does your own YouTube account have permission?"
-msgstr "¿Tu propia cuenta de YouTube tiene permiso?"
-
 #: lexifluent/library_widgets.py:351
 msgid "Double-click a chapter to jump to that moment"
 msgstr "Haz doble clic en un capítulo para saltar a ese punto"
 
-#: lexifluent/library_problems.py:82
+#: lexifluent/library_problems.py:81
 #, python-brace-format
 msgid "Double-click {command} in the project folder, then open Lexifluent again."
 msgstr "Haz doble clic en {command} en la carpeta del proyecto y vuelve a abrir Lexifluent."
@@ -1584,7 +1585,7 @@ msgstr "Descargar y generar subtítulos ahora"
 msgid "Download or repair selected"
 msgstr "Descargar o reparar la selección"
 
-#: lexifluent/library_problems.py:342
+#: lexifluent/library_problems.py:339
 msgid "Download the video again."
 msgstr "Vuelve a descargar el vídeo."
 
@@ -2045,7 +2046,7 @@ msgstr "Evaluado"
 msgid "Grammar practice"
 msgstr "Práctica de gramática"
 
-#: lexifluent/library_problems.py:358
+#: lexifluent/library_problems.py:355
 msgid "Graphics card not available"
 msgstr "Tarjeta gráfica no disponible"
 
@@ -2182,7 +2183,7 @@ msgstr "Revisando las descargas filtradas…"
 msgid "Inspecting yields · {video_id}"
 msgstr "Verificando archivos generados · {video_id}"
 
-#: lexifluent/library_problems.py:434 lexifluent/library_voice_config.py:103
+#: lexifluent/library_problems.py:431 lexifluent/library_voice_config.py:103
 msgid "Install / repair Zonos"
 msgstr "Instalar o reparar Zonos"
 
@@ -2336,11 +2337,16 @@ msgstr "Omite «{block}». {reason}"
 msgid "Leave this much output level below clipping. Higher values are quieter."
 msgstr "Margen entre el nivel de salida y el de saturación. Los valores más altos reducen el volumen."
 
-#: lexifluent/library_problems.py:394
+#: lexifluent/library_problems.py:271
+#, python-brace-format
+msgid "Leave “{cookies}” empty in {settings} and save. Lexifluent works without an account."
+msgstr "Deja «{cookies}» vacío en {settings} y guarda. Lexifluent funciona sin cuenta."
+
+#: lexifluent/library_problems.py:391
 msgid "Let Lexifluent repair it. Only the missing parts are made again."
 msgstr "Deja que Lexifluent lo repare. Solo se vuelven a crear las partes que faltan."
 
-#: lexifluent/library_problems.py:271
+#: lexifluent/library_problems.py:270
 #, python-brace-format
 msgid "Lexifluent could not read your YouTube sign-in from the browser chosen in {settings}."
 msgstr "Lexifluent no ha podido leer tu sesión de YouTube del navegador elegido en {settings}."
@@ -2361,17 +2367,17 @@ msgstr ""
 "Lexifluent guarda las claves de los servicios de IA en el almacén de contraseñas de este "
 "ordenador, pero no se abrió o la clave ya no está allí."
 
-#: lexifluent/library_problems.py:399
+#: lexifluent/library_problems.py:396
 msgid "Lexifluent needs an update"
 msgstr "Hay que actualizar Lexifluent"
 
-#: lexifluent/library_problems.py:347
+#: lexifluent/library_problems.py:344
 msgid "Lexifluent needs the programs ffmpeg and mpv to prepare and play videos, and one was not found."
 msgstr ""
 "Lexifluent necesita los programas ffmpeg y mpv para preparar y reproducir vídeos, y no se ha "
 "encontrado uno de ellos."
 
-#: lexifluent/library_problems.py:414
+#: lexifluent/library_problems.py:411
 msgid "Lexifluent ran into an unexpected problem and could not finish this."
 msgstr "Lexifluent ha encontrado un problema inesperado y no ha podido terminar."
 
@@ -2385,11 +2391,11 @@ msgstr "No se pudo actualizar Lexifluent (código de salida {code})."
 msgid "Lexifluent will also try again by itself ({when})."
 msgstr "Lexifluent también volverá a intentarlo por sí solo ({when})."
 
-#: lexifluent/library_problems.py:405
+#: lexifluent/library_problems.py:402
 msgid "Library could not be read"
 msgstr "No se pudo leer la biblioteca"
 
-#: lexifluent/library_problems.py:364
+#: lexifluent/library_problems.py:361
 msgid "Library is in use"
 msgstr "La biblioteca está en uso"
 
@@ -2538,7 +2544,7 @@ msgstr "Entornos locales y cachés compartidas"
 msgid "Main and subordinate clause order"
 msgstr "Orden en oraciones principales y subordinadas"
 
-#: lexifluent/library_problems.py:335
+#: lexifluent/library_problems.py:332
 msgid "Make room, for example by removing videos you have finished watching, then try again."
 msgstr "Libera espacio, por ejemplo quitando vídeos que ya hayas visto, y vuelve a intentarlo."
 
@@ -2991,7 +2997,11 @@ msgstr "En este dispositivo"
 msgid "On disk"
 msgstr "En disco"
 
-#: lexifluent/library_problems.py:280
+#: lexifluent/library_problems.py:292
+msgid "Only for signed-in viewers"
+msgstr "Solo para usuarios con sesión iniciada"
+
+#: lexifluent/library_problems.py:278
 msgid "Only people with permission, such as members of the channel, may watch this video."
 msgstr "Solo las personas con permiso, como los miembros del canal, pueden ver este vídeo."
 
@@ -3034,10 +3044,6 @@ msgstr "Abierta"
 msgid "Open Settings"
 msgstr "Abrir los ajustes"
 
-#: lexifluent/library_problems.py:312
-msgid "Open it on YouTube to check. If it does not play there either, choose another video."
-msgstr "Ábrelo en YouTube para comprobarlo. Si allí tampoco se reproduce, elige otro vídeo."
-
 #: lexifluent/library_window_menus.py:130
 msgid "Open lexifluent"
 msgstr "Abrir lexifluent"
@@ -3046,7 +3052,7 @@ msgstr "Abrir lexifluent"
 msgid "Open library"
 msgstr "Abrir biblioteca"
 
-#: lexifluent/library_problems.py:26 lexifluent/library_window_menus.py:66
+#: lexifluent/library_window_menus.py:66
 msgid "Open on YouTube"
 msgstr "Abrir en YouTube"
 
@@ -3061,10 +3067,6 @@ msgstr "Abrir carpeta compartida de modelos"
 #: lexifluent/library_vocabulary.py:76
 msgid "Open source"
 msgstr "Abrir fuente"
-
-#: lexifluent/library_problems.py:321
-msgid "Open the channel or video in your browser and copy its address again."
-msgstr "Abre el canal o el vídeo en tu navegador y vuelve a copiar la dirección."
 
 #: lexifluent/library_workspaces.py:173
 msgid "Opening AI providers…"
@@ -3094,7 +3096,7 @@ msgstr "Operación cancelada"
 msgid "Optional local voice recording"
 msgstr "Grabación de voz local opcional"
 
-#: lexifluent/library_problems.py:86
+#: lexifluent/library_problems.py:85
 #, python-brace-format
 msgid "Or select a hosted transcription service in {providers}."
 msgstr "También puedes elegir un servicio de transcripción en línea en {providers}."
@@ -3322,7 +3324,7 @@ msgstr "Reproducir la aparición"
 msgid "Play selected"
 msgstr "Reproducir la selección"
 
-#: lexifluent/library_problems.py:354
+#: lexifluent/library_problems.py:351
 msgid "Play the video again. Does it still fail?"
 msgstr "Reproduce el vídeo otra vez. ¿Sigue fallando?"
 
@@ -3368,7 +3370,7 @@ msgstr "Plural"
 msgid "Possessives"
 msgstr "Posesivos"
 
-#: lexifluent/ai_profiles.py:225 lexifluent/library_gui.py:282 lexifluent/library_problems.py:433
+#: lexifluent/ai_profiles.py:225 lexifluent/library_gui.py:282 lexifluent/library_problems.py:430
 msgid "Practice"
 msgstr "Práctica"
 
@@ -4060,11 +4062,11 @@ msgstr "Reiniciar la práctica completa"
 msgid "Restart the computer and enter the key again in {providers}."
 msgstr "Reinicia el ordenador y vuelve a introducir la clave en {providers}."
 
-#: lexifluent/library_problems.py:360
+#: lexifluent/library_problems.py:357
 msgid "Restart the computer and try again."
 msgstr "Reinicia el ordenador y vuelve a intentarlo."
 
-#: lexifluent/library_problems.py:407
+#: lexifluent/library_problems.py:404
 msgid ""
 "Restart the computer and try again. If it keeps failing, ask someone who can help you to put back"
 " a backup. Lexifluent keeps recent ones in the folder “backups” of your library."
@@ -4202,7 +4204,7 @@ msgstr "Registros de ejecución"
 msgid "Run test"
 msgstr "Ejecutar prueba"
 
-#: lexifluent/library_problems.py:84
+#: lexifluent/library_problems.py:83
 #, python-brace-format
 msgid "Run {command} in the project folder, then open Lexifluent again."
 msgstr "Ejecuta {command} en la carpeta del proyecto y vuelve a abrir Lexifluent."
@@ -4404,7 +4406,7 @@ msgstr "Prefijo separable"
 msgid "Separable verbs"
 msgstr "Verbos separables"
 
-#: lexifluent/library_gui.py:288 lexifluent/library_problems.py:432
+#: lexifluent/library_gui.py:288 lexifluent/library_problems.py:429
 msgid "Settings"
 msgstr "Ajustes"
 
@@ -4458,15 +4460,6 @@ msgstr "Mostrar vídeos de los canales fijados"
 #: lexifluent/library_sentence_progress.py:37 lexifluent/library_verb_progress.py:37
 msgid "Shown"
 msgstr "Mostrado"
-
-#: lexifluent/library_problems.py:87
-#, python-brace-format
-msgid ""
-"Sign in to YouTube in your browser, then choose that browser under “{cookies}” in {settings} and "
-"save."
-msgstr ""
-"Inicia sesión en YouTube en tu navegador, elige después ese navegador en «{cookies}», en "
-"{settings}, y guarda."
 
 #: lexifluent/verb_practice.py:44
 msgid "Simple past · onvoltooid verleden tijd"
@@ -4544,7 +4537,7 @@ msgstr "Hay que volver a intentar algunas correcciones"
 msgid "Some files or folders were unavailable ({count})."
 msgstr "Algunos archivos o carpetas no estaban disponibles ({count})."
 
-#: lexifluent/library_problems.py:413
+#: lexifluent/library_problems.py:410
 msgid "Something went wrong"
 msgstr "Algo ha salido mal"
 
@@ -4586,7 +4579,7 @@ msgstr "Motor de voz"
 msgid "Speech preparation paused."
 msgstr "Preparación de voz en pausa."
 
-#: lexifluent/library_problems.py:359
+#: lexifluent/library_problems.py:356
 msgid "Speech recognition could not use the graphics card."
 msgstr "El reconocimiento de voz no ha podido usar la tarjeta gráfica."
 
@@ -4594,7 +4587,7 @@ msgstr "El reconocimiento de voz no ha podido usar la tarjeta gráfica."
 msgid "Speech translation complete"
 msgstr "Traducción del habla completada"
 
-#: lexifluent/library_problems.py:385
+#: lexifluent/library_problems.py:382
 msgid "Speech was not recognized"
 msgstr "No se reconoció la voz"
 
@@ -4790,11 +4783,11 @@ msgstr "Oraciones subordinadas"
 msgid "Subtitle backups and checkpoints"
 msgstr "Copias de seguridad y puntos de guardado de subtítulos"
 
-#: lexifluent/library_problems.py:392
+#: lexifluent/library_problems.py:389
 msgid "Subtitles are incomplete"
 msgstr "Subtítulos incompletos"
 
-#: lexifluent/library_problems.py:393
+#: lexifluent/library_problems.py:390
 msgid "Subtitles or chapters of this video are missing or damaged. The video itself is still there."
 msgstr "Faltan subtítulos o capítulos de este vídeo, o están dañados. El vídeo sigue ahí."
 
@@ -4852,7 +4845,7 @@ msgstr "Prueba superada."
 msgid "Test provider"
 msgstr "Probar proveedor"
 
-#: lexifluent/library_problems.py:243
+#: lexifluent/library_problems.py:242
 #, python-brace-format
 msgid "Test the service in {providers}. If the test fails, enter a new key or choose another service."
 msgstr ""
@@ -4886,7 +4879,7 @@ msgstr "Modelo de texto"
 msgid "Text model usage"
 msgstr "Uso de modelos de texto"
 
-#: lexifluent/ai_profiles.py:58 lexifluent/library_ai_routes.py:140 lexifluent/library_problems.py:431
+#: lexifluent/ai_profiles.py:58 lexifluent/library_ai_routes.py:140 lexifluent/library_problems.py:428
 msgid "Text provider order"
 msgstr "Orden de proveedores de texto"
 
@@ -4903,7 +4896,7 @@ msgstr "Síntesis de voz"
 msgid "Text type"
 msgstr "Tipo de texto"
 
-#: lexifluent/library_problems.py:232
+#: lexifluent/library_problems.py:231
 msgid ""
 "The AI service accepts no more work for now. Free services often have a limit per minute or per "
 "day."
@@ -4911,11 +4904,11 @@ msgstr ""
 "El servicio de IA no acepta más trabajo por ahora. Los servicios gratuitos suelen tener un límite"
 " por minuto o por día."
 
-#: lexifluent/library_problems.py:242
+#: lexifluent/library_problems.py:241
 msgid "The AI service did not accept the key or account that Lexifluent uses."
 msgstr "El servicio de IA no ha aceptado la clave o la cuenta que usa Lexifluent."
 
-#: lexifluent/library_problems.py:257
+#: lexifluent/library_problems.py:256
 msgid "The AI service is very busy or has a malfunction."
 msgstr "El servicio de IA está muy ocupado o tiene una avería."
 
@@ -4939,7 +4932,7 @@ msgstr ""
 msgid "The answer is still empty, or it is too long."
 msgstr "La respuesta aún está vacía o es demasiado larga."
 
-#: lexifluent/library_problems.py:249
+#: lexifluent/library_problems.py:248
 msgid "The chosen AI model could not handle this request, or it no longer exists."
 msgstr "El modelo de IA elegido no ha podido con esta petición, o ya no existe."
 
@@ -4947,11 +4940,11 @@ msgstr "El modelo de IA elegido no ha podido con esta petición, o ya no existe.
 msgid "The exercises need at least one voice to read aloud."
 msgstr "Los ejercicios necesitan al menos una voz para leer en voz alta."
 
-#: lexifluent/library_problems.py:406
+#: lexifluent/library_problems.py:403
 msgid "The file with your words and progress may be damaged. Your videos are still there."
 msgstr "Puede que el archivo con tus palabras y tu progreso esté dañado. Tus vídeos siguen ahí."
 
-#: lexifluent/library_problems.py:380
+#: lexifluent/library_problems.py:377
 msgid "The internet connection dropped, or the website took too long to answer."
 msgstr "Se ha cortado la conexión a Internet, o el sitio web ha tardado demasiado en responder."
 
@@ -4963,7 +4956,7 @@ msgstr "El idioma indicado corresponde a la grabación de referencia. El idioma 
 msgid "The listening audio is still being prepared."
 msgstr "El audio aún se está preparando."
 
-#: lexifluent/library_problems.py:327
+#: lexifluent/library_problems.py:324
 msgid ""
 "The live broadcasts of this channel could not be checked. Everything already in your library is "
 "still there."
@@ -4981,7 +4974,7 @@ msgstr ""
 "El servidor del modelo está saturado temporalmente. Inténtalo más tarde o selecciona "
 "openrouter/free."
 
-#: lexifluent/library_problems.py:311
+#: lexifluent/library_problems.py:309
 msgid "The owner may have removed or hidden this video, or it may not be shown in your country."
 msgstr "Puede que el propietario haya eliminado u ocultado este vídeo, o que no se muestre en tu país."
 
@@ -5009,7 +5002,7 @@ msgstr "El modelo seleccionado ya no aparece en la lista. Elige otro."
 msgid "The sentence you heard"
 msgstr "La frase que has oído"
 
-#: lexifluent/library_problems.py:386
+#: lexifluent/library_problems.py:383
 msgid ""
 "The speech could not be turned into good subtitles, for example because of music, silence or "
 "noise."
@@ -5049,11 +5042,11 @@ msgstr ""
 msgid "The transcription model accepted the test audio."
 msgstr "El modelo de transcripción aceptó el audio de prueba."
 
-#: lexifluent/library_problems.py:341
+#: lexifluent/library_problems.py:338
 msgid "The video is not on this computer, or no longer in the place where Lexifluent saved it."
 msgstr "El vídeo no está en este ordenador, o ya no está donde Lexifluent lo guardó."
 
-#: lexifluent/library_problems.py:353
+#: lexifluent/library_problems.py:350
 msgid "The video player, mpv, could not start or closed with an error."
 msgstr "El reproductor de vídeo, mpv, no ha podido iniciarse o se ha cerrado con un error."
 
@@ -5066,7 +5059,7 @@ msgstr "La voz no pudo grabar este texto."
 msgid "The {language} translation appears with the correction."
 msgstr "La traducción al {language} aparece con la corrección."
 
-#: lexifluent/library_problems.py:334
+#: lexifluent/library_problems.py:331
 msgid "There is not enough room on this computer to save the files."
 msgstr "En este ordenador no hay espacio suficiente para guardar los archivos."
 
@@ -5096,11 +5089,11 @@ msgstr ""
 msgid "This computer could not reach the internet."
 msgstr "Este ordenador no ha podido conectarse a Internet."
 
-#: lexifluent/library_problems.py:303
+#: lexifluent/library_problems.py:301
 msgid "This is a live broadcast or premiere. YouTube has to finish it and save the recording first."
 msgstr "Es una emisión en directo o un estreno. YouTube tiene que terminarlo y guardar antes la grabación."
 
-#: lexifluent/library_problems.py:400
+#: lexifluent/library_problems.py:397
 msgid "This library was last used with a newer version of Lexifluent."
 msgstr "Esta biblioteca se usó por última vez con una versión más reciente de Lexifluent."
 
@@ -5135,11 +5128,11 @@ msgstr ""
 msgid "This round · {mc} multiple-choice · {open} open"
 msgstr "Esta ronda · {mc} de opción múltiple · {open} abiertas"
 
-#: lexifluent/library_problems.py:381
+#: lexifluent/library_problems.py:378
 msgid "This usually passes by itself. If it keeps happening, check your internet connection."
 msgstr "Normalmente se pasa solo. Si sigue pasando, comprueba tu conexión a Internet."
 
-#: lexifluent/library_problems.py:258
+#: lexifluent/library_problems.py:257
 #, python-brace-format
 msgid "This usually passes by itself. If it takes long, choose another service in {providers}."
 msgstr "Normalmente se pasa solo. Si tarda mucho, elige otro servicio en {providers}."
@@ -5319,11 +5312,11 @@ msgstr "Volver a intentar"
 msgid "Try again now"
 msgstr "Volver a intentar ahora"
 
-#: lexifluent/library_problems.py:304
+#: lexifluent/library_problems.py:302
 msgid "Try again some time after the broadcast has ended."
 msgstr "Vuelve a intentarlo un tiempo después de que termine la emisión."
 
-#: lexifluent/library_problems.py:387
+#: lexifluent/library_problems.py:384
 msgid "Try again."
 msgstr "Vuelve a intentarlo."
 
@@ -5332,7 +5325,7 @@ msgstr "Vuelve a intentarlo."
 msgid "Try again. If it keeps failing, choose another voice with “{voices}” on the {practice} tab."
 msgstr "Vuelve a intentarlo. Si sigue fallando, elige otra voz con «{voices}» en la pestaña {practice}."
 
-#: lexifluent/library_problems.py:415
+#: lexifluent/library_problems.py:412
 #, python-brace-format
 msgid ""
 "Try again. If it keeps failing, show the technical details in the {trace} to someone who can help"
@@ -5603,7 +5596,7 @@ msgstr ""
 "Verbos\n"
 "Transformaciones en neerlandés"
 
-#: lexifluent/library_window_menus.py:60
+#: lexifluent/library_problems.py:432 lexifluent/library_window_menus.py:60
 msgid "Video"
 msgstr "Vídeo"
 
@@ -5629,11 +5622,11 @@ msgstr "Vídeo descargado"
 msgid "Video downloads"
 msgstr "Descargas de vídeo"
 
-#: lexifluent/library_problems.py:340
+#: lexifluent/library_problems.py:337
 msgid "Video file is missing"
 msgstr "Falta el archivo de vídeo"
 
-#: lexifluent/library_problems.py:279
+#: lexifluent/library_problems.py:277
 msgid "Video is not public"
 msgstr "El vídeo no es público"
 
@@ -5641,11 +5634,11 @@ msgstr "El vídeo no es público"
 msgid "Video metadata"
 msgstr "Metadatos de vídeo"
 
-#: lexifluent/library_problems.py:310
+#: lexifluent/library_problems.py:308
 msgid "Video not available on YouTube"
 msgstr "Vídeo no disponible en YouTube"
 
-#: lexifluent/library_problems.py:352
+#: lexifluent/library_problems.py:349
 msgid "Video player stopped"
 msgstr "El reproductor se ha detenido"
 
@@ -5697,7 +5690,7 @@ msgstr "Repaso de vocabulario: "
 msgid "Voice"
 msgstr "Voz"
 
-#: lexifluent/library_problems.py:434 lexifluent/library_voice_controls.py:147
+#: lexifluent/library_problems.py:431 lexifluent/library_voice_controls.py:147
 msgid "Voice ID"
 msgstr "ID de voz"
 
@@ -5754,11 +5747,11 @@ msgstr ""
 "Espera un poco y vuelve a intentarlo. Si sigue pasando, cierra Lexifluent y ábrelo otra vez para "
 "que pueda renovar su programa de descarga."
 
-#: lexifluent/library_problems.py:290
+#: lexifluent/library_problems.py:287
 msgid "Wait a while and try again. If you use a VPN, switch it off first."
 msgstr "Espera un rato y vuelve a intentarlo. Si usas una VPN, desactívala primero."
 
-#: lexifluent/library_problems.py:233
+#: lexifluent/library_problems.py:232
 #, python-brace-format
 msgid ""
 "Wait a while; a daily limit is usually gone the next day. To continue sooner, add another service"
@@ -5767,7 +5760,7 @@ msgstr ""
 "Espera un rato; un límite diario suele desaparecer al día siguiente. Para seguir antes, añade "
 "otro servicio en {providers}."
 
-#: lexifluent/library_problems.py:366
+#: lexifluent/library_problems.py:363
 msgid "Wait until it has finished, or close the other window, then try again."
 msgstr "Espera a que termine, o cierra la otra ventana, y vuelve a intentarlo."
 
@@ -5824,7 +5817,7 @@ msgstr "Bien comprendido"
 msgid "What is wrong?"
 msgstr "¿Qué está mal?"
 
-#: lexifluent/library_problems.py:41
+#: lexifluent/library_problems.py:40
 #, python-brace-format
 msgid "What you can do: {remedy}"
 msgstr "Qué puedes hacer: {remedy}"
@@ -5999,7 +5992,7 @@ msgstr "Pregunta de sí o no · inversión"
 msgid "Yield type"
 msgstr "Tipo de archivo"
 
-#: lexifluent/library_problems.py:329
+#: lexifluent/library_problems.py:326
 msgid "You do not have to do anything. The next check tries again."
 msgstr "No tienes que hacer nada. Se volverá a intentar en la próxima comprobación."
 
@@ -6017,7 +6010,7 @@ msgstr "Estás al día"
 msgid "YouTube ID {video_id}"
 msgstr "ID de YouTube {video_id}"
 
-#: lexifluent/library_gui.py:279
+#: lexifluent/library_gui.py:279 lexifluent/library_problems.py:432
 msgid "YouTube Library"
 msgstr "Biblioteca de YouTube"
 
@@ -6035,7 +6028,7 @@ msgid ""
 "fault."
 msgstr "YouTube no ha entregado lo que pedía Lexifluent. Pasa de vez en cuando y no es culpa tuya."
 
-#: lexifluent/library_problems.py:319
+#: lexifluent/library_problems.py:316
 msgid ""
 "YouTube found nothing at this address. It may contain a typing mistake, or the channel or video "
 "may be gone."
@@ -6048,29 +6041,29 @@ msgstr ""
 msgid "YouTube locale requested: {locale_name} · saved titles changed: {changed}"
 msgstr "Idioma solicitado a YouTube: {locale_name} · títulos guardados modificados: {changed}"
 
-#: lexifluent/library_problems.py:296
-msgid "YouTube shows this only to someone who is signed in, for example because of an age limit."
-msgstr "YouTube solo muestra esto a quien ha iniciado sesión, por ejemplo por un límite de edad."
+#: lexifluent/library_problems.py:293
+msgid ""
+"YouTube shows this only to someone who is signed in, for example because of an age limit. "
+"Lexifluent works without an account, so this is not available here."
+msgstr ""
+"YouTube solo muestra esto a quien ha iniciado sesión, por ejemplo por un límite de edad. "
+"Lexifluent funciona sin cuenta, así que aquí no está disponible."
 
-#: lexifluent/library_problems.py:287
+#: lexifluent/library_problems.py:284
 msgid "YouTube suspects a robot"
 msgstr "YouTube sospecha de un robot"
 
-#: lexifluent/library_problems.py:288
+#: lexifluent/library_problems.py:285
 msgid ""
 "YouTube suspects that a robot is using this internet connection, so it does not hand over this "
 "video for now."
 msgstr "YouTube sospecha que un robot usa esta conexión a Internet y por ahora no entrega este vídeo."
 
-#: lexifluent/library_problems.py:295
-msgid "YouTube wants you to sign in"
-msgstr "YouTube pide iniciar sesión"
-
 #: lexifluent/library_verb_forms.py:26
 msgid "Your Dutch verb form"
 msgstr "Tu forma verbal en neerlandés"
 
-#: lexifluent/library_problems.py:225
+#: lexifluent/library_problems.py:224
 msgid "Your account at the AI service has no credit left."
 msgstr "Tu cuenta en el servicio de IA se ha quedado sin crédito."
 

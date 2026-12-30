@@ -195,6 +195,8 @@ Raise and store errors in technical English, and never show them directly.
 [plain explanation](library.md#when-something-goes-wrong) when it is displayed.
 For a new kind of failure, add an entry to its ordered table, with a remedy that
 the user can carry out, and add the wording to `tests/test_library_problems.py`.
+Lexifluent works without a browser and without a Google login, so a remedy never
+sends the user to YouTube's website or to a sign-in there.
 The first matching entry wins, so put specific wordings before general ones.
 Set `video` on an entry whose wording means something else on the other pages, such
 as an HTTP 404 from YouTube.

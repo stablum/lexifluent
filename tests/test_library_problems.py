@@ -37,7 +37,8 @@ _WORDINGS = {
     ),
     "Video not available on YouTube": ("ERROR: [youtube] x: Video unavailable. This video is not available",),
     "Video is not public": ("ERROR: [youtube] x: Private video. Sign in if you've been granted access",),
-    "YouTube wants you to sign in": (
+    "Browser sign-in could not be read": ("ERROR: Failed to decrypt with DPAPI",),
+    "Only for signed-in viewers": (
         "ERROR: [youtube] x: Sign in to confirm your age. This video may be inappropriate for some users.",
     ),
     "YouTube suspects a robot": (
@@ -156,6 +157,17 @@ class ProblemTests(unittest.TestCase):
         self.assertEqual(problem.title, "No internet connection")
         self.assertEqual(problems.explain(f"Download failed for {title}: odd", title).title, "Something went wrong")
 
+    def test_remedies_stay_inside_the_app(self) -> None:
+        """Never send learners to a browser, YouTube's website or a sign-in, e.g. for an age limit."""
+
+        for kind in problems._KINDS:
+            with self.subTest(title=kind.title):
+                self.assertNotRegex(" ".join(kind.remedy), "(?i)browser|firefox|sign in|on YouTube")
+        remedy = problems.explain("ERROR: [youtube] x: Sign in to confirm your age").remedy
+        self.assertIn("“Cancel selected queued pipeline” in the “Video” menu", remedy)
+        remedy = problems.explain("ERROR: [youtube:tab] @x: HTTP Error 404: Not Found").remedy
+        self.assertIn("“Add” on the YouTube Library tab", remedy)
+
     def test_every_language_is_complete(self) -> None:
         """Translate each kind with real tab names and without technical text, e.g. in Dutch."""
 
@@ -182,7 +194,7 @@ class ProblemTests(unittest.TestCase):
         self.assertEqual(pipeline_text.status(retry).label, "Retry at Mon 15:42")
         self.assertEqual(pipeline_text.status(failed).label, "No internet connection")
         sign_in = problems.explain("Sign in to confirm your age")
-        self.assertEqual(pipeline_text.status(retry, sign_in).label, "YouTube wants you to sign in")
+        self.assertEqual(pipeline_text.status(retry, sign_in).label, "Only for signed-in viewers")
         robot = problems.explain("Sign in to confirm you're not a bot")
         self.assertEqual(pipeline_text.status(retry, robot).label, "Retry at Mon 15:42")
         self.assertNotRegex(robot.text(), "(?i)sign in|cookies|browser")

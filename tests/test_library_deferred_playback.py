@@ -461,11 +461,11 @@ class DeferredPlaybackTests(unittest.TestCase):
         self.assertTrue(panel.isHidden())
 
     def test_failed_task_opens_a_plain_box_beside_the_technical_trace(self) -> None:
-        """Explain work without a video row, e.g. a channel added while YouTube wants a sign-in."""
+        """Explain work without a video row, e.g. a channel added with an unreadable cookie setting."""
 
         window = self._window
         window.setAttribute(QtCore.Qt.WidgetAttribute.WA_DontShowOnScreen)
-        error = "ERROR: [youtube] x: Sign in to confirm your age"
+        error = "ERROR: Failed to decrypt with DPAPI"
 
         def run_task(label: str, task: library_workers.BackgroundTask) -> None:
             """Use a video lane without a video, e.g. like a cleanup."""
@@ -479,10 +479,10 @@ class DeferredPlaybackTests(unittest.TestCase):
                 task = (self._players if playback else self._tasks)[-1]
                 task.signals.failed.emit(error, "Traceback: controlled")
                 box = window.findChild(QtWidgets.QMessageBox)
-                self.assertEqual(box.text(), "YouTube wants you to sign in")
+                self.assertEqual(box.text(), "Browser sign-in could not be read")
                 self.assertIn("Cookies from browser", box.informativeText())
                 self.assertEqual(box.detailedText(), "")
-                self.assertIn("YouTube wants you to sign in", window.statusBar().currentMessage())
+                self.assertIn("Browser sign-in could not be read", window.statusBar().currentMessage())
                 trace = window._ui.trace.page.output
                 self.assertIn("Traceback: controlled", trace.toPlainText())
                 buttons = {button.text(): button for button in box.buttons()}
