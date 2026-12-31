@@ -146,6 +146,7 @@ def compatible(edits: list[api.Edit]) -> bool:
     separate = all(left[1] <= right[0] for left, right in pairwise(spans))
     return separate and len({(edit.original, edit.replacement) for edit in edits if edit.replacement.islower()}) <= 2
 
+
 class Rules:
     """Judge proposals against one immutable transcript and the names known from its video."""
 
@@ -270,6 +271,39 @@ class Rules:
         if initial_cap and (len(new_words) != 1 or distance > 1):
             return "capitalized repairs require one word and at most one letter change"
         return None
+
+    def missed_names(self, edits: list[api.Edit]) -> list[api.Edit]:
+        """Find approved misspellings of names that stayed elsewhere, e.g. Sovereign → Soverin approved in a later batch."""
+
+        by_cue: dict[int, list[api.Edit]] = {}
+        meanings: dict[str, dict[str, list[api.Edit]]] = {}
+        for edit in edits:
+            by_cue.setdefault(edit.cue, []).append(edit)
+            # An existing word can mean itself elsewhere, e.g. soeverein in a video about the company Soverin.
+            existing = edit.original.islower() and " " not in edit.original and not _unusual(edit.original)
+            if not existing and self._known_name(edit.original, edit.replacement):
+                meanings.setdefault(edit.original, {}).setdefault(edit.replacement, []).append(edit)
+        everywhere, missed = range(1, len(self.cues) + 1), []
+        for idx, cue in enumerate(self.cues, 1):
+            words, group = WORD.findall(cue.text), by_cue.get(idx, [])
+            for original, names in meanings.items():
+                if len(names) > 1:
+                    continue  # One spelling stood for two names, so it says nothing about a third place.
+                (name, known), = names.items()
+                # Quote the corrected line, because the misspelled one reads as proof of the wrong spelling.
+                example = self.cues[known[0].cue - 1].text.replace(original, name)
+                places = ", ".join(str(edit.cue) for edit in known[:5])
+                reason = (f"The name {name} was also misheard as {original!r} elsewhere in this video. "
+                          f"That is already corrected in cue {places}, for example: {example}")
+                count = len(original.split(" "))
+                for word in range(1, len(words) - count + 2):
+                    if " ".join(words[word - 1:word + count - 1]) != original:
+                        continue
+                    edit = known[0]._replace(cue=idx, word=word, context_reason=reason)
+                    if compatible([*group, edit]) and self.rejection(edit, everywhere) is None:
+                        group = [*group, edit]
+                        missed.append(edit)
+        return missed
 
     def refer_to_audio(self, edit: api.Edit, targets: range) -> api.Edit:
         """Send what text cannot settle to audio, e.g. half of a split word or gerouilleer → geroyeerd."""

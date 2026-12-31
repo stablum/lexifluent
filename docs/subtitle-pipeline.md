@@ -613,6 +613,13 @@ with local validation of the permitted edits:
   Names without such evidence stay as they were heard, for example `Koekel` for Google
   in a video whose page does not mention Google. Local files have no page, so only the
   transcript counts.
+  Because batches are reviewed separately, one can miss a name that another corrects. After
+  the last batch, the program therefore looks for the same misspelling in the rest of the
+  transcript and sends every place it finds to the independent check. When `Sovereign` →
+  `Soverin` is approved in one line, the other lines about that company follow, but a gold
+  Sovereign stays. An existing lowercase word, such as `soeverein`, is not looked up, nor is
+  a spelling that stood for two different names. This takes an extra request only when there
+  is such a place.
 - For a suspected two-to-one word error, Luna can request a short local audio
   check. The configured cached Whisper model decodes the cue without seeing the
   proposed text. A correction needs one confident match of the replacement
@@ -695,6 +702,7 @@ differently from the right one.
 Version `0.9.52` repairs two different errors in one cue, ordinary words at a sentence
 start and names that the video's page or the transcript confirms, and lets the audio
 answer a refusal over an unknown word.
+Version `0.9.53` carries an approved name to the lines where other batches missed it.
 Unfinished reviews from an older policy restart their audit using the stored
 original text. Completed older reviews remain cached until explicitly requested
 again. Logs give specific reasons for locally rejected edits and record

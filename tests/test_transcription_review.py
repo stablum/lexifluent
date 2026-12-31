@@ -562,6 +562,68 @@ class TranscriptionReviewTests(unittest.TestCase):
         api = self._run({"edits": []})
         self.assertNotIn("video", json.loads(api.call_args.args[1]["input"]))  # The file is gone, as for a local recording.
 
+    def test_an_approved_name_is_carried_to_cues_that_other_batches_missed(self) -> None:
+        """Ask once about every remaining Sovereign, keep the one that is an English word, and resume only that request."""
+
+        info = self._pair.archive.with_name("video.info.json")
+        info.write_text(json.dumps({"title": "De nieuwe Soverin Suite", "channel": "BNR"}), encoding="utf-8")
+        texts = ("Straks alles over Sovereign.", "In Londen betekent Sovereign vorst.", "Dit is Sovereign Mail.")
+        source = "".join(f"{idx}\n00:00:0{idx},000 --> 00:00:0{idx},900\n{text}\n\n" for idx, text in enumerate(texts, 1))
+        self._pair.sidecar.write_text(source, encoding="utf-8")
+        self._pair.sync_archive()
+        self._review = review.TranscriptionReview(self._pair, self._args, info=info)
+        found = {"edits": [edit(cue=3, word=3, original="Sovereign", replacement="Soverin")]}
+        with mock.patch.object(review, "BATCH_CUES", 2):
+            self._review.begin()
+            with self.assertRaisesRegex(RuntimeError, "offline"):
+                self._run({"edits": []}, found, verdict(), RuntimeError("offline"))
+            self.assertEqual(self._pair.sidecar.read_text(encoding="utf-8"), source)
+            decisions = [{"index": idx, "approve": idx == 1, "reason": "Checked."} for idx in (1, 2)]
+            api = self._run({"decisions": decisions})
+        sent = json.loads(api.call_args.args[1]["input"])
+        self.assertEqual((sent["editable_cues"], [cue["cue"] for cue in sent["cues"]]), ([1, 2], [1, 2, 3]))
+        self.assertEqual([(item["cue"], item["word"]) for item in sent["candidates"]], [(1, 4), (2, 4)])
+        self.assertIn("corrected in cue 3, for example: Dit is Soverin Mail.", sent["candidates"][0]["context_reason"])
+        corrected = source.replace("over Sovereign", "over Soverin").replace("is Sovereign", "is Soverin")
+        for path in self._pair:
+            self.assertEqual(path.read_text(encoding="utf-8"), corrected)
+
+    def test_a_carried_name_survives_a_failed_publication(self) -> None:
+        """Save the extra corrections first, so half a publication is recognized and nothing is asked twice."""
+
+        texts = ("Dat is OpenAI.", "Weer bij OpenAI dus.", "Ook bij Openair dan.", "Een betaald Openair dus.")
+        source = "".join(f"{idx}\n00:00:0{idx},000 --> 00:00:0{idx},900\n{text}\n\n" for idx, text in enumerate(texts, 1))
+        info = self._pair.archive.with_name("video.info.json")
+        info.write_text(json.dumps({"title": "Weg bij OpenAI", "channel": "BNR"}), encoding="utf-8")
+        self._pair.sidecar.write_text(source, encoding="utf-8")
+        self._pair.sync_archive()
+        self._review = review.TranscriptionReview(self._pair, self._args, info=info)
+        self._review.begin()
+        with (mock.patch.object(subtitle_files.SubtitlePair, "sync_archive", side_effect=OSError("File locked")),
+              self.assertRaisesRegex(OSError, "File locked")):
+            self._run({"edits": [edit(cue=3, word=3, original="Openair", replacement="OpenAI")]}, verdict(), verdict())
+        self._run()
+        for path in self._pair:
+            self.assertEqual(path.read_text(encoding="utf-8"), source.replace("Openair", "OpenAI"))
+
+    def test_only_an_unambiguous_name_is_looked_up_elsewhere(self) -> None:
+        """Skip corrected places, other spellings, ordinary words and a spelling that stood for two names."""
+
+        cues = [srt.SubtitleCue(0, 1000, text) for text in (
+            "Met Sovereign en Sovereign erbij.", "Een sovereign munt met Suverance.", "Dat is Sovereign, zei men lijden.", "Met leiden verder.")]
+        judge = rules.Rules(cues, ["Soverin", "Severin"])
+        name = review_api.Edit(**edit(cue=1, word=2, original="Sovereign", replacement="Soverin"))
+        word = review_api.Edit(**edit(cue=3, word=6, original="leiden", replacement="lijden"))
+        self.assertEqual([(item.cue, item.word) for item in judge.missed_names([name, word])], [(1, 4), (3, 3)])
+        self.assertEqual(judge.missed_names([name, name._replace(cue=3, word=3, replacement="Severin")]), [])
+        self.assertEqual(judge.missed_names([word]), [])
+        for original, texts, carried in (("soeverein", ["Met soeverein werken", "Een soeverein land"], []),
+                                         ("soverijn", ["Met soverijn werken", "Ook soverijn proberen"], [2])):
+            with self.subTest(original=original):
+                judge = rules.Rules([srt.SubtitleCue(0, 1000, text) for text in texts], ["Soverin"])
+                name = review_api.Edit(**edit(word=2, original=original, replacement="Soverin"))
+                self.assertIsNone(judge.rejection(name, range(1, 2)))
+                self.assertEqual([item.cue for item in judge.missed_names([name])], carried)
     def test_audio_can_overturn_a_refusal_of_an_unknown_word(self) -> None:
         """Ask again with the local sound as evidence, but only for a form that Dutch hardly has."""
 

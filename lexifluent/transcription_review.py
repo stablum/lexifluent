@@ -9,12 +9,12 @@ import argparse
 import json
 import re
 from collections import Counter, deque
-from collections.abc import Generator
+from collections.abc import Collection, Generator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from contextvars import copy_context
 from functools import cached_property
-from itertools import islice
+from itertools import batched, islice
 from pathlib import Path
 
 from lexifluent import i18n
@@ -69,7 +69,7 @@ class TranscriptionReview:
         self._configure()
         source = self._pair.sidecar.read_text(encoding="utf-8-sig")
         state = {"source": source, "next_cue": 1, "edits": [], "formatting": [],
-                 "audio_checks": {}, "policy": self._policy(), "video": video_names.context(self._info)}
+                 "audio_checks": {}, "names_carried": False, "policy": self._policy(), "video": video_names.context(self._info)}
         archive_source = self._pair.archive.read_text(encoding="utf-8-sig")
         if archive_source != source:
             state["previous_archive"] = archive_source  # Explicit fresh review chooses the playback copy.
@@ -114,15 +114,38 @@ class TranscriptionReview:
                     print(f"Transcription cue {change.cue}: {change.original!r} → {change.replacement!r}", flush=True)
                 edits.extend(batch)
                 formatting.extend(fmt_batch)
-                state.update(next_cue=targets.stop, edits=[edit._asdict() for edit in edits],
-                             formatting=[fmt._asdict() for fmt in formatting])
-                self._save(state)
+                state["next_cue"] = targets.stop
+                self._checkpoint(state, edits, formatting)
                 progress.emit(progress.Stage.TRANSCRIBING, 1.0, i18n.tr(
                     "Checking transcription · {done}/{total} cues",
                     done=targets.stop - 1, total=len(cues),
                 ))
+        if not state.get("names_carried"):
+            edits.extend(self._carry_names(judge, edits, state))
+            state["names_carried"] = True
+            self._checkpoint(state, edits, formatting)
         self._publish(source, edits, formatting)
         return bool(edits or formatting)
+
+    def _checkpoint(self, state: dict, edits: list[api.Edit], formatting: list[api.FormatEdit]) -> None:
+        """Save accepted changes together with the progress they belong to, e.g. after every batch."""
+
+        state.update(edits=[edit._asdict() for edit in edits], formatting=[fmt._asdict() for fmt in formatting])
+        self._save(state)
+
+    def _carry_names(self, judge: rules.Rules, edits: list[api.Edit], state: dict) -> list[api.Edit]:
+        """Verify an approved name wherever other batches left the same misspelling, e.g. Sovereign → Soverin."""
+
+        missed, carried = judge.missed_names(edits), []
+        for cues in batched(dict.fromkeys(edit.cue for edit in missed), state["policy"]["batch_cues"]):
+            part = [edit for edit in missed if edit.cue in cues]
+            for edit in part:
+                print(f"Proposed transcription cue {edit.cue}: {edit.original!r} → {edit.replacement!r} (approved elsewhere)", flush=True)
+            verified = self._requests.verify(part, self._document(judge, state["video"], cues), {})
+            for edit in verified:
+                print(f"Transcription cue {edit.cue}: {edit.original!r} → {edit.replacement!r}", flush=True)
+            carried.extend(verified)
+        return carried
 
     def _load(self) -> tuple[dict, rules.Rules, list[api.Edit], list[api.FormatEdit]]:
         """Revalidate checkpoints and unchanged inputs; e.g. resume after the first copy was published."""
@@ -145,7 +168,7 @@ class TranscriptionReview:
             raise RuntimeError("Primary subtitles changed during review; preserved external edits. Use --force-transcription-review.")
         if state["policy"] != self._policy():
             state["previous_result"] = sidecar  # Retain a partial publication while the new policy is pending.
-            state.update(next_cue=1, edits=[], formatting=[], audio_checks={}, policy=self._policy(),
+            state.update(next_cue=1, edits=[], formatting=[], audio_checks={}, names_carried=False, policy=self._policy(),
                          video=video_names.context(self._info))
             judge, edits, formatting = rules.Rules(cues, state["video"].get("names", ())), [], []
             self._save(state)
@@ -249,11 +272,16 @@ class TranscriptionReview:
         return [self._propose(judge, video, part) for part in (range(targets.start, mid), range(mid, targets.stop))]
 
     def _propose(self, judge: rules.Rules, video: dict, targets: range) -> api.Proposal:
-        """Send immutable chronological cues with read-only neighbors for context."""
+        """Ask for corrections of one batch, e.g. cues 41 to 80."""
 
-        context = range(max(1, targets.start - CONTEXT_CUES), min(len(judge.cues) + 1, targets.stop + CONTEXT_CUES))
+        return self._requests.propose(self._document(judge, video, targets), targets)
+
+    def _document(self, judge: rules.Rules, video: dict, targets: Collection[int]) -> dict:
+        """Build immutable chronological cues with read-only neighbors for context, e.g. around scattered names."""
+
+        nearby = {idx + shift for idx in targets for shift in range(-CONTEXT_CUES, CONTEXT_CUES + 1)}
         entries = []
-        for idx in context:
+        for idx in sorted(nearby.intersection(range(1, len(judge.cues) + 1))):
             text = judge.cues[idx - 1].text
             words = rules.WORD.findall(text)  # Word indexes are one-based positions in this list.
             rare = judge.rare_words(idx) if self._requests.dutch else []
@@ -261,7 +289,7 @@ class TranscriptionReview:
         document = {"language": self._args.language, "cues": entries, "editable_cues": list(targets)}
         if video and self._requests.dutch:  # Other languages get no word corrections, so names cannot help there.
             document = {"video": {**video, "names": judge.names}, **document}
-        return self._requests.propose(document, targets)
+        return document
 
     def _approve(self, judge: rules.Rules, proposal: api.Proposal,
                  audio_checks: dict[str, str | None]) -> tuple[list[api.Edit], list[api.FormatEdit]]:
