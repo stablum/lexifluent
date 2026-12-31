@@ -85,7 +85,7 @@ oefenvormen en kies een datum in de activiteitenkalender.
     </td>
     <td width="50%" valign="top">
       <strong>Voortgang van het oefenen</strong><br>
-      <a href="docs/screenshots/practice-progress.png"><img src="docs/screenshots/practice-progress.png" alt="Totale oefenscore per dag, met tabbladen voor de voortgang per soort oefening"></a>
+      <a href="docs/screenshots/practice-progress.png"><img src="docs/screenshots/practice-progress.png" alt="Totale oefenscore per dag met een vloeiende trendlijn, en tabbladen voor de voortgang per soort oefening"></a>
     </td>
   </tr>
 </table>

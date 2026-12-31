@@ -79,7 +79,7 @@ choose a date in the activity calendar.
     </td>
     <td width="50%" valign="top">
       <strong>Practice progress</strong><br>
-      <a href="docs/screenshots/practice-progress.png"><img src="docs/screenshots/practice-progress.png" alt="Overall practice score plotted by day with tabs for detailed progress by exercise type"></a>
+      <a href="docs/screenshots/practice-progress.png"><img src="docs/screenshots/practice-progress.png" alt="Overall practice score plotted by day with a smoothed trend line, and tabs for detailed progress by exercise type"></a>
     </td>
   </tr>
 </table>

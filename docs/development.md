@@ -79,6 +79,8 @@ and quiz question, and reopening Practice from the tray while maximized.
 Activity tests exercise real SQLite answers,
 both directions, mistakes, idempotency, reported/unanswered questions, local
 answer dates, zero days, streaks, and native calendar navigation.
+Trend tests check the smoothed practice score on synthetic histories: breaks,
+daily noise over slow progress, days with few answers, and the 0–100% limits.
 Practice-flow tests cover automatic start/resume, stable answer positions,
 double-click and held-key guards, card/answer/keyboard continuation, explanations
 and reports, settings-entry isolation, round completion, healthy empty states,

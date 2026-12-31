@@ -92,7 +92,7 @@ d’activité.
     </td>
     <td width="50%" valign="top">
       <strong>Progression de l’entraînement</strong><br>
-      <a href="docs/screenshots/practice-progress.png"><img src="docs/screenshots/practice-progress.png" alt="Score global d’entraînement jour par jour, avec des onglets pour la progression détaillée par type d’exercice"></a>
+      <a href="docs/screenshots/practice-progress.png"><img src="docs/screenshots/practice-progress.png" alt="Score global d’entraînement jour par jour avec une courbe de tendance lissée, et des onglets pour la progression détaillée par type d’exercice"></a>
     </td>
   </tr>
 </table>

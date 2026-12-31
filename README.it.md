@@ -89,7 +89,7 @@ tutti i tipi di esercizio e scegli una data nel calendario delle attività.
     </td>
     <td width="50%" valign="top">
       <strong>Progressi negli esercizi</strong><br>
-      <a href="docs/screenshots/practice-progress.png"><img src="docs/screenshots/practice-progress.png" alt="Punteggio complessivo degli esercizi giorno per giorno, con schede per i progressi dettagliati di ogni tipo di esercizio"></a>
+      <a href="docs/screenshots/practice-progress.png"><img src="docs/screenshots/practice-progress.png" alt="Punteggio complessivo degli esercizi giorno per giorno con una linea di tendenza smussata, e schede per i progressi dettagliati di ogni tipo di esercizio"></a>
     </td>
   </tr>
 </table>

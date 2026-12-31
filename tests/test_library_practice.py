@@ -828,6 +828,9 @@ class PracticeViewTests(unittest.TestCase):
         self.assertIn("100.0%", overall._latest.text())
         self.assertIn("8 graded answers · 2 practice types (75.0%)", overall._chart._hits[0][1])
         self.assertIn("Word quiz · Dutch → English · 75.0% · 4 graded answers", overall._chart._hits[0][1])
+        scores, trend = overall._chart._series
+        self.assertEqual([point[0] for point in trend["points"]], [point[0] for point in scores["points"]])
+        self.assertIn("Smoothed trend\nEstimated from the surrounding practice days (", overall._chart._hits[-1][1])
         self.dialog._progress_tabs.setCurrentWidget(self.dialog._progress)
         self.app.processEvents()
         accuracy = self.dialog._progress._accuracy

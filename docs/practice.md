@@ -704,6 +704,14 @@ and reported answers are excluded. A grade that arrives later updates the
 local day the answer was submitted. The mix of exercises and their difficulty
 can vary from day to day, so use the breakdown when comparing scores.
 
+The **Smoothed trend** estimates your level behind these daily ups and downs. It
+appears from the second practice day, runs through days without practice, and shows
+its value for each day on hover. Days with more answers and more practice types weigh more, so
+100% on a single answer barely moves it. The curve uses the days before and after
+each date (a Kalman filter followed by a backward smoothing pass), so new answers
+can still adjust its recent part. It is only a reading aid: review
+scheduling does not use it.
+
 **Progress → Vocabulary** shows daily accuracy separately by direction, for Sound alike and for Word dictation,
 cumulative distinct words encountered, actual presentation and answer counts,
 correct/incorrect totals, median response time, due reviews, and a study-day

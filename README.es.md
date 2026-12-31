@@ -89,7 +89,7 @@ todos los tipos de ejercicio y elige una fecha en el calendario de actividad.
     </td>
     <td width="50%" valign="top">
       <strong>Progreso de la práctica</strong><br>
-      <a href="docs/screenshots/practice-progress.png"><img src="docs/screenshots/practice-progress.png" alt="Puntuación general de la práctica día a día, con pestañas para el progreso detallado por tipo de ejercicio"></a>
+      <a href="docs/screenshots/practice-progress.png"><img src="docs/screenshots/practice-progress.png" alt="Puntuación general de la práctica día a día con una línea de tendencia suavizada, y pestañas para el progreso detallado por tipo de ejercicio"></a>
     </td>
   </tr>
 </table>

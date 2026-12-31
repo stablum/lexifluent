@@ -290,6 +290,8 @@ High-level groups:
 | `lexifluent.library_practice_reminders` | Daily eligibility, persisted snooze deadlines, reminder settings, and the inline practice section. |
 | `lexifluent.practice_activity` | Shared submitted-answer/day accounting, zero-filled rolling week, and habit streaks. |
 | `lexifluent.library_practice_activity` | Shared weekly bar chart and a native calendar with selected-day details. |
+| `lexifluent.practice_score`, `practice_trend` | Daily score across practice types, and its smoothed trend: a NumPy Kalman filter and RTS smoother with a fading slope, where the evidence of a day sets its weight. |
+| `lexifluent.library_practice_progress` | Native dated line chart shared by the progress pages, and the Overall and Vocabulary pages. |
 | `lexifluent.library_practice_controls` | Answer targets, guarded mouse/keyboard continuation, and `AnswerField`, which gives every written answer box the keys typed elsewhere in its window. |
 | `lexifluent.exercise_options` | Saved options of each exercise, and which options its open round began with, so that a later change resizes or replaces the round. |
 | `lexifluent.practice_resize` | Drops or adds unanswered questions in an open round of any exercise with a number of questions. |

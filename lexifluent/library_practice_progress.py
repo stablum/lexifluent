@@ -19,6 +19,7 @@ from lexifluent import language_pairs
 from lexifluent import practice
 from lexifluent import practice_score
 from lexifluent import practice_stats
+from lexifluent import practice_trend
 from lexifluent import library_practice_tables as tables
 
 
@@ -40,7 +41,10 @@ class TrendChart(QtWidgets.QWidget):
         self.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Expanding)
 
     def set_series(self, series: list[dict]) -> None:
-        """Use actual observations rather than invented zero days; e.g. no practice yesterday is a gap."""
+        """Use actual observations rather than invented zero days; e.g. no practice yesterday is a gap.
+
+        A series with `"curve": True` is an estimate, drawn as one solid line without dots, e.g. a smoothed trend.
+        """
 
         self._series = []
         for line in series:
@@ -87,8 +91,9 @@ class TrendChart(QtWidgets.QWidget):
                              QtCore.Qt.AlignmentFlag.AlignRight, dates[-1])
         legend_x = 18
         for series_idx, series in enumerate(self._series):
+            curve = series.get("curve", False)
             pen = QtGui.QPen(library_theme.color(series["color"]), 2.5)
-            if series_idx:
+            if series_idx and not curve:
                 pen.setStyle(QtCore.Qt.PenStyle.DashLine)
             painter.setPen(pen)
             painter.drawText(legend_x, 46, series["label"])
@@ -104,7 +109,8 @@ class TrendChart(QtWidgets.QWidget):
                 else:
                     path.lineTo(point)
                 prev = stamp
-                painter.drawEllipse(point, 3.5, 3.5)
+                if not curve:
+                    painter.drawEllipse(point, 3.5, 3.5)
                 self._hits.append((point, f"{day} · {series['label']}\n{hint}"))
             painter.drawPath(path)
 
@@ -121,7 +127,7 @@ class TrendChart(QtWidgets.QWidget):
 
 
 class OverallProgress(QtWidgets.QWidget):
-    """Plot the daily score across all practice modes, with each point's sample on hover."""
+    """Plot the daily score across all practice modes and its trend, with each point's sample on hover."""
 
     def __init__(self, db) -> None:
         """Read only saved grades, e.g. opening Overall leaves resumable rounds alone."""
@@ -134,7 +140,8 @@ class OverallProgress(QtWidgets.QWidget):
         self._chart = TrendChart(i18n.tr('Daily practice score'), True, connect_gaps=False)
         note = QtWidgets.QLabel(i18n.tr(
             'Each practice type with graded answers contributes equally to the day’s score. '
-            'Partial credit counts where available. Hover a point to see the types and answer counts.',
+            'Partial credit counts where available. Hover a point to see the types and answer counts. '
+            'The smoothed trend also covers days without practice and gives days with few answers less weight.',
         ))
         note.setObjectName("settingsNote")
         note.setWordWrap(True)
@@ -164,7 +171,11 @@ class OverallProgress(QtWidgets.QWidget):
             score = i18n.number(latest.score, '.1%')
             self._latest.setText(i18n.tr('Latest score · {day} · {score}', day=day, score=score))
         self._latest.setVisible(bool(history))
-        self._chart.set_series([{"label": i18n.tr('Overall'), "color": "#66d9ef", "points": points}])
+        series = [{"label": i18n.tr('Overall'), "color": "#66d9ef", "points": points}]
+        hint = i18n.tr('Estimated from the surrounding practice days')
+        if trend := [(day.isoformat(), level * 100, hint) for day, level in practice_trend.smooth(history)]:
+            series.append({"label": i18n.tr('Smoothed trend'), "color": "#ffd166", "points": trend, "curve": True})
+        self._chart.set_series(series)
 
 
 class ProgressPanel(QtWidgets.QWidget):

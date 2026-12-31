@@ -88,7 +88,7 @@ Sieh dir gespeicherte Wörter im Zusammenhang an, verfolge deine Tageswertung
     </td>
     <td width="50%" valign="top">
       <strong>Fortschritt beim Üben</strong><br>
-      <a href="docs/screenshots/practice-progress.png"><img src="docs/screenshots/practice-progress.png" alt="Gesamtwertung der Übungen pro Tag mit Registerkarten für den genauen Fortschritt je Übungsart"></a>
+      <a href="docs/screenshots/practice-progress.png"><img src="docs/screenshots/practice-progress.png" alt="Gesamtwertung der Übungen pro Tag mit geglätteter Trendlinie und Registerkarten für den genauen Fortschritt je Übungsart"></a>
     </td>
   </tr>
 </table>
