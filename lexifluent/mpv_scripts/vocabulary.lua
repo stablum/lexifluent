@@ -195,7 +195,7 @@ local function layout(track_idx, cue_idx, w, h)
             local x, d = left + word.x, word.d
             result[#result + 1] = {track = track_idx, cue = cue_idx, token = word.idx,
                 x = x - d.dx, y = y, size = size, font = font, tint = color(style.color),
-                display = word.token.display, alpha = alpha, clickable = word.token['end'] > word.token.start,
+                display = word.token.display, word = word.token.word, alpha = alpha, clickable = word.token.word ~= '',
                 x0 = x - 2, x1 = x + d.width + 2,
                 y0 = y + d.dy - 3, y1 = y + d.dy + d.height + 4}
         end
@@ -289,7 +289,7 @@ local function click(e)
         if existing.screen == screen and existing.key == key then row = existing; break end
     end
     if not row then
-        row = {key = key, screen = screen, word = hovered.display, tint = selected_tints[key] or next_tint()}
+        row = {key = key, screen = screen, word = hovered.word, tint = selected_tints[key] or next_tint()}
         rows[#rows + 1] = row
     end
     selected_tints[key] = row.tint

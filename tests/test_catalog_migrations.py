@@ -98,7 +98,7 @@ class CatalogMigrations(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT value FROM settings WHERE key='language'").fetchone()[0], "nl")
         self.assertEqual(self.db.setting("language", ""), "nl")
         with self.db._connect() as conn:
-            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 12)
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 13)
             self.assertFalse(conn.execute("PRAGMA foreign_key_check").fetchall())
 
     def test_v5_adds_unpublished_order_storage_once(self) -> None:
@@ -236,6 +236,31 @@ class CatalogMigrations(unittest.TestCase):
             with self.assertRaises(sqlite3.IntegrityError):
                 conn.execute(insert.replace("'new'", "'typed'").replace("word_dictation", "to_reference"))
 
+    def test_v12_takes_punctuation_off_saved_terms(self) -> None:
+        """Merge spellings of one term but leave a removed one alone, e.g. foto’s joins foto's and `toch waar?` loses its mark."""
+
+        self.db.initialize()
+        with self.db._connect() as conn:
+            conn.execute("INSERT INTO vocab_sources VALUES(1,'youtube:a','a','Video','https://youtu.be/a','a.mkv')")
+            for idx, term in enumerate(("foto's", "foto’s", "toch waar?", "nietwaar?", "zo’n vaart lopen"), 1):
+                conn.execute("INSERT INTO vocab_words VALUES(?,'nl',?)", (idx, term))
+                conn.execute("INSERT INTO vocab_lookups(id,cache_key,word_id,context_json,model,reasoning,prompt_version,state,meaning,"
+                             "lemma,lemma_norm,lemma_meaning,ambiguous,updated_at) "
+                             "VALUES(?,?,?,'{}','fixture','',4,'ready','x',?,?,'x',0,1)", (idx, f"key{idx}", idx, term, term))
+                conn.execute("INSERT INTO vocab_clicks VALUES(?,?,1,?,'x',1,1,0,1000,0,1)", (idx, f"event{idx}", idx))
+                conn.execute("INSERT INTO practice_questions(id,lookup_id,direction,body_json,validation_json,model,reasoning,prompt_version,created_at) "
+                             "VALUES(?,?,'to_learning','{}','{}','fixture','',1,1)", (idx, idx))
+            conn.execute("INSERT INTO vocab_exclusions VALUES('nl','nietwaar?','Misheard','[]','{}',1)")
+            conn.execute("PRAGMA user_version=12")
+        self.db.initialize()
+        self.assertEqual({row["normalized"]: row["clicks"] for row in self.db.vocab.summary()},
+                         {"foto's": 2, "toch waar": 1, "zo'n vaart lopen": 1})
+        with self.db._connect() as conn:
+            # A renamed term keeps its word id, which saved exercises refer to.
+            self.assertEqual([row[0] for row in conn.execute("SELECT word_id FROM vocab_lookups ORDER BY id")], [1, 1, 3, 4, 5])
+            retired = conn.execute("SELECT id FROM practice_questions WHERE flagged_at IS NOT NULL").fetchall()
+            self.assertEqual([row[0] for row in retired], [3])
+
     def test_shipped_catalogs_converge_with_fresh_schema(self) -> None:
         """Upgrade shipped schemas, e.g. a v3 catalog with no individual video list."""
 
@@ -352,7 +377,7 @@ class CatalogMigrations(unittest.TestCase):
                 self.db.initialize()
         with closing(sqlite3.connect(self.path)) as conn:
             self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 0)
-            conn.execute("PRAGMA user_version = 13")
+            conn.execute("PRAGMA user_version = 14")
         with self.assertRaisesRegex(RuntimeError, "requires a newer lexifluent"):
             self.db.initialize()
         self.assertEqual(self.db.setting("language", ""), "nl")

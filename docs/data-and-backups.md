@@ -109,7 +109,9 @@ exercises their own blocks. It renumbers the blocks in questions, open rounds, a
 unfinished drafts, and keeps every recorded score. Schema 11 allows rounds of
 [conjugation tables](practice.md#conjugation-table) and keeps all earlier verb rounds.
 Schema 12 allows questions, rounds and review dates of [Word dictation](practice.md#word-dictation)
-and keeps all earlier word rounds.
+and keeps all earlier word rounds. Schema 13 takes sentence punctuation and curly apostrophes out of
+saved [terms](library.md#complete-terms). Spellings that become the same term share one entry and
+schedule, and unopened exercises that quoted the old punctuation are retired.
 
 The app tracks the schema independently in each SQLite catalog. On first
 opening an older schema, it takes a verified snapshot of committed data,

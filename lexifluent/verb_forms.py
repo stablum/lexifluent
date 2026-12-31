@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import re
-import unicodedata
 from typing import ClassVar
 
 import pydantic as pd
 
 from lexifluent import practice
 from lexifluent import verb_practice as verbs
+from lexifluent import vocabulary
 
 
 VARIANT = "forms"
@@ -128,5 +128,4 @@ def accepted(answer: str, content: dict) -> str | None:
 def normalized(text: str) -> str:
     """Ignore casing, spaces and trailing punctuation while preserving internal verb spelling."""
 
-    text = unicodedata.normalize("NFC", text).strip().rstrip(".!?").lower().replace("’", "'")
-    return " ".join(text.split())
+    return vocabulary.normalized(text).rstrip(" .!?")

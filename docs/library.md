@@ -1212,6 +1212,14 @@ version 0.9.30 the lookup is told to test this by swapping the noun. The rule
 applies to new clicks, and expressions saved earlier are not looked up again.
 Until its translation is ready, and if it fails, a click is listed under its spelling.
 
+The punctuation of the sentence never becomes part of a term: a click on **sjouwen?**
+saves **sjouwen**, and the feedback in mpv names it that way. This also holds for
+terms from the vocabulary provider and for words saved from practice mistakes.
+Marks that belong to the word stay, as in **'s avonds**, **zo'n** and **d.w.z.**
+Curly and straight apostrophes count as the same letter, so *foto’s* and *foto's* are
+one term. Terms saved earlier with such marks are cleaned when the library first
+opens with version 0.9.51, and keep their clicks and reviews.
+
 Entries saved before version 0.9.23 are regrouped when the library first opens.
 Those that belong to a larger term had no meaning for it, or only one for the clicked
 piece, so the background lane asks for them once more, one at a time while no new lookup is waiting. This sends
@@ -1247,7 +1255,7 @@ the width for the rest of the session.
 
 Vocabulary lives in `<output root>/library/catalog.sqlite3`, including CLI
 captures. Four related tables separate durable source references (`vocab_sources`),
-complete terms normalized for case, spacing and Unicode (`vocab_words`), contextual requests and
+complete terms normalized for case, spacing, apostrophe style and Unicode (`vocab_words`), contextual requests and
 translations (`vocab_lookups`), and independently timestamped click events
 (`vocab_clicks`). Foreign keys, unique transport event IDs, transactions, and
 indexes protect consistency. Counts are derived from events rather than stored

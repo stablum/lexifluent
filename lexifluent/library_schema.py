@@ -164,6 +164,7 @@ class SchemaDbMixin:
             word_order_db.split_commas,
             verb_schema.add_tables,
             practice_db.add_dictation,
+            self.vocab.tidy_terms,
         )
         with self._connect() as conn:
             version = _version(conn, len(migrations))

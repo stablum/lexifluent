@@ -514,7 +514,7 @@ are no choices to recognize: you have to know the spelling. **Replay word** and
 **Listen slowly** (`Alt+L`) work as they do there. Press Enter or **Check answer**
 to see the correct word with its saved reference-language meaning.
 
-Capital letters and extra spaces do not matter. Spelling and accents do.
+Capital letters, extra spaces and the style of an apostrophe (*foto’s* or *foto's*) do not matter. Spelling and accents do.
 
 Some words sound exactly like another word, such as Dutch *hart* and *hard*. The
 question then shows the saved meaning, for example **Meaning: heart**, so that you

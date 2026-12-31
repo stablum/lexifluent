@@ -171,6 +171,9 @@ mp.add_periodic_timer(0.1, function()
         if #feedback ~= 1 or feedback[1].tint ~= term_tint or box(2, 2, 1).draw_tint ~= term_tint then
             return fail('the other half of a clicked verb must reuse the same color for the term and its match')
         end
+        if feedback[1].word ~= 'op' or box(2, 4).display ~= 'op.' then
+            return fail('the feedback must name the word without the punctuation of its sentence')
+        end
         -- Reproduce X11 delivering a button with valid coordinates but no pointer entry.
         local ref = box(2, 2, 1)
         mp.commandv('mouse', math.floor((ref.x0 + ref.x1) / 2), math.floor((ref.y0 + ref.y1) / 2))

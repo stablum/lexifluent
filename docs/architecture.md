@@ -227,7 +227,7 @@ High-level groups:
 | `lexifluent.playback` | ASS secondary subtitles, launch-scoped mpv policy, and thread-safe ownership of the active library player. |
 | `lexifluent.mpv_ipc` | Launch-scoped duplex IPC, queued seeks, script messages, paced progress, and EOF handling. |
 | `lexifluent.mpv_pipe` | Cancellable overlapped Windows pipe reads/writes without reader/writer stalls. |
-| `lexifluent.vocabulary` | Source snapshots, Unicode token spans, occurrence context, and structured word meanings. |
+| `lexifluent.vocabulary` | Source snapshots, Unicode token spans, occurrence context, structured word meanings, and the spelling rules that make two texts the same term. |
 | `lexifluent.vocabulary_db` | Relational click history, context caches, leased requests, and derived term/video counts. |
 | `lexifluent.vocabulary_terms_db` | What counts as one entry: filing lookups with their reviews under the [complete term](library.md#complete-terms), expressions, and refreshing older entries. |
 | `lexifluent.vocabulary_translate` | Complete dictionary terms and strict contextual glosses through the existing OpenAI client. |

@@ -9,6 +9,7 @@ import json
 import time
 
 from lexifluent import vocabulary as words
+from lexifluent import vocabulary_cleanup
 from lexifluent import vocabulary_maintenance
 
 
@@ -138,3 +139,21 @@ class TermDbMixin:
         conn.execute("UPDATE practice_questions SET flagged_at=? WHERE direction='sound_alike' AND flagged_at IS NULL AND EXISTS("
                      "SELECT 1 FROM vocab_lookups l WHERE l.id=lookup_id AND l.lemma_meaning<>'' "
                      "AND LOWER(l.lemma)<>LOWER(json_extract(body_json,'$.surface')))", (time.time(),))
+
+    def tidy_terms(self, conn) -> None:
+        """Clean terms saved with punctuation or curly apostrophes; e.g. toch waar? joins toch waar with its reviews."""
+
+        rows = conn.execute("SELECT l.id,l.lemma,l.lemma_norm,COALESCE(l.expression,'') AS expression FROM vocab_lookups l "
+                            f"JOIN vocab_words w ON w.id=l.word_id WHERE l.lemma<>'' AND {vocabulary_cleanup.ELIGIBLE} ORDER BY l.id")
+        changed = []
+        for row in rows.fetchall():
+            lemma, expression = words.headword(row["lemma"]), words.headword(row["expression"])
+            if lemma and (lemma, expression) != (row["lemma"], row["expression"]):
+                conn.execute("UPDATE vocab_lookups SET lemma=?,lemma_norm=?,expression=? WHERE id=?",
+                             (lemma, words.normalized(lemma), expression, row["id"]))
+                changed.append((row, lemma))
+        # File them after all share the new spelling, so the word itself can be renamed.
+        for row, lemma in changed:
+            self.file_term(conn, row["id"])
+            if words.normalized(row["lemma"]) != words.normalized(lemma):
+                vocabulary_maintenance.retire_questions(conn, row["lemma_norm"], [row["id"]])

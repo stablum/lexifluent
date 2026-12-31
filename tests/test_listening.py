@@ -214,6 +214,15 @@ class ListeningTests(unittest.TestCase):
         self.assertIn('La trascrizione mostra', grade.explanation)
         self.assertEqual(grade.errors[0].correction, 'Rimuovi questo testo in più.')
 
+    def test_dictation_ignores_quotes_and_apostrophe_style(self) -> None:
+        """Accept what a keyboard types for a typographic script, but still require the apostrophe itself."""
+
+        content = {'learning_text': '‘Oma’s foto’s… staan hier ’s avonds!’', 'reference_text': "‘Grandma's photos are here in the evening!’",
+                   'words': [{'word_id': 1, 'learning_forms': ['foto’s'], 'features': ['plural']}]}
+        for answer, correct in (("Oma's foto's staan hier 's avonds", True), ("Oma's fotos staan hier 's avonds", False)):
+            grade = listening_grade.grade(answer, content, pair=self.db.pair)
+            self.assertEqual((grade.correct, grade.words[0].correct), (correct, correct))
+
     def test_startup_removes_legacy_dictation_reviews_from_meaning_cards(self) -> None:
         """Upgrade recorded answers, e.g. preserve the dictation lapse while removing it from English meaning review."""
 

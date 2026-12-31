@@ -21,6 +21,7 @@ from lexifluent import cli
 from lexifluent import pipeline
 from lexifluent import playback
 from lexifluent import vocabulary as words
+from lexifluent import vocabulary_learning
 from lexifluent import vocabulary_playback
 from lexifluent import vocabulary_translate
 from lexifluent import vocabulary_worker
@@ -98,6 +99,29 @@ class VocabularyTests(unittest.TestCase):
         self.assertEqual(words.normalized("HÉÉL"), words.normalized("héél"))
         first = self._translator.cache_identity(self._transcript.context(0, 1, target_language="en").document())
         self.assertNotEqual(first, self._translator.cache_identity(ctx.document()))
+
+    def test_terms_leave_the_punctuation_of_their_sentence(self) -> None:
+        """Save sjouwen for a click on `sjouwen?`, whether the text comes from the subtitle or the model."""
+
+        for text, term in (("sjouwen?", "sjouwen"), ("“Ja,”", "Ja"), ("'enemy',", "enemy"), ("…toch waar?!", "toch waar"),
+                           ("’s avonds", "'s avonds"), ("po'", "po'"), ("zo’n", "zo'n"), ("wachten (op)", "wachten (op)"),
+                           ("d.w.z.", "d.w.z."), ("JD.com.", "JD.com"), ("?", "")):
+            self.assertEqual(words.headword(text), term)
+        self.assertEqual(words.normalized("Foto’s"), words.normalized("foto's"))
+        fields = json.dumps(MEANING._replace(lemma="sjouwen?", expression="toch waar?", note="Really?")._asdict())
+        parsed = words.Meaning.parse(fields)
+        self.assertEqual((parsed.lemma, parsed.expression, parsed.note), ("sjouwen", "toch waar", "Really?"))
+        with self.assertRaises(ValueError):
+            words.Meaning.parse(fields.replace("sjouwen?", "?"))
+        lexeme = vocabulary_learning.Lexeme(lemma="Toch waar?", meaning="really", part_of_speech="phrase")
+        self.assertEqual(lexeme.lemma, "toch waar")
+
+    def test_player_names_the_word_without_its_punctuation(self) -> None:
+        """Draw `huis.` but label its feedback huis, and offer nothing to click on a loose dash."""
+
+        self._path.write_text("1\n00:00:01,000 --> 00:00:05,000\n— Naar huis.\n", encoding="utf-8")
+        cue, = words.Transcript.load(self._path, "nl").payload()
+        self.assertEqual([(token["display"], token["word"]) for token in cue["tokens"]], [("—", ""), ("Naar", "Naar"), ("huis.", "huis")])
 
     def test_failed_translation_preserves_click_and_can_be_retried(self) -> None:
         """Keep storage independent of network state; e.g. fix a missing API key later."""

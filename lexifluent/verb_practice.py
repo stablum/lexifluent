@@ -7,14 +7,17 @@ from __future__ import annotations
 
 import enum
 import re
-import unicodedata
 from typing import ClassVar, Literal
 
 import pydantic as pd
 
 from lexifluent import i18n
 from lexifluent import practice
+from lexifluent import vocabulary
 from lexifluent import vocabulary_learning as learning
+
+# Curly single quotes count as punctuation, but not where they are an apostrophe, e.g. in foto’s or a mistyped ‘s avonds.
+_PUNCT = re.compile(r"""[.,!?;:…“”"„]|‘(?![kmnst]\b)|(?<!\w)’(?!\w)""")
 
 
 class Tense(enum.StrEnum):
@@ -162,7 +165,7 @@ class Lexeme(LexemeProposal):
     def check(self) -> Lexeme:
         """Require one usable infinitive for an accepted verb; e.g. noun homonyms remain excluded."""
 
-        self.lemma = " ".join(unicodedata.normalize("NFC", self.lemma).casefold().split())
+        self.lemma = vocabulary.normalized(vocabulary.headword(self.lemma))
         words = self.lemma.split()
         if self.is_verb:
             valid = len(words) == 1 or (len(words) == 2 and words[0] == "zich")
@@ -263,10 +266,9 @@ class Grade(practice.Content):
 
 
 def normalized(text: str) -> str:
-    """Ignore case and harmless sentence punctuation, preserving spelling; e.g. ‘loopt’ never equals ‘loop’."""
+    """Ignore case, harmless sentence punctuation and apostrophe style, preserving spelling; e.g. ‘loopt’ never equals ‘loop’."""
 
-    text = unicodedata.normalize("NFC", text).casefold()
-    return " ".join(re.sub(r'[.,!?;:“”"„]', "", text).split())
+    return vocabulary.normalized(_PUNCT.sub("", text))
 
 
 def target_label(row: dict) -> str:

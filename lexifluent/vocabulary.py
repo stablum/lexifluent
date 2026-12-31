@@ -18,10 +18,27 @@ from typing import NamedTuple
 from lexifluent import srt
 
 
-def normalized(text: str) -> str:
-    """Fold case and spacing while retaining accents; e.g. `Zich  voorstellen` and `zich voorstellen` are one term."""
+# Typographic twins of the apostrophe and hyphen, e.g. foto’s and foto's are one word.
+_PLAIN = str.maketrans("’‘ʼ‐‑", "'''--")
+# Punctuation of a sentence. Apostrophes and hyphens are left out because they can belong to a word, e.g. 's avonds.
+_MARKS = ' .,;:!?…¿¡"“”„«»*'
+_PAIRS = ("''", "()", "[]")
+_ABBREVIATION = re.compile(r"[^\W\d_](?:\.[^\W\d_])+")  # Without its last period, e.g. d.w.z
 
-    return " ".join(unicodedata.normalize("NFC", text).casefold().split())
+
+def normalized(text: str) -> str:
+    """Fold case, spacing and apostrophe style while retaining accents; e.g. `Zo’n  vaart` and `zo'n vaart` are one term."""
+
+    return " ".join(unicodedata.normalize("NFC", text.translate(_PLAIN)).casefold().split())
+
+
+def headword(text: str) -> str:
+    """Take the punctuation of its sentence off a term; e.g. `sjouwen?` is sjouwen, while 's avonds and a.m. stay whole."""
+
+    term = text.translate(_PLAIN).strip(_MARKS)
+    while len(term) > 2 and term[0] + term[-1] in _PAIRS:
+        term = term[1:-1].strip(_MARKS)
+    return f"{term}." if _ABBREVIATION.fullmatch(term) and f"{term}." in text else term
 
 
 class Source(NamedTuple):
@@ -137,7 +154,7 @@ class Meaning(NamedTuple):
 
     @classmethod
     def parse(cls, text: str) -> Meaning:
-        """Reject malformed or empty model results; e.g. never persist partial JSON."""
+        """Reject malformed or empty model results and clean the terms; e.g. a copied `toch waar?` is saved as toch waar."""
 
         data = json.loads(text)
         if not isinstance(data, dict) or set(data) != set(cls._fields):
@@ -146,6 +163,8 @@ class Meaning(NamedTuple):
             if not isinstance(data[field], str) or len(data[field]) > 2000:
                 raise ValueError(f"invalid word translation field: {field}")
             data[field] = data[field].strip()
+        for field in ("lemma", "expression"):
+            data[field] = headword(data[field])
         if type(data["ambiguous"]) is not bool or not data["meaning"] or not data["lemma"]:
             raise ValueError("word translation needs a meaning, lemma, and ambiguity flag")
         for field in TOKEN_FIELDS:
@@ -208,9 +227,13 @@ class Transcript:
                 yield idx, item
 
     def payload(self) -> list[dict[str, object]]:
-        """Give Lua authoritative indices and word spans; e.g. no duplicate tokenizer."""
+        """Give Lua authoritative indices and words, so it needs no tokenizer; e.g. `sjouwen?` is drawn and sjouwen is named."""
 
-        return [{"start": cue.start_ms / 1000, "end": cue.end_ms / 1000,
-                 "text": cue.text, "tokens": [dict(token._asdict(), line=cue.text.count("\n", 0, token.start))
-                                              for token in cue.tokens]}
-                for cue in self.cues]
+        def piece(cue: Cue, token: Token) -> dict[str, object]:
+            """Leave the word empty when there is nothing to click, e.g. for a loose dash."""
+
+            word = headword(token.display) if token.end > token.start else ""
+            return {"display": token.display, "word": word, "line": cue.text.count("\n", 0, token.start)}
+
+        return [{"start": cue.start_ms / 1000, "end": cue.end_ms / 1000, "text": cue.text,
+                 "tokens": [piece(cue, token) for token in cue.tokens]} for cue in self.cues]

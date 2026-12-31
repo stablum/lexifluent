@@ -244,7 +244,8 @@ script**, so it needs no correction-model request. Its bounded local correction
 worker runs separately from the single translation API lane, so an earlier
 slow translation cannot delay listening feedback. Both lanes recover submitted
 work on application startup. Capitalization, sentence
-punctuation and extra whitespace are ignored. Spelling, missing/extra words and
+punctuation, quotation marks and extra whitespace are ignored. You can type a curly
+apostrophe as a straight one, but not leave it out. Spelling, missing/extra words and
 word order count; a synonym can be a good translation but is not the word spoken.
 Word-level edit similarity gives partial credit even when the complete sentence
 is wrong. The reference translation comes from the already audited bilingual pair.
