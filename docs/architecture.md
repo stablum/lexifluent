@@ -209,7 +209,7 @@ High-level groups:
 | `lexifluent.cfg` | Shared defaults and choices. |
 | `lexifluent.proc` | Subprocess execution, hidden/visible and isolated Windows child policy, process-tree termination, external command checks, CUDA probing, and `.venv` maintenance. |
 | `lexifluent.runlog` | Timestamped run logging and log-path creation. |
-| `lexifluent.youtube` | Exact YouTube ID cache lookup, yield migration, and yt-dlp invocation. |
+| `lexifluent.youtube` | Exact YouTube ID cache lookup, yield migration, yt-dlp invocation and shared [player selection](subtitle-pipeline.md#download-design) for video lookups and downloads. |
 | `lexifluent.youtube_schedule` | Shared request timing, localized challenge detection and persistent [YouTube pauses](troubleshooting.md#youtube-suspects-a-robot) across desktop workers and CLI processes. |
 | `lexifluent.media` | Local video path validation and ffmpeg audio extraction. |
 | `lexifluent.whisper_local` | Whisper CLI execution and model-cache cleanup. |

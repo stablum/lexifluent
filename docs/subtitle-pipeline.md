@@ -346,20 +346,20 @@ Use `--video-resolution 0` for best available quality. An explicit
 use their own flags/defaults; the desktop library passes its saved preferences
 to the shared pipeline. Source video height defines the `p` value.
 
-After a [bot-check pause](troubleshooting.md#youtube-suspects-a-robot), the
-guest player choice applies through `youtube:player_client=web_embedded` on
-the next eligible request. It keeps the learning language and resolution
-selector and does not launch a browser.
+Signed-out YouTube downloads and single-video lookups start with yt-dlp's
+embedded player (`youtube:player_client=web_embedded`). A recognized embedding
+restriction or missing format triggers one attempt with yt-dlp's regular
+players. A lower resolution allowed by the selected format rules still counts
+as a match. Channel listings and explicit browser-cookie sessions keep their
+usual players.
 
-For YouTube HTTP 403 or unavailable-format failures, downloads retry with HLS
-preferred on the default clients first, then with `web_safari` HLS. Some videos
-expose working HLS on the default client while Safari exposes only storyboard
-images. Both retries use `--format-sort-force --format-sort proto:m3u8` so video
-and audio prefer HLS. The user's `--video-format` selector still applies. These
-two transport retries are separate from a switch to the regular player when
-embedding is disabled. Unrelated errors stop immediately, and the final error
-retains the causes from failed attempts. A retry can select a combined HLS
-format and therefore does not necessarily use the requested merge container.
+If the regular players still lack a matching format, downloads try HLS on
+those players, then HLS on `web_safari`. An HTTP 403 during a download goes
+directly to the next HLS attempt. Both HLS retries use
+`--format-sort-force --format-sort proto:m3u8` so video and audio prefer HLS.
+All attempts preserve the learning language and format selector. A combined
+HLS format may keep its own container. Unrelated errors stop immediately,
+and the final error retains the causes from failed download attempts.
 
 Lexifluent requests titles in the learning language. It keeps YouTube's
 original refusal, such as *Log in om te bevestigen dat je geen bot bent*,

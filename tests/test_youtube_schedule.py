@@ -86,26 +86,21 @@ class ScheduleTests(unittest.TestCase):
             self._first.check_error(message)
         self.assertFalse(self._first.retry_at())
 
-    def test_guest_preference_expires_and_excludes_http_limits(self) -> None:
-        """Only expired bot pauses change players, e.g. never treat a 429 as an embedding signal."""
+    def test_rate_limit_waits_without_changing_players(self) -> None:
+        """A rate limit takes priority, e.g. even if a later error mentions missing formats."""
 
-        self.assertFalse(self._first.prefer_embedded())
+        guest = youtube.PlayerRequest("aaaaaaaaaaa", None, self._first)
+        self.assertIs(guest.start(), youtube.DownloadMode.EMBEDDED)
         with self.assertRaises(youtube_schedule.Cooldown):
-            self._first.check_error(_CHALLENGE)
-        self.assertFalse(self._second.prefer_embedded())
-        self._advance(300)
-        self._second.downloaded()
-        self._advance(24 * 3600 - 1)
-        self.assertTrue(youtube_schedule.Schedule(self._root).prefer_embedded())
-        self._advance(1)
-        self.assertFalse(self._second.prefer_embedded())
+            guest.retry("HTTP Error 429: Too many requests\nRequested format is not available")
         with self.assertRaises(youtube_schedule.Cooldown):
-            self._first.check_error("HTTP Error 429")
+            self._second.wait()
         self._advance(300)
-        self.assertFalse(self._first.prefer_embedded())
+        resumed = youtube.PlayerRequest("aaaaaaaaaaa", None, self._second)
+        self.assertIs(resumed.start(), youtube.DownloadMode.EMBEDDED)
 
-    def test_queued_download_uses_guest_player_after_pause(self) -> None:
-        """Reproduce the Dutch refusal, e.g. the next CLI process can download at the saved resolution."""
+    def test_queued_download_uses_regular_player_once_after_pause(self) -> None:
+        """Match a refused CLI download across restarts, e.g. even after an unrelated lookup succeeds."""
 
         args = argparse.Namespace(
             language="nl", download_progress_delta=1.0, video_format="b[height=1080]",
@@ -127,10 +122,16 @@ class ScheduleTests(unittest.TestCase):
                     download()
             attempt.assert_called_once()
             self._advance(300)
+            for other in (
+                youtube.PlayerRequest("bbbbbbbbbbb", None, self._second),
+                youtube.PlayerRequest(final.stem, None, self._second, metadata=True),
+            ):
+                self.assertIs(other.start(), youtube.DownloadMode.EMBEDDED)
+            self._second.downloaded()
             self.assertEqual(download(), final)
         initial, retry = (call.args[2] for call in attempt.call_args_list)
-        self.assertIn("youtube:lang=nl", initial)
-        self.assertIn("youtube:player_client=web_embedded;lang=nl", retry)
+        self.assertIn("youtube:player_client=web_embedded;lang=nl", initial)
+        self.assertIn("youtube:lang=nl", retry)
         self.assertEqual(retry[retry.index("-f") + 1], args.video_format)
         for cmd in (initial, retry):
             self.assertIn("--ignore-config", cmd)
@@ -140,15 +141,12 @@ class ScheduleTests(unittest.TestCase):
         with mock.patch.object(youtube, "_attempt", side_effect=[disabled, final]) as fallback:
             self.assertEqual(download(), final)
         self.assertEqual(fallback.call_count, 2)
-        self.assertEqual(fallback.call_args_list[0].args[2], retry)
-        self.assertEqual(fallback.call_args_list[1].args[2], initial)
+        self.assertEqual(fallback.call_args_list[0].args[2], initial)
+        self.assertEqual(fallback.call_args_list[1].args[2], retry)
 
     def test_metadata_keeps_channel_and_explicit_cookie_defaults(self) -> None:
         """Limit guest player choice to single videos, e.g. a German link in a second profile."""
 
-        with self.assertRaises(youtube_schedule.Cooldown):
-            self._first.check_error(_CHALLENGE)
-        self._advance(300)
         feed = library_feed.YtDlpFeed(Path(sys.executable), language="de", schedule=self._second)
         url = youtube.watch_url("aaaaaaaaaaa")
         data = mock.Mock(returncode=0, stdout='{"id":"aaaaaaaaaaa"}')
@@ -180,6 +178,35 @@ class ScheduleTests(unittest.TestCase):
             feed.video_info(youtube.watch_url("aaaaaaaaaaa"))
         run.assert_called_once()
         self.assertEqual(self._second.retry_at(), self._clock.time() + 600)
+        self._advance(600)
+        resumed = library_feed.YtDlpFeed(Path(sys.executable), schedule=youtube_schedule.Schedule(self._root))
+        with mock.patch.object(library_feed.subprocess, "run", return_value=failure) as retry:
+            with self.assertRaises(youtube_schedule.Cooldown):
+                resumed.video_info("https://youtu.be/aaaaaaaaaaa")
+        retry.assert_called_once()
+        self.assertNotIn("--extractor-args", retry.call_args.args[0])
+        self.assertEqual(self._first.retry_at(), self._clock.time() + 1200)
+        self._advance(1200)
+        next_request = youtube.PlayerRequest("aaaaaaaaaaa", None, self._first, metadata=True)
+        self.assertIs(next_request.start(), youtube.DownloadMode.EMBEDDED)
+
+    def test_in_flight_refusals_each_keep_one_durable_retry(self) -> None:
+        """Two embedded lookups can fail together, e.g. before either worker sees the shared pause."""
+
+        rejected = ("aaaaaaaaaaa", "bbbbbbbbbbb")
+        requests = [youtube.PlayerRequest(video_id, None, self._first) for video_id in rejected]
+        for request in requests:
+            self.assertIs(request.start(), youtube.DownloadMode.EMBEDDED)
+        for request in requests:
+            with self.assertRaises(youtube_schedule.Cooldown):
+                request.retry(_CHALLENGE)
+        self.assertEqual(self._second.retry_at(), self._clock.time() + 300)
+        self._advance(300)
+        for video_id in reversed(rejected):
+            restarted = youtube_schedule.Schedule(self._root)
+            self.assertIs(youtube.PlayerRequest(video_id, "firefox", restarted).start(), youtube.DownloadMode.DEFAULT)
+            self.assertIs(youtube.PlayerRequest(video_id, None, restarted).start(), youtube.DownloadMode.DEFAULT)
+            self.assertIs(youtube.PlayerRequest(video_id, None, restarted).start(), youtube.DownloadMode.EMBEDDED)
 
     def test_real_child_observes_desktop_pause(self) -> None:
         """Observe the shared deadline from another Python process, e.g. the hidden download CLI."""

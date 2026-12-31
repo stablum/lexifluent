@@ -12,9 +12,10 @@ blocks the Videos folder, Lexifluent uses the
 [fallback folder](install.md#windows). Pass `--out-dir` to choose another folder.
 
 The output root's `library/youtube-schedule.sqlite3` stores the shared
-[YouTube pause](troubleshooting.md#youtube-suspects-a-robot) and request timing.
-It contains no account information, video IDs or URLs and is separate from
-the per-profile catalog backups.
+[YouTube pause](troubleshooting.md#youtube-suspects-a-robot), request timing
+and pending player retries. Each pending retry stores a hash of the operation
+and video ID, removed when that retry starts. The file contains no account
+information, plain video IDs or URLs. It is separate from per-profile backups.
 
 ## Language-Pair Catalogs
 

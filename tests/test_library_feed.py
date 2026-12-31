@@ -33,7 +33,7 @@ class ChannelIdentityTests(unittest.TestCase):
             service.reload_clients()
             service._feed.video("https://youtu.be/aaaaaaaaaaa")
             cmd = run.call_args.args[0]
-            self.assertEqual(cmd[cmd.index("--extractor-args") + 1], "youtube:lang=de")
+            self.assertEqual(cmd[cmd.index("--extractor-args") + 1], "youtube:player_client=web_embedded;lang=de")
 
     @mock.patch("lexifluent.library_feed.subprocess.run")
     def test_translated_refusal_stops_following_lookups(self, run: mock.Mock) -> None:
@@ -49,7 +49,25 @@ class ChannelIdentityTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "paused"):
                 service.add_video("bbbbbbbbbbb")
         run.assert_called_once()
-        self.assertIn("youtube:lang=nl", run.call_args.args[0])
+        self.assertIn("youtube:player_client=web_embedded;lang=nl", run.call_args.args[0])
+
+    @mock.patch("lexifluent.library_feed.subprocess.run")
+    def test_guest_video_tries_regular_player_when_formats_missing(self, run: mock.Mock) -> None:
+        """Retry metadata without an extra media transport, e.g. for an image-only embed."""
+
+        feed = library_feed.YtDlpFeed(Path("python"))
+        for error in ("Requested format is not available", "No video formats found!", "Only images are available"):
+            with self.subTest(error=error):
+                run.reset_mock()
+                run.side_effect = [
+                    mock.Mock(returncode=1, stderr=f"ERROR: {error}"),
+                    mock.Mock(returncode=0, stdout='{"id":"aaaaaaaaaaa"}'),
+                ]
+                feed.video_info("https://youtu.be/aaaaaaaaaaa")
+                first, second = (call.args[0] for call in run.call_args_list)
+                self.assertIn("youtube:player_client=web_embedded", first)
+                self.assertNotIn("--extractor-args", second)
+                self.assertNotIn("--format-sort-force", second)
 
     def test_empty_channel_resolves_and_persists_identity_without_home_entries(self) -> None:
         """Save an empty channel's header while excluding its home-page content.

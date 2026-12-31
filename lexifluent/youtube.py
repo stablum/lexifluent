@@ -6,6 +6,7 @@ Example: `youtube.latest_downloaded_video(video_dir, url)`.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -87,7 +88,7 @@ class DownloadMeter:
 
 
 class DownloadMode(StrEnum):
-    """Bound retries by transport before changing YouTube clients.
+    """Choose one yt-dlp player and transport per attempt.
 
     Example: `DownloadMode.HLS` reuses the default client's working manifests.
     """
@@ -98,24 +99,31 @@ class DownloadMode(StrEnum):
     SAFARI = "web_safari HLS"
 
     @classmethod
-    def for_video(cls, schedule: youtube_schedule.Schedule | None, cookies: str | None) -> DownloadMode:
-        """Choose the guest player once per video, e.g. for a queued retry after a bot check."""
+    def for_video(cls, video_id: str | None, cookies: str | None) -> DownloadMode:
+        """Start signed-out YouTube videos on the embedded player, e.g. a pasted watch URL."""
 
-        if not cookies and schedule and schedule.prefer_embedded():
-            return cls.EMBEDDED
-        return cls.DEFAULT
+        return cls.EMBEDDED if video_id and not cookies else cls.DEFAULT
 
-    def embedding_disabled(self, error: str) -> bool:
-        """Respect publisher restrictions, e.g. retry a YouTube-only video on its regular player."""
+    def fallback(self, error: str, *, media: bool) -> DownloadMode | None:
+        """Try regular formats before HLS, e.g. when the embed only returns storyboards."""
 
-        if self is not DownloadMode.EMBEDDED:
-            return False
         message = error.casefold().replace("’", "'")
-        return any(phrase in message for phrase in (
-            "embedding disabled", "playback on other websites", "playback on other sites",
-            "embedded mode", "op andere websites", "auf anderen websites",
-            "sur d'autres sites", "su altri siti", "en otros sitios",
+        missing = any(phrase in message for phrase in (
+            "requested format is not available", "no video formats found", "no formats found",
+            "only images are available", "no suitable format",
         ))
+        if self is DownloadMode.EMBEDDED:
+            disabled = any(phrase in message for phrase in (
+                "embedding disabled", "embedding is disabled", "embedding has been disabled",
+                "not available for embedding", "not embeddable", "playback on other websites",
+                "playback on other sites", "embedded mode", "op andere websites", "auf anderen websites",
+                "sur d'autres sites", "su altri siti", "en otros sitios",
+            ))
+            if disabled or missing:
+                return DownloadMode.DEFAULT
+        if media and (missing or "http error 403" in message) and self is not DownloadMode.SAFARI:
+            return DownloadMode.SAFARI if self is DownloadMode.HLS else DownloadMode.HLS
+        return None
 
     def command_args(self, language: str | None = None) -> list[str]:
         """Prefer HLS for both tracks without replacing the user's selector.
@@ -133,6 +141,45 @@ class DownloadMode(StrEnum):
         if options:
             args.extend(("--extractor-args", "youtube:" + ";".join(options)))
         return args
+
+
+class PlayerRequest:
+    """Share player selection and pacing across attempts, e.g. a desktop lookup or a CLI download."""
+
+    def __init__(
+        self, video_id: str | None, cookies: str | None, schedule: youtube_schedule.Schedule | None,
+        *, metadata: bool = False,
+    ) -> None:
+        """Keep retries distinct, e.g. a background lookup cannot consume the download's fallback."""
+
+        self._schedule = schedule
+        self._media = bool(video_id) and not metadata
+        self._mode = DownloadMode.for_video(video_id, cookies)
+        self._key = None
+        if self._mode is DownloadMode.EMBEDDED:
+            kind = "metadata" if metadata else "download"
+            self._key = hashlib.sha256(f"{kind}:{video_id}".encode()).digest()
+
+    def start(self) -> DownloadMode:
+        """Claim a pending regular-player retry only after the pause, e.g. after a restart."""
+
+        if self._schedule and self._schedule.wait(embedded=self._key):
+            self._mode = DownloadMode.DEFAULT
+            self._key = None
+        return self._mode
+
+    def retry(self, error: str) -> DownloadMode | None:
+        """Honor refusals before transport retries, e.g. a bot check followed by a format error."""
+
+        if self._schedule:
+            self._schedule.check_error(error, embedded=self._key)
+        elif youtube_schedule.robot_check(error) or youtube_schedule.rate_limit(error):
+            return None
+        if mode := self._mode.fallback(error, media=self._media):
+            self._mode = mode
+            self._key = None
+            return mode
+        return None
 
 
 # yt-dlp rejects unsupported YouTube locales, even for flat channel listings.
@@ -393,7 +440,7 @@ def download_command(
     paths: dict[str, Path],
     args: argparse.Namespace,
     *,
-    mode: DownloadMode = DownloadMode.DEFAULT,
+    mode: DownloadMode | None = None,
 ) -> list[str | os.PathLike[str]]:
     """Build the metadata-preserving yt-dlp command for one video.
 
@@ -401,6 +448,9 @@ def download_command(
     """
 
     template = video_dir / "%(id)s.%(ext)s"
+    video_id = single_video_id(url)
+    if mode is None:
+        mode = DownloadMode.for_video(video_id, args.cookies_from_browser)
     scratch_dir = cfg.output_scratch_dir(video_dir.parent)
     cmd: list[str | os.PathLike[str]] = [
         paths["python"],
@@ -432,7 +482,7 @@ def download_command(
     ]
     cmd.append("--force-overwrites" if args.force else "--continue")
     cmd += mode.command_args(getattr(args, "language", None))
-    if args.cookies_from_browser or single_video_id(url):
+    if args.cookies_from_browser or video_id:
         cmd += session_args(args.cookies_from_browser)
     if resources.enabled():
         cmd += ["--progress-template", _METER_TEMPLATE]
@@ -503,29 +553,18 @@ def download_video(
 
     for directory in (video_dir, metadata_dir, cfg.output_scratch_dir(video_dir.parent)):
         directory.mkdir(parents=True, exist_ok=True)
-    schedule = youtube_schedule.Schedule(video_dir.parent) if single_video_id(url) else None
+    video_id = single_video_id(url)
+    schedule = youtube_schedule.Schedule(video_dir.parent) if video_id else None
+    request = PlayerRequest(video_id, args.cookies_from_browser, schedule)
     failures: list[str] = []
-    mode = DownloadMode.for_video(schedule, args.cookies_from_browser)
-    retries = iter((DownloadMode.HLS, DownloadMode.SAFARI))
     while True:
-        cmd = download_command(url, video_dir, metadata_dir, paths, args, mode=mode)
-        if schedule:
-            schedule.wait()
+        cmd = download_command(url, video_dir, metadata_dir, paths, args, mode=request.start())
         outcome = _attempt(url, video_dir, cmd, force=args.force)
         if isinstance(outcome, Path):
             if schedule:
                 schedule.downloaded()
             return outcome
-        if schedule:
-            schedule.check_error(outcome)
         failures.append(outcome)
-        error = outcome.casefold()
-        if mode.embedding_disabled(outcome):
-            mode = DownloadMode.DEFAULT
-        elif schedule and ("http error 403" in error or "requested format is not available" in error):
-            mode = next(retries, None)
-        else:
-            mode = None
-        if mode is None:
+        if not (mode := request.retry(outcome)):
             raise RuntimeError("; ".join(dict.fromkeys(failures)))
         print(f"YouTube media attempt failed: {outcome}; retrying with {mode.value}.")

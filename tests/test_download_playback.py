@@ -54,6 +54,8 @@ class DownloadCommandTests(unittest.TestCase):
             args,
         )
         text = [str(part) for part in cmd]
+        self.assertIn("youtube:player_client=web_embedded", text)
+        self.assertIn("--ignore-config", text)
         self.assertIn("--write-info-json", text)
         self.assertIn("--embed-metadata", text)
         self.assertIn("--embed-info-json", text)
@@ -79,9 +81,9 @@ class DownloadCommandTests(unittest.TestCase):
 
     @mock.patch("lexifluent.youtube.proc.run")
     def test_download_retries_youtube_media_403_with_hls(self, run: mock.Mock) -> None:
-        """Retry a rejected default media URL through YouTube's HLS client.
+        """Retry a rejected embedded media URL through YouTube's HLS client.
 
-        Example: a visionOS DASH 403 falls back to the same client's HLS.
+        Example: a DASH 403 falls back to the default clients' HLS.
         """
 
         args = argparse.Namespace(
@@ -131,7 +133,7 @@ class DownloadCommandTests(unittest.TestCase):
         self.assertEqual(result, final_path.resolve())
         first_cmd = [str(part) for part in run.call_args_list[0].args[0]]
         retry_cmd = [str(part) for part in run.call_args_list[1].args[0]]
-        self.assertNotIn("--extractor-args", first_cmd)
+        self.assertIn("youtube:player_client=web_embedded", first_cmd)
         self.assertNotIn("--format-sort-force", first_cmd)
         self.assertNotIn("--extractor-args", retry_cmd)
         self.assertIn("--format-sort-force", retry_cmd)
@@ -204,12 +206,12 @@ class DownloadCommandTests(unittest.TestCase):
             final_path = root / "videos" / "aaaaaaaaaaa.mkv"
 
             def attempt(*_args: object, **_kwargs: object) -> mock.Mock:
-                """Finish only when the third attempt changes client.
+                """Finish only when the fourth attempt changes client.
 
                 Example: missing default formats still permit Safari recovery.
                 """
 
-                if run.call_count < 3:
+                if run.call_count < 4:
                     return mock.Mock(returncode=1, stdout="ERROR: Requested format is not available\n")
                 final_path.write_bytes(b"video")
                 return mock.Mock(returncode=0, stdout=f"{final_path}\n")
@@ -221,7 +223,15 @@ class DownloadCommandTests(unittest.TestCase):
             )
             self.assertEqual(result, final_path.resolve())
 
-        self.assertEqual(run.call_count, 3)
+        self.assertEqual(run.call_count, 4)
+        embedded, regular, hls, safari = (call.args[0] for call in run.call_args_list)
+        self.assertIn("youtube:player_client=web_embedded", embedded)
+        self.assertNotIn("--extractor-args", regular)
+        self.assertNotIn("--format-sort-force", regular)
+        self.assertNotIn("--extractor-args", hls)
+        self.assertIn("proto:m3u8", hls)
+        self.assertIn("youtube:player_client=web_safari", safari)
+        self.assertIn("proto:m3u8", safari)
         for call in run.call_args_list:
             cmd = call.args[0]
             self.assertEqual(cmd[cmd.index("-f") + 1], args.video_format)
@@ -278,7 +288,7 @@ class DownloadCommandTests(unittest.TestCase):
                     )
                 self.assertEqual(str(raised.exception), reported)
                 run.assert_called_once()
-                self.assertIn(f"youtube:lang={language}", run.call_args.args[0])
+                self.assertIn(f"youtube:player_client=web_embedded;lang={language}", run.call_args.args[0])
 
 
 class PlaybackPrefsTests(unittest.TestCase):

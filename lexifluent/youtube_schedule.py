@@ -54,7 +54,6 @@ class Schedule:
     CHANNEL_GAP = 10
     FIRST_DELAY = 300
     MAX_DELAY = 3600
-    EMBED_WINDOW = 24 * 3600
 
     def __init__(self, root: Path) -> None:
         """Use one small clock per library, e.g. for its Dutch and German profiles together."""
@@ -70,6 +69,8 @@ class Schedule:
                 )
             """)
             conn.execute("INSERT OR IGNORE INTO schedule(id) VALUES(1)")
+            # Keep only pending one-shot retries, without recording video IDs or URLs.
+            conn.execute("CREATE TABLE IF NOT EXISTS player_retries (request BLOB PRIMARY KEY)")
 
     def retry_at(self) -> int:
         """Return the shared deadline or zero, e.g. to arm the desktop queue timer."""
@@ -78,15 +79,8 @@ class Schedule:
             deadline, = conn.execute("SELECT retry_at FROM schedule").fetchone()
         return deadline if deadline > time.time() else 0
 
-    def prefer_embedded(self) -> bool:
-        """Reuse the last expired bot pause for a day, e.g. after restarting on the same connection."""
-
-        with closing(sqlite3.connect(self._path)) as conn:
-            retry, reason = conn.execute("SELECT retry_at, reason FROM schedule").fetchone()
-        return reason == _CHALLENGE and 0 <= time.time() - retry < self.EMBED_WINDOW
-
-    def wait(self, *, channel: bool = False) -> None:
-        """Space starts without holding a lock during sleep, e.g. let a download pass a waiting channel."""
+    def wait(self, *, channel: bool = False, embedded: bytes | None = None) -> bool:
+        """Reserve a start and return whether to use regular players, e.g. for a refused guest download."""
 
         column, gap = ("channel_at", self.CHANNEL_GAP) if channel else ("request_at", self.REQUEST_GAP)
         control = task_cancel.current()
@@ -103,23 +97,28 @@ class Schedule:
                 # Ignore obsolete reservations after a backwards system clock adjustment.
                 if not 0 < ready - now <= gap:
                     conn.execute(f"UPDATE schedule SET {column}=?", (now + gap,))
-                    return
+                    if embedded is None:
+                        return False
+                    # Claim the fallback only when this exact request can start, even across processes.
+                    return bool(conn.execute("DELETE FROM player_retries WHERE request=?", (embedded,)).rowcount)
             while 0 < (remaining := ready - time.time()) <= gap:
                 if control:
                     control.checkpoint()
                 time.sleep(min(remaining, 0.2) if control else remaining)
 
-    def check_error(self, message: str) -> None:
+    def check_error(self, message: str, *, embedded: bytes | None = None) -> None:
         """Back off once per refusal window, e.g. two in-flight refusals share the same five minutes."""
 
-        if robot_check(message):
-            reason = _CHALLENGE
-        elif rate_limit(message):
+        if rate_limit(message):
             reason = "YouTube rate-limited"
+        elif robot_check(message):
+            reason = _CHALLENGE
         else:
             return
         with closing(sqlite3.connect(self._path)) as conn, conn:
             conn.execute("BEGIN IMMEDIATE")
+            if embedded is not None and reason == _CHALLENGE:
+                conn.execute("INSERT OR IGNORE INTO player_retries(request) VALUES(?)", (embedded,))
             retry, delay = conn.execute("SELECT retry_at, delay FROM schedule").fetchone()
             now = time.time()
             if retry <= now:

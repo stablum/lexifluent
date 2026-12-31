@@ -395,54 +395,42 @@ class YtDlpFeed:
         """
 
         args = ["--dump-single-json", "--skip-download", "--no-playlist", url]
-        mode = youtube.DownloadMode.for_video(self._schedule, self._cookies)
-        try:
-            info = self._json(args, mode=mode)
-        except youtube_schedule.Cooldown:
-            raise
-        except RuntimeError as exc:
-            if not mode.embedding_disabled(str(exc)):
-                raise
-            info = self._json(args)
+        info = self._json(args, video_id=youtube.single_video_id(url))
         return types.VideoInfo(video_meta(info), info)
 
-    def _json(
-        self, args: list[str], *, mode: youtube.DownloadMode = youtube.DownloadMode.DEFAULT,
-    ) -> dict[str, Any]:
+    def _json(self, args: list[str], *, video_id: str | None = None) -> dict[str, Any]:
         """Run yt-dlp quietly and parse its single JSON document.
 
         Example: `_json(["-J", url])` returns an extractor mapping.
         """
 
-        cmd = [
+        request = youtube.PlayerRequest(video_id, self._cookies, self._schedule, metadata=True)
+        base = [
             str(self._python_exe),
             "-m",
             "yt_dlp",
             *youtube.session_args(self._cookies),
             *youtube.yt_dlp_js_runtime_args(),
             *youtube_schedule.EXTRACTOR_PACING,
-            *mode.command_args(self._language),
             "--ignore-errors",
             "--no-warnings",
-            *args,
         ]
-        if self._schedule:
-            self._schedule.wait()
-        result = subprocess.run(
-            cmd,
-            **proc.child_process_kwargs(),
-            check=False,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            capture_output=True,
-        )
-        if result.returncode != 0 or not result.stdout.strip():
-            detail = result.stderr.strip().splitlines()
-            message = detail[-1] if detail else f"yt-dlp exited with {result.returncode}"
-            if self._schedule:
-                self._schedule.check_error(result.stderr or message)
-            raise RuntimeError(message)
+        while True:
+            mode = request.start()
+            result = subprocess.run(
+                [*base, *mode.command_args(self._language), *args],
+                **proc.child_process_kwargs(),
+                check=False,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                capture_output=True,
+            )
+            if result.returncode == 0 and result.stdout.strip():
+                break
+            detail = result.stderr.strip() or f"yt-dlp exited with {result.returncode}"
+            if not request.retry(detail):
+                raise RuntimeError(detail.splitlines()[-1])
         try:
             parsed = json.loads(result.stdout)
         except json.JSONDecodeError as exc:

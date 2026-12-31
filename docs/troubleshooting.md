@@ -259,13 +259,13 @@ refusals double the pause up to one hour. A successful download or an hour
 without another refusal after the pause ends resets the delay. Restarting the
 app and pressing **Resume** cannot bypass the pause.
 
-For 24 hours after a bot-check pause ends, signed-out single-video lookups and
-downloads prefer YouTube's embedded player. This can work when the usual player
-asks for a login. If the owner has disabled embedding and Lexifluent recognizes
-that message, it tries the regular player. Another bot check or HTTP 429
-pauses requests again. A rate limit alone does not switch players. Channel
-listings and explicitly configured browser sessions keep their usual players.
-See [Download design](subtitle-pipeline.md#download-design) for guest session handling.
+If the embedded player triggers a bot check, the next signed-out attempt for
+that video after the pause starts with yt-dlp's regular players. This switch
+applies once and survives a restart. Lookups and downloads retry separately,
+so a background lookup cannot use up a queued download's retry. Another bot
+check pauses requests again. An HTTP 429 alone does not trigger a player switch.
+See [Download design](subtitle-pipeline.md#download-design) for the usual
+player order and guest session handling.
 
 The desktop queue retries automatically. Check the **Pipeline** column for the
 next attempt. New downloads can join the queue while it waits. Local processing,
