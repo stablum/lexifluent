@@ -81,7 +81,7 @@ class TranscriptionReview:
         """Fingerprint settings that affect cached decisions; e.g. switching models restarts the audit."""
 
         batch_cues = min(BATCH_CUES, _CLOUDFLARE_REVIEW_CUES) if self._cloudflare else BATCH_CUES
-        return {"version": 11, "batch_cues": batch_cues,
+        return {"version": 12, "batch_cues": batch_cues,
                 "model": self._model,
                 "reasoning": getattr(self._args, "openai_reasoning_effort", cfg.DEFAULT_OPENAI_TRANSLATION_REASONING),
                 "language": self._args.language,
@@ -307,6 +307,7 @@ class TranscriptionReview:
         """Spend the shared audio budget in order and independently verify eligible edits."""
 
         targets, document, proposed, formatting = proposal
+        proposed = [*proposed, *judge.lookalikes(targets, proposed)]
         eligible = self._check_audio(judge, self._eligible(judge, proposed, targets), audio_checks)
         supported_cues = {edit.cue for edit in eligible if edit.confidence == api.AUDIO_REQUIRED}
         eligible = [edit for edit in eligible if edit.cue not in supported_cues or edit.confidence == api.AUDIO_REQUIRED]

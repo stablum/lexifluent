@@ -280,7 +280,8 @@ class ReviewRequests:
                 "true, a different vowel or consonant is therefore no objection: approve if the cue is about that "
                 "entity, and reject if the original makes sense there as a word or as somebody else's name. The wrong one "
                 "of two words that sound the same, as in French 'mère' for 'maire', is a recognition error and not a "
-                "grammar correction. "
+                "grammar correction. If the original is no existing word, think of every word that it could stand for, "
+                "and reject if another one fits the sentence and the sound at least as well as the replacement. "
             )
         return instructions + f"Return only decisions, with one verdict per candidate index in {indexes}."
 

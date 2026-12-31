@@ -28,6 +28,8 @@ _PUNCT = str.maketrans("", "", '.,;:!?…"“”„«»()[]')
 _INDEFINITE_ARTICLES = frozenset({"een", "a", "an"})
 # Two-letter first parts of separable verbs, which Whisper writes apart, e.g. op gevraagd.
 _PARTICLES = frozenset({"af", "in", "na", "om", "op"})
+# Words above this Zipf frequency, about three uses per million, are hardly misheard names, e.g. Technik.
+_FAMILIAR = 3.5
 # Protect small changes that can reverse a claim or alter its participants/quantity.
 # In languages without a list here, the independent check names such words itself.
 _PROTECTED = frozenset("""
@@ -86,10 +88,10 @@ def _alphabetic(text: str) -> bool:
     return bool(text) and all(char.isalpha() or char in _MARKS for char in text)
 
 
-def _cased_word(text: str) -> bool:
-    """Accept lowercase words and ones with only an initial capital, e.g. Regierung but not OpenAI."""
+def _letters(text: str) -> str:
+    """Leave out apostrophes and split Korean syllables, so that distances count letters, e.g. l'amicco → l'amico."""
 
-    return all(len(word) > 1 and _lower(word[1:]) for word in text.split(" "))
+    return "".join(unicodedata.normalize("NFD", char) if "가" <= char <= "힣" else char for char in text if char not in "'’")
 
 
 def starts_sentence(text: str, pos: int) -> bool:
@@ -212,7 +214,7 @@ class Rules:
         return [match[0] for match in WORD.finditer(text) if self._unusual(match[0]) and (
             _lower(match[0]) or starts_sentence(text, match.start()) and self._ordinary(match[0])
             # Elsewhere a capital says less, e.g. for a German noun such as Regirung.
-            or not self._dutch and _cased_word(match[0]) and match[0] not in self.names)]
+            or not self._dutch and match[0] not in self.names)]
 
     def rejection(self, edit: api.Edit, targets: range) -> str | None:
         """Explain local ineligibility for verification; e.g. a correction touches a protected pronoun."""
@@ -232,8 +234,8 @@ class Rules:
         old, new = edit.original, edit.replacement
         if self.known_name(edit):
             return self._name_rejection(edit)
-        if not self._dutch and _cased_word(old) and _cased_word(new) and old not in self.names:
-            old, new = old.lower(), new.lower()  # The independent check tells a German noun from a name.
+        if not self._dutch and old not in self.names:
+            old, new = old.lower(), new.lower()  # The independent check tells a word from a name, e.g. Chat-Rollette.
         elif new.islower() and starts_sentence(text, start) and self._ordinary(old.split(" ")[0]):
             old = old[0].lower() + old[1:]
         return self._word_rejection(old, new, audio=edit.confidence == api.AUDIO_REQUIRED)
@@ -289,8 +291,7 @@ class Rules:
         if unknown and not self._unusual(old):
             return "audio checks of a single word require one that hardly occurs in the language"
         if not self._dutch:
-            # Compare Korean syllables by their letters, and see through apostrophes, e.g. l'amicco → l'amico.
-            old, new = (unicodedata.normalize("NFD", re.sub("['’]", "", text)) for text in (old, new))
+            old, new = _letters(old), _letters(new)
             old_words, new_words = old.split(" "), new.split(" ")
         # Only an audio-supported lexical repair can absorb a spurious indefinite article.
         word_core = old_words[1:] if audio and old_words[0] in _INDEFINITE_ARTICLES else old_words
@@ -318,6 +319,39 @@ class Rules:
         if initial_cap and (len(new_words) != 1 or distance > 1):
             return "capitalized repairs require one word and at most one letter change"
         return None
+
+    def lookalikes(self, targets: range, proposed: list[api.Edit]) -> list[api.Edit]:
+        """Ask about words that resemble a name on the page, which the model reads past, e.g. Burkhardt for Burghardt."""
+
+        if self._dutch:
+            return []
+        taken = {(edit.cue, edit.word + shift) for edit in proposed for shift in range(len(edit.original.split(" ")))}
+        names = [name for name in self.names if (zipf(name, self._language) or 0) < _FAMILIAR]
+        found, similar = [], {}
+        for idx in targets:
+            for pos, word in enumerate(WORD.findall(self.cues[idx - 1].text), 1):
+                if word not in similar:
+                    similar[word] = None if _lower(word) or word in self.names else self._similar_name(word, names)
+                if (name := similar[word]) and (idx, pos) not in taken:
+                    found.append(api.Edit(idx, pos, word, name, "very_high", f"The video's own page writes {name}, "
+                                          f"which {word} resembles. Whether the speaker means it is still open.",
+                                          "Compare how both are pronounced."))
+        return found
+
+    def _similar_name(self, word: str, names: list[str]) -> str | None:
+        """Find the closest name within a quarter of the letters, e.g. Kire for Kiri but not Landwirts for Landwirt."""
+
+        old, best = word.lower(), (1 / 4, None)
+        if (zipf(word, self._language) or 0) >= _FAMILIAR:
+            return None
+        for name in names:
+            new, length = name.lower(), max(len(word), len(name))
+            # One word inside the other is an inflection or a compound.
+            if 4 * abs(len(old) - len(new)) > length or old in new or new in old:
+                continue
+            if (share := _distance(old, new) / length) <= best[0] and (best[1] is None or share < best[0]):
+                best = share, name
+        return best[1]
 
     def missed_names(self, edits: list[api.Edit]) -> list[api.Edit]:
         """Find approved misspellings of names that stayed elsewhere, e.g. Sovereign → Soverin approved in a later batch."""

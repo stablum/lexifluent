@@ -15,6 +15,10 @@ uv run --no-sync python -m lexifluent --help
 uv run --no-sync python lexifluent.pyw --help
 ```
 
+The tests run offline. `tests/__init__.py` hides the OpenAI key of the environment and `.env`, and
+refuses connections to other computers, because a tested window also starts its background jobs.
+Only the live trial that `LEXIFLUENT_LIVE_CLOUDFLARE_DB` switches on is exempt.
+
 The tracked tests cover the OpenAI translator's timing preservation, chunk
 repair, and checkpoint cleanup; bilingual chapter density, stateless payloads,
 validation repair, exact timestamp mapping, persistence, and mpv sidecars;

@@ -674,9 +674,17 @@ points differ outside Dutch:
   a name without written evidence, even if the check approved it. German `kein` →
   `ein` is stopped this way.
 - A capital does not mark a word as a possible name, because German nouns have one:
-  `Regirung` becomes `Regierung`. Apostrophes do not count as a spelling difference, as
+  `Regirung` becomes `Regierung`. The independent check decides whether it is a name, also
+  for words with other capitals, as in `Chat-Rollette` → `Chat-Roulette`. Apostrophes do not count as a spelling difference, as
   in `aujourdhui` → `aujourd'hui`, and any split word can be joined, not only one
   that starts with `af`, `in`, `na`, `om` or `op`.
+- The reviewer can read past a misheard name that looks like a real one. The program
+  therefore offers the independent check every capitalized word that differs from a name
+  on the video's page in at most a quarter of its letters, such as `Burkhardt` in a talk by
+  Fritz-Dietrich Burghardt. Everyday words (Zipf frequency of 3.5 or more) and inflections
+  such as `Landwirt` beside `Landwirts` are left out. This can take an extra request for a batch.
+- For a form that does not exist, the independent check also looks for other words that
+  it could stand for, and refuses the correction if one of them fits as well.
 - In scripts without capitals, such as Hebrew, Hindi or Korean, only a word from the
   video's page can confirm a name.
 - The list of rare words, and the audio check of a single unknown word, need a word list.
@@ -687,7 +695,9 @@ points differ outside Dutch:
 
 Dutch is the most tested language. The others were tried with `gpt-6-luna` on short
 texts with planted errors in German, English, Italian, French, Spanish, Russian, Korean
-and Hindi, and on one real English video. Other models may miss more.
+and Hindi, on one real English video and on 200 lines of three German talks with
+subtitles by volunteers. In those talks it corrected seven misheard words, all correctly,
+and left about 18 others as they were. Other models may miss more.
 
 Only approved changes are applied to exact original text spans. Cue count,
 timestamps and other text stay intact. Existing line breaks are preserved except
@@ -729,6 +739,8 @@ answer a refusal over an unknown word.
 Version `0.9.53` carries an approved name to the lines where other batches missed it.
 Version `0.9.54` corrects words and names in every language that writes spaces between words.
 Before that, only Dutch had more than punctuation and capitalization fixes.
+Version `0.9.55` lets the model judge capitalized words in those languages and asks it about
+words that resemble a name on the video's page.
 Unfinished reviews from an older policy restart their audit using the stored
 original text. Completed older reviews remain cached until explicitly requested
 again. Logs give specific reasons for locally rejected edits and record

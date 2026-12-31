@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import socket
 import sys
 import tempfile
 import unittest
@@ -14,6 +15,7 @@ from PySide6 import QtWidgets
 
 from lexifluent import ai_http
 from lexifluent import ai_profiles as profiles
+from lexifluent import cfg
 from lexifluent import claude_code
 from lexifluent import i18n
 from lexifluent import library_ai_settings
@@ -82,6 +84,13 @@ class ProfileStorageTests(unittest.TestCase):
             self.assertNotIn("OPENAI_API_KEY", os.environ)
             os.environ["OPENAI_API_KEY"] = "override"
             self.assertEqual(openai_client.api_key(args), "override")
+
+    def test_tests_reach_neither_the_real_key_nor_the_internet(self) -> None:
+        """Keep background jobs of a tested window from using the developer's account, e.g. api.openai.com."""
+
+        self.assertEqual(profiles.environment_key(cfg.DEFAULT_OPENAI_ENV_FILE), "")
+        with self.assertRaisesRegex(OSError, "Tests run offline"):
+            socket.create_connection(("api.openai.com", 443), timeout=1)
 
     def test_roundtrip_replaces_key_and_never_serializes_it(self):
         """A renamed profile retains selection while its key can be rotated."""

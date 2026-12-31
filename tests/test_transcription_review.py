@@ -666,6 +666,36 @@ class TranscriptionReviewTests(unittest.TestCase):
         self.assertIs(sent[1]["candidates"][0]["proven_name"], True)
         self.assertEqual(self._pair.sidecar.read_text(encoding="utf-8"), source.replace("Verphone", "Fairphone"))
 
+    def test_a_word_that_resembles_a_name_on_the_page_reaches_the_verifier(self) -> None:
+        """Ask about Burkhardt although the reviewer read past it, and let the verifier keep a different person."""
+
+        info = self._pair.archive.with_name("video.info.json")
+        info.write_text(json.dumps({"title": "Die Technik im Stall", "channel": "Hof", "tags": ["Burghardt"]}), encoding="utf-8")
+        texts = ("Hier spricht Herr Burkhardt.", "Die Techniker loben Burghardt.", "Mein Nachbar Burkhardt melkt.")
+        source = "".join(f"{idx}\n00:00:0{idx},000 --> 00:00:0{idx},900\n{text}\n\n" for idx, text in enumerate(texts, 1))
+        for language, asked in (("de", [(1, 4), (3, 3)]), ("nl", [])):
+            with self.subTest(language=language):
+                self._pair.sidecar.write_text(source, encoding="utf-8")
+                self._pair.sync_archive()
+                self._review = review.TranscriptionReview(self._pair, argparse.Namespace(language=language), info=info)
+                self._review.begin()
+                decisions = [{"index": idx, "word_class": "name", "approve": idx == 1, "reason": "Checked."} for idx in (1, 2)]
+                api = self._run({"edits": []}, *[{"decisions": decisions}][:len(asked)])
+                sent = json.loads(api.call_args.args[1]["input"]).get("candidates", [])
+                self.assertEqual([(item["cue"], item["word"]) for item in sent], asked)
+                self.assertTrue(all(item["proven_name"] for item in sent))
+                expected = source.replace("Herr Burkhardt", "Herr Burghardt") if asked else source
+                self.assertEqual(self._pair.sidecar.read_text(encoding="utf-8"), expected)
+
+    def test_lookalikes_leave_inflections_common_words_and_own_proposals_alone(self) -> None:
+        """Skip Landwirt beside Landwirts and a place that the reviewer already corrects."""
+
+        cues = [srt.SubtitleCue(0, 1000, "Ein Landwirt und Kiri in der Schweiz.")]
+        judge = rules.Rules(cues, ["Landwirts", "Kire", "Schweitz"], "de")
+        found = judge.lookalikes(range(1, 2), [])
+        self.assertEqual([(item.original, item.replacement) for item in found], [("Kiri", "Kire")])
+        self.assertEqual(judge.lookalikes(range(1, 2), found), [])
+
     def test_languages_without_spaces_keep_their_words(self) -> None:
         """Review only punctuation in Japanese, where a word has no position in its line."""
 
@@ -683,7 +713,8 @@ class TranscriptionReviewTests(unittest.TestCase):
 
         for language, text, original, replacement, allowed in (
             ("de", "Die Regirung sagt", "Regirung", "Regierung", True), ("nl", "Die Regirung sagt", "Regirung", "Regierung", False),
-            ("de", "Die Kranken Kasse zahlt", "Kranken Kasse", "Krankenkasse", True), ("de", "Ein OpenAI Konto", "OpenAI", "Opening", False),
+            ("de", "Die Kranken Kasse zahlt", "Kranken Kasse", "Krankenkasse", True), ("de", "Wie Chat-Rollette halt", "Chat-Rollette", "Chat-Roulette", True),
+            ("de", "Der Dienst YPF sagt", "YPF", "ÜPF", True), ("nl", "De dienst YPF zegt", "YPF", "ÜPF", False),
             ("de", "Die Kasse zahlt", "Kasse", "Regierung", False), ("en", "He did not go", "not", "now", False),
             ("it", "Ecco l'amicco mio", "l'amicco", "l'amico", True), ("fr", "Mais aujourdhui il pleut", "aujourdhui", "aujourd'hui", True),
             ("es", "¿Cuendo vienes?", "Cuendo", "Cuando", True), ("ru", "Это правительсво", "правительсво", "правительство", True),
