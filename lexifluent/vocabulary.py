@@ -24,8 +24,8 @@ _PLAIN = str.maketrans("’‘ʼ‐‑", "'''--")
 _MARKS = ' .,;:!?…¿¡"“”„«»*'
 _PAIRS = ("''", "()", "[]")
 _ABBREVIATION = re.compile(r"[^\W\d_](?:\.[^\W\d_])+")  # Without its last period, e.g. d.w.z
-# A clipped Dutch word starts with its apostrophe, e.g. 's in 's avonds; elsewhere that mark is a quote.
-_WORD = re.compile(r"(?:(?<!\S)['’](?=[stnmk]\b))?\w+(?:['’\-]\w+)*")
+# A clipped word starts with its apostrophe, e.g. 's in 's avonds; elsewhere that mark is a quote, as in the 'n' key.
+_WORD = re.compile(r"(?:(?<!\S)['’](?=[stnmk]\b(?!['’])))?\w+(?:['’\-]\w+)*")
 
 
 def normalized(text: str) -> str:

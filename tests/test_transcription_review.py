@@ -370,15 +370,18 @@ class TranscriptionReviewTests(unittest.TestCase):
         self.assertEqual(self._pair.sidecar.read_text(encoding="utf-8"), source.replace("gerouilleer", "geroyeerd"))
         probe.prefer.assert_called_once()
 
-    def test_rare_words_are_only_listed_for_dutch_word_review(self) -> None:
-        """Skip the Dutch frequency list elsewhere, e.g. every English word would look rare in it."""
+    def test_rare_words_come_from_the_list_of_the_language(self) -> None:
+        """Ask the English list about English words, and list nothing for Yoruba, which has none."""
 
-        self._args.language = "en"
-        self._pair.sidecar.write_text(self._source.replace("leiden", "throughoutly"), encoding="utf-8")
-        self._pair.sync_archive()
-        self._review.begin()
-        api = self._run({"edits": []})
-        self.assertEqual(json.loads(api.call_args.args[1]["input"])["cues"][0]["rare_words"], [])
+        source = "1\n00:00:01,000 --> 00:00:04,000\nWe searched throughoutly for the house.\n\n"
+        for language, listed in (("en", ["throughoutly"]), ("yo", [])):
+            with self.subTest(language=language):
+                self._args.language = language
+                self._pair.sidecar.write_text(source, encoding="utf-8")
+                self._pair.sync_archive()
+                self._review.begin()
+                api = self._run({"edits": []})
+                self.assertEqual(json.loads(api.call_args.args[1]["input"])["cues"][0]["rare_words"], listed)
 
     def test_hyphenated_sound_alike_reaches_verifier(self) -> None:
         """Allow three letter changes inside the reported compound; e.g. ex-fro → ex-vrouw."""
@@ -483,11 +486,12 @@ class TranscriptionReviewTests(unittest.TestCase):
 
             return review_api.Edit(**edit(word=word, original=original, replacement=replacement, confidence=confidence))
 
+        judge = rules.Rules([], ["Burik"])
         kas, oogsten, nat = candidate(1, "kast", "kas"), candidate(5, "oosten", "oogsten"), candidate(8, "nap", "nat")
         for group, allowed in (([kas, oogsten], True), ([kas, oogsten, nat], False), ([kas, oogsten, candidate(9, "Buurik", "Burik")], True), ([kas, candidate(1, "kast", "kast")], False),
                                ([kas, candidate(1, "kast en", "kasten")], False), ([kas, candidate(5, "oosten", "oogsten", "needs_audio")], False)):
             with self.subTest(group=[item.replacement for item in group]):
-                self.assertEqual(rules.compatible(group), allowed)
+                self.assertEqual(judge.compatible(group), allowed)
 
     def test_capital_at_a_sentence_start_does_not_make_a_name(self) -> None:
         """Correct Guldes with a lowercase replacement and keep its capital, but never a word used as a name."""
@@ -624,6 +628,82 @@ class TranscriptionReviewTests(unittest.TestCase):
                 name = review_api.Edit(**edit(word=2, original=original, replacement="Soverin"))
                 self.assertIsNone(judge.rejection(name, range(1, 2)))
                 self.assertEqual([item.cue for item in judge.missed_names([name])], carried)
+
+    def test_other_languages_get_word_corrections_judged_by_the_model(self) -> None:
+        """Repair a German noun, but overrule approvals of a negation and of a name without evidence."""
+
+        source = "1\n00:00:01,000 --> 00:00:04,000\nDie Regirung hat kein Geld für Piet.\n\n"
+        proposals = [edit(word=2, original="Regirung", replacement="Regierung"), edit(word=4, original="kein", replacement="ein"),
+                     edit(word=7, original="Piet", replacement="Pien")]
+        for idx, (proposal, word_class, fixed) in enumerate(zip(proposals, ("ordinary", "protected", "name"), (True, False, False), strict=True)):
+            with self.subTest(replacement=proposal["replacement"]):
+                self._pair.sidecar.write_text(source, encoding="utf-8")
+                self._pair.sync_archive()
+                self._review = review.TranscriptionReview(self._pair, argparse.Namespace(language="de"))
+                self._review.begin()
+                reply = {"index": 1, "word_class": word_class, "approve": True, "reason": "Checked."}
+                propose, verify = (call.args[1] for call in self._run({"edits": [proposal]}, {"decisions": [reply]}).call_args_list)
+                self.assertIn("in language de", propose["instructions"])
+                self.assertEqual(json.loads(propose["input"])["cues"][0]["rare_words"], ["Regirung"])
+                self.assertIs(json.loads(verify["input"])["candidates"][0]["proven_name"], False)
+                expected = source.replace(proposal["original"], proposal["replacement"]) if fixed else source
+                self.assertEqual(self._pair.sidecar.read_text(encoding="utf-8"), expected)
+
+    def test_a_name_with_evidence_is_corrected_in_other_languages(self) -> None:
+        """Take Fairphone from an English page, whose ordinary first words such as Subscribe are no names."""
+
+        info = self._pair.archive.with_name("video.info.json")
+        info.write_text(json.dumps({"title": "Living with a Fairphone", "channel": "Tech", "description": "Subscribe now"}), encoding="utf-8")
+        source = "1\n00:00:01,000 --> 00:00:04,000\nI bought a Verphone.\n\n"
+        self._pair.sidecar.write_text(source, encoding="utf-8")
+        self._pair.sync_archive()
+        self._review = review.TranscriptionReview(self._pair, argparse.Namespace(language="en"), info=info)
+        self._review.begin()
+        reply = {"index": 1, "word_class": "name", "approve": True, "reason": "In the title."}
+        api = self._run({"edits": [edit(word=4, original="Verphone", replacement="Fairphone")]}, {"decisions": [reply]})
+        sent = [json.loads(call.args[1]["input"]) for call in api.call_args_list]
+        self.assertEqual(sent[0]["video"]["names"], ["Fairphone"])
+        self.assertIs(sent[1]["candidates"][0]["proven_name"], True)
+        self.assertEqual(self._pair.sidecar.read_text(encoding="utf-8"), source.replace("Verphone", "Fairphone"))
+
+    def test_languages_without_spaces_keep_their_words(self) -> None:
+        """Review only punctuation in Japanese, where a word has no position in its line."""
+
+        source = "1\n00:00:01,000 --> 00:00:04,000\n私は学生です\n\n"
+        self._pair.sidecar.write_text(source, encoding="utf-8")
+        self._pair.sync_archive()
+        self._review = review.TranscriptionReview(self._pair, argparse.Namespace(language="ja"))
+        self._review.begin()
+        api = self._run({"edits": [edit(word=1, original="私は学生です", replacement="私は学生でし")]})
+        self.assertIn("Return edits=[]", api.call_args.args[1]["instructions"])
+        self.assertEqual(self._pair.sidecar.read_text(encoding="utf-8"), source)
+
+    def test_local_limits_fit_the_spelling_of_each_language(self) -> None:
+        """Allow close repairs with capitals, elisions, vowel signs and syllable blocks, but no distant ones."""
+
+        for language, text, original, replacement, allowed in (
+            ("de", "Die Regirung sagt", "Regirung", "Regierung", True), ("nl", "Die Regirung sagt", "Regirung", "Regierung", False),
+            ("de", "Die Kranken Kasse zahlt", "Kranken Kasse", "Krankenkasse", True), ("de", "Ein OpenAI Konto", "OpenAI", "Opening", False),
+            ("de", "Die Kasse zahlt", "Kasse", "Regierung", False), ("en", "He did not go", "not", "now", False),
+            ("it", "Ecco l'amicco mio", "l'amicco", "l'amico", True), ("fr", "Mais aujourdhui il pleut", "aujourdhui", "aujourd'hui", True),
+            ("es", "¿Cuendo vienes?", "Cuendo", "Cuando", True), ("ru", "Это правительсво", "правительсво", "правительство", True),
+            ("ko", "그 사랑은 학생입니다", "사랑은", "사람은", True), ("ko", "그 사랑은 학생입니다", "사랑은", "학교가", False),
+            ("hi", "यह सरकर अच्छी है", "सरकर", "सरकार", True), ("he", "הממשלא החליטה", "הממשלא", "הממשלה", True),
+        ):
+            with self.subTest(language=language, replacement=replacement):
+                judge = rules.Rules([srt.SubtitleCue(0, 1000, text)], (), language)
+                word = rules.WORD.findall(text).index(original.split()[0]) + 1
+                proposal = review_api.Edit(**edit(word=word, original=original, replacement=replacement))
+                self.assertEqual(judge.rejection(proposal, range(1, 2)) is None, allowed)
+
+    def test_a_script_without_capitals_shows_names_through_the_page(self) -> None:
+        """Offer a Hebrew word from the title as evidence, although nothing marks it as a name."""
+
+        judge = rules.Rules([srt.SubtitleCue(0, 1000, "ראינו את מורנא")], ["מורנה"], "he")
+        proposal = review_api.Edit(**edit(word=3, original="מורנא", replacement="מורנה"))
+        self.assertTrue(judge.proven(proposal))
+        self.assertFalse(judge.proven(proposal._replace(replacement="מורני")))
+
     def test_audio_can_overturn_a_refusal_of_an_unknown_word(self) -> None:
         """Ask again with the local sound as evidence, but only for a form that Dutch hardly has."""
 

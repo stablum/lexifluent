@@ -21,6 +21,7 @@ from lexifluent import i18n
 from lexifluent import ai_profiles
 from lexifluent import cfg
 from lexifluent import openai_client
+from lexifluent import opts
 from lexifluent import pipeline_progress as progress
 from lexifluent import srt
 from lexifluent import subtitle_files
@@ -69,7 +70,7 @@ class TranscriptionReview:
         self._configure()
         source = self._pair.sidecar.read_text(encoding="utf-8-sig")
         state = {"source": source, "next_cue": 1, "edits": [], "formatting": [],
-                 "audio_checks": {}, "names_carried": False, "policy": self._policy(), "video": video_names.context(self._info)}
+                 "audio_checks": {}, "names_carried": False, "policy": self._policy(), "video": self._page()}
         archive_source = self._pair.archive.read_text(encoding="utf-8-sig")
         if archive_source != source:
             state["previous_archive"] = archive_source  # Explicit fresh review chooses the playback copy.
@@ -80,7 +81,7 @@ class TranscriptionReview:
         """Fingerprint settings that affect cached decisions; e.g. switching models restarts the audit."""
 
         batch_cues = min(BATCH_CUES, _CLOUDFLARE_REVIEW_CUES) if self._cloudflare else BATCH_CUES
-        return {"version": 10, "batch_cues": batch_cues,
+        return {"version": 11, "batch_cues": batch_cues,
                 "model": self._model,
                 "reasoning": getattr(self._args, "openai_reasoning_effort", cfg.DEFAULT_OPENAI_TRANSLATION_REASONING),
                 "language": self._args.language,
@@ -107,7 +108,7 @@ class TranscriptionReview:
                     words, punctuation = self._approve(judge, proposal, state["audio_checks"])
                     batch.extend(words)
                     fmt_batch.extend(punctuation)
-                if rules.corrections([*edits, *batch]) > rules.edit_limit(cues):
+                if judge.corrections([*edits, *batch]) > rules.edit_limit(cues):
                     print("Rejected verified word corrections: transcript edit limit exceeded.", flush=True)
                     batch = []
                 for change in [*batch, *fmt_batch]:
@@ -141,7 +142,7 @@ class TranscriptionReview:
             part = [edit for edit in missed if edit.cue in cues]
             for edit in part:
                 print(f"Proposed transcription cue {edit.cue}: {edit.original!r} → {edit.replacement!r} (approved elsewhere)", flush=True)
-            verified = self._requests.verify(part, self._document(judge, state["video"], cues), {})
+            verified = self._verify(judge, part, self._document(judge, state["video"], cues), {})
             for edit in verified:
                 print(f"Transcription cue {edit.cue}: {edit.original!r} → {edit.replacement!r}", flush=True)
             carried.extend(verified)
@@ -157,7 +158,7 @@ class TranscriptionReview:
             raise RuntimeError("Cannot map transcription review to exact SRT text spans")
         edits = api.parse_edits(state["edits"], api.Edit)
         formatting = api.parse_edits(state["formatting"], api.FormatEdit)
-        judge = rules.Rules(cues, state.setdefault("video", {}).get("names", ()))
+        judge = self._judge(cues, state.setdefault("video", {}))
         self._validate_saved(state, judge, edits, formatting)
         allowed = {source, rules.apply(source, edits, formatting)}
         if isinstance(state.get("previous_result"), str):
@@ -169,10 +170,20 @@ class TranscriptionReview:
         if state["policy"] != self._policy():
             state["previous_result"] = sidecar  # Retain a partial publication while the new policy is pending.
             state.update(next_cue=1, edits=[], formatting=[], audio_checks={}, names_carried=False, policy=self._policy(),
-                         video=video_names.context(self._info))
-            judge, edits, formatting = rules.Rules(cues, state["video"].get("names", ())), [], []
+                         video=self._page())
+            judge, edits, formatting = self._judge(cues, state["video"]), [], []
             self._save(state)
         return state, judge, edits, formatting
+
+    def _page(self) -> dict:
+        """Read the names on the video's page with the word list of its language, e.g. not Subscribe in English."""
+
+        return video_names.context(self._info, opts.primary_subtitle_language(self._args))
+
+    def _judge(self, cues: list[srt.SubtitleCue], video: dict) -> rules.Rules:
+        """Bind the local rules to this transcript, its page and its language, e.g. German nouns with capitals."""
+
+        return rules.Rules(cues, video.get("names", ()), opts.primary_subtitle_language(self._args))
 
     def _publish(self, source: str, edits: list[api.Edit], formatting: list[api.FormatEdit]) -> None:
         """Finish both canonical copies before clearing pending state; e.g. retain the source in an audit file."""
@@ -201,8 +212,8 @@ class TranscriptionReview:
         by_cue: dict[int, list[api.Edit]] = {}
         for edit in edits:
             by_cue.setdefault(edit.cue, []).append(edit)
-        if (rules.corrections(edits) > rules.edit_limit(cues)
-                or any(not rules.compatible(group) for group in by_cue.values())
+        if (judge.corrections(edits) > rules.edit_limit(cues)
+                or any(not judge.compatible(group) for group in by_cue.values())
                 or any(judge.rejection(edit, range(1, next_cue)) for edit in edits)):
             raise RuntimeError("Unsafe transcription checkpoint edits")
         if (len({fmt.cue for fmt in formatting}) != len(formatting)
@@ -284,10 +295,10 @@ class TranscriptionReview:
         for idx in sorted(nearby.intersection(range(1, len(judge.cues) + 1))):
             text = judge.cues[idx - 1].text
             words = rules.WORD.findall(text)  # Word indexes are one-based positions in this list.
-            rare = judge.rare_words(idx) if self._requests.dutch else []
+            rare = judge.rare_words(idx) if self._requests.words else []
             entries.append({"cue": idx, "text": text, "words": words, "rare_words": rare, "editable": idx in targets})
         document = {"language": self._args.language, "cues": entries, "editable_cues": list(targets)}
-        if video and self._requests.dutch:  # Other languages get no word corrections, so names cannot help there.
+        if video and self._requests.words:  # Names cannot help where only punctuation is reviewed.
             document = {"video": {**video, "names": judge.names}, **document}
         return document
 
@@ -308,14 +319,21 @@ class TranscriptionReview:
             else:
                 eligible_fmt.append(fmt)
         candidates = [*eligible, *eligible_fmt]
-        verified = self._requests.verify(candidates, document, audio_checks) if candidates else []
+        verified = self._verify(judge, candidates, document, audio_checks) if candidates else []
         words = [edit for edit in verified if isinstance(edit, api.Edit)]
         if appeals := self._appeals(judge, eligible, words, targets, audio_checks):
-            words.extend(self._requests.verify(appeals, document, audio_checks))
-        if rules.corrections(words) > rules.edit_limit(judge.cues[targets.start - 1:targets.stop - 1]):
+            words.extend(self._verify(judge, appeals, document, audio_checks))
+        if judge.corrections(words) > rules.edit_limit(judge.cues[targets.start - 1:targets.stop - 1]):
             print("Rejected verified word corrections: batch edit limit exceeded.", flush=True)
             words = []
         return words, [fmt for fmt in verified if isinstance(fmt, api.FormatEdit)]
+
+    def _verify(self, judge: rules.Rules, candidates: list[api.Edit | api.FormatEdit], document: dict,
+                audio_checks: dict[str, str | None]) -> list[api.Edit | api.FormatEdit]:
+        """Tell the independent check which names have written evidence, e.g. Fairphone in the video's title."""
+
+        proven = {edit for edit in candidates if isinstance(edit, api.Edit) and judge.proven(edit)}
+        return self._requests.verify(candidates, document, audio_checks, proven)
 
     @staticmethod
     def _eligible(judge: rules.Rules, proposed: list[api.Edit], targets: range) -> list[api.Edit]:
@@ -338,7 +356,7 @@ class TranscriptionReview:
             groups.setdefault((edit.cue, edit.confidence), []).append(edit)
         eligible = []
         for (cue, _), group in groups.items():
-            if rules.compatible(group):
+            if judge.compatible(group):
                 eligible.extend(group)
             else:
                 print(f"Rejected transcription cue {cue}: overlapping or too many word edits.", flush=True)

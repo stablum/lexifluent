@@ -6,8 +6,9 @@ Example: `Rules(cues, names).rejection(edit, targets)` explains why Piet cannot 
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections import Counter
-from functools import cached_property
+from functools import cache, cached_property
 from itertools import pairwise
 
 from lexifluent import srt
@@ -15,7 +16,10 @@ from lexifluent import transcription_audio
 from lexifluent import transcription_review_api as api
 
 
-WORD = re.compile(r"[^\W\d_]+(?:['’\-][^\W\d_]+)*")
+# Vowel signs and joiners belong to the letter before them, e.g. in Hindi, and re has no class for them.
+_MARKS = "".join(char for char in map(chr, range(0x300, 0x10000)) if unicodedata.category(char)[0] == "M") + "\u200c\u200d"
+_LETTERS = rf"(?:[^\W\d_][{_MARKS}]*)+"
+WORD = re.compile(rf"{_LETTERS}(?:['’\-]{_LETTERS})*")
 TEXT = re.compile(
     r"^\d{2}:\d{2}:\d{2},\d{3}[^\n]*-->[^\n]*\n(?P<text>.*?)"
     r"(?=\n[ \t]*\n|\Z)", re.MULTILINE | re.DOTALL,
@@ -25,6 +29,7 @@ _INDEFINITE_ARTICLES = frozenset({"een", "a", "an"})
 # Two-letter first parts of separable verbs, which Whisper writes apart, e.g. op gevraagd.
 _PARTICLES = frozenset({"af", "in", "na", "om", "op"})
 # Protect small changes that can reverse a claim or alter its participants/quantity.
+# In languages without a list here, the independent check names such words itself.
 _PROTECTED = frozenset("""
     niet geen nooit niets niks niemand nergens nee zonder wel ik mij me jij jou je u
     hij hem zij haar ze wij ons we jullie hun hen het mijn jouw uw zijn onze mezelf
@@ -50,24 +55,47 @@ def _distance(left: str, right: str) -> int:
     return row[-1]
 
 
-def zipf(word: str) -> float:
-    """Rate how common a Dutch word is, e.g. 1.5 is about three uses per 100 million words."""
+@cache
+def _has_frequencies(language: str) -> bool:
+    """Check for an offline word list; those for Chinese, Japanese and Korean need extra packages, e.g. MeCab."""
 
     import wordfreq
 
-    return wordfreq.zipf_frequency(word, "nl")
+    return language in wordfreq.available_languages() and language not in {"ja", "ko", "zh"}
 
 
-def _unusual(word: str) -> bool:
-    """Recognize forms that hardly occur in Dutch, which is 1-2% of ordinary speech, e.g. depriehouding."""
+def zipf(word: str, language: str = "nl") -> float | None:
+    """Rate how common a word is, e.g. 1.5 is about three uses per 100 million words, or None without a word list."""
 
-    return zipf(word) < 1.5
+    if not _has_frequencies(language):
+        return None
+    import wordfreq
+
+    return wordfreq.zipf_frequency(word, language)
+
+
+def _lower(text: str) -> bool:
+    """Recognize text without capitals, also in scripts that have none, e.g. Hebrew."""
+
+    return bool(text) and text == text.lower()
+
+
+def _alphabetic(text: str) -> bool:
+    """Accept letters with their vowel signs, e.g. Hindi words, which str.isalpha refuses."""
+
+    return bool(text) and all(char.isalpha() or char in _MARKS for char in text)
+
+
+def _cased_word(text: str) -> bool:
+    """Accept lowercase words and ones with only an initial capital, e.g. Regierung but not OpenAI."""
+
+    return all(len(word) > 1 and _lower(word[1:]) for word in text.split(" "))
 
 
 def starts_sentence(text: str, pos: int) -> bool:
     """Tell whether a capital can come from its position; Whisper often gives a new cue one as well."""
 
-    before = text[:pos].rstrip(" \n\"'“„‘(-–—")
+    before = text[:pos].rstrip(" \n\"'“„‘«¿¡(-–—")
     return not before or before[-1] in ".!?…:"
 
 
@@ -129,32 +157,16 @@ def edit_limit(cues: list[srt.SubtitleCue]) -> int:
     return max(1, (words + 99) // 100)
 
 
-def corrections(edits: list[api.Edit]) -> int:
-    """Count what the limit bounds: corrected cues, and a name only once however often it returns, e.g. Azen → ASN."""
-
-    return len({edit.cue if edit.replacement.islower() else edit.replacement for edit in edits})
-
-
-def compatible(edits: list[api.Edit]) -> bool:
-    """Allow two separate word repairs per cue besides proven names, e.g. kast → kas and oosten → oogsten."""
-
-    if len(edits) <= 1:
-        return True
-    if any(edit.confidence != "very_high" for edit in edits):
-        return False
-    spans = sorted((edit.word, edit.word + len(edit.original.split(" "))) for edit in edits)
-    separate = all(left[1] <= right[0] for left, right in pairwise(spans))
-    return separate and len({(edit.original, edit.replacement) for edit in edits if edit.replacement.islower()}) <= 2
-
-
 class Rules:
     """Judge proposals against one immutable transcript and the names known from its video."""
 
-    def __init__(self, cues: list[srt.SubtitleCue], names: list[str] | tuple[str, ...] = ()) -> None:
+    def __init__(self, cues: list[srt.SubtitleCue], names: list[str] | tuple[str, ...] = (), language: str = "nl") -> None:
         """Bind the evidence once, e.g. names from the title such as Fairphone."""
 
         self.cues = cues
-        lower = Counter(word for cue in cues for word in WORD.findall(cue.text) if word.islower())
+        self._language = language
+        self._dutch = language == "nl"
+        lower = Counter(word for cue in cues for word in WORD.findall(cue.text) if _lower(word))
         # A page capitalizes ordinary words in titles; the speakers show which ones, e.g. Waarom.
         self.names = tuple(name for name in names if not name[1:].islower() or lower[name.lower()] <= self._capitals[name])
 
@@ -163,7 +175,7 @@ class Rules:
         """Count capitals that no sentence start explains, e.g. how often the speakers mention OpenAI."""
 
         return Counter(match[0] for cue in self.cues for match in WORD.finditer(cue.text)
-                       if not match[0].islower()
+                       if not _lower(match[0])
                        and (not match[0][1:].islower() or not starts_sentence(cue.text, match.start())))
 
     def _ordinary(self, word: str) -> bool:
@@ -171,12 +183,36 @@ class Rules:
 
         return word[1:].islower() and word not in self.names and not self._capitals[word]
 
+    def _unusual(self, word: str) -> bool:
+        """Recognize forms that hardly occur, which is 1-2% of ordinary Dutch speech, e.g. depriehouding."""
+
+        freq = zipf(word, self._language)
+        return freq is not None and freq < 1.5
+
+    def corrections(self, edits: list[api.Edit]) -> int:
+        """Count what the limit bounds: corrected cues, and a name only once however often it returns, e.g. Azen → ASN."""
+
+        return len({edit.replacement if self.known_name(edit) else edit.cue for edit in edits})
+
+    def compatible(self, edits: list[api.Edit]) -> bool:
+        """Allow two separate word repairs per cue besides proven names, e.g. kast → kas and oosten → oogsten."""
+
+        if len(edits) <= 1:
+            return True
+        if any(edit.confidence != "very_high" for edit in edits):
+            return False
+        spans = sorted((edit.word, edit.word + len(edit.original.split(" "))) for edit in edits)
+        separate = all(left[1] <= right[0] for left, right in pairwise(spans))
+        return separate and len({(edit.original, edit.replacement) for edit in edits if not self.known_name(edit)}) <= 2
+
     def rare_words(self, cue: int) -> list[str]:
-        """Point the reviewer at Dutch forms it could read past, e.g. depriehouding or a cue starting with Wafens."""
+        """Point the reviewer at forms it could read past, e.g. depriehouding or a cue starting with Wafens."""
 
         text = self.cues[cue - 1].text
-        return [match[0] for match in WORD.finditer(text) if _unusual(match[0]) and (
-            match[0].islower() or starts_sentence(text, match.start()) and self._ordinary(match[0]))]
+        return [match[0] for match in WORD.finditer(text) if self._unusual(match[0]) and (
+            _lower(match[0]) or starts_sentence(text, match.start()) and self._ordinary(match[0])
+            # Elsewhere a capital says less, e.g. for a German noun such as Regirung.
+            or not self._dutch and _cased_word(match[0]) and match[0] not in self.names)]
 
     def rejection(self, edit: api.Edit, targets: range) -> str | None:
         """Explain local ineligibility for verification; e.g. a correction touches a protected pronoun."""
@@ -194,21 +230,29 @@ class Rules:
         if any(char.isalnum() or char == "_" for char in neighbors):
             return "span touches a number or identifier"
         old, new = edit.original, edit.replacement
-        if self._known_name(old, new):
+        if self.known_name(edit):
             return self._name_rejection(edit)
-        if new.islower() and starts_sentence(text, start) and self._ordinary(old.split(" ")[0]):
+        if not self._dutch and _cased_word(old) and _cased_word(new) and old not in self.names:
+            old, new = old.lower(), new.lower()  # The independent check tells a German noun from a name.
+        elif new.islower() and starts_sentence(text, start) and self._ordinary(old.split(" ")[0]):
             old = old[0].lower() + old[1:]
         return self._word_rejection(old, new, audio=edit.confidence == api.AUDIO_REQUIRED)
 
-    def _known_name(self, old: str, new: str) -> bool:
+    def known_name(self, edit: api.Edit) -> bool:
         """Require written evidence for a name: the video's own page, or repeated use against a one-off."""
 
-        if new.islower() or old in self.names:
+        old, new = edit.original, edit.replacement
+        if _lower(new) or old in self.names:
             return False
         return new in self.names or self._capitals[new] >= 2 and self._capitals[old] <= 1
 
-    @staticmethod
-    def _name_rejection(edit: api.Edit) -> str | None:
+    def proven(self, edit: api.Edit) -> bool:
+        """Report written evidence to the independent check, also in scripts without capitals, e.g. from a Hebrew title."""
+
+        uncased = edit.replacement.lower() == edit.replacement.upper()
+        return self.known_name(edit) or uncased and edit.replacement in self.names
+
+    def _name_rejection(self, edit: api.Edit) -> str | None:
         """Bound the change towards a known spelling, e.g. Verphone → Fairphone or Chat GPT → ChatGPT."""
 
         old_words, new = edit.original.split(" "), edit.replacement
@@ -221,39 +265,42 @@ class Rules:
         old_letters, new_letters = "".join(old_words).lower(), new.lower()
         if old_letters == new_letters:
             return "no lexical change" if len(old_words) == 1 else None
-        if edit.original.islower() and any(zipf(word) >= 4 for word in old_words):
+        if edit.original.islower() and any((zipf(word, self._language) or 0) >= 4 for word in old_words):
             return "a common word is hardly a misheard name"
         distance, length = _distance(old_letters, new_letters), max(len(old_letters), len(new_letters))
         return f"spelling differs by {distance} edits across {length} letters" if 2 * distance > length else None
 
-    @staticmethod
-    def _word_rejection(old: str, new: str, *, audio: bool) -> str | None:
+    def _word_rejection(self, old: str, new: str, *, audio: bool) -> str | None:
         """Bound an ordinary correction by its form and spelling, e.g. no phrases, names or pronouns."""
 
         if old == new.lower():
             return "no lexical change"
-        if not old.islower():
+        if not _lower(old):
             return "capitalized source words may be names"
-        initial_cap = not new.islower()
+        initial_cap = not _lower(new)
         if initial_cap and new != new.capitalize():
             return "replacement must be lowercase or have a single initial capital"
         old_words, new_words = old.split(" "), new.split(" ")
         if (len(old_words), len(new_words)) not in {(1, 1), (1, 2), (2, 1)}:
             return "phrase replacements are outside the review scope"
-        if audio and not (new.islower() and all(w.isalpha() for w in [*old_words, new])):
+        if audio and (initial_cap or not all(_alphabetic(w) for w in [*old_words, new])):
             return "audio checks require lowercase words and one lowercase replacement"
         unknown = audio and len(old_words) == 1  # Letters say little about a form nobody writes, so sound decides.
-        if unknown and not _unusual(old):
-            return "audio checks of a single word require one that hardly occurs in Dutch"
+        if unknown and not self._unusual(old):
+            return "audio checks of a single word require one that hardly occurs in the language"
+        if not self._dutch:
+            # Compare Korean syllables by their letters, and see through apostrophes, e.g. l'amicco → l'amico.
+            old, new = (unicodedata.normalize("NFD", re.sub("['’]", "", text)) for text in (old, new))
+            old_words, new_words = old.split(" "), new.split(" ")
         # Only an audio-supported lexical repair can absorb a spurious indefinite article.
         word_core = old_words[1:] if audio and old_words[0] in _INDEFINITE_ARTICLES else old_words
         if word_core != old_words and word_core[0] == new:
             return "audio checks cannot simply delete an article"
         old_parts = " ".join(word_core).replace("-", " ").split(" ")
         new_parts = new.lower().replace("-", " ").split(" ")
-        joined = word_core[0] in _PARTICLES and "".join(word_core) == new
+        joined = "".join(word_core) == new and (word_core[0] in _PARTICLES or not self._dutch)
         if (max(len(old_parts), len(new_parts)) > 2
-                or any(not part.isalpha() or len(part) < 2 for part in [*old_parts, *new_parts])
+                or any(not _alphabetic(part) or len(part) < 2 for part in [*old_parts, *new_parts])
                 or not joined and any(len(word.replace("-", "")) < 3 for word in [*word_core, *new_words])):
             return "expected whole words or a compound with one internal separator"
         old_letters, new_letters = "".join(old_parts), "".join(new_parts)
@@ -280,8 +327,10 @@ class Rules:
         for edit in edits:
             by_cue.setdefault(edit.cue, []).append(edit)
             # An existing word can mean itself elsewhere, e.g. soeverein in a video about the company Soverin.
-            existing = edit.original.islower() and " " not in edit.original and not _unusual(edit.original)
-            if not existing and self._known_name(edit.original, edit.replacement):
+            # Where nouns can have capitals, that includes capitalized words, e.g. German Hand in a video about a Hund.
+            wordlike = _lower(edit.original) or not self._dutch
+            existing = wordlike and " " not in edit.original and not self._unusual(edit.original)
+            if not existing and self.known_name(edit):
                 meanings.setdefault(edit.original, {}).setdefault(edit.replacement, []).append(edit)
         everywhere, missed = range(1, len(self.cues) + 1), []
         for idx, cue in enumerate(self.cues, 1):
@@ -300,7 +349,7 @@ class Rules:
                     if " ".join(words[word - 1:word + count - 1]) != original:
                         continue
                     edit = known[0]._replace(cue=idx, word=word, context_reason=reason)
-                    if compatible([*group, edit]) and self.rejection(edit, everywhere) is None:
+                    if self.compatible([*group, edit]) and self.rejection(edit, everywhere) is None:
                         group = [*group, edit]
                         missed.append(edit)
         return missed

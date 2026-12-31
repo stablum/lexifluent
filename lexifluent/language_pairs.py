@@ -18,6 +18,8 @@ fr gl gu ha haw he hi hr ht hu hy id is it ja jw ka kk km kn ko la lb ln lo
 lt lv mg mi mk ml mn mr ms mt my ne nl nn no oc pa pl ps pt ro ru sa sd
 si sk sl sn so sq sr su sv sw ta te tg th tk tl tr tt uk ur uz vi yi yo yue zh
 """.split())
+# These write no spaces between words, so a single word has no position in its line.
+UNSPACED = frozenset({"bo", "ja", "km", "lo", "my", "th", "yue", "zh"})
 _CODE = re.compile(r"[a-z]{2,3}", re.ASCII)
 PAIR_DIR = "language-pairs"
 STANDALONE_DIR = "standalone"

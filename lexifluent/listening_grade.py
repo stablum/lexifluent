@@ -43,7 +43,7 @@ def grade(answer: str, content: dict, *, pair: language_pairs.LanguagePair) -> s
     """Give exact word-level credit and localized mismatches; e.g. one missed supporting word does not fail every saved target."""
 
     reference = pair.reference
-    unspaced = pair.learning in {"bo", "ja", "km", "lo", "my", "th", "yue", "zh"}
+    unspaced = pair.learning in language_pairs.UNSPACED
     expected, typed = _tokens(content["learning_text"], unspaced=unspaced), _tokens(answer, unspaced=unspaced)
     x, y = [row[0] for row in expected], [row[0] for row in typed]
     matcher = difflib.SequenceMatcher(a=x, b=y, autojunk=False)

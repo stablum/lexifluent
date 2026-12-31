@@ -566,13 +566,13 @@ with local validation of the permitted edits:
   of the longer form. The second check still judges pronunciation and context.
   For example, `ex-fro` can become `ex-vrouw`, and `middelig gebruik` can become
   `middelengebruik` when the surrounding context makes the error clear.
-  A written form that does not exist in Dutch counts as an error even when its
+  A written form that does not exist in the language counts as an error even when its
   sound and meaning are clear, because a speaker does not spell: `depriehouding`
   becomes `deprihouding`. The speaker's informal, regional or invented word stays,
   so `depri` never becomes `depressief`. To keep the reviewer from reading past
-  such forms, each Dutch cue lists its words that the offline wordfreq dictionary
-  hardly knows (Zipf frequency below 1.5, about 1–2% of the words), except those
-  with a capital inside a sentence.
+  such forms, each cue lists its words that the offline wordfreq dictionary of the
+  language hardly knows (Zipf frequency below 1.5, about 1–2% of the words in Dutch),
+  except, in Dutch, those with a capital inside a sentence.
   The list only directs attention. Unlisted words are checked too, and most listed
   words are correct compounds.
   Each span stays within one cue and covers at most two neighboring words.
@@ -607,7 +607,7 @@ with local validation of the permitted edits:
   transcript while the misheard form occurs there at most once. `video_names.py`
   reads the title, channel, tags and description from the saved info JSON, and
   collects at most 80 capitalized names. Links and e-mail addresses are left out, and
-  so are words that the transcript itself mostly writes in lowercase. Dutch review requests
+  so are words that the transcript itself mostly writes in lowercase. Review requests
   contain the title, the channel and those names. Up to half of the letters may differ, common
   lowercase words never turn into a name, and the independent check must still agree.
   Names without such evidence stay as they were heard, for example `Koekel` for Google
@@ -637,7 +637,7 @@ with local validation of the permitted edits:
   Audio checks prefer the validated cached Whisper input and skip the proposal when
   the audio or cached model is unavailable. The audit records each checked cue
   and any matching phrase. The GUI shows “Checking transcription” during the retry.
-- A single word that hardly occurs in Dutch can differ from the right word by more
+- A single word that hardly occurs in the language can differ from the right word by more
   than three letters. `Gerouilleer`, for example, is how Whisper wrote `geroyeerd`
   (expelled), five edits away. If the text rules cannot settle such a proposal,
   because of its spelling distance or the reviewer's doubt, the local Whisper model
@@ -664,6 +664,30 @@ with local validation of the permitted edits:
   surrounding spoken grammar is rough; that surrounding grammar stays as spoken.
   The verifier defaults to rejecting doubtful changes. A proposed compound
   correction must resolve the complete compound instead of leaving a partial fix.
+
+These rules apply to every language that writes spaces between words, and a few
+points differ outside Dutch:
+
+- The model judges what depends on the language. Before each verdict, the independent
+  check classifies the word as ordinary, a name, or protected: a number, quantity,
+  negation, pronoun or modal verb. The program then refuses every protected word, and
+  a name without written evidence, even if the check approved it. German `kein` →
+  `ein` is stopped this way.
+- A capital does not mark a word as a possible name, because German nouns have one:
+  `Regirung` becomes `Regierung`. Apostrophes do not count as a spelling difference, as
+  in `aujourdhui` → `aujourd'hui`, and any split word can be joined, not only one
+  that starts with `af`, `in`, `na`, `om` or `op`.
+- In scripts without capitals, such as Hebrew, Hindi or Korean, only a word from the
+  video's page can confirm a name.
+- The list of rare words, and the audio check of a single unknown word, need a word list.
+  wordfreq has one for 39 of the learning languages, but those for Korean, Japanese and
+  Chinese need extra packages that are not installed. Elsewhere the review works without it.
+- Burmese, Cantonese, Chinese, Japanese, Khmer, Lao, Thai and Tibetan get only
+  punctuation and capitalization, because their words have no position in the line.
+
+Dutch is the most tested language. The others were tried with `gpt-6-luna` on short
+texts with planted errors in German, English, Italian, French, Spanish, Russian, Korean
+and Hindi, and on one real English video. Other models may miss more.
 
 Only approved changes are applied to exact original text spans. Cue count,
 timestamps and other text stay intact. Existing line breaks are preserved except
@@ -703,6 +727,8 @@ Version `0.9.52` repairs two different errors in one cue, ordinary words at a se
 start and names that the video's page or the transcript confirms, and lets the audio
 answer a refusal over an unknown word.
 Version `0.9.53` carries an approved name to the lines where other batches missed it.
+Version `0.9.54` corrects words and names in every language that writes spaces between words.
+Before that, only Dutch had more than punctuation and capitalization fixes.
 Unfinished reviews from an older policy restart their audit using the stored
 original text. Completed older reviews remain cached until explicitly requested
 again. Logs give specific reasons for locally rejected edits and record

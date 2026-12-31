@@ -108,6 +108,8 @@ class VocabularyTests(unittest.TestCase):
                            ("d.w.z.", "d.w.z."), ("JD.com.", "JD.com"), ("?", "")):
             self.assertEqual(words.headword(text), term)
         self.assertEqual(words.normalized("Foto’s"), words.normalized("foto's"))
+        for text, clicked in (("'s avonds", ["'s", "avonds"]), ("Rock 'n' roll", ["Rock", "n", "roll"]), ("de ‘k’, dus", ["de", "k", "dus"])):
+            self.assertEqual([text[token.start:token.end] for token in words.tokenize(text)], clicked)
         fields = json.dumps(MEANING._replace(lemma="sjouwen?", expression="toch waar?", note="Really?")._asdict())
         parsed = words.Meaning.parse(fields)
         self.assertEqual((parsed.lemma, parsed.expression, parsed.note), ("sjouwen", "toch waar", "Really?"))

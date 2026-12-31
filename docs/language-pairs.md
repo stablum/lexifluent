@@ -78,5 +78,7 @@ uses reference-language feedback when a translation catalog is available for
 that language and otherwise uses interface wording. The supplied Dutch verb
 curricula are available in Dutch–English.
 The subtitle pipeline uses the selected Whisper language for transcription and
-OpenAI for non-English reference subtitles. Word capture and sentence ordering
+OpenAI for non-English reference subtitles. The AI check of new subtitles corrects
+[words and names](subtitle-pipeline.md#conservative-transcription-review) in every
+language that writes spaces between words. Word capture and sentence ordering
 are tuned for text with spaces between words.

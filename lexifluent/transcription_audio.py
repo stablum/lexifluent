@@ -52,7 +52,7 @@ def _confirmed(document: dict, match: Match, offset_ms: int) -> bool:
         words = segment.get("words", [])
         for idx in range(len(words) - size + 1):
             window = words[idx:idx + size]
-            actual = tuple(w["word"].strip(" \t\r\n.,;:!?…()[]\"“”„«»").casefold() for w in window)
+            actual = tuple(w["word"].strip(" \t\r\n.,;:!?…¿¡()[]\"“”„«»").casefold() for w in window)
             if actual != match.words:
                 continue
             start = offset_ms + window[0]["start"] * 1000
