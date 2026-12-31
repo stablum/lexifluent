@@ -395,10 +395,20 @@ class YtDlpFeed:
         """
 
         args = ["--dump-single-json", "--skip-download", "--no-playlist", url]
-        info = self._json(args)
+        mode = youtube.DownloadMode.for_video(self._schedule, self._cookies)
+        try:
+            info = self._json(args, mode=mode)
+        except youtube_schedule.Cooldown:
+            raise
+        except RuntimeError as exc:
+            if not mode.embedding_disabled(str(exc)):
+                raise
+            info = self._json(args)
         return types.VideoInfo(video_meta(info), info)
 
-    def _json(self, args: list[str]) -> dict[str, Any]:
+    def _json(
+        self, args: list[str], *, mode: youtube.DownloadMode = youtube.DownloadMode.DEFAULT,
+    ) -> dict[str, Any]:
         """Run yt-dlp quietly and parse its single JSON document.
 
         Example: `_json(["-J", url])` returns an extractor mapping.
@@ -408,15 +418,14 @@ class YtDlpFeed:
             str(self._python_exe),
             "-m",
             "yt_dlp",
+            *youtube.session_args(self._cookies),
             *youtube.yt_dlp_js_runtime_args(),
             *youtube_schedule.EXTRACTOR_PACING,
-            *youtube.extractor_args(self._language),
+            *mode.command_args(self._language),
             "--ignore-errors",
             "--no-warnings",
             *args,
         ]
-        if self._cookies:
-            cmd[3:3] = ["--cookies-from-browser", self._cookies]
         if self._schedule:
             self._schedule.wait()
         result = subprocess.run(

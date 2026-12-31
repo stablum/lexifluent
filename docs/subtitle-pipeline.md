@@ -284,6 +284,11 @@ python -m yt_dlp
 
 Design notes:
 
+- Guest YouTube downloads and library lookups run with `--ignore-config` so
+  personal yt-dlp settings, including account cookies, stay outside Lexifluent.
+  yt-dlp can use the guest cookies YouTube issues during that run. Lexifluent
+  does not save a cookie jar or import browser data in this mode. The
+  [browser cookie option](cli.md#command-line-reference) is an explicit opt-in.
 - `--no-playlist` avoids accidentally downloading an entire playlist.
 - `--windows-filenames` prevents filenames that are awkward on Windows.
 - `--part` and `--continue` keep yt-dlp's normal resume behavior explicit, so
@@ -341,13 +346,19 @@ Use `--video-resolution 0` for best available quality. An explicit
 use their own flags/defaults; the desktop library passes its saved preferences
 to the shared pipeline. Source video height defines the `p` value.
 
+After a [bot-check pause](troubleshooting.md#youtube-suspects-a-robot), the
+guest player choice applies through `youtube:player_client=web_embedded` on
+the next eligible request. It keeps the learning language and resolution
+selector and does not launch a browser.
+
 For YouTube HTTP 403 or unavailable-format failures, downloads retry with HLS
 preferred on the default clients first, then with `web_safari` HLS. Some videos
 expose working HLS on the default client while Safari exposes only storyboard
 images. Both retries use `--format-sort-force --format-sort proto:m3u8` so video
-and audio prefer HLS; the user's `--video-format` selector still applies. There
-are at most three such attempts, unrelated errors stop immediately, and the final
-error retains the causes from failed attempts. A retry can select a combined HLS
+and audio prefer HLS. The user's `--video-format` selector still applies. These
+two transport retries are separate from a switch to the regular player when
+embedding is disabled. Unrelated errors stop immediately, and the final error
+retains the causes from failed attempts. A retry can select a combined HLS
 format and therefore does not necessarily use the requested merge container.
 
 Lexifluent requests titles in the learning language. It keeps YouTube's

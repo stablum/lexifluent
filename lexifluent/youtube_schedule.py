@@ -28,6 +28,7 @@ _ROBOT = re.compile(
     re.IGNORECASE,
 )
 _LIMIT = re.compile(r"http error 429\b|too many requests|rate[- ]limited", re.IGNORECASE)
+_CHALLENGE = "YouTube CAPTCHA challenge"
 
 
 def rate_limit(message: str) -> bool:
@@ -53,6 +54,7 @@ class Schedule:
     CHANNEL_GAP = 10
     FIRST_DELAY = 300
     MAX_DELAY = 3600
+    EMBED_WINDOW = 24 * 3600
 
     def __init__(self, root: Path) -> None:
         """Use one small clock per library, e.g. for its Dutch and German profiles together."""
@@ -75,6 +77,13 @@ class Schedule:
         with closing(sqlite3.connect(self._path)) as conn:
             deadline, = conn.execute("SELECT retry_at FROM schedule").fetchone()
         return deadline if deadline > time.time() else 0
+
+    def prefer_embedded(self) -> bool:
+        """Reuse the last expired bot pause for a day, e.g. after restarting on the same connection."""
+
+        with closing(sqlite3.connect(self._path)) as conn:
+            retry, reason = conn.execute("SELECT retry_at, reason FROM schedule").fetchone()
+        return reason == _CHALLENGE and 0 <= time.time() - retry < self.EMBED_WINDOW
 
     def wait(self, *, channel: bool = False) -> None:
         """Space starts without holding a lock during sleep, e.g. let a download pass a waiting channel."""
@@ -104,7 +113,7 @@ class Schedule:
         """Back off once per refusal window, e.g. two in-flight refusals share the same five minutes."""
 
         if robot_check(message):
-            reason = "YouTube CAPTCHA challenge"
+            reason = _CHALLENGE
         elif rate_limit(message):
             reason = "YouTube rate-limited"
         else:

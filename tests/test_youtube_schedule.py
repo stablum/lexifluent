@@ -86,6 +86,101 @@ class ScheduleTests(unittest.TestCase):
             self._first.check_error(message)
         self.assertFalse(self._first.retry_at())
 
+    def test_guest_preference_expires_and_excludes_http_limits(self) -> None:
+        """Only expired bot pauses change players, e.g. never treat a 429 as an embedding signal."""
+
+        self.assertFalse(self._first.prefer_embedded())
+        with self.assertRaises(youtube_schedule.Cooldown):
+            self._first.check_error(_CHALLENGE)
+        self.assertFalse(self._second.prefer_embedded())
+        self._advance(300)
+        self._second.downloaded()
+        self._advance(24 * 3600 - 1)
+        self.assertTrue(youtube_schedule.Schedule(self._root).prefer_embedded())
+        self._advance(1)
+        self.assertFalse(self._second.prefer_embedded())
+        with self.assertRaises(youtube_schedule.Cooldown):
+            self._first.check_error("HTTP Error 429")
+        self._advance(300)
+        self.assertFalse(self._first.prefer_embedded())
+
+    def test_queued_download_uses_guest_player_after_pause(self) -> None:
+        """Reproduce the Dutch refusal, e.g. the next CLI process can download at the saved resolution."""
+
+        args = argparse.Namespace(
+            language="nl", download_progress_delta=1.0, video_format="b[height=1080]",
+            merge_output_format="mkv", force=False, cookies_from_browser=None,
+        )
+        videos = self._root / "videos"
+        final = videos / "aaaaaaaaaaa.mp4"
+
+        def download() -> Path:
+            """Use the same arguments on each launch, e.g. when resuming an interrupted job."""
+
+            return youtube.download_video(
+                youtube.watch_url(final.stem), videos, self._root / "metadata", {"python": Path(sys.executable)}, args,
+            )
+
+        with mock.patch.object(youtube, "_attempt", side_effect=[_CHALLENGE, final]) as attempt:
+            for _ in range(2):
+                with self.assertRaises(youtube_schedule.Cooldown):
+                    download()
+            attempt.assert_called_once()
+            self._advance(300)
+            self.assertEqual(download(), final)
+        initial, retry = (call.args[2] for call in attempt.call_args_list)
+        self.assertIn("youtube:lang=nl", initial)
+        self.assertIn("youtube:player_client=web_embedded;lang=nl", retry)
+        self.assertEqual(retry[retry.index("-f") + 1], args.video_format)
+        for cmd in (initial, retry):
+            self.assertIn("--ignore-config", cmd)
+            self.assertNotIn("--cookies-from-browser", cmd)
+            self.assertNotIn("--cookies", cmd)
+        disabled = "Playback on other websites has been disabled by the video owner"
+        with mock.patch.object(youtube, "_attempt", side_effect=[disabled, final]) as fallback:
+            self.assertEqual(download(), final)
+        self.assertEqual(fallback.call_count, 2)
+        self.assertEqual(fallback.call_args_list[0].args[2], retry)
+        self.assertEqual(fallback.call_args_list[1].args[2], initial)
+
+    def test_metadata_keeps_channel_and_explicit_cookie_defaults(self) -> None:
+        """Limit guest player choice to single videos, e.g. a German link in a second profile."""
+
+        with self.assertRaises(youtube_schedule.Cooldown):
+            self._first.check_error(_CHALLENGE)
+        self._advance(300)
+        feed = library_feed.YtDlpFeed(Path(sys.executable), language="de", schedule=self._second)
+        url = youtube.watch_url("aaaaaaaaaaa")
+        data = mock.Mock(returncode=0, stdout='{"id":"aaaaaaaaaaa"}')
+        disabled = mock.Mock(returncode=1, stderr="Wiedergabe auf anderen Websites deaktiviert")
+        with mock.patch.object(library_feed.subprocess, "run", side_effect=[disabled, data, data, data]) as run:
+            feed.video_info(url)
+            feed.with_cookies("firefox").video_info(url)
+            feed._json(["--flat-playlist", "--dump-single-json", "https://www.youtube.com/@news/videos"])
+        embedded, regular, explicit, channel = (call.args[0] for call in run.call_args_list)
+        self.assertIn("youtube:player_client=web_embedded;lang=de", embedded)
+        for cmd in (regular, explicit, channel):
+            self.assertIn("youtube:lang=de", cmd)
+        for cmd in (embedded, regular, channel):
+            self.assertIn("--ignore-config", cmd)
+        self.assertEqual(explicit[explicit.index("--cookies-from-browser") + 1], "firefox")
+
+    def test_embedded_refusal_still_stops_the_batch(self) -> None:
+        """A new bot challenge overrides fallback text, e.g. an earlier embedding warning."""
+
+        with self.assertRaises(youtube_schedule.Cooldown):
+            self._first.check_error(_CHALLENGE)
+        self._advance(300)
+        feed = library_feed.YtDlpFeed(Path(sys.executable), schedule=self._second)
+        failure = mock.Mock(returncode=1, stderr=f"{_CHALLENGE}\nEmbedding disabled")
+        with (
+            mock.patch.object(library_feed.subprocess, "run", return_value=failure) as run,
+            self.assertRaises(youtube_schedule.Cooldown),
+        ):
+            feed.video_info(youtube.watch_url("aaaaaaaaaaa"))
+        run.assert_called_once()
+        self.assertEqual(self._second.retry_at(), self._clock.time() + 600)
+
     def test_real_child_observes_desktop_pause(self) -> None:
         """Observe the shared deadline from another Python process, e.g. the hidden download CLI."""
 

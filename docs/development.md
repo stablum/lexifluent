@@ -50,8 +50,9 @@ removal beside another video's pipeline, leftovers of cancelled downloads,
 one-pass directory inventory, junction rejection, and partial-batch cancellation
 and file-error reconciliation; and active process-tree cancellation.
 `tests.test_youtube_schedule` replays localized refusals, 429 responses and
-a 29-channel refresh with simulated time, and checks that a separate Python
-process sees the desktop cooldown without contacting YouTube.
+a 29-channel refresh with simulated time. It checks guest player selection,
+disabled embedding, preference expiry and whether a separate Python process
+sees the desktop cooldown without contacting YouTube.
 
 Lane tests run real workers against a held stand-in for the CLI: the next video
 downloads during a transcription, neither step ever overlaps itself, also across

@@ -93,8 +93,29 @@ class DownloadMode(StrEnum):
     """
 
     DEFAULT = "default formats"
+    EMBEDDED = "embedded player"
     HLS = "default-client HLS"
     SAFARI = "web_safari HLS"
+
+    @classmethod
+    def for_video(cls, schedule: youtube_schedule.Schedule | None, cookies: str | None) -> DownloadMode:
+        """Choose the guest player once per video, e.g. for a queued retry after a bot check."""
+
+        if not cookies and schedule and schedule.prefer_embedded():
+            return cls.EMBEDDED
+        return cls.DEFAULT
+
+    def embedding_disabled(self, error: str) -> bool:
+        """Respect publisher restrictions, e.g. retry a YouTube-only video on its regular player."""
+
+        if self is not DownloadMode.EMBEDDED:
+            return False
+        message = error.casefold().replace("’", "'")
+        return any(phrase in message for phrase in (
+            "embedding disabled", "playback on other websites", "playback on other sites",
+            "embedded mode", "op andere websites", "auf anderen websites",
+            "sur d'autres sites", "su altri siti", "en otros sitios",
+        ))
 
     def command_args(self, language: str | None = None) -> list[str]:
         """Prefer HLS for both tracks without replacing the user's selector.
@@ -102,8 +123,16 @@ class DownloadMode(StrEnum):
         Example: an HLS video must not be paired with rejected HTTPS audio.
         """
 
-        args = [] if self is DownloadMode.DEFAULT else ["--format-sort-force", "--format-sort", "proto:m3u8"]
-        return args + extractor_args(language, safari=self is DownloadMode.SAFARI)
+        args = []
+        if self in (DownloadMode.HLS, DownloadMode.SAFARI):
+            args.extend(("--format-sort-force", "--format-sort", "proto:m3u8"))
+        clients = {DownloadMode.EMBEDDED: "web_embedded", DownloadMode.SAFARI: "web_safari"}
+        options = [f"player_client={clients[self]}"] if self in clients else []
+        if locale := metadata_locale(language):
+            options.append(f"lang={locale}")
+        if options:
+            args.extend(("--extractor-args", "youtube:" + ";".join(options)))
+        return args
 
 
 # yt-dlp rejects unsupported YouTube locales, even for flat channel listings.
@@ -121,13 +150,10 @@ def metadata_locale(language: str | None) -> str | None:
     return locale if locale in _YOUTUBE_LANGS else None
 
 
-def extractor_args(language: str | None, *, safari: bool = False) -> list[str]:
-    """Combine YouTube options in one argument so a Safari retry keeps German titles."""
+def session_args(cookies: str | None) -> list[str]:
+    """Keep guest sessions independent of external yt-dlp settings, e.g. a personal cookie file."""
 
-    options = ["player_client=web_safari"] if safari else []
-    if locale := metadata_locale(language):
-        options.append(f"lang={locale}")
-    return ["--extractor-args", "youtube:" + ";".join(options)] if options else []
+    return ["--cookies-from-browser", cookies] if cookies else ["--ignore-config"]
 
 
 def yt_dlp_js_runtime_args() -> list[str]:
@@ -406,8 +432,8 @@ def download_command(
     ]
     cmd.append("--force-overwrites" if args.force else "--continue")
     cmd += mode.command_args(getattr(args, "language", None))
-    if args.cookies_from_browser:
-        cmd += ["--cookies-from-browser", args.cookies_from_browser]
+    if args.cookies_from_browser or single_video_id(url):
+        cmd += session_args(args.cookies_from_browser)
     if resources.enabled():
         cmd += ["--progress-template", _METER_TEMPLATE]
     cmd.append(url)
@@ -479,8 +505,8 @@ def download_video(
         directory.mkdir(parents=True, exist_ok=True)
     schedule = youtube_schedule.Schedule(video_dir.parent) if single_video_id(url) else None
     failures: list[str] = []
-    modes = iter(DownloadMode)
-    mode = next(modes)
+    mode = DownloadMode.for_video(schedule, args.cookies_from_browser)
+    retries = iter((DownloadMode.HLS, DownloadMode.SAFARI))
     while True:
         cmd = download_command(url, video_dir, metadata_dir, paths, args, mode=mode)
         if schedule:
@@ -493,10 +519,13 @@ def download_video(
         if schedule:
             schedule.check_error(outcome)
         failures.append(outcome)
-        retryable = schedule is not None and any(
-            cause in outcome.casefold() for cause in ("http error 403", "requested format is not available")
-        )
-        mode = next(modes, None) if retryable else None
+        error = outcome.casefold()
+        if mode.embedding_disabled(outcome):
+            mode = DownloadMode.DEFAULT
+        elif schedule and ("http error 403" in error or "requested format is not available" in error):
+            mode = next(retries, None)
+        else:
+            mode = None
         if mode is None:
             raise RuntimeError("; ".join(dict.fromkeys(failures)))
         print(f"YouTube media attempt failed: {outcome}; retrying with {mode.value}.")
