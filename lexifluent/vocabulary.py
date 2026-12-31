@@ -24,6 +24,8 @@ _PLAIN = str.maketrans("’‘ʼ‐‑", "'''--")
 _MARKS = ' .,;:!?…¿¡"“”„«»*'
 _PAIRS = ("''", "()", "[]")
 _ABBREVIATION = re.compile(r"[^\W\d_](?:\.[^\W\d_])+")  # Without its last period, e.g. d.w.z
+# A clipped Dutch word starts with its apostrophe, e.g. 's in 's avonds; elsewhere that mark is a quote.
+_WORD = re.compile(r"(?:(?<!\S)['’](?=[stnmk]\b))?\w+(?:['’\-]\w+)*")
 
 
 def normalized(text: str) -> str:
@@ -72,7 +74,7 @@ def tokenize(text: str) -> list[Token]:
 
     tokens = []
     for part in re.finditer(r"\S+", text):
-        matches = list(re.finditer(r"\w+(?:['’\-]\w+)*", part.group()))
+        matches = list(_WORD.finditer(part.group()))
         start = part.start() + matches[0].start() if matches else part.start()
         end = part.start() + matches[-1].end() if matches else start
         tokens.append(Token(part.group(), start, end))

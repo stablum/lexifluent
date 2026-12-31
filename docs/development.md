@@ -103,7 +103,7 @@ three pruning paths while an unfinished job exists.
 Exercise translation, review and correction without making an API call:
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest tests.test_transcription_review tests.test_openai_translate tests.test_translation_review -v
+.\.venv\Scripts\python.exe -m unittest tests.test_dutch_spelling tests.test_transcription_review tests.test_openai_translate tests.test_translation_review -v
 ```
 
 The mocked tests exercise exact source timestamps, missing/duplicate translation

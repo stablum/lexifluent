@@ -122,7 +122,9 @@ rebuild local download state.
 
 Privacy note: yt-dlp warns that info JSON can contain personal information and
 temporary extractor URLs. Keep the `metadata\` directory private; the project
-does not upload these sidecars or put them in the repository.
+does not upload these sidecars or put them in the repository. Only the public
+title, the channel and names found on the video's page go to the AI provider, as
+part of the [transcription review](#conservative-transcription-review).
 
 The video file is intentionally not lossless. New downloads try 720p, then
 480p, then higher than 720p, then remaining lower resolutions. This saves disk
@@ -517,6 +519,19 @@ audio coverage; short or uncertain speech can remain omitted. A text-only Luna
 review cannot reconstruct missing audio. Completed cached subtitles do not
 automatically rerun Whisper when the application is upgraded.
 
+## Dutch Time Words
+
+Whisper often glues the clipped article `'s` to the word after it: `s'avonds`,
+`Snachts`, `smiddags` or `zochtens` for `'s avonds`, `'s nachts`, `'s middags` and
+`'s ochtends`. None of these forms exists in Dutch, so `dutch_spelling.py` corrects
+them in every new Dutch transcript with a fixed rule, before compaction and before
+any AI request. At a sentence start the capital moves to the noun: `'s Avonds`.
+The rule needs no AI and also works in a fully local run. Forms that need context
+stay as they are. `Vanmiddags`, for example, can stand for `vanmiddag` or `'s middags`.
+
+Libraries saved before version `0.9.52` are corrected once, when they are first
+opened with it. See [schema 14](data-and-backups.md#schema-versions-and-migrations).
+
 ## Conservative Transcription Review
 
 Since `0.5.15`, new primary subtitles from `--task transcribe` automatically get
@@ -543,7 +558,7 @@ request. Both requests use strict
 [structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses),
 with local validation of the permitted edits:
 
-- Word corrections normally replace one exact, lowercase word with one close word,
+- Word corrections normally replace one exact word with one close word,
   only when the original is clearly wrong in context and the replacement sounds
   nearly identical. Doubt means keep the original. The local validator measures
   spelling distance after removing a compound's internal space or hyphen. It
@@ -555,28 +570,49 @@ with local validation of the permitted edits:
   sound and meaning are clear, because a speaker does not spell: `depriehouding`
   becomes `deprihouding`. The speaker's informal, regional or invented word stays,
   so `depri` never becomes `depressief`. To keep the reviewer from reading past
-  such forms, each Dutch cue lists its lowercase words that the offline wordfreq
-  dictionary hardly knows (Zipf frequency below 1.5, about 1–2% of the words).
+  such forms, each Dutch cue lists its words that the offline wordfreq dictionary
+  hardly knows (Zipf frequency below 1.5, about 1–2% of the words), except those
+  with a capital inside a sentence.
   The list only directs attention. Unlisted words are checked too, and most listed
   words are correct compounds.
   Each span stays within one cue and covers at most two neighboring words.
   A single internal space or hyphen can be repaired in a compound. Each word
-  must have at least three letters in total. General phrase replacements and
+  must have at least three letters in total. The one exception joins `af`, `in`,
+  `na`, `om` or `op` to the next word without changing a letter, as in
+  `op gevraagd` → `opgevraagd`. General phrase replacements and
   spans containing other punctuation are rejected.
-  Each cue can carry one lexical repair. If the same one-word recognition error
-  repeats within a cue, each proposed occurrence is verified at its own word
-  index. The batch and transcript limits allow one corrected cue per started
-  group of 100 words. Suspiciously dense batches are rejected. The prompt asks
+  Each cue can carry two different word repairs that do not overlap, such as
+  `kast` → `kas` and `oosten` → `oogsten`, besides corrected names. If the same
+  recognition error repeats within a cue, each proposed occurrence is verified at
+  its own word index. The batch and transcript limits allow one corrected cue per
+  started group of 100 words, and count a corrected name once however often it
+  returns. Suspiciously dense batches are rejected. The prompt asks
   the reviewer to consider regional vocabulary, such as Surinamese Dutch
   `pinaren` (to go without) for `binaren` when the context supports that reading.
-  It excludes guesses about personal or place names, substitutions that change the
+  It excludes guesses about names, substitutions that change the
   named entity, and edits to numbers, quantities, pronouns, negation and modal
   verbs. Local guards protect capitalized source words and common Dutch/English negation,
-  pronouns, number words and modals. A lowercase misrecognition can become one
+  pronouns, number words and modals. A capital that only marks the start of a sentence
+  or cue does not protect a word: `Vergaande glorie` becomes `Vergane glorie`. The
+  reviewer must then give the correction in lowercase, as an ordinary word, and the
+  program restores the capital. This is refused for a word that the transcript also
+  capitalizes inside a sentence or that is a known name. A lowercase misrecognition can become one
   initially capitalized word with at most one letter change, as in
   `warewet` or `ware wet` → `Warenwet`. For a named title, the verifier must
   find clear evidence in nearby cues that the correction refers to the same
   entity. A case-only change stays in the formatting pass.
+- A misheard name can be corrected only to a spelling
+  with written evidence, as in `Azen` → `ASN` or `Pound` → `PowNed`. The evidence is
+  the video's own YouTube page, or at least two mentions inside sentences of the same
+  transcript while the misheard form occurs there at most once. `video_names.py`
+  reads the title, channel, tags and description from the saved info JSON, and
+  collects at most 80 capitalized names. Links and e-mail addresses are left out, and
+  so are words that the transcript itself mostly writes in lowercase. Dutch review requests
+  contain the title, the channel and those names. Up to half of the letters may differ, common
+  lowercase words never turn into a name, and the independent check must still agree.
+  Names without such evidence stay as they were heard, for example `Koekel` for Google
+  in a video whose page does not mention Google. Local files have no page, so only the
+  transcript counts.
 - For a suspected two-to-one word error, Luna can request a short local audio
   check. The configured cached Whisper model decodes the cue without seeing the
   proposed text. A correction needs one confident match of the replacement
@@ -603,13 +639,17 @@ with local validation of the permitted edits:
   independent check must still approve it. Letting Whisper transcribe the clip again
   would not help, since it repeats its own spelling. Existing words never take this
   route: `overlast verzorgen` stays, because the speaker can really have said it.
+  If the independent check refuses a text-only correction of such an unknown word, the
+  audio comparison gets the last word on its sound: when it favors the correction, the
+  check is asked once more with that evidence. `Kwekensrecht` → `kwekersrecht` was
+  accepted this way.
   These comparisons share the limit of six audio checks per video, and the run log
   shows each score. Above zero favors the new wording.
 - Punctuation and capitalization are checked separately. These edits must
   preserve every word and number, word order, apostrophe, hyphen and whitespace
   boundary. Numeric punctuation cannot change. Each cue permits four punctuation
   character edits, rising to one per four words in longer cues, up to eight.
-  Ordinary words cannot become all-caps. Sentence
+  Ordinary words cannot become all-caps, unlike a name from the video's page such as ASN. Sentence
   boundaries may continue across cues, so a cue end alone is no reason to add
   a period. These changes do not consume the rare-word correction allowance.
 - No grammar cleanup, paraphrasing, additions, deletions, translation or factual
@@ -652,9 +692,12 @@ Version `0.9.27` corrects misspelled forms of words that were heard correctly an
 points the reviewer at rare words.
 Version `0.9.28` lets the local audio decide about unknown words that are spelled very
 differently from the right one.
+Version `0.9.52` repairs two different errors in one cue, ordinary words at a sentence
+start and names that the video's page or the transcript confirms, and lets the audio
+answer a refusal over an unknown word.
 Unfinished reviews from an older policy restart their audit using the stored
 original text. Completed older reviews remain cached until explicitly requested
-again. Logs give specific reasons for locally rejected word edits and record
+again. Logs give specific reasons for locally rejected edits and record
 the separate verifier's decisions.
 
 Existing completed subtitles remain cached on ordinary runs. To review an
@@ -672,8 +715,8 @@ transcription fully local, use `--no-transcription-review` together with
 is local or disabled.
 
 Apart from the local audio checks above, this is a text-only quality filter. It
-deliberately misses ambiguous, capitalized or very short words, and existing words
-that differ more from the right one. Similar spelling alone cannot prove similar pronunciation or the
+deliberately misses ambiguous or very short words, names without written evidence, and
+existing words that differ more from the right one. Similar spelling alone cannot prove similar pronunciation or the
 speaker's intent, and the two model judgments cannot guarantee correctness.
 
 ## Reference Subtitle Translation Modes

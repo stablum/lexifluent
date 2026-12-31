@@ -36,7 +36,8 @@ invented word and never exchange it for a more formal one. When a nonexistent fo
 stand for several words, compare each with the neighboring remarks, and abstain if none stands out.
 Each cue's 'rare_words' are the ones a large frequency list hardly knows. Check every one of
 them part by part. Most are correct compounds or regional words, but misspelled and misheard
-words gather there. Words that are not listed can be wrong too.
+words gather there. One with a capital can be a name or an ordinary word at a sentence start.
+Words that are not listed can be wrong too.
 Plausible alternative wording is not enough for a text-only edit. Abstain from text-only
 edits if the original is an existing word that could reasonably have been spoken. Keep
 unusual but plausible speech, dialect, grammar mistakes, repetitions, fragments and
@@ -49,9 +50,17 @@ emergency supplies, Surinamese Dutch 'pinaren' (go without, struggle) can explai
 the surrounding remarks rather than assuming the speaker said 'stock up'.
 If the same recognition error occurs more than once in one cue, propose the same
 one-word correction separately at each affected word index. Check each occurrence
-in context and preserve the speaker's repetition.
-Never guess or substitute a person's or place's name. Never change which entity the speaker
-refers to. If nearby cues unambiguously identify an established title, such as a named law,
+in context and preserve the speaker's repetition. Two different errors in one cue are two
+separate edits; report both.
+Never guess the name of a person, place, company or product, and never change which entity the
+speaker refers to. A misheard name can be corrected only to a spelling that you are given: 'video',
+when present, holds the title, channel and names from the video's own page, and other cues may
+write the same name correctly several times. If the original sounds like that name and the context
+points to it, propose the name exactly as written there, capitals included, as in 'Filips' ->
+'Philips'. Do this in every cue where it is misheard. Abstain if someone or something else could be meant.
+A capital that only marks the start of a sentence does not make a word a name. Correct such a word
+like any other and write the replacement in LOWERCASE, as in 'Fergunningen' -> 'vergunningen'; the
+program restores the capital. If nearby cues unambiguously identify an established title, such as a named law,
 repair its malformed near-homophone and use its conventional initial capital in that same
 word edit. A case-only change belongs in formatting. Never correct numbers, dates, quantities,
 negation, pronouns or modal verbs.
@@ -234,8 +243,11 @@ class ReviewRequests:
                 "spelling of the same spoken word, also when it restores a sound that fluent speech weakens "
                 "or drops. Reject a more formal synonym, a grammar correction, and a replacement that loses a "
                 "syllable of the original while another word could explain the whole form. "
-                "For a named title, require clear evidence from "
-                "the cues that the proposed spelling refers to the exact same entity. "
+                "For a name or named title, require clear evidence from the cues or from 'video', which holds "
+                "the title, channel and names of the video's own page, that the proposed spelling refers to the "
+                "exact same entity. A name written there is confirmed spelling; judge only whether the original "
+                "sounds like it and the speaker means it. A lowercase replacement of a word that starts a "
+                "sentence is correct, because the program restores the capital. "
                 "For a needs_audio edit, audio_match is the wording that a local check of the sound supports. "
                 "Require it to contain the requested single word beside its unchanged neighbors. It then settles "
                 "the pronunciation, however different the spelling. Approve only if the word fits the context and "

@@ -98,7 +98,7 @@ class CatalogMigrations(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT value FROM settings WHERE key='language'").fetchone()[0], "nl")
         self.assertEqual(self.db.setting("language", ""), "nl")
         with self.db._connect() as conn:
-            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 13)
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 14)
             self.assertFalse(conn.execute("PRAGMA foreign_key_check").fetchall())
 
     def test_v5_adds_unpublished_order_storage_once(self) -> None:
@@ -377,7 +377,7 @@ class CatalogMigrations(unittest.TestCase):
                 self.db.initialize()
         with closing(sqlite3.connect(self.path)) as conn:
             self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 0)
-            conn.execute("PRAGMA user_version = 14")
+            conn.execute("PRAGMA user_version = 15")
         with self.assertRaisesRegex(RuntimeError, "requires a newer lexifluent"):
             self.db.initialize()
         self.assertEqual(self.db.setting("language", ""), "nl")

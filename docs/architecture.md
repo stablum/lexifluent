@@ -43,8 +43,13 @@ The split is intentionally responsibility-oriented:
   clip, checkpoints and joining.
 - `whisper_gaps.py` owns bounded uncovered-audio retries, confidence filtering,
   and insertion without replacing existing speech.
+- `dutch_spelling.py` corrects glued time words such as `s'avonds` in new Dutch
+  transcripts; `subtitle_respelling.py` applies the same rule once to a saved library.
 - `transcription_review.py` owns conservative primary word/punctuation/case
-  proposals, local edit limits, independent verification and resumable auditing.
+  proposals, independent verification and resumable auditing.
+- `transcription_rules.py` decides locally which proposals are small and well-founded
+  enough to verify, and applies approved ones to the exact text.
+- `video_names.py` reads the names on a video's own page as evidence for that review.
 - `transcription_audio.py` checks specific subtitle hypotheses against short
   local clips: an unprompted Whisper decode with surrounding words as anchors for
   split words, or a comparison of both wordings for a word that hardly exists.
@@ -217,7 +222,11 @@ High-level groups:
 | `lexifluent.srt` | `SubtitleCue`, SRT parsing/rendering, file-yield validation, cue compaction, and gap extension. |
 | `lexifluent.openai_client` | `.env` loading, Responses API requests, retries, response text extraction, JSON cleanup, and shared usage reporting. |
 | `lexifluent.openai_translate` | `OpenAISrtTranslator`, chunk objects, checkpoint persistence, prompts, repair requests, validation, and English SRT rendering. |
-| `lexifluent.transcription_review` | Sparse primary word/punctuation/case correction, exact-span edits, verification, original-source audit and batch checkpoints. |
+| `lexifluent.dutch_spelling` | Fixed correction of Dutch time words that Whisper glues together, and word positions in the corrected text. |
+| `lexifluent.subtitle_respelling` | One-time correction of saved subtitles, with a backup, and of the vocabulary that quotes them. |
+| `lexifluent.transcription_review` | Sparse primary word/punctuation/case correction, verification, original-source audit and batch checkpoints. |
+| `lexifluent.transcription_rules` | Local limits for proposed corrections, evidence for names, wordings for the audio check and exact-span edits. |
+| `lexifluent.video_names` | Title, channel and names from a video's saved info JSON, without links or addresses. |
 | `lexifluent.transcription_audio` | Short local audio retries, confident matching of proposed words in their cue, and comparison of two wordings. |
 | `lexifluent.whisper_compare` | Script that scores two wordings of a clip with a cached Whisper model. |
 | `lexifluent.whisper_gaps` | Bounded internal audio-gap retries with the same Whisper policy, confidence filtering and preservation of existing cues. |

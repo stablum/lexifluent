@@ -29,6 +29,7 @@ from lexifluent import subtitle_files
 from lexifluent import transcription_audio
 from lexifluent import transcription_review as review
 from lexifluent import transcription_review_api as review_api
+from lexifluent import transcription_rules as rules
 from lexifluent import yield_files
 from tests import test_library as fixtures
 from tests import test_yield_recovery as recovery
@@ -245,7 +246,7 @@ class TranscriptionReviewTests(unittest.TestCase):
                                       ("wil", "wit"), ("their", "there")):
             cues = [srt.SubtitleCue(0, 1000, original)]
             candidate = review_api.Edit(**edit(word=1, original=original, replacement=replacement))
-            self.assertIsNotNone(review._word_rejection(candidate, cues, range(1, 2)))
+            self.assertIsNotNone(rules.Rules(cues).rejection(candidate, range(1, 2)))
 
     def test_duplicate_cue_edits_are_all_rejected(self) -> None:
         """Reject duplicate proposals for the same word index, e.g. two copies of leiden → lijden."""
@@ -342,8 +343,8 @@ class TranscriptionReviewTests(unittest.TestCase):
         for replacement, confidence in (("veroorzaken", "very_high"), ("veroorzaken", "uncertain"),
                                         ("bezorgen", "uncertain")):
             proposal = review_api.Edit(**edit(word=4, original="verzorgen", replacement=replacement, confidence=confidence))
-            self.assertEqual(review._refer_to_audio(proposal, cues, range(1, 2)), proposal)
-            self.assertIsNotNone(review._word_rejection(proposal, cues, range(1, 2)))
+            self.assertEqual(rules.Rules(cues).refer_to_audio(proposal, range(1, 2)), proposal)
+            self.assertIsNotNone(rules.Rules(cues).rejection(proposal, range(1, 2)))
 
     def test_unknown_word_checkpoint_requires_its_audio_evidence(self) -> None:
         """Do not trust a saved edit whose comparison is missing, e.g. after a damaged checkpoint."""
@@ -426,7 +427,7 @@ class TranscriptionReviewTests(unittest.TestCase):
             with self.subTest(original=original, replacement=replacement):
                 proposal = review_api.Edit(**edit(word=1, original=original, replacement=replacement))
                 cues = [srt.SubtitleCue(0, 1000, original)]
-                self.assertIsNotNone(review._word_rejection(proposal, cues, range(1, 2)))
+                self.assertIsNotNone(rules.Rules(cues).rejection(proposal, range(1, 2)))
 
     def test_bounded_word_and_hyphen_changes(self) -> None:
         """Admit close compound repairs while retaining structural guards; e.g. do not alter names or numbers."""
@@ -446,7 +447,7 @@ class TranscriptionReviewTests(unittest.TestCase):
             with self.subTest(original=original, replacement=replacement):
                 candidate = review_api.Edit(**edit(word=1, original=original, replacement=replacement))
                 cues = [srt.SubtitleCue(0, 1000, original)]
-                self.assertEqual(review._word_rejection(candidate, cues, range(1, 2)) is None, allowed)
+                self.assertEqual(rules.Rules(cues).rejection(candidate, range(1, 2)) is None, allowed)
 
     def test_ineligible_edit_does_not_block_another_edit_in_same_cue(self) -> None:
         """Keep one valid candidate when a second fails locally; e.g. a short-word change is excluded."""
@@ -457,6 +458,139 @@ class TranscriptionReviewTests(unittest.TestCase):
         doc = json.loads(api.call_args.args[1]["input"])
         self.assertEqual([item["original"] for item in doc["candidates"]], ["leiden"])
         self.assertEqual(self._pair.sidecar.read_text(), self._source.replace("leiden", "lijden"))
+
+    def test_two_different_errors_in_one_cue_are_both_fixed(self) -> None:
+        """Repair kast and oosten together, although the first repair changes the number of words before the second."""
+
+        source = "1\n00:12:00,000 --> 00:12:03,000\nin de broei kast en daar\nkunnen we oosten.\n\n"
+        first = edit(word=3, original="broei kast", replacement="broeikas")
+        second = edit(word=9, original="oosten", replacement="oogsten")
+        approved = {"decisions": [{"index": i, "approve": True, "reason": "Greenhouse."} for i in (1, 2)]}
+        for edits, expected in (([first, second], "in de broeikas en daar\nkunnen we oogsten."),
+                                ([second, first], "in de broeikas en daar\nkunnen we oogsten.")):
+            with self.subTest(first=edits[0]["original"]):
+                self._pair.sidecar.write_text(source, encoding="utf-8")
+                self._pair.sync_archive()
+                self._review.begin()
+                self._run({"edits": edits}, approved)
+                self.assertIn(expected, self._pair.sidecar.read_text(encoding="utf-8"))
+
+    def test_only_two_separate_repairs_fit_in_one_cue(self) -> None:
+        """Treat overlapping versions or a third error as a rewrite, e.g. two readings of the same word."""
+
+        def candidate(word: int, original: str, replacement: str, confidence: str = "very_high") -> review_api.Edit:
+            """Build a repair at one position."""
+
+            return review_api.Edit(**edit(word=word, original=original, replacement=replacement, confidence=confidence))
+
+        kas, oogsten, nat = candidate(1, "kast", "kas"), candidate(5, "oosten", "oogsten"), candidate(8, "nap", "nat")
+        for group, allowed in (([kas, oogsten], True), ([kas, oogsten, nat], False), ([kas, oogsten, candidate(9, "Buurik", "Burik")], True), ([kas, candidate(1, "kast", "kast")], False),
+                               ([kas, candidate(1, "kast en", "kasten")], False), ([kas, candidate(5, "oosten", "oogsten", "needs_audio")], False)):
+            with self.subTest(group=[item.replacement for item in group]):
+                self.assertEqual(rules.compatible(group), allowed)
+
+    def test_capital_at_a_sentence_start_does_not_make_a_name(self) -> None:
+        """Correct Guldes with a lowercase replacement and keep its capital, but never a word used as a name."""
+
+        source = "1\n00:00:01,000 --> 00:00:04,000\nHeeft u die nog? Guldes en centen.\n\n"
+        self._pair.sidecar.write_text(source, encoding="utf-8")
+        self._pair.sync_archive()
+        self._review.begin()
+        api = self._run({"edits": [edit(word=5, original="Guldes", replacement="guldens")]}, verdict())
+        self.assertEqual(json.loads(api.call_args_list[0].args[1]["input"])["cues"][0]["rare_words"], ["Guldes"])
+        self.assertEqual(self._pair.sidecar.read_text(encoding="utf-8"), source.replace("Guldes", "Guldens"))
+        for texts, names, word, replacement in (
+            (["Guldes en centen."], ["Guldes"], 1, "guldens"), (["Guldes en centen.", "Met Guldes erbij."], [], 1, "guldens"),
+            (["Geef Guldes en centen."], [], 2, "guldens"), (["Guldes en centen."], [], 1, "Guldens"),
+        ):
+            with self.subTest(texts=texts, names=names, replacement=replacement):
+                judge = rules.Rules([srt.SubtitleCue(0, 1000, text) for text in texts], names)
+                proposal = review_api.Edit(**edit(word=word, original="Guldes", replacement=replacement))
+                self.assertIsNotNone(judge.rejection(proposal, range(1, 2)))
+
+    def test_names_need_written_evidence(self) -> None:
+        """Accept Fairphone from the video's page or from repeated use, and never a guess or somebody else's name."""
+
+        page, often = ["Fairphone", "PowNed", "Piet", "ASN"], ["Wij kiezen OpenAI nu.", "Dat is OpenAI weer."]
+        for text, original, replacement, others, allowed in (
+            ("Een Verphone kopen", "Verphone", "Fairphone", [], True), ("Een fair phone kopen", "fair phone", "Fairphone", [], True),
+            ("Van Pound hier", "Pound", "PowNed", ["Bij Pound en Pound."], True), ("Naar Azen toe", "Azen", "ASN", [], True),
+            ("Met openair werken", "openair", "OpenAI", often, True), ("Met openair werken", "openair", "OpenAI", often[:1], False),
+            ("Met Openair werken", "Openair", "OpenAI", [*often, "Bij Openair is Openair."], False),
+            ("Naar Koekel toe", "Koekel", "Google", [], False), ("Met Piet mee", "Piet", "PowNed", [], False),
+            ("Een Samsung kopen", "Samsung", "Fairphone", [], False), ("Met mij mee", "mij", "Piet", [], False),
+            ("Dat is niet goed", "niet", "Piet", [], False), ("Een biet eten", "biet", "Piet", [], True), ("Dat ziet er goed uit", "ziet", "Piet", [], False),
+        ):
+            with self.subTest(original=original, replacement=replacement, others=others):
+                judge = rules.Rules([srt.SubtitleCue(0, 1000, line) for line in (text, *others)], page)
+                word = text.split().index(original.split()[0]) + 1
+                proposal = review_api.Edit(**edit(word=word, original=original, replacement=replacement))
+                self.assertEqual(judge.rejection(proposal, range(1, 2)) is None, allowed)
+        waarom = rules.Rules([srt.SubtitleCue(0, 1000, "En waarom dan?")], ["Waarom", "Murena"])
+        self.assertEqual(waarom.names, ("Murena",))
+
+    def test_video_page_reaches_both_requests_and_survives_a_resume(self) -> None:
+        """Snapshot the page once, so a changed or deleted file cannot invalidate saved corrections."""
+
+        info = self._pair.archive.with_name("video.info.json")
+        info.write_text(json.dumps({"title": "Leven met een Fairphone", "channel": "BNR Tech", "tags": ["murena", "PowNed"],
+                                    "description": "Bekijk de Nextcloud-app op https://Example.nl/Shop of mail Redactie@Example.nl.\nABONNEER NU",
+                                    "webpage_url": "https://youtu.be/private"}), encoding="utf-8")
+        source = "1\n00:00:01,000 --> 00:00:04,000\nIk heb een Verphone gekocht.\n\n"
+        self._pair.sidecar.write_text(source, encoding="utf-8")
+        self._pair.sync_archive()
+        self._review = review.TranscriptionReview(self._pair, self._args, info=info)
+        self._review.begin()
+        info.unlink()
+        proposal = {"edits": [edit(word=4, original="Verphone", replacement="Fairphone")], "formatting": [], "reviewed_cues": [1]}
+        replies = [{"output_text": json.dumps(reply)} for reply in (proposal, verdict())]
+        with (mock.patch.object(openai_client, "responses_api_request", side_effect=replies) as api,
+              mock.patch.object(self._review, "_publish", side_effect=OSError("File locked")),
+              self.assertRaisesRegex(OSError, "File locked")):
+            self._review.run()
+        page = json.loads(review.pending_path(self._pair.archive).read_text(encoding="utf-8"))["video"]
+        self.assertEqual(page, {"title": "Leven met een Fairphone", "channel": "BNR Tech",
+                                "names": ["Fairphone", "BNR", "Tech", "PowNed", "Nextcloud-app", "Nextcloud"]})
+        sent = [json.loads(call.args[1]["input"]) for call in api.call_args_list]
+        self.assertEqual([document["video"] for document in sent], [page, page])
+        self.assertNotIn("youtu.be/private", json.dumps(sent))
+        with mock.patch.object(openai_client, "responses_api_request") as request:
+            self._review.run()
+        request.assert_not_called()
+        self.assertEqual(self._pair.sidecar.read_text(encoding="utf-8"), source.replace("Verphone", "Fairphone"))
+        self._review.begin()
+        api = self._run({"edits": []})
+        self.assertNotIn("video", json.loads(api.call_args.args[1]["input"]))  # The file is gone, as for a local recording.
+
+    def test_audio_can_overturn_a_refusal_of_an_unknown_word(self) -> None:
+        """Ask again with the local sound as evidence, but only for a form that Dutch hardly has."""
+
+        source = "1\n00:00:01,000 --> 00:00:04,000\nHij heeft veel knalverwerkt gekocht.\n\n"
+        wording = "Hij heeft veel knalvuurwerk gekocht."
+        for original, heard, extra, fixed in (("knalverwerkt", {1: wording}, [verdict()], True), ("knalverwerkt", {}, [], False),
+                                              ("knalverwerkt", {1: wording}, [verdict(False)], False), ("gekocht", {}, [], False)):
+            with self.subTest(original=original, heard=heard, fixed=fixed):
+                self._pair.sidecar.write_text(source, encoding="utf-8")
+                self._pair.sync_archive()
+                probe = mock.Mock(spec=transcription_audio.Probe)
+                probe.prefer.return_value = heard
+                self._review = review.TranscriptionReview(self._pair, self._args, probe)
+                self._review.begin()
+                word, replacement = (4, "knalvuurwerk") if original == "knalverwerkt" else (5, "gezocht")
+                self._run({"edits": [edit(word=word, original=original, replacement=replacement)]}, verdict(False), *extra)
+                self.assertEqual(probe.prefer.called, original == "knalverwerkt")
+                expected = source.replace("knalverwerkt", "knalvuurwerk") if fixed else source
+                self.assertEqual(self._pair.sidecar.read_text(encoding="utf-8"), expected)
+
+    def test_separable_particle_joins_only_with_the_same_letters(self) -> None:
+        """Allow op gevraagd → opgevraagd, but no other change around such a short word."""
+
+        for original, replacement, allowed in (("op gevraagd", "opgevraagd", True), ("op gevraagd", "opgejaagd", False),
+                                               ("te veel", "teveel", False), ("op", "of", False)):
+            with self.subTest(original=original, replacement=replacement):
+                proposal = review_api.Edit(**edit(word=1, original=original, replacement=replacement))
+                judge = rules.Rules([srt.SubtitleCue(0, 1000, original)])
+                self.assertEqual(judge.rejection(proposal, range(1, 2)) is None, allowed)
 
     def test_compound_boundaries_do_not_allow_phrase_rewrites_or_punctuation_removal(self) -> None:
         """Keep the exception within one lexical span; e.g. no crossing commas, names or negation."""
@@ -472,7 +606,7 @@ class TranscriptionReviewTests(unittest.TestCase):
             with self.subTest(text=text, replacement=replacement):
                 candidate = review_api.Edit(**edit(word=1, original=original, replacement=replacement))
                 cues = [srt.SubtitleCue(0, 1000, text)]
-                self.assertIsNotNone(review._word_rejection(candidate, cues, range(1, 2)))
+                self.assertIsNotNone(rules.Rules(cues).rejection(candidate, range(1, 2)))
 
     def test_compound_split_and_join_preserve_surrounding_cue_text(self) -> None:
         """Permit only close boundary repairs; e.g. word positions still refer to the unedited cue."""
@@ -564,7 +698,7 @@ class TranscriptionReviewTests(unittest.TestCase):
             with self.subTest(original=original, confidence=confidence):
                 cues = [srt.SubtitleCue(0, 1000, f"We hebben {original} gespeeld.")]
                 candidate = review_api.Edit(**edit(word=3, original=original, replacement=replacement, confidence=confidence))
-                self.assertIsNotNone(review._word_rejection(candidate, cues, range(1, 2)))
+                self.assertIsNotNone(rules.Rules(cues).rejection(candidate, range(1, 2)))
 
     def test_audio_completes_partial_split_and_prioritizes_verified_span(self) -> None:
         """Finish an incomplete proposal using raw timing, while a text-only rival waits."""
@@ -600,7 +734,7 @@ class TranscriptionReviewTests(unittest.TestCase):
 
         cues = [srt.SubtitleCue(0, 3000, "vooral heel stoïs, zijn urenlang op pad")]
         proposal = review_api.Edit(**edit(word=3, original="stoïs", replacement="stoïcijns"))
-        self.assertEqual(review._complete_split(proposal, cues, range(1, 2)), proposal)
+        self.assertEqual(rules.Rules(cues).complete_split(proposal, range(1, 2)), proposal)
 
     def test_focused_repair_cannot_pick_between_identical_anchors(self) -> None:
         """Abstain if the audio window could point to another instance of the same split."""
@@ -608,7 +742,7 @@ class TranscriptionReviewTests(unittest.TestCase):
         phrase = "vooral heel stoïs zijn urenlang"
         cue = srt.SubtitleCue(0, 6000, f"{phrase}, {phrase}")
         proposal = review_api.Edit(**edit(word=3, original="stoïs zijn", replacement="stoïcijns", confidence="needs_audio"))
-        self.assertIsNone(review._audio_match(cue, proposal))
+        self.assertIsNone(rules.Rules([cue]).audio_match(proposal))
 
     def test_resume_preserves_audio_evidence_and_budget(self) -> None:
         """Resume after a verified batch without decoding its audio twice."""
@@ -690,7 +824,7 @@ class TranscriptionReviewTests(unittest.TestCase):
         for words, limit in ((0, 1), (100, 1), (101, 2), (200, 2), (201, 3)):
             with self.subTest(words=words):
                 cues = [srt.SubtitleCue(0, 1000, "tekst " * words)]
-                self.assertEqual(review._edit_limit(cues), limit)
+                self.assertEqual(rules.edit_limit(cues), limit)
 
     def test_external_edits_and_corrupt_progress_are_preserved(self) -> None:
         """Do not overwrite manual work or silently skip cues; e.g. malformed checkpoint bounds."""
@@ -733,7 +867,7 @@ class TranscriptionReviewTests(unittest.TestCase):
         for original, replacement in cases:
             with self.subTest(original=original, replacement=replacement):
                 fmt = review_api.FormatEdit(1, original, replacement, "Claimed cleanup.")
-                self.assertFalse(review._format_safe(fmt, [srt.SubtitleCue(0, 1000, original)], range(1, 2)))
+                self.assertIsNotNone(rules.Rules([srt.SubtitleCue(0, 1000, original)]).format_rejection(fmt, range(1, 2)))
 
     def test_formatting_alone_is_independently_verified(self) -> None:
         """Do not charge formatting against the rare word budget; e.g. a clear missing comma."""
@@ -880,6 +1014,7 @@ class PipelineReviewTests(recovery.YieldRecoveryFixture, unittest.TestCase):
         candidate = edit(word=4, original="een hamper", replacement="amper", confidence="needs_audio")
         proposals = {"edits": [candidate], "formatting": [fmt], "reviewed_cues": [1]}
         replies = [{"output_text": json.dumps(out)} for out in (proposals, decisions)]
+        (self.root / "metadata" / "aaaaaaaaaaa.info.json").write_text('{"title": "Werken met Nextcloud"}', encoding="utf-8")
 
         def translate(primary, target, args) -> None:
             """Assert the real translation boundary sees final text; e.g. no raw ASR mistake escapes."""
@@ -894,11 +1029,12 @@ class PipelineReviewTests(recovery.YieldRecoveryFixture, unittest.TestCase):
             self.assertTrue(self.yields.reference.ready())
             return self._chapter(source, files, args)
 
-        with mock.patch.object(openai_client, "responses_api_request", side_effect=replies), \
+        with mock.patch.object(openai_client, "responses_api_request", side_effect=replies) as request, \
                 mock.patch.object(transcription_audio.Probe, "confirm", autospec=True,
                                   return_value={1: "hebben eigenlijk amper kunnen spelen"}) as probe, \
                 mock.patch("lexifluent.openai_translate.translate_srt_with_openai", side_effect=translate), \
                 mock.patch("lexifluent.openai_chapters.generate_chapters", side_effect=chapter):
             self.assertEqual(self.runner.run(), 0)
         self.assertEqual(probe.call_args.args[0]._media, self.video)
+        self.assertEqual(json.loads(request.call_args_list[0].args[1]["input"])["video"]["names"], ["Nextcloud"])
         self.assertTrue(self.yields.all_ready())

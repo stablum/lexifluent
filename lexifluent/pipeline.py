@@ -13,6 +13,7 @@ from lexifluent import i18n
 from lexifluent import ai_profiles
 from lexifluent import chapters
 from lexifluent import cfg
+from lexifluent import dutch_spelling
 from lexifluent import language_pairs
 from lexifluent import media
 from lexifluent import mpv_process
@@ -235,10 +236,7 @@ class PipelineRunner:
             print()
             print("Subtitle file already exists. Use --force to regenerate.")
 
-        audio_probe = None
-        if not self._cloud:
-            audio_probe = transcription_audio.Probe(run_yields.video, self._paths, self._args, audio=run_yields.audio)
-        review = transcription_review.TranscriptionReview(run_yields.primary, self._args, audio_probe)
+        review = self._transcription_review(run_yields)
         if review_requested and not need_primary_generation:
             review.begin()
         if transcription_review.pending_path(run_yields.primary.archive).exists():
@@ -446,14 +444,29 @@ class PipelineRunner:
                 run_yields.audio, run_yields.primary.sidecar, self._dirs.subs, self._paths, self._args,
             )
         run_yields.primary.accept_sidecar_replacement()
+        if self._args.task == "transcribe" and opts.is_dutch_language(self._args.language):
+            for path in run_yields.primary:  # Before compaction copies the text to its backups.
+                dutch_spelling.correct_file(path)
         run_yields.primary.finalize(self._args, is_reference=False, label="primary")
         if self._args.task == "transcribe" and self._args.transcription_review:
-            transcription_review.TranscriptionReview(run_yields.primary, self._args).begin()
+            self._transcription_review(run_yields).begin()
         else:
             transcription_review.pending_path(run_yields.primary.archive).unlink(missing_ok=True)
             run_yields.primary.complete()
         checkpoint.unlink(missing_ok=True)
         progress.emit(progress.Stage.TRANSCRIBING, 1.0, i18n.tr("Speech-to-text complete"))
+
+    def _transcription_review(self, run_yields: RunYields) -> transcription_review.TranscriptionReview:
+        """Give the review its evidence: local sound, and the names on the video's own page.
+
+        Example: a saved `metadata/ID.info.json` shows that Verphone is Fairphone.
+        """
+
+        audio_probe = None
+        if not self._cloud:
+            audio_probe = transcription_audio.Probe(run_yields.video, self._paths, self._args, audio=run_yields.audio)
+        info = self._dirs.metadata / f"{run_yields.primary.archive.stem}.info.json"
+        return transcription_review.TranscriptionReview(run_yields.primary, self._args, audio_probe, info)
 
     def _generate_reference_subs(self, run_yields: RunYields, *, regenerate: bool = False) -> None:
         """Generate or reuse English subtitles with the selected provider.

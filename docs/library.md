@@ -1215,7 +1215,8 @@ Until its translation is ready, and if it fails, a click is listed under its spe
 The punctuation of the sentence never becomes part of a term: a click on **sjouwen?**
 saves **sjouwen**, and the feedback in mpv names it that way. This also holds for
 terms from the vocabulary provider and for words saved from practice mistakes.
-Marks that belong to the word stay, as in **'s avonds**, **zo'n** and **d.w.z.**
+Marks that belong to the word stay, as in **'s avonds**, **zo'n** and **d.w.z.**, also when you click
+only the **'s**.
 Curly and straight apostrophes count as the same letter, so *foto’s* and *foto's* are
 one term. Terms saved earlier with such marks are cleaned when the library first
 opens with version 0.9.51, and keep their clicks and reviews.

@@ -112,6 +112,14 @@ Schema 12 allows questions, rounds and review dates of [Word dictation](practice
 and keeps all earlier word rounds. Schema 13 takes sentence punctuation and curly apostrophes out of
 saved [terms](library.md#complete-terms). Spellings that become the same term share one entry and
 schedule, and unopened exercises that quoted the old punctuation are retired.
+Schema 14 corrects misspelled [Dutch time words](subtitle-pipeline.md#dutch-time-words) such as
+`s'avonds` in the saved subtitles of a Dutch library: the copies in `videos` and `subtitles`
+and their uncompacted backups. The original files that change are first stored together in
+`library/backups/subtitles-before-spelling-*.zip`, which stays until you remove it. Translations
+are left alone, and so are a video whose transcription review is unfinished and a file that
+cannot be written, for example because it is read-only. Sentences quoted by
+saved words, questions and finished answer checks change along with the files, so clicked words
+stay underlined and keep their translation.
 
 The app tracks the schema independently in each SQLite catalog. On first
 opening an older schema, it takes a verified snapshot of committed data,
@@ -123,7 +131,8 @@ require a newer app version.
 Pre-upgrade snapshots are named `catalog-before-vN-*.sqlite3` and stay alongside
 the daily snapshots until you remove them. Use the restore steps under
 [Automatic Database Backups](#automatic-database-backups) to open
-a pre-upgrade snapshot with the previous app version.
+a pre-upgrade snapshot with the previous app version. To bring back the subtitles from before
+schema 14 as well, unpack `subtitles-before-spelling-*.zip` into the profile's folder.
 
 ## App-Wide Ledgers
 

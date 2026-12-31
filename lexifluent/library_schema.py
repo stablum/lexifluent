@@ -29,6 +29,7 @@ from lexifluent import vocabulary_cleanup
 from lexifluent import comprehension_schema
 from lexifluent import word_order_db
 from lexifluent import grammar_db
+from lexifluent import subtitle_respelling
 
 
 _SCHEMA = f"""
@@ -165,6 +166,7 @@ class SchemaDbMixin:
             verb_schema.add_tables,
             practice_db.add_dictation,
             self.vocab.tidy_terms,
+            self._respell_subtitles,
         )
         with self._connect() as conn:
             version = _version(conn, len(migrations))
@@ -260,6 +262,12 @@ class SchemaDbMixin:
             self.verb.repair_skills(conn)
             conn.execute("INSERT INTO settings VALUES(?, '1')", (key,))
         self.reviews.sync(conn, affected)
+
+    def _respell_subtitles(self, conn) -> None:
+        """Correct saved Dutch transcripts together with the words clicked in them, e.g. s'avonds → 's avonds."""
+
+        if self.pair.learning == "nl":
+            subtitle_respelling.upgrade(conn, self.path.resolve().parent.parent, self.pair.reference)
 
     def _refresh_catalog(self, conn) -> None:
         """Refresh data derived from existing answers and the built-in grammar material."""
