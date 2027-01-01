@@ -396,8 +396,10 @@ Other structural data models are deliberately close to their behavior:
 The [loading screen](install.md#loading-screen) has to appear before the large modules load.
 `library_app` and everything it imports at the top therefore stay small: no NumPy, Polars,
 Pydantic or main window. The rest loads through `library_language_pairs` on another thread,
-while the main thread keeps the screen up to date. Building the main window needs the main
-thread, so each step is painted at once when it begins, without handling other events that
+while the main thread keeps the screen up to date. That other thread stays alive until the app
+quits: on Windows, Polars' memory allocator treats the thread that loads it as the main one, and
+[crashes the app](https://github.com/pola-rs/polars/issues/31525) when Windows gives the address
+of that thread to a later one. Building the main window needs the main thread, so each step is painted at once when it begins, without handling other events that
 could reach a half-built window. Code that can take long during a launch announces itself with
 `startup.step()`, which does nothing once the window is open.
 

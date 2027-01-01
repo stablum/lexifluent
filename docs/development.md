@@ -97,7 +97,8 @@ native Windows startup tests check actual window visibility and tray restoration
 when Qt's visibility state disagrees with Windows;
 loading-screen tests check that the entry point imports no large module, that the
 bar never moves back and follows the previous launch, that a damaged launch record is
-ignored, and that the screen closes before the main window or an error message;
+ignored, that the screen closes before the main window or an error message, and that
+Polars keeps working in new threads after it was loaded behind the screen;
 the subprocess tests independently require child termination before an
 interrupt returns terminal control.
 

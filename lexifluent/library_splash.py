@@ -24,6 +24,9 @@ _WIDTH = 580
 _LOGO = 56
 _BAR = 1000  # Steps of the progress bar, fine enough to move with single modules.
 _FRAME = 0.05  # Seconds between updates while modules load.
+# Its thread stays until the app quits. Polars' memory allocator on Windows takes the thread that loads it for the main
+# one, and crashes when a later thread gets the address of that one after it ended (pola-rs/polars#31525).
+_LOADER = futures.ThreadPoolExecutor(1, thread_name_prefix="module-loader")
 _STYLE = """
 QFrame#loadingScreen { background: #171a21; border: 1px solid #485567; }
 QLabel { font-family: "Segoe UI"; font-size: 10pt; color: #8f9aaa; }
@@ -96,8 +99,8 @@ class VisibleLaunch(QuietLaunch):
     def load(self, module: str) -> ModuleType:
         """Import on another thread, so that the window keeps responding when one module takes seconds to read."""
 
-        with startup.watch_imports(self._progress.module), futures.ThreadPoolExecutor(1) as pool:
-            job = pool.submit(importlib.import_module, module)
+        with startup.watch_imports(self._progress.module):
+            job = _LOADER.submit(importlib.import_module, module)
             while futures.wait([job], timeout=_FRAME).not_done:
                 self._screen.refresh()
                 QtWidgets.QApplication.processEvents()

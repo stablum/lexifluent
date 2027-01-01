@@ -66,6 +66,13 @@ If the log reports a missing Microsoft Visual C++ runtime DLL, install the
 [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/)
 for your system architecture and rerun `install.cmd`.
 
+## Lexifluent closes with code 0xC0000005
+
+Versions 0.9.57 to 0.9.60 could close at any moment on Windows, for example when opening
+**Progress**, with `Python exited with code 0xC0000005`. Update to version 0.9.61 or later.
+If a later version still does this, `startup.log` shows what the app was doing under
+`Windows fatal exception`.
+
 ## mpv exits with a Windows CPU error
 
 Windows reports `3221225501` (`0xC000001D`) when a program executes an illegal

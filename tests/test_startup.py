@@ -243,6 +243,27 @@ class LoadingScreenTests(unittest.TestCase):
         self.assertIsNone(startup._listener)
         self.assertFalse((self._root / "library" / "last-launch.json").exists())
 
+    def test_polars_survives_threads_that_come_and_go(self) -> None:
+        """Use Polars from many short threads after a launch, e.g. practice jobs. A crash would end the child process."""
+
+        # Windows soon gives a new thread the address of one that ended, which is fatal if that one had loaded Polars.
+        code = """
+import pathlib, sys, threading
+from PySide6 import QtWidgets
+from lexifluent import library_splash
+
+app = QtWidgets.QApplication([])
+with library_splash.VisibleLaunch(pathlib.Path(sys.argv[1])) as launch:
+    pl = launch.load("polars")
+for _ in range(1024):
+    thread = threading.Thread(target=lambda: pl.Series([1]).item())
+    thread.start()
+    thread.join()
+print("survived")
+"""
+        child = subprocess.run([sys.executable, "-c", code, str(self._root)], capture_output=True, text=True)
+        self.assertEqual((child.returncode, child.stdout.strip()), (0, "survived"), child.stderr)
+
     def test_tray_start_shows_nothing(self) -> None:
         """Stay quiet at sign-in, and keep the record of visible launches."""
 
