@@ -5,6 +5,7 @@ Example: `VideoTableModel().set_records(db.videos())`.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 from typing import NamedTuple
@@ -28,7 +29,9 @@ WATCHED_ROLE = QtCore.Qt.ItemDataRole.UserRole + 3
 PIPELINE_COLUMN = 0
 WATCHED_COLUMN = 1
 TITLE_COLUMN = 2
+CHANNEL_COLUMN = 3
 PUBLISHED_COLUMN = 4
+DOWNLOADED_COLUMN = 5
 DURATION_COLUMN = 6
 SIZE_COLUMN = 7
 VIEWS_COLUMN = 8
@@ -92,6 +95,42 @@ def format_size(size_bytes: int | None) -> str:
             return f"{i18n.number(size, digits)} {unit}"
         size /= 1024
     return "—"
+
+
+def format_count(value: int | None) -> str:
+    """Render a whole number with the separators of the interface language, e.g. `12,345` views."""
+
+    return "—" if value is None else i18n.number(value)
+
+
+class _Field(NamedTuple):
+    """Describe one plain column: the value it sorts by, and how to write that value out for display.
+
+    Example: sorting compares Unix times, and only the rows on screen turn theirs into a date.
+    """
+
+    value: Callable[[types.VideoRecord], str | float | None]
+    text: Callable[[Any], str] = str
+
+    def sort_key(self, record: types.VideoRecord) -> str | float:
+        """Ignore capitals and put unknown values first, without the cost of formatting, e.g. 0 for no date."""
+
+        value = self.value(record)
+        return value.casefold() if isinstance(value, str) else value or 0
+
+
+_FIELDS = {
+    TITLE_COLUMN: _Field(lambda record: record.meta.identity.title),
+    CHANNEL_COLUMN: _Field(lambda record: record.meta.origin.channel),
+    PUBLISHED_COLUMN: _Field(lambda record: record.meta.origin.published_at, format_timestamp),
+    DOWNLOADED_COLUMN: _Field(
+        lambda record: (record.local or record.history).downloaded_at if record.local or record.history else None,
+        format_timestamp,
+    ),
+    DURATION_COLUMN: _Field(lambda record: record.meta.details.duration, format_duration),
+    SIZE_COLUMN: _Field(lambda record: record.local.size_bytes if record.local else None, format_size),
+    VIEWS_COLUMN: _Field(lambda record: record.meta.details.view_count, format_count),
+}
 
 
 def watched_progress(
@@ -495,12 +534,12 @@ class VideoTableModel(QtCore.QAbstractTableModel):
                 if role == QtCore.Qt.ItemDataRole.DisplayRole:
                     return watched.label if watched else "—"
                 return watched.fraction if watched else -1.0
-            display, sort_value = self._cell_values(record, column)
-            return display if role == QtCore.Qt.ItemDataRole.DisplayRole else sort_value
+            field = _FIELDS[column]
+            return field.sort_key(record) if role == SORT_ROLE else field.text(field.value(record))
         if role == QtCore.Qt.ItemDataRole.ToolTipRole:
             if column == PIPELINE_COLUMN and record.removed:
                 return i18n.tr('Video and yields removed {format_timestamp}; history retained', format_timestamp=format_timestamp(record.history.removed_at))
-            if column == 5 and record.history:
+            if column == DOWNLOADED_COLUMN and record.history:
                 text = i18n.tr('Last downloaded {format_timestamp}', format_timestamp=format_timestamp(record.history.downloaded_at))
                 if record.history.removed_at is not None:
                     text += i18n.tr(' · Last removed {format_timestamp}', format_timestamp=format_timestamp(record.history.removed_at))
@@ -521,36 +560,6 @@ class VideoTableModel(QtCore.QAbstractTableModel):
         }:
             return int(QtCore.Qt.AlignmentFlag.AlignRight | QtCore.Qt.AlignmentFlag.AlignVCenter)
         return None
-
-    @staticmethod
-    def _cell_values(record: types.VideoRecord, column: int) -> tuple[str, object]:
-        """Keep display and sort values co-located for each visible field.
-
-        Example: `_cell_values(record, 2)` yields display and sort title.
-        """
-
-        meta = record.meta
-        if column == TITLE_COLUMN:
-            return meta.identity.title, meta.identity.title.casefold()
-        if column == 3:
-            return meta.origin.channel, meta.origin.channel.casefold()
-        if column == PUBLISHED_COLUMN:
-            return format_timestamp(meta.origin.published_at), meta.origin.published_at or 0
-        if column == 5:
-            downloaded_at = (
-                record.local.downloaded_at if record.local
-                else record.history.downloaded_at if record.history else None
-            )
-            return format_timestamp(downloaded_at), downloaded_at or 0
-        if column == DURATION_COLUMN:
-            return format_duration(meta.details.duration), meta.details.duration or 0
-        if column == SIZE_COLUMN:
-            size = record.local.size_bytes if record.local else None
-            return format_size(size), size or 0
-        if column == VIEWS_COLUMN:
-            views = meta.details.view_count
-            return i18n.number(views, ',') if views is not None else "—", views or 0
-        return "—", -1.0
 
 
 class VideoFilterModel(QtCore.QSortFilterProxyModel):

@@ -1473,6 +1473,51 @@ class LibraryModelTests(unittest.TestCase):
         self.assertEqual(model.row_for("aaaaaaaaaaa"), 0)
         self.assertEqual(model.title_for("aaaaaaaaaaa"), "First")
 
+    def test_sorting_compares_plain_values_and_only_display_formats_them(self) -> None:
+        """Keep a large list quick to open, e.g. sorting 1,000 videos must not write out 12,000 dates."""
+
+        def video(video_id: str, title: str, channel: str, number: int | None) -> types.VideoRecord:
+            """Use one number for every field, e.g. None where YouTube gave no details."""
+
+            meta = make_meta(video_id, title, number)
+            meta = meta._replace(
+                origin=meta.origin._replace(channel=channel),
+                details=meta.details._replace(duration=number, view_count=number),
+            )
+            local = types.LocalMedia(Path(f"{video_id}.mkv"), number, number) if number else None
+            return types.VideoRecord(meta, None, 100, local, None, None)
+
+        records = [
+            video("aaaaaaaaaaa", "beta", "Zulu", 90_000), video("bbbbbbbbbbb", "Gamma", "alpha", None),
+            video("ccccccccccc", "Alpha", "Mike", 1_200_000),
+        ]
+        model = library_model.VideoTableModel()
+        model.set_records(records, {record.meta.identity.video_id: None for record in records})
+        proxy = library_model.VideoFilterModel()
+        proxy.setSourceModel(model)
+        by_number = ["bbbbbbbbbbb", "aaaaaaaaaaa", "ccccccccccc"]
+        orders = dict.fromkeys(range(library_model.PUBLISHED_COLUMN, model.columnCount()), by_number) | {
+            library_model.TITLE_COLUMN: ["ccccccccccc", "aaaaaaaaaaa", "bbbbbbbbbbb"],
+            library_model.CHANNEL_COLUMN: ["bbbbbbbbbbb", "ccccccccccc", "aaaaaaaaaaa"],
+        }
+        with (
+            mock.patch.object(library_model.i18n, "date_text") as date_text,
+            mock.patch.object(library_model.i18n, "number") as number,
+        ):
+            for column, expected in orders.items():
+                with self.subTest(column=column):
+                    proxy.sort(column, QtCore.Qt.SortOrder.AscendingOrder)
+                    shown = [proxy.index(row, column).data(QtCore.Qt.ItemDataRole.UserRole) for row in range(3)]
+                    self.assertEqual([record.meta.identity.video_id for record in shown], expected)
+        date_text.assert_not_called()
+        number.assert_not_called()
+
+        stamp = library_model.format_timestamp(1_200_000)
+        self.assertRegex(stamp, r"^1970-01-1\d  \d\d:\d\d$")
+        texts = [[model.index(row, column).data() for column in range(2, model.columnCount())] for row in (1, 2)]
+        self.assertEqual(texts[0], ["Gamma", "alpha", "—", "—", "—", "—", "—"])
+        self.assertEqual(texts[1], ["Alpha", "Mike", stamp, stamp, "333:20:00", "1.1 MiB", "1,200,000"])
+
     def test_smart_view_keys_restore_safely(self) -> None:
         """Persist human-independent view keys and reject stale settings safely.
 

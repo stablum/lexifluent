@@ -407,7 +407,9 @@ selected channel or channel group is applied by its proxy as an in-memory scope.
 Stable YouTube IDs have an O(1) row index for pipeline/playback updates and
 selection restore; facet counts classify each matching row once instead of
 evaluating every view strategy repeatedly. Cell painting formats only the
-requested field and never opens or parses a file. Pipeline progress updates do
+requested field and never opens or parses a file. Sorting compares plain values, such
+as Unix times, because a library of 1,000 videos needs more than 10,000 of them for each
+sort; only cells on screen turn theirs into a date or number. Pipeline progress updates do
 not recalculate watched facets. The Pipeline facet refreshes only when a row
 enters or leaves active work, while percentage updates remain local to that row.
 Playback updates refresh watched facets only when their classification can change.
