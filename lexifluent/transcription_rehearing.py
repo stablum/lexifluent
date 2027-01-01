@@ -65,7 +65,8 @@ class Rehearing:
         for cues in batched(hearings, self._batch_cues):
             document = self._document([item for item in unsettled if item.cue in cues], hearings)
             try:
-                candidates = self._eligible(self._requests.repair(document), hearings)
+                eligible = self._eligible(self._requests.repair(document), hearings)
+                candidates = {edit: self._rivals(edit, unsettled) for edit in eligible}
                 approved.extend(self._requests.check_repairs(candidates, document) if candidates else [])
             except (api.InvalidReply, openai_client.StructuredOutputError) as exc:
                 print(f"Kept the lines that were heard again: {exc}", flush=True)  # They are no worse than before.
@@ -81,9 +82,20 @@ class Rehearing:
         text = {idx: self._line(idx) for idx in sorted(nearby) if 1 <= idx <= len(self._judge.cues)}
         return {"video": self._video, "cues": [{"cue": idx, "text": line} for idx, line in text.items()],
                 "editable_cues": targets,
-                "unsettled": [{"cue": item.cue, "text": text[item.cue], "word": item.word,
-                               **({"refused": item.refused} if item.refused else {}), "hearings": hearings[item.cue]}
-                              for item in unsettled]}
+                "unsettled": [{"cue": item.cue, "text": text[item.cue], "word": item.word, "elsewhere": self._elsewhere(item),
+                               "hearings": hearings[item.cue]} for item in unsettled]}
+
+    def _elsewhere(self, item: rules.Unsettled) -> list[dict]:
+        """Quote the speakers' own use of a similar word, e.g. techproducten twenty seconds before techbedrukte."""
+
+        return [{"word": word, "line": self._line(cue)} for cue, word in self._judge.resembling(item)]
+
+    def _rivals(self, edit: api.Edit, unsettled: list[rules.Unsettled]) -> list[dict]:
+        """List other readings, e.g. the refused gruis. Only the check sees that one, because a proposer avoids or copies it."""
+
+        items = [item for item in unsettled if item.cue == edit.cue and item.word in edit.original.split(" ")]
+        readings = [reading for item in items for reading in [{"word": item.refused}, *self._elsewhere(item)]]
+        return [reading for reading in readings if reading["word"] and reading["word"].lower() not in edit.replacement.lower()]
 
     def _eligible(self, proposed: list[api.Repair], hearings: dict[int, list[str]]) -> list[api.Edit]:
         """Keep short, separate repairs that the sound supports, e.g. two in one line but no rewritten sentence."""

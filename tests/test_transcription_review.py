@@ -791,8 +791,10 @@ class TranscriptionReviewTests(unittest.TestCase):
                 self.assertEqual(probe.hear.call_args.args[0][2].start_ms, 24440)
                 asked, checked = (json.loads(call.args[1]["input"]) for call in api.call_args_list[1:])
                 self.assertEqual(asked["unsettled"], [{
-                    "cue": 2, "text": "Doet u dit niet zand en geruif worden gebruikt.", "word": "geruif", "refused": "gruis",
+                    "cue": 2, "text": "Doet u dit niet zand en geruif worden gebruikt.", "word": "geruif", "elsewhere": [],
                     "hearings": self._WARNING_HEARD[2]}])
+                self.assertNotIn("gruis", json.dumps(asked))
+                self.assertEqual(checked["candidates"][0]["rivals"], [{"word": "gruis"}])
                 self.assertEqual(asked["cues"][0]["text"], "Een terrein en een bank te verlaten.")
                 self.assertEqual(checked["candidates"][0]["repaired"], "Doet u dit niet, dan zal er geweld worden gebruikt.")
                 self.assertNotIn("unsettled", checked)
@@ -815,8 +817,44 @@ class TranscriptionReviewTests(unittest.TestCase):
                     {"index": 1, "word": "geruif", "line": "Doet u dit niet zand en geruif worden gebruikt."}])
                 self.assertEqual(probe.hear.called, bool(more))
                 if more:
-                    self.assertNotIn("refused", json.loads(api.call_args_list[2].args[1]["input"])["unsettled"][0])
+                    self.assertEqual(json.loads(api.call_args_list[3].args[1]["input"])["candidates"][0]["rivals"], [])
                 self.assertEqual("geweld" in self._pair.sidecar.read_text(encoding="utf-8"), bool(more))
+
+    def test_the_speakers_own_words_explain_a_broken_one(self) -> None:
+        """Quote techproducten from beyond the neighboring cues, and let the check compare it with a worse reading."""
+
+        broken = "Maar wat nou als we kijken naar techbedrukte die niet uit Azië komen."
+        lines = ["Techproducten van Europese bodem.", "Wij hebben techproducten getest.", *["Ja."] * 5, broken]
+        source = "".join(f"{n}\n00:00:{2 * n:02},000 --> 00:00:{2 * n + 1:02},900\n{line}\n\n" for n, line in enumerate(lines, 1))
+        quoted = {"word": "techproducten", "line": lines[1]}
+        proposal = edit(cue=8, word=8, original="techbedrukte", replacement="techproducten", confidence="needs_audio")
+        for reading, rivals, approve in (("techproducten", [], True), ("techbedrijven", [{"word": "techproducten"}, quoted], False)):
+            with self.subTest(reading=reading):
+                self._pair.sidecar.write_text(source, encoding="utf-8")
+                self._pair.sync_archive()
+                probe = local_probe({8: [broken]})
+                probe.prefer.return_value = {}
+                self._review = review.TranscriptionReview(self._pair, self._args, probe)
+                self._review.begin()
+                repair = {**self._GEWELD, "cue": 8, "original": "techbedrukte", "replacement": reading}
+                api = self._run({"edits": [proposal]}, {"broken": []}, {"repairs": [repair]}, verdict(approve))
+                asked, checked = (json.loads(call.args[1]["input"]) for call in api.call_args_list[2:])
+                self.assertEqual(asked["unsettled"][0]["elsewhere"], [quoted])
+                self.assertNotIn(2, [cue["cue"] for cue in asked["cues"]])
+                self.assertEqual(checked["candidates"][0]["rivals"], rivals)
+                expected = source.replace("techbedrukte", reading) if approve else source
+                self.assertEqual(self._pair.sidecar.read_text(encoding="utf-8"), expected)
+
+    def test_only_repeated_topic_words_count_as_resembling(self) -> None:
+        """Offer what is typical of the video, e.g. Mistral inside a compound, but no everyday word or single use."""
+
+        lines = ["Mistral is Frans.", "Ik gebruik Mistral.", "De winstgevendheid stijgt.", "Die winstgevendheid valt mee.",
+                 "Mensen willen dat.", "Veel mensen.", "Een proefballonnetje.", "Dat gebruikmistrol.", "Ja, gebruikmistrol."]
+        judge = rules.Rules([srt.SubtitleCue(idx * 1000, idx * 1000 + 900, line) for idx, line in enumerate(lines)])
+        for word, cue, expected in (("gebruikmistrol", 8, [(2, "Mistral")]), ("misgevendheid", 1, [(3, "winstgevendheid")]),
+                                    ("misgevendheid", 9, [(4, "winstgevendheid")]), ("mentsen", 5, []), ("proefblondje", 7, [])):
+            with self.subTest(word=word, cue=cue):
+                self.assertEqual(judge.resembling(rules.Unsettled(cue, word)), expected)
 
     def test_workers_ai_keeps_the_line_when_it_answers_badly(self) -> None:
         """Finish the review either way, because an unusable answer leaves the line no worse than it was."""

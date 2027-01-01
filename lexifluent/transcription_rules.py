@@ -32,6 +32,7 @@ _PARTICLES = frozenset({"af", "in", "na", "om", "op"})
 # Words above this Zipf frequency, about three uses per million, are hardly misheard names, e.g. Technik.
 _FAMILIAR = 3.5
 _MAX_PHRASE = 5  # Words of a repair found by listening again, e.g. niet zand en geruif.
+_MAX_RESEMBLING = 3  # Words of the same video offered for one broken word, e.g. techproducten and techredactie.
 _MODALS = frozenset("""
     kan kunnen kon konden moet moeten moest moesten
     mag mogen mocht mochten zal zullen zou zouden wil wilt willen wilde wilden
@@ -415,6 +416,29 @@ class Rules:
         fixed = {(edit.cue, word) for edit in approved for word in edit.original.split(" ")}
         return [Unsettled(edit.cue, word, edit.replacement) for edit in proposed if 1 <= edit.cue <= len(self.cues)
                 for word in edit.original.split(" ") if word in self.rare_words(edit.cue) and (edit.cue, word) not in fixed]
+
+    @cached_property
+    def _topic_words(self) -> dict[str, list[tuple[int, str]]]:
+        """Index the less common words that this video repeats, e.g. techproducten in cues 81, 97 and 580."""
+
+        uses: dict[str, list[tuple[int, str]]] = {}
+        for idx, cue in enumerate(self.cues, 1):
+            for word in WORD.findall(cue.text):
+                uses.setdefault(word.lower(), []).append((idx, word))
+        return {word: places for word, places in uses.items()
+                if len(places) > 1 and len(word) >= 5 and (zipf(word, self._language) or 0) < _FAMILIAR}
+
+    def resembling(self, broken: Unsettled) -> list[tuple[int, str]]:
+        """Find similar words that the speakers use themselves, at the nearest place, e.g. cue 81 for techbedrukte."""
+
+        old, found = _letters(broken.word.lower()), []
+        for word, places in self._topic_words.items():
+            new = _letters(word)
+            # A compound can hide the word, e.g. Mistral in gebruikmistrol, but a much shorter one says little.
+            share = _distance(new, old, inside=True) / len(new)
+            if new != old and share < 1 / 2 and 2 * len(new) >= len(old):
+                found.append((share, *min(places, key=lambda place: abs(place[0] - broken.cue))))
+        return [(cue, word) for _, cue, word in sorted(found)[:_MAX_RESEMBLING]]
 
     def phrase(self, repair: api.Repair) -> api.Edit | None:
         """Find the one place a repair means, e.g. words 5 to 7 for 'zand en geruif'."""

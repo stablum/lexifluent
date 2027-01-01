@@ -719,13 +719,19 @@ After the word corrections, the review looks for lines that still hold a broken 
    wrote `zon en geluid` and `dan er genoeg`. At most 20 lines are heard again per video on
    a CUDA graphics card, which takes one to two minutes, and 6 on a processor.
 3. One request compares these hearings with the line, its neighbors and the video's title,
-   and proposes what the speaker said. The right words may be in none of the hearings.
+   and proposes what the speaker said. The right words may be in none of the hearings. It
+   also sees up to three similar words that the speakers use more than once in the same
+   video, each with its nearest line. A host who said `techproducten` twenty seconds earlier
+   explains `techbedrukte`, which Whisper wrote in every hearing. Everyday words do not count.
 4. Local limits apply to each proposal. It must contain the broken word, and neither side
    may exceed five words or differ by more than two. At most half of the letters may differ
    from the nearest hearing. A negation, pronoun or number cannot disappear, and can only
    appear when a hearing has it. In Dutch, a new name needs the written evidence described
    above.
 5. An independent request approves or refuses each repaired line, and defaults to refusing.
+   It compares the repair with its rivals: those similar words, and a one-word proposal that
+   was refused before. The first request does not see that refused proposal. In trials it
+   either avoided the word, although the sound check can refuse a right one, or copied it.
 
 This step needs local transcription with a cached model and a language with a list of rare
 words. Without them, the lines stay as they are. The audit file keeps the
@@ -775,6 +781,7 @@ Before that, only Dutch had more than punctuation and capitalization fixes.
 Version `0.9.55` lets the model judge capitalized words in those languages and asks it about
 words that resemble a name on the video's page.
 Version `0.9.58` hears lines with a broken word again and can repair a short phrase in them.
+Version `0.9.60` also looks for the right word in what the speakers say elsewhere in the video.
 Unfinished reviews from an older policy restart their audit using the stored
 original text. Completed older reviews remain cached until explicitly requested
 again. Logs give specific reasons for locally rejected edits and record
