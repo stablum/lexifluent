@@ -23,6 +23,7 @@ from PySide6 import QtWidgets  # noqa: E402
 from lexifluent import library_app  # noqa: E402
 from lexifluent import catalog_backup
 from lexifluent import library_backup  # noqa: E402
+from lexifluent import library_language_pairs  # noqa: E402
 from lexifluent import task_cancel  # noqa: E402
 
 
@@ -263,12 +264,13 @@ class StartupBackupTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            runtime = library_app.library_language_pairs
+            runtime = library_language_pairs
             service = mock.Mock()
             service.db.path = root / "library" / "catalog.sqlite3"
             db = runtime.library_db.LibraryDb(service.db.path)
             db.initialize()
             db.set_setting("ui_language", "it")
+            screens = []
             for hidden in (False, True):
                 with (
                     self.subTest(hidden=hidden),
@@ -283,6 +285,7 @@ class StartupBackupTests(unittest.TestCase):
                     mock.patch.object(QtWidgets.QSystemTrayIcon, "isSystemTrayAvailable", return_value=True),
                     mock.patch.object(self._app, "exec", return_value=0),
                 ):
+                    window.return_value.show_at_startup.side_effect = lambda _hidden: screens.append(self._loading())
                     args = ["--out-dir", str(root)] + (["--start-hidden"] if hidden else [])
                     self.assertEqual(library_app.main(args), 0)
                     locale.assert_called_once_with(self._app, "it")
@@ -294,6 +297,13 @@ class StartupBackupTests(unittest.TestCase):
                         window.return_value._ui.trace.append_message,
                     )
                     window.return_value.show_at_startup.assert_called_once_with(hidden)
+                    self.assertFalse(self._loading())
+            self.assertEqual(screens, [True, False])  # Only a visible launch shows what it loads.
+
+    def _loading(self) -> bool:
+        """Tell whether the loading screen is visible, e.g. until the main window takes over."""
+
+        return any(w.objectName() == "loadingScreen" and w.isVisible() for w in self._app.topLevelWidgets())
 
 
 if __name__ == "__main__":

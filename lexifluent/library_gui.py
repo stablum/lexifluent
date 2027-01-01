@@ -39,6 +39,7 @@ from lexifluent import library_window_actions
 from lexifluent import library_widgets
 from lexifluent import library_workers
 from lexifluent import library_vocabulary
+from lexifluent import startup
 
 
 if TYPE_CHECKING:
@@ -185,6 +186,7 @@ class LibraryWindow(
         self._settings: library_settings.SettingsPage | None = None
         self._ai_providers: library_ai_settings.ProfilesPage | None = None
         self._resources: library_resources.ResourcesPage | None = None
+        startup.step(startup.Stage.WINDOW, i18n.tr("Tables and controls"))
         self._ui = self._build_ui()
         self._layout_timer = QtCore.QTimer(self)
         self._layout_timer.setSingleShot(True)
@@ -197,6 +199,7 @@ class LibraryWindow(
         self._ui.catalog.proxy.set_view(saved_view)
         self._ui.catalog.filters.set_view(saved_view)
         self._ui.trace.append_message(i18n.tr('Library started · output root: {out_dir}', out_dir=self._service.out_dir))
+        startup.step(startup.Stage.WINDOW, i18n.tr("Menus and tray icon"))
         self._tray = self._build_tray()
         self._notifications = library_notifications.TrayNotifications(
             service.db, self._tray, practicing=self._practice_in_foreground, playing=self._playing,
@@ -207,7 +210,10 @@ class LibraryWindow(
         QtWidgets.QApplication.instance().aboutToQuit.connect(self._prepare_to_quit)
         self._connect_actions()
         self._build_menus()
+        startup.step(startup.Stage.VIDEOS, i18n.tr("Filling the video list"))
         self.refresh()
+        count = self._ui.catalog.model.rowCount()
+        startup.step(startup.Stage.VIDEOS, i18n.nt("{count:,} video", "{count:,} videos", count))
         self._pipeline_timer.start(0)
         self._schedule_next(initial=True)
         self._schedule_metadata_backfill()

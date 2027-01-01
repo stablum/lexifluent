@@ -112,9 +112,7 @@ _isolate()
 
 from PySide6 import QtCore, QtGui, QtTest, QtWidgets  # noqa: E402
 
-from lexifluent import library_app  # noqa: E402
-from lexifluent import library_gui  # noqa: E402
-from lexifluent import practice_tracks  # noqa: E402
+from lexifluent import library_app  # noqa: E402 The rest loads behind the loading screen, as in a normal launch.
 
 app = QtWidgets.QApplication(["lexifluent"])
 _LEFT = QtCore.Qt.MouseButton.LeftButton
@@ -122,6 +120,8 @@ _LEFT = QtCore.Qt.MouseButton.LeftButton
 
 def win():
     """Return the window on screen; after a language switch the previous one stays loaded but hidden."""
+
+    from lexifluent import library_gui
 
     windows = [w for w in app.topLevelWidgets() if isinstance(w, library_gui.LibraryWindow)]
     return next((w for w in windows if w.isVisible()), windows[0])
@@ -220,6 +220,8 @@ def modes() -> list:
 
 def reuse_rounds() -> None:
     """Open rounds already saved in the copy, since preparing newer ones needs AI. Skips the normal round loading."""
+
+    from lexifluent import practice_tracks
 
     data = db()
 

@@ -288,7 +288,7 @@ class ToolTests(unittest.TestCase):
         with (
             mock.patch.object(sys, "argv", ["lexifluent_cli.py", "--install-tools"]),
             mock.patch.object(windows_tools, "install") as install,
-            mock.patch.object(app.pipeline, "resolve_output_dir") as output,
+            mock.patch.object(app.cfg, "resolve_output_dir") as output,
         ):
             self.assertEqual(app.main(), 0)
         install.assert_called_once()

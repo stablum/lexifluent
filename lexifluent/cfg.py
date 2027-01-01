@@ -127,6 +127,17 @@ def default_output_dir() -> Path:
     return DEFAULT_OUTPUT_DIR
 
 
+def resolve_output_dir(out_dir: str | None) -> Path:
+    """Resolve the configured output root or the default yield root.
+
+    Example: `resolve_output_dir(args.out_dir)`.
+    """
+
+    if out_dir:
+        return Path(out_dir).expanduser().resolve()
+    return default_output_dir().resolve()
+
+
 def output_scratch_dir(out_dir: Path) -> Path:
     """Locate transient tool files under the configured output root.
 

@@ -6,6 +6,7 @@ Example: `python -m lexifluent.library_app --out-dir D:\\Videos`.
 from __future__ import annotations
 
 import argparse
+import importlib
 import os
 import shutil
 import signal
@@ -16,20 +17,22 @@ from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
+# Import only small modules here. The rest loads behind the loading screen.
 import lexifluent
-from lexifluent import ai_health, cfg
-from lexifluent import library_theme
+from lexifluent import catalog
+from lexifluent import cfg
 from lexifluent import i18n
 from lexifluent import language_pairs
-from lexifluent import library_language_pairs
 from lexifluent import library_locale
-from lexifluent import library_problem_view
-from lexifluent import library_problems
-from lexifluent import pipeline
+from lexifluent import library_splash
+from lexifluent import library_theme
 from lexifluent import output_lock
 from lexifluent import proc
-from lexifluent import resource_usage
+from lexifluent import startup
 from lexifluent import windows_startup
+
+
+_LIBRARY = "lexifluent.library_language_pairs"  # Everything behind the main window, e.g. Polars and the exercises.
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -141,6 +144,43 @@ def _run_desktop(app: QtWidgets.QApplication) -> int:
         signal.signal(signal.SIGINT, previous)
 
 
+def _check_startup(app: QtWidgets.QApplication) -> int:
+    """Load all the app's dependencies without opening a library, e.g. at the end of an installation."""
+
+    importlib.import_module(_LIBRARY)
+    if sys.platform == "linux":
+        # Practice loads Qt Multimedia separately from the main window.
+        from PySide6 import QtMultimedia
+
+        output = QtMultimedia.QMediaDevices.defaultAudioOutput()
+        print("Practice audio output:", output.description() if not output.isNull() else "no device detected")
+    print(f"Desktop runtime OK (Qt platform: {app.platformName()}).")
+    return 0
+
+
+def _run_library(app: QtWidgets.QApplication, out_dir: Path, *, hidden: bool) -> int:
+    """Open the last used profile and run it until Quit, e.g. without a loading screen for the tray."""
+
+    prefs = startup.Preferences(catalog.Catalog.at_root(out_dir))
+    library_locale.install(app, prefs.setting("ui_language", "en"))
+    library_theme.restore_theme(prefs)
+    library_theme.apply_size(
+        library_theme.saved_size(prefs), exercise_scale=library_theme.saved_exercise_scale(prefs),
+    )
+    with library_splash.QuietLaunch() if hidden else library_splash.VisibleLaunch(out_dir) as launch:
+        library_language_pairs = launch.load(_LIBRARY)
+        from lexifluent import ai_health, resource_usage
+
+        with resource_usage.track(out_dir), ai_health.track(out_dir):
+            registry = language_pairs.Registry(out_dir)
+            sessions = library_language_pairs.Sessions(registry, proc.venv_paths(), app)
+            window = sessions.window(registry.active)
+            window.show_at_startup(hidden)
+            launch.finish()
+            app.setProperty("restartRequested", False)
+            return _run_desktop(app)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Create the service and run the native Qt event loop.
 
@@ -168,31 +208,13 @@ def main(argv: list[str] | None = None) -> int:
     qt_app.setWindowIcon(QtGui.QIcon(str(logo)))
     library_theme.install(qt_app)
     if args.check_startup:
-        if sys.platform == "linux":
-            # Practice loads Qt Multimedia separately from the main window.
-            from PySide6 import QtMultimedia
-
-            output = QtMultimedia.QMediaDevices.defaultAudioOutput()
-            print("Practice audio output:", output.description() if not output.isNull() else "no device detected")
-        print(f"Desktop runtime OK (Qt platform: {qt_app.platformName()}).")
-        return 0
+        return _check_startup(qt_app)
     qt_app.setOrganizationName(lexifluent.APP_NAME)
     qt_app.setQuitOnLastWindowClosed(False)
     try:
-        out_dir = language_pairs.output_base(pipeline.resolve_output_dir(args.out_dir))
-        with output_lock.OutputLock(out_dir, "library"), resource_usage.track(out_dir), ai_health.track(out_dir):
-            registry = language_pairs.Registry(out_dir)
-            sessions = library_language_pairs.Sessions(registry, proc.venv_paths(), qt_app)
-            library_locale.install(qt_app, sessions.settings.setting("ui_language", "en"))
-            library_theme.restore_theme(sessions.settings)
-            library_theme.apply_size(
-                library_theme.saved_size(sessions.settings),
-                exercise_scale=library_theme.saved_exercise_scale(sessions.settings),
-            )
-            window = sessions.window(registry.active)
-            window.show_at_startup(args.start_hidden)
-            qt_app.setProperty("restartRequested", False)
-            result = _run_desktop(qt_app)
+        out_dir = language_pairs.output_base(cfg.resolve_output_dir(args.out_dir))
+        with output_lock.OutputLock(out_dir, "library"):
+            result = _run_library(qt_app, out_dir, hidden=args.start_hidden)
         if result == 0 and qt_app.property("restartRequested"):
             _relaunch(out_dir)
         return result
@@ -205,6 +227,8 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:
         if report_in_launcher:
             raise
+        from lexifluent import library_problem_view, library_problems
+
         error = str(exc) or type(exc).__name__
         problem = library_problems.explain(error, video=False)
         library_problem_view.box(None, i18n.tr("Could not open lexifluent"), error, problem).exec()

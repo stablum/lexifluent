@@ -39,6 +39,12 @@ class Catalog:
         self.path = path
         self.profile = language_pairs.Profile.nested_at_root(path.parent.parent) or language_pairs.ORIGINAL
 
+    @classmethod
+    def at_root(cls, root: Path) -> Catalog:
+        """Own the file's location, e.g. the app, its loading screen and the CLI open the same one for an output root."""
+
+        return cls(root / "library" / "catalog.sqlite3")
+
     @contextmanager
     def connect(self) -> Iterator[sqlite3.Connection]:
         """Yield a short-lived WAL connection safe for background tasks.

@@ -340,6 +340,8 @@ High-level groups:
 | `lexifluent.library_gui` | Main native window, catalog layout, and widget wiring. |
 | `lexifluent.library_workspaces` | Tab routing, lazy loading, and Practice opening feedback and retry. |
 | `lexifluent.library_bootstrap` / `library_app` | Interruptible managed Qt runtime bootstrap and desktop entry point. |
+| `lexifluent.startup` | The stages of a launch, who hears about each step, the progress measured from the previous launch, and preferences read before the catalog is opened. |
+| `lexifluent.library_splash` | The [loading screen](install.md#loading-screen), and the silent launch for the tray. |
 | `lexifluent.linux_desktop` | Shared Linux menu and login launcher. Settings manages `$XDG_CONFIG_HOME/autostart/lexifluent.desktop` (default `~/.config/autostart/lexifluent.desktop`). |
 | `lexifluent.windows_startup` | Exact per-user HKCU Run registration and safely quoted quiet-tray launch command. |
 
@@ -366,7 +368,7 @@ Other structural data models are deliberately close to their behavior:
   remote metadata to local file state.
 - `VideoRecord` adds subscription ownership, optional `LocalMedia`, and optional
   durable `PlaybackState` to that metadata.
-- `Catalog` owns the database file and opens every connection. `LibraryDb.at_root` alone
+- `Catalog` owns the database file and opens every connection. `Catalog.at_root` alone
   knows where an output root keeps it.
 - `LibraryDb` composes the areas of SQL as separate `Repo` objects: `db.jobs`,
   `db.metadata`, `db.lexicon`, `db.written`, `db.listening`, `db.stock` (spare rounds),
@@ -386,6 +388,14 @@ Other structural data models are deliberately close to their behavior:
   name, for callers that handle every mode alike.
 
 ## Responsiveness And Derived-State Safety
+
+The [loading screen](install.md#loading-screen) has to appear before the large modules load.
+`library_app` and everything it imports at the top therefore stay small: no NumPy, Polars,
+Pydantic or main window. The rest loads through `library_language_pairs` on another thread,
+while the main thread keeps the screen up to date. Building the main window needs the main
+thread, so each step is painted at once when it begins, without handling other events that
+could reach a half-built window. Code that can take long during a launch announces itself with
+`startup.step()`, which does nothing once the window is open.
 
 Channel selection no longer queries SQLite or resets and resorts thousands of
 table rows. The complete current catalog lives in one Qt source model and the

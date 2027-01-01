@@ -340,6 +340,23 @@ Configure voices**. Run the same installer again after updating the checkout
 or moving it. Add `--piper` or `--whisper` to install
 local engines. Add `--no-desktop` to skip creating shortcuts.
 
+### Loading screen
+
+A loading screen appears before the large parts of the app load, which helps most on a
+slow computer. It shows the version, the library folder, and five steps with what each one
+is opening and how long it took: program modules, library, main window, videos and
+channels, and background tasks. When an update has to upgrade the library, it names the
+backup and each upgrade step. The screen uses your saved interface language, theme and
+font size.
+
+The progress bar counts completed steps. How much of the bar each step gets comes from the
+previous launch on the same computer, and the text below the bar compares the time so far
+with that launch. The first launch uses rough proportions. The first start after installing
+or updating takes longer, and the screen says so.
+
+Starting quietly in the tray shows no loading screen. If the app cannot open, the screen
+closes and an error message takes its place.
+
 The window first opens the saved catalog, then scans local downloads in the
 background and refreshes the results. An overdue channel check and the
 gently paced metadata queue then run in the background without freezing the

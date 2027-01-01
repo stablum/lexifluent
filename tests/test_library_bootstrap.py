@@ -19,6 +19,7 @@ from unittest import mock
 
 from lexifluent import library_app
 from lexifluent import library_bootstrap
+from lexifluent import library_language_pairs
 from lexifluent import output_lock
 from lexifluent import proc
 
@@ -73,7 +74,7 @@ urllib.request.urlopen = stalled
             mock.patch.object(library_app, "_prepare_keyring_prompts"),
             mock.patch.object(library_app, "QtWidgets") as widgets,
             mock.patch.object(library_app, "QtGui"),
-            mock.patch.object(library_app.library_language_pairs, "Sessions"),
+            mock.patch.object(library_language_pairs, "Sessions"),
             mock.patch.object(library_app, "library_theme"),
             mock.patch.object(library_app.library_locale, "install"),
             mock.patch.object(subprocess, "Popen") as launch,

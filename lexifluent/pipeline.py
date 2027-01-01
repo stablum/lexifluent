@@ -641,17 +641,6 @@ class PipelineRunner:
             service.close()
 
 
-def resolve_output_dir(out_dir: str | None) -> Path:
-    """Resolve the configured output root or the default yield root.
-
-    Example: `resolve_output_dir(args.out_dir)`.
-    """
-
-    if out_dir:
-        return Path(out_dir).expanduser().resolve()
-    return cfg.default_output_dir().resolve()
-
-
 def run_pipeline(args: argparse.Namespace, paths: dict[str, Path], out_dir: Path, log_path: Path) -> int:
     """Run the subtitle pipeline through the cohesive runner object.
 

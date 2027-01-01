@@ -17,6 +17,10 @@ and pending player retries. Each pending retry stores a hash of the operation
 and video ID, removed when that retry starts. The file contains no account
 information, plain video IDs or URLs. It is separate from per-profile backups.
 
+`library/last-launch.json` holds the app version and the number of steps and seconds of each
+part of the last visible launch, for the [loading screen](install.md#loading-screen). You can
+delete it at any time. The next launch then uses rough proportions.
+
 ## Language-Pair Catalogs
 
 Each [learner profile](language-pairs.md#create-or-switch-profiles) has a

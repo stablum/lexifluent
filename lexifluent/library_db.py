@@ -102,9 +102,9 @@ class LibraryDb(
 
     @classmethod
     def at_root(cls, root: Path) -> LibraryDb:
-        """Own the catalog's location, e.g. the app and CLI open the same file for one output root."""
+        """Open the catalog of an output root, e.g. `LibraryDb.at_root(out_dir)` in the app and the CLI."""
 
-        return cls(root / "library" / "catalog.sqlite3")
+        return cls(catalog.Catalog.at_root(root).path)
 
     def practice_op(self, kind: str, name: str) -> Callable:
         """Find an operation of a mode known only by name.

@@ -22,6 +22,7 @@ from lexifluent import library_problem_view as problem_view
 from lexifluent import library_service
 from lexifluent import library_updates
 from lexifluent import releases
+from lexifluent import startup
 
 
 class Sessions(QtCore.QObject):
@@ -31,6 +32,7 @@ class Sessions(QtCore.QObject):
         """Share the app-wide preferences and heavy video lanes across windows."""
 
         super().__init__(app)
+        startup.step(startup.Stage.LIBRARY, i18n.tr("Reading the settings"))
         self._registry = registry
         self._paths = paths
         self._sessions = {}
@@ -42,21 +44,17 @@ class Sessions(QtCore.QObject):
         self._updates = library_updates.UpdateCheck(app)
         self._updates.available.connect(self._show_update)
 
-    @property
-    def settings(self):
-        """Use the original catalog for app-wide interface language."""
-
-        return self._app_settings
-
     def window(self, profile: language_pairs.Profile):
         """Reuse only the selected learner's window, e.g. keep two Dutch searches apart."""
 
         if profile not in self._sessions:
+            startup.step(startup.Stage.LIBRARY, self._registry.label(profile, i18n.language()))
             root = profile.root(self._registry.base)
             service = library_service.LibraryService(root, self._paths, profile=profile)
             window = library_gui.LibraryWindow(
                 service, app_settings=(self._app_settings, self._registry.base), lane_locks=self._lane_locks,
             )
+            startup.step(startup.Stage.TASKS, i18n.tr("Backup, unfinished work and exercises"))
             if QtWidgets.QApplication.platformName() == "windows":
                 from lexifluent import windows_taskbar
 

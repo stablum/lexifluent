@@ -10,6 +10,7 @@ import sqlite3
 import sys
 
 from lexifluent import ai_health, ai_profiles
+from lexifluent import cfg
 from lexifluent import cli
 from lexifluent import i18n
 from lexifluent import language_pairs
@@ -37,7 +38,7 @@ def main() -> int:
         if args.install_tools and not (args.url or args.video_file):
             windows_tools.install()
             return 0
-        base = pipeline.resolve_output_dir(args.out_dir)
+        base = cfg.resolve_output_dir(args.out_dir)
         out_dir = opts.output_root(args, base)
         app_root = language_pairs.output_base(out_dir)
         if args.library_ai:

@@ -9,6 +9,7 @@ import sqlite3
 import time
 
 from lexifluent import catalog_backup
+from lexifluent import i18n
 from lexifluent import legacy_roles
 
 from lexifluent import library_job_db
@@ -29,6 +30,7 @@ from lexifluent import vocabulary_cleanup
 from lexifluent import comprehension_schema
 from lexifluent import word_order_db
 from lexifluent import grammar_db
+from lexifluent import startup
 from lexifluent import subtitle_respelling
 
 
@@ -190,9 +192,12 @@ class SchemaDbMixin:
                 "SELECT 1 FROM sqlite_schema WHERE type='table' AND name NOT GLOB 'sqlite_*' LIMIT 1"
             ).fetchone():
                 target = self.path.parent / "backups" / f"catalog-before-v{version + 1}-{catalog_backup.timestamp()}.sqlite3"
+                startup.step(startup.Stage.LIBRARY, i18n.tr("Backing up the library before upgrading it"))
                 # A separate read connection can see committed WAL pages while this writer blocks changes.
                 backup = catalog_backup.publish(self.path, target)
             for number, migrate in enumerate(migrations[version:], start=version + 1):
+                startup.step(startup.Stage.LIBRARY, i18n.tr(
+                    "Upgrading the library · step {number} of {total}", number=number, total=len(migrations)))
                 migrate(conn)
                 conn.execute(f"PRAGMA user_version = {number}")
             if version < len(migrations):

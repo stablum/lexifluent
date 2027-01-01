@@ -18,6 +18,7 @@ from lexifluent import library_app
 from lexifluent import chapters
 from lexifluent import library_db
 from lexifluent import library_job_db
+from lexifluent import library_language_pairs
 from lexifluent import library_service
 from lexifluent import library_types as types
 from lexifluent import output_lock
@@ -215,7 +216,7 @@ class LibraryOwnershipTests(unittest.TestCase):
             mock.patch.object(library_app.proc, "configure_stdio"),
             mock.patch.object(library_app.QtWidgets.QApplication, "instance", return_value=mock.Mock()),
             mock.patch.object(library_app.QtWidgets.QMessageBox, "information") as message,
-            mock.patch.object(library_app.library_language_pairs, "Sessions") as sessions,
+            mock.patch.object(library_language_pairs, "Sessions") as sessions,
         ):
             self.assertEqual(library_app.main(["--out-dir", str(self.root)]), 0)
         sessions.assert_not_called()
