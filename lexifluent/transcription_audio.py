@@ -1,4 +1,4 @@
-"""Check a proposed subtitle word against the local audio, by an unprompted decode or a comparison of two wordings."""
+"""Check subtitles against the local audio: confirm a proposed word, compare two wordings or hear a line again."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import argparse
 import json
 import subprocess
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from functools import cached_property
 from pathlib import Path
 from typing import NamedTuple
@@ -23,6 +23,8 @@ _PAD_MS = 300
 _FOCUS_LEAD_MS = 240
 _FOCUS_TRAIL_MS = 600
 MAX_FOCUS_MS = 3_500
+# Lead-in and run-out of each new hearing. Whisper writes the same sound differently with other speech around it.
+_HEARINGS_MS = ((_PAD_MS, _PAD_MS), (3_000, _PAD_MS), (6_000, 2_000))
 
 
 class Match(NamedTuple):
@@ -99,8 +101,14 @@ class Probe:
 
         return self._collect(self._compare, wordings)
 
-    def _collect[T: (Match, Wording)](self, check: Callable[[dict[int, T], Path], dict[int, str]],
-                                      requests: dict[int, T]) -> dict[int, str]:
+    def hear(self, cues: dict[int, srt.SubtitleCue]) -> dict[int, list[str]]:
+        """Transcribe lines again with more speech around them, e.g. 'dan er genoeg' where the subtitle has 'zand en geruif'."""
+
+        return self._collect(self._listen, cues)
+
+    def _collect[T: (Match, Wording, srt.SubtitleCue), R: (str, list[str])](
+        self, check: Callable[[dict[int, T], Path], dict[int, R]], requests: dict[int, T],
+    ) -> dict[int, R]:
         """Treat missing media, model or tools as no evidence, e.g. after a hosted transcription."""
 
         if not requests:
@@ -167,16 +175,7 @@ class Probe:
                     clips[clip] = (idx, start)
         if not clips:
             return {}
-        args = self._args
-        command = [
-            self._paths["whisper"], *clips, "--model", self._model, "--task", "transcribe",
-            "--output_format", "json", "--output_dir", root, "--device", args.device,
-            "--fp16", str(args.device == "cuda"), "--condition_on_previous_text", "False",
-            "--word_timestamps", "True", "--temperature_increment_on_fallback", "None",
-        ]
-        if args.language and args.language != "auto":
-            command += ["--language", args.language]
-        proc.run(command, timeout=180)
+        self._transcribe(clips, root, "--word_timestamps", "True", timeout=180)
 
         confirmed = {}
         for clip, (idx, start) in clips.items():
@@ -189,3 +188,41 @@ class Probe:
             except (OSError, ValueError, TypeError, KeyError):
                 print(f"Could not read local audio evidence for cue {idx}.", flush=True)
         return confirmed
+
+    def _listen(self, cues: dict[int, srt.SubtitleCue], root: Path) -> dict[int, list[str]]:
+        """Decode every window of every cue in one Whisper process and keep the different texts."""
+
+        source = media.cached_audio(self._media, self._audio)
+        clips = {}
+        for idx, cue in cues.items():
+            for n, (lead, trail) in enumerate(_HEARINGS_MS):
+                clip = root / f"{idx}-{n}.wav"
+                if self._cut(source, max(0, cue.start_ms - lead), cue.end_ms + trail, clip):
+                    clips[clip] = idx
+        if not clips:
+            return {}
+        self._transcribe(clips, root, timeout=600)  # Up to 30 clips, which a processor decodes slowly.
+        heard: dict[int, list[str]] = {}
+        for clip, idx in clips.items():
+            try:
+                text = " ".join(json.loads(clip.with_suffix(".json").read_text(encoding="utf-8"))["text"].split())
+            except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                print(f"Could not read a new hearing of cue {idx}.", flush=True)
+                continue
+            if text and text not in heard.setdefault(idx, []):
+                heard[idx].append(text)
+        return {idx: texts for idx, texts in heard.items() if texts}
+
+    def _transcribe(self, clips: Iterable[Path], root: Path, *options: str, timeout: int) -> None:
+        """Let Whisper write one JSON per clip without a prompt, so that no expected text can steer it."""
+
+        args = self._args
+        command = [
+            self._paths["whisper"], *clips, "--model", self._model, "--task", "transcribe",
+            "--output_format", "json", "--output_dir", root, "--device", args.device,
+            "--fp16", str(args.device == "cuda"), "--condition_on_previous_text", "False",
+            "--temperature_increment_on_fallback", "None", *options,
+        ]
+        if args.language and args.language != "auto":
+            command += ["--language", args.language]
+        proc.run(command, timeout=timeout)

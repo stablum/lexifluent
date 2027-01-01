@@ -79,3 +79,35 @@ class TranscriptionAudioTests(unittest.TestCase):
                         mock.patch.object(media, "cached_audio", return_value=file), \
                         contextlib.redirect_stdout(io.StringIO()):
                     self.assertEqual(probe.prefer(wordings), expected)
+
+    def test_a_line_is_heard_in_several_windows(self) -> None:
+        """Keep each different text once, and treat an unreadable window as silence."""
+
+        cue = srt.SubtitleCue(24440, 33080, "Doet u dit niet zand en geruif worden gebruikt.")
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "video.mkv"
+            file.write_bytes(b"x")
+            args = argparse.Namespace(model="turbo", device="cpu", language="nl")
+            probe = transcription_audio.Probe(file, {"whisper": file, "python": file}, args)
+            probe.__dict__["_model"] = file
+            for texts, expected in ((["zon en geluid", " dan er\n genoeg ", "zon en geluid"], {2: ["zon en geluid", "dan er genoeg"]}),
+                                    (["", None, "dan er genoeg"], {2: ["dan er genoeg"]}), ([None] * 3, {})):
+                starts = []
+
+                def run(cmd, **_kwargs):
+                    """Stand in for ffmpeg and Whisper, e.g. by writing one JSON per clip."""
+
+                    if cmd[0] == "ffmpeg":
+                        starts.append(float(cmd[cmd.index("-ss") + 1]))
+                    else:
+                        self.assertNotIn("--initial_prompt", cmd)
+                        for clip, text in zip(cmd[1:cmd.index("--model")], texts, strict=True):
+                            if text is not None:
+                                clip.with_suffix(".json").write_text(json.dumps({"text": text}), encoding="utf-8")
+                    return subprocess.CompletedProcess(cmd, 0)
+
+                with self.subTest(texts=texts), mock.patch.object(proc, "run", side_effect=run), \
+                        mock.patch.object(media, "cached_audio", return_value=file), \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(probe.hear({2: cue}), expected)
+                    self.assertEqual(starts, [24.14, 21.44, 18.44])

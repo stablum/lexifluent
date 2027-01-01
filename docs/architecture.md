@@ -52,7 +52,10 @@ The split is intentionally responsibility-oriented:
 - `video_names.py` reads the names on a video's own page as evidence for that review.
 - `transcription_audio.py` checks specific subtitle hypotheses against short
   local clips: an unprompted Whisper decode with surrounding words as anchors for
-  split words, or a comparison of both wordings for a word that hardly exists.
+  split words, or a comparison of both wordings for a word that hardly exists. It also
+  transcribes unclear lines again with more speech around them.
+- `transcription_rehearing.py` finds the lines that still hold a broken word and repairs
+  short phrases in them from those new hearings.
 - `whisper_compare.py` scores those two wordings as a separate script, so PyTorch
   never loads in the pipeline process.
 - `srt.py` owns the subtitle cue model, SRT parsing/rendering, compaction, and
@@ -227,7 +230,8 @@ High-level groups:
 | `lexifluent.transcription_review` | Sparse primary word/punctuation/case correction, verification, original-source audit and batch checkpoints. |
 | `lexifluent.transcription_rules` | Local limits for proposed corrections, evidence for names, wordings for the audio check and exact-span edits. |
 | `lexifluent.video_names` | Title, channel and names from a video's saved info JSON, without links or addresses. |
-| `lexifluent.transcription_audio` | Short local audio retries, confident matching of proposed words in their cue, and comparison of two wordings. |
+| `lexifluent.transcription_audio` | Short local audio retries, confident matching of proposed words in their cue, comparison of two wordings, and new hearings of a line. |
+| `lexifluent.transcription_rehearing` | Search for broken words that are left, and phrase repairs from several hearings of their lines. |
 | `lexifluent.whisper_compare` | Script that scores two wordings of a clip with a cached Whisper model. |
 | `lexifluent.whisper_gaps` | Bounded internal audio-gap retries with the same Whisper policy, confidence filtering and preservation of existing cues. |
 | `lexifluent.openai_chapters` | Transcript windowing, stateless bilingual chapter prompting, structured validation/repair, and trusted timestamp mapping. |

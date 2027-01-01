@@ -10,6 +10,7 @@ import unicodedata
 from collections import Counter
 from functools import cache, cached_property
 from itertools import pairwise
+from typing import NamedTuple
 
 from lexifluent import srt
 from lexifluent import transcription_audio
@@ -30,31 +31,46 @@ _INDEFINITE_ARTICLES = frozenset({"een", "a", "an"})
 _PARTICLES = frozenset({"af", "in", "na", "om", "op"})
 # Words above this Zipf frequency, about three uses per million, are hardly misheard names, e.g. Technik.
 _FAMILIAR = 3.5
+_MAX_PHRASE = 5  # Words of a repair found by listening again, e.g. niet zand en geruif.
+_MODALS = frozenset("""
+    kan kunnen kon konden moet moeten moest moesten
+    mag mogen mocht mochten zal zullen zou zouden wil wilt willen wilde wilden
+    can could must may might shall should will would
+""".split())
 # Protect small changes that can reverse a claim or alter its participants/quantity.
 # In languages without a list here, the independent check names such words itself.
-_PROTECTED = frozenset("""
+_PROTECTED = _MODALS | frozenset("""
     niet geen nooit niets niks niemand nergens nee zonder wel ik mij me jij jou je u
     hij hem zij haar ze wij ons we jullie hun hen het mijn jouw uw zijn onze mezelf
     jezelf zichzelf elkaar dit dat deze die een twee drie vier vijf zes zeven acht negen tien
-    honderd duizend miljoen miljard kan kunnen kon konden moet moeten moest moesten
-    mag mogen mocht mochten zal zullen zou zouden wil wilt willen wilde wilden
+    honderd duizend miljoen miljard
     no not never none nobody nothing nowhere without yes i me you he him she her it us we they them
     my mine your yours his hers its our ours their theirs myself yourself himself herself
     itself ourselves yourselves themselves
     one two three four five six seven eight nine ten hundred thousand million billion
-    can could must may might shall should will would
 """.split())
 
 
-def _distance(left: str, right: str) -> int:
-    """Count character insertions, deletions and substitutions; e.g. fro and vrouw differ by three."""
+class Unsettled(NamedTuple):
+    """Remember a broken word, and the one-word correction that did not hold if there was one, e.g. geruif and gruis."""
 
-    row = list(range(len(right) + 1))
+    cue: int
+    word: str
+    refused: str = ""
+
+
+def _distance(left: str, right: str, *, inside: bool = False) -> int:
+    """Count character insertions, deletions and substitutions; e.g. fro and vrouw differ by three.
+
+    With `inside`, compare with the best matching part of `right`, e.g. one phrase in a longer hearing.
+    """
+
+    row = [0] * (len(right) + 1) if inside else list(range(len(right) + 1))
     for i, a in enumerate(left, 1):
         prev, row = row, [i]
         for j, b in enumerate(right, 1):
             row.append(min(row[-1] + 1, prev[j] + 1, prev[j - 1] + (a != b)))
-    return row[-1]
+    return min(row) if inside else row[-1]
 
 
 @cache
@@ -203,9 +219,14 @@ class Rules:
             return True
         if any(edit.confidence != "very_high" for edit in edits):
             return False
+        return self.separate(edits) and len({(edit.original, edit.replacement) for edit in edits if not self.known_name(edit)}) <= 2
+
+    @staticmethod
+    def separate(edits: list[api.Edit]) -> bool:
+        """Check that edits of one cue touch different words, e.g. not word 5-7 and word 7."""
+
         spans = sorted((edit.word, edit.word + len(edit.original.split(" "))) for edit in edits)
-        separate = all(left[1] <= right[0] for left, right in pairwise(spans))
-        return separate and len({(edit.original, edit.replacement) for edit in edits if not self.known_name(edit)}) <= 2
+        return all(left[1] <= right[0] for left, right in pairwise(spans))
 
     def rare_words(self, cue: int) -> list[str]:
         """Point the reviewer at forms it could read past, e.g. depriehouding or a cue starting with Wafens."""
@@ -387,6 +408,60 @@ class Rules:
                         group = [*group, edit]
                         missed.append(edit)
         return missed
+
+    def unsettled(self, proposed: list[api.Edit], approved: list[api.Edit]) -> list[Unsettled]:
+        """List broken words that the reviewer saw without finding the right one, e.g. geruif after gruis was refused."""
+
+        fixed = {(edit.cue, word) for edit in approved for word in edit.original.split(" ")}
+        return [Unsettled(edit.cue, word, edit.replacement) for edit in proposed if 1 <= edit.cue <= len(self.cues)
+                for word in edit.original.split(" ") if word in self.rare_words(edit.cue) and (edit.cue, word) not in fixed]
+
+    def phrase(self, repair: api.Repair) -> api.Edit | None:
+        """Find the one place a repair means, e.g. words 5 to 7 for 'zand en geruif'."""
+
+        if not 1 <= repair.cue <= len(self.cues):
+            return None
+        words, old = WORD.findall(self.cues[repair.cue - 1].text), repair.original.split()
+        places = [pos for pos in range(1, len(words) - len(old) + 2) if words[pos - 1:pos - 1 + len(old)] == old]
+        if not old or len(places) != 1:
+            return None
+        return api.Edit(repair.cue, places[0], " ".join(old), " ".join(repair.replacement.split()), api.HEARD_AGAIN,
+                        repair.context_reason, repair.sound_reason)
+
+    def phrase_rejection(self, edit: api.Edit, hearings: list[str]) -> str | None:
+        """Bound a repair found by listening again, e.g. zand en geruif → dan zal er geweld but never a lost negation."""
+
+        text = self.cues[edit.cue - 1].text if 1 <= edit.cue <= len(self.cues) else ""
+        if (span := _span(text, edit)) is None:
+            return "original text does not match the indexed word span"
+        if edit.confidence != api.HEARD_AGAIN or not (hearings and edit.context_reason.strip() and edit.sound_reason.strip()):
+            return "missing hearings or supporting reasons"
+        old, new = edit.original.split(" "), re.sub(r",(?= )", "", edit.replacement).split(" ")
+        if not all(WORD.fullmatch(word) for word in new):
+            return "replacement must consist of words"
+        if [word.lower() for word in old] == [word.lower() for word in new]:
+            return "no lexical change"
+        if max(len(old), len(new)) > _MAX_PHRASE or abs(len(old) - len(new)) > 2:
+            return "changes more than a short phrase"
+        if not set(old) & set(self.rare_words(edit.cue)):
+            return "contains no unknown word"
+        # A modal verb can be swallowed in speech. Negations, pronouns and numbers need to be heard.
+        fixed = _PROTECTED - _MODALS - _INDEFINITE_ARTICLES
+        before, after = (Counter(word.lower() for word in words if word.lower() in fixed) for words in (old, new))
+        heard = {word.lower() for hearing in hearings for word in WORD.findall(hearing)}
+        if before - after or (after - before).keys() - heard:
+            return "changes a protected word"
+        start, end = span
+        for idx, word in enumerate(new):
+            known = word in old or word in self.names or self._capitals[word] >= 2
+            if self._dutch and not (_lower(word) or known or idx == 0 and starts_sentence(text, start)):
+                return "adds a name without written evidence"
+        # Two unchanged words on each side keep the comparison at the right place in a longer hearing.
+        around = WORD.findall(text[:start])[-2:], WORD.findall(text[end:])[:2]
+        phrase = "".join([*around[0], *new, *around[1]]).lower()
+        length = max(len("".join(old)), len("".join(new)))
+        distance = min(_distance(phrase, "".join(WORD.findall(hearing)).lower(), inside=True) for hearing in [text, *hearings])
+        return f"sounds unlike every hearing ({distance} edits across {length} letters)" if 2 * distance > length else None
 
     def refer_to_audio(self, edit: api.Edit, targets: range) -> api.Edit:
         """Send what text cannot settle to audio, e.g. half of a split word or gerouilleer → geroyeerd."""

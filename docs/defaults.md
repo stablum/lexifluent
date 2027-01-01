@@ -30,7 +30,7 @@ apply to every learner profile that has not saved its own
 | English translation provider | `openai` |
 | OpenAI translation model | `gpt-6-luna` |
 | OpenAI reasoning effort | `medium` |
-| Primary transcription review | enabled for new `transcribe` output; configurable provider order for transcription review; up to 40 cues per batch (6 on Workers AI), plus 3 neighbors per side; explicit cue coverage and independent verification |
+| Primary transcription review | enabled for new `transcribe` output; configurable provider order for transcription review; up to 40 cues per batch (6 on Workers AI), plus 3 neighbors per side; explicit cue coverage and independent verification; up to 20 lines with a broken word [heard again](subtitle-pipeline.md#hearing-unclear-lines-again) per video with local CUDA Whisper, 6 on a processor |
 | Subtitle semantic review | configurable provider order for translation review, shared reasoning effort; batches of up to `40` cues, up to `2` standard corrections, then focused repair and fresh retranslation for persistent Workers AI findings |
 | Practice question generation and quality review | `gpt-6-luna`, reasoning `medium` |
 | Verb transformations and diagnostic correction | same dedicated practice model, 3 exercises, configurable 1–50 |

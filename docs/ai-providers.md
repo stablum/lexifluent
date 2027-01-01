@@ -357,8 +357,9 @@ same saved profile.
 
 Add **OpenAI · .env** to a text order to use `OPENAI_API_KEY` from the environment or `.env` file.
 Whisper's local audio verification is available with local transcription.
-With hosted Whisper, transcript review still checks the text and abstains
-from corrections that require audio confirmation.
+With hosted Whisper, transcript review still checks the text, abstains
+from corrections that require audio confirmation and cannot
+[hear unclear lines again](subtitle-pipeline.md#hearing-unclear-lines-again).
 
 Neighboring clips sent to hosted Whisper share about five seconds, so that both
 hear the speech around a cut. Lexifluent compares their words there and keeps

@@ -49,6 +49,14 @@ def verdict(approve: bool = True) -> dict:
     return {"decisions": [{"index": 1, "approve": approve, "reason": "Checked sound and context."}]}
 
 
+def local_probe(heard: dict[int, list[str]] | None = None) -> mock.Mock:
+    """Stand in for local Whisper, which hears nothing new unless a test says so."""
+
+    probe = mock.Mock(spec=transcription_audio.Probe)
+    probe.hear.return_value = heard or {}
+    return probe
+
+
 class TranscriptionReviewTests(unittest.TestCase):
     """Test real file publication around mocked model output; e.g. no broad rewrite can reach disk."""
 
@@ -322,16 +330,16 @@ class TranscriptionReviewTests(unittest.TestCase):
             with self.subTest(confidence=confidence, heard=heard, approve=approve):
                 self._pair.sidecar.write_text(source, encoding="utf-8")
                 self._pair.sync_archive()
-                probe = mock.Mock(spec=transcription_audio.Probe)
+                probe = local_probe()
                 probe.prefer.return_value = heard
                 self._review = review.TranscriptionReview(self._pair, self._args, probe)
                 self._review.begin()
                 proposal = edit(word=6, original="gerouilleer", replacement="geroyeerd", confidence=confidence)
-                api = self._run({"edits": [proposal]}, *([verdict(approve)] if heard else []))
+                api = self._run({"edits": [proposal]}, *([verdict(approve)] if heard else []), {"broken": []})  # Bamboehek is rare too.
                 self.assertEqual(probe.prefer.call_args.args[0][1].text, wording)
                 probe.confirm.assert_not_called()
                 if heard:
-                    candidate = json.loads(api.call_args.args[1]["input"])["candidates"][0]
+                    candidate = json.loads(api.call_args_list[1].args[1]["input"])["candidates"][0]
                     self.assertEqual((candidate["confidence"], candidate["audio_match"]), ("needs_audio", wording))
                 expected = source.replace("gerouilleer", "geroyeerd") if approve else source
                 self.assertEqual(self._pair.sidecar.read_text(encoding="utf-8"), expected)
@@ -352,7 +360,7 @@ class TranscriptionReviewTests(unittest.TestCase):
         source = "1\n00:01:00,420 --> 00:01:04,080\nEr is iemand gerouilleer.\n\n"
         self._pair.sidecar.write_text(source, encoding="utf-8")
         self._pair.sync_archive()
-        probe = mock.Mock(spec=transcription_audio.Probe)
+        probe = local_probe()
         probe.prefer.return_value = {1: "Er is iemand geroyeerd."}
         self._review = review.TranscriptionReview(self._pair, self._args, probe)
         self._review.begin()
@@ -741,11 +749,11 @@ class TranscriptionReviewTests(unittest.TestCase):
         source = "1\n00:00:01,000 --> 00:00:04,000\nHij heeft veel knalverwerkt gekocht.\n\n"
         wording = "Hij heeft veel knalvuurwerk gekocht."
         for original, heard, extra, fixed in (("knalverwerkt", {1: wording}, [verdict()], True), ("knalverwerkt", {}, [], False),
-                                              ("knalverwerkt", {1: wording}, [verdict(False)], False), ("gekocht", {}, [], False)):
+                                              ("knalverwerkt", {1: wording}, [verdict(False)], False), ("gekocht", {}, [{"broken": []}], False)):
             with self.subTest(original=original, heard=heard, fixed=fixed):
                 self._pair.sidecar.write_text(source, encoding="utf-8")
                 self._pair.sync_archive()
-                probe = mock.Mock(spec=transcription_audio.Probe)
+                probe = local_probe()
                 probe.prefer.return_value = heard
                 self._review = review.TranscriptionReview(self._pair, self._args, probe)
                 self._review.begin()
@@ -754,6 +762,145 @@ class TranscriptionReviewTests(unittest.TestCase):
                 self.assertEqual(probe.prefer.called, original == "knalverwerkt")
                 expected = source.replace("knalverwerkt", "knalvuurwerk") if fixed else source
                 self.assertEqual(self._pair.sidecar.read_text(encoding="utf-8"), expected)
+
+    def _police_warning(self, heard: dict[int, list[str]]) -> mock.Mock:
+        """Prepare the AT5 screenshot: 'dan zal er geweld' became 'zand en geruif', and gruis does not fit the sound."""
+
+        self._warning = ("1\n00:00:21,160 --> 00:00:24,440\nEen terrein en een bank te verlaten.\n\n"
+                         "2\n00:00:24,440 --> 00:00:33,080\nDoet u dit niet zand en\ngeruif worden gebruikt.\n\n")
+        self._pair.sidecar.write_text(self._warning, encoding="utf-8")
+        self._pair.sync_archive()
+        probe = local_probe(heard)
+        probe.prefer.return_value = {}
+        self._review = review.TranscriptionReview(self._pair, self._args, probe)
+        self._review.begin()
+        return probe
+
+    _WARNING_HEARD = {2: ["Doet u dit niet zon en geluid worden gebruikt?", "Doet u dit niet, dan er genoeg worden gebruikt."]}
+    _GRUIS = edit(cue=2, word=7, original="geruif", replacement="gruis", confidence="needs_audio")
+    _GEWELD = {"cue": 2, "original": "niet zand en geruif", "replacement": "niet, dan zal er geweld",
+               "context_reason": "The police announce force.", "sound_reason": "The hearings share these sounds."}
+
+    def test_a_line_is_heard_again_when_one_word_cannot_fix_it(self) -> None:
+        """Repair a whole phrase from several hearings, but only when the independent check agrees."""
+
+        for approve in (True, False):
+            with self.subTest(approve=approve):
+                probe = self._police_warning(self._WARNING_HEARD)
+                api = self._run({"edits": [self._GRUIS]}, {"repairs": [self._GEWELD]}, verdict(approve))
+                self.assertEqual(probe.hear.call_args.args[0][2].start_ms, 24440)
+                asked, checked = (json.loads(call.args[1]["input"]) for call in api.call_args_list[1:])
+                self.assertEqual(asked["unsettled"], [{
+                    "cue": 2, "text": "Doet u dit niet zand en geruif worden gebruikt.", "word": "geruif", "refused": "gruis",
+                    "hearings": self._WARNING_HEARD[2]}])
+                self.assertEqual(asked["cues"][0]["text"], "Een terrein en een bank te verlaten.")
+                self.assertEqual(checked["candidates"][0]["repaired"], "Doet u dit niet, dan zal er geweld worden gebruikt.")
+                self.assertNotIn("unsettled", checked)
+                expected = self._warning.replace("niet zand en\ngeruif", "niet, dan zal er geweld") if approve else self._warning
+                self.assertEqual(self._pair.sidecar.read_text(encoding="utf-8"), expected)
+                self.assertEqual(self._pair.archive.read_text(encoding="utf-8"), expected)
+                audit = json.loads(self._pair.archive.with_name("archive.srt.transcription-review.json").read_text(encoding="utf-8"))
+                self.assertEqual(audit["rehearing"]["hearings"], {"2": self._WARNING_HEARD[2]})
+                self.assertEqual(len(audit["rehearing"]["repairs"]), approve)
+
+    def test_a_broken_word_that_the_reviewer_passed_over_is_still_found(self) -> None:
+        """Ask once about the rare words that are left, as the reviewer proposed nothing for geruif in three of four live runs."""
+
+        for broken, more in (([1], [{"repairs": [self._GEWELD]}, verdict()]), ([], []), ([7, True], [])):
+            with self.subTest(broken=broken):
+                probe = self._police_warning(self._WARNING_HEARD)
+                api = self._run({"edits": []}, {"broken": broken}, *more)
+                asked = json.loads(api.call_args_list[1].args[1]["input"])
+                self.assertEqual(asked["candidates"], [
+                    {"index": 1, "word": "geruif", "line": "Doet u dit niet zand en geruif worden gebruikt."}])
+                self.assertEqual(probe.hear.called, bool(more))
+                if more:
+                    self.assertNotIn("refused", json.loads(api.call_args_list[2].args[1]["input"])["unsettled"][0])
+                self.assertEqual("geweld" in self._pair.sidecar.read_text(encoding="utf-8"), bool(more))
+
+    def test_workers_ai_keeps_the_line_when_it_answers_badly(self) -> None:
+        """Finish the review either way, because an unusable answer leaves the line no worse than it was."""
+
+        profile = ai_profiles.Profile.edited("Workers", ai_profiles.Provider.CLOUDFLARE, "a" * 32, "test-key")
+        self._args._ai_settings = ai_profiles.Settings((profile,), (profile.id,))
+        found, fixed = {"broken": [1]}, {"repairs": [self._GEWELD]}
+        for replies, repaired in (([found, fixed, verdict()], True), ([found, fixed, {"decisions": []}], False),
+                                  ([found, {"oops": []}], False), ([{"oops": []}], False)):
+            with self.subTest(replies=replies):
+                self._police_warning(self._WARNING_HEARD)
+                self._run({"edits": []}, *replies)
+                self.assertTrue(self._pair.ready())
+                self.assertEqual("geweld" in self._pair.sidecar.read_text(encoding="utf-8"), repaired)
+
+    def test_only_lines_with_a_remaining_broken_word_are_heard_again(self) -> None:
+        """Spend no listening on a corrected word or an existing one, nor a request on a line without hearings."""
+
+        probe = self._police_warning({})
+        self._run({"edits": [self._GRUIS]})
+        probe.hear.assert_called_once()
+        probe = self._police_warning(self._WARNING_HEARD)
+        probe.prefer.return_value = {2: "Doet u dit niet zand en gruis worden gebruikt."}
+        self._run({"edits": [self._GRUIS]}, verdict())
+        probe.hear.assert_not_called()
+        probe = self._police_warning(self._WARNING_HEARD)
+        self._run({"edits": [edit(cue=2, word=5, original="zand", replacement="zang")]}, verdict(False), {"broken": []})
+        probe.hear.assert_not_called()
+
+    def test_repairs_stay_short_and_keep_what_was_denied_or_counted(self) -> None:
+        """Bound what the model may do with a line, e.g. no added geen and no name that nobody wrote."""
+
+        cues = [srt.SubtitleCue(0, 4000, "Doet u dit niet zand en geruif worden gebruikt.")]
+        judge = rules.Rules(cues, ("Bleekemolen",))
+        for original, replacement, allowed in (
+            ("zand en geruif", "dan zal er geweld", True), ("niet zand en geruif", "niet, dan zal er geweld", True),
+            ("niet zand en geruif", "dan zal er geweld", False), ("zand en geruif", "dan zal er geen geweld", False),
+            ("zand en geruif", "dan zal traangas", False), ("zand en geruif", "dan er Geweld", False),
+            ("zand en", "dan zal er", False), ("geruif", "geruif", False), ("zand en geruif", "dan 3 geweld", False),
+            ("u dit niet zand en geruif", "u dit niet dan zal er geweld", False), ("geruif worden", "en dan er geweld worden", False),
+        ):
+            with self.subTest(original=original, replacement=replacement):
+                found = judge.phrase(review_api.Repair(1, original, replacement, "Context.", "Sound."))
+                self.assertEqual(judge.phrase_rejection(found, self._WARNING_HEARD[2]) is None, allowed)
+        for original in ("zand of geruif", "", "worden gebruikt geruif"):
+            self.assertIsNone(judge.phrase(review_api.Repair(1, original, "geweld", "Context.", "Sound.")))
+
+    def test_a_repair_survives_a_failed_publication_with_its_evidence(self) -> None:
+        """Resume without listening or paying again, and refuse a checkpoint whose hearings are gone."""
+
+        probe = self._police_warning(self._WARNING_HEARD)
+        with mock.patch.object(self._pair.__class__, "sync_archive", side_effect=OSError("File locked")):
+            with self.assertRaisesRegex(OSError, "File locked"):
+                self._run({"edits": [self._GRUIS]}, {"repairs": [self._GEWELD]}, verdict())
+        path = review.pending_path(self._pair.archive)
+        state = json.loads(path.read_text(encoding="utf-8"))
+        unproven = {**state["rehearing"], "hearings": {}}
+        yield_files.atomic_write(path, json.dumps({**state, "rehearing": unproven}))
+        with self.assertRaisesRegex(RuntimeError, "Unsafe transcription checkpoint repairs"):
+            self._review.run()
+        yield_files.atomic_write(path, json.dumps(state))
+        self._run()
+        probe.hear.assert_called_once()
+        expected = self._warning.replace("niet zand en\ngeruif", "niet, dan zal er geweld")
+        self.assertEqual(self._pair.archive.read_text(encoding="utf-8"), expected)
+
+    def test_two_broken_words_in_one_line_are_repaired_apart(self) -> None:
+        """Accept separate repairs and drop one that overlaps, e.g. aangevondigd and media-optreders."""
+
+        source = "1\n00:00:01,000 --> 00:00:05,000\nZo werd ik aangevondigd bij de media-optreders van deze week.\n\n"
+        self._pair.sidecar.write_text(source, encoding="utf-8")
+        self._pair.sync_archive()
+        probe = local_probe({1: ["Zo werd ik aangekondigd bij de media-optredens van deze week."]})
+        probe.prefer.return_value = {}
+        self._review = review.TranscriptionReview(self._pair, self._args, probe)
+        self._review.begin()
+        words = [edit(word=4, original="aangevondigd", replacement="aangekondigd", confidence="uncertain"),
+                 edit(word=7, original="media-optreders", replacement="media-optredens")]
+        repairs = [{**self._GEWELD, "cue": 1, "original": old, "replacement": new} for old, new in (
+            ("aangevondigd", "aangekondigd"), ("media-optreders", "media-optredens"), ("de media-optreders", "de media-optredens"))]
+        both = {"decisions": [{**verdict()["decisions"][0], "index": idx} for idx in (1, 2)]}
+        self._run({"edits": words}, verdict(False), {"repairs": repairs}, both)
+        expected = source.replace("aangevondigd", "aangekondigd").replace("optreders", "optredens")
+        self.assertEqual(self._pair.sidecar.read_text(encoding="utf-8"), expected)
 
     def test_separable_particle_joins_only_with_the_same_letters(self) -> None:
         """Allow op gevraagd → opgevraagd, but no other change around such a short word."""
@@ -834,7 +981,7 @@ class TranscriptionReviewTests(unittest.TestCase):
             with self.subTest(audio=audio, approve=approve):
                 self._pair.sidecar.write_text(source, encoding="utf-8")
                 self._pair.sync_archive()
-                probe = mock.Mock(spec=transcription_audio.Probe)
+                probe = local_probe()
                 probe.confirm.return_value = audio
                 self._review = review.TranscriptionReview(self._pair, self._args, probe)
                 self._review.begin()
@@ -889,7 +1036,7 @@ class TranscriptionReviewTests(unittest.TestCase):
                 self._pair.sync_archive()
                 raw_path = subtitle_files.uncompacted_backup_path(self._pair.archive)
                 raw_path.write_text(raw, encoding="utf-8")
-                probe = mock.Mock(spec=transcription_audio.Probe)
+                probe = local_probe()
                 probe.confirm.return_value = {1: exact} if confirmed else {}
                 self._review = review.TranscriptionReview(self._pair, self._args, probe)
                 self._review.begin()
@@ -924,7 +1071,7 @@ class TranscriptionReviewTests(unittest.TestCase):
                   "2\n00:00:03,000 --> 00:00:04,000\nWe hebben een hapart geleerd.\n\n")
         self._pair.sidecar.write_text(source, encoding="utf-8")
         self._pair.sync_archive()
-        probe = mock.Mock(spec=transcription_audio.Probe)
+        probe = local_probe()
         probe.confirm.return_value = {1: "hebben eigenlijk amper kunnen spelen"}
         self._review = review.TranscriptionReview(self._pair, self._args, probe)
         first = edit(word=4, original="een hamper", replacement="amper", confidence="needs_audio")

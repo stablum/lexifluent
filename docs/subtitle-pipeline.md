@@ -652,6 +652,11 @@ with local validation of the permitted edits:
   accepted this way.
   These comparisons share the limit of six audio checks per video, and the run log
   shows each score. Above zero favors the new wording.
+- Some errors span several words, so that no one-word correction can be right. Whisper
+  wrote a police warning as `Doet u dit niet zand en geruif worden gebruikt`, where the
+  speaker said `Doet u dit niet, dan zal er geweld worden gebruikt`. The sound rightly
+  refused `gruis` for `geruif`. Such lines are
+  [heard again](#hearing-unclear-lines-again) after the last batch.
 - Punctuation and capitalization are checked separately. These edits must
   preserve every word and number, word order, apostrophe, hyphen and whitespace
   boundary. Numeric punctuation cannot change. Each cue permits four punctuation
@@ -699,6 +704,34 @@ and Hindi, on one real English video and on 200 lines of three German talks with
 subtitles by volunteers. In those talks it corrected seven misheard words, all correctly,
 and left about 18 others as they were. Other models may miss more.
 
+### Hearing Unclear Lines Again
+
+After the word corrections, the review looks for lines that still hold a broken word:
+
+1. The reviewer's own proposals for a rare word that were refused count as unclear. One
+   extra request then asks which of the other rare words cannot be what was said, without
+   asking for the right word. The reviewer often stays silent about a broken word that it
+   cannot correct. An hour of Dutch speech leaves about 100 rare words, most of them
+   correct compounds that this request leaves alone.
+2. The configured local Whisper model transcribes each of those lines three times, with
+   different amounts of speech before and after it: 0.3, 3 and 6 seconds before the line.
+   Whisper writes the same sound differently in each of them. Around the police warning it
+   wrote `zon en geluid` and `dan er genoeg`. At most 20 lines are heard again per video on
+   a CUDA graphics card, which takes one to two minutes, and 6 on a processor.
+3. One request compares these hearings with the line, its neighbors and the video's title,
+   and proposes what the speaker said. The right words may be in none of the hearings.
+4. Local limits apply to each proposal. It must contain the broken word, and neither side
+   may exceed five words or differ by more than two. At most half of the letters may differ
+   from the nearest hearing. A negation, pronoun or number cannot disappear, and can only
+   appear when a hearing has it. In Dutch, a new name needs the written evidence described
+   above.
+5. An independent request approves or refuses each repaired line, and defaults to refusing.
+
+This step needs local transcription with a cached model and a language with a list of rare
+words. Without them, the lines stay as they are. The audit file keeps the
+hearings and the repairs under `rehearing`. The repairs do not count towards the limit
+of one corrected cue per 100 words, because the number of lines heard again is limited.
+
 Only approved changes are applied to exact original text spans. Cue count,
 timestamps and other text stay intact. Existing line breaks are preserved except
 inside an approved compound span, where joining across a wrapped line can remove
@@ -741,6 +774,7 @@ Version `0.9.54` corrects words and names in every language that writes spaces b
 Before that, only Dutch had more than punctuation and capitalization fixes.
 Version `0.9.55` lets the model judge capitalized words in those languages and asks it about
 words that resemble a name on the video's page.
+Version `0.9.58` hears lines with a broken word again and can repair a short phrase in them.
 Unfinished reviews from an older policy restart their audit using the stored
 original text. Completed older reviews remain cached until explicitly requested
 again. Logs give specific reasons for locally rejected edits and record
@@ -762,7 +796,8 @@ is local or disabled.
 
 Apart from the local audio checks above, this is a text-only quality filter. It
 deliberately misses ambiguous or very short words, names without written evidence, and
-existing words that differ more from the right one. Similar spelling alone cannot prove similar pronunciation or the
+existing words that differ more from the right one. A misheard line in which every word
+exists is not heard again either. Similar spelling alone cannot prove similar pronunciation or the
 speaker's intent, and the two model judgments cannot guarantee correctness.
 
 ## Reference Subtitle Translation Modes

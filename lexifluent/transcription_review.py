@@ -26,6 +26,7 @@ from lexifluent import pipeline_progress as progress
 from lexifluent import srt
 from lexifluent import subtitle_files
 from lexifluent import transcription_audio
+from lexifluent import transcription_rehearing as rehearing
 from lexifluent import transcription_review_api as api
 from lexifluent import transcription_rules as rules
 from lexifluent import video_names
@@ -70,7 +71,8 @@ class TranscriptionReview:
         self._configure()
         source = self._pair.sidecar.read_text(encoding="utf-8-sig")
         state = {"source": source, "next_cue": 1, "edits": [], "formatting": [],
-                 "audio_checks": {}, "names_carried": False, "policy": self._policy(), "video": self._page()}
+                 "audio_checks": {}, "unsettled": [], "names_carried": False, "rehearing": None,
+                 "policy": self._policy(), "video": self._page()}
         archive_source = self._pair.archive.read_text(encoding="utf-8-sig")
         if archive_source != source:
             state["previous_archive"] = archive_source  # Explicit fresh review chooses the playback copy.
@@ -108,6 +110,7 @@ class TranscriptionReview:
                     words, punctuation = self._approve(judge, proposal, state["audio_checks"])
                     batch.extend(words)
                     fmt_batch.extend(punctuation)
+                    state["unsettled"].extend(item._asdict() for item in judge.unsettled(proposal.words, words))
                 if judge.corrections([*edits, *batch]) > rules.edit_limit(cues):
                     print("Rejected verified word corrections: transcript edit limit exceeded.", flush=True)
                     batch = []
@@ -125,8 +128,13 @@ class TranscriptionReview:
             edits.extend(self._carry_names(judge, edits, state))
             state["names_carried"] = True
             self._checkpoint(state, edits, formatting)
-        self._publish(source, edits, formatting)
-        return bool(edits or formatting)
+        corrected = rules.apply(source, edits, formatting)
+        if state["rehearing"] is None:
+            state["rehearing"] = self._rehear(corrected, state)
+            self._save(state)
+        repairs = api.parse_edits(state["rehearing"]["repairs"], api.Edit)
+        self._publish(rules.apply(corrected, repairs, []), len(edits) + len(repairs), len(formatting))
+        return bool(edits or formatting or repairs)
 
     def _checkpoint(self, state: dict, edits: list[api.Edit], formatting: list[api.FormatEdit]) -> None:
         """Save accepted changes together with the progress they belong to, e.g. after every batch."""
@@ -148,6 +156,39 @@ class TranscriptionReview:
             carried.extend(verified)
         return carried
 
+    def _rehear(self, corrected: str, state: dict) -> dict:
+        """Listen again to lines that still have a broken word, and keep the hearings as evidence for the repairs."""
+
+        nothing = {"hearings": {}, "repairs": []}
+        if self._audio is None or not self._requests.words:
+            return nothing
+        judge = self._judge(srt.parse_srt(corrected), state["video"])
+        listener = rehearing.Rehearing(judge, self._requests, state["video"], state["policy"]["batch_cues"])
+        unclear = listener.unclear([rules.Unsettled(**item) for item in state["unsettled"]])
+        cues = list(dict.fromkeys(item.cue for item in unclear))[:rehearing.max_cues(getattr(self._args, "device", None))]
+        if not cues:
+            return nothing
+        print(f"Listening again to {len(cues)} unclear subtitle line(s).", flush=True)
+        hearings = self._audio.hear({idx: judge.cues[idx - 1] for idx in cues})
+        repairs = listener.repairs(unclear, hearings)
+        return {"hearings": {str(idx): texts for idx, texts in hearings.items()}, "repairs": [edit._asdict() for edit in repairs]}
+
+    def _repaired(self, corrected: str, state: dict) -> str:
+        """Check saved repairs against their hearings before reusing them, e.g. when publishing failed halfway."""
+
+        saved = state.setdefault("rehearing", None)
+        if saved is None:
+            return corrected
+        judge = self._judge(srt.parse_srt(corrected), state["video"])
+        repairs = api.parse_edits(saved["repairs"], api.Edit)
+        by_cue: dict[int, list[api.Edit]] = {}
+        for edit in repairs:
+            by_cue.setdefault(edit.cue, []).append(edit)
+        if (any(judge.phrase_rejection(edit, saved["hearings"].get(str(edit.cue), [])) for edit in repairs)
+                or not all(judge.separate(group) for group in by_cue.values())):
+            raise RuntimeError("Unsafe transcription checkpoint repairs")
+        return rules.apply(corrected, repairs, [])
+
     def _load(self) -> tuple[dict, rules.Rules, list[api.Edit], list[api.FormatEdit]]:
         """Revalidate checkpoints and unchanged inputs; e.g. resume after the first copy was published."""
 
@@ -160,7 +201,9 @@ class TranscriptionReview:
         formatting = api.parse_edits(state["formatting"], api.FormatEdit)
         judge = self._judge(cues, state.setdefault("video", {}))
         self._validate_saved(state, judge, edits, formatting)
-        allowed = {source, rules.apply(source, edits, formatting)}
+        state.setdefault("unsettled", [])
+        corrected = rules.apply(source, edits, formatting)
+        allowed = {source, corrected, self._repaired(corrected, state)}
         if isinstance(state.get("previous_result"), str):
             allowed.add(state["previous_result"])
         sidecar = self._pair.sidecar.read_text(encoding="utf-8-sig")
@@ -169,8 +212,8 @@ class TranscriptionReview:
             raise RuntimeError("Primary subtitles changed during review; preserved external edits. Use --force-transcription-review.")
         if state["policy"] != self._policy():
             state["previous_result"] = sidecar  # Retain a partial publication while the new policy is pending.
-            state.update(next_cue=1, edits=[], formatting=[], audio_checks={}, names_carried=False, policy=self._policy(),
-                         video=self._page())
+            state.update(next_cue=1, edits=[], formatting=[], audio_checks={}, unsettled=[], names_carried=False, rehearing=None,
+                         policy=self._policy(), video=self._page())
             judge, edits, formatting = self._judge(cues, state["video"]), [], []
             self._save(state)
         return state, judge, edits, formatting
@@ -185,18 +228,17 @@ class TranscriptionReview:
 
         return rules.Rules(cues, video.get("names", ()), opts.primary_subtitle_language(self._args))
 
-    def _publish(self, source: str, edits: list[api.Edit], formatting: list[api.FormatEdit]) -> None:
+    def _publish(self, corrected: str, words: int, formatting: int) -> None:
         """Finish both canonical copies before clearing pending state; e.g. retain the source in an audit file."""
 
-        corrected = rules.apply(source, edits, formatting)
         if corrected != self._pair.sidecar.read_text(encoding="utf-8-sig"):
             yield_files.atomic_write(self._pair.sidecar, corrected)
         self._pair.sync_archive()
         self._pair.complete()
         # Retain the exact original and accepted edits for inspection/restoration.
         self._path.replace(self._path.with_name(self._path.name.replace(".pending.json", ".json")))
-        print(f"Transcription review complete · {len(edits)} word correction(s), "
-              f"{len(formatting)} punctuation/case correction(s).", flush=True)
+        print(f"Transcription review complete · {words} word correction(s), "
+              f"{formatting} punctuation/case correction(s).", flush=True)
 
     def _validate_saved(self, state: dict, judge: rules.Rules, edits: list[api.Edit], formatting: list[api.FormatEdit]) -> None:
         """Check checkpoint bounds before reusing edits; e.g. corrupt progress cannot silently skip cues."""
